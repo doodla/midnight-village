@@ -129,6 +129,9 @@ class ScreenFrame extends StatelessWidget {
   /// scene brings the screen in, beyond what the screen itself travels.
   static const arrivalTravel = 0.3;
 
+  /// The gap between the [topSlot] and a body that is not [bleed].
+  static const underSlot = Space.lg;
+
   final GroundKind ground;
   final Widget body;
 
@@ -237,7 +240,7 @@ class ScreenFrame extends StatelessWidget {
     final padded = bleed
         ? EdgeInsets.zero
         : const EdgeInsets.symmetric(horizontal: Space.gutter);
-    final under = bleed ? 0.0 : Space.lg;
+    final under = bleed ? 0.0 : underSlot;
     // With no actions (which keep clear of the navigation bar themselves),
     // the body's end stays above it: the screen runs under the bars.
     final bottom = bleed
