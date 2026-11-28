@@ -112,8 +112,8 @@ void main() {
       );
     }
 
-    testWidgets('a tap on the paper place round the card is a tap on the '
-        'card, and the card is still a 44 or larger target', (tester) async {
+    testWidgets('a tap at the card\'s top edge is a tap on the card, '
+        'and the card is still a 44 or larger target', (tester) async {
       final harness = BoardHarness.of(Viewer.seer, dress: Dress.paper);
       await harness.pump(tester);
       final place = tester.getRect(_own);

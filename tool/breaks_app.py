@@ -195,13 +195,20 @@ APP: tuple[Break, ...] = (
     Break(
         name="own_night_card_face_up_at_rest",
         promise="hidden-information",
-        why="the night board's own card shows its face with no finger on it (the"
+        why="the night board's own card draws its face with no finger on it (the"
         " owner, 28 November 2026: the own role card is hidden as well)",
         edits=(
             Edit(
+                "frontend/lib/design_system/night/night_board.dart",
+                "import '../faces/face_content.dart';\n",
+                "import '../faces/face_content.dart';\nimport '../faces/held_face.dart';\n",
+            ),
+            Edit(
                 "frontend/lib/design_system/night/night_board_pieces.dart",
-                "      open: _opened,\n",
-                "      open: true,\n",
+                "            _you(me, layout, wave, padding),\n",
+                "            _you(me, layout, (card) => Stack(children: [wave(card),"
+                " Positioned.fill(child: FittedBox(child: SizedBox(width: 300,"
+                " child: HeldFace(content: widget.face, page: 0))))]), padding),\n",
             ),
         ),
         tests=("frontend/test/screen_cases/own_card_hidden_test.dart",),
