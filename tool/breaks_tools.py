@@ -124,6 +124,63 @@ TOOLS: tuple[Break, ...] = (
         "test_guardrails.py",
     ),
     _tool(
+        "an_agent_gains_a_connector",
+        "the-wall",
+        "a repo agent's tools: list names a connector, so a subagent holds the owner's MCP tools",
+        Edit(
+            ".claude/agents/worker.md",
+            "tools: Read, Edit, Write, Grep, Glob, Bash",
+            "tools: Read, Edit, Write, Grep, Glob, Bash, mcp__Vercel__*",
+        ),
+        "test_no_connectors.py",
+    ),
+    _tool(
+        "an_agent_loses_its_tool_list",
+        "the-wall",
+        "a repo agent with no tools: line inherits every tool, the connectors too",
+        Edit(
+            ".claude/agents/worker.md",
+            "tools: Read, Edit, Write, Grep, Glob, Bash\n",
+            "",
+        ),
+        "test_no_connectors.py",
+    ),
+    _tool(
+        "a_built_in_agent_may_be_spawned",
+        "the-wall",
+        "general-purpose, which carries every connector, passes the Agent hook",
+        Edit(
+            ".claude/guardrails/rules/repo_agents_only.py",
+            "if agent_type in agents",
+            'if agent_type in agents or agent_type == "general-purpose"',
+            within="check",
+        ),
+        "test_no_connectors.py",
+    ),
+    _tool(
+        "a_subagent_is_told_by_its_type",
+        "the-wall",
+        "the connector hook tells a subagent by agent_type, which the lead has under --agent",
+        Edit(
+            ".claude/guardrails/rules/subagent_connectors.py",
+            'not hook.get("agent_id")',
+            'not hook.get("agent_type")',
+            within="check",
+        ),
+        "test_no_connectors.py",
+    ),
+    _tool(
+        "an_agent_gets_the_skill_listing",
+        "the-wall",
+        "an agent lists Skill, which brings every skill of the account into its context",
+        Edit(
+            ".claude/agents/worker.md",
+            "tools: Read, Edit, Write, Grep, Glob, Bash",
+            "tools: Read, Edit, Write, Grep, Glob, Bash, Skill",
+        ),
+        "test_agent_briefs.py",
+    ),
+    _tool(
         "piece_check_forgets_samples",
         "the-wall",
         "a recorded sample's change reaches no test",

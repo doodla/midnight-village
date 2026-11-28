@@ -15,20 +15,9 @@ import '../primitives/text_action.dart';
 import '../primitives/value_stepper.dart';
 import '../primitives/vote_slip.dart';
 
-/// Marks the field recorder's own strip: a touch on it is not recorded.
-class PerfOwn extends StatelessWidget {
-  const PerfOwn({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => child;
-}
-
 /// The kind of a kit control, by its type (never its words: a label can
 /// hold a player's name).
 String? _kind(Widget widget) => switch (widget) {
-  PerfOwn() => 'perf',
   PrimaryButton() => 'main_button',
   SecondaryButton() => 'second_button',
   TextAction() => 'text_action',

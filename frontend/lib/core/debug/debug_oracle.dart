@@ -65,23 +65,6 @@ class DebugOracleState {
 
   DebugOraclePlayer playerById(int userId) =>
       players.firstWhere((p) => p.userId == userId);
-
-  /// The recorded `result` of a player's night action, matched by [playerId]
-  /// and (optionally) [actionType]. Returns null if not found.
-  ///
-  /// Matches on `action_type` — the stable, verbatim-recorded join key — and
-  /// returns the FIRST match in log order, so the Doppelganger two-step (peek
-  /// then a follow-up with a different action_type) is disambiguated by
-  /// [actionType]. The log also carries `role_acting_as` (recorded at action
-  /// time by the backend), but `action_type` is the cleaner join.
-  Map<String, dynamic>? actionResultFor(int playerId, {String? actionType}) {
-    for (final action in nightActionsLog) {
-      if (action.playerId != playerId) continue;
-      if (actionType != null && action.actionType != actionType) continue;
-      return action.result;
-    }
-    return null;
-  }
 }
 
 class DebugOraclePlayer {

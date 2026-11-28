@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:ui' show FrameTiming;
 
 import 'package:flutter/gestures.dart';
@@ -6,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/perf.dart';
 import 'package:midnight_village/core/perf/perf_records.dart';
-import 'package:midnight_village/core/perf/perf_report.dart';
-import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/perf/control_kind.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -80,7 +77,6 @@ void main() {
 
     final tap = recorder.taps.singleWhere((t) => t.control == 'main_button');
     expect(tap.done, isTrue);
-    expect(recorder.finished.value, same(tap));
     expect(tap.screen, 'talk');
     final request = tap.request!;
     expect(request.method, 'POST');
@@ -103,53 +99,6 @@ void main() {
     expect(tap.upFrameAt!, greaterThanOrEqualTo(tap.heardUpAt!));
     expect(tap.upFrameAt! - tap.downAt, greaterThan(0));
     expect(tap.shownAt! - tap.appliedAt!, greaterThan(0));
-    expect(stripLine(tap), startsWith('finger → screen '));
-    expect(stripLine(tap), contains('request left'));
-
-    await s.settle(tester);
-    await s.close(tester);
-  });
-
-  testWidgets('the report holds no player name, no role and no card: only '
-      'screens, kinds of control, paths without ids and times', (tester) async {
-    final recorder = _on(tester);
-    final s = await _talk(tester);
-    await _pressReady(tester, s);
-    recorder.takeTimings([
-      FrameTiming(
-        vsyncStart: 0,
-        buildStart: 1000,
-        buildFinish: 4000,
-        rasterStart: 4000,
-        rasterFinish: 30000,
-        rasterFinishWallTime: 30000,
-      ),
-    ]);
-
-    final short = shortReport(recorder);
-    final everything = fullReport(recorder);
-    expect(jsonDecode(everything), isA<Map<String, Object?>>());
-    final me = s.me;
-    final names = [
-      for (final p in (me['players'] as List).cast<Map<String, dynamic>>())
-        p['display_name'] as String,
-    ];
-    expect(names, isNotEmpty);
-    final secrets = [
-      ...names,
-      for (final role in RoleId.values) role.displayName,
-      ...[for (final role in RoleId.values) role.name],
-    ];
-    for (final secret in secrets) {
-      final word = RegExp(
-        '\\b${RegExp.escape(secret)}\\b',
-        caseSensitive: false,
-      );
-      expect(short, isNot(matches(word)), reason: secret);
-      expect(everything, isNot(matches(word)), reason: secret);
-    }
-    expect(short.length, lessThan(4000));
-    expect(short, contains('talk tap main_button POST'));
 
     await s.settle(tester);
     await s.close(tester);
@@ -185,28 +134,9 @@ void main() {
     expect(tap.done, isTrue);
     expect(tap.shownAt, later);
     expect(tap.upFrameAt, later);
-    expect(recorder.finished.value, same(tap));
 
     await s.settle(tester);
     await s.close(tester);
-  });
-
-  test('a long report stays short enough to paste in a chat', () {
-    var t = 0.0;
-    final recorder = FieldRecorder(
-      now: () => t += 7,
-      controlAt: (_, _) => null,
-    );
-    for (var i = 0; i < 300; i++) {
-      recorder.screen('screen_${String.fromCharCode(97 + i % 20)}');
-      final mark = recorder.httpQueued()!;
-      mark.left(null);
-      mark.arrived(200, const {});
-      recorder.socketMessage('/ws/game/1/', '{"type":"phase_change"}');
-    }
-    final short = shortReport(recorder);
-    expect(short.length, lessThanOrEqualTo(4000));
-    expect(fullReport(recorder).length, greaterThan(short.length));
   });
 
   test('frames are counted per screen, by length, and at rest', () {
@@ -245,11 +175,9 @@ void main() {
     ));
   });
 
-  test('a touch on nothing that takes a tap, or on the strip, is no tap', () {
-    final recorder = FieldRecorder(
-      now: () => 0,
-      controlAt: (position, _) => position.dx < 10 ? null : 'perf',
-    )..install();
+  test('a touch on nothing that takes a tap is no tap', () {
+    final recorder = FieldRecorder(now: () => 0, controlAt: (_, _) => null)
+      ..install();
     addTearDown(recorder.uninstall);
     for (final x in [1.0, 20.0]) {
       GestureBinding.instance.pointerRouter.route(

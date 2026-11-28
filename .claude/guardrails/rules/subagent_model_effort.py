@@ -16,6 +16,7 @@ words, case-insensitively. "haiku" is allowed only while listed (on trial; see c
   be checked and is a violation. Saved workflows run by `name` aren't checked (no
   script in the call).
 """
+
 import os
 import re
 
@@ -30,7 +31,9 @@ AGENT_CALL = re.compile(r"(?<![\w$.])agent\s*\(")
 AGENT_TYPE = re.compile(r"""(["']?)\bagentType\1\s*:\s*(["'`])([^"'`]+)\2""")
 MODEL_KEY = re.compile(r"(?<![\w$.])model\s*:")
 # A model value that is a plain string literal followed by the end of the option.
-MODEL_LITERAL = re.compile(r"""\s*(?:'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`$\\]*)`)\s*(?=[,}\n)]|$)""")
+MODEL_LITERAL = re.compile(
+    r"""\s*(?:'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`$\\]*)`)\s*(?=[,}\n)]|$)"""
+)
 HINT = "See 'Who does what' in docs/dev/running-the-work.md for how to choose."
 
 
@@ -39,7 +42,9 @@ def allowed_models(opts):
 
 
 def is_allowed(model, opts):
-    return isinstance(model, str) and any(a in model.lower() for a in allowed_models(opts))
+    return isinstance(model, str) and any(
+        a in model.lower() for a in allowed_models(opts)
+    )
 
 
 def allowed_text(opts):
@@ -49,7 +54,7 @@ def allowed_text(opts):
 def fork_problem(where, opts):
     return (
         f"{where}: forks are not allowed. A fork inherits the parent session's model, which is too "
-        f"expensive for a subagent. Use a fresh agent instead: drop subagent_type \"fork\" and set "
+        f'expensive for a subagent. Use a fresh agent instead: drop subagent_type "fork" and set '
         f"model to {allowed_text(opts)} (plus effort)."
     )
 
@@ -67,7 +72,11 @@ def check(hook, opts):
 def check_agent(tool, tool_input, hook, opts):
     agent_type = tool_input.get("subagent_type")
     if agent_type == "fork":
-        return [] if opts.get("allow_forks", False) else [fork_problem(f"{tool} call", opts)]
+        return (
+            []
+            if opts.get("allow_forks", False)
+            else [fork_problem(f"{tool} call", opts)]
+        )
     pins = definition(agent_type, hook)
     model = tool_input.get("model") or pins.get("model")
     missing = [k for k in FIELDS if not tool_input.get(k) and k not in pins]
@@ -76,7 +85,11 @@ def check_agent(tool, tool_input, hook, opts):
         extra = f" Allowed models: {allowed_text(opts)}." if "model" in missing else ""
         problems.append(f"{tool} call must set {' and '.join(missing)}.{extra} {HINT}")
     if model and not is_allowed(model, opts):
-        source = "the call" if tool_input.get("model") else f"the agent definition of {agent_type!r}"
+        source = (
+            "the call"
+            if tool_input.get("model")
+            else f"the agent definition of {agent_type!r}"
+        )
         problems.append(
             f"{tool} call would run on model {model!r} (from {source}), which is not allowed. "
             f"Set model to {allowed_text(opts)} in the call. {HINT}"
@@ -84,7 +97,8 @@ def check_agent(tool, tool_input, hook, opts):
     return problems
 
 
-def check_workflow(tool_input, hook, opts):
+def workflow_script(tool_input, hook):
+    """The script a Workflow call runs, inline or from `scriptPath`; None for a saved workflow."""
     script = tool_input.get("script")
     path = tool_input.get("scriptPath")
     if path:
@@ -94,18 +108,18 @@ def check_workflow(tool_input, hook, opts):
             with open(path) as f:
                 script = f.read()
         except OSError:
-            return []  # the Workflow tool reports a bad path itself
-    if not script:
-        return []
+            return None  # the Workflow tool reports a bad path itself
+    return script or None
 
+
+def agent_calls(script):
+    """Each agent(...) call of a script: (line, snippet, options as code, original text, agentType)."""
     code = mask(script)
     calls = []  # (where "agent" starts, where its "(" is, end of the call)
     for m in AGENT_CALL.finditer(code):
         start = m.end() - 1
         calls.append((m.start(), start, start + len(call_text(code, start))))
-
-    problems = []
-    pins = {}
+    out = []
     for name_at, start, end in calls:
         # Blank out nested agent(...) calls so their options can't satisfy this one.
         chars = list(code[start:end])
@@ -118,7 +132,17 @@ def check_workflow(tool_input, hook, opts):
         original = script[start:end]
         line = script.count("\n", 0, name_at) + 1
         snippet = " ".join(script[name_at:end].split())[:80]
-        agent_type = inline_agent_type(original, call)
+        out.append((line, snippet, call, original, inline_agent_type(original, call)))
+    return out
+
+
+def check_workflow(tool_input, hook, opts):
+    script = workflow_script(tool_input, hook)
+    if not script:
+        return []
+    problems = []
+    pins = {}
+    for line, snippet, call, original, agent_type in agent_calls(script):
         if agent_type == "fork":
             if not opts.get("allow_forks", False):
                 problems.append(fork_problem(f"line {line}", opts))
@@ -126,10 +150,12 @@ def check_workflow(tool_input, hook, opts):
         if agent_type and agent_type not in pins:
             pins[agent_type] = definition(agent_type, hook)
         covered = pins.get(agent_type, {})
-        missing = [k for k in FIELDS if k not in covered and not re.search(rf"\b{k}\s*:", call)]
+        missing = [
+            k for k in FIELDS if k not in covered and not re.search(rf"\b{k}\s*:", call)
+        ]
         if missing:
             problems.append(f"line {line}: missing {', '.join(missing)} in {snippet}")
-        inline = [(m.end(), original[m.end():]) for m in MODEL_KEY.finditer(call)]
+        inline = [(m.end(), original[m.end() :]) for m in MODEL_KEY.finditer(call)]
         if inline:
             for _, rest in inline:
                 lit = MODEL_LITERAL.match(rest)
@@ -142,7 +168,9 @@ def check_workflow(tool_input, hook, opts):
                     continue
                 model = next(g for g in lit.groups() if g is not None)
                 if not is_allowed(model, opts):
-                    problems.append(f"line {line}: model {model!r} is not allowed (use {allowed_text(opts)})")
+                    problems.append(
+                        f"line {line}: model {model!r} is not allowed (use {allowed_text(opts)})"
+                    )
         elif covered.get("model") and not is_allowed(covered["model"], opts):
             problems.append(
                 f"line {line}: agent definition {agent_type!r} runs on model {covered['model']!r}, "
