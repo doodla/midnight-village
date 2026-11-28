@@ -20,7 +20,6 @@ class PaperParts {
     this.pinnedStep = 8,
     this.bannerAngle = -0.012,
     this.bannerDepth = 4.5,
-    this.bannerCandle = 0.78,
     this.bannerStep = 13,
     this.barDepth = 2,
     this.plaqueDepth = 3.4,
@@ -59,8 +58,6 @@ class PaperParts {
     this.lanternGlowAlpha = 0.5,
     this.foldShade = 0.18,
     this.flapLight = 0.12,
-    this.squareLantern = 0.62,
-    this.squareVeil = 0.8,
     this.squarePortraitFew = 84,
     this.squarePortraitMany = 64,
     this.squarePortraitLeast = 48,
@@ -127,10 +124,6 @@ class PaperParts {
   final double bannerAngle;
   final double bannerDepth;
 
-  /// How much of the timer's line the night board's candle stands as high as
-  /// on a banner: the whole of it (the flame above, the ledge below) sits
-  /// inside the slip, whose torn edges and turn take a few pixels.
-  final double bannerCandle;
   final double bannerStep;
   final double barDepth;
 
@@ -240,13 +233,6 @@ class PaperParts {
   /// ink) and the flap a hair lighter (toward the ground's light), as shares.
   final double foldShade;
   final double flapLight;
-
-  /// 08's wall lantern, of the end board's lantern's size.
-  final double squareLantern;
-
-  /// 08's sky: how much of the night lies over the dawn's layers, so the
-  /// clock is the loudest thing in it.
-  final double squareVeil;
 
   /// 08's deck portraits: the widest, with six roles or fewer and with more;
   /// the least that still reads as a face (below it the cards become

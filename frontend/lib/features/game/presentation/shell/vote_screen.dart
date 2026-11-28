@@ -7,13 +7,12 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
-import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/square_foot.dart';
-import '../../../../design_system/primitives/square_sky.dart';
+import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
@@ -84,9 +83,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
   }
 }
 
-/// 09 Vote under the square's sky (Shadow paper; the first-time play spec,
-/// 09): the vote's clock in 08's strip of night sky with the wall lantern;
-/// on the board, "Who dies today?" and every player as a slip of paper in
+/// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner,
+/// "Who dies today?"; on the board every player as a slip of paper in
 /// seat order ([VoteRows], [VoteSlip]): those this phone may vote for are
 /// buttons, its own is never listed.
 /// None is picked until a tap; the pick lifts and wears the paper mark, a tap
@@ -170,17 +168,12 @@ class _VoteViewState extends State<VoteView> {
     final count = progress == null
         ? null
         : VoteCopy.progress.fill({'d': progress.done, 'n': progress.needed});
-    final type = context.skin.typography;
     return OpenDay(
       child: ScreenFrame(
         ground: GroundKind.night,
         dress: Dress.paper,
         bleed: true,
-        topSlot: SquareSky(
-          countdown: widget.clock,
-          title: VoteCopy.headline,
-          clock: SkyClock.vote,
-        ),
+        topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
         fitsHeight: true,
         minBodyHeight: context.skin.parts.squareLeastBody,
         body: Column(
@@ -191,23 +184,11 @@ class _VoteViewState extends State<VoteView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: Space.md),
-                    // Drawn for the eye; the sky speaks it, once.
-                    ExcludeSemantics(
-                      child: FitWords(
-                        VoteCopy.headline,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: type.screenTitle.copyWith(
-                          color: context.ground.text,
-                        ),
-                      ),
-                    ),
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(
                           Space.md,
-                          Space.xs,
+                          Space.md,
                           Space.md,
                           Space.md,
                         ),

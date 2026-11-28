@@ -245,7 +245,7 @@ Each is a wired screen (`TalkScreen`, `VoteScreen`: `/me/` with the outbox on it
 callbacks (`TalkView`, `VoteView`; the component sheet's 08 and 09 pages and so the cold-read pack draw these views).
 08 is the square
 (the owner's choice, 23 November 2026; `talk_screen.dart` and `talk_square.dart`, dressed in paper on the night's ground, edge to edge: `ScreenFrame(bleed: true)`):
-the clock (40) in a strip of night sky with the wall lantern (`SquareSky`; "The village wakes" is its spoken header, not drawn);
+the `ClockBanner` ("The village wakes", the owner's option A);
 the board (`BoardFrame`) holding the deck in play
 (`SquareBoard`, `DeckPile`: one pile per role in the deck's order, "3 Villagers" where there are several, the Werewolf team's red, a tap or a hold opens the role sheet)
 and every player as a name tag in seat order (`NameTag`, the sigil of every screen; your own carries your wax seal; no marks: who is ready is never shown),
@@ -268,7 +268,7 @@ On the cobbles (`BoardFoot`) the screen's one amber action "Ready to vote" with 
 in navy once tapped (`PrimaryButton.on`), tapped again to take it back, never locked, a toggle through the ready lane (`setReady(!ready)`).
 The host has no controls on 08 (spec: no host button);
 none were there to move. 09 is the same square in paper (24 November 2026, `vote_screen.dart`, `vote_rows.dart`):
-the vote's clock (`timerVote`) in the same `SquareSky` (`SkyClock.vote`; "Who dies today?" its spoken header, and drawn at the board's top);
+the same `ClockBanner` ("Who dies today?");
 on the board every other player as a `VoteSlip` in seat order (`VoteView.votable(me)`, from `/me/`'s `vote_targets`; this phone's own is never listed), each a
 button; on the cobbles (`SquareFoot`) the one plaque:
 "Pick a name" in the kit's locked form (a tap nudges the slips), "Lock in {name}", then "Locked", the count under its words ("1 of 5 locked");

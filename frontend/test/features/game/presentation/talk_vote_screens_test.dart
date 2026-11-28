@@ -14,7 +14,7 @@ import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
-import 'package:midnight_village/design_system/primitives/square_sky.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -97,10 +97,14 @@ void main() {
       await s.settle(tester);
       expect(find.byType(TalkScreen), findsOneWidget);
       await _putAway(tester);
-      final band = tester.widget<SquareSky>(find.byType(SquareSky));
+      final band = tester.widget<ClockBanner>(find.byType(ClockBanner));
       expect(band.countdown?.secondsNow, 14);
       expect(band.title, TalkCopy.headline);
-      expect(find.text(TalkCopy.headline), findsNothing, reason: 'spoken');
+      expect(
+        find.text(TalkCopy.headline),
+        findsOneWidget,
+        reason: 'drawn on the banner (the owner\'s option A)',
+      );
       final parsed = GameMe.fromJson(me);
       final tags = tester.widgetList<NameTag>(find.byType(NameTag));
       expect(
@@ -472,8 +476,8 @@ void main() {
       await s.settle(tester);
       expect(find.byType(VoteScreen), findsOneWidget);
       expect(find.text(VoteCopy.headline), findsOneWidget);
-      final sky = tester.widget<SquareSky>(find.byType(SquareSky));
-      expect((sky.countdown?.secondsNow, sky.clock), (14, SkyClock.vote));
+      final sky = tester.widget<ClockBanner>(find.byType(ClockBanner));
+      expect(sky.countdown?.secondsNow, 14);
       final rows = tester.widgetList<VoteSlip>(find.byType(VoteSlip));
       // Every other player; this phone's own name is never listed.
       expect(rows.map((r) => r.name), ['Ben', 'Cleo', 'Dev', 'Esme']);
@@ -699,7 +703,7 @@ void main() {
                 (w.decoration as BoxDecoration).gradient!.colors.first.a == 0,
           );
           final inBand = find
-              .descendant(of: find.byType(SquareSky), matching: fades)
+              .descendant(of: find.byType(ClockBanner), matching: fades)
               .evaluate()
               .toSet();
           return fades.evaluate().any((e) => !inBand.contains(e));

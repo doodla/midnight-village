@@ -5,7 +5,6 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
-import 'package:midnight_village/design_system/primitives/square_sky.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/primitives/twine.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
@@ -118,17 +117,6 @@ final List<PartSample> talkPartsCatalogue = [
     PartState.pressed,
     (c) =>
         const SealedNote(label: 'My night', token: TokenId.crow, pressed: true),
-  ),
-  PartSample(
-    'SquareSky',
-    PartState.rest,
-    (c) => const SizedBox(
-      width: 340,
-      child: SquareSky(
-        countdown: Countdown.held(192),
-        title: 'The village wakes',
-      ),
-    ),
   ),
   // My night held: a story's cards and its threads with heads.
   PartSample(

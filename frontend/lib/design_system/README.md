@@ -191,10 +191,8 @@ is every component's own code, kept exactly as it was (the owner has not asked f
 | Rule / SideRule | a hairline, or a line down a block's side | no line: the room it takes | `frontend/lib/design_system/primitives/rule.dart` |
 | PaperBanner | its words on the ground | torn bone paper with two pins | `frontend/lib/design_system/primitives/paper_banner.dart` |
 | TextBacking | nothing | a name plate: a cut-paper tag behind the words (paint only), the words in the tag's ink | `frontend/lib/design_system/primitives/text_backing.dart` |
-| TimerBand | a band with the clock, the sun or the bar | the same band; the night board's sits on a banner | `frontend/lib/design_system/primitives/band.dart` |
-| WorldTimer | the seconds beside a candle on a panel with a hairline frame | the same panel with no frame | `frontend/lib/design_system/primitives/world_timer.dart` |
+| ClockBanner | a strip of night: the title, the time left in a slot of fixed width, a bar along its foot | the same on a torn paper banner, pinned, over the screen's own scene; every timed screen's one clock | `frontend/lib/design_system/primitives/clock_banner.dart` |
 | Countdown, ClockTick | what a clock counts (a stage's deadline by the server's clock, or held still for a picture); only the clock primitives read it, in a `ClockTick` that rebuilds them alone each second, in its own build scope (as a `LayoutBuilder` has: a tick never reaches the screen's layout builders, which would lay out and paint the screen again) and a room where layout and paint stop (`clock_users_test.dart`, the sweep's rest rule) | the same | `frontend/lib/design_system/primitives/countdown.dart` |
-| CandleGauge | the paper candle (art) on a ledge with a hairline | the candle on a ledge with no hairline (the candle is art) | `frontend/lib/design_system/primitives/candle_gauge.dart` |
 | PaperMark | not drawn (a pick is a ring) | a drop of wax with a tick cut from paper laid on it (filled, with a shadow; no ring): the one mark for picked and done | `frontend/lib/design_system/primitives/paper_mark.dart` |
 | PaperSeal | a scalloped seal with a padlock | a disc of red wax with the padlock in bone, no ring | `frontend/lib/design_system/primitives/paper_seal.dart` |
 | PaperPin | takes no room | a flat pin: only where something is pinned (a notice, a slip) | `frontend/lib/design_system/primitives/paper_pin.dart` |
@@ -216,7 +214,6 @@ is every component's own code, kept exactly as it was (the owner has not asked f
 | NameTag | the player's sigil and their name, no paper | a player in the square (08): a tag of bone paper set a hair off square, the player's sigil in a small disc (your own tag: your wax seal) and their name in the name face, set smaller rather than cut; not a button | `frontend/lib/design_system/primitives/name_tag.dart` |
 | DeckPile | the role's words alone ("3 Villagers") | one role of the deck in play: a board card (bone, the Werewolf team's red) with the role on the strip at its foot, the other copies fanned behind it; a tap or a hold opens the role | `frontend/lib/design_system/primitives/deck_pile.dart` |
 | SealedNote | its words ("My night") | a folded note of bone paper, the flap a fold of the same paper (filled, no line), sealed with the player's own wax; held, it sinks into its shadow; until learned its seal lifts and settles once (the hold taught by doing it) | `frontend/lib/design_system/primitives/sealed_note.dart` |
-| SquareSky | the dawn's layers, the clock, the lantern's picture | a strip of night sky over the dawn's far roofs and gallows under a veil of the night, the clock large in its middle (08's talk clock, or 09's larger vote clock: `SkyClock`), the wall lantern lit at its right, the board's roof along its foot | `frontend/lib/design_system/primitives/square_sky.dart` |
 | SquareFoot | the screen's one button, with a failed send's line above it | the cobbles under a day board (08, 09) and on them the screen's one plaque, no wider than the square's, a failed send's quiet line above it | `frontend/lib/design_system/primitives/square_foot.dart` |
 | VoteSlip | the vote's `PlayerRow` (picked: lift and outline; locked: red with a seal) | a player on the vote's board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, locked it is cut in dried-blood red with the wax seal on its sigil (the owner's red row; the one red that is not a team's), the others lie down and dim | `frontend/lib/design_system/primitives/vote_slip.dart` |
 
@@ -402,9 +399,9 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   (the touch kept as a share of the card, through `OverlayPortal.overlayChildLayoutBuilder`), so a screen that changes under a held finger
   (a browser's bar, a turned phone) moves the face with the card, and it never reaches past the screen's edges (`hold_to_reveal_test.dart`);
   text scale capped at 1.6, words out of semantics unless activated.
-  Elsewhere in the screens branch: `PrimaryButton.checkMark` (a done tick), `WorldTimer.format`
-  ("14 s" under a minute, "4:12" from a minute, `CommonCopy.seconds`; a bare number was not read as seconds), `WorldTimer` and `TimerBand` with a null `Countdown`
-  (a stage with no deadline shows no count), `TimerBand` with no share
+  Elsewhere in the screens branch: `PrimaryButton.checkMark` (a done tick), `ClockBanner.format`
+  ("14 s" under a minute, "4:12" from a minute, `CommonCopy.seconds`; a bare number was not read as seconds), `ClockBanner` with a null `Countdown`
+  (a stage with no deadline shows no count), with no share
   (a countdown with no share: the bar is unlit; nothing is drawn that the server did not say) and with the screen's `title`
   beside its number (under it where they do not fit side by side), the talk's sun kept clear of the rooftops (`_SunPainter.rise`), `PeekBox(large:)`,
   `FadingScroll` (a part of a `fitsHeight` body that scrolls only when it cannot fit) and a `fitsHeight` body under a `topSlot` given the height left under the
@@ -448,8 +445,7 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   a screen reader hears "You" then the role;
   it lifts and is picked exactly as a back is (the whole paper place is the tap target, "You" alone stays the do-nothing choice), takes no hold ring, and a hold
   on it still shows the held face (`own_card_face_test.dart`).
-  The board is dressed up: the title and the seconds on a `PaperBanner`, the candle `skin.parts.bannerCandle` of the timer's line high so it stands wholly
-  inside the slip (`board_composition_test.dart`).
+  The title and the seconds are the `ClockBanner` in the frame's top slot.
   Of the seats' splits it takes the one with the largest cards that keeps every name at the 14 px floor (`ReadingFloor.act`)
   (cards within 8% of each other: fewer rows), every card up to `BoardLayout.largest`
   (168: the cards use the height the phone gives them, so a small table's cards grow past the mocks' 96 and there is no dead band; past 96 each gap keeps `BoardLayout.breath`, and the token grows a little with the card, `FaceDownCard.ownerTokenGrowth`)
@@ -486,30 +482,8 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   what is to spare (little: the cards grew to the room) goes in equal shares above the seats, between the rows and between them and the band
   (the rule with "or" in the middle of that last one), so no gap is a dead band
   (`board_composition_test.dart`: every gap holds what the design puts in it and at most 40 px more, 72 at three seats where two cards are as wide as the phone allows (the 64 px timer line gives the 8 px the smaller title left); none where the cards are already at their smallest).
-  The title is the prompt's (`NightPrompt.title`), in a room two lines high at the question token
-  (`NightBoard.titleLines`; the same on every role's board, the room the taller of those two lines and the timer's line, the title set smaller only if two lines are not enough, never under 0.8 of the size, and never with a word alone on its last line (`FitWords(noWidow: true)`: "Swap with a / center card"): `board_sweep_test.dart`, exact):
-  the role's night line in a few words on a phone with a choice
-  ("Look at cards" for the Seer, whose board says the rest; each passes the spec's "which, how many, where" test), "The village sleeps" on a sleeper's
-  (an accepted tell); beside the seconds and the candle, so the board under it sits alike on every phone.
-  The candle is `CandleGauge` (`frontend/lib/design_system/primitives/candle_gauge.dart`):
-  the paper candle of the candle picture cut into three sprites
-  (`frontend/tool/candle/cut_candle.py` writes `assets/skins/shadow_paper/candle/{wax,flame,holder}.webp`; `CandleArt` in the skin holds where each lies), so the paper's
-  grain, red drips, lit lip and iron holder are the art's own;
-  each casts a hard shadow, a little warm light lies on the village behind the flame
-  (`CandleArt.light`, the flame's own colour: part of the picture, not the interface's accent, so the one-amber rule, which is about the interface's fills and is tested on the ground's roles, is not touched),
-  a soft dark nook behind the stick keeps the village's chimney from reading as a ghost of the wax, and it stands on a small ledge.
-  The seconds and the candle are one unit at the right of the title, inside the page margin (its right edge is the button's):
-  the seconds in the one timer style
-  (`timerSmall`, 64 px, the same as 05, with the unit "s" at a share of the number as the vote's and the talk's clocks draw it: `ClockFigure`) at its own size
-  whatever the text size, in a slot as wide as the widest they can read in their form ("88 s", or "8:88" from a minute) with the right edge fixed, so nothing
-  shifts as the digits change; the candle (`WorldTimer.candleCompact`, `CandleGauge` as high as the timer's line) stands beside them, level, a gap of `Space.sm`
-  between. The header is as high as the timer's line (the taller of that and two title lines), which is the room the layout gives the title, so the title is at
-  its role's size (24; set smaller only where two lines are not enough, never under 0.8 of it) and on two lines at most, at any width, text size or time on the
-  clock (`board_sweep_test.dart`). Its wax burns down into the holder and its flame shrinks with the window, slowly at first and steeper toward the end
-  (`CandleGauge.burnCurve`: the last five seconds of 30 take a fifth of the stick)
-  (the share of `NightBoard.countdown`, `StageShare.left`, so from the server's `stage_started_at` and deadline; none shows it whole) in a step each second with the number,
-  never out (a small flame and a stub at the end), no tween, nothing moving between steps, nothing different under reduce motion;
-  The seconds are what a screen reader hears (the candle is excluded).
+  The title is the prompt's (`NightPrompt.title`) on the clock banner, two lines at most, never a word alone on its last line (`FitWords(noWidow: true)`):
+  the role's night line in a few words on a phone with a choice ("Look at cards" for the Seer), "The village sleeps" on a sleeper's (an accepted tell).
   Behind the title is a quiet strip of the night village
   (`TopArtLayout.strip`: 170 tall under a half veil of the ground, fading out, and at a table of three on a tall phone taller by `NightBoard.stripShare` of the height beyond `tallPhone`, to `stripMost`, taking the air two big cards leave (`ScreenFrame.topArtExtra`; nothing moves), the layered night village (`ScreenFrame.topScene` with `topSceneFrom`: `LayeredArt(from:)` starts the box at `NightBoard.villageFrom`, a canvas row under the moon, whatever the status bar adds); the title stays above 7:1 on it, `board_composition_test.dart`).
   Touch: every card, whatever it is and whatever the role, dips 2 px the frame a finger lands (`FaceDownCard.dip` through `Pressable`, the shadow staying where it was) and
@@ -539,8 +513,7 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   What says something true is in full ink:
   `PrimaryButton.done` ("✓ Nothing to do", "✓ Locked"), the counts (`ProgressPips`, 17 bold), `TextAction`
   (a quiet underlined word in the small button type: a guest's "Leave" on 02 and 11).
-  A clock's unit is set at `0.4` of its number on the bands (`TimerBand`), the number is measured by its shape ("0:00") so the band's layout holds still while
-  it ticks, and the sun's sky takes at most `TimerBand.skyShare` of a short phone's height.
+  A clock's unit is set at `0.4` of its number (`ClockFigure`).
 - **The scanner's pieces** (`frontend/lib/design_system/primitives/viewfinder.dart`):
   `Viewfinder` (a paper window, its content set in, four corners that close in and turn to ink when `found`), `ViewfinderBrackets` (the corners, a painter),
   `ScanGlyph` (the same corners round a small code, drawn: the art set has no glyph for it) and `GlyphButton`
@@ -576,8 +549,7 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   `frontend/test/helpers/component_sheet.dart` rebuilds each mock that way (the pages `join` to `results`), so copy from there.
   Primitives: `ScreenFrame`
   (`fitsHeight` for a body that never scrolls; with `topArt` + `TopArtLayout` (`fill`: the picture takes the height the body leaves, never taller than its own shape so the scene is never cropped at the sides, the body at its foot; the picture is decoration and gives way first, by rule: a short phone, large text or the keyboard up push it off the top, never the body down past the foot, so 01's buttons are on the first screen at 360 x 640; `actionsFollow` puts the `actions` (01's numbers and "Get the app") in the scroll under the body instead of pinned, at the page's foot when it all fits, reached by scrolling, with the fade as the hint, when it does not; 01), or a full-bleed `topSlot`),
-  `Band`, `TimerBand.bar` (the vote's), `SquareSky` (the talk's), `WorldTimer.candle`/`.candleCompact`
-  (with `lineHeight: WorldTimer.quietLine`, a quiet clock beside a title, 04's: the number and its slot set smaller together, its unit still at the reading floor),
+  `ClockBanner` (the one clock: 04, 05, 06, 08, 09 put it in `ScreenFrame.topSlot`, over their picture where they have one; `clock_banner_test.dart` holds every timed state to one banner of one size, still as the number changes),
   `PrimaryButton`
   (`.locked`, `.quiet`, `.done`: no fill, no outline, a check before its word in quiet ink, so "Chosen", "Locked" and "Ready ✓" read neither as a locked gate nor as a thing to tap; a label ending in `checkMark` has the check before the word in every phase, so 08's toggle "Ready ✓" is the same words in a button)/`SecondaryButton`(`.paper`)
   at a `ButtonSize`, `SkinField.paper` (the name, in the `name` role)/`.code`, `PaperCard`, `Pill`, `PresetChip`, `StatusDot`, `TagChip`, `CountBadge`,
@@ -610,8 +582,7 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   Fixed sizes are maximums: thumbnails, face-down cards and the candle shrink to their parent.
 - **The vote in paper (09, Shadow paper, 24 November 2026)**:
   the vote is dressed up as 08's square is:
-  the same `SquareSky` (with the vote's own clock, `SkyClock.vote`, `timerVote`, set smaller rather than pushed off), the same `BoardFrame` with "Who dies
-  today?" drawn at its top (the sky speaks it), every other player as a `VoteSlip` in seat order (this phone's own is never listed), and the same cobbles and
+  the same `ClockBanner` ("Who dies today?" its title), the same `BoardFrame`, every other player as a `VoteSlip` in seat order (this phone's own is never listed), and the same cobbles and
   plaque (`SquareFoot`, moved out of 08's screen code) with the count under the plaque's words ("1 of 5 locked", where the pips were).
   "Pick a name" is the kit's locked form, and a tap on it nudges the slips (the `vote_lock` cue's wave, `CueReplay`).
   The ground is the night's, so the vote declares `OpenDay` (`frontend/lib/design_system/feel/haptics.dart`):
@@ -746,7 +717,7 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
 names 16 in the display serif (`name`; `nameSmall` 14 under a board card), screen questions 24 (`screenTitle`, `headline`), headings 20 (`title`, `heading`),
 body 14 (`lede`, `body`, `action`; `bodyLarge` and `bodyStrong` 15, `code` 15, `cue` 16), buttons 15 in the text face, labels 12 (`caption`, `tag`, `badge`),
 the hero lines 36 / 28 / 32 / 32 (`heroTitle`, `heroCode`, `heroVerdict`, `heroWinner`), `display` 28.
-The timers (84, 76, 64: the night board's seconds are `timerSmall` too, the one timer style, the unit at a share of the number) and the role on your own card
+The one clock (`timer`, 40, on the `ClockBanner`) and the role on your own card
 (`heroRole` 46) stay as big as the mocks drew them.
 A mock's bigger number is never copied. The reading floor is body 14, labels 12 (`ReadingFloor.act`, `.caption`; the gallery checks them).
 The layout that follows the type is the plain value on its enum:
@@ -839,10 +810,7 @@ one screen is a sheet of paper that moves on a hard edge
   the clouds drift 16 canvas px into place from 150 to 425 ms, and last, from 250 to 500 ms, the moon is lowered into its sky from above the top edge
   (220 canvas px, 110 on a phone), so it is still coming when the sheet is within 2 px of rest (`scene_shell_test.dart` holds it).
 - **Dawn, the day breaks**: the night sheet sinks off the screen on its top edge, its shadow thinning as it goes;
-  the talk, whole and live underneath, has its own header come into its window (`SquareSky`, the layered dawn under a veil of the night):
-  the hills, the middle roofs and the gallows on them rise from 300 canvas px below as one bank (so no edge of one shows free of what hides it), the near roofs
-  12 px further, the birds drift in (there is no sun: the square is lit by its lantern);
-  the sky stays and the clock under it does not move.
+  the talk, whole and live underneath, is uncovered with its clock banner still.
 The header pictures know the scene by `SceneArrival` (`frontend/lib/design_system/primitives/scene_arrival.dart`):
 an inherited 0-to-1, eased (`progress`: the sheet's landing), and the scene's own clock (`scene`, linear over `Motion.scene`), only for the arriving screen
 while a scene runs; `ArrivalShift` moves a picture by its own height times what is left of it, and `LayeredArt` moves each layer from its `from` to rest
@@ -873,7 +841,7 @@ A shadow cast on another layer (`clipTo`: the clouds' on the moon) is drawn over
 04: the plate, the clouds' shadows on the sky, the moon, the shadows on the moon, the clouds;
 the clouds (and their shadows, on the sky and on the moon) start 16 px left (dark) or right (cream), the moon 220 px up.
 08: the sky, the sun and its dotted path
-(`SceneSlot('sun')`: drawn by `TimerBand`, under the hills, so the path's ends and the sun at the start and end of the day are behind them), the far hills, the
+(`SceneSlot('sun')`: drawn under the hills, so the path's ends and the sun at the start and end of the day are behind them), the far hills, the
 birds, the middle roofs, the gallows, the near roofs.
 The sun is the paper sprite on the path (`SceneArc`, in canvas pixels, the control raised so the sun clears the far ridge):
 `rise` (0.33) of the way along at 0 of the talk (just clear of the ridge), `set` (0.79) at 1

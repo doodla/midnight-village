@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
-import 'package:midnight_village/design_system/primitives/candle_gauge.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/count_badge.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
@@ -34,10 +34,8 @@ import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
 import 'package:midnight_village/design_system/primitives/value_stepper.dart';
 import 'package:midnight_village/design_system/primitives/you_tag.dart';
-import 'package:midnight_village/design_system/primitives/band.dart';
 import 'package:midnight_village/design_system/primitives/viewfinder.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/hold_cue.dart';
@@ -455,20 +453,15 @@ final List<PartSample> partsCatalogue = [
     (c) => const TextBacking(child: Text('Words over the village')),
   ),
   PartSample(
-    'TimerBand',
+    'ClockBanner',
     PartState.rest,
-    (c) => SizedBox(
-      width: 260,
-      child: TimerBand.bar(
+    (c) => const SizedBox(
+      width: 340,
+      child: ClockBanner(
         countdown: Countdown.held(40, share: 0.6),
-        title: 'Talk',
+        title: 'The village wakes',
       ),
     ),
-  ),
-  PartSample(
-    'WorldTimer',
-    PartState.rest,
-    (c) => const WorldTimer.candle(countdown: Countdown.held(14)),
   ),
   PartSample('PaperMark', PartState.rest, (c) => const PaperMark(size: 30)),
   PartSample(
@@ -492,12 +485,6 @@ final List<PartSample> partsCatalogue = [
     'PaperLantern',
     PartState.rest,
     (c) => const PaperLantern(width: 20, lit: 1),
-  ),
-  PartSample(
-    'CandleGauge',
-    PartState.rest,
-    (c) =>
-        const SizedBox(width: 60, child: CandleGauge(share: 0.6, height: 90)),
   ),
   // ---- Scanner
   PartSample(

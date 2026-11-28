@@ -2,13 +2,13 @@ import '../../../helpers/finger.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
@@ -439,7 +439,7 @@ void main() {
       expect(find.byType(NightWaitScreen), findsOneWidget);
       expect(find.text(CommonCopy.nightTitle), findsOneWidget);
       expect(
-        tester.widget<WorldTimer>(find.byType(WorldTimer)).countdown,
+        tester.widget<ClockBanner>(find.byType(ClockBanner)).countdown,
         isNull,
       );
       s.meReplies!.releaseAll();
@@ -464,15 +464,15 @@ void main() {
       expect(board.seats, hasLength((me['players'] as List).length));
       expect(board.prompt.stage, me['stage']);
       expect(board.countdown?.secondsNow, 14);
-      // The candle: the share of the window left, from the server's own
-      // `stage_started_at` and deadline, the same as the talk's sun.
+      // The bar: the share of the window left, from the server's own
+      // `stage_started_at` and deadline, as every clock banner's.
       final parsed = GameMe.fromJson(me);
       final length = parsed.deadline!
           .difference(parsed.stageStartedAt!)
           .inMilliseconds;
       expect(board.countdown?.shareNow, closeTo(14000 / length, 1e-9));
       expect(
-        tester.widget<WorldTimer>(find.byType(WorldTimer)).countdown,
+        tester.widget<ClockBanner>(find.byType(ClockBanner)).countdown,
         board.countdown,
       );
       await s.close(tester);

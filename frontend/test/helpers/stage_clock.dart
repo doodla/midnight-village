@@ -2,10 +2,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/band.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
-import 'package:midnight_village/design_system/primitives/square_sky.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/live_game.dart';
@@ -20,8 +18,8 @@ import 'screen_sweep.dart';
 // under the hood"; 04 had a deadline and no clock). Two halves:
 // - [stageClockProblems], a rule the screen sweep holds every catalogue state
 //   to (sweep_run.dart): a game screen the shell shows from a `/me/` that
-//   carries a `deadline` draws a clock with its number, on the screen, and a
-//   night candle lies on no card and no main button;
+//   carries a `deadline` draws a clock with its number, on the screen, and
+//   the clock lies on no card and no main button;
 // - [clockOf], what each timer the table can set (`Length`, every one the
 //   server reads) shows, decided once per timer: a new timer does not build
 //   until it is placed here.
@@ -77,14 +75,8 @@ GamePhase? _phaseOf(AppScreen screen) => switch (screen) {
 
 /// The clocks drawn: (the widget, the seconds it shows).
 Iterable<(Element, int?)> _clocks() sync* {
-  for (final e in find.byType(WorldTimer).evaluate()) {
-    yield (e, (e.widget as WorldTimer).countdown?.secondsNow);
-  }
-  for (final e in find.byType(SquareSky).evaluate()) {
-    yield (e, (e.widget as SquareSky).countdown?.secondsNow);
-  }
-  for (final e in find.byType(TimerBand).evaluate()) {
-    yield (e, (e.widget as TimerBand).countdown?.secondsNow);
+  for (final e in find.byType(ClockBanner).evaluate()) {
+    yield (e, (e.widget as ClockBanner).countdown?.secondsNow);
   }
 }
 
@@ -115,7 +107,7 @@ List<String> stageClockProblems(WidgetTester tester, Size screen) {
   if (counting.isEmpty) {
     return [
       'the stage has a deadline in /me/ and no clock counts it down '
-          '(WorldTimer, SquareSky or TimerBand with its seconds)',
+          '(ClockBanner with its seconds)',
     ];
   }
   final problems = <String>[];
@@ -125,11 +117,10 @@ List<String> stageClockProblems(WidgetTester tester, Size screen) {
       problems.add('the clock is off the screen: ${e.widget.runtimeType} $r');
     }
   }
-  // The night's candle stands among the cards: it covers none of them (04's
-  // card turns over in that same frame), nor the main button. A face held
-  // on the night board shows above the finger, over anything, only while
-  // it is held: not a card at rest.
-  final candles = find.byType(WorldTimer);
+  // The clock covers no card (04's card turns over in that same frame), nor
+  // the main button. A face held on the night board shows above the finger,
+  // over anything, only while it is held: not a card at rest.
+  final candles = find.byType(ClockBanner);
   problems.addAll(
     apartProblems(
       Apart.from('the clock and a card', candles, find.byType(FaceDownCard)),

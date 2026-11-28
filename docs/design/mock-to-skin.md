@@ -132,9 +132,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 |---|---|
 | Sleeping-village picture 330, focus 50% 0%, fading from 200; title at 286 | `ScreenFrame(topArt: skin.art.sleepingVillage)` (`TopArtLayout.scene`; snap: fade from 160, body from 282) |
 | "The village sleeps" 34, lh 1.05, centred | `type.screenTitle` |
-| Candle panel: #1d2145, 2 px hairline ring, radius 6, padding 10/22/10/10, gap 16 | `WorldTimer.candle` (`ground.panel`, `ground.hairline`, `shape.ring`, `shape.radius`) |
-| Candle 66 x 88, radius 4, focus 50% 62% | inside it (`WorldTimer.candleSize`, `shape.radiusSmall`, `ArtSet.sceneFocus`); shrinks on a narrow phone |
-| "19" 64 lh 1 | `type.timerSmall` |
+| Candle panel, candle 66 x 88, "19" 64 | **Replaced** by the `ClockBanner` (28 November 2026: one clock on every screen) |
 | "seconds / of night" 12/700 +0.14em lh 1.4 | **Cut** by the first-time play spec ("seconds of night"): the digits stand alone |
 | Three cards 84 x 112, radius 6, 0 4 deep + 2 hairline ring, rotated -4 / 1 / 5 deg, gap 18 | `FaceDownCard(size: FaceDownSize.scatter, tilt: Tilt.scatter(i))` (`elevation.lying`, `SkinTilt.scatter`); not on 05 any more (05 is only the title and the candle) |
 | "Tap the cards while you wait" 15/600 quiet | **Cut** by the first-time play spec (05 is only the title and the candle) |
@@ -149,7 +147,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | "Your turn" 12/700 +0.14em quiet | **Cut** by the first-time play spec ("Your turn") |
 | "Seer" Gloock 26 lh 1.1 | **Cut**: the board's headline is "The village sleeps" on every phone (`type.screenTitle`, `FitWords`); the role is on the held face of "You" |
 | Header gap 10 | `Space.smPlus` |
-| Corner timer: candle 44 x 58 with hairline ring, gap 10, "14" 34 lh 1, "s" 13/700 quiet at 3 | `WorldTimer.candleCompact` (`CandleGauge`: the candle picture's paper candle cut into sprites, standing from above the title's top to below its foot on a ledge, its wax and flame shrinking with the window one step a second, standing beside the number as high as its line; the number is `type.timerSmall`, the one timer style (64, the unit at a share of it: `ClockFigure`), centred in the header's line; pass 2 of #28 replaced the 44 x 58 thumbnail). Beside it the title on two lines at most at the question token (`FitWords(maxLines: 2, noWidow: true)`, set smaller only where it must); the board's words grow with the text size to `NightBoard.labelScale` (1.3) |
+| Corner timer: candle 44 x 58, "14" 34 | **Replaced** by the `ClockBanner` (the title at the left on two lines at most, `FitWords(noWidow: true)`; the number at the right in a slot of fixed width) |
 | Prompt 26 lh 1.15, margin-top 4 | **Cut**: what this phone may do is on the held face of "You" (the `hold` ring is on it only on a device that has never held a face) |
 | Player cards 78 x 106, radius 6, ring 2 hairline, 0 4 deep; margin-top 14 | `FaceDownCard(owner:, ownerName:)` (`elevation.lying`), placed by `BoardLayout`: balanced rows, never one card alone on a row (but at three others, the pair with a centred third, where that fills a tall phone), the largest cards that keep every name at its floor and every row on screen, up to `BoardLayout.largest` (the cards use the height the phone gives them; the mock's 96 is a full table's size); columns as wide as a card and `Space.lg`, or the widest name; `Space.sm` between columns, `Space.lg` between rows |
 | Picked card: ring 3 amber, 0 8 deep, up 8 | `selected: true`: lifts `Space.sm` and takes `ground.selection` (bone) at `shape.selectedRing`, a soft bone glow (`elevation.glow`) and the deeper hard shadow; a finger dips it `FaceDownCard.dip` the frame it lands; never amber or a fill |
@@ -198,9 +196,9 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 
 | Element | Primitive / role |
 |---|---|
-| Night band, full bleed, padding 26 24 0 | `ScreenFrame(topSlot: TimerBand.bar(...))` (`Space.xl` + 2 and the status bar) |
-| "18" 76 lh 0.9 -0.02em; "seconds to choose" 12/700 +0.14em in bone; gap 10 baseline | `type.timerVote`; "seconds to choose" is **Cut** by the first-time play spec; in its place beside the number, "Who dies today?" (`TimerBand.bar(title:)`, in bone), so the band is not empty and the rows get the room |
-| Bar 8 px full bleed, track hairline, 30% danger line | `TimerBand.bar(remaining:)` (`TimerBand.barHeight`, `night.hairline`, `night.dangerLine`); the share from `stage_started_at` (`StageShare`), unlit without it |
+| Night band, full bleed | `ScreenFrame(topSlot: ClockBanner(...))` |
+| "18" 76; "seconds to choose" | `type.timer` (40, the one clock); "seconds to choose" is **Cut**; "Who dies today?" is the banner's title |
+| Bar 8 px, track hairline, 30% danger line | the `ClockBanner`'s bar (`ClockBanner.barHeight`, `night.dangerLine`); the share from `stage_started_at`, unlit without it |
 | "Who dies today?" 34 lh 1.05, margin-top 6 | `type.screenTitle`, in the band (above) |
 | Rows 68 tall, radius 34/6, padding 0 16 0 8, gap 14, token 52, Gloock 26; gap 12 | `PlayerRow(size: PlayerRowSize.large, onTap:)`; `Space.md`. Sized to the room (`VoteRows`, measuring each name at the text size): `PlayerRowSize.compact` with `Space.sm` when the tall rows do not fit, scrolling with the fade (`FadingScroll`) only when nothing does. Each row keeps `Space.xs` for the lift, out of the gap, so a lifted row leaves the gaps even |
 | Picked: blood fill, 4,4 indigo, bone ring | `picked: true`: lifts and takes `ground.selection` (ink) at `shape.selectedRing`; the blood fill is cut while choosing. Once locked the pick's row turns dried-blood red with a seal on its token (owner, 22 November 2026: "B: red row and seal", replacing "stays as it is") and every other row is `dimmed: true` (owner, 20 November 2026) |

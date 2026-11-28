@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
-import 'package:midnight_village/design_system/primitives/band.dart';
-import 'package:midnight_village/design_system/primitives/square_sky.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 
 import '../../helpers/pump_skinned.dart';
@@ -12,18 +10,11 @@ import '../../helpers/pump_skinned.dart';
 /// change what is drawn. For every clock primitive, at three text sizes, in
 /// both dresses and in every form of the number, the size and place of every
 /// part inside [ClockTick] are the same as the same widget laid out with no
-/// room (a candle once shrank, and its number with it, when the room laid
+/// room (a clock once shrank, and its number with it, when the room laid
 /// its child out a second time at a tight size).
 void main() {
   final primitives = <String, Widget Function(Countdown)>{
-    'WorldTimer.candle (05)': (c) => WorldTimer.candle(countdown: c),
-    'WorldTimer.candleCompact': (c) => WorldTimer.candleCompact(countdown: c),
-    'WorldTimer quiet line': (c) => WorldTimer.candleCompact(
-      countdown: c,
-      lineHeight: WorldTimer.quietLine,
-    ),
-    'TimerBand.bar': (c) => TimerBand.bar(countdown: c, title: 'Vote'),
-    'SquareSky': (c) => SquareSky(countdown: c, title: 'Talk'),
+    'ClockBanner': (c) => ClockBanner(countdown: c, title: 'Vote'),
   };
   // "12:34", "1:11", "59 s", "16 s", "5 s".
   const forms = [754, 71, 59, 16, 5];

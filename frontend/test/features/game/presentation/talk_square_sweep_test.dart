@@ -25,7 +25,7 @@ import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
-import 'package:midnight_village/design_system/primitives/square_sky.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -268,7 +268,7 @@ void main() {
 
           final note = tester.getRect(find.byType(SealedNote));
           final button = tester.getRect(find.byType(PrimaryButton));
-          final sky = tester.getRect(find.byType(SquareSky));
+          final sky = tester.getRect(find.byType(ClockBanner));
           _inside([note, button, sky], screen, 'on the screen');
           // Scrolled pieces past the board's window are clipped by it, not on
           // the note.

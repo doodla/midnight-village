@@ -112,12 +112,8 @@ class ScreenFrame extends StatelessWidget {
     this.bleed = false,
     this.actionsFollow = false,
   }) : assert(
-         topArt == null || topSlot == null,
-         'A screen has a top picture or a top band, not both.',
-       ),
-       assert(
-         topScene == null || (topArt == null && topSlot == null),
-         'A screen has a top picture, a layered one or a top band, only one.',
+         topScene == null || topArt == null,
+         'A screen has a top picture or a layered one, not both.',
        ),
        assert(
          topScene == null ||
@@ -156,8 +152,9 @@ class ScreenFrame extends StatelessWidget {
   final double topArtExtra;
   final TopArtLayout topArtLayout;
 
-  /// A full-width part above the body (`TimerBand`), under the status
-  /// bar; it lays out its own safe-area inset.
+  /// A full-width part above the body (`ClockBanner`), under the status
+  /// bar; it lays out its own safe-area inset. With a top picture, the
+  /// picture lies behind it and the body starts under it.
   final Widget? topSlot;
 
   /// Between the pinned actions.
@@ -319,10 +316,19 @@ class ScreenFrame extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: padded.copyWith(top: layout.bodyTop + safeTop),
-            child: body,
-          ),
+          if (slot == null)
+            Padding(
+              padding: padded.copyWith(top: layout.bodyTop + safeTop),
+              child: body,
+            )
+          else
+            _slotThenBody(
+              slot,
+              Padding(
+                padding: padded.copyWith(top: under),
+                child: body,
+              ),
+            ),
         ],
       );
     } else if (slot != null && fitsHeight && minBodyHeight != null) {
@@ -349,18 +355,12 @@ class ScreenFrame extends StatelessWidget {
         ),
       );
     } else if (slot != null) {
-      final rest = Padding(
-        padding: padded.copyWith(top: under),
-        child: body,
-      );
-      top = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        // A body that sizes itself to the height is given what is left
-        // under the band.
-        children: [
-          slot,
-          if (fitsHeight) Expanded(child: rest) else rest,
-        ],
+      top = _slotThenBody(
+        slot,
+        Padding(
+          padding: padded.copyWith(top: under),
+          child: body,
+        ),
       );
     } else {
       top = Padding(
@@ -384,6 +384,17 @@ class ScreenFrame extends StatelessWidget {
             ),
     );
   }
+
+  /// The [slot], and under it [rest]: a body that sizes itself to the
+  /// height is given what is left under the slot.
+  Widget _slotThenBody(Widget slot, Widget rest) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: fitsHeight ? MainAxisSize.max : MainAxisSize.min,
+    children: [
+      slot,
+      if (fitsHeight) Expanded(child: rest) else rest,
+    ],
+  );
 
   /// The screen around [main] (what goes above the pinned actions).
   Widget _frame(BuildContext context, Ground colors, Widget main) {

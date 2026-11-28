@@ -1,6 +1,7 @@
 import '../../helpers/finger.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
@@ -10,7 +11,6 @@ import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
@@ -270,21 +270,24 @@ void main() {
     semantics.dispose();
   });
 
-  group('WorldTimer', () {
-    testWidgets('with no deadline known it is the candle alone, no number', (
+  group('ClockBanner', () {
+    testWidgets('with no deadline known it is the title alone, no number', (
       tester,
     ) async {
-      await pumpSkinned(tester, const WorldTimer.candle(countdown: null));
-      expect(find.byType(Text), findsNothing);
+      await pumpSkinned(
+        tester,
+        const ClockBanner(title: 'Night', countdown: null),
+      );
+      expect(find.byType(Text), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     test('writes seconds as the mocks do and stops at nothing', () {
-      expect(WorldTimer.format(19), '19 s');
-      expect(WorldTimer.format(60), '1:00');
-      expect(WorldTimer.format(252), '4:12');
-      expect(WorldTimer.format(0), '0 s');
-      expect(WorldTimer.format(-3), '0 s');
+      expect(ClockBanner.format(19), '19 s');
+      expect(ClockBanner.format(60), '1:00');
+      expect(ClockBanner.format(252), '4:12');
+      expect(ClockBanner.format(0), '0 s');
+      expect(ClockBanner.format(-3), '0 s');
     });
 
     testWidgets('reads out its number, or what the screen says instead', (
@@ -293,12 +296,13 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpSkinned(
         tester,
-        const WorldTimer.candle(countdown: Countdown.held(19)),
+        const ClockBanner(title: 'Night', countdown: Countdown.held(19)),
       );
       expect(find.bySemanticsLabel('19 s'), findsOneWidget);
       await pumpSkinned(
         tester,
-        const WorldTimer.candle(
+        const ClockBanner(
+          title: 'Night',
           countdown: Countdown.held(19),
           semanticLabel: '19 left',
         ),

@@ -10,11 +10,10 @@ import '../copy/copy.dart';
 import '../faces/face_content.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
-import '../primitives/candle_gauge.dart';
+import '../primitives/clock_banner.dart';
 import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
 import '../primitives/notice.dart';
-import '../primitives/paper_banner.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/paper_piece.dart';
 import '../skin/dress_style.dart';
@@ -23,7 +22,6 @@ import '../primitives/until_touched.dart';
 import '../primitives/screen_frame.dart';
 import '../primitives/text_backing.dart';
 import '../skin/art_set.dart' show LayeredSceneId;
-import '../primitives/world_timer.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/skin.dart';
@@ -121,12 +119,9 @@ class NightBoard extends ConsumerStatefulWidget {
   /// changed is told only on a held [face].
   final RoleId dealt;
 
-  /// The stage's countdown, as the server gives it, for the candle and its
-  /// number (only the clock reads it: a second going by redraws the clock,
-  /// not the board); null in a window with no deadline (the candle alone).
-  /// The candle's flame and wax burn down with the share of the window left
-  /// ([StageShare.left]: the same on every phone); with no share (the server
-  /// did not say how long the window is) the candle stands whole.
+  /// The stage's countdown, as the server gives it, for the clock banner
+  /// (only the clock reads it: a second going by redraws the clock, not the
+  /// board); null in a window with no deadline (no number).
   final Countdown? countdown;
 
   /// Sends the picks, in tap order, with the prompt's stage, and says what
@@ -162,12 +157,6 @@ class NightBoard extends ConsumerStatefulWidget {
   static const stripShare = 0.45;
   static const stripMost = 72.0;
 
-  /// The most of the header's width the seconds take.
-  static const timerShare = 0.36;
-
-  /// The lines of room a title has, at the full title size.
-  static const titleLines = 2;
-
   @override
   ConsumerState<NightBoard> createState() => _NightBoardState();
 }
@@ -197,9 +186,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// The result is up by itself, until a touch.
   @override
   var _opened = false;
-
-  /// The candle's cuts have been asked for.
-  var _candleWarmed = false;
 
   /// Which send is the latest: an answer to an older one, or to an earlier
   /// turn, is ignored.
@@ -386,7 +372,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
           distance: CueWave.boardLift,
           child: card,
         );
-        // The board is the screen: the title and the seconds, the other
+        // The board is the screen: under the clock banner, the other
         // seats in balanced rows, and in front of the player their own card
         // on its paper place beside the table's three on their strip.
         return MediaQuery.withClampedTextScaling(
@@ -399,12 +385,15 @@ class _NightBoardState extends ConsumerState<NightBoard>
             topSceneFrom: dressed ? null : NightBoard.villageFrom,
             topArtExtra: dressed ? 0 : _stripExtra(context),
             topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
+            topSlot: ClockBanner(
+              title: widget.prompt.kind.title,
+              countdown: widget.countdown,
+            ),
             body: MediaQuery.withClampedTextScaling(
               maxScaleFactor: NightBoard.labelScale,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _header(context),
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, room) {
@@ -464,76 +453,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
     return ((height - NightBoard.tallPhone) * NightBoard.stripShare).clamp(
       0.0,
       NightBoard.stripMost,
-    );
-  }
-
-  /// The title in a room two lines high at the full title size (the taller of
-  /// that and the timer's line), the same height on every phone whatever the
-  /// role (so the board below sits alike): the prompt's words wrap between
-  /// words, never leave one word alone on a line, and are set smaller only
-  /// where two lines are not enough. Beside it the timer in the one timer
-  /// style and the candle, as high as the timer's line.
-  Widget _header(BuildContext context) {
-    final title = context.skin.typography.screenTitle;
-    // The timer is the one timer style (`timerSmall`, as 05, 08 and 09 draw
-    // it), at its own size whatever the text scale.
-    final timer = context.skin.typography.timerSmall;
-    final timerLine = timer.fontSize! * timer.height!;
-    // A pixel over two lines: a wrapped title measures a hair more than its
-    // lines times the line height.
-    final titleRoom =
-        MediaQuery.textScalerOf(
-              context,
-            ).scale(title.fontSize! * title.height!) *
-            NightBoard.titleLines +
-        1;
-    final room = math.max(titleRoom, timerLine);
-    // On a banner the candle stands inside the slip, a little lower than the
-    // timer's line.
-    final candle = context.dress.isPaper
-        ? timerLine * context.skin.parts.bannerCandle
-        : timerLine;
-    if (!_candleWarmed) {
-      // The candle's cuts decoded now, for the first frame the board draws.
-      _candleWarmed = true;
-      CandleGauge.precache(context, candle);
-    }
-    // The seconds take at most this share of the header (a narrow phone with
-    // minutes on the clock sets them smaller): the title keeps its room.
-    return LayoutBuilder(
-      builder: (context, header) => PaperBanner(
-        id: #night,
-        bleed: Space.md,
-        padding: const EdgeInsets.symmetric(vertical: Space.xxs),
-        child: (context) => Row(
-          spacing: Space.md,
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: room,
-                child: Semantics(
-                  header: true,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FitWords(
-                      widget.prompt.kind.title,
-                      maxLines: NightBoard.titleLines,
-                      noWidow: true,
-                      style: title,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            WorldTimer.candleCompact(
-              countdown: widget.countdown,
-              candleHeight: candle,
-              lineHeight: room,
-              maxNumberWidth: header.maxWidth * NightBoard.timerShare,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

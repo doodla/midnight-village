@@ -280,22 +280,12 @@ const inventory = <PartEntry>[
         'a name plate: a cut-paper tag behind the words (paint only), the words in the tag\'s ink',
   ),
   PartEntry(
-    'TimerBand',
-    'primitives/band.dart',
-    plain: 'a band with the clock, the sun or the bar',
-    paper: 'the same band; the night board\'s sits on a banner',
-  ),
-  PartEntry(
-    'WorldTimer',
-    'primitives/world_timer.dart',
-    plain: 'the seconds beside a candle on a panel with a hairline frame',
-    paper: 'the same panel with no frame',
-  ),
-  PartEntry(
-    'CandleGauge',
-    'primitives/candle_gauge.dart',
-    plain: 'the paper candle (art) on a ledge with a hairline',
-    paper: 'the candle on a ledge with no hairline (the candle is art)',
+    'ClockBanner',
+    'primitives/clock_banner.dart',
+    plain:
+        'a strip of night: the screen\'s title, the time left in a slot of fixed width, a bar along its foot',
+    paper:
+        'the same on a torn paper banner, pinned, over the screen\'s own scene; the bar a strip of torn paper; every timed screen\'s one clock',
   ),
   PartEntry(
     'PaperMark',
@@ -442,13 +432,6 @@ const inventory = <PartEntry>[
         'a folded note of bone paper, the flap a fold of the same paper (filled, no line), sealed with the player\'s own wax; held, it sinks into its shadow; until learned its seal lifts and settles once (the hold taught by doing it)',
   ),
   PartEntry(
-    'SquareSky',
-    'primitives/square_sky.dart',
-    plain: 'the dawn\'s layers, the clock, the lantern\'s picture',
-    paper:
-        'a strip of night sky over the dawn\'s far roofs and gallows under a veil of the night, the clock large in its middle (08\'s talk clock, or 09\'s larger vote clock: `SkyClock`), the wall lantern lit at its right, the board\'s roof along its foot',
-  ),
-  PartEntry(
     'SquareFoot',
     'primitives/square_foot.dart',
     plain: 'the screen\'s one button, with a failed send\'s line above it',
@@ -483,8 +466,6 @@ const notAComponent = <String, String>{
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
   'primitives/screen_frame_layout.dart':
       'part of screen_frame.dart: how the screen lays its body out',
-  'primitives/timer_band.dart':
-      'part of band.dart: `TimerBand` is in the TimerBand row',
   'primitives/art_picture.dart': 'draws a picture of the art set',
   'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
   'primitives/card_back_paper.dart':

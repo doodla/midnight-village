@@ -192,4 +192,27 @@ APP: tuple[Break, ...] = (
         # Every shard of the sweep holds some 08 states.
         tests=("frontend/test/screen_cases/sweep_1of4_test.dart::08-talk",),
     ),
+    Break(
+        name="the_clock_slot_sized_to_its_number",
+        promise="one-look",
+        why="the clock banner's number takes its own width, so the title shifts as"
+        " the clock goes from minutes to seconds (the owner, 28 Nov 2026: \"The timers"
+        " up top are all different styles and widths\")",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/clock_banner.dart",
+                "            width: slotWidth(number),\n",
+                "            width: ClockFigure.width(\n"
+                "              format(countdown?.secondsNow ?? 0),\n"
+                "              number,\n"
+                "              TextScaler.noScaling,\n"
+                "            ).ceilToDouble(),\n",
+            ),
+        ),
+        tests=(
+            "frontend/test/screen_cases/clock_banner_test.dart::"
+            "08-talk (text x1.0): its clock is the one banner",
+        ),
+        guards=("frontend/test/screen_cases/clock_banner_test.dart",),
+    ),
 )

@@ -10,7 +10,7 @@ import '../skin/dress.dart';
 /// What a clock counts down: a stage's deadline by the server's clock, or a
 /// clock held still (a picture, a test page). A screen hands one to its clock
 /// and never reads the seconds itself: only [ClockTick], inside a clock
-/// primitive (`WorldTimer`, `SquareSky`, `TimerBand`), does, so a second
+/// primitive (`ClockBanner`), does, so a second
 /// going by rebuilds and repaints the clock and nothing else (the owner, 24
 /// November 2026: "it felt like I was watching a ppt"; every screen with a
 /// clock drew itself whole once a second). `clock_users_test.dart` holds
@@ -21,7 +21,7 @@ class Countdown {
   /// Counting down to [deadline]; [until] is how long until a moment by the
   /// server's clock (`LiveGameNotifier.untilServer`). [startedAt] is when
   /// the stage began, by the server: with it the clock knows its share of
-  /// the stage (the candle's wax, the vote's bar); without it, none.
+  /// the stage (the clock banner's bar); without it, none.
   const Countdown.to(
     DateTime this.deadline, {
     required Duration Function(DateTime moment) this.until,

@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
-import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_board.dart';
-import '../../../../design_system/primitives/fit_line.dart';
+import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
-import '../../../../design_system/primitives/world_timer.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../live_game.dart';
@@ -21,8 +19,8 @@ import '../stage_seconds.dart';
 /// shows "Not sent." with "Try again" only when no answer came.
 ///
 /// While this game's `/me/` has not loaded (a cold start in the night), or
-/// shows no open window, this is 05: the sleeping village and the candle
-/// (first-time play spec, section 7: 05 shows only while `/me/` loads).
+/// shows no open window, this is 05: the sleeping village under the clock
+/// banner (first-time play spec, section 7: 05 shows only while `/me/` loads).
 class NightScreen extends ConsumerWidget {
   const NightScreen({super.key, required this.gameId, required this.game});
 
@@ -49,7 +47,7 @@ class NightScreen extends ConsumerWidget {
       face: me.report.you(prompt),
       told: me.report.readsOn(prompt),
       dealt: me.report.dealt,
-      // An untimed window (a debug setting): the candle alone.
+      // An untimed window (a debug setting): no number.
       countdown: stageCountdown(
         notifier,
         deadline: me.deadline,
@@ -61,8 +59,8 @@ class NightScreen extends ConsumerWidget {
   }
 }
 
-/// 05: the village sleeps, the candle, nothing to do. The number shows only
-/// when the server's deadline is known; while `/me/` loads there is none.
+/// 05: the village sleeps, nothing to do. The number shows only when the
+/// server's deadline is known; while `/me/` loads there is none.
 class NightWaitScreen extends ConsumerWidget {
   const NightWaitScreen({super.key, required this.gameId, this.deadline});
 
@@ -75,27 +73,14 @@ class NightWaitScreen extends ConsumerWidget {
     return ScreenFrame(
       ground: GroundKind.night,
       topArt: skin.art.sleepingVillage,
-      body: SizedBox(
-        width: double.infinity,
-        child: Column(
-          spacing: Space.lgPlus,
-          children: [
-            Semantics(
-              header: true,
-              child: FitLine(
-                CommonCopy.nightTitle,
-                style: skin.typography.screenTitle,
-              ),
-            ),
-            WorldTimer.candle(
-              countdown: stageCountdown(
-                ref.read(liveGameProvider(gameId).notifier),
-                deadline: deadline,
-              ),
-            ),
-          ],
+      topSlot: ClockBanner(
+        title: CommonCopy.nightTitle,
+        countdown: stageCountdown(
+          ref.read(liveGameProvider(gameId).notifier),
+          deadline: deadline,
         ),
       ),
+      body: const SizedBox.shrink(),
     );
   }
 }

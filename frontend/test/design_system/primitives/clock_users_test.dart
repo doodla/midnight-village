@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/still_screen.dart';
@@ -15,9 +15,7 @@ import '../../helpers/still_screen.dart';
 /// clock primitives and nothing else in `lib/`.
 const clockPrimitives = {
   'lib/design_system/primitives/countdown.dart',
-  'lib/design_system/primitives/world_timer.dart',
-  'lib/design_system/primitives/square_sky.dart',
-  'lib/design_system/primitives/timer_band.dart',
+  'lib/design_system/primitives/clock_banner.dart',
 };
 
 void main() {
@@ -54,11 +52,15 @@ void main() {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('The board'),
-            WorldTimer.candleCompact(
-              countdown: Countdown.to(
-                deadline,
-                until: until,
-                startedAt: deadline.subtract(const Duration(seconds: 150)),
+            SizedBox(
+              width: 360,
+              child: ClockBanner(
+                title: 'The board',
+                countdown: Countdown.to(
+                  deadline,
+                  until: until,
+                  startedAt: deadline.subtract(const Duration(seconds: 150)),
+                ),
               ),
             ),
           ],
@@ -66,7 +68,7 @@ void main() {
       ),
     );
     expect(find.text('1:15'), findsOneWidget);
-    final room = tester.getRect(find.byType(WorldTimer));
+    final room = tester.getRect(find.byType(ClockBanner));
     await tester.pump();
     var frames = 0;
     for (var i = 0; i < 30; i++) {
@@ -77,16 +79,21 @@ void main() {
     }
     expect(frames, 3, reason: 'one frame a second, for the number');
     expect(find.text('1:12'), findsOneWidget);
-    expect(tester.getRect(find.byType(WorldTimer)), room);
+    expect(tester.getRect(find.byType(ClockBanner)), room);
     expect(await clockTickProblems(tester), isEmpty);
   });
 
   testWidgets('a held clock asks for no frame', (tester) async {
     await pumpSkinned(
       tester,
-      const Center(child: WorldTimer.candle(countdown: Countdown.held(19))),
+      const Center(
+        child: SizedBox(
+          width: 360,
+          child: ClockBanner(title: 'The board', countdown: Countdown.held(19)),
+        ),
+      ),
     );
-    // Its candle's picture decoded and drawn first.
+    // Its paper decoded and drawn first.
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

@@ -226,12 +226,10 @@ void main() {
     expect(type.buttonLabel.fontSize, 15);
     expect(type.caption.fontSize, 12);
     expect(
-      type.timerTalk.fontSize,
+      type.timer.fontSize,
       40,
-      reason: 'the square: the owner chose it',
+      reason: 'the one clock, at the size the owner chose for the talk',
     );
-    expect(type.timerVote.fontSize, 76);
-    expect(type.timerSmall.fontSize, 64);
     expect(type.heroRole.fontSize, 46);
   });
 
