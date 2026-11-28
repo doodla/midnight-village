@@ -119,16 +119,16 @@ their scatter tilts).
 | `press` | 90 ms | A button going down and coming back; a quiet word dimming; your card turning back to its cover and dipping under a finger (04) |
 | `quick` | 160 ms | A pick: card, row or chip lifts (4 to 8 px) and its outline; a row or card dimming; your card turning to its face (04) |
 | `settle` | 260 ms | A part of a screen arriving: the shell's crossfade; a count row or night step landing |
-| `carry` | 450 ms | Your card carried from 04 to "You" on the night board, face down, above both screens (`CardFlight`); none under reduce motion |
-| `reveal` | 400 ms | The count's dead card turning over |
+| `carry` | 450 ms | 04's card to "You" (`CardFlight`) |
+| `reveal` | 400 ms | The count's dead card turning |
 | `stagger` | 150 ms | Between one row and the next landing (the count, the night on 11) |
-| `beat` | 1200 ms | The count's held beat before the flip. A tap skips it |
+| `beat` | 1200 ms | The count's beat before the flip. A tap skips it |
 | `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else: one screen moves on a paper edge for the first 85% of it, the other stays; the destination's header travels further than its screen and its layers (the moon, the clouds; the roofs, the sun, the birds) each travel their own distance (pass 1, built) |
-| `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows no sign. It delays the sign only, never what is loading (issue 10) |
+| `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |
 | `slowAfter` | 5 s | A wait that has lasted this long is named once, plainly: "Still on its way." (issue 10) |
 | `waitLoop` | 1500 ms | One round of the sign of life: three paper lanterns lit one after another (issue 10) |
 | `curve` | easeOutCubic | Everything above, except the count's flip (easeInOut); inside a scene, each part runs its stretch of the 500 ms in this curve |
-| `Motion.within(context, d)` | `d`, or zero under reduce motion | The shell and the scene switcher use it; the other five places that check reduce motion move to it in their passes |
+| `Motion.within(context, d)` | `d`, or zero under reduce motion | The shell, the scene switcher, `CardFlight`; the rest move to it |
 | `ambient` | 4 s | One round of something that idles (`Ambient`'s default period) |
 | `breathe` | easeInOutSine | `Ambient`'s default curve: a breath, slow at both ends |
 | `restLeast`, `restMost` | 8 s, 16 s | How long something that idles rests, still, between bursts: a length in this range taken from its own id, the same on every phone |
