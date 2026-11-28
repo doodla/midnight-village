@@ -151,7 +151,7 @@ test-integration:
 test-contract:
     {{backend_just}} test-contract
 
-# A whole game on a slowed phone (release web build, Chrome, CPU 4x): every screen, transition and tap, budgets reported; own backend; every slot of the heavy queue. About 4 minutes a game. Exit 0 measured, 3 a step lost (said), 2 not played. Usage: just phone-frames [--cpu 1|2|4] [--games 1-3] [--moments a,b] [--out f.json] [--perf dir] (the app's own ?perf=1 readout beside it) | --list
+# A whole game on a slowed phone (release web build, Chrome, CPU 4x): every screen, transition and tap, budgets reported; own backend; every slot of the heavy queue. About 4 minutes a game. Exit 0 measured, 3 a step lost (said), 2 not played. Usage: just phone-frames [--cpu 1|2|4] [--games 1-3] [--moments a,b] [--out f.json] | --list
 [positional-arguments]
 phone-frames *args:
     tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"

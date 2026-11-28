@@ -75,25 +75,6 @@ class TapRecord {
       _gap(request?.netEnd ?? request?.arrivedAt ?? request?.doneAt, appliedAt);
   double? get toShown => _gap(appliedAt, shownAt);
   double? get total => _gap(from, shownAt ?? screenAt);
-
-  Map<String, Object?> toJson() => {
-    'screen': screen,
-    'control': control,
-    'hold': hold,
-    'down': _r(downAt),
-    'heard_down': _r(heardDownAt),
-    'up': _r(upAt),
-    'heard_up': _r(heardUpAt),
-    'down_frame': _r(downFrameAt),
-    'up_frame': _r(upFrameAt),
-    'request': request?.id,
-    'heard_ms': _r(heard),
-    'pressed_ms': _r(_gap(downAt, downFrameAt)),
-    'applied': _r(appliedAt),
-    'shown': _r(shownAt),
-    'worst_frame': _r(worstFrame),
-    'done': done,
-  };
 }
 
 /// One HTTP request.
@@ -144,23 +125,6 @@ class HttpRecord {
 
   /// How long the answer waited on the phone for the app to run.
   double? get sat => _gap(netEnd, arrivedAt ?? doneAt);
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    'method': method,
-    'path': path,
-    'screen': screen,
-    'cause': cause,
-    'queued': _r(queuedAt),
-    'left': _r(leftAt),
-    'arrived': _r(arrivedAt),
-    'done': _r(doneAt),
-    'net_start': _r(netStart),
-    'net_end': _r(netEnd),
-    'status': status,
-    'server_connect': serverConnect,
-    'server_total': serverTotal,
-  };
 }
 
 /// A socket message (its kind only) or a change of the socket's state.
@@ -174,12 +138,6 @@ class SocketRecord {
   final String what;
   final double at;
   final bool state;
-
-  Map<String, Object?> toJson() => {
-    'socket': socket,
-    if (state) 'state': what else 'event': what,
-    'at': _r(at),
-  };
 }
 
 /// A screen change, from its cause to its first frame and to its content
@@ -208,16 +166,6 @@ class ScreenRecord {
 
   double? get toFirstFrame => _gap(causeAt, firstFrameAt);
   double? get toContent => _gap(causeAt, contentAt);
-
-  Map<String, Object?> toJson() => {
-    'from': from,
-    'to': to,
-    'at': _r(at),
-    'cause': cause,
-    'cause_at': _r(causeAt),
-    'first_frame': _r(firstFrameAt),
-    'content': _r(contentAt),
-  };
 }
 
 /// The frames drawn on one screen (`FrameTiming`).
@@ -261,21 +209,6 @@ class FrameStats {
 
   double? get restPerMinute =>
       restMs < 1000 ? null : restFrames / (restMs / 60000);
-
-  Map<String, Object?> toJson() => {
-    'frames': frames,
-    'over_16': over16,
-    'over_32': over32,
-    'over_50': over50,
-    'over_100': over100,
-    'worst': _r(worst),
-    'build_median': _r(median(builds)),
-    'raster_median': _r(median(rasters)),
-    'other_median': _r(median(others)),
-    'total_median': _r(median(totals)),
-    'rest_frames': restFrames,
-    'rest_ms': restMs.round(),
-  };
 }
 
 /// The middle value (null for none).
@@ -287,8 +220,6 @@ double? median(Iterable<double> values) {
 
 double? _gap(double? from, double? to) =>
     from == null || to == null ? null : to - from;
-
-double? _r(double? ms) => ms == null ? null : (ms * 10).round() / 10;
 
 /// A path with every id, code and query removed: only the fixed words of the
 /// server's own routes stay (`/api/onuw/games/·/vote/`), anything else is

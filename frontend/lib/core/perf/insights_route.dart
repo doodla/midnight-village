@@ -16,7 +16,7 @@ String insightsRoute(String path) {
 }
 
 /// [url] with its path made [insightsRoute] and its query and fragment
-/// dropped (`?perf=1`, anything).
+/// dropped, whatever they hold.
 String insightsUrl(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null || !uri.hasScheme) return insightsRoute('');

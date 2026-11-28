@@ -4,10 +4,7 @@ final _clock = Stopwatch()..start();
 /// bring their own clock).
 double perfNow() => _clock.elapsedMicroseconds / 1000;
 
-/// No web address off the web.
-Map<String, String> pageQuery() => const {};
-
-Map<String, Object?> perfEnvironment({bool gpu = true}) => const {};
+Map<String, Object?> perfEnvironment() => const {};
 
 void perfPrepare() {}
 

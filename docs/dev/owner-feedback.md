@@ -47,12 +47,8 @@ They played in the browser (Chrome) and say it was everywhere.
 OPEN. Measured: `just phone-frames` plays a game on a slowed phone (release web build, Chrome, CPU 4x) and times every screen, transition and tap; `just speed-verdict main` says per moment whether a change is sooner, level or later. The causes, ranked, are the next pieces.
 
 Measured on the phone itself (branch `perf-field`): our lab Chrome has no graphics chip, so it cannot say what a Pixel does; the app now measures itself.
-Open the game's address with `?perf=1` at the end (`https://midnight-village-app-anthelion.vercel.app/?perf=1`, or a table's link with `?perf=1`); the tab remembers it (`?perf=0` switches it off).
-A thin strip at the bottom shows the last tap: "finger → screen 84 ms · request left 12 ms · answer 163 ms · worst 22 ms".
-Play a round, tap the strip, tap "Copy report" and paste it to us (or "Copy everything" for the whole record).
-It records the time of each tap from the finger to the first frame, the request it made leaving and its answer, the answer applied and the frame after; every frame per screen; every request, socket event and screen change; and the phone (browser, screen, graphics chip).
-Nothing leaves the phone unless you copy it, and it holds no names, roles, cards or votes.
-In the lab, `just phone-frames --perf <dir>` plays the same game with it on and puts the app's numbers beside phone-frames' own.
+A `?perf=1` strip with "Copy report" came first; the owner did not want to copy by hand, so it is gone.
+The live app sends a speed summary at each game's end instead (`docs/dev/deploy-vercel.md`, "Seeing the live app"; `just field-report`).
 
 ## 24 November 2026, playing the live app with friends: the start and play again (written, verbatim)
 

@@ -219,7 +219,7 @@ What Vercel offers was read from its docs on 27 November 2026 (both projects are
   `frontend/tool/web_smoke/vercel/`). Vercel's host itself still serves, and logs, `/join/<code>` when a phone opens
   a link, like any page. Their intake (`/_vercel/...`) is Vercel's own and is not caught by vercel.json's rewrite;
   the service worker passes it to the network (it is not in the worker's file list). There is no CSP.
-- **The phones' own numbers (our server)**: the field recorder of `?perf=1` runs quietly on the live app (no strip). It
+- **The phones' own numbers (our server)**: the app's field recorder runs quietly on the live app (it draws nothing). It
   sends a summary of a few KB with `navigator.sendBeacon` at each game's end (once the end board has been at rest a
   second, never as someone taps Play again) and one of the play before the tab is hidden
   (`frontend/lib/core/perf/field_summary.dart`, `field_beacon.dart`). Per kind of tap up to 16 values of each leg (finger

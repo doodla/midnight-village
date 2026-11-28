@@ -47,7 +47,6 @@ SCREENS = frozenset(
 )
 CONTROLS = frozenset(
     {
-        "perf",
         "main_button",
         "second_button",
         "text_action",
