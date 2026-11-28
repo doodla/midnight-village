@@ -1,9 +1,8 @@
-"""Our own skills under .claude/skills/, told from third-party ones by the file itself.
+"""Our skills under .claude/skills/: every skill there is ours.
 
-A skill copied in from outside keeps its vendor's `metadata:` block in its front matter
-(the flutter-* skills do); ours carry none. So there is no list: a skill of ours is
-measured (tool/context_budget.py) and link-checked (tool/check_instruction_links.py)
-from its first commit, and every file in its folder with it (a reviewer prompt beside it).
+There is no list: a skill is measured (tool/context_budget.py) and link-checked
+(tool/check_instruction_links.py) from its first commit, and every Markdown file in its
+folder with it (a reviewer prompt beside it).
 """
 
 import re
@@ -22,24 +21,11 @@ def front_matter(text: str) -> dict[str, str]:
     return found
 
 
-def third_party(skill_md: str) -> bool:
-    return "metadata" in front_matter(skill_md)
-
-
 def invocable(skill_md: str) -> bool:
     """An agent can load it: not hidden from the model (`disable-model-invocation`)."""
     return front_matter(skill_md).get("disable-model-invocation", "") != "true"
 
 
-def ours(paths: list[str], read) -> list[str]:
-    """The Markdown files of `paths` that belong to our own skills; `read(path)` gives
-    a file's text (None when it is not there)."""
-    out = []
-    for path in paths:
-        if not (path.startswith(SKILLS) and path.endswith(".md")):
-            continue
-        folder = path[len(SKILLS) :].split("/", 1)[0]
-        skill = read(f"{SKILLS}{folder}/SKILL.md")
-        if skill is not None and not third_party(skill):
-            out.append(path)
-    return out
+def ours(paths: list[str]) -> list[str]:
+    """The Markdown files of `paths` that sit in a skill's folder."""
+    return [p for p in paths if p.startswith(SKILLS) and p.endswith(".md")]

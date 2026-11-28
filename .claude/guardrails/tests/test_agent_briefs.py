@@ -52,10 +52,6 @@ def skill_problems(definitions: dict[str, str], skills_dir: Path) -> list[str]:
                     problems.append(
                         f"{where} cannot be loaded. Fix: add Skill to its tools"
                     )
-                if rules.third_party(body):
-                    problems.append(
-                        f"{where} is third-party. Fix: name one of our own skills"
-                    )
                 if not rules.invocable(body):
                     problems.append(
                         f"{where} is hidden from the model. Fix: drop"
@@ -143,13 +139,12 @@ class SkillsTheyName(unittest.TestCase):
             for skill, front in (
                 ("ours", ""),
                 ("hidden", "disable-model-invocation: true\n"),
-                ("vendor", "metadata:\n  model: m\n"),
             ):
                 (skills / skill).mkdir()
                 (skills / skill / "SKILL.md").write_text(
                     f"---\nname: {skill}\n{front}---\n"
                 )
-            body = "Use the `ours` skill, the `hidden` skill, the `vendor` skill, the `gone` skill.\n"
+            body = "Use the `ours` skill, the `hidden` skill, the `gone` skill.\n"
             problems = skill_problems(
                 {
                     "no-tool.md": f"---\ntools: Read\n---\nUse the `ours` skill.\n",
@@ -163,7 +158,6 @@ class SkillsTheyName(unittest.TestCase):
                 ".claude/agents/no-tool.md:4: the `ours` skill cannot be loaded. Fix: add Skill to its tools",
                 ".claude/agents/loads.md:4: the `hidden` skill is hidden from the model. Fix: drop"
                 " disable-model-invocation from its front matter",
-                ".claude/agents/loads.md:4: the `vendor` skill is third-party. Fix: name one of our own skills",
                 ".claude/agents/loads.md:4: the `gone` skill is not there. Fix: name a skill in .claude/skills/",
             ],
         )
