@@ -9,8 +9,8 @@ set fallback := true
 
 # What a quiet `flutter test` takes: only failures (each with its name and error) and the
 # final count; and no second `pub get` ("90 packages have newer versions...") when the
-# packages are already fetched. A checkout without them still resolves them.
-quiet := "--reporter failures-only" + if path_exists(".dart_tool/package_config.json") == "true" { " --no-pub" } else { "" }
+# packages are already fetched and no newer pubspec asks for others (tool/pub_flag.py).
+quiet := "--reporter failures-only " + shell("../tool/pub_flag.py")
 
 # Default: show help
 default:

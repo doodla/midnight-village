@@ -42,9 +42,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PUB_GOT = ROOT / "frontend/.dart_tool/package_config.json"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
+import pub_flag  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
@@ -266,7 +266,7 @@ def plan(
                         "failures-only",
                         # packages already fetched: no second `pub get` and its
                         # "packages have newer versions" lines
-                        *(["--no-pub"] if PUB_GOT.exists() else []),
+                        *pub_flag.no_pub_flags(),
                         *tests,
                     ],
                 )
