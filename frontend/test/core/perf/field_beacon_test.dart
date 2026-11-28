@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
-import 'package:midnight_village/design_system/perf/perf_strip.dart';
+import 'package:midnight_village/design_system/perf/field_start.dart';
 
 import 'perf_kit.dart';
 

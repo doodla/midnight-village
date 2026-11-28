@@ -11,7 +11,7 @@ import 'core/perf/vercel_insights.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
 import 'design_system/feel/sounds.dart';
-import 'design_system/perf/perf_strip.dart';
+import 'design_system/perf/field_start.dart';
 import 'design_system/skin/card_back.dart';
 import 'design_system/skin/ground.dart';
 import 'design_system/skin/skin_id.dart';
@@ -35,8 +35,8 @@ Future<void> main() async {
     systemBarsOver(SkinId.fallback.skin.ground(GroundKind.night)),
   );
   registerFontLicences();
-  // The field recorder: its strip with `?perf=1`; quiet on the live app (a
-  // summary per game to the server); off in a local run and the tests.
+  // The field recorder: quiet on the live app (a summary per game to the
+  // server); off in a local run and the tests.
   startPerfField();
   // The cues this device has learned, before the first frame, so it is right.
   await restoreLearned();

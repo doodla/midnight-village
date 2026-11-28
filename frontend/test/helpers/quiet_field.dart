@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/perf_env.dart';
-import 'package:midnight_village/design_system/perf/perf_strip.dart';
+import 'package:midnight_village/design_system/perf/field_start.dart';
 
 /// With `--dart-define=FIELD_QUIET=true`, each test runs with the quiet
 /// field recorder and its beacon switched on, as on every live phone

@@ -8,13 +8,9 @@ import 'package:web/web.dart' as web;
 /// clock a pointer event's time stamp and a frame's timings are on.
 double perfNow() => web.window.performance.now();
 
-/// The web address's query (`?perf=1`).
-Map<String, String> pageQuery() => Uri.base.queryParameters;
-
 /// What the phone and the browser say about themselves, once. Nothing about
-/// the player: no storage, no address, no account. [gpu]: also name the
-/// graphics chip (it opens a WebGL context: only for `?perf=1`'s report).
-Map<String, Object?> perfEnvironment({bool gpu = true}) {
+/// the player: no storage, no address, no account.
+Map<String, Object?> perfEnvironment() {
   final env = <String, Object?>{};
   void read(String name, Object? Function() what) {
     try {
@@ -38,7 +34,6 @@ Map<String, Object?> perfEnvironment({bool gpu = true}) {
   );
   read('window', () => '${web.window.innerWidth}x${web.window.innerHeight}');
   read('renderer', () => kIsWasm ? 'skwasm' : 'canvaskit');
-  if (gpu) read('gpu', _gpu);
   read('main_bundle_ms', () => _loaded(RegExp(r'main\.dart\.(js|wasm)$')));
   read('engine_ms', () => _loaded(RegExp(r'(canvaskit|skwasm)\.wasm$')));
   read('page_ready_ms', () {
@@ -87,20 +82,6 @@ void perfClearResourceTimings() {
   try {
     web.window.performance.clearResourceTimings();
   } catch (_) {}
-}
-
-/// The graphics chip's name, as WebGL says it (Chrome gives it plainly).
-String? _gpu() {
-  final canvas = web.HTMLCanvasElement();
-  final gl = canvas.getContext('webgl') as web.WebGLRenderingContext?;
-  if (gl == null) return null;
-  final info = gl.getExtension('WEBGL_debug_renderer_info');
-  // UNMASKED_RENDERER_WEBGL
-  final name = info != null
-      ? gl.getParameter(0x9246)
-      : gl.getParameter(web.WebGLRenderingContext.RENDERER);
-  gl.getExtension('WEBGL_lose_context')?.callMethod<JSAny?>('loseContext'.toJS);
-  return (name as JSString?)?.toDart;
 }
 
 /// When the file matching [name] had arrived (ms since the page opened),
