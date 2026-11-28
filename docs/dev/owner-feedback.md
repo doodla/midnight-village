@@ -74,7 +74,7 @@ HANDLED (branch `reload-when-quiet`): a new version loads only at 01, or when th
 
 > there's no timer in some stages, even though there's one under the hood
 
-HANDLED (branch `your-card-clock`): the one stage the server timed with no clock on the phone was 04 Your card (the look stage, `card_look_seconds`); it jumped to the night when time ran out. Now 04 shows the time left in every state (before Ready, the card held open, after Ready, a restart): the night's candle and number, quiet, on the headline's banner, where the night board's clock stands. So it cannot happen again, every screen state the gallery draws is checked: a game screen whose `/me/` carries a deadline must draw a clock (`frontend/test/helpers/stage_clock.dart`, run by the screen sweep), and every timer the table can set is either a stage clock or on a short list of timers no phone counts down, each with why (the night's minimum window, a dropped phone's grace, the host's handover).
+HANDLED (branch `your-card-clock`): 04 shows the look stage's time left in every state; every game screen whose `/me/` carries a deadline must draw a clock (`frontend/test/helpers/stage_clock.dart`, in the screen sweep).
 
 ## 24 November 2026, 04 Your card in the live game (a screenshot of the Werewolf, verbatim)
 
@@ -101,11 +101,11 @@ OPEN (said "which is okay"; the polish passes cover motion).
 
 > Also the stepper or card picker allows you to go over the limit so you can essentially go 10 or 8 or 12 or 8. It tells you that, yeah, you're over the limit but it allows you to leave the page. Now you're sitting on the main page with a disabled button that says "Deal to 5", which is not good. Just say "Start the game" or whatever. I guess most people would be confused, like, "What, what do I do?" Rather there should be some sort of nice text or error message or something that says, "Hey you can't go back to the game unless you correct the count."
 
-HANDLED by this piece: the set-up page cannot be left with a wrong count (it says how many too many or too few, and its leave control says so); the table's primary button is never silently disabled and its label is plain. Reviewed and reworked (23 November 2026): 03's "Done" is always "Done" and its count line says what to do ("14 of 12 · Remove 2 cards"), the first "Done" or Back with a wrong count stays and nudges it, the second leaves; 02's one button says "Add 1 card" / "Remove 2 cards", "Need 3 players" / "Need {n} more" (players before deck) or "Start the game"; 01's "Start a table" and "Join a table" with no name take the cursor to the name field and nudge it; `PrimaryButton` and `SecondaryButton` cannot be built disabled without a reason.
+HANDLED (reworked 23 November 2026): 03 cannot be left with a wrong count without a nudge first, and its count line says what to do; 02's one button says what is missing or "Start the game"; `PrimaryButton` and `SecondaryButton` cannot be built disabled without a reason.
 
 > (Seen in the live app, 23 November 2026: a tab left open showed a blank red box where the Werewolf should be.)
 
-HANDLED: an app left open now notices a newer build (`/commit.txt`) and reloads itself at a safe moment (23 November rule: at once at a table before the deal, in a game only when the tab comes back after a while away, never on a phase change; replaced 24 November, see the top of this file) and lands in the same seat on the same screen (nothing shown, nothing said; the rule is in `frontend/lib/features/game/domain/reload_rule.dart`); a file that is not there is a real 404 and never the app's page; and a file removed from the bundle without a retired copy fails a test (`asset_release_test.dart`).
+HANDLED: an app left open reloads itself for a newer build at a safe moment and lands in the same seat (the rule: `frontend/lib/features/game/domain/reload_rule.dart`); a missing file is a real 404; a file removed from the bundle without a retired copy fails `asset_release_test.dart`.
 
 > The timers aren't really explained as such but I guess that's a pretty minor thing.
 
@@ -127,7 +127,7 @@ DONE by the end board (piece 5a): the count, "See who won" and the results are o
 
 > The links are not at all polished there are breaks.
 
-DONE (branch `end-links`): a step's thread was tied between the corners of the box a tilted card fills, so on a turned card it began and ended in mid-air, and a pair side by side got a diagonal from one card's top to the other's bottom, with no heads. Now every link is one part, `CardLink` (`frontend/lib/design_system/primitives/card_link.dart`): tied on the real card edges that face each other, a head at both ends of a take or a swap, a dot at the card seen (a look) or at both ends (a team), bent gently round every other card, seal and the lantern; a middle card is lifted onto the board beside the one who acted for its step (no thread down to the foot), and a card no clean thread can reach is lifted beside the other end the same way. `end_night_sweep_test.dart` holds the rule on every recorded night, at 360, 390 and 412 wide and text 1.0, 1.3 and 1.6.
+DONE (branch `end-links`): every link is one part, `CardLink` (`frontend/lib/design_system/primitives/card_link.dart`), tied on the real card edges with heads and dots; a middle card is lifted beside the one who acted. `end_night_sweep_test.dart` holds it on every recorded night.
 
 > I think, yes, our design is still a bit weak. I'd like to see a few more mocks or a few more designs to see if we can show up all these issues.
 
