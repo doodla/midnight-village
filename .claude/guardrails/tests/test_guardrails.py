@@ -19,6 +19,8 @@ from rules import subagent_model_effort as sme  # noqa: E402
 
 OPTS = {"mode": "enforce", "on_error": "closed", "allowed_models": ["opus", "sonnet"], "allow_forks": False}
 ENFORCE = {"rules": {"subagent_model_effort": OPTS}}
+# The rules other than subagent_model_effort, off in the end-to-end runs below (test_no_connectors.py runs them).
+OTHER_RULES = ",".join(n for n in runner.load_config()["rules"] if n != "subagent_model_effort")
 
 
 def pre(tool, tool_input, **extra):
@@ -405,7 +407,7 @@ class RunnerTests(IsolatedEnv):
         self.assertEqual(entry["permission_mode"], "auto")
 
     def run_runner(self, stdin, **env):
-        full = {**os.environ, "GUARDRAILS_OFF": "", "GUARDRAILS_LOG": str(runner.LOG_PATH), **env}
+        full = {**os.environ, "GUARDRAILS_OFF": OTHER_RULES, "GUARDRAILS_LOG": str(runner.LOG_PATH), **env}
         return subprocess.run([sys.executable, str(GUARDRAILS / "runner.py")], input=stdin,
                               capture_output=True, text=True, env=full)
 
@@ -427,7 +429,7 @@ class RunnerTests(IsolatedEnv):
             self.assertEqual(got, expected, model)
 
     def test_end_to_end_subprocess(self):
-        env = {**os.environ, "GUARDRAILS_OFF": "", "GUARDRAILS_LOG": str(runner.LOG_PATH)}
+        env = {**os.environ, "GUARDRAILS_OFF": OTHER_RULES, "GUARDRAILS_LOG": str(runner.LOG_PATH)}
         run = lambda hook: subprocess.run(
             [sys.executable, str(GUARDRAILS / "runner.py")], input=json.dumps(hook),
             capture_output=True, text=True, env=env)
@@ -463,6 +465,10 @@ class ConfigConsistencyTests(unittest.TestCase):
         for name in self.config["rules"]:
             rule = importlib.import_module(f"rules.{name}")
             if "PreToolUse" not in rule.EVENTS:
+                continue
+            if getattr(rule, "TOOL_PATTERN", None):  # Claude Code searches a regex matcher, unanchored
+                sample = rule.TOOL_PATTERN.replace(".*", "any__tool")
+                self.assertTrue(any(re.search(m, sample) for m in self.pre_matchers), f"{name}: {sample} not routed")
                 continue
             for tool in getattr(rule, "TOOLS", None) or ["*"]:
                 routed = any(m == "*" or re.fullmatch(m, tool) for m in self.pre_matchers)

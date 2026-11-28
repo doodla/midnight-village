@@ -64,6 +64,8 @@ machine changes.
 A hook refuses any worker that is not on an allowed model with an effort set
 (`.claude/guardrails/config.toml`).
 
+- Only this repo's agents (`.claude/agents/`): a built-in (`general-purpose`, `claude`, `Explore`,
+  `Plan`), a fork or an untyped call carries the owner's connectors and is refused.
 - Only `opus`, `sonnet` or `haiku`. Never this session's own model, never a fork (a fork
   inherits this session's model): start a fresh worker with the context in its brief.
 - Haiku is on trial at the owner's request (22 Nov 2026: "Haiku will go a long way and it's
@@ -77,8 +79,7 @@ A hook refuses any worker that is not on an allowed model with an effort set
 
 ## Lean helpers
 
-An agent with all tools starts at about 78k tokens of context, one with a short tool list at
-7-10k; a picture read once is re-read on every later call; one resumed builder made 300-600 calls.
+A picture read once is re-read on every later call; one resumed builder made 300-600 calls.
 So:
 
 - A fresh agent for each step (build, fix, merge main), with a short note of where things stand;

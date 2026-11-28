@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
-import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
@@ -55,7 +54,6 @@ class BoardHarness {
   late Map<String, dynamic> me;
   late ChoosePrompt prompt;
   late FaceContent face;
-  late RoleId dealt;
   late List<NightSeat> seats;
   late int selfId;
   final Set<Cue> learned;
@@ -71,7 +69,6 @@ class BoardHarness {
     me = next;
     prompt = ChoosePrompt.fromMe(next);
     face = NightReport.fromMe(next).you(prompt);
-    dealt = NightReport.fromMe(next).dealt;
     seats = NightSeat.seatsOf(next);
     selfId = selfIn(next);
   }
@@ -95,7 +92,6 @@ class BoardHarness {
       selfId: selfId,
       prompt: prompt,
       face: face,
-      dealt: dealt,
       dress: dress,
       countdown: switch (secondsLeft) {
         final seconds? => Countdown.held(seconds, share: share),

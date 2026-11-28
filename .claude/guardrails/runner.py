@@ -15,10 +15,12 @@ Config: config.toml next to this file. Per rule:
 Escape hatch: GUARDRAILS_OFF=rule_a,rule_b disables rules for one session;
 GUARDRAILS_OFF=runner also lets a crashed runner through (default: a crash blocks, exit 2).
 """
+
 import datetime
 import importlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -36,13 +38,26 @@ def load_config(path=HERE / "config.toml"):
 
 
 def disabled_by_env():
-    return {r.strip() for r in os.environ.get("GUARDRAILS_OFF", "").split(",") if r.strip()}
+    return {
+        r.strip() for r in os.environ.get("GUARDRAILS_OFF", "").split(",") if r.strip()
+    }
 
 
 def applies(rule, event, tool):
     if event not in rule.EVENTS:
         return False
+    if getattr(rule, "TOOL_PATTERN", None):
+        return re.fullmatch(rule.TOOL_PATTERN, tool or "") is not None
     return not getattr(rule, "TOOLS", None) or tool in rule.TOOLS
+
+
+def lead_connector_call(hook):
+    """The lead's own MCP call: a crashed runner must not take its connectors away."""
+    return (
+        isinstance(hook, dict)
+        and str(hook.get("tool_name", "")).startswith("mcp__")
+        and not hook.get("agent_id")
+    )
 
 
 def evaluate(hook, config):
@@ -64,7 +79,9 @@ def evaluate(hook, config):
         except Exception as e:  # noqa: BLE001 - a rule bug must not take down the runner
             problems = [f"guardrail rule {name} crashed: {type(e).__name__}: {e}"]
             if opts.get("on_error", "closed") == "open":
-                records.append({"rule": name, "action": "error_open", "problems": problems})
+                records.append(
+                    {"rule": name, "action": "error_open", "problems": problems}
+                )
                 continue
         if not problems:
             continue
@@ -88,7 +105,9 @@ def render(event, denials, warnings):
     out = {"hookEventName": event}
     if denials:
         out["permissionDecision"] = "deny"
-        out["permissionDecisionReason"] = "Blocked by guardrails:\n" + "\n\n".join(denials)
+        out["permissionDecisionReason"] = "Blocked by guardrails:\n" + "\n\n".join(
+            denials
+        )
     if warnings:
         out["additionalContext"] = "Guardrail warnings:\n" + "\n\n".join(warnings)
     if len(out) == 1:
@@ -103,20 +122,24 @@ def log(hook, records):
         LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
         with open(LOG_PATH, "a") as f:
             for r in records:
-                f.write(json.dumps({
-                    "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                    "session_id": hook.get("session_id"),
-                    "permission_mode": hook.get("permission_mode"),
-                    "event": hook.get("hook_event_name"),
-                    "tool": hook.get("tool_name"),
-                    **r,
-                }) + "\n")
+                f.write(
+                    json.dumps(
+                        {
+                            "ts": datetime.datetime.now(datetime.UTC).isoformat(),
+                            "session_id": hook.get("session_id"),
+                            "permission_mode": hook.get("permission_mode"),
+                            "event": hook.get("hook_event_name"),
+                            "tool": hook.get("tool_name"),
+                            **r,
+                        }
+                    )
+                    + "\n"
+                )
     except OSError:
         pass  # logging must never change the decision
 
 
-def run():
-    hook = json.load(sys.stdin)
+def run(hook):
     denials, warnings, records = evaluate(hook, load_config())
     log(hook, records)
     out = render(hook.get("hook_event_name"), denials, warnings)
@@ -125,10 +148,19 @@ def run():
 
 
 def main():
+    hook = None
     try:
-        run()
+        hook = json.load(sys.stdin)
+        run(hook)
     except Exception as e:  # noqa: BLE001 - config, import, stdin or Python-version problems
         if "runner" in disabled_by_env():
+            return 0
+        if lead_connector_call(hook):
+            print(
+                f"Guardrails runner crashed ({type(e).__name__}: {e}); the lead's "
+                f"{hook['tool_name']} call goes through.",
+                file=sys.stderr,
+            )
             return 0
         # Exit 2 blocks the tool call and Claude Code shows stderr to the agent. A broken
         # runner must never silently allow a spawn, and the message says how to fix it.
