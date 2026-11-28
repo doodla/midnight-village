@@ -42,6 +42,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PUB_GOT = ROOT / "frontend/.dart_tool/package_config.json"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
 
@@ -263,6 +264,9 @@ def plan(
                         # progress line per test
                         "--reporter",
                         "failures-only",
+                        # packages already fetched: no second `pub get` and its
+                        # "packages have newer versions" lines
+                        *(["--no-pub"] if PUB_GOT.exists() else []),
                         *tests,
                     ],
                 )

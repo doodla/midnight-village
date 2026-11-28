@@ -165,6 +165,8 @@ SCAN_FLAGS = [
     "e2e",
     "--reporter",
     "failures-only",
+    # packages already fetched: no second `pub get` and its "newer versions" lines
+    *(["--no-pub"] if (ROOT / "frontend/.dart_tool/package_config.json").exists() else []),
 ]
 
 
