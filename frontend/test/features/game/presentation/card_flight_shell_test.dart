@@ -147,7 +147,11 @@ void main() {
         // Where "You" is drawn, frame by frame (its first board's wave lifts
         // it a moment later): the flight lands on it, wherever it is.
         var to = tester.getRect(_onBoard);
-        _near(tester.getRect(_flying), from, 'the take-off frame');
+        _near(
+          tester.getRect(_flying),
+          from,
+          'the take-off frame (it starts where 04\'s card was last drawn)',
+        );
         var elapsed = 0;
         var left = (to.center - from.center).distance;
         for (final gap in _gaps) {
@@ -155,7 +159,14 @@ void main() {
           elapsed += gap;
           to = tester.getRect(_onBoard);
           final drawn = _ownBacks(tester);
-          expect(drawn, hasLength(1), reason: 'at $elapsed ms: $drawn');
+          expect(
+            drawn,
+            hasLength(1),
+            reason:
+                'at $elapsed ms $drawn are drawn: one own card in a frame, '
+                'so the ends of a flight are not painted while it flies '
+                '(CardFlight hides them)',
+          );
           if (_flying.evaluate().isEmpty) {
             expect(drawn, ['the board\'s "You"'], reason: 'landed');
             break;
