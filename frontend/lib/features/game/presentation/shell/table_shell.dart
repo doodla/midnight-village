@@ -201,7 +201,6 @@ class _TableShellState extends ConsumerState<TableShell>
     return Stack(
       children: [
         Positioned.fill(
-          // 04's card is carried to its place on the night board.
           child: CardFlight<_Stage>(
             stage: (key: key, screen: shown?.screen),
             child: SceneSwitcher<_Stage>(

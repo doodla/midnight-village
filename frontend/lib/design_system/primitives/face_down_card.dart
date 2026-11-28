@@ -337,7 +337,6 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
                   right: 0,
                   bottom: 0,
                   child: Center(
-                    // A card carried here lands under its token.
                     child: CardFlightAbove(
                       child: SizedBox.square(
                         dimension: token,
