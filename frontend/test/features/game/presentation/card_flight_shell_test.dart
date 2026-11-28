@@ -9,6 +9,8 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/player_token.dart';
+import 'package:midnight_village/design_system/primitives/text_backing.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart'
@@ -86,6 +88,53 @@ List<String> _ownBacks(WidgetTester tester) => [
       if (_painted(element.renderObject!)) name,
 ];
 
+/// Whether [box] is drawn, as [_painted], but for the fades over it: the
+/// board fades in, and what is on it with it.
+bool _drawn(RenderObject box) {
+  RenderObject child = box;
+  for (var parent = box.parent; parent != null; parent = parent.parent) {
+    if (parent is! RenderOpacity &&
+        parent is! RenderAnimatedOpacity &&
+        !parent.paintsChild(child)) {
+      return false;
+    }
+    child = parent;
+  }
+  return true;
+}
+
+/// The board's "You": its token and its tag are each painted once in every
+/// frame from the board's first (the card lands under its token, which is not
+/// moved by it).
+void _youShown(WidgetTester tester, String when) {
+  for (final (what, type) in [
+    ('token', PlayerToken),
+    ('"You" tag', TextBacking),
+  ]) {
+    final all = find.descendant(
+      of: find.byKey(OwnNightCard.boardKey),
+      matching: find.byType(type),
+    );
+    final painted = [
+      for (final element in all.evaluate())
+        if (_drawn(element.renderObject!)) element,
+    ];
+    expect(painted, hasLength(1), reason: '$when: the $what, once');
+    final drawn = _onScreen(painted.single);
+    for (final element in all.evaluate()) {
+      _near(drawn, _onScreen(element), '$when: the $what, where it lies');
+    }
+  }
+}
+
+Rect _onScreen(Element element) {
+  final box = element.renderObject! as RenderBox;
+  return MatrixUtils.transformRect(
+    box.getTransformTo(null),
+    Offset.zero & box.size,
+  );
+}
+
 /// Starts at 04 for [c] and lets the night open: returns 04's card rect in
 /// the last frame before the board and the shell, at the frame the board is
 /// first drawn.
@@ -144,6 +193,7 @@ void main() {
         expect(_ownBacks(tester), [
           'the flying card',
         ], reason: 'the frame the board opens');
+        _youShown(tester, 'the frame the board opens');
         // Where "You" is drawn, frame by frame (its first board's wave lifts
         // it a moment later): the flight lands on it, wherever it is.
         var to = tester.getRect(_onBoard);
@@ -168,6 +218,7 @@ void main() {
                 'so the ends of a flight are not painted while it flies '
                 '(CardFlight hides them)',
           );
+          _youShown(tester, 'at $elapsed ms');
           if (_flying.evaluate().isEmpty) {
             expect(drawn, ['the board\'s "You"'], reason: 'landed');
             break;

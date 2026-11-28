@@ -70,6 +70,9 @@ class _Spot {
   Rect? lastRect;
   Size? size;
   final hidden = ValueNotifier(false);
+
+  /// The flight landing here, from its take-off on.
+  Animation<double>? flight;
 }
 
 class _SkyScope extends InheritedWidget {
@@ -154,10 +157,12 @@ class _CardFlightFromState extends State<CardFlightFrom> {
 /// the one its card took off from, the card is carried from there to the
 /// [CardFlightPicture] inside [child] over [Motion.carry] on [Motion.curve],
 /// drawn above both screens as [flying] (its picture at rest, laid out at the
-/// size it lands at); all of [child] is hidden until it lands, and shown in
-/// the frame the flying one goes. Null [flying], or reduce motion: no
-/// flight. A finger landing on [child] lands it at once; nothing else waits
-/// on it, and every touch goes through it.
+/// size it lands at); only the picture in [child] is hidden until it lands,
+/// and shown in the frame the flying one goes: the rest of [child] is drawn
+/// from the first frame, a [CardFlightAbove] in it above the flying card.
+/// Null [flying], or reduce motion: no flight. A finger landing on [child]
+/// lands it at once; nothing else waits on it, and every touch goes through
+/// it.
 class CardFlightTo extends StatefulWidget {
   const CardFlightTo({
     super.key,
@@ -212,6 +217,7 @@ class _CardFlightToState extends State<CardFlightTo>
         if (status != AnimationStatus.completed) return;
         SchedulerBinding.instance.scheduleFrameCallback((_) => _land());
       });
+    _spot.flight = _flight;
     // Its clock starts once the frame it takes off in is drawn: that frame
     // builds the whole board, and a slow one would eat the start of the move.
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -255,12 +261,91 @@ class _CardFlightToState extends State<CardFlightTo>
     },
     child: Listener(
       onPointerDown: (_) => _land(),
-      child: _SpotScope(
-        spot: _spot,
-        child: _Hide(spot: _spot, child: widget.child),
-      ),
+      child: _SpotScope(spot: _spot, child: widget.child),
     ),
   );
+}
+
+/// A part of a landing card that lies over its picture (the owner's token on
+/// its edge): while the card flies it is drawn where it is, above the flying
+/// card, so the card lands under it and nothing on the board changes as it
+/// lands. Outside a [CardFlightTo], just [child].
+class CardFlightAbove extends StatefulWidget {
+  const CardFlightAbove({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<CardFlightAbove> createState() => _CardFlightAboveState();
+}
+
+class _CardFlightAboveState extends State<CardFlightAbove> {
+  final _portal = OverlayPortalController();
+
+  /// Where it is drawn in place; hidden there while the card flies.
+  final _here = _Spot(null);
+  _Spot? _landing;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final landing = _SpotScope.of(context);
+    if (landing == _landing) return;
+    _landing?.hidden.removeListener(_follow);
+    _landing = landing?..hidden.addListener(_follow);
+    _follow();
+  }
+
+  void _follow() {
+    final flying = _landing?.hidden.value ?? false;
+    _here.hidden.value = flying;
+    if (flying == _portal.isShowing) return;
+    if (flying) {
+      _portal.show();
+    } else {
+      _portal.hide();
+    }
+  }
+
+  @override
+  void dispose() {
+    _landing?.hidden.removeListener(_follow);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final landing = _landing;
+    if (landing == null) return widget.child;
+    return OverlayPortal(
+      controller: _portal,
+      overlayChildBuilder: (context) => IgnorePointer(
+        child: ExcludeSemantics(
+          child: _Flying(
+            flight: landing.flight ?? kAlwaysCompleteAnimation,
+            from: Rect.zero,
+            to: _here,
+            pinned: true,
+            child: widget.child,
+          ),
+        ),
+      ),
+      child: _Pin(spot: _here, child: widget.child),
+    );
+  }
+}
+
+class _Pin extends SingleChildRenderObjectWidget {
+  const _Pin({required this.spot, super.child});
+
+  final _Spot spot;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _PictureBox(spot);
+
+  @override
+  void updateRenderObject(BuildContext context, _PictureBox renderObject) =>
+      renderObject.spot = spot;
 }
 
 /// The card's picture at either end of a flight: where it is drawn is where
@@ -368,34 +453,40 @@ class _Flying extends SingleChildRenderObjectWidget {
     required this.flight,
     required this.from,
     required this.to,
+    this.pinned = false,
     super.child,
   });
 
   final Animation<double> flight;
   final Rect from;
   final _Spot to;
+  final bool pinned;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _FlightBox(flight, from, to);
+      _FlightBox(flight, from, to, pinned: pinned);
 
   @override
   void updateRenderObject(BuildContext context, _FlightBox renderObject) =>
       renderObject
         ..flight = flight
         ..from = from
-        ..to = to;
+        ..to = to
+        ..pinned = pinned;
 }
 
 /// The overlay's whole size; its child, laid out at the landing picture's
 /// size, drawn from [from] to the landing picture's rect, scaled and moved
-/// together on [Motion.curve] by the flight's time.
+/// together on [Motion.curve] by the flight's time; [pinned], drawn where
+/// the landing picture is in every frame of the flight, as faded as it is
+/// (the screen it is on fading in).
 class _FlightBox extends RenderBox with RenderObjectWithChildMixin<RenderBox> {
-  _FlightBox(this._flight, this.from, this.to);
+  _FlightBox(this._flight, this.from, this.to, {required this.pinned});
 
   Animation<double> _flight;
   Rect from;
   _Spot to;
+  bool pinned;
 
   set flight(Animation<double> value) {
     if (value == _flight) return;
@@ -430,7 +521,9 @@ class _FlightBox extends RenderBox with RenderObjectWithChildMixin<RenderBox> {
     final end = box != null && box.attached && box.hasSize
         ? box.drawnRect
         : from;
-    final now = Rect.lerp(from, end, Motion.curve.transform(_flight.value))!;
+    final now = pinned
+        ? end
+        : Rect.lerp(from, end, Motion.curve.transform(_flight.value))!;
     final back = Matrix4.tryInvert(getTransformTo(null));
     return back == null ? now : MatrixUtils.transformRect(back, now);
   }
@@ -457,10 +550,32 @@ class _FlightBox extends RenderBox with RenderObjectWithChildMixin<RenderBox> {
   void applyPaintTransform(RenderBox child, Matrix4 transform) =>
       transform.multiply(_matrix);
 
+  /// The fades over the landing picture.
+  int get _alpha {
+    var alpha = 1.0;
+    for (var box = to.picture?.parent; box != null; box = box.parent) {
+      if (box is RenderAnimatedOpacity) alpha *= box.opacity.value;
+      if (box is RenderOpacity) alpha *= box.opacity;
+    }
+    return Color.getAlphaFromOpacity(alpha);
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
     final child = this.child;
     if (child == null) return;
+    if (pinned) {
+      context.pushOpacity(
+        offset,
+        _alpha,
+        (context, offset) => _paintAt(context, offset, child),
+      );
+      return;
+    }
+    _paintAt(context, offset, child);
+  }
+
+  void _paintAt(PaintingContext context, Offset offset, RenderBox child) {
     context.pushTransform(
       needsCompositing,
       offset,
