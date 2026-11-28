@@ -9,7 +9,7 @@ commit when it has shipped. In-flight state is here too, so a new session can pi
 > The timers up top are all different styles and widths.
 
 HANDLED (branch `clock-banner`): one clock, `ClockBanner`, on 04, 05, 06, 08 and 09: the title at the left, the time at the right in a slot of fixed width,
-a bar along its foot; the same size on every screen, still as the number changes. The candle, the talk's sky and the vote's band are gone.
+a thin line in the title's ink inside its foot for the time left; the same size on every screen, still as the number changes. The candle, the talk's sky and the vote's band are gone.
 The talk's banner says "The village wakes" (option A). `clock_banner_test.dart` holds every timed state to it.
 
 ## 28 November 2026, 01 on the live app (Chrome, a Pixel, 412 wide; verbatim)

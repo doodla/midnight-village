@@ -21,7 +21,6 @@ class PaperParts {
     this.bannerAngle = -0.012,
     this.bannerDepth = 4.5,
     this.bannerStep = 13,
-    this.barDepth = 2,
     this.plaqueDepth = 3.4,
     this.plaqueStep = 7,
     this.markScale = 1.4,
@@ -115,17 +114,14 @@ class PaperParts {
   final Offset pinDrop;
 
   /// A torn edge: how far it steps in and the length of one nibble, for a
-  /// card, a card pinned up, a banner (a rougher tear) and the strip of
-  /// time left.
+  /// card, a card pinned up, and a banner (a rougher tear).
   final double deckleDepth;
   final double deckleStep;
   final double pinnedDepth;
   final double pinnedStep;
   final double bannerAngle;
   final double bannerDepth;
-
   final double bannerStep;
-  final double barDepth;
 
   /// The plaque (the primary button's amber paper): its torn edge.
   final double plaqueDepth;

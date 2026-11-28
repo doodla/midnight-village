@@ -10,7 +10,6 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
-import 'deckle.dart';
 import 'fit_line.dart';
 import 'paper_banner.dart';
 
@@ -19,10 +18,11 @@ export 'countdown.dart' show Countdown, StageShare;
 
 /// The one clock of the game, across the top of every timed screen (put it
 /// in `ScreenFrame.topSlot`): the screen's [title] at the left, the time
-/// left at the right, and a thin bar along its foot lit for the share of
-/// the stage left (the owner, 28 November 2026: "The timers up top are all
-/// different styles and widths"). Dressed up it is a torn paper banner,
-/// pinned, over whatever the screen has behind it; plain, a strip of night.
+/// left at the right, and a thin line along its foot, inside it, lit in the
+/// title's ink for the share of the stage left (the owner, 28 November 2026:
+/// "The timers up top are all different styles and widths"). Dressed up it
+/// is a torn paper banner, pinned, over whatever the screen has behind it;
+/// plain, a strip of night.
 ///
 /// Only the words of [title] change from screen to screen. The banner is as
 /// wide as the screen and as high as two lines of a title at the text size
@@ -51,7 +51,7 @@ class ClockBanner extends StatelessWidget {
   final String? semanticLabel;
 
   /// The bar's thickness.
-  static const barHeight = 8.0;
+  static const barHeight = 3.0;
 
   /// The title grows with the text size up to this: the banner is the same
   /// height on every screen at a text size, and never takes the room of
@@ -109,42 +109,43 @@ class ClockBanner extends StatelessWidget {
   Widget _banner(BuildContext context) {
     final dressed = context.dress.isPaper;
     final top = MediaQuery.paddingOf(context).top;
-    final line = Padding(
-      padding: dressed
-          ? EdgeInsets.fromLTRB(Space.md, Space.lg + top, Space.md, 0)
-          // Plain, there is no paper: its room is kept, so the banner is as
-          // high in both dresses.
-          : EdgeInsets.fromLTRB(
-              Space.gutter,
-              Space.lg + top + Space.sm,
-              Space.gutter,
-              Space.sm,
-            ),
-      child: PaperBanner(
-        id: #clock,
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.lg,
-          vertical: Space.sm,
-        ),
-        child: _line,
-      ),
-    );
     return GroundScope(
       ground: GroundKind.night,
       fill: !dressed,
-      child: Builder(
-        builder: (context) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          spacing: Space.md,
-          children: [
-            line,
-            ClockTick(
-              countdown: countdown,
-              builder: (context, reading) =>
-                  _bar(context, reading.seconds == null ? null : reading.share),
-            ),
-          ],
+      child: Padding(
+        padding: dressed
+            ? EdgeInsets.fromLTRB(Space.md, Space.lg + top, Space.md, 0)
+            // Plain, there is no paper: its room is kept, so the banner is as
+            // high in both dresses.
+            : EdgeInsets.fromLTRB(
+                Space.gutter,
+                Space.lg + top + Space.sm,
+                Space.gutter,
+                Space.md,
+              ),
+        child: PaperBanner(
+          id: #clock,
+          padding: const EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.sm,
+            Space.lg,
+            Space.md,
+          ),
+          child: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: Space.xs,
+            children: [
+              _line(context),
+              ClockTick(
+                countdown: countdown,
+                builder: (context, reading) => _bar(
+                  context,
+                  reading.seconds == null ? null : reading.share,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -202,34 +203,19 @@ class ClockBanner extends StatelessWidget {
     );
   }
 
-  /// The share of the stage left: a bar lit along its length (dressed up, a
-  /// strip of torn paper, set in from the margin).
+  /// The share of the stage left: a thin line along the foot, as wide as the
+  /// title's room, in the title's ink; the share spent in the same ink at
+  /// its faint tint (all faint when nothing is known).
   Widget _bar(BuildContext context, double? lit) {
-    final night = context.skin.night;
-    final fill = FractionallySizedBox(
-      alignment: AlignmentDirectional.centerStart,
-      widthFactor: lit == null ? 0 : lit.clamp(0, 1).toDouble(),
-      child: ColoredBox(color: night.dangerLine),
-    );
-    if (!context.dress.isPaper) {
-      return SizedBox(
-        height: barHeight,
-        child: ColoredBox(color: night.hairline, child: fill),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
-      child: SizedBox(
-        height: barHeight,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: night.ground,
-            shape: DeckleBorder(
-              seed: deckleSeed(#bar),
-              depth: context.skin.parts.barDepth,
-            ),
-          ),
-          child: fill,
+    final ground = context.ground;
+    return SizedBox(
+      height: barHeight,
+      child: ColoredBox(
+        color: ground.hairline,
+        child: FractionallySizedBox(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: lit == null ? 0 : lit.clamp(0, 1).toDouble(),
+          child: ColoredBox(color: ground.text),
         ),
       ),
     );

@@ -20,7 +20,8 @@ void main() {
   const forms = [754, 71, 59, 16, 5];
   const widths = [358.0, 320.0];
 
-  /// Every part's size and place in the clock, from the clock's corner.
+  /// Every part's size and place in each of the clock's ticks, from the
+  /// clock's corner.
   Future<List<String>> parts(
     WidgetTester tester,
     Widget clock, {
@@ -49,8 +50,9 @@ void main() {
         ),
       ),
     );
-    final root = tester.renderObject<RenderBox>(find.byType(ClockTick));
-    final origin = root.localToGlobal(Offset.zero);
+    // A clock may tick in more than one place (the banner's number and its
+    // line): every one, from the clock's corner.
+    final origin = tester.getTopLeft(find.byWidget(clock));
     final found = <String>[];
     void visit(RenderObject o) {
       // The room and the scope are what is under test, not parts.
@@ -67,7 +69,10 @@ void main() {
       o.visitChildren(visit);
     }
 
-    visit(root);
+    for (final tick in find.byType(ClockTick).evaluate()) {
+      found.add('a tick');
+      visit(tick.renderObject!);
+    }
     return found;
   }
 

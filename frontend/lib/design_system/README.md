@@ -191,7 +191,7 @@ is every component's own code, kept exactly as it was (the owner has not asked f
 | Rule / SideRule | a hairline, or a line down a block's side | no line: the room it takes | `frontend/lib/design_system/primitives/rule.dart` |
 | PaperBanner | its words on the ground | torn bone paper with two pins | `frontend/lib/design_system/primitives/paper_banner.dart` |
 | TextBacking | nothing | a name plate: a cut-paper tag behind the words (paint only), the words in the tag's ink | `frontend/lib/design_system/primitives/text_backing.dart` |
-| ClockBanner | a strip of night: the screen's title, the time left in a slot of fixed width, a bar along its foot | the same on a torn paper banner, pinned, over the screen's own scene; every timed screen's one clock | `frontend/lib/design_system/primitives/clock_banner.dart` |
+| ClockBanner | a strip of night: the screen's title, the time left in a slot of fixed width, a thin line in the title's ink along its foot (the share left; the rest faint) | the same on a torn paper banner, pinned, over the screen's own scene, the line inside the paper; every timed screen's one clock | `frontend/lib/design_system/primitives/clock_banner.dart` |
 | Countdown, ClockTick | what a clock counts (a stage's deadline by the server's clock, or held still for a picture); only the clock primitives read it, in a `ClockTick` that rebuilds them alone each second, in its own build scope (as a `LayoutBuilder` has: a tick never reaches the screen's layout builders, which would lay out and paint the screen again) and a room where layout and paint stop (`clock_users_test.dart`, the sweep's rest rule) | the same | `frontend/lib/design_system/primitives/countdown.dart` |
 | PaperMark | not drawn (a pick is a ring) | a drop of wax with a tick cut from paper laid on it (filled, with a shadow; no ring): the one mark for picked and done | `frontend/lib/design_system/primitives/paper_mark.dart` |
 | PaperSeal | a scalloped seal with a padlock | a disc of red wax with the padlock in bone, no ring | `frontend/lib/design_system/primitives/paper_seal.dart` |
@@ -579,7 +579,7 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   a chip or tag is at its token, and a room too small for it wraps or overflows where the gallery and the sweeps fail it, rather than shrinking out of sight
   (`fit_floor_test.dart`), `ArtPicture`, `LayeredArt` (a `LayeredScene` drawn in its layers: 04's village and 08's dawn; see below), `SceneSwitcher`
   (the table shell's change of screen: a crossfade over `Motion.settle`, or for the two changes the whole table shares a scene over `Motion.scene`; see below).
-  Fixed sizes are maximums: thumbnails, face-down cards and the candle shrink to their parent.
+  Fixed sizes are maximums: thumbnails and face-down cards shrink to their parent.
 - **The vote in paper (09, Shadow paper, 24 November 2026)**:
   the vote is dressed up as 08's square is:
   the same `ClockBanner` ("Who dies today?" its title), the same `BoardFrame`, every other player as a `VoteSlip` in seat order (this phone's own is never listed), and the same cobbles and

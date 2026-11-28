@@ -81,19 +81,14 @@ const _sites = [
     'a face-up card\'s role name set to fit its card (never under 12)',
   ),
   _Site(
-    'design_system/primitives/timer_band.dart',
+    'design_system/primitives/clock_banner.dart',
     'style: TextStyle(fontSize: size * unitShare),',
     'the clock\'s unit ("s") drawn at a share of its number',
   ),
   _Site(
-    'design_system/primitives/timer_band.dart',
+    'design_system/primitives/clock_banner.dart',
     'return FittedBox(',
     'ClockFigure: a clock\'s figure scaled down to its room',
-  ),
-  _Site(
-    'design_system/primitives/world_timer.dart',
-    'child: FittedBox(',
-    'the night panel\'s number scaled down to its room',
   ),
   _Site(
     'design_system/primitives/face_down_card_words.dart',

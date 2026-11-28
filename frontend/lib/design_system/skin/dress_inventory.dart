@@ -283,9 +283,9 @@ const inventory = <PartEntry>[
     'ClockBanner',
     'primitives/clock_banner.dart',
     plain:
-        'a strip of night: the screen\'s title, the time left in a slot of fixed width, a bar along its foot',
+        'a strip of night: the screen\'s title, the time left in a slot of fixed width, a thin line in the title\'s ink along its foot (the share left; the rest faint)',
     paper:
-        'the same on a torn paper banner, pinned, over the screen\'s own scene; the bar a strip of torn paper; every timed screen\'s one clock',
+        'the same on a torn paper banner, pinned, over the screen\'s own scene, the line inside the paper; every timed screen\'s one clock',
   ),
   PartEntry(
     'PaperMark',
