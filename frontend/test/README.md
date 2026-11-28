@@ -143,7 +143,8 @@ A page that is a state at a larger text size (`textScale`) is drawn, not swept a
 rules about how a state opens are `SweepPlan.whenOpened`.
 Every state is also held to the stage clock (`frontend/test/helpers/stage_clock.dart`, added by `sweep_run.dart`):
 a game screen whose `/me/` carries a `deadline` draws a clock with its number (`ClockBanner`) on the screen, on no card and no main button;
-`clock_banner_test.dart` holds every state to one clock, the `ClockBanner`, one size on every screen, unmoved as its number changes; `stage_clock_test.dart` places every timer the table sets (`Length`) as a stage clock or on the no-clock list, each with why
+`clock_banner_test.dart` holds every state to one clock, the `ClockBanner`, one size on every screen, unmoved as its number changes;
+`stage_clock_test.dart` places every timer the table sets (`Length`) as a stage clock or on the no-clock list, each with why
 (the owner, 24 November 2026: 04 had a deadline and no clock).
 Every state is also watched at rest (`frontend/test/helpers/still_screen.dart`, a second test per state in `sweep_run.dart`, "<id> at rest"):
 pumped until it settles, then for 16 s with the tests' fast healing timings (`testHealTiming`: the game's poll past a deadline every 30 ms, the table's every 50 ms,

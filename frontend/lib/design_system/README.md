@@ -549,7 +549,8 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   `frontend/test/helpers/component_sheet.dart` rebuilds each mock that way (the pages `join` to `results`), so copy from there.
   Primitives: `ScreenFrame`
   (`fitsHeight` for a body that never scrolls; with `topArt` + `TopArtLayout` (`fill`: the picture takes the height the body leaves, never taller than its own shape so the scene is never cropped at the sides, the body at its foot; the picture is decoration and gives way first, by rule: a short phone, large text or the keyboard up push it off the top, never the body down past the foot, so 01's buttons are on the first screen at 360 x 640; `actionsFollow` puts the `actions` (01's numbers and "Get the app") in the scroll under the body instead of pinned, at the page's foot when it all fits, reached by scrolling, with the fade as the hint, when it does not; 01), or a full-bleed `topSlot`),
-  `ClockBanner` (the one clock: 04, 05, 06, 08, 09 put it in `ScreenFrame.topSlot`, over their picture where they have one; `clock_banner_test.dart` holds every timed state to one banner of one size, still as the number changes),
+  `ClockBanner`
+  (the one clock: 04, 05, 06, 08, 09 put it in `ScreenFrame.topSlot`, over their picture where they have one; `clock_banner_test.dart` holds every timed state to one banner of one size, still as the number changes),
   `PrimaryButton`
   (`.locked`, `.quiet`, `.done`: no fill, no outline, a check before its word in quiet ink, so "Chosen", "Locked" and "Ready ✓" read neither as a locked gate nor as a thing to tap; a label ending in `checkMark` has the check before the word in every phase, so 08's toggle "Ready ✓" is the same words in a button)/`SecondaryButton`(`.paper`)
   at a `ButtonSize`, `SkinField.paper` (the name, in the `name` role)/`.code`, `PaperCard`, `Pill`, `PresetChip`, `StatusDot`, `TagChip`, `CountBadge`,
