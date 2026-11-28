@@ -9,8 +9,8 @@ breaks. So the reading is measured, as tokens (characters / 4), and held to limi
 - each brief (`just brief <x>`: every screen and every area);
 - each role's read-first path: the CLAUDE.md files it works under, its agent
   definition, every document those or its brief tell it to read, and its brief;
-- each file of our own skills (tool/skills.py), read whole when the skill is called;
-- the whole instruction surface: every tracked Markdown file but third-party skills.
+- each file of our skills (tool/skills.py), read whole when the skill is called;
+- the whole instruction surface: every tracked Markdown file.
 
 The rule is the file-size rule (tool/check_file_sizes.py), with no list to keep:
 something under its limit on main may not pass it; something already over it on
@@ -90,12 +90,10 @@ def load(name: str):
 
 
 def surface(problems: list[str] | None = None) -> list[str]:
-    """Every instruction file: tracked Markdown, third-party skills left out
-    (tool/skills.py). (A role path adds any other text file it is told to read:
+    """Every instruction file: tracked Markdown, skills included.
+    (A role path adds any other text file it is told to read:
     `measure`.) Every read sentence in them is checked for a file the budget cannot count."""
-    markdown = DOCS.glob("*.md")
-    docs = [p for p in markdown if not p.startswith(skills.SKILLS)]
-    docs += skills.ours(markdown, DOCS.read)
+    docs = DOCS.glob("*.md")
     for path in docs:
         named_reads(path, DOCS.text(path), problems)
     return docs
@@ -213,7 +211,7 @@ def measure(problems: list[str] | None = None) -> dict[str, tuple[int, int, str]
                 CLAUDE_MD_LIMIT,
                 "loaded in every session below it",
             )
-    for path in skills.ours(files, DOCS.read):
+    for path in skills.ours(files):
         found[f"skill file {path}"] = (
             tokens(DOCS.text(path)),
             SKILL_LIMIT,
