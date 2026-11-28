@@ -104,6 +104,8 @@ Re-measure when the machine changes: `just heavy --status` shows each run's time
 A hook refuses any worker that is not on an allowed model with an effort set
 (`.claude/guardrails/config.toml` holds the list; `docs/claude-architecture.md` describes it).
 
+- Only this repo's agents (`.claude/agents/`): a built-in (`general-purpose`, `claude`, `Explore`,
+  `Plan`), a fork or an untyped call carries the owner's connectors and is refused.
 - Only `opus`, `sonnet` or `haiku`. Never this session's own model, never a fork (a fork
   inherits this session's model): start a fresh worker with the context in its brief.
 - Haiku is allowed on trial at the owner's request (22 Nov 2026: "Haiku will go a long way and
@@ -121,9 +123,7 @@ A hook refuses any worker that is not on an allowed model with an effort set
 
 ## Lean helpers
 
-Measured on 22 Nov 2026 from the transcripts: an agent defined with all tools starts at about
-78k tokens of context, one with `tools: Read, Grep, Glob, Bash` at 7-10k (the difference is
-tool descriptions from connectors a builder never uses). Builders opened 625 screenshots one
+Measured on 22 Nov 2026: builders opened 625 screenshots one
 by one, 96% of all tool-result bytes, and a picture read once is re-read on every later call.
 Three builders made 300-600 calls each because one agent was resumed for every fix and every
 "merge main". So:
