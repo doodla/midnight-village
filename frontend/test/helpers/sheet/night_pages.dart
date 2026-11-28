@@ -151,10 +151,10 @@ class BoardPage extends StatelessWidget {
   final double textScale;
   final bool fails;
 
-  /// What the candle's number says.
+  /// What the clock's number says.
   final int secondsLeft;
 
-  /// How much of the window the candle shows left; null, whole.
+  /// How much of the window the clock's line shows left; null, none known.
   final double? share;
 
   @override

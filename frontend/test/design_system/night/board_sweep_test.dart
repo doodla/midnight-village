@@ -277,8 +277,8 @@ void main() {
     });
   }
 
-  // The candle and the seconds beside the title are their own size, whatever
-  // the text size and the clock: the title is at its role's size
+  // The seconds beside the title are their own size, whatever the text size
+  // and the clock: the title is at its role's size
   // (`screenTitle`, 24; set smaller only where two lines are not enough, never
   // under 0.8 of it) and never on more than the two lines it has room for,
   // at any width, text scale or time on the clock. (BoardPage takes the text scale itself:

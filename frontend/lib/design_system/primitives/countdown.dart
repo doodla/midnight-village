@@ -107,9 +107,9 @@ class Countdown {
       Object.hash(deadline, until, startedAt, moved, _heldSeconds, _heldShare);
 }
 
-/// How much of a stage is left, 0 to 1, for the candle's wax (04, 06) and
-/// the vote's bar: the [secondsLeft] over the stage's length, from the
-/// server's own `stage_started_at` and `deadline`. The same on every phone
+/// How much of a stage is left, 0 to 1, for the clock banner's line: the
+/// [secondsLeft] over the stage's length, from the server's own
+/// `stage_started_at` and `deadline`. The same on every phone
 /// and after a restart. Null for an untimed stage (the server sends
 /// neither): then no share is drawn (the stage's length is the table's
 /// setting, never assumed).
@@ -236,7 +236,7 @@ class _ClockTickState extends State<ClockTick> {
   }
 }
 
-/// The clock's number and candle, rebuilt at each tick inside the clock's
+/// The clock's number and line, rebuilt at each tick inside the clock's
 /// own build scope.
 class _ClockFace extends StatefulWidget {
   const _ClockFace({

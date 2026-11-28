@@ -427,7 +427,7 @@ void main() {
   });
 
   group('the night board', () {
-    testWidgets('05 only while /me/ loads: the candle, no number', (
+    testWidgets('05 only while /me/ loads: the clock banner, no number', (
       tester,
     ) async {
       final s = await ShellSetup.pump(
@@ -479,7 +479,7 @@ void main() {
     });
 
     for (final (left, shown) in [(9, '9 s'), (59, '59 s'), (600, '10:00')]) {
-      testWidgets('the candle reads $shown with ${left}s left, whole, on a '
+      testWidgets('the clock reads $shown with ${left}s left, whole, on a '
           '320 phone at text x1.3', (tester) async {
         tester.view.physicalSize = const Size(320, 568);
         tester.view.devicePixelRatio = 1;

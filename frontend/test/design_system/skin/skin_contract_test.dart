@@ -399,40 +399,33 @@ void main() {
           for (final scene in Scene.values) art.scene(scene).path,
           for (final back in CardBack.values) art.cardBack(back).path,
         };
+        final held = {
+          for (final file in ArtSet.held)
+            if (file.startsWith('scenes/')) '${art.folder}/$file',
+        };
         final bundled = assets
             .where((path) => path.startsWith('${art.folder}/scenes/'))
             .toSet();
-        expect(bundled, declared, reason: 'a picture nothing draws is dead');
+        expect(
+          bundled,
+          {...declared, ...held},
+          reason: 'a picture nothing draws is dead, or held (ArtSet.held)',
+        );
         expect(CardBack.values, hasLength(5));
       });
 
-      test(
-        'the candle\'s three cuts are in the bundle at the size the skin '
-        'says, inside its view, and no other file is in its folder',
-        () async {
-          final art = skin.art;
-          final cut = art.candleCut;
-          final declared = <String>{};
-          for (final c in [cut.wax, cut.flame, cut.holder]) {
-            final picture = art.candleSprite(c);
-            declared.add(picture.path);
-            expect(assets, contains(picture.path));
-            expect(await _pixels(picture.path), picture.pixels);
-            // Each cut lies on the canvas the view is part of.
-            expect(
-              cut.view.overlaps(c.at & c.size),
-              isTrue,
-              reason: picture.path,
-            );
-          }
-          final bundled = assets
-              .where((path) => path.startsWith('${art.folder}/candle/'))
-              .toSet();
-          expect(bundled, declared);
-          expect(cut.stickTop, lessThan(cut.stickBottom));
-          expect(cut.view.contains(cut.wick), isTrue);
-        },
-      );
+      test('every held file is in the bundle and drawn by nothing', () {
+        final art = skin.art;
+        final drawn = {
+          for (final scene in Scene.values) art.scene(scene).path,
+          for (final back in CardBack.values) art.cardBack(back).path,
+        };
+        for (final file in ArtSet.held) {
+          final path = '${art.folder}/$file';
+          expect(assets, contains(path), reason: 'ArtSet.held names $path');
+          expect(drawn, isNot(contains(path)), reason: '$path is drawn');
+        }
+      });
 
       test('every end board ornament is in the bundle at its declared size, '
           'and no other file is', () async {

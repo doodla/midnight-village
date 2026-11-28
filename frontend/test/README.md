@@ -219,7 +219,7 @@ the frames above are the record.
 
 `just night-frames [folder] [label]` (`frontend/test_screens/night_frames_test.dart`) films the night board's small moments at 390x844 (2x), one PNG per 17 ms step into
 `<folder>/<label>/pick` (a finger on Cleo for 170 ms, the pick lifting with its glow while the button rises, a hold, then a tap taking it back) and
-`<folder>/<label>/candle` (a 30 s window, one frame per second, from whole to a stub);
+`<folder>/<label>/clock` (a 30 s window, one frame per second, the banner's line from full to empty);
 defaults `frontend/build/night_frames` and `run`.
 The test binding paints a blurred shadow as a solid block, so the gallery (`screen_gallery.dart`) and this film switch `debugDisableShadows` off while they
 draw: the pictures show the real glow.

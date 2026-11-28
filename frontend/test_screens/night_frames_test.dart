@@ -1,5 +1,5 @@
-// The night board's small moments in motion: picking a card, and the candle
-// across a window, one PNG per 17 ms step (real speed for a 60 Hz phone) into
+// The night board's small moments in motion: picking a card, and the clock
+// banner across a window, one PNG per 17 ms step (real speed for a 60 Hz phone) into
 // a folder, for a recording. Run it with `just night-frames` (see
 // frontend/test/README.md); it is not part of `just flutter-test`.
 import 'dart:io';
@@ -148,7 +148,7 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('candle: a window of 30 seconds, one step each', (tester) async {
+  testWidgets('clock: a window of 30 seconds, one step each', (tester) async {
     await _phone(tester);
     debugDisableShadows = false;
     final recorded = recordedMe('me_choose_prompt_seer');
@@ -163,14 +163,14 @@ void main() {
               GroundScope(ground: GroundKind.night, child: child!),
           home: StatefulBuilder(
             builder: (context, set) =>
-                _CandleHost(me: recorded, prompt: prompt, step: _seconds),
+                _ClockHost(me: recorded, prompt: prompt, step: _seconds),
           ),
         ),
       ),
     );
     await tester.pump();
     await _loadPictures(tester);
-    final film = _Film('candle');
+    final film = _Film('clock');
     const window = 30;
     for (var left = window; left >= 0; left--) {
       _seconds.value = left;
@@ -185,8 +185,8 @@ void main() {
 final _seconds = ValueNotifier<int>(30);
 
 /// The board with the seconds of [step] left in a window of 30.
-class _CandleHost extends StatelessWidget {
-  const _CandleHost({
+class _ClockHost extends StatelessWidget {
+  const _ClockHost({
     required this.me,
     required this.prompt,
     required this.step,

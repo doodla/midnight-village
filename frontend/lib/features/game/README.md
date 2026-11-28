@@ -225,8 +225,8 @@ values; `stageCountdown` gives a screen the countdown of its stage from the serv
 and never reads
 (`Countdown`: only the clock's `ClockTick` turns it into seconds, so a second going by redraws the clock alone, `frontend/lib/design_system/README.md`), and
 every stage with one shows it
-(04's look stage too: the candle and number on its headline's banner; `frontend/test/helpers/stage_clock.dart` holds every screen state to it); with `stage_started_at` the
-countdown also says how much of the stage is left (`StageShare.left`) for the candle's wax and the vote's bar (the same on every phone and after a restart);
+(04's look stage too, on its `ClockBanner`; `frontend/test/helpers/stage_clock.dart` holds every screen state to it); with `stage_started_at` the
+countdown also says how much of the stage is left (`StageShare.left`) for the clock banner's line (the same on every phone and after a restart);
 null while the server does not send `stage_started_at`, and then nothing of a share is drawn.
 A change of screen is a crossfade (`Motion.settle`) except two, which are the scenes the whole table shares (`SceneSwitcher`, `frontend/lib/design_system/README.md`):
 the dusk (`table` or `deck` to `yourCard` or `nightBoard`) and the dawn (`yourCard` or `nightBoard` to `talk`), chosen by `_sceneBetween` from the two
