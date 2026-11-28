@@ -51,6 +51,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
+import pub_flag  # noqa: E402
 
 # What the harness and a drawn state cost, in seconds: said before anything runs.
 HARNESS_SECONDS, STATE_SECONDS, DRAW_START = 180, 2, 25
@@ -165,6 +166,8 @@ SCAN_FLAGS = [
     "e2e",
     "--reporter",
     "failures-only",
+    # packages already fetched: no second `pub get` and its "newer versions" lines
+    *pub_flag.no_pub_flags(),
 ]
 
 
