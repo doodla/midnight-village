@@ -189,6 +189,7 @@ class FaceDownCard extends StatefulWidget {
     bool selected = false,
     bool? hold,
     Animation<double>? press,
+    Size? decodeAt,
   }) {
     final ground = context.ground;
     // Paper layers, no ring and no glow: lifted, it casts a deeper shadow.
@@ -201,6 +202,7 @@ class FaceDownCard extends StatefulWidget {
       press: press,
       pressed: lying.lowered(dip),
       over: _holdRing(width, owner, hold),
+      decodeAt: decodeAt,
     );
   }
 

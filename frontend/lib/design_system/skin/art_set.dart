@@ -304,6 +304,17 @@ class ArtImage {
     return width.round();
   }
 
+  /// A box of logical pixels for each width [decodeWidth] can give at
+  /// [devicePixelRatio]: decoding at each covers every size it is drawn at.
+  Iterable<Size> decodeSteps(double devicePixelRatio) sync* {
+    var width = pixels.width;
+    for (var step = 0; step <= _steps; step++) {
+      yield Size(width, pixels.height * width / pixels.width) /
+          devicePixelRatio;
+      width /= 2;
+    }
+  }
+
   /// The image to draw for a [box] of logical pixels at [devicePixelRatio].
   /// The asset bundle comes from the image configuration (the widget tree's
   /// `DefaultAssetBundle`).

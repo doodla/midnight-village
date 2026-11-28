@@ -50,6 +50,8 @@ class OwnNightCard extends StatelessWidget {
               owner: owner,
               selected: selected,
               hold: teaching,
+              // 04's sharp picture, scaled down as it lands.
+              decodeAt: FaceDownSize.hero.mock,
             ),
           )
         : null,

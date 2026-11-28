@@ -686,7 +686,8 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   Only the back in use is decoded ahead, never waited for:
   at start
   (`SkinLoader.prepare(back:)`: the game of the seat kept on the device, `LastSeat.openingGame`, else the fallback, so a restart in a game has it before the table is named)
-  and when a game is first named (`TableShell`, `precacheCardBack`, while 04's frame shows and its `/me/` is fetched);
+  and when a game is first named (`TableShell`, `precacheCardBack`, while 04's frame shows and its `/me/` is fetched), at every size it can be decoded at
+  (`ArtImage.decodeSteps`: the board's backs, at no mock's size, came in blank for a moment);
   `card_back_test.dart` holds that it is in the image cache before `/me/` answers and that 04's card paints it on its first frame.
   The screen gallery pins the back (`ShellSetup.pinnedCardBack`, the moon; `--dart-define=SCREENS_CARD_BACK=eye` to look at another).
 - **The Werewolf's portrait**: three
