@@ -468,8 +468,8 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   (the titles say "center cards"; `BoardLayout.labelRoom`, and the place leaves the same room so the four cards sit level).
   The Seer's board (owner's choice B, 22 November 2026) says where her two kinds of pick are:
   `NightPrompt.seats` ("1 player") above the seats, a rule with "or" in the gap above the band, `NightPrompt.strip` ("2 center cards") in place of "Center".
-  Every board keeps that room (`BoardLayout.seatLabelRoom`, `ruleRoom`), a label's paper included, and leaves it empty, so no card sits elsewhere for any role;
-  no label lies on a card or a name (`night_board_rules.dart`, in the sweep);
+  Every board keeps that room (`BoardLayout.seatLabelRoom`, `ruleRoom`, the rule's with its paper) and leaves it empty, so no card sits elsewhere for any role;
+  the "or" lies on no card or name (`night_board_rules.dart`, in the sweep);
   the room comes from the row gap and the band's padding (4 px tighter) and from the header's gap to the board being the label room;
   "You" has one line of room under its card whatever the table's names need (`youNameHeight`), and the table's cards and "You" reach 8 px down into the band's
   padding for a tap (`FaceDownCard.tapExtra`), so every tap target stays 4 px over 48 at 320 x 568 with ten players.

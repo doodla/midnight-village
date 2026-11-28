@@ -232,15 +232,13 @@ class BoardLayout {
     ];
     final youNeed = _Need.of(you, nameStyle, scaler);
     final captionHeight = _lineHeight(captionStyle, scaler);
-    // The strip's "Center" label is a caption line, its paper and its gap.
+    // The strip's "Center" label is a caption line and its gap.
     // Clear of a picked card's lift (Space.sm) and the table's tilt.
-    final labelRoom = captionHeight + labelBleed + Space.sm + Space.xxs;
-    // The Seer's "1 player" above the seats, clear of a picked card's lift,
-    // and her rule between them and the band, its paper both sides: room on
-    // every board, so none moves a card.
-    final seatLabelRoom =
-        captionHeight +
-        math.max(Space.md, labelBleed + FaceDownCard.lift + ruleSlack);
+    final labelRoom = captionHeight + Space.sm + Space.xxs;
+    // The Seer's "1 player" above the seats, and her rule between them and
+    // the band, its paper both sides: room on every board, so none moves a
+    // card.
+    final seatLabelRoom = captionHeight + Space.md;
     final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;
     // A tilted card's height: its turned box.
     final turn = math.cos(tilt) + math.sin(tilt.abs()) / heightOf(1);

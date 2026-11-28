@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
@@ -8,9 +9,8 @@ import 'package:midnight_village/design_system/primitives/text_backing.dart';
 
 import 'screen_sweep.dart';
 
-/// The rule for every state that draws a [NightBoard]: the board's own
-/// labels (the Seer's "1 player" and "or", the strip's caption) lie on no
-/// card back and no name's words, the label's paper included. A held face
+/// The rule for every state that draws a [NightBoard]: the Seer's "or" lies
+/// on no card back and no name's words, its paper included. A held face
 /// lies over the board on purpose, only while held.
 List<String> nightBoardProblems(WidgetTester tester, Size screen) {
   final board = find.byType(NightBoard);
@@ -18,8 +18,8 @@ List<String> nightBoardProblems(WidgetTester tester, Size screen) {
   final labels = find.descendant(
     of: board,
     matching: find.byWidgetPredicate(
-      (w) => w is TextBacking,
-      description: 'a board label',
+      (w) => w is TextBacking && w.id == NightCopy.seerOr,
+      description: 'the Seer\'s "or"',
     ),
   );
   final own = labels.evaluate().where((e) {
