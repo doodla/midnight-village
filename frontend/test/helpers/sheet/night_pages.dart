@@ -170,7 +170,6 @@ class BoardPage extends StatelessWidget {
         selfId: selfIn(me),
         prompt: prompt,
         face: NightReport.fromMe(me).you(prompt),
-        dealt: NightReport.fromMe(me).dealt,
         countdown: Countdown.held(secondsLeft, share: share),
         dress: dress,
         onChoose: (_, _) async =>

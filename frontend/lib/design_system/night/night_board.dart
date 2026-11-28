@@ -9,7 +9,6 @@ import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
 import '../layout/space.dart';
-import '../models/role.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
@@ -34,6 +33,7 @@ import '../teach/teaching_hold.dart';
 import 'board_layout.dart';
 import 'choose_prompt.dart';
 import 'night_pick.dart';
+import 'own_night_card.dart';
 
 part 'night_board_pieces.dart';
 
@@ -43,10 +43,11 @@ part 'night_board_pieces.dart';
 ///   ([BoardLayout]); in front of them the viewer's own card, "You", on its
 ///   paper place, beside Left, Middle and Right on their strip: the same
 ///   cards, places, lift and button on every phone, whatever the role.
-/// - "You" shows the role this phone was dealt, face up ([dealt]); holding it
-///   shows [face] (what this phone may do, and what the night changed). The
-///   hold is taught on 04, not here. Nothing waits on the hold; a tap on "You"
-///   picks it at once.
+/// - "You" lies face down, like every card on the board ([OwnNightCard]);
+///   holding it shows [face] (the role, what this phone may do, what the night
+///   changed), and letting go hides it. The hold ring is on it only on a
+///   device that has never held a face, as on 04. Nothing waits on the hold;
+///   a tap on "You" picks it at once.
 /// - A tap selects a card the prompt's rule can take (lift plus the
 ///   selection's outline) and unselects a chosen one; a card it cannot take
 ///   does not select. "You" alone (do nothing) is always a choice. The picks
@@ -64,10 +65,9 @@ part 'night_board_pieces.dart';
 /// - Choose changes what the table can see at once and never waits: see
 ///   [onChoose]. What the server sends back belongs on a held face.
 ///
-/// Hidden information: the role this phone was dealt (which it saw on 04) is
-/// shown face up on "You"; what the night changed reaches the board only as
-/// [face], while held, and the prompt's rule only decides what the player's
-/// own taps select; the board's layout and motion are the same for every role
+/// Hidden information: the role reaches the board only as [face], while held,
+/// and the prompt's rule only decides what the player's own taps select; the
+/// board's layout and motion are the same for every role
 /// (test/design_system/night/night_layout_test.dart).
 class NightBoard extends ConsumerStatefulWidget {
   const NightBoard({
@@ -77,7 +77,6 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.prompt,
     required this.face,
     this.told = false,
-    required this.dealt,
     required this.countdown,
     required this.onChoose,
     this.dress,
@@ -111,13 +110,6 @@ class NightBoard extends ConsumerStatefulWidget {
   /// Held again, "You" shows it as before. A board built with the result
   /// already there never opens it.
   final bool told;
-
-  /// The role this phone was DEALT (`NightReport.dealt`), which "You" shows
-  /// face up, its portrait and its name (owner, 23 November 2026: a card
-  /// that hides who you are makes no sense here). Never a role the night has
-  /// since changed: this phone has seen exactly this one on 04, and what
-  /// changed is told only on a held [face].
-  final RoleId dealt;
 
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the

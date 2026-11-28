@@ -14,7 +14,6 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
-import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/progress_pips.dart';
@@ -36,9 +35,9 @@ import 'paper_rules_test.dart'
 // The art director's round-4 findings, each held at the component so it cannot
 // return (23 November 2026): a locked main button is unmistakable and says why;
 // the centre cards lie on deckled paper with no rule beside "or"; red is the
-// Werewolf team's alone; a picked chip is no button; a role's name sits under
-// its portrait; names on the board are quiet tags with a gap between them;
-// progress dots are punched paper that shows.
+// Werewolf team's alone; a picked chip is no button; names on the board are
+// quiet tags with a gap between them; progress dots are punched paper that
+// shows.
 
 Future<void> _paper(WidgetTester tester, Widget child, {Size? size}) async {
   tester.view.physicalSize = size ?? const Size(800, 1400);
@@ -333,23 +332,6 @@ void main() {
       );
       expect(redPaint(tester), isEmpty);
     });
-
-    testWidgets('a Minion\'s card reads as no Werewolf\'s: its name is on '
-        'neutral paper', (tester) async {
-      await _paper(
-        tester,
-        const SizedBox(
-          width: 120,
-          height: 180,
-          child: FaceDownCard(
-            size: FaceDownSize.board,
-            cardWidth: 100,
-            face: RoleId.minion,
-          ),
-        ),
-      );
-      expect(redPaint(tester), isEmpty);
-    });
   });
 
   group('4. a picked chip is no button', () {
@@ -415,31 +397,6 @@ void main() {
           matching: find.byType(CustomPaint),
         ),
         findsWidgets,
-      );
-    });
-  });
-
-  group('5. a role\'s name sits under its portrait', () {
-    testWidgets('the own card on the board: the tag clears the portrait', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await paperScreens['night board, 5']!(tester);
-      final portrait = find.descendant(
-        of: find.byWidgetPredicate(
-          (w) => w is FaceDownCard && w.face == RoleId.seer,
-        ),
-        matching: find.byType(CardBackPaper),
-      );
-      expect(portrait, findsOneWidget);
-      final art = tester.getRect(portrait);
-      final tag = tester.getRect(find.text(RoleId.seer.displayName));
-      expect(
-        tag.top,
-        greaterThanOrEqualTo(art.bottom - 0.5),
-        reason: 'the role tag $tag lies over the portrait $art',
       );
     });
   });

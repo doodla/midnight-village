@@ -46,7 +46,6 @@ class NightScreen extends ConsumerWidget {
       prompt: prompt,
       face: me.report.you(prompt),
       told: me.report.readsOn(prompt),
-      dealt: me.report.dealt,
       // An untimed window (a debug setting): no number.
       countdown: stageCountdown(
         notifier,

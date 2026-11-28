@@ -110,7 +110,7 @@ A held thumb therefore only means "looking", and everyone looks.
 
 | Cue (`id`) | First appears | What the player sees | Words | Unlocks | Learned when | Later games |
 |---|---|---|---|---|---|---|
-| `hold` | 04, the moment of the deal | A plain ring on the face-down card, "Hold" in it at 20 px, breathes (bone colour, scale 1.00 to 1.06, 1.4 s loop); while the card is held the ring fills, in the 0.8 s a reveal takes to count (no thumbprint: product owner, 20 November 2026). Taught once: the same ring is on My night (08) (not on "You" on 06 since 23 November 2026: that card is face up) only on a device that has never held a face (playtest, 21 November 2026: one lesson, not three) | "Hold" | "Ready" turns amber after a 0.8 s reveal | The first 0.8 s reveal on any face | Nothing: the card is a card |
+| `hold` | 04, the moment of the deal | A plain ring on the face-down card, "Hold" in it at 20 px, breathes (bone colour, scale 1.00 to 1.06, 1.4 s loop); while the card is held the ring fills, in the 0.8 s a reveal takes to count (no thumbprint: product owner, 20 November 2026). Taught once: the same ring is on My night (08) and on "You" on 06 only on a device that has never held a face (playtest, 21 November 2026: one lesson, not three) | "Hold" | "Ready" turns amber after a 0.8 s reveal | The first 0.8 s reveal on any face | Nothing: the card is a card |
 | `night_choose` | 06, the first window of the first game | When the board opens, each card lifts 8 px in a single left-to-right wave (120 ms each, 90 ms stagger) | none | — | The first successful `choose` | No wave |
 | `vote_lock` | 09, the first vote | The rows nudge 6 px in a single wave | none | — | The first successful lock | No wave |
 
@@ -562,26 +562,17 @@ she looks last.
   (the Seer's board: `NightCopy.seerSeats`, `NightCopy.seerOr` and `NightCopy.seerCenter` instead);
   the clock banner. Button: `NightCopy.chooseNone` (disabled), `NightCopy.chooseMore`, then what will happen (`NightCopy.see`, `NightCopy.swap`) or the role's
   pass (`NightCopy.skip`, `NightCopy.keep`, `NightCopy.chooseForMe`: `NightCopy.you` alone picked), then `NightCopy.chosen`.
-  `CommonCopy.hold` no longer appears on `NightCopy.you` (its card is face up; the hold lesson is 04's and My night's).
+  `CommonCopy.hold` is on `NightCopy.you` only as on 04: on a device that has never held a face.
   Held face: role name, instruction, window-1 page.
 - **Layout (product owner, 20 November 2026):** the other players' cards in balanced rows;
   the player's own card (`NightCopy.you`) is not among them but in front of them, on a paper place beside the table's three cards, in the same place and size on
   every phone.
-- **Own card face up (owner, 23 November 2026):** "I think on this screen show who the player is in their card, face up, so that they know their role.
-  Keeping that face down makes no sense here." The `NightCopy.you` card shows the role this phone was DEALT
-  (`your_role.original_role`: the card it already saw on 04), its portrait and its name on a slip of paper across the card's foot, above its token;
-  the caption under it is still `NightCopy.you`.
-  Never a role the night changed: a Doppelganger who copied someone still shows the Doppelganger, and what the night told (a look, a swap, a copy) stays on the
-  held face and in My night. The card is still the "do nothing" choice for every role that has one
-  (a tap anywhere on its paper place picks it, lift and ring as before; the button says `NightCopy.skip`, `NightCopy.keep` or `NightCopy.chooseForMe`);
-  the hold still opens the held face but takes no hold ring over the portrait.
+- **Own card face down (owner, 28 November 2026):** "I remember saying the own role card should be hidden as well."
+  The `NightCopy.you` card lies face down: 04's card back, in the place and size it had, the caption still `NightCopy.you`; nothing on it or spoken for it names
+  the role. Held (04's hold) it shows the held face; let go, it hides. It is still the "do nothing" choice for every role that has one
+  (a tap anywhere on its paper place picks it; the button says `NightCopy.skip`, `NightCopy.keep` or `NightCopy.chooseForMe`).
   The screen is dressed up (paper, one lantern of light, the village behind the board):
   the title and the seconds on the clock banner.
-  No word is added (the role's name is the role's own).
-  A screen reader speaks the dealt role for the own card (`NightCopy.you`, then the role, as the hint on the card):
-  a known and accepted consequence of showing it face up.
-  The slip's name is set at the caption size with the text size (up to 1.6), smaller only to fit the card, never under 12 and never cut;
-  while the card is held the slip is hidden under the held face.
 - **Removed:**
   - The pre-selected Cleo (2).
   - "Your turn · Seer" and the role portrait (14).

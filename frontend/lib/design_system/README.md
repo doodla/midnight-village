@@ -133,8 +133,7 @@ is (`paper_rules_test.dart`, "sheets and dialogs": every opener in `frontend/lib
 A card in the deck on 03 is told from one out of it in the paper language:
 IN is full colour on lifted paper with the `PaperMark` and a bone name tag;
 OUT is lowered paper, no shadow, its colour mostly gone (`PaperParts.outSaturation`), no mark, the name on the quiet navy tag.
-A role's name on a face-up card is always that navy `PaperPart.nameTag`
-(never a team's colour: red is the Werewolf team's `TagChip` alone, held by hue in `paper_consistency_test.dart`).
+Red is the Werewolf team's `TagChip` alone (held by hue in `paper_consistency_test.dart`).
 A value box, an empty seat and a stepper's spent end are a `PaperPart.well`, paper sunk into the panel (the ground's own colour).
 Speed: every animated thing is on its own layer (`CueWave`, `HoldCue`, `FaceDownCard`: a layer for the moving picture inside a layer for the move),
 `DeckleBorder` keeps the paths it has cut, so the paper that holds still is painted once
@@ -178,7 +177,7 @@ is every component's own code, kept exactly as it was (the owner has not asked f
 | PlayerToken | round token art | a cut disc of paper with its shadow, the emblem laid in it (its printed rim left outside); never a ring | `frontend/lib/design_system/primitives/player_token.dart` |
 | RoleCard | portrait with a ring (lit or hairline) and a count badge | a mini card cut from paper. IN the deck: full colour, lifted paper, the paper mark on its corner, the name on a bone tag, a count a wax badge on its lower corner. OUT: lowered paper with no shadow, its colour mostly gone and faded, no mark, the name on the quiet navy tag | `frontend/lib/design_system/primitives/role_card.dart` |
 | Fanned | cards in a row | cards fanned a hair, paint only | `frontend/lib/design_system/primitives/fanned.dart` |
-| FaceDownCard | card back in a ring, hard shadow; picked = ring, lift, glow | two cut layers, a darker indigo one (never red) with the navy one laid on it a rim smaller, both deckled with their shadows (the card back's own printed rim and margin left outside, `CardBack.frameInset`); picked = lift, deeper shadow, the paper mark; no glow, no ring; a face-up card's role name on the quiet navy tag (never a team's colour); the one hero card on a deckled bone card like the face | `frontend/lib/design_system/primitives/face_down_card.dart` |
+| FaceDownCard | card back in a ring, hard shadow; picked = ring, lift, glow | two cut layers, a darker indigo one (never red) with the navy one laid on it a rim smaller, both deckled with their shadows (the card back's own printed rim and margin left outside, `CardBack.frameInset`); picked = lift, deeper shadow, the paper mark; no glow, no ring; the one hero card on a deckled bone card like the face | `frontend/lib/design_system/primitives/face_down_card.dart` |
 | PaperCard | cut paper card, hard shadow | deckled paper with the paper shadow; pinned = a pin through each top corner (a notice) | `frontend/lib/design_system/primitives/paper_card.dart` |
 | HeldFace | the role card: portrait with a hairline frame, a rule above the text | the role card on paper, no frame and no rule; the same name, tag and rows as the sheet (`RoleHead`, `RoleRules`); the art of each role whole, in a window of its own shape | `frontend/lib/design_system/faces/held_face.dart` |
 | RoleSheetBody | portrait, tags and the role's words on paper | the same on paper: the team tag above the name (`RoleHead`), the rows of small labels and short lines (`RoleRules`), the portrait a deckled picture | `frontend/lib/design_system/primitives/role_sheet_body.dart` |
@@ -437,14 +436,11 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   and under them the band in front of the player:
   their own card ("You") on a paper place (`PaperCard`) beside the table's three cards on a deckled panel of paper
   (`PaperPart.panel`: torn edge, grain, the paper shadow; no outline), the four one size (a seat's, or less where the width needs it; `bandCard`).
-  The own card is face up (owner, 23 November 2026: "keeping that face down makes no sense here"):
-  `NightBoard.dealt` is the role this phone was DEALT
-  (`NightReport.dealt`, `your_role.original_role`: the card it saw on 04, never a role the night changed; a Doppelganger who copied someone still shows the Doppelganger),
-  drawn by `FaceDownCard(face:)` as its portrait with the role's name on a paper slip across the card's foot above the token
-  (one line at the caption size with the text size up to 1.6, set smaller only to fit the card, never under 12, never cut; where even 12 is wider than the card the slip grows evenly, within its paper place; hidden while the card is held);
-  a screen reader hears "You" then the role;
-  it lifts and is picked exactly as a back is (the whole paper place is the tap target, "You" alone stays the do-nothing choice), takes no hold ring, and a hold
-  on it still shows the held face (`own_card_face_test.dart`).
+  The own card lies face down (owner, 28 November 2026: "the own role card should be hidden as well"): `OwnNightCard`
+  (`frontend/lib/design_system/night/own_night_card.dart`, key `OwnNightCard.boardKey`), the card back 04 shows (`context.cardBack`), no role in its
+  words or what a screen reader hears ("You"); a hold anywhere on its place shows the held face (04's hold, `HoldToReveal.holdDelay`), letting go hides it;
+  the hold ring is on it only on a device that has never held a face. It lifts and is picked as any back (the whole paper place is the tap target, "You"
+  alone stays the do-nothing choice). Every 06 catalogue state is held to it (`own_card_hidden_test.dart`).
   The title and the seconds are the `ClockBanner` in the frame's top slot.
   Of the seats' splits it takes the one with the largest cards that keeps every name at the 14 px floor (`ReadingFloor.act`)
   (cards within 8% of each other: fewer rows), every card up to `BoardLayout.largest`

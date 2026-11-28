@@ -143,7 +143,7 @@ Flutter is needed (`.claude/guardrails/tests/test_context_budget.py`). The scree
 design-system briefs quote every rule of `frontend/docs/app-rules.md` (each is in bold there).
 
 **Instruction links.** `tool/check_instruction_links.py` (in `just check`, and on the staged
-text in the commit gate) reads every tracked Markdown file but third-party skills: a path with a folder
+text in the commit gate) reads every tracked Markdown file, skills included: a path with a folder
 in it is read from the repo root (`./` and `../`, and Markdown links, from the document), a bare
 name is in the document's folder or names one file, a quoted section after a path is one of its
 headings, a `just` recipe exists; a word in prose that starts with a top folder and a slash is a
@@ -270,15 +270,10 @@ Every agent lists its tools: one defined with all tools starts at about 78k toke
 
 ## Skills (`.claude/skills/`)
 
-Our own: `correct` turns a mistake that happened into a check that would have caught it, its
+`correct` turns a mistake that happened into a check that would have caught it, its
 break recorded in `just prove-guards` (or says no honest one exists). In `no-comments` one haiku per file proposes (`sorter.md`);
 `tool/comment_rows.py` checks the answers and deletes only what `tool/empty_comments.py` proves
 says nothing (`.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`). Adapted from pstack, MIT: `.claude/skills/NOTICE`.
-A skill whose front matter has no vendor's `metadata:` is ours (`tool/skills.py`): measured and
-link-checked like any instruction. Builders and reviewers list `Skill` in their tools and name
+Every skill is measured and link-checked like any instruction (`tool/skills.py`). Builders and reviewers list `Skill` in their tools and name
 the skill in the step that uses it, so it loads only when called (not `skills:`, which would load
 it before the first edit); `test_agent_briefs.py` fails a named skill an agent cannot load.
-
-Seven third-party `flutter-*` skills (Flutter's generic guides on animation, layout,
-concurrency, HTTP and JSON, accessibility, testing, theming). Nothing here depends on them, and
-where one disagrees with `frontend/CLAUDE.md` the CLAUDE.md wins.

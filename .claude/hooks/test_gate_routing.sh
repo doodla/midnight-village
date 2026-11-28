@@ -28,7 +28,7 @@ expect_route ""                         docs/dev/status.md
 expect_route ""                         CLAUDE.md backend/CLAUDE.md frontend/CLAUDE.md
 expect_route ""                         backend/apps/onuw/README.md frontend/test/README.md
 expect_route ""                         docs/dev/models/phone/night/PhoneNight.tla docs/design/mocks/01-join.png
-expect_route ""                         .claude/skills/flutter-testing-apps/SKILL.md
+expect_route ""                         .claude/skills/correct/SKILL.md
 expect_route "guardrails"               tool/check_instruction_links.sh tool/setup_env.sh
 expect_route "backend"                  backend/apps/onuw/services.py
 expect_route "backend"                  backend/pyproject.toml backend/uv.lock

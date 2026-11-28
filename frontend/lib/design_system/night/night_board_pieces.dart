@@ -279,8 +279,9 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
   }
 
-  /// The player's own card on its paper place: a tap anywhere on the place
-  /// picks it, a hold anywhere on it shows [NightBoard.face].
+  /// The player's own card on its paper place, face down ([OwnNightCard]):
+  /// a tap anywhere on the place picks it, a hold anywhere on it shows
+  /// [NightBoard.face].
   Widget _you(
     NightSeat seat,
     BoardLayout layout,
@@ -310,20 +311,14 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             child: wave(
               _fidget(
                 const SelfPick(),
-                FaceDownCard(
-                  size: FaceDownSize.board,
+                OwnNightCard(
                   cardWidth: layout.bandCard,
                   nameSize: layout.nameSize,
                   nameHeight: layout.youNameHeight,
                   tapExtra: BoardLayout.bandPadding,
                   owner: seat.token,
-                  ownerName: NightCopy.you,
-                  youName: true,
                   selected: _picks.contains(const SelfPick()),
-                  semanticLabel: NightCopy.you,
-                  // Said after "You": which card it is.
-                  semanticHint: widget.dealt.displayName,
-                  face: widget.dealt,
+                  teaching: teaching,
                   onTap: pick,
                 ),
               ),

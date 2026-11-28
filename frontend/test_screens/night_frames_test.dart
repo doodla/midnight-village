@@ -204,7 +204,6 @@ class _ClockHost extends StatelessWidget {
       selfId: selfIn(me),
       prompt: prompt,
       face: NightReport.fromMe(me).you(prompt),
-      dealt: NightReport.fromMe(me).dealt,
       countdown: Countdown.held(left, share: left / 30),
       onChoose: (_, _) async => ChooseAnswer.taken,
     ),
