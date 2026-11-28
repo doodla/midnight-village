@@ -8,7 +8,10 @@
 // - the banner runs edge to edge from the top of the screen, and is the same
 //   size on every state at a text size;
 // - its box and its title's box are the same with the number at its longest
-//   ("60:00"), "9:59", "4 s" and none.
+//   ("60:00"), "9:59", "4 s" and none;
+// - no title the catalogue shows leaves one word alone on its last line, at
+//   every sweep size and text size, in both dresses.
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
@@ -24,6 +27,10 @@ import 'sweep_run.dart';
 
 const _phone = Size(411.43, 784);
 const _scales = [1.0, 1.6];
+
+/// The titles already held to the no-widow rule (each once, by the first
+/// state that shows it).
+final _checked = <String>{};
 
 const _fix =
     'Fix: the screen\'s clock is ClockBanner(title:, countdown:) in '
@@ -164,6 +171,61 @@ Future<List<String>> _problems(
   return problems;
 }
 
+/// The banner's title as laid out ends on one word alone.
+String? _widow(WidgetTester tester) {
+  final words = find.descendant(
+    of: find.byType(FitWords),
+    matching: find.byType(RichText),
+  );
+  final paragraph = tester.renderObject<RenderParagraph>(words);
+  final text = paragraph.text.toPlainText();
+  // The first character of the last line, at its start.
+  final last = paragraph
+      .getPositionForOffset(Offset(0, paragraph.size.height - 1))
+      .offset;
+  if (last == 0) return null;
+  final line = text.substring(last).trim();
+  return line.contains(' ') ? null : line;
+}
+
+/// Where [title] leaves a word alone on its banner's last line: at every
+/// sweep size and text size, in both dresses.
+Future<List<String>> _widows(WidgetTester tester, String title) async {
+  final problems = <String>[];
+  for (final size in sweepSizes) {
+    for (final scale in sweepScales) {
+      for (final dress in Dress.values) {
+        tester.view.physicalSize = size;
+        await pumpSkinned(
+          tester,
+          MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: DressScope(
+              dress: dress,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ClockBanner(title: title, countdown: null),
+              ),
+            ),
+          ),
+        );
+        if (_widow(tester) case final word?) {
+          problems.add(
+            '"$title" ends on "$word" alone at ${sizeLabel(size)}, text '
+            'x$scale, ${dress.name}. Fix: FitWords(noWidow: true) keeps a '
+            'word company on the last line '
+            '(frontend/lib/design_system/primitives/fit_line.dart)',
+          );
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 void main() {
   for (final scale in _scales) {
     final sizes = <String, Size>{};
@@ -184,6 +246,13 @@ void main() {
           tester,
           (size) => sizes[entry.id] = size,
         );
+        final banner = find.byType(ClockBanner);
+        if (banner.evaluate().length == 1) {
+          final title = tester.widget<ClockBanner>(banner).title;
+          if (_checked.add(title)) {
+            problems.addAll(await _widows(tester, title));
+          }
+        }
         expect(problems, isEmpty, reason: '${entry.id}: ClockBanner. $_fix');
       });
     }

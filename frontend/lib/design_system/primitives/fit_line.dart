@@ -94,8 +94,9 @@ class FitWords extends StatelessWidget {
   /// Never ends on one word alone: where the last line would hold a single
   /// word, the text is set as narrow as it can be in the same number of
   /// lines ([widowFreeWidth]), which brings a word down to keep it company;
-  /// where that cannot be, it is set smaller (not under 0.8 of its size) until
-  /// it can.
+  /// where that cannot be, it is set smaller (not under 0.8 of its size)
+  /// until it can; where no size can ("Who dies / today?" with large text),
+  /// the line above breaks before its last word ([broughtDown]).
   final bool noWidow;
 
   /// The least size the text is drawn at, in the phone's own pixels of text
@@ -153,6 +154,7 @@ class FitWords extends StatelessWidget {
       builder: (context, constraints) {
         var fitted = base;
         double? narrow;
+        String? shown;
         final size = base.fontSize;
         if (constraints.hasBoundedWidth && size != null) {
           final room = constraints.maxWidth;
@@ -212,6 +214,9 @@ class FitWords extends StatelessWidget {
             // role's, at which no word is left alone on the last line: a
             // balanced width in the same lines, or one line.
             final from = fitted.fontSize! / size;
+            String? down;
+            var downStyle = fitted;
+            var settled = false;
             for (var f = from; f >= _oneLineLeast - 0.001; f -= 0.01) {
               final candidate = f == from ? fitted : _scaled(base, f);
               final p = measure(candidate);
@@ -222,15 +227,31 @@ class FitWords extends StatelessWidget {
               p.layout(maxWidth: balanced);
               final alone = endsAlone(p);
               final lines = p.computeLineMetrics().length;
+              if (alone && down == null) {
+                down = broughtDown(p, room);
+                downStyle = candidate;
+              }
               p.dispose();
               if (alone || lines > (maxLines ?? lines)) continue;
               fitted = candidate;
               if (balanced < room) narrow = balanced;
+              settled = true;
               break;
+            }
+            // No width or size down to the least keeps it company: the line
+            // above gives its last word, at the largest size it can.
+            if (!settled && down != null) {
+              fitted = downStyle;
+              shown = down;
             }
           }
         }
-        final words = Text(text, style: fitted, textAlign: textAlign);
+        final words = Text(
+          shown ?? text,
+          style: fitted,
+          textAlign: textAlign,
+          semanticsLabel: shown == null ? null : text,
+        );
         if (narrow == null) return words;
         return Align(
           alignment: switch (textAlign) {
@@ -244,6 +265,33 @@ class FitWords extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// [painter]'s text with the line above its last one broken before its
+  /// last word ("Who\ndies today?"), when that keeps [width] in as many lines
+  /// and leaves no word alone; else null.
+  static String? broughtDown(TextPainter painter, double width) {
+    painter.layout(maxWidth: width);
+    if (!endsAlone(painter)) return null;
+    final text = painter.plainText;
+    final lines = painter.computeLineMetrics();
+    final last = lines.last;
+    final start = painter
+        .getPositionForOffset(Offset(0, last.baseline - last.ascent / 2))
+        .offset;
+    final cut = text.substring(0, start).trimRight().lastIndexOf(' ');
+    if (cut < 0) return null;
+    final down = '${text.substring(0, cut)}\n${text.substring(cut + 1)}';
+    final trial = TextPainter(
+      text: TextSpan(text: down, style: painter.text!.style),
+      textDirection: painter.textDirection,
+      textScaler: painter.textScaler,
+      textAlign: painter.textAlign,
+    )..layout(maxWidth: width);
+    final fits =
+        trial.computeLineMetrics().length == lines.length && !endsAlone(trial);
+    trial.dispose();
+    return fits ? down : null;
   }
 
   static TextStyle _scaled(TextStyle style, double factor) => factor == 1
