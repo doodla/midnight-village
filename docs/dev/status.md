@@ -9,6 +9,8 @@ GitHub Issues; what needs the owner is on the owner's board (`docs/dev/owner-boa
   session works on its own branch from main.
 - The server is LIVE: every merge that changes it deploys and migrates the shared database
   (`docs/dev/deploy-vercel.md`). A red run on main opens an issue titled "main is red": look now.
+- Never roll back below the floor, `FLOOR` in `tool/promote_live.py`: older builds can neither
+  read nor write the lobby's members. The release job refuses it.
 
 ## What is built
 
