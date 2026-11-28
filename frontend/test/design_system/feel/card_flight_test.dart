@@ -76,6 +76,7 @@ void main() {
     await tester.pump();
     expect(_flying, findsOneWidget);
     expect(tester.getRect(_flying), const Rect.fromLTWH(10, 10, 300, 400));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(_flying, findsNothing);

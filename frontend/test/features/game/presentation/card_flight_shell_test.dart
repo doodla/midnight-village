@@ -152,11 +152,12 @@ void main() {
           from,
           'the take-off frame (it starts where 04\'s card was last drawn)',
         );
+        // Its clock starts once the take-off frame is drawn.
         var elapsed = 0;
         var left = (to.center - from.center).distance;
-        for (final gap in _gaps) {
+        for (final (i, gap) in _gaps.indexed) {
           await tester.pump(Duration(milliseconds: gap));
-          elapsed += gap;
+          if (i > 0) elapsed += gap;
           to = tester.getRect(_onBoard);
           final drawn = _ownBacks(tester);
           expect(
@@ -200,6 +201,7 @@ void main() {
       expect(_ownBacks(tester), ['the flying card']);
       expect(_painted(tester.renderObject(face)), isFalse, reason: 'its face');
       await fingers.single.up();
+      await tester.pump(Motion.carry);
       await tester.pump(Motion.carry);
       await tester.pump();
       expect(_ownBacks(tester), ['the board\'s "You"']);

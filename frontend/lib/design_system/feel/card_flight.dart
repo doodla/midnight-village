@@ -211,8 +211,12 @@ class _CardFlightToState extends State<CardFlightTo>
         // Drawn once more where it lands, then the card itself is.
         if (status != AnimationStatus.completed) return;
         SchedulerBinding.instance.scheduleFrameCallback((_) => _land());
-      })
-      ..forward();
+      });
+    // Its clock starts once the frame it takes off in is drawn: that frame
+    // builds the whole board, and a slow one would eat the start of the move.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _from != null) _flight?.forward();
+    });
     _portal.show();
   }
 
