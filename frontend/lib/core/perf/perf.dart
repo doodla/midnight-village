@@ -33,7 +33,6 @@ abstract final class Perf {
 /// What the app tells the recorder. Nothing here may carry a player's name,
 /// a role, a card or a vote: the hooks take kinds, paths and times only.
 abstract interface class PerfRecorder {
-  /// Whether this recorder records.
   bool get on;
 
   /// A request is queued (the client was called): its mark, or null.
