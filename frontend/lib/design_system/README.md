@@ -574,7 +574,7 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   (wraps between words, never inside one; with `maxLines`, set smaller until it fits them, never an ellipsis; `noWidow` never leaves a word alone on the last line: narrower in the same lines, or smaller down to 0.8; the buttons, labels, chips, captions and names use it).
   Neither draws text under its `floor` (the label floor, 12, text scale included):
   a chip or tag is at its token, and a room too small for it wraps or overflows where the gallery and the sweeps fail it, rather than shrinking out of sight
-  (`fit_floor_test.dart`), `ArtPicture`, `LayeredArt` (a `LayeredScene` drawn in its layers: 04's village and 08's dawn; see below), `SceneSwitcher`
+  (`fit_floor_test.dart`), `ArtPicture`, `LayeredArt` (a `LayeredScene` drawn in its layers: 04's village and the dawn gallows; see below), `SceneSwitcher`
   (the table shell's change of screen: a crossfade over `Motion.settle`, or for the two changes the whole table shares a scene over `Motion.scene`; see below).
   Fixed sizes are maximums: thumbnails and face-down cards shrink to their parent.
 - **The vote in paper (09, Shadow paper, 24 November 2026)**:
@@ -823,7 +823,7 @@ a screen keeps its state from arriving to leaving (the same shape of widgets per
 a change that comes while a scene runs (05's wait giving way to the card) swaps the arriving screen in place and does not restart the scene;
 a scene that starts while a crossfade runs takes both of its screens into the sheet, which finish fading inside it (each change has its own controller).
 While `/me/` loads the shell shows the destination's own frame
-(`_CardWaits`: 04's village and headline, for the night's first screen after the deal; `_TalkWaits`: 08's sky, its dotted path and the headline, and no sun: where the talk is is not known until `/me/` says, and a sun drawn at the start would be seen leaving as the real one came),
+(`_CardWaits`: 04's village and headline, for the night's first screen after the deal; `_TalkWaits`: 08's clock banner with no number),
 so a scene never lands on an empty ground and the screen then crossfades in on the same header.
 **Layered headers**
 (`LayeredArt`, `frontend/lib/design_system/primitives/layered_art.dart`; the description is `LayeredScene` in `frontend/lib/design_system/skin/art_set.dart`, the data in `shadow_paper.dart`; the art and how far each piece may move: `docs/design/art/layers/PROVENANCE.md`).
@@ -851,8 +851,7 @@ Weight: the layers are `frontend/assets/skins/shadow_paper/layers/night_village`
 (7 files, 160 KB), each cut to the box it paints (a cloud is a cloud's pixels), 6 MB and 9 MB decoded.
 They replace the two flat pictures (134 KB, 6 MB decoded) and the unused dawn rooftops (44 KB):
 in the web build +110 KB of art and +8 KB of script net, 15 MB decoded instead of 6 MB once both are in use.
-`TableShell` decodes them before the scene that needs them (`LayeredArt.precache`, not awaited, at the sizes the screens draw):
-the night's when the shell first shows, the day's once this phone is at the night, so no one fetches the dawn before the deal.
+`TableShell` decodes the night's when the shell first shows, before the deal brings it in (`SceneSwitcher.precacheHeader`, not awaited).
 Frames of both in motion: `just scene-frames` (`frontend/test_screens/scene_frames_test.dart`);
 the browser check: `frontend/tool/scene_web_check.sh` (both in `frontend/test/README.md`).
 

@@ -44,7 +44,7 @@ Rules for the look:
 - Two colours do most of the work. No pastel player colours.
   A player is a name and a **token**: a small round cut-paper emblem (crow, key, moth, bell, thorn and so on) given at the table, so people are recognisable at
   a glance without colour.
-- Timers should come from the world (a candle burning down, the pale sun climbing over the rooftops) with the number kept small beside it.
+- Timers: one clock banner across the top of every timed screen (owner, 28 November 2026).
 - Drifting specks are kept, redrawn as paper scraps and ash. Never more than 60 on screen at once. Test early on a mid-range Android phone in the browser and lower the count there if it stutters.
 - **Values come from the skin.** Screens read every colour, face, size and shape from the skin, never a literal, so nothing is hard-coded.
   Spacing and motion are shared layout and motion constants, not part of the skin.

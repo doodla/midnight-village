@@ -390,7 +390,7 @@ final screens = <String, Screen>{
         for (final label in _buttons(prompt))
           '$label, $key': [
             headline(prompt.title),
-            // The candle's number in its last minute.
+            // The clock's number in its last minute.
             text(CommonCopy.seconds),
             text(NightCopy.you),
             // The strip's label (the Seer's board adds her two others), and

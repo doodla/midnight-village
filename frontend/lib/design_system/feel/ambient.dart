@@ -31,7 +31,7 @@ class AmbientCue extends ChangeNotifier {
   }
 }
 
-/// The one place anything idles (a candle's flicker, a lantern's breath,
+/// The one place anything idles (a lantern's breath,
 /// light drifting, the village living). An effect is a small layer over a
 /// still picture, never a reason to draw the screen again, and a screen at
 /// rest draws nothing most of the time. So by default it plays in bursts:

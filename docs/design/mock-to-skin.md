@@ -134,8 +134,8 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | "The village sleeps" 34, lh 1.05, centred | `type.screenTitle` |
 | Candle panel, candle 66 x 88, "19" 64 | **Replaced** by the `ClockBanner` (28 November 2026: one clock on every screen) |
 | "seconds / of night" 12/700 +0.14em lh 1.4 | **Cut** by the first-time play spec ("seconds of night"): the digits stand alone |
-| Three cards 84 x 112, radius 6, 0 4 deep + 2 hairline ring, rotated -4 / 1 / 5 deg, gap 18 | `FaceDownCard(size: FaceDownSize.scatter, tilt: Tilt.scatter(i))` (`elevation.lying`, `SkinTilt.scatter`); not on 05 any more (05 is only the title and the candle) |
-| "Tap the cards while you wait" 15/600 quiet | **Cut** by the first-time play spec (05 is only the title and the candle) |
+| Three cards 84 x 112, radius 6, 0 4 deep + 2 hairline ring, rotated -4 / 1 / 5 deg, gap 18 | `FaceDownCard(size: FaceDownSize.scatter, tilt: Tilt.scatter(i))` (`elevation.lying`, `SkinTilt.scatter`); not on 05 any more (05 is only the clock banner) |
+| "Tap the cards while you wait" 15/600 quiet | **Cut** by the first-time play spec (05 is only the clock banner) |
 | Waiting token 26 at 0.35 with a quiet ring | **Cut** by the first-time play spec (no names in progress); a dropped member's token on 02 is `PlayerToken(away: true)` at `skin.dimmed` |
 | "Waiting for Dev to reconnect" 14/600 quiet, gap 10 | **Cut** by the first-time play spec ("Waiting for Dev to reconnect"); this phone's banner "One moment" |
 
@@ -183,7 +183,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 
 | Element | Primitive / role |
 |---|---|
-| Sky 250 tall, dotted arc and sun, 70 px fade into the day, "4:12" 84 | **Replaced by the square (owner, 23 November 2026):** `SquareSky` (the dawn's layers under a veil of the night, the wall lantern, the board's roof); no sun and no arc; the clock is `type.timerTalk` (40); "left to talk" is **Cut**, and "The village wakes" is its spoken header, not drawn |
+| Sky 250 tall, dotted arc and sun, 70 px fade into the day, "4:12" 84 | **Replaced** by the `ClockBanner` (28 November 2026), `TalkCopy.headline` its title; no sun and no arc; "left to talk" is **Cut** |
 | "My night" box: night ground on day, padding 10/16/10/10, gap 14, radius 6, 4,4 day shadow | `PeekBox(title:, teaching:, large: true)` (`night.ground`, day `elevation.raised`; large: a 76 x 103 card, `type.display`, `Space.lg` inset: the one thing on the talk's body), the cover of a `TeachingHold` |
 | Card back 50 x 68, ring 2 amber, rotated -4 | inside `PeekBox` (`ground.mark`: bone, `Tilt.thumb`), with the `HoldCue` on it |
 | "My night" Gloock 24, "Hold to peek" 14/600 quiet | `type.heading`; "Hold to peek" is cut; until My night has been held on this device the cue's "Hold" (`type.cue`) sits under the title |
@@ -199,7 +199,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Night band, full bleed | `ScreenFrame(topSlot: ClockBanner(...))` |
 | "18" 76; "seconds to choose" | `type.timer` (40, the one clock); "seconds to choose" is **Cut**; "Who dies today?" is the banner's title |
 | Bar 8 px, track hairline, 30% danger line | **Replaced**: a 3 px line inside the `ClockBanner`'s paper (`ClockBanner.barHeight`), the share left in the title's ink, the rest its `hairline`; from `stage_started_at`, all faint without it |
-| "Who dies today?" 34 lh 1.05, margin-top 6 | `type.screenTitle`, in the band (above) |
+| "Who dies today?" 34 lh 1.05, margin-top 6 | `type.screenTitle`, the banner's title (above) |
 | Rows 68 tall, radius 34/6, padding 0 16 0 8, gap 14, token 52, Gloock 26; gap 12 | `PlayerRow(size: PlayerRowSize.large, onTap:)`; `Space.md`. Sized to the room (`VoteRows`, measuring each name at the text size): `PlayerRowSize.compact` with `Space.sm` when the tall rows do not fit, scrolling with the fade (`FadingScroll`) only when nothing does. Each row keeps `Space.xs` for the lift, out of the gap, so a lifted row leaves the gaps even |
 | Picked: blood fill, 4,4 indigo, bone ring | `picked: true`: lifts and takes `ground.selection` (ink) at `shape.selectedRing`; the blood fill is cut while choosing. Once locked the pick's row turns dried-blood red with a seal on its token (owner, 22 November 2026: "B: red row and seal", replacing "stays as it is") and every other row is `dimmed: true` (owner, 20 November 2026) |
 | X icon 26, stroke 3.5, "Your pick" | "Lock in {name}": `PrimaryButton(icon: Icons.lock_outline)`; the X is cut (it read as "remove") |

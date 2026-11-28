@@ -1,6 +1,6 @@
 # The layered scenes: where the pieces came from
 
-04's village at night (`night-village/`) and 08's dawn (`dawn-gallows/`) are drawn in layers so the
+04's village at night (`night-village/`) and the dawn (`dawn-gallows/`) are drawn in layers so the
 moon, the clouds, the roofs, the birds and the sun can move on their own when a scene brings the
 screen in (`docs/design/feel.md`). The layers are the files here: full-canvas PNG masters with
 alpha (the sun is a 150 x 150 sprite). `just skin-art` cuts each to the box it paints and writes

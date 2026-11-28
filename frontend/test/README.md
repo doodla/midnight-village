@@ -62,7 +62,7 @@ a deploy, a table's link, 404s and an open tab renewing itself.
 - `just screens [width] [report|strict]`: every catalogue state to `frontend/build/screens/`,
   each beside its mock, with a summary of overflows, cut text and text under the reading floor.
 - `just scene-frames`: the dusk and the dawn, eight frames each.
-- `just night-frames`: the night board's pick and candle.
+- `just night-frames`: the night board's pick and clock.
 - `just vote-frames`, `just vote-pictures`: the vote's pick and lock; the vote at several sizes.
 - `just card-frames`: your card turning over.
 - `just end-pictures`, `just end-reveal-frames`, `just end-night-frames`, `just end-link-pictures`:

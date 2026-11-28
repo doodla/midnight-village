@@ -88,7 +88,8 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 }
 
 /// 08 Talk as the square (the owner's choice, 23 November 2026): the clock
-/// banner, "The village wakes" (option A, the owner's pick); on the board, the deck in
+/// banner (the owner chose A on the board, 28 November 2026: "A. The banner
+/// from the other screens (adds "The village wakes")"); on the board, the deck in
 /// play (a tap or a hold on a pile opens the role) and every player as a
 /// name tag; "My night" sealed at the board's foot, its night shown on the
 /// board, from the top, only while it is held ([MyNightPanel]); on the
