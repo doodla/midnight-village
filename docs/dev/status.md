@@ -70,7 +70,7 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 ## Only the owner can do
 
-- Play one whole game in Chrome (fills the speed report); set `FIELD_REPORT_KEY` so `just field-report` opens (unchecked).
+- Play one whole game in Chrome (fills the speed report; the report's key is already set on the server).
 - Click Enable for Web Analytics on Vercel (vitals' numbers, function latency and longer logs need Pro).
 - Delete these 12 dead branches on GitHub:
 - `001-backend-setup`, `ccr-2435dc07-33z3jn`, `ccr-3223d998-mc9fc0`, `discussion-square`, `end-board-3-reveal`, `end-board-5a-fit-wip`.
