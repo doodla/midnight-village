@@ -24,7 +24,7 @@ class OwnNightCard extends StatelessWidget {
   });
 
   /// Where the board's own card is, for a test or a move to find it.
-  static const boardKey = ValueKey('own-night-card');
+  static const boardKey = ValueKey<Type>(OwnNightCard);
 
   final TokenId? owner;
   final double cardWidth;
