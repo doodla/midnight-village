@@ -451,17 +451,20 @@ void main() {
     expect(lifted(tester), isEmpty);
   });
 
-  testWidgets('the own card is face up, so it takes no hold ring, taught or '
-      'not; a first hold still counts as the lesson', (tester) async {
+  testWidgets('the own card takes the hold ring as 04 does: only until the '
+      'device has held a face, and a first hold here is the lesson', (
+    tester,
+  ) async {
     bool pointing() => tester.widget<FaceDownCard>(you).hold ?? false;
     await BoardHarness.of(Viewer.seer, learned: {Cue.hold}).pump(tester);
     expect(pointing(), isFalse);
 
     final fresh = BoardHarness.of(Viewer.seer, learned: const {});
     await fresh.pump(tester);
-    expect(pointing(), isFalse, reason: 'no ring over the portrait');
+    expect(pointing(), isTrue, reason: 'never held a face: the ring');
     await holdAndLetGo(tester, you);
     expect(fresh.container.read(learnedCuesProvider), {Cue.hold});
+    expect(pointing(), isFalse, reason: 'learned: the ring is gone');
   });
 
   testWidgets('the face is never under the thumb', (tester) async {

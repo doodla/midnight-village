@@ -32,7 +32,6 @@ String _part() {
 /// The board's own card, or nothing (a state without one).
 Finder get ownCard => find.byKey(OwnNightCard.boardKey);
 
-/// Every role portrait the skin can draw, by path.
 Set<String> _rolePaths(Element at) => {
   for (final role in RoleId.values)
     for (final wolf in WerewolfPortrait.values)

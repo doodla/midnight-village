@@ -36,8 +36,8 @@ import 'paper_rules_test.dart'
 // return (23 November 2026): a locked main button is unmistakable and says why;
 // the centre cards lie on deckled paper with no rule beside "or"; red is the
 // Werewolf team's alone; a picked chip is no button; names on the board are
-// quiet tags with a gap between them;
-// progress dots are punched paper that shows.
+// quiet tags with a gap between them; progress dots are punched paper that
+// shows.
 
 Future<void> _paper(WidgetTester tester, Widget child, {Size? size}) async {
   tester.view.physicalSize = size ?? const Size(800, 1400);
