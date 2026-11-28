@@ -216,6 +216,40 @@ APP: tuple[Break, ...] = (
         guards=("frontend/test/screen_cases/clock_banner_test.dart",),
     ),
     Break(
+        name="the_banner_title_ends_on_a_word_alone",
+        promise="one-look",
+        why="no width or size keeps the last word of \"Who dies today?\" company at 360"
+        " wide with large text, and the line above keeps its last word: \"Who dies /"
+        " today?\"",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/fit_line.dart",
+                "            if (!settled && down != null) {\n",
+                "            if (!settled && down != null && down.isEmpty) {\n",
+            ),
+        ),
+        tests=(
+            "frontend/test/screen_cases/clock_banner_test.dart::"
+            "09-vote (text x1.0): its clock is the one banner",
+        ),
+        guards=("frontend/test/screen_cases/clock_banner_test.dart",),
+    ),
+    Break(
+        name="the_seers_or_on_a_name",
+        promise="names-in-full",
+        why="the Seer's rule keeps only its words' room, so the paper of her \"or\""
+        " covers the foot of the name above it (06 with 4 players)",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/night/board_layout.dart",
+                "    final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;\n",
+                "    final ruleRoom = captionHeight + ruleSlack;\n",
+            ),
+        ),
+        tests=("frontend/test/screen_cases/sweep_1of4_test.dart::06-night-board-4",),
+        guards=("frontend/test/screen_cases/sweep_run.dart",),
+    ),
+    Break(
         name="own_night_card_face_up_at_rest",
         promise="hidden-information",
         why="the night board's own card draws its face with no finger on it (the"
