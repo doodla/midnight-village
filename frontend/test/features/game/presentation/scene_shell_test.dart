@@ -272,12 +272,11 @@ void main() {
       s.resume();
       // The talk's own banner and headline, no number yet: the scene's
       // first frame has the header to raise, not an empty ground.
-      await _begun(tester, find.byType(ClockBanner));
+      // The night board leaving has its own banner: the talk's is the one
+      // with the talk's headline.
+      await _begun(tester, _talkBanner());
       expect(find.byType(TalkScreen), findsNothing, reason: '/me/ is held');
-      expect(
-        tester.widget<ClockBanner>(find.byType(ClockBanner)).title,
-        TalkCopy.headline,
-      );
+      expect(_talkBanner(), findsOneWidget);
       expect(find.byType(NightBoard), findsOneWidget, reason: 'leaving');
       expect(_sceneArt, findsOneWidget);
       await tester.pump(_ms * 100);
@@ -304,10 +303,8 @@ void main() {
       );
       s.answerMe(recordedMe('me_discussion_choose_seer'));
       s.resume();
-      await _begun(tester, find.byType(ClockBanner));
-      Finder clock() => find.byWidgetPredicate(
-        (w) => w is ClockBanner && w.countdown != null,
-      );
+      await _begun(tester, _talkBanner());
+      Finder clock() => _talkBanner(timed: true);
       expect(find.byType(TalkScreen), findsNothing, reason: '/me/ is held');
       expect(clock(), findsNothing, reason: 'no number drawn at the start');
       await tester.pump(_ms * 100);
@@ -569,3 +566,12 @@ void main() {
     });
   });
 }
+
+/// The talk's clock banner (the night board leaving has its own); with
+/// [timed], only one that counts down.
+Finder _talkBanner({bool timed = false}) => find.byWidgetPredicate(
+  (w) =>
+      w is ClockBanner &&
+      w.title == TalkCopy.headline &&
+      (!timed || w.countdown != null),
+);
