@@ -157,7 +157,15 @@ void main() {
           );
           return (
             tester.getRect(find.byType(ClockBanner)),
-            tester.getRect(find.text(VoteCopy.headline)),
+            // The title as drawn: a word may be brought down to the last
+            // line, so its text carries a line break and is read whole.
+            tester.getRect(
+              find.byWidgetPredicate(
+                (w) =>
+                    w is Text && w.semanticsLabel == VoteCopy.headline ||
+                    w is Text && w.data == VoteCopy.headline,
+              ),
+            ),
           );
         }
 
