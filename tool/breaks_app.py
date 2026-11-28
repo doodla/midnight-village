@@ -192,4 +192,19 @@ APP: tuple[Break, ...] = (
         # Every shard of the sweep holds some 08 states.
         tests=("frontend/test/screen_cases/sweep_1of4_test.dart::08-talk",),
     ),
+    Break(
+        name="own_night_card_face_up_at_rest",
+        promise="hidden-information",
+        why="the night board's own card shows its face with no finger on it (the"
+        " owner, 28 November 2026: the own role card is hidden as well)",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/night/night_board_pieces.dart",
+                "      open: _opened,\n",
+                "      open: true,\n",
+            ),
+        ),
+        tests=("frontend/test/screen_cases/own_card_hidden_test.dart",),
+        guards=("frontend/test/helpers/own_card_hidden.dart",),
+    ),
 )

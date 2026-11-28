@@ -5,11 +5,9 @@ import 'package:flutter/material.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../layout/space.dart';
-import '../models/role.dart';
 import '../skin/card_back_scope.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
-import '../skin/werewolf_portrait.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import '../skin/skin_tilt.dart';
@@ -22,7 +20,6 @@ import 'paper_light.dart';
 import 'paper_mark.dart';
 import 'fit_line.dart';
 import 'card_back_paper.dart';
-import 'hold_to_reveal.dart' show HoldPress;
 import 'player_token.dart';
 import 'text_backing.dart';
 
@@ -85,7 +82,6 @@ class FaceDownCard extends StatefulWidget {
     this.dimmed = false,
     this.tapExtra = 0,
     this.hold,
-    this.face,
     this.tilt = Tilt.none,
     this.cardWidth,
     this.cardHeight,
@@ -114,11 +110,6 @@ class FaceDownCard extends StatefulWidget {
   final double tapExtra;
   final bool? hold;
 
-  /// The role this card shows face up, its portrait and its name (the night
-  /// board's own card, "You": the role this phone was dealt, which it has
-  /// seen). Null: the card's back. A face-up card takes no hold ring, and
-  /// lifts, rings and shadows as a back does.
-  final RoleId? face;
   final Tilt tilt;
   final double? cardWidth;
 
@@ -174,16 +165,10 @@ class FaceDownCard extends StatefulWidget {
   /// Between a card and its caption.
   static const captionGap = Space.xs;
 
-  /// A face-up card's role name sits this far above the token's top.
-  static const faceNameLift = Space.xxs;
-
   /// How far a dressed name's plate reaches past its words, sideways and up
   /// and down; the board's columns leave room for twice the first.
   static const nameBleed = 4.0;
   static const nameBleedUp = 3.0;
-
-  /// How far the text size grows a face-up card's role name.
-  static const roleNameScale = 1.6;
 
   /// The share of its slab's shadow the hero keeps under a finger (04): it
   /// sinks the rest of the way toward it. Half: a card under a thumb, not a
@@ -279,15 +264,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
       height: height,
       child: size == FaceDownSize.hero
           ? _hero(context, width)
-          : _back(
-              context,
-              width,
-              duration,
-              press,
-              foot: owner != null && widget.face != null
-                  ? _roleFoot(context, widget.face!, width)
-                  : 0,
-            ),
+          : _back(context, width, duration, press),
     );
     if (angle != 0) card = Transform.rotate(angle: angle, child: card);
     // A pick wears the mark on its corner.
@@ -312,10 +289,6 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
                   padding: EdgeInsets.only(bottom: token / 2),
                   child: card,
                 ),
-                // Held, the role's own card is shown over it: its slip would
-                // only peek out from under that.
-                if (widget.face case final role? when !HoldPress.of(context))
-                  _roleName(context, role, width, bottom: token),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -374,9 +347,8 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
     BuildContext context,
     double width,
     Duration duration,
-    Animation<double> press, {
-    double foot = 0,
-  }) {
+    Animation<double> press,
+  ) {
     final skin = context.skin;
     final ground = context.ground;
     final selected = widget.selected;
@@ -386,21 +358,12 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
       final lying = selected
           ? ground.elevation.selected
           : ground.elevation.lying.scaled(width / FaceDownCard._shadowWidth);
-      return AnimatedContainer(
-        duration: duration,
-        curve: Motion.curve,
-        // A role's name goes UNDER its portrait, as on the held card and the
-        // sheet (one layout for a role's name, everywhere): the portrait stops
-        // above the slip's room, the slip is never laid over the face.
-        padding: EdgeInsets.only(bottom: foot),
-        child: CardBackPaper(
-          id: widget.face?.name ?? widget.owner ?? 'back',
-          elevation: lying,
-          press: press,
-          pressed: lying.lowered(FaceDownCard.dip),
-          face: widget.face,
-          over: _hold(context, width),
-        ),
+      return CardBackPaper(
+        id: widget.owner ?? 'back',
+        elevation: lying,
+        press: press,
+        pressed: lying.lowered(FaceDownCard.dip),
+        over: _hold(context, width),
       );
     }
     final base = selected
@@ -450,10 +413,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (widget.face case final role?)
-                ArtPicture(context.roleArt(role))
-              else
-                ArtPicture(context.cardBack),
+              ArtPicture(context.cardBack),
               // Over the card's eye, clear of the token on its lower edge.
               if (_hold(context, width) case final over?) over,
             ],
