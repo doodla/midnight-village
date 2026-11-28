@@ -112,9 +112,6 @@ class BoardLayout {
   /// Gap between two rows of players: room for a picked card's lift.
   static const rowGap = Space.md;
 
-  /// Between the last row of players and the band.
-  static const bandGap = Space.xl;
-
   /// The rule between the seats and the band sits in this much of its own
   /// line and a hair.
   static const ruleSlack = 2.0;
@@ -212,7 +209,9 @@ class BoardLayout {
   /// [scaler]. The table's cards tilt by at most [tilt] radians. A column is
   /// [plate] wider than its widest name where the names sit on plates (dressed
   /// up: `FaceDownCard.nameBleed` each side), so neighbours' plates keep the
-  /// column gap between them.
+  /// column gap between them. A board label's paper reaches [labelBleed]
+  /// above and below its words (dressed up: the skin's `backingBleed`), and
+  /// the Seer's rule keeps that room, so her "or" covers no name.
   factory BoardLayout.solve({
     required int others,
     required Iterable<String> names,
@@ -224,6 +223,7 @@ class BoardLayout {
     required TextScaler scaler,
     double tilt = 0,
     double plate = 0,
+    double labelBleed = 0,
   }) {
     final base = nameStyle.fontSize!;
     // The seats' names (a player may be called "You" too), and "You".
@@ -232,13 +232,16 @@ class BoardLayout {
     ];
     final youNeed = _Need.of(you, nameStyle, scaler);
     final captionHeight = _lineHeight(captionStyle, scaler);
-    // The strip's "Center" label is a caption line and its gap.
+    // The strip's "Center" label is a caption line, its paper and its gap.
     // Clear of a picked card's lift (Space.sm) and the table's tilt.
-    final labelRoom = captionHeight + Space.sm + Space.xxs;
-    // The Seer's "1 player" above the seats, and her rule between them and
-    // the band: room on every board, so none moves a card.
-    final seatLabelRoom = captionHeight + Space.md;
-    final ruleRoom = math.min(bandGap, captionHeight + ruleSlack);
+    final labelRoom = captionHeight + labelBleed + Space.sm + Space.xxs;
+    // The Seer's "1 player" above the seats, clear of a picked card's lift,
+    // and her rule between them and the band, its paper both sides: room on
+    // every board, so none moves a card.
+    final seatLabelRoom =
+        captionHeight +
+        math.max(Space.md, labelBleed + FaceDownCard.lift + ruleSlack);
+    final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;
     // A tilted card's height: its turned box.
     final turn = math.cos(tilt) + math.sin(tilt.abs()) / heightOf(1);
     // The band's four cells share what its paddings leave of the width.

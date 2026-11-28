@@ -16,6 +16,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test_screens/screen_catalogue.dart';
+import '../helpers/night_board_rules.dart';
 import '../helpers/screen_sweep.dart';
 import '../helpers/stage_clock.dart';
 import '../helpers/still_screen.dart';
@@ -53,12 +54,13 @@ void runSweep(int shard) {
         tester,
         entry.build!,
         // Every state: a stage the server times shows its clock
-        // (stage_clock.dart).
+        // (stage_clock.dart); a night board's labels lie on no card or name
+        // (night_board_rules.dart).
         SweepPlan(
           main: plan.main,
           mustSee: plan.mustSee,
           apart: plan.apart,
-          rules: [...plan.rules, stageClockProblems],
+          rules: [...plan.rules, stageClockProblems, nightBoardProblems],
           whenOpened: plan.whenOpened,
         ),
         settleFrames: entry.frames ?? 10,

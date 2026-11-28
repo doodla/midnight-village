@@ -468,7 +468,8 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   (the titles say "center cards"; `BoardLayout.labelRoom`, and the place leaves the same room so the four cards sit level).
   The Seer's board (owner's choice B, 22 November 2026) says where her two kinds of pick are:
   `NightPrompt.seats` ("1 player") above the seats, a rule with "or" in the gap above the band, `NightPrompt.strip` ("2 center cards") in place of "Center".
-  Every board keeps that room (`BoardLayout.seatLabelRoom`, `ruleRoom`) and leaves it empty, so no card sits elsewhere for any role;
+  Every board keeps that room (`BoardLayout.seatLabelRoom`, `ruleRoom`), a label's paper included, and leaves it empty, so no card sits elsewhere for any role;
+  no label lies on a card or a name (`night_board_rules.dart`, in the sweep);
   the room comes from the row gap and the band's padding (4 px tighter) and from the header's gap to the board being the label room;
   "You" has one line of room under its card whatever the table's names need (`youNameHeight`), and the table's cards and "You" reach 8 px down into the band's
   padding for a tap (`FaceDownCard.tapExtra`), so every tap target stays 4 px over 48 at 320 x 568 with ten players.
@@ -571,7 +572,7 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   `ProgressPips`, `QrPicture` (a QR code in the ground's ink, 02's join link), `HoldToReveal`, `SheetScaffold`/`showSkinSheet`/`showSkinDialog`
   (a sheet closes by its button, the scrim or Back, never by a drag: the phone's back swipe reaches the page as a touch before the system takes it, and a draggable sheet was swept shut by it, so the Back after it did the screen's Back too),
   `FitLine` (one line, set smaller; `alignment` for a line in a wider box, a field's hint), `FitWords`
-  (wraps between words, never inside one; with `maxLines`, set smaller until it fits them, never an ellipsis; `noWidow` never leaves a word alone on the last line: narrower in the same lines, or smaller down to 0.8; the buttons, labels, chips, captions and names use it).
+  (wraps between words, never inside one; with `maxLines`, set smaller until it fits them, never an ellipsis; `noWidow` never leaves a word alone on the last line: narrower in the same lines, or smaller down to 0.8, else the line above gives its last word; the buttons, labels, chips, captions and names use it).
   Neither draws text under its `floor` (the label floor, 12, text scale included):
   a chip or tag is at its token, and a room too small for it wraps or overflows where the gallery and the sweeps fail it, rather than shrinking out of sight
   (`fit_floor_test.dart`), `ArtPicture`, `LayeredArt` (a `LayeredScene` drawn in its layers: 04's village and the dawn gallows; see below), `SceneSwitcher`
