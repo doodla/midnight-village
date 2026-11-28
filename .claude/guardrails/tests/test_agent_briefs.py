@@ -5,7 +5,9 @@ from the hand-over file and the brief, and a must-fix carries rerunnable evidenc
 No definition types a number the code holds (a width, a phone count) or tells its
 reader to open every picture: those went stale or cost the most context before.
 A skill a definition names (`` `no-comments` skill``) is one of ours that its agent can
-load: the agent lists `Skill` in its tools, and the skill is not hidden from the model.
+load: the definition gives the skill's file (or preloads it with `skills:`) and the agent has
+Read. No agent lists `Skill`: that tool brings the account's whole skill listing (about 7,300
+tokens measured 28 Nov 2026, against 560-720 for the one skill it uses).
 The agents are read from .claude/agents/ (no list here): a new one joins by its
 description ("Implements" or "review").
 
@@ -38,6 +40,13 @@ def skill_problems(definitions: dict[str, str], skills_dir: Path) -> list[str]:
     for name, text in definitions.items():
         tools = re.search(r"^tools: (.*)$", text, re.M)
         listed = [t.strip() for t in tools[1].split(",")] if tools else []
+        preload = re.search(r"^skills: (.*)$", text, re.M)
+        preloaded = [s.strip() for s in preload[1].strip("[]").split(",")] if preload else []
+        if "Skill" in listed:
+            problems.append(
+                f".claude/agents/{name}: lists the Skill tool, which brings every skill of the"
+                " account. Fix: drop it; name the skill's file where it is used"
+            )
         for n, line in enumerate(text.splitlines(), 1):
             for skill in NAMED_SKILL.findall(line):
                 where = f".claude/agents/{name}:{n}: the `{skill}` skill"
@@ -48,9 +57,11 @@ def skill_problems(definitions: dict[str, str], skills_dir: Path) -> list[str]:
                     )
                     continue
                 body = path.read_text()
-                if "Skill" not in listed:
+                file = f".claude/skills/{skill}/SKILL.md"
+                if "Read" not in listed or (file not in line and skill not in preloaded):
                     problems.append(
-                        f"{where} cannot be loaded. Fix: add Skill to its tools"
+                        f"{where} cannot be loaded. Fix: give its file (`{file}`) on that"
+                        " line, and Read in its tools"
                     )
                 if not rules.invocable(body):
                     problems.append(
@@ -144,10 +155,14 @@ class SkillsTheyName(unittest.TestCase):
                 (skills / skill / "SKILL.md").write_text(
                     f"---\nname: {skill}\n{front}---\n"
                 )
-            body = "Use the `ours` skill, the `hidden` skill, the `gone` skill.\n"
+            body = (
+                "Use the `ours` skill (`.claude/skills/ours/SKILL.md`), the `hidden` skill"
+                " (`.claude/skills/hidden/SKILL.md`), the `gone` skill.\n"
+            )
             problems = skill_problems(
                 {
-                    "no-tool.md": f"---\ntools: Read\n---\nUse the `ours` skill.\n",
+                    "no-file.md": "---\ntools: Read\n---\nUse the `ours` skill.\n",
+                    "preloads.md": "---\ntools: Read\nskills: ours\n---\nUse the `ours` skill.\n",
                     "loads.md": f"---\ntools: Read, Skill\n---\n{body}",
                 },
                 skills,
@@ -155,7 +170,10 @@ class SkillsTheyName(unittest.TestCase):
         self.assertEqual(
             problems,
             [
-                ".claude/agents/no-tool.md:4: the `ours` skill cannot be loaded. Fix: add Skill to its tools",
+                ".claude/agents/no-file.md:4: the `ours` skill cannot be loaded. Fix: give its"
+                " file (`.claude/skills/ours/SKILL.md`) on that line, and Read in its tools",
+                ".claude/agents/loads.md: lists the Skill tool, which brings every skill of the"
+                " account. Fix: drop it; name the skill's file where it is used",
                 ".claude/agents/loads.md:4: the `hidden` skill is hidden from the model. Fix: drop"
                 " disable-model-invocation from its front matter",
                 ".claude/agents/loads.md:4: the `gone` skill is not there. Fix: name a skill in .claude/skills/",

@@ -13,3 +13,14 @@ on_error = "closed"
 allowed_models = ["opus", "sonnet", "haiku"]
 # A fork inherits the parent session's model, so forks are blocked unless true.
 allow_forks = false
+
+# Only the repo's own agents (.claude/agents/, a tools: list with no mcp__ tool) may be
+# spawned: built-ins, user and plugin agents and forks get the lead's connectors.
+[rules.repo_agents_only]
+mode = "enforce"
+on_error = "closed"
+
+# A subagent's call of an mcp__ tool (a connector) is refused; the lead's is not.
+[rules.subagent_connectors]
+mode = "enforce"
+on_error = "closed"
