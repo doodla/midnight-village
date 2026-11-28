@@ -61,7 +61,7 @@ class BoardHarness {
   /// The countdown shown; null for a window with no deadline.
   final int? secondsLeft;
 
-  /// How much of the window is left, for the candle; null, whole.
+  /// How much of the window is left, for the clock's line; null, none known.
   final double? share;
 
   /// The phone fetched [next] (a new stage, the Doppelganger's follow-up).

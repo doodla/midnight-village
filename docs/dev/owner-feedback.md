@@ -4,6 +4,12 @@ The owner plays the live app (web and an Android install) and reports what they 
 words are the brief; do not soften them. Add to the top; move an item to "Done" with the
 commit when it has shipped. In-flight state is here too, so a new session can pick up.
 
+## 28 November 2026, the clocks at the top (verbatim)
+
+> The timers up top are all different styles and widths.
+
+HANDLED (branch `clock-banner`): one `ClockBanner` on 04, 05, 06, 08 and 09, held by `clock_banner_test.dart`; the candle, sky and band are gone.
+
 ## 28 November 2026, 01 on the live app (Chrome, a Pixel, 412 wide; verbatim)
 
 > On the home page, when I tap, the name field also drops.

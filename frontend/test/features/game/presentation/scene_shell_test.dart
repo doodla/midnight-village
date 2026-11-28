@@ -1,7 +1,7 @@
 import '../../../helpers/finger.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/square_sky.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
@@ -165,12 +165,10 @@ Future<bool> _asked(
 
 void main() {
   group('the headers\' layers are decoded before their scenes', () {
-    testWidgets('the shell asks for the village, and the dawn once this phone '
-        'is at the night', (tester) async {
+    testWidgets('the shell asks for the village', (tester) async {
       _phone(tester);
       PaintingBinding.instance.imageCache.clear();
       const night = Size(390, 520);
-      final sky = Size(390, SquareSky.heightFor(844));
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_look_stage'),
@@ -181,11 +179,6 @@ void main() {
       expect(
         await _asked(tester, LayeredSceneId.nightVillage, 'moon', night),
         isTrue,
-      );
-      expect(
-        await _asked(tester, LayeredSceneId.dawnGallows, 'roofs_near', sky),
-        isTrue,
-        reason: 'at the night the dawn is asked for',
       );
       await s.close(tester);
     });
@@ -277,14 +270,13 @@ void main() {
       );
       s.answerMe(recordedMe('me_discussion_choose_seer'));
       s.resume();
-      // The talk's own sky and headline, no number yet: the scene's first
-      // frame has the header to raise, not an empty ground.
-      await _begun(tester, find.byType(SquareSky));
+      // The talk's own banner and headline, no number yet: the scene's
+      // first frame has the header to raise, not an empty ground.
+      // The night board leaving has its own banner: the talk's is the one
+      // with the talk's headline.
+      await _begun(tester, _talkBanner());
       expect(find.byType(TalkScreen), findsNothing, reason: '/me/ is held');
-      expect(
-        tester.widget<SquareSky>(find.byType(SquareSky)).title,
-        TalkCopy.headline,
-      );
+      expect(_talkBanner(), findsOneWidget);
       expect(find.byType(NightBoard), findsOneWidget, reason: 'leaving');
       expect(_sceneArt, findsOneWidget);
       await tester.pump(_ms * 100);
@@ -311,9 +303,8 @@ void main() {
       );
       s.answerMe(recordedMe('me_discussion_choose_seer'));
       s.resume();
-      await _begun(tester, find.byType(SquareSky));
-      Finder clock() =>
-          find.byWidgetPredicate((w) => w is SquareSky && w.countdown != null);
+      await _begun(tester, _talkBanner());
+      Finder clock() => _talkBanner(timed: true);
       expect(find.byType(TalkScreen), findsNothing, reason: '/me/ is held');
       expect(clock(), findsNothing, reason: 'no number drawn at the start');
       await tester.pump(_ms * 100);
@@ -575,3 +566,12 @@ void main() {
     });
   });
 }
+
+/// The talk's clock banner (the night board leaving has its own); with
+/// [timed], only one that counts down.
+Finder _talkBanner({bool timed = false}) => find.byWidgetPredicate(
+  (w) =>
+      w is ClockBanner &&
+      w.title == TalkCopy.headline &&
+      (!timed || w.countdown != null),
+);

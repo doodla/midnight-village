@@ -8,7 +8,7 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 
 import '../../helpers/sheet/sheet_data.dart';
 import 'board_harness.dart';
@@ -58,17 +58,12 @@ Rect _card(WidgetTester tester, String label) => tester.getRect(
 );
 
 /// Where everything on the board is: the cards in seat order (each phone
-/// has its own seat as "You"), then the header (the title's line, whose
-/// words are the prompt's, beside the timer), the timer and the button.
+/// has its own seat as "You"), then the clock banner (whose title is the
+/// prompt's) and the button.
 List<Rect> _layout(WidgetTester tester) => [
   for (final element in find.byType(FaceDownCard).evaluate())
     _card(tester, (element.widget as FaceDownCard).semanticLabel!),
-  tester.getRect(
-    find
-        .ancestor(of: find.byType(WorldTimer), matching: find.byType(Row))
-        .first,
-  ),
-  tester.getRect(find.byType(WorldTimer)),
+  tester.getRect(find.byType(ClockBanner)),
   tester.getRect(find.byType(PrimaryButton)),
 ];
 

@@ -8,7 +8,6 @@ import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'layered_art.dart';
 import 'scene_arrival.dart';
-import 'square_sky.dart';
 import 'screen_frame.dart';
 
 /// The two scene changes of the game, the moments every phone at a table
@@ -74,24 +73,19 @@ class SceneSwitcher<T> extends StatefulWidget {
   /// How dark the table gets under the night coming down (the dusk).
   static const dusk = 0.5;
 
-  /// Decodes the layers of a scene's arriving header ([id]: 04's village or
-  /// 08's dawn) at the size its screen draws them, before the scene that
-  /// brings it in, so a scene never lands on an empty header and the same
-  /// decoded pictures are found. Not awaited.
-  static void precacheHeader(BuildContext context, LayeredSceneId id) {
+  /// Decodes the layers of the scene's arriving header (04's village) at
+  /// the size its screen draws them, before the scene that brings it in, so
+  /// a scene never lands on an empty header and the same decoded pictures
+  /// are found. Not awaited.
+  static void precacheHeader(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final top = MediaQuery.paddingOf(context).top;
     final width = size.width.clamp(0, ScreenFrame.maxWidth).toDouble();
-    LayeredArt.precache(context, id, switch (id) {
-      LayeredSceneId.nightVillage => Size(
-        width,
-        TopArtLayout.backdrop.height + top,
-      ),
-      LayeredSceneId.dawnGallows => Size(
-        width,
-        SquareSky.heightFor(size.height) + top,
-      ),
-    });
+    LayeredArt.precache(
+      context,
+      LayeredSceneId.nightVillage,
+      Size(width, TopArtLayout.backdrop.height + top),
+    );
   }
 
   @override

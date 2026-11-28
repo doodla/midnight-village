@@ -10,7 +10,7 @@ import '../skin/dress.dart';
 /// What a clock counts down: a stage's deadline by the server's clock, or a
 /// clock held still (a picture, a test page). A screen hands one to its clock
 /// and never reads the seconds itself: only [ClockTick], inside a clock
-/// primitive (`WorldTimer`, `SquareSky`, `TimerBand`), does, so a second
+/// primitive (`ClockBanner`), does, so a second
 /// going by rebuilds and repaints the clock and nothing else (the owner, 24
 /// November 2026: "it felt like I was watching a ppt"; every screen with a
 /// clock drew itself whole once a second). `clock_users_test.dart` holds
@@ -21,7 +21,7 @@ class Countdown {
   /// Counting down to [deadline]; [until] is how long until a moment by the
   /// server's clock (`LiveGameNotifier.untilServer`). [startedAt] is when
   /// the stage began, by the server: with it the clock knows its share of
-  /// the stage (the candle's wax, the vote's bar); without it, none.
+  /// the stage (the clock banner's bar); without it, none.
   const Countdown.to(
     DateTime this.deadline, {
     required Duration Function(DateTime moment) this.until,
@@ -107,9 +107,9 @@ class Countdown {
       Object.hash(deadline, until, startedAt, moved, _heldSeconds, _heldShare);
 }
 
-/// How much of a stage is left, 0 to 1, for the candle's wax (04, 06) and
-/// the vote's bar: the [secondsLeft] over the stage's length, from the
-/// server's own `stage_started_at` and `deadline`. The same on every phone
+/// How much of a stage is left, 0 to 1, for the clock banner's line: the
+/// [secondsLeft] over the stage's length, from the server's own
+/// `stage_started_at` and `deadline`. The same on every phone
 /// and after a restart. Null for an untimed stage (the server sends
 /// neither): then no share is drawn (the stage's length is the table's
 /// setting, never assumed).
@@ -236,7 +236,7 @@ class _ClockTickState extends State<ClockTick> {
   }
 }
 
-/// The clock's number and candle, rebuilt at each tick inside the clock's
+/// The clock's number and line, rebuilt at each tick inside the clock's
 /// own build scope.
 class _ClockFace extends StatefulWidget {
   const _ClockFace({

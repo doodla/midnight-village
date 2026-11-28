@@ -4,7 +4,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
-import '../../../../design_system/primitives/square_sky.dart';
+import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/primitives/waiting_sign.dart';
 import '../../../../design_system/skin/art_set.dart';
@@ -77,11 +77,9 @@ class CardWait extends StatelessWidget {
   );
 }
 
-/// 08 while its `/me/` loads: the frame the talk is laid in, the sky with its
-/// dotted path and the headline, no number yet and no sun: where the talk is
-/// is not known until `/me/` says, and a sun drawn at the start would leave
-/// as the real one arrived (a player who opens the app mid-talk). The wait
-/// is where the card and "Ready to vote" will be.
+/// 08 while its `/me/` loads: the frame the talk is laid in, the clock
+/// banner with no number yet (no deadline is known, and none is assumed).
+/// The wait is where the board will be.
 class TalkWait extends StatelessWidget {
   const TalkWait({super.key, required this.failing, required this.onRetry});
 
@@ -93,7 +91,7 @@ class TalkWait extends StatelessWidget {
     ground: GroundKind.night,
     dress: Dress.paper,
     bleed: true,
-    topSlot: const SquareSky(countdown: null, title: TalkCopy.headline),
+    topSlot: const ClockBanner(title: TalkCopy.headline, countdown: null),
     fitsHeight: true,
     minBodyHeight: context.skin.parts.squareLeastBody,
     // On the board, where the square will be.
@@ -106,7 +104,7 @@ class TalkWait extends StatelessWidget {
   );
 }
 
-/// 09 while its `/me/` loads: the vote's sky with no number yet, and the
+/// 09 while its `/me/` loads: the clock banner with no number yet, and the
 /// wait on the board, where the slips will be.
 class VoteWait extends StatelessWidget {
   const VoteWait({super.key, required this.failing, required this.onRetry});
@@ -119,11 +117,7 @@ class VoteWait extends StatelessWidget {
     ground: GroundKind.night,
     dress: Dress.paper,
     bleed: true,
-    topSlot: const SquareSky(
-      countdown: null,
-      title: VoteCopy.headline,
-      clock: SkyClock.vote,
-    ),
+    topSlot: const ClockBanner(title: VoteCopy.headline, countdown: null),
     fitsHeight: true,
     minBodyHeight: context.skin.parts.squareLeastBody,
     body: BoardFrame(

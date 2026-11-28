@@ -44,15 +44,22 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
 
   /// The other seats in [layout]'s rows, then the band in front of the
   /// player; what is to spare (little: the cards grew to the room) goes in
-  /// equal shares above the seats, between the rows and between them and
-  /// the band, so no one gap is a dead band.
+  /// equal shares above the seats, between the rows, between them and the
+  /// band and under the band, so no one gap is a dead band.
   Widget _board(
     BoardLayout layout,
     Size room,
     Widget Function(Widget card) wave,
   ) {
     final spare = math.max(0.0, room.height - layout.used);
-    final share = spare / (layout.rows.length + 1);
+    // The board stands in the middle of the room: a share under the band
+    // too, and the frame's gap under the clock banner counted in the first.
+    final first = math.max(
+      0.0,
+      (spare + ScreenFrame.underSlot) / (layout.rows.length + 2) -
+          ScreenFrame.underSlot,
+    );
+    final share = (spare - first) / (layout.rows.length + 1);
     final others = [
       for (final seat in widget.seats)
         if (seat.id != widget.selfId) seat,
@@ -71,7 +78,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: share),
+          SizedBox(height: first),
           // Room for the Seer's "1 player", empty on every other board.
           SizedBox(
             height: layout.seatLabelRoom,
@@ -100,6 +107,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           ),
           SizedBox(height: share / 2),
           _band(context, me, layout, wave),
+          SizedBox(height: share),
         ],
       ),
     );

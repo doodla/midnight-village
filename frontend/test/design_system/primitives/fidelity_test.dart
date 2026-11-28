@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
-import 'package:midnight_village/design_system/primitives/band.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/count_badge.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -13,7 +13,6 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
@@ -266,45 +265,6 @@ void main() {
     expect(tester.widget<Text>(find.text('2')).style!.fontSize, 12);
   });
 
-  testWidgets('the candle panel: padding 10/22/10/10, the number alone', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const Center(child: WorldTimer.candle(countdown: Countdown.held(19))),
-    );
-    final panel = tester.widget<Container>(
-      find
-          .descendant(
-            of: find.byType(WorldTimer),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect(panel.padding, const EdgeInsets.fromLTRB(10, 10, 22, 10));
-    expect(
-      find.descendant(of: find.byType(WorldTimer), matching: find.byType(Text)),
-      findsOneWidget,
-      reason: 'the digits stand alone',
-    );
-  });
-
-  testWidgets('the night timer: the number in the one timer style, alone', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const Align(
-        child: WorldTimer.candleCompact(countdown: Countdown.held(14)),
-      ),
-    );
-    expect(tester.widget<Text>(find.text('14 s')).style!.fontSize, 64);
-    expect(
-      find.descendant(of: find.byType(WorldTimer), matching: find.byType(Text)),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('preset chips are 44 tall', (tester) async {
     await _pump(
       tester,
@@ -313,8 +273,8 @@ void main() {
     expect(tester.getSize(find.byType(PresetChip)).height, 44);
   });
 
-  testWidgets('the vote band runs under the status bar with an 8 px bar and '
-      'a 76 number', (tester) async {
+  testWidgets('the clock banner runs under the status bar with a thin line '
+      'in the title\'s ink inside it and a 40 number', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 47);
@@ -324,14 +284,15 @@ void main() {
         theme: skinTheme(_skin),
         home: ScreenFrame(
           ground: GroundKind.day,
-          topSlot: const TimerBand.bar(
+          topSlot: const ClockBanner(
+            title: 'Who dies today?',
             countdown: Countdown.held(18, share: 0.3),
           ),
-          body: const Text('Who dies today?'),
+          body: const Text('The board'),
         ),
       ),
     );
-    final band = tester.getRect(find.byType(TimerBand));
+    final band = tester.getRect(find.byType(ClockBanner));
     expect(band.top, 0);
     expect(band.width, 390);
     expect(
@@ -339,26 +300,53 @@ void main() {
       greaterThan(47),
       reason: 'the number clears the status bar',
     );
-    expect(tester.widget<Text>(find.text('18 s')).style!.fontSize, 76);
+    expect(tester.widget<Text>(find.text('18 s')).style!.fontSize, 40);
     // The unit is set smaller than the hero-size number it follows.
     final figure = tester.widget<Text>(find.text('18 s')).textSpan!;
     final unit = (figure as TextSpan).children!.single as TextSpan;
     expect(unit.text, ' s');
-    expect(unit.style!.fontSize, lessThan(76 / 2));
+    expect(unit.style!.fontSize, lessThan(40 / 2));
     final bar = tester.getRect(
       find.descendant(
-        of: find.byType(TimerBand),
+        of: find.byType(ClockBanner),
         matching: find.descendant(
           of: find.byType(FractionallySizedBox),
           matching: find.byType(ColoredBox),
         ),
       ),
     );
-    expect(bar.height, TimerBand.barHeight);
-    expect(bar.width, closeTo(390 * 0.3, 0.01));
-    expect(
-      tester.getRect(find.text('Who dies today?')).top,
-      band.bottom + Space.lg,
+    final track = tester.getRect(
+      find
+          .ancestor(
+            of: find.byType(FractionallySizedBox),
+            matching: find.byType(ColoredBox),
+          )
+          .first,
     );
+    final lit = tester.widget<ColoredBox>(
+      find.descendant(
+        of: find.byType(FractionallySizedBox),
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    expect(
+      lit.color,
+      tester.widget<Text>(find.text('Who dies today?')).style!.color,
+      reason:
+          'the share left is in the title\'s ink, never a colour of its own',
+    );
+    expect(bar.height, ClockBanner.barHeight);
+    expect(bar.width, closeTo(track.width * 0.3, 0.01));
+    expect(
+      track.left,
+      tester.getRect(find.text('Who dies today?')).left,
+      reason: 'the line is set in like the title',
+    );
+    expect(
+      track.bottom,
+      lessThan(band.bottom),
+      reason: 'the line is inside the banner, along its foot',
+    );
+    expect(tester.getRect(find.text('The board')).top, band.bottom + Space.lg);
   });
 }

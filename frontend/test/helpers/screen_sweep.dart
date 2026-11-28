@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
@@ -310,6 +311,9 @@ double? drawnTextScale() {
     if (p.text.toPlainText().trim().isEmpty || isUnseen(e, p)) continue;
     // An icon is a glyph, not words: it keeps its size.
     if (e.findAncestorWidgetOfExactType<Icon>() != null) continue;
+    // The clock banner's words stop at its own cap (ClockBanner.maxScale),
+    // so it is as high on every screen: they say nothing of the phone's size.
+    if (e.findAncestorWidgetOfExactType<ClockBanner>() != null) continue;
     final s = p.textScaler.scale(1);
     if (most == null || s > most) most = s;
   }

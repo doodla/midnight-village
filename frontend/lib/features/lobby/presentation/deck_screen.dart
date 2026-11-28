@@ -20,7 +20,7 @@ import '../../../design_system/primitives/screen_frame.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/sheet_scaffold.dart';
 import '../../../design_system/primitives/value_stepper.dart';
-import '../../../design_system/primitives/world_timer.dart';
+import '../../../design_system/primitives/clock_banner.dart';
 import '../../../design_system/skin/dress.dart';
 import '../../../design_system/skin/ground.dart';
 import '../../../design_system/skin/skin.dart';
@@ -44,7 +44,7 @@ String lengthText(int seconds, [Length? length]) => switch (seconds) {
   0 => length?.zeroIsNoClock ?? false ? DeckCopy.noClock : DeckCopy.off,
   < 60 => CommonCopy.seconds.fill({'n': seconds}),
   _ when seconds % 60 == 0 => DeckCopy.minutes.fill({'n': seconds ~/ 60}),
-  _ => DeckCopy.minutes.fill({'n': WorldTimer.format(seconds)}),
+  _ => DeckCopy.minutes.fill({'n': ClockBanner.format(seconds)}),
 };
 
 /// A length's name on the set-up page (the Doppelganger's window is named by

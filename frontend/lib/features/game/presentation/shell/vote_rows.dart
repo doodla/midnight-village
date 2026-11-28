@@ -22,8 +22,10 @@ import '../../../../design_system/teach/cue_wave.dart';
 ///
 /// What room is left is shared between the rows by one rule: a row grows by
 /// at most [maxStretch] of its size's height and never past [maxRowHeight];
-/// the rest of the room stays above and below the rows, which stand in the
-/// middle of it, so two rows are never two slabs.
+/// what is still left widens each gap between rows by as much as a share of
+/// it above, between and below the rows, at most doubling the gap; the rest
+/// stays above and below the rows, which stand in the middle of it, so two
+/// rows are never two slabs and the board's foot is never empty.
 class VoteRows extends StatefulWidget {
   const VoteRows({
     super.key,
@@ -119,7 +121,13 @@ class VoteRows extends StatefulWidget {
 }
 
 /// How [VoteRows] lays its rows out.
-typedef _Layout = ({PlayerRowSize size, double gap, bool fits, double stretch});
+typedef _Layout = ({
+  PlayerRowSize size,
+  double gap,
+  bool fits,
+  double stretch,
+  double spread,
+});
 
 class _VoteRowsState extends State<VoteRows> {
   /// What [_layout] was measured for: the names (and who is practice), the
@@ -180,18 +188,31 @@ class _VoteRowsState extends State<VoteRows> {
     while (stretch > 0 && height(size, gap, stretch) > room.height) {
       stretch = math.max(0, stretch - 2);
     }
+    final rest = math.max(0.0, room.height - height(size, gap, stretch));
+    final spread = fits && seats.length > 1
+        ? math.min(rest / (seats.length + 1), gap)
+        : 0.0;
     _measured = key;
-    return _layout = (size: size, gap: gap, fits: fits, stretch: stretch);
+    return _layout = (
+      size: size,
+      gap: gap,
+      fits: fits,
+      stretch: stretch,
+      spread: spread,
+    );
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final (:size, :gap, :fits, :stretch) = _layoutFor(context, room.biggest);
+      final (:size, :gap, :fits, :stretch, :spread) = _layoutFor(
+        context,
+        room.biggest,
+      );
       final column = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: gap - VoteRows._lift,
+        spacing: gap - VoteRows._lift + spread,
         children: [
           for (final (i, seat) in widget.seats.indexed)
             CueWave(
