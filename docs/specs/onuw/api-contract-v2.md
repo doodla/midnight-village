@@ -126,7 +126,7 @@ and `backend/apps/core/README.md` (tables, presence, timers). Rules: the rest of
   The settings `PATCH` and a new table's settings ignore `practice`.
   In the game the
   server plays them through the same requests a phone sends, the moment each stage opens
-  (`backend/apps/onuw/README.md`, "Practice players"); every players list marks them
+  (`backend/apps/onuw/practice.py`); every players list marks them
   `practice: true`. An app that knows nothing of them shows them as ordinary players.
 - `PATCH /lobbies/<code>/` (host, waiting tables): `{"settings": {...}}` is MERGED into the
   stored settings (a key given again is replaced whole). `deck` is `auto` or `custom`;
