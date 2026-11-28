@@ -1,4 +1,2 @@
-# The clocks at the top
-
 Left today, right new: your card, the night, the talk, the vote.
-New: one clock, the same size and place on every screen; it does not move as the seconds change.
+New: one clock on every screen, the time left as a thin line inside the paper; nothing moves as the seconds change.
