@@ -1,19 +1,14 @@
 # Status: where the work stands
 
 Current state only, and short: links, not copies. History is `git log` on main. The tracker is
-GitHub Issues (`docs/dev/running-the-work.md`); what needs the owner is on the owner's board
-(`docs/dev/owner-board.md`). Last gone through: 24 November 2026.
+GitHub Issues; what needs the owner is on the owner's board (`docs/dev/owner-board.md`).
 
 ## Branch and deployment
 
-- Work lands on main by pull request, squash-merged when every GitHub check is green
-  (`docs/dev/running-the-work.md`). Each session works on its own branch, started from main.
-- The server is LIVE on Vercel; every merge builds and migrates the shared database
-  (`docs/dev/deploy-vercel.md`, "Deploy-safe changes"). After every merge the "Deployed Check"
-  workflow proves the live server and app work together (`docs/dev/deploy-vercel.md`, "The
-  check after each merge"). A red run on main opens an issue titled "main is red": look now.
-- Never roll back below the floor, `FLOOR` in `tool/promote_live.py` (today #81, core migration 0011):
-  older builds can neither read nor write the lobby's members. The release job refuses it.
+- Work lands on main by pull request, squash-merged when every GitHub check is green; each
+  session works on its own branch from main.
+- The server is LIVE: every merge that changes it deploys and migrates the shared database
+  (`docs/dev/deploy-vercel.md`). A red run on main opens an issue titled "main is red": look now.
 
 ## What is built
 
@@ -58,6 +53,6 @@ screens changed on 23 and 24 November feel on a real phone; and why the four sou
 - Scanning and table links are built and not yet checked on a real phone; a native release
   build needs `PUBLIC_ORIGIN`, and the committed Android signing key is public on purpose
   (sideloaded installs only: `frontend/android/release-key/README.md`).
-- A lobby answer's number (`rev`, #179) and a request's tap time (`asked`, #172) are sent or
-  accepted by the server; the phone does not use them yet (items 1 and 3 above).
+- A request's tap time (`asked`, #172) is accepted by the server; the phone does not send it
+  yet (item 1 above).
 - Other looks are parked by the owner until Shadow paper is good.
