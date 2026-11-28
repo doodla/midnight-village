@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/primitives/candle_gauge.dart';
@@ -77,6 +78,9 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
 
   /// The stage in which this phone held its card for a reveal that counts.
   String? _revealedIn;
+
+  /// The card's face is up (held, or turning).
+  var _faceUp = false;
 
   var _candleWarmed = false;
 
@@ -248,20 +252,29 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     );
   }
 
-  Widget _card(GameMe me, double width, double height) => TeachingHold(
-    target: CardCopy.headline,
-    face: me.report.card,
-    replay: _replay,
-    inPlace: true,
-    onRevealed: () {
-      if (_revealedIn != me.stage) unawaited(_remember(me));
-      if (mounted) setState(() => _revealedIn = me.stage);
-    },
-    cover: (teaching) => FaceDownCard(
-      size: FaceDownSize.hero,
-      cardWidth: width,
-      cardHeight: height,
-      hold: teaching,
+  /// The card the night board's "You" is carried from (`CardFlight`); a face
+  /// held up then is put away, so it goes face down.
+  Widget _card(GameMe me, double width, double height) => CardFlightFrom(
+    tag: CardFlightTag.own,
+    whole: _faceUp,
+    child: TeachingHold(
+      target: CardCopy.headline,
+      face: me.report.card,
+      replay: _replay,
+      inPlace: true,
+      onRevealed: () {
+        if (_revealedIn != me.stage) unawaited(_remember(me));
+        if (mounted) setState(() => _revealedIn = me.stage);
+      },
+      onRevealChanged: (up) {
+        if (mounted && up != _faceUp) setState(() => _faceUp = up);
+      },
+      cover: (teaching) => FaceDownCard(
+        size: FaceDownSize.hero,
+        cardWidth: width,
+        cardHeight: height,
+        hold: teaching,
+      ),
     ),
   );
 

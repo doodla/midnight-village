@@ -1,0 +1,231 @@
+import '../../../helpers/finger.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/feel/card_flight.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
+import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
+import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/deck_screen.dart'
+    show minSeats;
+
+import '../../../helpers/component_sheet.dart' show holdDown;
+import '../../../helpers/screen_sweep.dart' show sweepScales, sweepSizes;
+import '../../../helpers/sheet/sheet_data.dart' as sheet;
+import '../../../helpers/shell_setup.dart';
+
+/// 04 to the night board through the real shell: the player's own card is
+/// carried from 04 to "You" (`CardFlight`), one card in every frame, from
+/// 04's rect to the board's on [Motion.curve] by the frame clock, the board
+/// taking touches all the while; with reduce motion it is simply there.
+
+/// One table: [seats] at it (game 7's five, with seats left or added), at a
+/// phone's [size] and text [scale].
+typedef _Case = ({int seats, Size size, double scale});
+
+/// Every table the server seats, from the fewest to the catalogue's largest
+/// (game 8's nine and one more), each at one of the sweep's phones and text
+/// sizes in turn, so every phone and every text size is flown.
+final _cases = <_Case>[
+  for (var seats = minSeats; seats <= sheet.nineSeats.length + 1; seats++)
+    (
+      seats: seats,
+      size: sweepSizes[seats % sweepSizes.length],
+      scale: sweepScales[seats % sweepScales.length],
+    ),
+];
+
+/// [me] at a table of [seats], from game 7's five.
+Map<String, dynamic> _at(Map<String, dynamic> me, int seats) => sheet.tableOf(
+  me,
+  leave: {sheet.esme.name, sheet.dev.name}.take(5 - seats.clamp(0, 5)).toSet(),
+  add: seats > 5 ? seats - 5 : 0,
+);
+
+/// Gaps between frames, uneven, with dropped frames among them (a busy
+/// phone), long enough together to see the flight land.
+const _gaps = [16, 16, 48, 7, 120, 16, 33, 90, 16, 16, 200, 16, 16];
+
+Finder get _flying => find.byKey(CardFlight.flyingKey);
+Finder get _onCard => find.descendant(
+  of: find.byType(YourCardScreen),
+  matching: find.byType(CardFlightPicture),
+);
+Finder get _onBoard => find.descendant(
+  of: find.byKey(OwnNightCard.boardKey),
+  matching: find.byType(CardFlightPicture),
+);
+
+/// Whether [box] is drawn: every box above it paints it (a hidden card, a
+/// screen at no opacity, do not).
+bool _painted(RenderObject box) {
+  RenderObject child = box;
+  for (var parent = box.parent; parent != null; parent = parent.parent) {
+    if (!parent.paintsChild(child)) return false;
+    child = parent;
+  }
+  return true;
+}
+
+/// Every own card back drawn in this frame, by the part that draws it.
+List<String> _ownBacks(WidgetTester tester) => [
+  for (final (name, finder) in [
+    ('the flying card', _flying),
+    ('04\'s card', _onCard),
+    ('the board\'s "You"', _onBoard),
+  ])
+    for (final element
+        in find
+            .descendant(of: finder, matching: find.byType(CardBackPaper))
+            .evaluate())
+      if (_painted(element.renderObject!)) name,
+];
+
+/// Starts at 04 for [c] and lets the night open: returns 04's card rect in
+/// the last frame before the board and the shell, at the frame the board is
+/// first drawn.
+Future<(Rect, ShellSetup)> _open(
+  WidgetTester tester,
+  _Case c, {
+  bool disableAnimations = false,
+  List<TestGesture>? held,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = c.size;
+  addTearDown(tester.view.reset);
+  final s = await ShellSetup.pump(
+    tester,
+    _at(sheet.recordedMe('me_look_ready'), c.seats),
+    learned: const {Cue.hold},
+    textScale: c.scale,
+    disableAnimations: disableAnimations,
+  );
+  await s.settle(tester);
+  if (held != null) held.add(await holdDown(tester, find.byType(FaceDownCard)));
+  s.answerMe(_at(sheet.recordedMe('me_choose_prompt_seer'), c.seats));
+  s.resume();
+  var last = tester.getRect(_onCard);
+  for (var i = 0; i < 40 && find.byType(NightBoard).evaluate().isEmpty; i++) {
+    last = tester.getRect(_onCard);
+    await tester.pump(const Duration(milliseconds: 5));
+  }
+  expect(find.byType(NightBoard), findsOneWidget);
+  return (last, s);
+}
+
+void _near(Rect drawn, Rect expected, String what) {
+  for (final (side, a, b) in [
+    ('left', drawn.left, expected.left),
+    ('top', drawn.top, expected.top),
+    ('right', drawn.right, expected.right),
+    ('bottom', drawn.bottom, expected.bottom),
+  ]) {
+    expect(
+      (a - b).abs(),
+      lessThan(0.5),
+      reason: '$what: its $side is at $a, not $b (drawn $drawn, $expected)',
+    );
+  }
+}
+
+void main() {
+  group('04 to the night board, the own card carried', () {
+    for (final c in _cases) {
+      testWidgets('${c.seats} seats at ${c.size.width}x${c.size.height}, '
+          'text x${c.scale}: one card, from 04\'s rect to "You" by the clock', (
+        tester,
+      ) async {
+        final (from, s) = await _open(tester, c);
+        expect(_ownBacks(tester), [
+          'the flying card',
+        ], reason: 'the frame the board opens');
+        // Where "You" is drawn, frame by frame (its first board's wave lifts
+        // it a moment later): the flight lands on it, wherever it is.
+        var to = tester.getRect(_onBoard);
+        _near(tester.getRect(_flying), from, 'the take-off frame');
+        var elapsed = 0;
+        var left = (to.center - from.center).distance;
+        for (final gap in _gaps) {
+          await tester.pump(Duration(milliseconds: gap));
+          elapsed += gap;
+          to = tester.getRect(_onBoard);
+          final drawn = _ownBacks(tester);
+          expect(drawn, hasLength(1), reason: 'at $elapsed ms: $drawn');
+          if (_flying.evaluate().isEmpty) {
+            expect(drawn, ['the board\'s "You"'], reason: 'landed');
+            break;
+          }
+          final share = Motion.curve.transform(
+            (elapsed / Motion.carry.inMilliseconds).clamp(0.0, 1.0),
+          );
+          final rect = tester.getRect(_flying);
+          _near(rect, Rect.lerp(from, to, share)!, 'at $elapsed ms');
+          final now = (to.center - rect.center).distance;
+          expect(now, lessThanOrEqualTo(left + 0.01), reason: 'backwards');
+          left = now;
+          if (share == 1) _near(rect, to, 'the last flight frame');
+        }
+        expect(_flying, findsNothing, reason: 'it lands');
+        await s.close(tester);
+      });
+    }
+
+    final first = _cases.first;
+    testWidgets('a face held up on 04 is put away: the flight carries a back', (
+      tester,
+    ) async {
+      final fingers = <TestGesture>[];
+      final (_, s) = await _open(tester, first, held: fingers);
+      expect(_ownBacks(tester), ['the flying card']);
+      final face = find.byType(HeldFace);
+      expect(face, findsOneWidget, reason: 'the face was up as the night came');
+      expect(_painted(tester.renderObject(face)), isFalse, reason: 'its face');
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_ownBacks(tester), ['the flying card']);
+      expect(_painted(tester.renderObject(face)), isFalse, reason: 'its face');
+      await fingers.single.up();
+      await tester.pump(Motion.carry);
+      await tester.pump();
+      expect(_ownBacks(tester), ['the board\'s "You"']);
+      await s.close(tester);
+    });
+
+    testWidgets('the board takes a press during the flight, and a finger on '
+        '"You" lands it at once', (tester) async {
+      final (_, s) = await _open(tester, first);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_flying, findsOneWidget);
+      final seat = find.ancestor(
+        of: find.text(sheet.ben.name).last,
+        matching: find.byType(FaceDownCard),
+      );
+      await pressLikeAFinger(tester, seat);
+      expect(tester.widget<FaceDownCard>(seat).selected, isTrue);
+      expect(
+        _flying,
+        findsOneWidget,
+        reason: 'a press elsewhere lands nothing',
+      );
+      await pressLikeAFinger(tester, find.byKey(OwnNightCard.boardKey));
+      expect(_flying, findsNothing);
+      expect(_ownBacks(tester), ['the board\'s "You"']);
+      await s.close(tester);
+    });
+
+    testWidgets('with reduce motion the card is simply in its place', (
+      tester,
+    ) async {
+      final (_, s) = await _open(tester, first, disableAnimations: true);
+      expect(_flying, findsNothing);
+      expect(_ownBacks(tester), ['the board\'s "You"']);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_flying, findsNothing);
+      await s.close(tester);
+    });
+  });
+}

@@ -107,6 +107,10 @@ abstract final class Motion {
   /// A part of the screen arriving or leaving.
   static const settle = Duration(milliseconds: 260);
 
+  /// A card carried from one screen to its place on the next (04's card to
+  /// "You" on the night board, `CardFlight`), on [curve].
+  static const carry = Duration(milliseconds: 450);
+
   /// A card turning over.
   static const reveal = Duration(milliseconds: 400);
 

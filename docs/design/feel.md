@@ -119,6 +119,7 @@ their scatter tilts).
 | `press` | 90 ms | A button going down and coming back; a quiet word dimming; your card turning back to its cover and dipping under a finger (04) |
 | `quick` | 160 ms | A pick: card, row or chip lifts (4 to 8 px) and its outline; a row or card dimming; your card turning to its face (04) |
 | `settle` | 260 ms | A part of a screen arriving: the shell's crossfade; a count row or night step landing |
+| `carry` | 450 ms | Your card carried from 04 to "You" on the night board, face down, above both screens (`CardFlight`); none under reduce motion |
 | `reveal` | 400 ms | The count's dead card turning over |
 | `stagger` | 150 ms | Between one row and the next landing (the count, the night on 11) |
 | `beat` | 1200 ms | The count's held beat before the flip. A tap skips it |

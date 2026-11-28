@@ -828,6 +828,10 @@ A scene is made of nothing but the two screens and a paper edge, no picture of i
 one screen is a sheet of paper that moves on a hard edge
 (a lip in the night's `paperEdge`, `SkinShape.paperLip`, and a hard `shadow`, `SkinShape.paperShadow` at its widest), over the first 85% of the scene
 (`Motion.curve`); the other stays in place.
+- **The own card carried, 04 to the board** (`CardFlight`, `frontend/lib/design_system/feel/card_flight.dart`, in the table shell): as the night opens,
+  04's back flies to `OwnNightCard` over `Motion.carry`, place and size together by the frame clock, drawn once above both screens as the board's own back;
+  neither end is painted meanwhile (a face held up is put away), so one card shows in every frame. Only straight from 04 (05 between: none); none under
+  reduce motion; touches go through it, a finger on "You" lands it (`card_flight_shell_test.dart`).
 - **Dusk, the night falls**: the card's screen is lowered over the table's from above, its foot leading on the lip and a shadow that shortens as it lands, while
   the table under it dims to half (`SceneSwitcher.dusk`);
   the card's header (04's layered village, `ScreenFrame.topScene`) comes down further than the sheet (`ScreenFrame.arrivalTravel`, 30% of its height), and in
