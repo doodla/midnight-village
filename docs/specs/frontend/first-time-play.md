@@ -591,7 +591,8 @@ she looks last.
 
 **08 Talk**
 - **One thing / loudest:** talk. On the phone, the clock banner is loudest, then `TalkCopy.myNight`.
-- **The square (owner's choice, 23 November 2026; overrides the lines below where they differ):** the clock banner, `TalkCopy.headline` its title (the owner chose A on the board, 28 November 2026: "A. The banner from the other screens (adds "The village wakes")");
+- **The square (owner's choice, 23 November 2026; overrides the lines below where they differ):** the clock banner, `TalkCopy.headline` its title
+  (the owner chose A on the board, 28 November 2026: "A. The banner from the other screens (adds "The village wakes")");
   a board holding the deck in play (one pile per role (`TalkCopy.deckCount`), the Werewolf team's red) and every player as a name tag with their sigil;
   `TalkCopy.myNight` sealed at the board's foot, its night shown on the board from the top ONLY WHILE HELD
   (no sheet; taught once by doing it: the seal stirs until the first hold; no words);

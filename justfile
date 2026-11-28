@@ -271,7 +271,7 @@ screens *args:
 scene-frames *args:
     {{frontend_just}} scene-frames {{args}}
 
-# The night board's pick and candle in motion: a frame per 17 ms (frontend/test/README.md)
+# The night board's pick and clock in motion: a frame per 17 ms (frontend/test/README.md)
 night-frames *args:
     {{frontend_just}} night-frames {{args}}
 
