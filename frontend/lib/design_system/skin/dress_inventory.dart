@@ -192,7 +192,7 @@ const inventory = <PartEntry>[
     'primitives/face_down_card.dart',
     plain: 'card back in a ring, hard shadow; picked = ring, lift, glow',
     paper:
-        'two cut layers, a darker indigo one (never red) with the navy one laid on it a rim smaller, both deckled with their shadows (the card back\'s own printed rim and margin left outside, `CardBack.frameInset`); picked = lift, deeper shadow, the paper mark; no glow, no ring; a face-up card\'s role name on the quiet navy tag (never a team\'s colour); the one hero card on a deckled bone card like the face',
+        'two cut layers, a darker indigo one (never red) with the navy one laid on it a rim smaller, both deckled with their shadows (the card back\'s own printed rim and margin left outside, `CardBack.frameInset`); picked = lift, deeper shadow, the paper mark; no glow, no ring; the one hero card on a deckled bone card like the face',
   ),
   PartEntry(
     'PaperCard',
