@@ -72,7 +72,11 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
     final me = widget.game.me;
     return TalkView(
       me: me,
-      clock: stageCountdown(_notifier, deadline: me.deadline),
+      clock: stageCountdown(
+        _notifier,
+        deadline: me.deadline,
+        startedAt: me.stageStartedAt,
+      ),
       // A toggle; taps in a row go out in order, the latest last.
       onReady: () => unawaited(_notifier.setReady(!(me.ready ?? false))),
       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),

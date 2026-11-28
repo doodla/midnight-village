@@ -73,7 +73,11 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
     final me = widget.game.me;
     return VoteView(
       me: me,
-      clock: stageCountdown(_notifier, deadline: me.deadline),
+      clock: stageCountdown(
+        _notifier,
+        deadline: me.deadline,
+        startedAt: me.stageStartedAt,
+      ),
       onPick: (id) => unawaited(_notifier.pickVote(id)),
       onLock: (id) => unawaited(_notifier.lockVote(id)),
       accepts: () => _notifier.voteDeclined == null,
