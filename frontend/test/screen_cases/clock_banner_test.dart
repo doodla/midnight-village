@@ -39,6 +39,19 @@ const _fix =
   ),
 );
 
+/// The rooms the banner's clocks stand in (the number's and the bar's),
+/// from the banner's corner.
+List<Rect> _rooms(WidgetTester tester, Finder banner) {
+  final corner = tester.getTopLeft(banner);
+  return [
+    for (final e
+        in find
+            .descendant(of: banner, matching: find.byType(ClockTick))
+            .evaluate())
+      tester.getRect(find.byElementPredicate((x) => x == e)).shift(-corner),
+  ];
+}
+
 /// The nearest part of the app's own around [e], to name it.
 String _owner(Element e) {
   const plumbing = {'Builder', 'Semantics', 'SizedBox', 'Padding', 'Align'};
@@ -106,6 +119,7 @@ Future<List<String>> _problems(
   final media = MediaQuery.of(element);
   final dress = DressScope.of(element);
   final relative = title.shift(-box.topLeft);
+  final rooms = _rooms(tester, banners);
   for (final seconds in <int?>[3600, 599, 4, null]) {
     await pumpSkinned(
       tester,
@@ -131,6 +145,13 @@ Future<List<String>> _problems(
     if (alone.size != box.size) {
       problems.add(
         'the ClockBanner is ${alone.size} with $label, ${box.size} as shown',
+      );
+    }
+    final aloneRooms = _rooms(tester, find.byType(ClockBanner));
+    if ('$aloneRooms' != '$rooms') {
+      problems.add(
+        'the ClockBanner\'s number moves or changes width: $aloneRooms '
+        'with $label, $rooms as shown',
       );
     }
     if (aloneTitle.shift(-alone.topLeft) != relative) {
