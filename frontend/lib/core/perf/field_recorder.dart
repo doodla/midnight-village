@@ -13,12 +13,12 @@ import 'perf_records.dart';
 part 'field_marks.dart';
 
 /// Names what a finger went down on: a kind of control (`main_button`,
-/// `player_row`), `perf` for the recorder's own strip, or null when nothing
-/// there takes a tap. Never words from the screen.
+/// `player_row`), or null when nothing there takes a tap. Never words from
+/// the screen.
 typedef ControlAt = String? Function(Offset position, int viewId);
 
-/// The recorder when `?perf=1` switched it on: everything is kept in memory
-/// on this phone, and leaves it only when the player copies the report.
+/// The recorder the live app runs quietly: everything is kept in memory on
+/// this phone, and leaves it only as a summary (`FieldBeacon`).
 ///
 /// - A tap: from the pointer event's own time stamp to when the app handled
 ///   it, the first frame after, the request it made leaving and its answer,
@@ -69,9 +69,6 @@ class FieldRecorder implements PerfRecorder {
   final sockets = <SocketRecord>[];
   final screens = <ScreenRecord>[];
   final frames = <String, FrameStats>{};
-
-  /// The last tap that finished: the strip shows it (and repaints only then).
-  final finished = ValueNotifier<TapRecord?>(null);
 
   /// When the app's first frame was drawn (ms since the page opened).
   double? firstFrameAt;
@@ -132,7 +129,6 @@ class FieldRecorder implements PerfRecorder {
     screens.clear();
     frames.clear();
     _down.clear();
-    finished.value = null;
   }
 
   // ---------------------------------------------------------------------------
@@ -146,7 +142,7 @@ class FieldRecorder implements PerfRecorder {
       case PointerDownEvent():
         final heard = now();
         final control = controlAt(event.position, event.viewId);
-        if (control == null || control == 'perf') return;
+        if (control == null) return;
         final tap = TapRecord(
           screen: _screen,
           control: control,
@@ -231,7 +227,6 @@ class FieldRecorder implements PerfRecorder {
     tap
       ..done = true
       ..worstFrame = _worstBetween(tap.from, tap.shownAt ?? tap.screenAt!);
-    finished.value = tap;
   }
 
   // ---------------------------------------------------------------------------
@@ -288,8 +283,7 @@ class FieldRecorder implements PerfRecorder {
   /// A new touch: the taps still waiting for their frames' timings finish
   /// on what is known (on a still screen the engine holds the last timings
   /// until it draws again).
-  /// The last few taps, oldest first (so the newest finishes last, and the
-  /// strip shows it).
+  /// The last few taps, oldest first (so the newest finishes last).
   Iterable<TapRecord> get _lastTaps =>
       taps.length <= 8 ? taps.toList() : taps.sublist(taps.length - 8);
 

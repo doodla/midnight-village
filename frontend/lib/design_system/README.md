@@ -766,7 +766,7 @@ The three loops (`WaitingSign`, `LanternMark`, `HoldCue`) run on `Ambient`.
 Pressed through `Pressable`: `PrimaryButton`, `SecondaryButton`, `PaperScrap`, `IconAction`, `TextAction`, the card turned in place on 04, `PlayerRow`, `VoteSlip`, `PresetChip`, `DeckPile`,
 `ValueStepper`'s signs, `OutlinePanel`, `RoleCard` and its minus, `GlyphButton` and the night board's `FaceDownCard`s.
 How each answers: `docs/design/feel.md`; a deck pile and a role card settle (`PressSettle`, `frontend/lib/design_system/feel/press_paint.dart`).
-Left out: `PerfStrip`, `UntilTouched`, the hidden hold on a stepper's name, the hold on "My night".
+Left out: `UntilTouched`, the hidden hold on a stepper's name, the hold on "My night".
 The innermost enabled `Pressable` under a finger presses alone, as its detector takes the tap (`press_test.dart`).
 
 - **`Pressable`** (`frontend/lib/design_system/feel/press.dart`): a `Listener` round the part.
@@ -916,21 +916,13 @@ Its lengths are `SoundTiming`. The engine in a real browser, with two candidate 
 `node tool/audio_proof/run.cjs` (not in CI; a touch phone's profile; what it measures is in its header, its last result in `frontend/tool/audio_proof/result.json`).
 The rules and what is still to choose: `docs/design/feel.md`, section 6.
 
-## The field recorder's strip (`perf/`; only with `?perf=1` on the web address)
+## The field recorder (`perf/`: it draws nothing)
 
-Where a tap's time goes on a real phone, measured by the app itself (the recorder is `frontend/lib/core/perf`; how the owner uses it: `docs/dev/owner-feedback.md`, 24 November).
-On the live app (a build with a commit) the same recorder also runs quietly, with no strip: a small summary at each game's end, and one of the play before a hidden tab, goes to the server
+Where a tap's time goes on a real phone, measured by the app itself (the recorder is `frontend/lib/core/perf`).
+On the live app (a build with a commit) it runs quietly (`field_start.dart`): a small summary at each game's end, and one of the play before a hidden tab, goes to the server
 (`frontend/lib/core/perf/field_summary.dart`, `field_beacon.dart`; the owner reads them with `just field-report`; `docs/dev/deploy-vercel.md`, "Seeing the live app").
 A recorder that is on is reached only through `GuardedRecorder` (`frontend/lib/core/perf/perf.dart`): nothing it throws reaches the app;
 `--dart-define=FIELD_QUIET=true` runs the tests with the quiet recorder on (`frontend/test/helpers/quiet_field.dart`).
-Off (a local run, the tests, unless the tab asked) the app is exactly as it is:
-`perfStripAround` returns the app itself, and every hook (`Perf.recorder`) is the constant `PerfOff`, which holds nothing and returns nothing.
-The quiet mode draws nothing either: `perfStripAround` wraps only for `?perf=1`.
-On, `PerfStrip` is a strip of paper at the bottom edge, above the system bar, in the caption type: the last tap's "finger → screen · request left · answer · worst" in ms.
-The app sits above it (the strip takes the bottom padding; the app is pushed up by the strip's height, never under it); it hides while the keyboard is up.
-It repaints only when a tap finishes, on its own layer (`RepaintBoundary`).
-Tapped, it opens the summary over everything, from the bottom edge (not `showSkinSheet`: it sits outside the screens' navigator and is no player's information), closed by the scrim or the strip:
-the short report as it would be pasted, and "Copy report" (plain text, under 4,000 characters), "Copy everything" (the JSON) and "Clear".
+Off (a local run, the tests) every hook (`Perf.recorder`) is the constant `PerfOff`, which holds nothing and returns nothing.
 A tap is named by its screen and the KIND of control under the finger (`control_kind.dart`: `main_button`, `player_row`, by the widget's type, never its words),
-so the report holds no name, role, card or vote.
-Its words are a developer's tool the owner reads (`PerfWords` in `frontend/lib/core/perf/perf_report.dart`), not the player's copy.
+so a summary holds no name, role, card or vote.

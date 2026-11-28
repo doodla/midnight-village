@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 
-/// The field recorder: where a tap's time goes on a real phone (`?perf=1`
-/// on the web address; `lib/design_system/perf/` draws its strip).
+/// The field recorder: where a tap's time goes on a real phone (quiet on
+/// the live app, `lib/design_system/perf/field_start.dart`).
 ///
 /// One mechanism, called from the few places time is spent: the HTTP
 /// client's way out (`core/api/in_this_task.dart`), the door every player
@@ -33,7 +33,7 @@ abstract final class Perf {
 /// What the app tells the recorder. Nothing here may carry a player's name,
 /// a role, a card or a vote: the hooks take kinds, paths and times only.
 abstract interface class PerfRecorder {
-  /// Whether this recorder records (the strip is drawn).
+  /// Whether this recorder records.
   bool get on;
 
   /// A request is queued (the client was called): its mark, or null.

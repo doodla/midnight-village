@@ -20,11 +20,6 @@ measured before it is kept), 2 when the game could not be played.
 `--list` prints the moments; `--moments a,b` measures only those (parts of their names)
 and stops after the last. Run through `just phone-frames`, or two refs side by side
 through `just speed-verdict`.
-
-`--perf <dir>`: the app's own field recorder on (`?perf=1`, `frontend/lib/core/perf/`,
-the readout a real phone gives the owner); after the games its strip and summary are
-pictured, its report copied through its own buttons, and its numbers put beside these
-(`perf_readout.py`; `<dir>/compare.txt`).
 """
 
 import argparse
@@ -35,7 +30,6 @@ import os
 import sys
 
 import httpx
-import perf_readout
 import script
 from moments import Enough, Lost, Plan, Run
 from page_probe import RECORDER, Page
@@ -315,15 +309,6 @@ async def play(args, measuring, boxes, plan, legs, games):
 
             async def host():
                 await script.host_leg(run, table, games)
-                if args.perf and measuring:
-                    # The app's own readout, as the owner would copy it.
-                    record = await perf_readout.read(P, ctx, args.app, args.perf)
-                    lines = perf_readout.compare(run.moments, record)
-                    print("\n[phone-frames] the app's readout beside phone-frames:")
-                    print("\n".join(lines))
-                    perf_readout.write(
-                        os.path.join(args.perf, "compare.txt"), "\n".join(lines) + "\n"
-                    )
 
             more, lost = await leg(run, ctx, host())
         await browser.close()
@@ -353,11 +338,6 @@ def options():
         "--dpr", type=float, default=2.625, help="device pixels per point (2.625)"
     )
     a.add_argument("--analyse", default="", help="report a saved .raw.json again")
-    a.add_argument(
-        "--perf",
-        default="",
-        help="open the app with ?perf=1 and keep its readout here (perf_readout.py)",
-    )
     return a
 
 
