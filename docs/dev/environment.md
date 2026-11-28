@@ -11,9 +11,8 @@ tool/bootstrap_container.sh
 It installs the tools below, starts Postgres, sets its password and runs `tool/setup_env.sh`
 (about three minutes; safe to run again). Without it a fresh container cannot build or test
 the app, and the commit gate refuses any commit that needs the frontend checks. The cloud
-environment's setup script does not set up this repository (it installs another project's
-dependencies); the owner can only approve a new one at a computer (asked 22 and 23 November 2026). At every session start `.claude/hooks/session-start.sh`
-starts Postgres if it is installed and down.
+environment's setup script does not set up this repository. At every session start
+`.claude/hooks/session-start.sh` starts Postgres if it is installed and down.
 
 ## Tools (what the command installs)
 
@@ -60,13 +59,10 @@ worktree of the clone; the same script runs at the start of every Claude session
 
 ## The web integration test in the cloud container
 
-`just test-integration-ci` (in `frontend/`) drives `frontend/integration_test/auth_flow_test.dart` in headless Chrome through `flutter drive`, which needs a
-chromedriver of Chrome's own version listening on port 4444. CI installs both
-(`.github/workflows/flutter-tests.yml`). In the cloud container (20 November 2026) Chrome
-is Chrome for Testing 153.0.8010.12 (`/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`,
-also `/usr/bin/google-chrome`) but the only chromedriver is 147.0.7727.24
-(`/opt/node-tools/node_modules/chromedriver/`), which refuses it. The matching driver is
-`https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chromedriver-linux64.zip`
-(it downloads); with it: start `chromedriver --port=4444`, then
-`CHROME_EXECUTABLE=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome just test-integration-ci`.
-On 21 November 2026 an agent session downloaded that driver to its scratchpad, ran it there and the test passed; if a session is refused running a downloaded binary, it does not work around that.
+`just test-integration-ci` drives `frontend/integration_test/auth_flow_test.dart` in headless
+Chrome through `flutter drive`, which needs a chromedriver of Chrome's own version on port 4444
+(CI installs both, `.github/workflows/flutter-tests.yml`). The container's chromedriver may not
+match its Chrome: download the matching one from Chrome for Testing
+(`https://storage.googleapis.com/chrome-for-testing-public/<chrome version>/linux64/chromedriver-linux64.zip`),
+start `chromedriver --port=4444`, then `CHROME_EXECUTABLE=<that chrome> just test-integration-ci`.
+If a session is refused running a downloaded binary, it does not work around that.

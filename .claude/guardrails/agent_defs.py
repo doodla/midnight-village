@@ -26,6 +26,31 @@ def frontmatter(text):
     return fields
 
 
+def repo_agents(hook):
+    """{name: frontmatter} of the project's own definitions (.claude/agents/*.md), not the user's."""
+    d = (
+        search_dirs(hook)[0]
+        if os.environ.get("CLAUDE_PROJECT_DIR") or hook.get("cwd")
+        else None
+    )
+    if d is None or not d.is_dir():
+        return {}
+    found = {}
+    for path in sorted(d.glob("*.md")):
+        fields = frontmatter(path.read_text(errors="replace"))
+        found[fields.get("name", path.stem)] = fields
+    return found
+
+
+def tool_list(fields):
+    """The tools a definition's `tools:` names (comma-separated or a YAML list on one line)."""
+    return [
+        t.strip().strip("\"'")
+        for t in fields.get("tools", "").strip("[]").split(",")
+        if t.strip()
+    ]
+
+
 def definition(agent_type, hook):
     """Return {"model": ..., "effort": ...} for the keys the named agent's definition sets.
 

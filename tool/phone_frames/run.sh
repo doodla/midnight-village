@@ -55,7 +55,7 @@ set +m
 web="$front/build/phone_frames/web"
 # PHONE_FRAMES_DEFINES="NAME=value ...": more --dart-define's for the build, e.g.
 # FIELD_QUIET=true for the live app's quiet field recorder (a build here has no
-# commit, so it is off unless asked: lib/design_system/perf/perf_strip.dart).
+# commit, so it is off unless asked: lib/design_system/perf/field_start.dart).
 defines=()
 for define in ${PHONE_FRAMES_DEFINES:-}; do defines+=("--dart-define=$define"); done
 inputs=(lib web pubspec.yaml pubspec.lock assets)

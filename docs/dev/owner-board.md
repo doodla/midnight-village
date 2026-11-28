@@ -155,12 +155,8 @@ Make the files mono, trimmed, tail faded, peak at or under -6 dBFS (check the de
 source: the encoder adds about 2 dB on tonal sounds). Browsers play mp3 on Safari and Chrome. On an
 iPhone the silent switch mutes web audio; Android plays on the media volume.
 
-The takes for the four sounds in #33 are in `docs/dev/owner-board/sounds-candidates/` (12 mp3 files,
-a spectrogram tile per sound, `measurements.json`). Items on the board: `sound-dawn`, `sound-seal`,
-`sound-knock`, `sound-result` (orders 13 to 16). They were made with the ElevenLabs sound-effects API
-(`POST /v1/sound-generation`, model `eleven_text_to_sound_v2`, `prompt_influence` 0.6, minimum length
-0.5 s, so the 100 ms sounds are cut from a 0.5 s render), then trimmed, faded, loudness-matched within
-each sound and encoded to mono mp3 at 64 kbps. Prompts describe only the sound.
+The takes for the four sounds in #33 (items `sound-dawn`, `sound-seal`, `sound-knock`,
+`sound-result`) and how they were made: `docs/dev/owner-board/sounds-candidates/`.
 
 ## Add, change or retire an item
 

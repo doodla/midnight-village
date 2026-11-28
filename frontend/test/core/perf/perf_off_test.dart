@@ -1,11 +1,8 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/perf.dart';
-import 'package:midnight_village/core/perf/perf_switch.dart';
-import 'package:midnight_village/core/storage/tab_storage.dart';
-import 'package:midnight_village/design_system/perf/perf_strip.dart';
+import 'package:midnight_village/design_system/perf/field_start.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,11 +29,6 @@ void main() {
         routes,
       );
     });
-
-    test('the app is drawn as it is: no strip, no wrapper', () {
-      const app = SizedBox();
-      expect(perfStripAround(app), same(app));
-    });
   });
 
   test('on, the recorder listens to the pointer, and stops when taken off', () {
@@ -47,25 +39,5 @@ void main() {
     expect(router.debugGlobalRouteCount, before + 1);
     recorder.uninstall();
     expect(router.debugGlobalRouteCount, before);
-  });
-
-  group('the switch (`?perf=` on the web address, kept for the tab)', () {
-    test('?perf=1 switches it on and the tab remembers it', () {
-      final tab = MemoryTabStorage();
-      expect(perfSwitchedOn({'perf': '1'}, tab), isTrue);
-      // The app's own navigation dropped the query; a reload keeps it.
-      expect(perfSwitchedOn({}, tab), isTrue);
-    });
-
-    test('?perf=0 switches it off and the tab forgets it', () {
-      final tab = MemoryTabStorage()..write(perfSwitchKey, '1');
-      expect(perfSwitchedOn({'perf': '0'}, tab), isFalse);
-      expect(perfSwitchedOn({}, tab), isFalse);
-    });
-
-    test('with nothing asked, it is off', () {
-      expect(perfSwitchedOn({}, MemoryTabStorage()), isFalse);
-      expect(perfSwitchedOn({'perf': 'yes'}, MemoryTabStorage()), isFalse);
-    });
   });
 }
