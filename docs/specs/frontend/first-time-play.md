@@ -160,7 +160,7 @@ Shared rules for every phone at night:
 
 | Moment | What every phone shows | Held face of `NightCopy.you` | What the phone sends |
 |---|---|---|---|
-| Opens | 06: `CommonCopy.nightTitle`, the board, Choose locked, candle | The dealt role name, then the instruction. Doppelganger: `NightCopy.doppelgangerLook`. Everyone else: `NightCopy.noChoice` (section 8) | `GET /me` |
+| Opens | 06: `CommonCopy.nightTitle`, the board, Choose locked, clock banner | The dealt role name, then the instruction. Doppelganger: `NightCopy.doppelgangerLook`. Everyone else: `NightCopy.noChoice` (section 8) | `GET /me` |
 | `NightCopy.you` held 0.8 s and at least 1 pick | Choose turns amber and says what will happen: `NightCopy.see`, `NightCopy.swap`, `NightCopy.copyCard`, or the role's pass (`NightCopy.skip`) when only `NightCopy.you` is picked | same | nothing |
 | First Choose | The picks clear and Choose locks again (hold `NightCopy.you` 0.8 s again, every phone) | Doppelganger, once her result arrives: `NightCopy.copied`, the copied role's portrait, then its window-1 instruction (from the instruction table below) or `NightCopy.noChoice`. Everyone else: unchanged | `POST choose {picks}` → the same 200 for everyone |
 | Second Choose | The picks stay lifted; the button reads `NightCopy.chosen` | unchanged | `POST choose {picks}` → the same 200 for everyone. The server ignores it unless it is the Doppelganger's follow-up |
@@ -541,15 +541,14 @@ she looks last.
   - Token pips (9).
   - The host's "Don't wait": the 30 s backstop covers it.
 - **Clock:** the time left in the look stage, in every state (before Ready, the card held open, after Ready, a restart):
-  the night's candle and number (`WorldTimer.candleCompact`, the server's `deadline`), quiet, on the headline's banner after `CardCopy.headline`, where 06's
-  clock stands; it never covers the card or the button.
+  the clock banner (`ClockBanner`, the server's `deadline`), `CardCopy.headline` its title; it never covers the card or the button.
   No words of its own. A table that sets no look length has no look stage
   (24 November 2026, owner: "there's no timer in some stages, even though there's one under the hood": a stage the server times is a stage the phone counts down; `frontend/test/helpers/stage_clock.dart`).
 - **States:** see the look stage table; a phone still unrevealed when the night opens goes to 06 with the others.
 - **Pass:** "Hold the card."
 
 **05 Night, between**
-- **One thing / loudest:** wait; the candle.
+- **One thing / loudest:** wait; the clock banner (`CommonCopy.nightTitle`) over the sleeping village.
 - **Copy:** `CommonCopy.nightTitle`.
 - **Removed:** "Tap the cards…" (7). "Waiting for Dev…" (6). The 05 screen after a Choose: the board now stays.
 - **States:** shown only from a window's close until 07 has loaded, and on a cold start during the night while `/me` loads.
@@ -561,7 +560,7 @@ she looks last.
 - **Copy:** the board's title (`CommonCopy.nightTitle` for a sleeper, else the prompt's, see "The board's title" above);
   captions `NightCopy.you`, `NightCopy.left`, `NightCopy.middle`, `NightCopy.right`, and `NightCopy.centerLabel` on the strip
   (the Seer's board: `NightCopy.seerSeats`, `NightCopy.seerOr` and `NightCopy.seerCenter` instead);
-  candle and number. Button: `NightCopy.chooseNone` (disabled), `NightCopy.chooseMore`, then what will happen (`NightCopy.see`, `NightCopy.swap`) or the role's
+  the clock banner. Button: `NightCopy.chooseNone` (disabled), `NightCopy.chooseMore`, then what will happen (`NightCopy.see`, `NightCopy.swap`) or the role's
   pass (`NightCopy.skip`, `NightCopy.keep`, `NightCopy.chooseForMe`: `NightCopy.you` alone picked), then `NightCopy.chosen`.
   `CommonCopy.hold` is on `NightCopy.you` only as on 04: on a device that has never held a face.
   Held face: role name, instruction, window-1 page.
@@ -573,7 +572,7 @@ she looks last.
   the role. Held (04's hold) it shows the held face; let go, it hides. It is still the "do nothing" choice for every role that has one
   (a tap anywhere on its paper place picks it; the button says `NightCopy.skip`, `NightCopy.keep` or `NightCopy.chooseForMe`).
   The screen is dressed up (paper, one lantern of light, the village behind the board):
-  the title and the seconds on one banner with the candle inside the slip.
+  the title and the seconds on the clock banner.
 - **Removed:**
   - The pre-selected Cleo (2).
   - "Your turn · Seer" and the role portrait (14).
@@ -591,14 +590,13 @@ she looks last.
 - **Pass:** "Hold the card."
 
 **08 Talk**
-- **One thing / loudest:** talk. On the phone, the sun timer is loudest, then `TalkCopy.myNight`.
-- **The square (owner's choice, 23 November 2026; overrides the lines below where they differ):** the clock (40) in a strip of night sky with the lantern;
+- **One thing / loudest:** talk. On the phone, the clock banner is loudest, then `TalkCopy.myNight`.
+- **The square (owner's choice, 23 November 2026; overrides the lines below where they differ):** the clock banner, `TalkCopy.headline` its title (option A, the owner's pick, `mock-talk-top`);
   a board holding the deck in play (one pile per role (`TalkCopy.deckCount`), the Werewolf team's red) and every player as a name tag with their sigil;
   `TalkCopy.myNight` sealed at the board's foot, its night shown on the board from the top ONLY WHILE HELD
   (no sheet; taught once by doing it: the seal stirs until the first hold; no words);
   `TalkCopy.readyToVote` is the screen's one amber action with the count under its words (`CommonCopy.progress`), `CommonCopy.readyDone` in navy once tapped,
   tapped again to take it back. No marks on the tags and no list of who is ready.
-  `TalkCopy.headline` is spoken, not drawn.
   The night's ground, never the day's.
 - **Locked until:** `TalkCopy.readyToVote` is never locked.
 - **Copy:** `TalkCopy.headline`; timer digits (`CommonCopy.seconds`, the unit set smaller than the number);
@@ -636,11 +634,11 @@ she looks last.
 **09 Vote**
 - **One thing / loudest:** pick a name; the rows.
 - **Shadow paper (24 November 2026; overrides the lines below where they differ):** the square's world:
-  the vote's clock (its own size) in 08's strip of night sky with the lantern;
+  the clock banner, `VoteCopy.headline` its title;
   a board with `VoteCopy.headline` at its top and every player as a slip of paper in seat order;
   your own name is never listed; the pick lifts with the paper mark;
   on the cobbles the one plaque with the count (`VoteCopy.progress`) under its words, where the pips were.
-  The night's ground, never the day's; no bar under the clock.
+  The night's ground, never the day's.
 - **Locked until:** a pick is made: until then the plaque is the locked form and says `VoteCopy.pickName`; a tap on it nudges the names.
 - **Copy:** `VoteCopy.headline`; `VoteCopy.pickName`, then `VoteCopy.lockIn` (with a padlock glyph), then `VoteCopy.locked`; `VoteCopy.progress` under the plaque's words; timer digits.
 - **Removed:** the pre-selected Cleo (2). The red X (5);

@@ -15,7 +15,7 @@ import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sealed_note.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/square_foot.dart';
-import '../../../../design_system/primitives/square_sky.dart';
+import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
@@ -72,7 +72,11 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
     final me = widget.game.me;
     return TalkView(
       me: me,
-      clock: stageCountdown(_notifier, deadline: me.deadline),
+      clock: stageCountdown(
+        _notifier,
+        deadline: me.deadline,
+        startedAt: me.stageStartedAt,
+      ),
       // A toggle; taps in a row go out in order, the latest last.
       onReady: () => unawaited(_notifier.setReady(!(me.ready ?? false))),
       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
@@ -84,7 +88,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 }
 
 /// 08 Talk as the square (the owner's choice, 23 November 2026): the clock
-/// in the strip of night sky, the wall lantern; on the board, the deck in
+/// banner, "The village wakes" (option A, the owner's pick); on the board, the deck in
 /// play (a tap or a hold on a pile opens the role) and every player as a
 /// name tag; "My night" sealed at the board's foot, its night shown on the
 /// board, from the top, only while it is held ([MyNightPanel]); on the
@@ -165,7 +169,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       ground: GroundKind.night,
       dress: Dress.paper,
       bleed: true,
-      topSlot: SquareSky(countdown: widget.clock, title: TalkCopy.headline),
+      topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
       fitsHeight: true,
       minBodyHeight: context.skin.parts.squareLeastBody,
       body: Column(

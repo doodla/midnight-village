@@ -71,19 +71,14 @@ const _sites = [
     'FitWords: a role set smaller until the words fit its room',
   ),
   _Site(
-    'design_system/primitives/timer_band.dart',
+    'design_system/primitives/clock_banner.dart',
     'style: TextStyle(fontSize: size * unitShare),',
     'the clock\'s unit ("s") drawn at a share of its number',
   ),
   _Site(
-    'design_system/primitives/timer_band.dart',
+    'design_system/primitives/clock_banner.dart',
     'return FittedBox(',
     'ClockFigure: a clock\'s figure scaled down to its room',
-  ),
-  _Site(
-    'design_system/primitives/world_timer.dart',
-    'child: FittedBox(',
-    'the night panel\'s number scaled down to its room',
   ),
   _Site(
     'design_system/primitives/face_down_card_words.dart',
@@ -216,12 +211,10 @@ void main() {
     expect(type.buttonLabel.fontSize, 15);
     expect(type.caption.fontSize, 12);
     expect(
-      type.timerTalk.fontSize,
+      type.timer.fontSize,
       40,
-      reason: 'the square: the owner chose it',
+      reason: 'the one clock, at the size the owner chose for the talk',
     );
-    expect(type.timerVote.fontSize, 76);
-    expect(type.timerSmall.fontSize, 64);
     expect(type.heroRole.fontSize, 46);
   });
 

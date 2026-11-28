@@ -51,7 +51,6 @@ enum TokenId {
 /// The scene pictures (flat). 04's village and 08's dawn are not here: they
 /// are layered ([LayeredSceneId]).
 enum Scene {
-  candle('candle'),
   table('table'),
   streetDoor('street_door'),
   sleepingVillage('sleeping_village');
@@ -215,54 +214,6 @@ class LayeredScene {
   }
 }
 
-/// One cut of the candle picture: its file in `candle/`, where its top left
-/// lies on the cut's canvas, and its size, in pixels.
-@immutable
-class CandleCut {
-  const CandleCut(this.file, this.at, this.size);
-
-  final String file;
-  final Offset at;
-  final Size size;
-}
-
-/// The night's candle, cut from the candle picture
-/// (`frontend/tool/candle/cut_candle.py`) so the clock can shorten the wax
-/// and shrink the flame in steps while the paper stays the art's own: the
-/// stick with its drips, the flame, and the iron holder that stands over the
-/// stick's foot. Positions are in pixels of one canvas.
-@immutable
-class CandleArt {
-  const CandleArt({
-    required this.view,
-    required this.wax,
-    required this.flame,
-    required this.holder,
-    required this.wick,
-    required this.stickBottom,
-    required this.stickTop,
-    required this.light,
-  });
-
-  /// The part of the canvas the candle is drawn in, flame to stem.
-  final Rect view;
-  final CandleCut wax;
-  final CandleCut flame;
-  final CandleCut holder;
-
-  /// Where the flame's foot rests, on the wick's tip.
-  final Offset wick;
-
-  /// The row the stick's foot ends at (where the holder's dish takes over)
-  /// and the row of its top at rest: the stick burns down between them.
-  final double stickBottom;
-  final double stickTop;
-
-  /// The warm light the flame lays on what is behind it: the flame's own
-  /// colour, part of the picture, not the interface's accent.
-  final Color light;
-}
-
 /// One picture: its asset, its size in pixels, and the point in it that must
 /// stay in view when it is cropped (CSS's `object-position`).
 ///
@@ -347,7 +298,6 @@ class ArtSet {
     required this.scenePixels,
     required this.cardBackPixels,
     required this.layered,
-    required this.candleCut,
     required this.portraitFocus,
     this.sceneFocus = const {},
   });
@@ -364,6 +314,18 @@ class ArtSet {
   /// that draws it. Never drawn by this build (`skin_contract_test.dart`).
   static const retired = {'roles/werewolf.webp': 'roles/werewolf_lunge.webp'};
 
+  /// Files of the skin's folder no screen draws any more and nothing
+  /// replaces, held in the bundle for the same reason as [retired] (the
+  /// night's candle clock, gone 28 November 2026): each leaves with a dated
+  /// line under "removedOnPurpose" in `tool/release_assets.json` once no
+  /// phone runs a build that draws it.
+  static const held = {
+    'candle/flame.webp',
+    'candle/holder.webp',
+    'candle/wax.webp',
+    'scenes/candle.webp',
+  };
+
   /// Every role portrait's size in pixels.
   final Size rolePixels;
 
@@ -378,9 +340,6 @@ class ArtSet {
 
   /// The layered scenes, in `layers/<folder>/<file>.webp`.
   final Map<LayeredSceneId, LayeredScene> layered;
-
-  /// The night's candle, in `candle/<file>.webp`.
-  final CandleArt candleCut;
 
   /// Where a role portrait's face is, wherever it is cropped.
   final Alignment portraitFocus;
@@ -425,14 +384,9 @@ class ArtSet {
     pixels: layer.size,
   );
 
-  /// One cut of the candle, at its own size in pixels.
-  ArtImage candleSprite(CandleCut cut) =>
-      ArtImage('$folder/candle/${cut.file}.webp', pixels: cut.size);
-
   /// The end board's ornaments (`end/`).
   EndArt get end => EndArt(folder);
 
-  ArtImage get candle => scene(Scene.candle);
   ArtImage get table => scene(Scene.table);
   ArtImage get streetDoor => scene(Scene.streetDoor);
   ArtImage get sleepingVillage => scene(Scene.sleepingVillage);

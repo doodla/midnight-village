@@ -5,12 +5,12 @@ import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
@@ -119,17 +119,11 @@ class WaitPage extends StatelessWidget {
     return ScreenFrame(
       ground: GroundKind.night,
       topArt: skin.art.sleepingVillage,
-      body: Column(
-        spacing: Space.lgPlus,
-        children: [
-          Text(
-            CommonCopy.nightTitle,
-            textAlign: TextAlign.center,
-            style: skin.typography.screenTitle,
-          ),
-          const WorldTimer.candle(countdown: Countdown.held(19)),
-        ],
+      topSlot: const ClockBanner(
+        title: CommonCopy.nightTitle,
+        countdown: Countdown.held(19),
       ),
+      body: const SizedBox.shrink(),
     );
   }
 }
@@ -157,10 +151,10 @@ class BoardPage extends StatelessWidget {
   final double textScale;
   final bool fails;
 
-  /// What the candle's number says.
+  /// What the clock's number says.
   final int secondsLeft;
 
-  /// How much of the window the candle shows left; null, whole.
+  /// How much of the window the clock's line shows left; null, none known.
   final double? share;
 
   @override

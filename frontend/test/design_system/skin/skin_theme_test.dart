@@ -28,7 +28,7 @@ void main() {
         final label = theme.textTheme.labelLarge!;
         expect(label.fontSize, type.action.fontSize);
         expect(label.fontFamily, type.action.fontFamily);
-        expect(label.fontSize, lessThan(type.timerSmall.fontSize!));
+        expect(label.fontSize, lessThan(type.timer.fontSize!));
       });
 
       test('the text theme draws from the skin\'s faces', () {

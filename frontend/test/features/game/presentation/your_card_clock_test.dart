@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 
@@ -21,10 +21,10 @@ import '../../../helpers/shell_setup.dart';
 int? _shown(WidgetTester tester) {
   final clocks = find.descendant(
     of: find.byType(YourCardScreen),
-    matching: find.byType(WorldTimer),
+    matching: find.byType(ClockBanner),
   );
   if (clocks.evaluate().isEmpty) return null;
-  return tester.widget<WorldTimer>(clocks).countdown?.secondsNow;
+  return tester.widget<ClockBanner>(clocks).countdown?.secondsNow;
 }
 
 /// The look stage's `/me/` and a clock 14 s before its deadline.

@@ -44,6 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
+import pub_flag  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
@@ -263,6 +264,9 @@ def plan(
                         # progress line per test
                         "--reporter",
                         "failures-only",
+                        # packages already fetched: no second `pub get` and its
+                        # "packages have newer versions" lines
+                        *pub_flag.no_pub_flags(),
                         *tests,
                     ],
                 )

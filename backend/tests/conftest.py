@@ -18,6 +18,16 @@ from config.test_database import leftover_databases
 from tests.waits import no_waits  # noqa: F401  (autouse: no request or job sleeps)
 
 
+def pytest_report_teststatus(report, config):
+    """A passing test prints nothing (no dot line); failures, skips and ``-v`` are as ever.
+
+    The run still counts it: the last line says "N passed".
+    """
+    if report.passed and report.when == "call" and config.option.verbose < 1:
+        return report.outcome, "", "PASSED"
+    return None
+
+
 @pytest.fixture(scope="session")
 def django_db_modify_db_settings(django_db_blocker) -> None:
     """Before this run builds its database, drop the ones dead runs left behind.

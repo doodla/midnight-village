@@ -27,7 +27,7 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 /// A new one is a decision, written here with its reason.
 const restSources = {
   'ClockTick':
-      'the clock: once a second, its number and candle only (countdown.dart)',
+      'the clock: once a second, its number and line only (countdown.dart)',
   'Ambient':
       'the ambient wrapper (design_system/feel/ambient.dart): short bursts '
       'with rest between, inside its own repaint boundary',

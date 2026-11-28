@@ -9,7 +9,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/board_layout.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
-import 'package:midnight_village/design_system/primitives/candle_gauge.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/paper_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -17,7 +17,6 @@ import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/mood.dart';
 import 'package:midnight_village/design_system/primitives/paper_banner.dart';
-import 'package:midnight_village/design_system/primitives/world_timer.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
@@ -146,14 +145,7 @@ void _checks(Dress dress) {
           );
           final where =
               '$seats seats on ${phone.width.round()} x ${phone.height.round()} x$scale';
-          final header = tester.getRect(
-            find
-                .ancestor(
-                  of: find.byType(WorldTimer),
-                  matching: find.byType(Row),
-                )
-                .first,
-          );
+          final header = tester.getRect(find.byType(ClockBanner));
           final band = tester.getRect(find.byType(PaperCard));
           final rows = _rows(tester);
           // The gaps of the board, top to bottom: the header to the first
@@ -359,53 +351,6 @@ void _checks(Dress dress) {
       expect((await board(const Size(320, 568), 3)).$1, 0);
     });
 
-    testWidgets(
-      'the seconds and the candle under them are one unit inside the '
-      'page margin: its right edge is on the button’s, whole at every state',
-      (tester) async {
-        for (final phone in const [Size(390, 844), Size(320, 568)]) {
-          tester.view.physicalSize = phone;
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
-          for (final (seconds, share) in const [
-            (30, 1.0),
-            (188, 1.0),
-            (0, 0.0),
-          ]) {
-            await tester.pumpWidget(const SizedBox());
-            await _pump(
-              tester,
-              BoardPage(
-                dress: dress,
-                viewer: Viewer.drunk,
-                secondsLeft: seconds,
-                share: share,
-              ),
-            );
-            final unit = tester.getRect(find.byType(WorldTimer));
-            final button = tester.getRect(find.byType(PrimaryButton));
-            expect(unit.right, closeTo(button.right, 0.5), reason: '$phone');
-            expect(
-              tester.getRect(find.byType(CandleGauge)).right,
-              lessThanOrEqualTo(button.right),
-            );
-            // The handle, the ledge and the dish's shadow are all inside the
-            // page: nothing runs on to the phone's edge.
-            final holder = tester.getRect(
-              find.byKey(const ValueKey(CandlePart.holder)),
-            );
-            expect(holder.right, lessThanOrEqualTo(button.right + 0.5));
-            expect(
-              tester
-                  .getRect(find.byKey(const ValueKey(CandlePart.ledge)))
-                  .right,
-              lessThanOrEqualTo(button.right + 0.5),
-            );
-          }
-        }
-      },
-    );
-
     testWidgets('the seconds are as big as the rest of the text: no smaller '
         'than the players’ names at any width and text size, nor than they '
         'were on main (27 px)', (tester) async {
@@ -461,45 +406,6 @@ void _checks(Dress dress) {
           }
         }
       }
-    });
-
-    testWidgets('the header is the taller of the title’s two lines and the '
-        'timer’s own line, the seconds and the candle level in it', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await _pump(tester, BoardPage(dress: dress, viewer: Viewer.seer));
-      final type = skinsUnderTest.values.first.typography;
-      final header = tester.getRect(
-        find
-            .ancestor(of: find.byType(WorldTimer), matching: find.byType(Row))
-            .first,
-      );
-      // The timer's line (the one timer style, 64 x 1) is taller than two
-      // title lines (24 x 1.05 each, and the hair).
-      expect(
-        header.height,
-        closeTo(
-          math.max(
-            type.timerSmall.fontSize! * type.timerSmall.height!,
-            type.screenTitle.fontSize! * type.screenTitle.height! * 2 + 1,
-          ),
-          0.6,
-        ),
-      );
-      final unit = tester.getRect(find.byType(WorldTimer));
-      expect(unit.height, closeTo(header.height, 0.5));
-      expect(
-        unit.right,
-        closeTo(header.right, 0.5),
-        reason: 'inside the margin',
-      );
-      expect(
-        tester.getCenter(find.text('14 s')).dy,
-        closeTo(unit.center.dy, 0.5),
-      );
     });
 
     // The strip is the plain look's: a dressed screen has the mood.
@@ -577,42 +483,8 @@ void _checks(Dress dress) {
           expect(find.byType(Mood), findsOneWidget, reason: viewer.name);
           expect(find.byType(PaperBanner), findsOneWidget, reason: viewer.name);
           // The words keep the page margin; only the paper reaches past it.
-          final words = tester.getRect(find.byType(WorldTimer));
+          final words = tester.getRect(find.text('14 s'));
           expect(words.right, lessThanOrEqualTo(390 - Space.gutter + 0.5));
-        }
-      });
-
-      testWidgets('the candle stands wholly inside the banner\'s slip: its '
-          'flame, its ledge and its right edge are on the paper, at the '
-          'widths of the phones', (tester) async {
-        addTearDown(tester.view.reset);
-        for (final width in [320.0, 360.0, 390.0]) {
-          tester.view.physicalSize = Size(width, 800);
-          tester.view.devicePixelRatio = 1;
-          for (final viewer in [Viewer.seer, Viewer.villager]) {
-            await tester.pumpWidget(const SizedBox());
-            await _pump(tester, BoardPage(dress: dress, viewer: viewer));
-            final paper = tester.getRect(find.byType(PaperBanner));
-            final candle = tester.getRect(find.byType(CandleGauge));
-            final depth =
-                skinsUnderTest.values.first.dressedUp!.parts.bannerDepth;
-            final reason = '${viewer.name} at $width';
-            expect(
-              candle.top,
-              greaterThanOrEqualTo(paper.top + depth),
-              reason: '$reason: the flame is under the paper\'s top edge',
-            );
-            expect(
-              candle.bottom,
-              lessThanOrEqualTo(paper.bottom - depth),
-              reason: '$reason: the ledge is over the paper\'s lower edge',
-            );
-            expect(
-              candle.right,
-              lessThanOrEqualTo(paper.right),
-              reason: reason,
-            );
-          }
         }
       });
 

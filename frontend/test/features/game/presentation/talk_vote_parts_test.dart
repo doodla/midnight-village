@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/primitives/band.dart';
-import 'package:midnight_village/design_system/primitives/fit_line.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -84,17 +83,17 @@ void main() {
     });
   });
 
-  group('TimerBand', () {
+  group('ClockBanner', () {
     testWidgets('no deadline: no number, the title alone, the bar unlit', (
       tester,
     ) async {
       await pumpSkinned(
         tester,
-        const TimerBand.bar(countdown: null, title: VoteCopy.headline),
+        const ClockBanner(countdown: null, title: VoteCopy.headline),
         ground: GroundKind.day,
       );
       expect(find.text(VoteCopy.headline), findsOneWidget);
-      expect(find.byType(FitLine), findsNothing, reason: 'no number');
+      expect(find.byType(ClockFigure), findsNothing, reason: 'no number');
       final lit = tester.widget<FractionallySizedBox>(
         find.byType(FractionallySizedBox),
       );
@@ -105,7 +104,10 @@ void main() {
     testWidgets('no share: the number, and the bar unlit', (tester) async {
       await pumpSkinned(
         tester,
-        const TimerBand.bar(countdown: Countdown.held(72)),
+        const ClockBanner(
+          title: VoteCopy.headline,
+          countdown: Countdown.held(72),
+        ),
         ground: GroundKind.day,
       );
       expect(find.text('1:12'), findsOneWidget);
@@ -120,7 +122,10 @@ void main() {
     testWidgets('with a share, that much of the bar is lit', (tester) async {
       await pumpSkinned(
         tester,
-        const TimerBand.bar(countdown: Countdown.held(27, share: 0.3)),
+        const ClockBanner(
+          title: VoteCopy.headline,
+          countdown: Countdown.held(27, share: 0.3),
+        ),
         ground: GroundKind.day,
       );
       expect(
@@ -131,44 +136,43 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('the title beside the number where they fit, under it '
-          'where not (text x$scale, 320 wide)', (tester) async {
-        tester.view.physicalSize = const Size(320, 568);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData(
-              size: const Size(320, 568),
-              textScaler: TextScaler.linear(scale),
-            ),
-            child: Builder(builder: (context) => const SizedBox.shrink()),
-          ),
-        );
-        await pumpSkinned(
-          tester,
-          MediaQuery(
-            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-            child: const SizedBox(
-              width: 320,
-              child: TimerBand.bar(
-                countdown: Countdown.held(18),
-                title: VoteCopy.headline,
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('the title beside the number, and neither the banner nor '
+          'its title moves from "60:00" to "9:59" to "4 s" to none (text '
+          'x$scale, 320 wide)', (tester) async {
+        Future<(Rect, Rect)> boxes(Countdown? countdown) async {
+          await pumpSkinned(
+            tester,
+            MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: SizedBox(
+                width: 320,
+                child: ClockBanner(
+                  countdown: countdown,
+                  title: VoteCopy.headline,
+                ),
               ),
             ),
-          ),
-          ground: GroundKind.day,
+            ground: GroundKind.day,
+          );
+          return (
+            tester.getRect(find.byType(ClockBanner)),
+            tester.getRect(find.text(VoteCopy.headline)),
+          );
+        }
+
+        final first = await boxes(const Countdown.held(3600));
+        final number = tester.getRect(find.text('60:00'));
+        expect(
+          first.$2.right,
+          lessThanOrEqualTo(number.left),
+          reason: 'beside',
         );
-        final number = tester.getRect(find.text('18 s'));
-        final title = tester.getRect(find.text(VoteCopy.headline));
-        if (scale == 1) {
-          expect(title.left, greaterThan(number.right), reason: 'beside');
-        } else {
+        for (final seconds in [599, 4, null]) {
           expect(
-            title.top,
-            greaterThanOrEqualTo(number.bottom),
-            reason: 'under',
+            await boxes(seconds == null ? null : Countdown.held(seconds)),
+            first,
+            reason: '$seconds',
           );
         }
         expect(tester.takeException(), isNull);
@@ -267,7 +271,7 @@ void main() {
         ),
       );
       final rows = tester.widgetList<VoteSlip>(find.byType(VoteSlip));
-      // Three at 320 x 568 (the sky and the board's frame take their share):
+      // Three at 320 x 568 (the banner and the board's frame take their share):
       // the room holds the tall slips, and what is left over is shared out
       // between them, so the board is not empty.
       expect(rows.every((r) => r.size != PlayerRowSize.compact), isTrue);
