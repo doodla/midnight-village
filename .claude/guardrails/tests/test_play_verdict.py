@@ -1,0 +1,247 @@
+"""The play-tester's report and its verdict (tool/play_verdict.py), and what it judges by.
+
+A report in the shape the play-tester's definition shows is accepted; a finding with no
+frame number, no quoted rule, a quote that is not in the folder's rules.md, or a frame
+not of its moment is refused with its line. The verdict: success for CLEAN or only unsure
+findings, failure for a sure one, "not played" for a lost moment. rules.md
+(tool/phone_frames/play_rules.py) holds the two rules of every frame, the 08 exception, and
+the spec of each screen a changed moment shows; the read-me says what the change is
+meant to change.
+
+Run with: python3 -m unittest discover -s .claude/guardrails/tests
+"""
+
+import contextlib
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
+import beside  # noqa: E402
+import play_verdict  # noqa: E402
+import play_rules as rules  # noqa: E402
+
+AGENT = ROOT / ".claude" / "agents" / "play-tester.md"
+REVEAL = "g1 Drunk: 09 -> end board reveal"
+SEER = "guest Seer: night Seer"
+RULE = "The board shows every card face down in the seat it keeps"
+
+
+def the_read_mes_example():
+    text = beside.REPORT
+    return re.search(r"^```\n(.*?)^```", text, re.S | re.M).group(1)
+
+
+def fault(n=1, moment=REVEAL, change="#412, #413", main="#398", rule=None, sure="sure"):
+    rule = f'"{RULE}"' if rule is None else rule
+    return (
+        f"{n}. moment: {moment}\n   change: {change}\n   main: {main}\n"
+        f"   sees: the board is bare sky\n   rule: {rule}\n   certainty: {sure}\n"
+    )
+
+
+def report(*faults):
+    return f"FAULTS: {len(faults)}\n\n" + "\n".join(faults)
+
+
+def folder(lost=None, played=True, why=""):
+    """A play-through folder of four players: the reveal and the Seer's board."""
+    out = Path(tempfile.mkdtemp())
+    if not played:
+        data = {"ref": "x", "played": False, "why": why}
+    else:
+        data = {
+            "sha": "c" * 40,
+            "lost": {"change": bool(lost), "main": False},
+            "moments": [
+                {
+                    "moment": REVEAL,
+                    "frames": [412, 413, 414],
+                    "main_frames": [398, 399],
+                },
+                {"moment": SEER, "frames": [300], "main_frames": [290]},
+            ],
+        }
+        (out / "change").mkdir()
+        (out / "change" / "moments.json").write_text(
+            json.dumps({"lost": {"at": lost, "why": "no answer"} if lost else None})
+        )
+    (out / "changed.json").write_text(json.dumps(data))
+    (out / "rules.md").write_text(rules.text([REVEAL, SEER]))
+    return out
+
+
+class TheShape(unittest.TestCase):
+    def test_the_example_the_read_me_shows_is_accepted(self):
+        self.assertIn("report shape", AGENT.read_text())
+        count, faults = play_verdict.parse(the_read_mes_example())
+        self.assertEqual(count, 1)
+        self.assertEqual(faults[0]["certainty"][1], "sure")
+
+    def test_clean_alone_is_accepted_and_clean_with_more_is_refused(self):
+        self.assertEqual(play_verdict.parse("CLEAN\n"), (0, []))
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.parse("CLEAN\nthough the vote looked odd\n")
+        self.assertIn("line 2", said.exception.problems[0])
+
+    def test_a_finding_with_no_frame_number_is_refused_naming_its_line(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.parse(report(fault(change="the first frames")))
+        self.assertEqual(len(said.exception.problems), 1)
+        self.assertRegex(
+            said.exception.problems[0], r"^line 4: change: .* names no frame"
+        )
+
+    def test_a_finding_with_no_main_frame_is_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.parse(report(fault(main="main is fine")))
+        self.assertRegex(said.exception.problems[0], r"^line 5: main: ")
+
+    def test_a_rule_not_quoted_is_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.parse(report(fault(rule="the end board's art rule")))
+        self.assertRegex(
+            said.exception.problems[0], r"^line 7: rule: .* quotes nothing"
+        )
+
+    def test_a_missing_field_a_wrong_count_and_a_vague_certainty_are_each_named(self):
+        text = 'FAULTS: 2\n\n1. moment: x\n   change: #1\n   main: #2\n   rule: "y"\n'
+        text += "   certainty: maybe\n"
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.parse(text)
+        problems = "\n".join(said.exception.problems)
+        self.assertIn("says 2 faults, the report has 1", problems)
+        self.assertIn("no `sees:`", problems)
+
+    def test_a_first_line_that_is_neither_is_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.parse("Looks fine to me.\n")
+        self.assertIn("`CLEAN` or `FAULTS: <n>`", said.exception.problems[0])
+
+
+class AgainstTheFolder(unittest.TestCase):
+    def test_a_quote_not_in_rules_md_is_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.verdict(
+                report(fault(rule='"The board is never bare"')), folder()
+            )
+        self.assertIn("is not in rules.md", said.exception.problems[0])
+
+    def test_a_quote_is_matched_whatever_its_bold_marks_and_line_breaks(self):
+        quote = '"**Names are 16 Gloock and   are never cut.**"'
+        got = play_verdict.verdict(report(fault(rule=quote)), folder())
+        self.assertEqual(got[0], "failure")
+
+    def test_a_frame_not_of_its_moment_and_an_unknown_moment_are_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.verdict(report(fault(change="#300")), folder())
+        self.assertIn("#300 not of", said.exception.problems[0])
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.verdict(report(fault(moment="the end")), folder())
+        self.assertIn("no moment 'the end'", said.exception.problems[0])
+
+
+class TheVerdict(unittest.TestCase):
+    def test_clean_is_success(self):
+        self.assertEqual(
+            play_verdict.verdict("CLEAN\n", folder())[:2], ("success", "CLEAN")
+        )
+
+    def test_a_sure_finding_is_failure_with_its_moment_and_what_a_player_sees(self):
+        said, description, _ = play_verdict.verdict(report(fault()), folder())
+        self.assertEqual(said, "failure")
+        self.assertEqual(description, f"{REVEAL}: the board is bare sky")
+
+    def test_only_unsure_findings_are_success_and_go_to_the_lead(self):
+        text = report(
+            fault(sure="unsure"), fault(2, SEER, "#300", "#290", sure="unsure")
+        )
+        said, description, _ = play_verdict.verdict(text, folder())
+        self.assertEqual(
+            (said, description), ("success", "2 unsure finding(s), for the lead")
+        )
+
+    def test_a_lost_moment_is_not_played_never_a_failure(self):
+        said, description, _ = play_verdict.verdict(report(fault()), folder(lost=SEER))
+        self.assertEqual(said, "not played")
+        self.assertIn(SEER, description)
+
+    def test_nothing_a_player_sees_is_success_and_a_conflict_is_not_played(self):
+        quiet = folder(
+            played=False, why="[play-through] nothing a player sees changed: x"
+        )
+        self.assertEqual(play_verdict.verdict("CLEAN\n", quiet)[0], "success")
+        torn = folder(played=False, why="x does not merge with main")
+        self.assertEqual(play_verdict.verdict("CLEAN\n", torn)[0], "not played")
+
+    def test_post_prints_the_status_on_the_commit_played_and_exits_by_the_verdict(self):
+        where = folder()
+        (where / "report.md").write_text(report(fault()))
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            code = play_verdict.main([str(where / "report.md"), "--post", "260"])
+        self.assertEqual(code, 1)
+        self.assertIn(f"/statuses/{'c' * 40}", printed.getvalue())
+        self.assertIn('"context": "Play-through"', printed.getvalue())
+        self.assertIn('"state": "failure"', printed.getvalue())
+
+    def test_a_refused_report_exits_2_with_file_and_line(self):
+        where = folder()
+        (where / "report.md").write_text(report(fault(change="early on")))
+        printed = io.StringIO()
+        with contextlib.redirect_stderr(printed):
+            code = play_verdict.main([str(where / "report.md")])
+        self.assertEqual(code, 2)
+        self.assertIn("report.md:4: change:", printed.getvalue())
+
+
+class WhatItJudgesBy(unittest.TestCase):
+    def test_every_rules_md_has_the_two_rules_of_every_frame(self):
+        text = rules.text([])
+        self.assertIn(
+            "Nobody beside the player can read their role or their night", text
+        )
+        self.assertIn("never truncated or covered", text)
+        self.assertIn("No moment differs from main's", text)
+
+    def test_the_talks_opening_exception_is_quoted_when_the_talk_changed(self):
+        text = rules.text(["guest Seer: 08 talk"])
+        self.assertIn("**Opening (playtest, 21 November 2026", text)
+        self.assertNotIn("**Opening (playtest", rules.text([SEER]))
+
+    def test_a_changed_moment_brings_its_screens_spec_and_the_end_boards_own(self):
+        sections = rules.brief.spec_sections(rules.DOCS.text(rules.brief.SPEC))
+        self.assertEqual(rules.screens_of(REVEAL, sections), ["09", "10"])
+        self.assertEqual(rules.screens_of(SEER, sections), ["05", "06"])
+        self.assertEqual(rules.screens_of("guest: join screen", sections), ["01"])
+        text = rules.text([REVEAL])
+        self.assertIn(RULE, text)
+        self.assertIn("**09 Vote**", text)
+
+    def test_a_rule_gone_from_its_source_stops_with_the_line_to_fix(self):
+        kept = rules.FRAME_RULES
+        try:
+            rules.FRAME_RULES = (*kept, "A rule nobody wrote")
+            with self.assertRaises(rules.Missing) as said:
+                rules.frame_rules()
+            self.assertIn(
+                "FRAME_RULES names 'A rule nobody wrote'", str(said.exception)
+            )
+        finally:
+            rules.FRAME_RULES = kept
+
+    def test_the_read_me_says_what_the_change_is_meant_to_change(self):
+        self.assertIn("every difference from main's is unexplained", beside.meant(""))
+        said = beside.meant("The talk's deck shows names alone at six seats.")
+        self.assertIn("> The talk's deck shows names alone at six seats.", said)
+        self.assertIn("judge it against its screen's spec", said)
+
+
+if __name__ == "__main__":
+    unittest.main()
