@@ -291,7 +291,7 @@ const inventory = <PartEntry>[
     'ClockCandle',
     'primitives/clock_candle.dart',
     plain: 'not drawn',
-    paper: 'the candle\'s cuts, the wax burnt down to the time left',
+    paper: 'wax and flame, burnt down to the time left',
   ),
   PartEntry(
     'PaperMark',

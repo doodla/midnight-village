@@ -414,49 +414,46 @@ void main() {
         expect(CardBack.values, hasLength(5));
       });
 
-      test(
-        'the candle\'s three cuts are in the bundle at the size the skin '
-        'says, inside its view, and no other file is in its folder',
-        () async {
-          final art = skin.art;
-          final cut = art.candleCut;
-          final declared = <String>{};
-          for (final c in [cut.wax, cut.flame, cut.holder]) {
-            final picture = art.candleSprite(c);
-            declared.add(picture.path);
-            expect(assets, contains(picture.path));
-            expect(await _pixels(picture.path), picture.pixels);
-            expect(
-              cut.view.overlaps(c.at & c.size),
-              isTrue,
-              reason: '${picture.path} lies outside the candle\'s view',
-            );
-          }
-          final bundled = assets
-              .where((path) => path.startsWith('${art.folder}/candle/'))
-              .toSet();
+      test('the candle\'s two cuts are in the bundle at the size the skin '
+          'says, inside its view, and no other file is in its folder but the '
+          'held', () async {
+        final art = skin.art;
+        final cut = art.candleCut;
+        final declared = <String>{};
+        for (final c in [cut.wax, cut.flame]) {
+          final picture = art.candleSprite(c);
+          declared.add(picture.path);
+          expect(assets, contains(picture.path));
+          expect(await _pixels(picture.path), picture.pixels);
           expect(
-            bundled,
-            declared,
-            reason:
-                'candle/ holds the clock\'s three cuts and nothing else. '
-                'Fix: draw the file (ArtSet.candleCut) or remove it',
+            cut.view.overlaps(c.at & c.size),
+            isTrue,
+            reason: '${picture.path} lies outside the candle\'s view',
           );
-          expect(cut.stickTop, lessThan(cut.stickBottom));
-          expect(cut.view.contains(cut.wick), isTrue);
-        },
-      );
+        }
+        final held = {for (final f in ArtSet.held) '${art.folder}/$f'};
+        final bundled = assets
+            .where((path) => path.startsWith('${art.folder}/candle/'))
+            .where((path) => !held.contains(path))
+            .toSet();
+        expect(
+          bundled,
+          declared,
+          reason:
+              'candle/ holds the clock\'s two cuts and the held files, '
+              'nothing else. Fix: draw the file (ArtSet.candleCut), hold it '
+              '(ArtSet.held) or remove it',
+        );
+        expect(cut.stickTop, lessThan(cut.stickBottom));
+        expect(cut.view.contains(cut.wick), isTrue);
+      });
 
       test('every held file is in the bundle and drawn by nothing', () {
         final art = skin.art;
         final drawn = {
           for (final scene in Scene.values) art.scene(scene).path,
           for (final back in CardBack.values) art.cardBack(back).path,
-          for (final c in [
-            art.candleCut.wax,
-            art.candleCut.flame,
-            art.candleCut.holder,
-          ])
+          for (final c in [art.candleCut.wax, art.candleCut.flame])
             art.candleSprite(c).path,
         };
         for (final file in ArtSet.held) {

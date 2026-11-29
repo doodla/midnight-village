@@ -248,16 +248,13 @@ APP: tuple[Break, ...] = (
     Break(
         name="the_candle_slot_follows_the_clock",
         promise="one-look",
-        why="the candle's slot is there only when the stage is timed, so the title and the"
-        " number shift when a timed stage follows an untimed one",
+        why="the candle's slot stands after the number only when the stage is timed, so"
+        " the clock's rooms shift when a timed stage follows an untimed one",
         edits=(
             Edit(
                 CLOCK_BANNER,
-                "              size: Size(candleSlot(context.skin).width, height),\n",
-                "              size: Size(\n"
-                "                countdown == null ? 0 : candleSlot(context.skin).width,\n"
-                "                height,\n"
-                "              ),\n",
+                "              end: -(candleGap + candle.width),\n",
+                "              end: countdown == null ? 0 : -(candleGap + candle.width),\n",
             ),
         ),
         tests=(CLOCK_08,),
@@ -266,13 +263,13 @@ APP: tuple[Break, ...] = (
     Break(
         name="the_candle_stands_under_the_pin",
         promise="one-look",
-        why="the clock's candle is taller than the shortest banner's line less its pin, so"
-        " its flame reaches the pin and the paper's torn top",
+        why="the clock's candle is taller than the number's baseline less the pin, so its"
+        " flame reaches the pin",
         edits=(
             Edit(
                 "frontend/lib/design_system/skin/paper_parts.dart",
+                "    this.clockCandle = 28,\n",
                 "    this.clockCandle = 40,\n",
-                "    this.clockCandle = 56,\n",
             ),
         ),
         tests=(CLOCK_08,),
@@ -306,6 +303,24 @@ APP: tuple[Break, ...] = (
                 "frontend/lib/design_system/primitives/clock_candle.dart",
                 "      lowWax + (1 - lowWax) * share.clamp(0.0, 1.0);\n",
                 "      1.0;\n",
+            ),
+        ),
+        tests=(CLOCK_08,),
+        guards=(CLOCK_TEST,),
+    ),
+    Break(
+        name="the_candle_takes_the_titles_room",
+        promise="one-look",
+        why="the candle's slot is added after the number on top of the banner's padding, so"
+        " a title takes a second line or a smaller size it would not without the candle",
+        edits=(
+            Edit(
+                CLOCK_BANNER,
+                "              ),\n            ],\n          ),\n          if (context.dress.isPaper)\n",
+                "              ),\n"
+                "              if (context.dress.isPaper)\n"
+                "                SizedBox(width: candle.width + candleGap),\n"
+                "            ],\n          ),\n          if (context.dress.isPaper)\n",
             ),
         ),
         tests=(CLOCK_08,),

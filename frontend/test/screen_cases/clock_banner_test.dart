@@ -12,13 +12,16 @@
 //   "9:59" and half, "4 s" and nearly out, and no number (and no candle);
 // - the rooms of the number and the candle are the same on every timed
 //   state at a text size;
-// - no line is drawn in it; dressed up, the candle stands inside the paper,
-//   clear of the torn edge and the pins, burns down with the share left,
-//   and is not drawn without a number: every sweep size and text size;
+// - no line is drawn in it; dressed up, the candle stands on the number's
+//   baseline inside the paper, clear of the torn edge and the pins, burns
+//   down with the share left, and is not drawn without a number: every sweep
+//   size and text size;
 // - no title the catalogue shows leaves one word alone on its last line
 //   where a width or a size could keep it company, nor one word alone on
 //   the first of two lines where more fit: every sweep size and text size,
-//   both dresses.
+//   both dresses;
+// - the candle costs no title a line or a size step that the banner without
+//   it would not cost: every catalogue title, sweep size and text size.
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
@@ -49,8 +52,9 @@ final _checked = <String>{};
 const _fix =
     'Fix: the screen\'s clock is ClockBanner(title:, countdown:) in '
     'ScreenFrame.topSlot and nothing else draws one; its number stands in '
-    'ClockBanner.slotWidth, never its own width; its candle stands in '
-    'ClockBanner.candleSlot, as high as PaperParts.clockCandle, never a line '
+    'ClockBanner.slotWidth, never its own width; its candle, never a line, '
+    'stands on the number\'s baseline in the banner\'s right padding, as high '
+    'as PaperParts.clockCandle '
     '(frontend/lib/design_system/primitives/clock_banner.dart).';
 
 /// The share of the stage left the banner is drawn at with [seconds]: the
@@ -64,7 +68,8 @@ double? _shareAt(int? seconds) => switch (seconds) {
 
 /// What is wrong with the candle and the line of the banner on screen:
 /// a thin line anywhere in it; dressed up and timed, a candle missing,
-/// outside the paper's torn edge or under a pin; untimed, a candle.
+/// outside the paper's torn edge (the paper turned by its angle), under a
+/// pin or off the number's baseline; untimed, a candle.
 List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
   final problems = <String>[];
   final banner = find.byType(ClockBanner);
@@ -102,29 +107,61 @@ List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
     return [
       ...problems,
       'the timed paper ClockBanner shows ${candle.evaluate().length} '
-          'candles. Fix: ClockCandle in ClockBanner.candleSlot',
+          'candles. Fix: one ClockCandle after the number (ClockBanner._line)',
     ];
   }
   final skin = tester.element(banner).skin;
   final parts = skin.parts;
-  final drawn = tester.getRect(candle);
-  final shown = Rect.fromLTRB(
-    drawn.left,
-    drawn.top,
-    drawn.right + parts.clockCandleShadow,
-    drawn.bottom + parts.clockCandleShadow,
-  );
+  final shown = tester.getRect(candle);
   final paper = tester.getRect(
     find.descendant(of: banner, matching: find.byType(PaperBanner)),
   );
-  final tilt = parts.bannerAngle.abs() * paper.width / 2;
-  final solid = paper.deflate(parts.bannerDepth + tilt);
-  if (!(solid.contains(shown.topLeft) && solid.contains(shown.bottomRight))) {
+  final solid = paper.deflate(parts.bannerDepth);
+  final turn = -parts.bannerAngle;
+  Offset onPaper(Offset p) {
+    final d = p - paper.center;
+    return paper.center +
+        Offset(
+          d.dx * math.cos(turn) - d.dy * math.sin(turn),
+          d.dx * math.sin(turn) + d.dy * math.cos(turn),
+        );
+  }
+
+  final corners = [
+    shown.topLeft,
+    shown.topRight,
+    shown.bottomLeft,
+    shown.bottomRight,
+  ];
+  if (!corners.every((c) => solid.contains(onPaper(c)))) {
     problems.add(
-      'the candle $shown is not inside the paper clear of its torn edge '
-      '$solid. Fix: PaperParts.clockCandle smaller, or the banner\'s '
-      'padding',
+      'the candle $shown is not inside the paper (turned by '
+      'PaperParts.bannerAngle) clear of its torn edge $solid. Fix: '
+      'PaperParts.clockCandle smaller',
     );
+  }
+  final figure = find.descendant(
+    of: find.descendant(of: banner, matching: find.byType(ClockFigure)),
+    matching: find.byType(RichText),
+  );
+  if (figure.evaluate().length == 1) {
+    final paragraph = tester.renderObject<RenderParagraph>(figure);
+    final painter = TextPainter(
+      text: paragraph.text,
+      textDirection: TextDirection.ltr,
+      textScaler: paragraph.textScaler,
+      maxLines: 1,
+    )..layout();
+    final baseline =
+        tester.getTopLeft(figure).dy +
+        painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    painter.dispose();
+    if ((shown.bottom - baseline).abs() > 0.5) {
+      problems.add(
+        'the candle stands at ${shown.bottom}, not on the number\'s baseline '
+        '$baseline. Fix: ClockBanner.baseline',
+      );
+    }
   }
   for (final pin
       in find
@@ -140,13 +177,13 @@ List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
     if (cast.overlaps(shown)) {
       problems.add(
         'the candle $shown is under a pin $cast. Fix: PaperParts.clockCandle '
-        'lower than the shortest banner\'s line less the pin',
+        'lower than the number\'s baseline less the pin',
       );
     }
   }
-  if (drawn.height != parts.clockCandle) {
+  if (shown.height != parts.clockCandle) {
     problems.add(
-      'the candle is ${drawn.height} high, not PaperParts.clockCandle '
+      'the candle is ${shown.height} high, not PaperParts.clockCandle '
       '${parts.clockCandle}: it is art, the same at every text size',
     );
   }
@@ -400,9 +437,74 @@ String? _titleFault(WidgetTester tester) {
   return null;
 }
 
-/// Where [title] breaks badly on its banner, and where its candle leaves the
-/// paper or a line is drawn: at every sweep size and text size, in both
-/// dresses, the number at its longest and the candle whole.
+/// The size and the number of lines [fit]'s words are drawn at.
+(double, int) _drawnTitle(WidgetTester tester, Finder fit) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: fit, matching: find.byType(RichText)),
+  );
+  final painter = TextPainter(
+    text: paragraph.text,
+    textDirection: TextDirection.ltr,
+    textScaler: paragraph.textScaler,
+    textAlign: paragraph.textAlign,
+  )..layout(maxWidth: paragraph.size.width);
+  final lines = painter.computeLineMetrics().length;
+  painter.dispose();
+  return (paragraph.text.style!.fontSize!, lines);
+}
+
+/// What the candle costs the title of the paper banner on screen: a line or
+/// a smaller size than the same title gets in the banner without it, its
+/// right padding the same as its left and nothing after the number's slot.
+Future<String?> _candleCost(WidgetTester tester) async {
+  final banner = find.byType(ClockBanner);
+  final fit = find.descendant(of: banner, matching: find.byType(FitWords));
+  final widget = tester.widget<FitWords>(fit);
+  final media = MediaQuery.of(tester.element(fit));
+  final paper = tester.getRect(
+    find.descendant(of: banner, matching: find.byType(PaperBanner)),
+  );
+  final title = tester.getRect(fit);
+  final room = tester.renderObject<RenderBox>(fit).constraints.maxWidth;
+  final number = tester.getRect(
+    find.descendant(of: banner, matching: find.byType(ClockTick)).first,
+  );
+  final padding = title.left - paper.left;
+  final without =
+      paper.width - 2 * padding - (number.right - title.left - room);
+  final (size, lines) = _drawnTitle(tester, fit);
+  await pumpSkinned(
+    tester,
+    MediaQuery(
+      data: media,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: without,
+          child: FitWords(
+            widget.text,
+            maxLines: widget.maxLines,
+            noWidow: widget.noWidow,
+            style: widget.style,
+          ),
+        ),
+      ),
+    ),
+  );
+  final (sizeWithout, linesWithout) = _drawnTitle(
+    tester,
+    find.byType(FitWords),
+  );
+  if (lines <= linesWithout && size >= sizeWithout - 0.001) return null;
+  return 'is drawn at ${size.toStringAsFixed(1)} on $lines lines with the '
+      'candle, ${sizeWithout.toStringAsFixed(1)} on $linesWithout without '
+      '(its room $room, ${without.toStringAsFixed(1)} without)';
+}
+
+/// Where [title] breaks badly on its banner, where its candle leaves the
+/// paper or a line is drawn, and where the candle costs it a line or a size:
+/// at every sweep size and text size, in both dresses, the number at its
+/// longest and the candle whole.
 Future<List<String>> _widows(WidgetTester tester, String title) async {
   final problems = <String>[];
   for (final size in sweepSizes) {
@@ -441,6 +543,16 @@ Future<List<String>> _widows(WidgetTester tester, String title) async {
             '"$title" at ${sizeLabel(size)}, text x$scale, ${dress.name}: '
                 '$fault',
         ]);
+        if (dress.isPaper) {
+          if (await _candleCost(tester) case final cost?) {
+            problems.add(
+              '"$title" $cost, at ${sizeLabel(size)}, text x$scale: the '
+              'candle costs it a line or a size step. Fix: the candle stands '
+              'in the banner\'s right padding, never in the title\'s room '
+              '(ClockBanner._line, PaperParts.clockCandle)',
+            );
+          }
+        }
       }
     }
   }
