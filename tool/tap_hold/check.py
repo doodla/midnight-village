@@ -12,6 +12,10 @@ frame), where Chrome hands the app the lift frames late.
 The touches land on the app, as on a phone with no screen reader; the semantics are
 on only to be read, and are read once a touch has settled (what they said meanwhile
 was recorded as it changed): a read during a touch is page work that changes it.
+A touch has settled by the app's own frames after the lift (`Toucher.settle`), never
+by the page falling silent: a screen with a clock draws every second, and a slow
+phone's frame of it takes a quarter of that, so a timed screen is never silent for
+long and the look stage's 120 s ran out in the waiting.
 Semantics off is not covered. The parts and their hold times come from the code
 (`parts.py`). Exits 1 when a part did the wrong thing, 2 when the game could not be
 played. Run through `just tap-hold`.
@@ -92,6 +96,13 @@ SETTLED = (
   return {downs: T.downs, ups: T.ups, shown, frames: window.__pf.frames.slice(from).map(f => f[0])};
 }"""
 )
+# Since `mark` (page time; null: the lift's arrival): the frames the app began, and
+# how long since the later of its last frame and the mark. No lift yet: nothing.
+DRAWN = """(mark) => { const now = performance.now(), u = window.__th.ups[0];
+  const from = mark === null ? (u ? u[1] : null) : mark;
+  if (from === null) return [now, 0, 0];
+  const F = window.__pf.frames, l = F.length ? F[F.length - 1][0] : -1e9;
+  return [now, now - Math.max(l, from), F.filter(f => f[0] > from).length]; }"""
 # The page busy, from the landing (its own time) until `until` ms after it.
 BUSY = """(until) => { const t0 = performance.now(); const d = window.__th.downs[0];
   const end = (d ? d[0] : t0) + until; while (performance.now() < end) {}
@@ -167,6 +178,24 @@ class Toucher:
         )
         return await spell if spell else None
 
+    async def settle(self, most=8.0):
+        """Until the touch's answer is drawn: no request of the app's in flight, and
+        since the lift (or since the last request came back) the app has begun
+        `liftFrames` + 2 frames (a hold's face shows at most `liftFrames` late,
+        finger_hold.dart) or begun none for half a second (or `most` seconds)."""
+        end = time.monotonic() + most
+        mark, answered = None, False
+        while time.monotonic() < end:
+            if self.P.inflight:
+                answered = True
+            else:
+                now, still, drawn = await self.P.page.evaluate(DRAWN, mark)
+                if answered:
+                    mark, answered = now, False
+                elif drawn >= lift_frames() + 2 or still > 500:
+                    return
+            await asyncio.sleep(0.1)
+
     async def has(self, words):
         return words in await self.P.text()
 
@@ -178,7 +207,7 @@ class Toucher:
         x, y = box["x"] + box["w"] * part.at[0], box["y"] + box["h"] * part.at[1]
         spell = await self.finger(x, y, ms, hold_ms(part) + busy if busy else None)
         await asyncio.sleep(0.3)
-        await self.run.quiet(gap=0.5, most=8)
+        await self.settle()
         # Read only now, the touch settled: what the semantics said meanwhile
         # was recorded as it changed (`TH`), not read while the finger was down.
         got = await P.page.evaluate(SETTLED, frames)
@@ -395,9 +424,18 @@ async def play(args):
         await run.tap("deal", "^Start the game", ["Look first"])
         game = seen["game"]
         await run.quiet()
-        if "04 your card" in by:
-            await speeds(t, by["04 your card"], cpus)
-        box = await P.find("^Your card, hidden")
+        try:
+            if "04 your card" in by:
+                await speeds(t, by["04 your card"], cpus)
+            box = await P.find("^Your card, hidden")
+        except LookupError as e:
+            if ((await bots.me(game, "Bea")).get("stage") or "").startswith("look"):
+                raise
+            raise LookupError(
+                f"04's touches outlasted the look stage ({LENGTHS['card_look_seconds']} s,"
+                " the longest a table may set): each must settle sooner"
+                f" (Toucher.settle). {e}"
+            ) from e
         await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
         await run.tap("ready", "^Ready$", ["Ready ✓", "of 4 ready"], tolerate=True)
         for n in names:
