@@ -1,7 +1,6 @@
 ---
 name: implement-spec
 description: When a spec has tickets on the frontier (every blocker done): each built by a fresh helper, on a spec branch when players see it.
-disable-model-invocation: true
 ---
 
 # Implement a spec

@@ -47,6 +47,16 @@ class TheRule(unittest.TestCase):
         (problem,) = self.judge(301, 300)
         self.assertIn("already over its limit", problem)
 
+    def test_the_surface_may_grow_to_the_accepted_figure_and_no_further(self):
+        accepted, limit = self.tool.SURFACE_ACCEPTED, self.tool.SURFACE_LIMIT
+        what = "the instruction surface"
+        main = {what: (accepted - 1_000, limit, "")}
+        self.assertEqual(self.tool.judge({what: (accepted, limit, "")}, main), [])
+        (problem,) = self.tool.judge({what: (accepted + 1, limit, "")}, main)
+        self.assertIn(f"may reach {accepted}", problem)
+        other = {"brief x": (accepted - 1_000, limit, "")}
+        self.assertTrue(self.tool.judge({"brief x": (accepted, limit, "")}, other))
+
 
 class WhatCountsAsToRead(unittest.TestCase):
     def setUp(self):

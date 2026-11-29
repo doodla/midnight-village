@@ -1,7 +1,6 @@
 ---
 name: retro
 description: After a helper went far past its call budget or was sent back by review, and about one helper session in five: its session read, its findings filed as issues. Give it the agent id.
-disable-model-invocation: true
 ---
 
 # Retro

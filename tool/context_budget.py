@@ -51,6 +51,10 @@ CLAUDE_MD_LIMIT = 3_000
 BRIEF_LIMIT = 10_000
 ROLE_LIMIT = 15_000
 SURFACE_LIMIT = 150_000
+# The surface main may grow to while it is over its limit, accepted on 29 Nov 2026 so that
+# to-spec, to-tickets, implement-spec and retro are model-invoked (+1,579 tokens). The owner:
+# "To spec and to tickets have to be model invocable. I'm not gonna be running them."
+SURFACE_ACCEPTED = 162_816
 # A skill is read whole, on top of a role's path, by the agent that calls it, and so are
 # its folder's other files (the sorter's rules). Each stays a small part of what
 # a cheap helper holds: pstack's originals are 600 to 850 tokens, ours under 750.
@@ -293,14 +297,17 @@ def judge(now: dict, before: dict) -> list[str]:
         if count <= limit:
             continue
         was = before.get(what, (None,))[0]
+        ceiling = was
+        if what == "the instruction surface" and was is not None and was > limit:
+            ceiling = max(was, SURFACE_ACCEPTED)
         if was is None or was <= limit:
             problems.append(
                 f"{what} is {count} tokens, past its limit of {limit} ({how}):"
                 " cut, or point at the source instead of copying it."
             )
-        elif count > was:
+        elif count > ceiling:
             problems.append(
-                f"{what} is already over its limit of {limit} ({was} tokens on main) and this"
+                f"{what} is already over its limit of {limit} ({was} tokens on main, may reach {ceiling}) and this"
                 f" change grows it to {count} ({how}): take something out first, then add."
             )
     return problems
