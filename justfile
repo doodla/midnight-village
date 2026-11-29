@@ -85,7 +85,8 @@ copy-page *args:
 
 # Deliberate breaks that prove each guard bites: each break is put into a throwaway copy
 # of the tree and its focused tests must fail (tool/prove_guards.py). `just prove-guards <name>` runs one,
-# `--list` lists them, `--reached` only those this change touches (what `just handover` runs).
+# `--list` lists them, `--reached` only those this change touches (what `just handover` runs),
+# `--redundant [guard file]` lists the guards whose every break another also kills (deletes nothing).
 # GitHub runs the server's in "Backend Checks" and the app's in "Analyze and Format".
 prove-guards *args:
     @tool/heavy.py --name prove-guards -- tool/prove_guards.py {{args}}
@@ -156,7 +157,7 @@ test-contract:
 phone-frames *args:
     tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
-# One bot game filmed at the owner's phone width (411): every frame kept, a still at each rest, a strip page per moment, in frontend/build/play-through/<commit>/; one slot of the heavy queue. Exit 0 filmed, 3 a moment lost (named), 2 not played. Usage: just play-through [--table four|owners|wakers] [--games n] [--moments a,b] [--slow-at a,b]
+# One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b]
 [positional-arguments]
 play-through *args:
     tool/heavy.py --name play-through -- python3 tool/phone_frames/play_through.py "$@"

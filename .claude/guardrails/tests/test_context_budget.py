@@ -123,6 +123,40 @@ class WhatCountsAsToRead(unittest.TestCase):
         (self.tool.DOCS.root / "docs/rules.md").write_text(f"Read `{later}` first.\n")
         self.assertIn(later, self.tool.surface())
 
+    def owner_and_helper_skills(self, lead_says: str = "", claude_says: str = ""):
+        lead = ".claude/skills/lead/SKILL.md"
+        self.in_a_repo(
+            {
+                "CLAUDE.md": f"The rules.\n{claude_says}".encode(),
+                lead: f"---\nname: lead\ndisable-model-invocation: true\n---\n{lead_says}".encode()
+                + b"Plan the work. " * 400,
+                ".claude/skills/lead/notes.md": b"The lead's notes.\n",
+                ".claude/skills/shared/SKILL.md": b"---\nname: shared\n---\nWrite plainly.\n",
+            }
+        )
+        return lead
+
+    def test_an_owner_started_skill_is_capped_per_file_but_not_in_the_surface(self):
+        lead = self.owner_and_helper_skills()
+        surface = self.tool.surface()
+        self.assertNotIn(lead, surface)
+        self.assertNotIn(".claude/skills/lead/notes.md", surface)
+        self.assertIn(".claude/skills/shared/SKILL.md", surface)
+        caps = self.tool.skill_files()
+        self.assertIn(f"skill file {lead}", caps)
+        self.assertEqual(caps[f"skill file {lead}"][1], self.tool.SKILL_LIMIT)
+        problems = self.tool.judge(caps, {})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn(lead, problems[0])
+
+    def test_a_skill_pointed_at_counts_whoever_points(self):
+        shared = ".claude/skills/shared/SKILL.md"
+        lead = self.owner_and_helper_skills(lead_says=f"Read `{shared}` first.\n")
+        self.assertIn(shared, self.tool.surface())
+        self.assertNotIn(lead, self.tool.surface())
+        (self.tool.DOCS.root / "CLAUDE.md").write_text(f"Read `{lead}` first.\n")
+        self.assertIn(lead, self.tool.surface())
+
     def test_the_real_tree_is_measured_for_every_role(self):
         found = self.tool.measure()
         for role in self.tool.ROLES:
