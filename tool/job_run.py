@@ -485,8 +485,8 @@ def follow(
             if now
             else ""
         )
-        if here and here != where:
-            where = here
+        if here and f"{now['what']}: {here.split(' (')[0]}" != where:
+            where = f"{now['what']}: {here.split(' (')[0]}"
             say(f"   {now['what']}: {here}")
         if foreground.left(started) <= poll * 2:
             return "RUNNING"
