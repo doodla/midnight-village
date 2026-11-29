@@ -50,6 +50,8 @@ A hook refuses any other worker (`.claude/guardrails/config.toml`):
   reviewer): lookups, running checks, fact-checks, bookkeeping from given facts, exact edits; a
   small fix only with a reviewer after it; not yet design, anything players see, the server or
   the game's rules.
+- A call that overrides an agent's model or effort: opus and `high` for design and review,
+  sonnet and `medium` for well-specified work, `low` for lookups.
 
 ## Lean helpers
 

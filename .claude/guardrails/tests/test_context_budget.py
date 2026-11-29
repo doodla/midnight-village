@@ -47,15 +47,32 @@ class TheRule(unittest.TestCase):
         (problem,) = self.judge(301, 300)
         self.assertIn("already over its limit", problem)
 
-    def test_the_surface_may_grow_to_the_accepted_figure_and_no_further(self):
+    def test_the_surface_grant_is_spent_by_the_change_that_adds_it_and_no_other(self):
         accepted, limit = self.tool.SURFACE_ACCEPTED, self.tool.SURFACE_LIMIT
         what = "the instruction surface"
         main = {what: (accepted - 1_000, limit, "")}
-        self.assertEqual(self.tool.judge({what: (accepted, limit, "")}, main), [])
-        (problem,) = self.tool.judge({what: (accepted + 1, limit, "")}, main)
+        grant = self.tool.granted("SURFACE_LIMIT = 150_000\n")
+        self.assertEqual(grant, accepted)
+        self.assertEqual(
+            self.tool.judge({what: (accepted, limit, "")}, main, grant), []
+        )
+        (problem,) = self.tool.judge({what: (accepted + 1, limit, "")}, main, grant)
         self.assertIn(f"may reach {accepted}", problem)
         other = {"brief x": (accepted - 1_000, limit, "")}
-        self.assertTrue(self.tool.judge({"brief x": (accepted, limit, "")}, other))
+        self.assertTrue(
+            self.tool.judge({"brief x": (accepted, limit, "")}, other, grant)
+        )
+
+    def test_a_main_shrunk_below_the_grant_refuses_a_change_that_grows_it(self):
+        accepted, limit = self.tool.SURFACE_ACCEPTED, self.tool.SURFACE_LIMIT
+        what = "the instruction surface"
+        spent = self.tool.granted(f"SURFACE_ACCEPTED = {accepted}\n")
+        self.assertIsNone(spent)
+        for shrunk in (accepted - 1_816, limit + 1):
+            (problem,) = self.tool.judge(
+                {what: (shrunk + 1, limit, "")}, {what: (shrunk, limit, "")}, spent
+            )
+            self.assertIn("already over its limit", problem)
 
 
 class WhatCountsAsToRead(unittest.TestCase):

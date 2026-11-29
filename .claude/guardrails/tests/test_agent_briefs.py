@@ -128,6 +128,11 @@ class TheOneEntry(unittest.TestCase):
                 f"{name}: a must-fix needs rerunnable evidence",
             )
 
+    def test_no_definition_lists_agent_since_no_helper_is_ever_given_it(self):
+        for name, (_, text) in agents().items():
+            tools = re.search(r"^tools: (.*)$", text, re.M)[1]
+            self.assertNotIn("Agent", [t.strip() for t in tools.split(",")], name)
+
     def test_no_definition_types_what_the_code_holds_or_opens_every_picture(self):
         for name, (_, text) in agents().items():
             for pattern, why in STALE:
