@@ -44,7 +44,7 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 
 ## Press and Ambient (`feel/`: the motion layer)
 
-- Anything taking a tap or a hold presses through `Pressable` (`settled_parts.dart` finds each), not `UntilTouched` or fields; a hold showing its face gives the press back.
+- A tap or hold presses through `Pressable` (`settled_parts.dart` finds each), not `UntilTouched` or fields; a hold showing its face gives the press back.
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `Ambient.continuous` is only for something whose job is to show a wait (`WaitingSign`, `LanternMark`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.
