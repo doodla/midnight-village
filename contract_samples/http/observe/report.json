@@ -60,6 +60,26 @@
       }
     },
     {
+      "kind": "table tap other",
+      "device": "android chrome",
+      "taps": 5,
+      "idle": 3,
+      "legs": {
+        "heard": {
+          "p50": 3.9,
+          "p90": 4.9,
+          "worst": 4.9,
+          "values": 5
+        },
+        "total": {
+          "p50": 33.5,
+          "p90": 42.5,
+          "worst": 42.5,
+          "values": 2
+        }
+      }
+    },
+    {
       "kind": "vote tap player_row",
       "device": "android chrome",
       "taps": 4,
@@ -76,6 +96,7 @@
   "screens": [
     {
       "screen": "end",
+      "device": "android chrome",
       "frames": 300,
       "over_50": 9,
       "over_100": 4,
@@ -84,6 +105,7 @@
     },
     {
       "screen": "talk",
+      "device": "android chrome",
       "frames": 900,
       "over_50": 12,
       "over_100": 3,
@@ -92,6 +114,7 @@
     },
     {
       "screen": "vote",
+      "device": "android chrome",
       "frames": 400,
       "over_50": 2,
       "over_100": 0,
@@ -102,19 +125,28 @@
   "changes": [
     {
       "change": "talk > vote (socket phase_change)",
+      "device": "android chrome",
       "n": 1,
       "first": {
-        "p50": 45.8,
-        "p90": 45.8,
-        "worst": 45.8,
+        "p50": 52.7,
+        "p90": 52.7,
+        "worst": 52.7,
         "values": 1
       },
       "content": {
-        "p50": 185.0,
-        "p90": 185.0,
-        "worst": 185.0,
+        "p50": 98.2,
+        "p90": 98.2,
+        "worst": 98.2,
         "values": 1
       }
+    }
+  ],
+  "uncaused": [
+    {
+      "change": "nightBoard > yourCard (none)",
+      "device": "android chrome",
+      "n": 2,
+      "why": "none"
     }
   ],
   "requests": [
@@ -122,9 +154,9 @@
       "path": "POST /api/onuw/games/·/ready/",
       "n": 6,
       "round": {
-        "p50": 213.8,
-        "p90": 393.7,
-        "worst": 393.7,
+        "p50": 263.4,
+        "p90": 360.2,
+        "worst": 360.2,
         "values": 6
       },
       "server": {
@@ -134,15 +166,33 @@
         "values": 6
       },
       "connect": {
-        "p50": 18.8,
-        "p90": 24.8,
-        "worst": 24.8,
+        "p50": 20.8,
+        "p90": 26.5,
+        "worst": 26.5,
         "values": 6
       },
       "outside": {
-        "p50": 157.6,
-        "p90": 222.6,
-        "worst": 222.6,
+        "p50": 172.4,
+        "p90": 237.8,
+        "worst": 237.8,
+        "values": 6
+      },
+      "setup": {
+        "p50": 0.0,
+        "p90": 140.0,
+        "worst": 140.0,
+        "values": 6
+      },
+      "before": {
+        "p50": 207.9,
+        "p90": 299.0,
+        "worst": 299.0,
+        "values": 6
+      },
+      "wait": {
+        "p50": 269.4,
+        "p90": 365.2,
+        "worst": 365.2,
         "values": 6
       }
     },
@@ -150,9 +200,9 @@
       "path": "GET /api/onuw/games/·/me/",
       "n": 3,
       "round": {
-        "p50": 1605.5,
-        "p90": 1798.2,
-        "worst": 1798.2,
+        "p50": 779.3,
+        "p90": 1663.4,
+        "worst": 1663.4,
         "values": 3
       }
     }
