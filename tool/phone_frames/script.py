@@ -54,7 +54,10 @@ TURNS = {
         ("pick Cal", "^Cal", ["Swap Bea", "Swap Cal"]),
         ("Swap", "^Swap ", ["Chosen"]),
     ],
-    "Seer": [("pick Bea", "^Bea", ["See Bea"]), ("See", "^See ", ["Chosen", "Ready to vote"])],
+    "Seer": [
+        ("pick Bea", "^Bea", ["See Bea"]),
+        ("See", "^See ", ["Chosen", "Ready to vote"]),
+    ],
     "Robber": [
         ("pick Bea", "^Bea", ["Swap with Bea"]),
         ("Swap", "^Swap with", ["Chosen", "Ready to vote"]),
@@ -172,7 +175,9 @@ async def guest_leg(run, t, table):
     await run.event(
         "guest: 02 the host sets the deck (socket)",
         lambda: t.host_settings({"deck": "custom", "roles": table.deck, **LENGTHS}),
-        ["~"],
+        [f"=Talk {LENGTHS['discussion_seconds'] // 60} min"],
+        # Only the deck's panel changes: a small share of the screen.
+        share=0.005,
     )
     await run.rest("guest: 02 the deck as the host set it")
     mine, theirs, centre = table.guest
@@ -234,6 +239,12 @@ async def game(run, t, tag, mine, table, guest=False):
         # The phone acts last: the talk comes with its own last tap (that tap's
         # final), so there is nothing left to time here (it read "never showed").
         await run.wait(f"{tag}: night -> talk", lambda: night, ["Ready to vote"])
+    elif film:
+        # Nothing holds the window open past the table's least window (6 s), and a
+        # film's still and held card take part of it: the talk may already be there.
+        await run.wait(
+            f"{tag}: night -> talk (window closes)", lambda: night, ["Ready to vote"]
+        )
     else:
         await run.event(
             f"{tag}: night -> talk (window closes)", lambda: night, ["Ready to vote"]

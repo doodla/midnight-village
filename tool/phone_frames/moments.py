@@ -239,11 +239,11 @@ class Run:
         )
         return bool(shots) and checks.shows(answer, shots[-1][1], self.P.width)
 
-    async def _arrives(self, name, since, most):
-        """Until the step's answer shows (or, for a step whose answer is words going
-        away, until the screen changes at all): False after `most` seconds."""
+    async def _arrives(self, name, since, most, share=STEP):
+        """Until the step's answer shows (or, for a step with no answer to picture,
+        until `share` of the screen changes): False after `most` seconds."""
         if self._shows(name) is None:
-            return await self.P.changed(since, STEP, most)
+            return await self.P.changed(since, share, most)
         end = time.monotonic() + most
         while time.monotonic() < end:
             if self._shows(name):
@@ -279,10 +279,11 @@ class Run:
             raise Lost(name, f"none of {markers} showed within {most:.0f} s")
         await self.check(name, wall)
 
-    async def event(self, name, trigger, markers, most=6.0, held=None):
+    async def event(self, name, trigger, markers, most=6.0, held=None, share=STEP):
         """A screen change the server causes (another player's request). `held`: the
         name of a tap whose control a finger holds down from before the change until
-        it has come (the measured pass; a screen reader's map pass has no hold)."""
+        it has come (the measured pass; a screen reader's map pass has no hold).
+        `share`: how much of the screen a change with no answer to picture moves."""
         P = self.P
         if not self.measuring:
             await P.want(markers)
@@ -313,14 +314,14 @@ class Run:
             await P.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
             await asyncio.sleep(1.0)
         await trigger()
-        came = await self._arrives(name, since, 30)
+        came = await self._arrives(name, since, 30, share)
         if box:
             await P.lift()
         await self.quiet(most=most)
         t1 = await P.now()
         await P.screencast(False)
         await self.filmed()
-        steps = [(round(t * 1000), s) for t, s in self._steps(since) if s > STEP]
+        steps = [(round(t * 1000), s) for t, s in self._steps(since) if s > share]
         if not came or not steps:
             raise Lost(name, f"none of {markers} showed within 30 s of it")
         await self.check(name, since)
