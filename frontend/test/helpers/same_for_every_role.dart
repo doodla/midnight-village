@@ -77,7 +77,6 @@ class SameForEveryRole {
   /// The widget whose insides are compared.
   final Type under;
 
-  /// The role every other is compared with.
   final String baseline;
 
   /// What the failure tells the author to do.
