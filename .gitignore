@@ -24,5 +24,8 @@ Thumbs.db
 # Claude Code agent worktrees
 .claude/worktrees/
 
+# Lead mode's notes: they quote the owner, and the repo is public
+.claude/lead/
+
 # Python bytecode (the helpers in tool/ and the tests write it)
 __pycache__/

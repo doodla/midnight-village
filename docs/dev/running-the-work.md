@@ -53,21 +53,18 @@ slots, the rest wait in order and say where they stand; `just heavy --status` sh
 one, who waits and the last runs with their peak memory. A speed measurement takes every slot
 (`--alone`). `HEAVY_SLOTS=n` overrides the count.
 
-Why 3 slots (27 November 2026, 15 GB and 4 cores): the largest job peaked at 3.2 GB
-(`just screens 390 strict`; the frontend suite 2.1 GB, a web release build 2.5 GB,
-`just phone-frames` 2.6 GB), so with a job counted at 4 GB and 3 GB left for the system,
-(15.7 - 3) / 4 gives 3. Five Flutter builds at once restarted the machine. Re-measure when the
-machine changes.
+Why 3 slots (27 Nov 2026, 15 GB, 4 cores): the largest job peaked at 3.2 GB, so a job counts
+4 GB with 3 GB left for the system; five Flutter builds at once restarted the machine.
+Re-measure when the machine changes.
 
 ## Who does what
 
-A hook refuses any worker that is not on an allowed model with an effort set
-(`.claude/guardrails/config.toml`).
+A hook refuses any other worker (`.claude/guardrails/config.toml`):
 
 - Only this repo's agents (`.claude/agents/`): a built-in (`general-purpose`, `claude`, `Explore`,
   `Plan`), a fork or an untyped call carries the owner's connectors and is refused.
-- Only `opus`, `sonnet` or `haiku`. Never this session's own model, never a fork (a fork
-  inherits this session's model): start a fresh worker with the context in its brief.
+- Only `opus`, `sonnet` or `haiku`, with an effort set. Never this session's own model, never a
+  fork (it inherits this session's model): start a fresh worker with the context in its brief.
 - Haiku is on trial at the owner's request (22 Nov 2026: "Haiku will go a long way and it's
   faster"), only for work whose result something else checks (a test, a check script, a
   reviewer): lookups, running checks, fact-checks, bookkeeping from given facts, exact edits; a
@@ -89,7 +86,6 @@ So:
   `just contact-sheet`.
 - Small jobs (a lookup, running checks, a fact-check, bookkeeping, an exact edit) go to `worker`.
 - A brief points at files and stays short; it does not paste them.
-- This session still judges the screens by eye, as before and after pictures.
 
 ## The two critics
 
@@ -108,3 +104,7 @@ They do not replace the code reviewer.
 What needs the owner's eyes or a decision goes on the owner's board (`docs/dev/owner-board.md`).
 Their reports from the live app, in their words, and what is in flight:
 `docs/dev/owner-feedback.md`. Keep it current: it is what a new session starts from.
+
+Lead mode (`tool/lead_mode.py on`): `.claude/lead/standing.md` holds his lasting directions, `state.md`
+what is in flight, owed and next (update it when anything starts, lands or is promised).
+A fresh lead starts from these plus `docs/dev/status.md`.

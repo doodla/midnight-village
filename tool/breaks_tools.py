@@ -20,6 +20,7 @@ HARNESS = tuple(
     )
 )
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
+LEAD_STATE = ".claude/hooks/lead_state.py"
 
 # The guards that came before `just prove-guards` and have no recorded break yet. This list only
 # shrinks: a new guard arrives with its break (tool/prove_guards.py fails one listed here that
@@ -330,6 +331,44 @@ TOOLS: tuple[Break, ...] = (
             within="main",
         ),
         "test_speed_verdict.py::TheCommand.test_a_verdict_holds_every_slot_of_the_heavy_queue",
+    ),
+    _tool(
+        "lead_state_injects_for_a_subagent",
+        "the-wall",
+        "a helper of the lead gets the lead's notes put into its context too",
+        Edit(LEAD_STATE, 'if hook.get("agent_id"):', "if False:", within="is_on"),
+        "test_lead_state.py",
+    ),
+    _tool(
+        "lead_state_has_no_size_limit",
+        "the-wall",
+        "a note of any length is put back whole, past what Claude Code keeps",
+        Edit(LEAD_STATE, "if len(text) <= limit:", "if True:", within="clip"),
+        "test_lead_state.py",
+    ),
+    _tool(
+        "lead_state_acts_without_the_switch",
+        "the-wall",
+        "the notes come back for every session, lead mode on or not",
+        Edit(
+            LEAD_STATE,
+            "return bool(session) and holder(folder) == session",
+            "return True",
+            within="is_on",
+        ),
+        "test_lead_state.py",
+    ),
+    _tool(
+        "lead_state_reminds_on_every_prompt",
+        "the-wall",
+        "the stale-state line comes back on every prompt, not once in 30 minutes",
+        Edit(
+            LEAD_STATE,
+            "if reminded.exists() and now - reminded.stat().st_mtime < STALE:",
+            "if False:",
+            within="reminder",
+        ),
+        "test_lead_state.py",
     ),
     Break(
         name="a_guard_may_arrive_unproved",
