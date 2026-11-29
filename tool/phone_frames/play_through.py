@@ -21,7 +21,9 @@ not be played, the merge with main has conflicts, or the table is unknown.
 
 `--intent` is what the change is meant to change, as its pull request says it (the
 words, or a file holding them): the read-me quotes it under "Meant to change", and the
-play-tester judges what it names against the screen's spec, not against main.
+play-tester judges what it names against the screen's spec, not against main. A still
+that differs and that it does not name by its screen (`night Seer`) makes the verdict
+"unexplained" (play_verdict.py).
 
 usage: tool/phone_frames/play_through.py [<branch>] [--always] [--table four]
        [--moments a,b] [--slow-at a,b] [--games 1-3] [--intent <file or words>]
@@ -42,14 +44,18 @@ def options():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("ref", nargs="?", default="", help="the branch (default: HEAD)")
     a.add_argument(
-        "--always", action="store_true", help="play even when nothing a player sees changed"
+        "--always",
+        action="store_true",
+        help="play even when nothing a player sees changed",
     )
     a.add_argument("--table", default="four", help=f"one of {', '.join(script.TABLES)}")
     a.add_argument("--moments", default="", help="play to these (parts of names, a,b)")
     a.add_argument("--slow-at", default="", help="film these on the slowed clock")
     a.add_argument("--games", type=int, default=1, help="games to play (1 to 3)")
     a.add_argument(
-        "--intent", default="", help="what the change is meant to change (words or a file)"
+        "--intent",
+        default="",
+        help="what the change is meant to change (words or a file)",
     )
     return a
 
