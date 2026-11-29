@@ -112,7 +112,6 @@ class SameForEveryRole {
   /// each with why.
   final Map<Type, String> noHold;
 
-  /// This comparison narrowed to [to].
   SameForEveryRole narrowed(Narrowed to) => SameForEveryRole(
     what: what,
     baseline: baseline,

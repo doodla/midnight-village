@@ -41,7 +41,6 @@ void _expectSealed(String why) {
   expect(find.byType(MyNightPanel), findsNothing, reason: why);
 }
 
-/// The talk on the phone [at] shows, from the state's data.
 TalkView? _talkAt(Element? at) => at?.widget as TalkView?;
 
 Element? get _talk => find.byType(TalkView).evaluate().firstOrNull;

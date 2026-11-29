@@ -171,7 +171,6 @@ Offset _corner(RenderObject? object, Offset p) => object is RenderBox
     ? MatrixUtils.transformPoint(_screenTransform(object), p)
     : Offset.zero;
 
-/// The comparison itself.
 extension on SameForEveryRole {
   /// Fails, naming the role, the frame and what differed, when [mine]
   /// (recorded under [role]) is not [base] (under [baseName]); or when a
