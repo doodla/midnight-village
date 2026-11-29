@@ -26,6 +26,7 @@ import '../../domain/screen_table.dart';
 import '../card_back_provider.dart';
 import '../live_game.dart';
 import '../table_screen.dart';
+import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
 import 'talk_screen.dart';
@@ -118,6 +119,35 @@ class _TableShellState extends ConsumerState<TableShell>
     });
   }
 
+  /// The screen whose [ArtAhead] is being decoded; a new one stops it.
+  String? _aheadFor;
+
+  /// [ArtAhead] for the screen up now, once per screen of a game, from the
+  /// frame after it shows.
+  void _warmAhead(TableScreen shown, LiveGame? game) {
+    final me = game?.me;
+    final gameId = shown.gameId;
+    if (me == null || gameId == null) return;
+    final key = '${shown.screen.name}|$gameId|${me.playerId}';
+    if (_aheadFor == key) return;
+    _aheadFor = key;
+    final wolf = ref.read(gameWerewolfPortraitProvider(gameId));
+    final uses = ArtAhead.of(shown.screen, me, context.skin, wolf);
+    if (uses.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        precacheArt(
+          uses,
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+          bundle: DefaultAssetBundle.of(context),
+          paced: true,
+          stop: () => !mounted || _aheadFor != key,
+        ),
+      );
+    });
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -169,6 +199,7 @@ class _TableShellState extends ConsumerState<TableShell>
         ? null
         : ref.watch(liveGameProvider(gameId));
     final game = gameAsync?.value;
+    if (shown != null) _warmAhead(shown, game);
     // The wait for a game's first `/me/`: failing is told in the wait's own
     // frame, with "Try again" to read it now.
     final failing = gameAsync?.hasError ?? false;
