@@ -5,9 +5,9 @@
 # them, and a record of what already passed. Sourced, not run.
 # Tested by .claude/hooks/test_gate_routing.sh.
 #
-# Two modes. "fast" is the commit gate: format, lint, types, analyze and the
-# hook tests, seconds in all. "full" adds the test suites and the extra checks
-# GitHub runs; it is `just gate-full`, on demand. GitHub runs everything on a
+# Two modes. "fast" is the commit gate: format, lint, types, analyze and every
+# guardrail test side by side (tool/guardrail_run.py), seconds. "full" adds the
+# suites and the extra checks GitHub runs: `just gate-full`. GitHub runs all on a
 # pull request and nothing merges on red, so a commit only has to catch the
 # embarrassing things.
 
@@ -136,7 +136,8 @@ gate_record() {
 # mode "fast": the commit gate (seconds). mode "full": the suites and the extra
 # checks too (minutes).
 # A block is stopped after GATE_BLOCK_TIMEOUT seconds (default 100 for fast, 1500
-# for full; killed 30 s later if it ignores that), which counts as a failure.
+# for full; killed 30 s later if it ignores that), which counts as a failure; the
+# fast guardrail tests stop at nine tenths of it and say which were too slow.
 # Steps run without the GIT_* variables git sets for hooks, so a test that makes
 # its own repository cannot write into this one.
 gate_run_blocks() {
@@ -155,7 +156,8 @@ gate_run_blocks() {
         frontend:fast) steps="just analyze && just flutter-format-check" ; dir=frontend ;;
         # every frontend job of GitHub's but those in GATE_FULL_SKIPS
         frontend:full) steps="just analyze && just flutter-format-check && just gen-check && just flutter-test && just check-release && just screens 360 strict && just screens 390 strict && just test-harness && just prove-guards --runner flutter" ; dir=frontend ;;
-        guardrails:*) steps="just test-guardrails" ; dir=. ;;
+        guardrails:fast) steps="python3 tool/guardrail_run.py --within $((limit * 9 / 10))" ; dir=. ;;
+        guardrails:full) steps="just test-guardrails" ; dir=. ;;
         *) echo 1 > "$out/$block.status"; exit 0 ;;
       esac
       cd "$root/$dir" || { echo 1 > "$out/$block.status"; exit 0; }
@@ -219,6 +221,7 @@ gate_check_commit() {
       status=$(cat "$out/$block.status" 2>/dev/null || echo 1)
       if [ "$status" = "0" ]; then
         gate_record "${key_fast[$block]}"
+        [ "$block" = guardrails ] && tail -1 "$out/$block.log" >&2
       else
         [ "$status" = "124" ] || [ "$status" = "137" ] && echo "BLOCKED: $block checks ran out of time." >&2
         echo "BLOCKED: $block checks are failing. Fix them before committing." >&2

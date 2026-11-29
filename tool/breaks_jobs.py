@@ -1,6 +1,6 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-"""Deliberate breaks of the jobs and the heavy queue every helper's long check runs in
-(tool/jobs.py, tool/job_run.py, tool/heavy.py, tool/heavy_uses.py,
+"""Deliberate breaks of the jobs, the heavy queue and the guardrail runner long checks run
+in (tool/jobs.py, job_run.py, heavy.py, heavy_uses.py, guardrail_run.py,
 .claude/hooks/poll_guard.py): part of breaks_tools.TOOLS (tool/prove_guards.py)."""
 
 from breaks_kit import Break, Edit
@@ -100,5 +100,18 @@ JOBS: tuple[Break, ...] = (
         ),
         f"{GUARDRAILS}/test_heavy.py::KeptApart"
         ".test_what_a_job_uses_is_read_from_its_command_and_its_folder",
+    ),
+    _job(
+        "the_guardrail_runner_leaves_out_the_hook_tests",
+        "the commit gate and GitHub run the guardrail tests without test_gate_routing.sh,"
+        " so a commit that breaks the gate's own routing passes everywhere",
+        Edit(
+            "tool/guardrail_run.py",
+            'found += [f"{SH_TESTS}/{p.name}" for p in (root / SH_TESTS).glob("test_*.sh")]',
+            "",
+            within="test_files",
+        ),
+        f"{GUARDRAILS}/test_guardrail_run.py::NoneLeftOut"
+        ".test_in_this_repo_every_test_file_runs",
     ),
 )

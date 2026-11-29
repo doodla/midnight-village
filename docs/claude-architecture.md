@@ -17,9 +17,9 @@ was typed (`-a`, `-C`):
   `git commit`, which runs `pre-commit`; a fast-forward makes no commit.
 - `commit-msg`: the subject reads `type(scope): description` (git's merge and revert subjects pass).
 
-Which checks a path needs, the record of what already passed, and the 100 s stop: the comments of
-`.claude/hooks/lib/gate.sh`. Markdown runs only the link
-check; no test suite runs in a commit, so a commit needs no long Bash timeout. A broken or missing `gate.sh` blocks
+Which checks a path needs, what already passed, the 100 s stop: the comments of
+`.claude/hooks/lib/gate.sh`. Markdown runs only the link check; a guardrail path, all guardrail tests
+side by side (`tool/guardrail_run.py`). A broken or missing `gate.sh` blocks
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
@@ -74,8 +74,8 @@ its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`.
 
-**As GitHub's backend job runs it.** That job has no Flutter, so `just test-guardrails` runs its tests with Flutter and Dart
-off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_path_without.py`): a test that runs them fails on a builder's
+**As GitHub's backend job runs it.** That job has no Flutter, so `tool/guardrail_run.py` runs its tests with Flutter and Dart
+off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_guardrail_run.py`): a test that runs them fails on a builder's
 machine too, not only on the pull request.
 
 **A rule holds per change.** A check that reads the whole tree can be passed by two pull

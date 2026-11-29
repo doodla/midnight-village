@@ -46,7 +46,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from heavy_uses import uses  # noqa: E402
+from heavy_uses import uses
 
 # Measured on 27 Nov 2026, 15 GB and 4 cores: the largest job peaked at 3.2 GB, and five
 # Flutter builds at once restarted the machine. Re-measure when the machine changes.
@@ -114,21 +114,32 @@ def open_lock(path: Path) -> int:
 
 
 def try_lock(fd: int) -> bool:
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return True
-    except BlockingIOError:
-        return False
+    """Takes the lock, False when a process holds it. A look (`is_held`) holds it shared
+    for a moment and is waited out: a run that took it for a holder ended unrun."""
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            pass
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        time.sleep(0.01)
 
 
 def is_held(path: Path) -> bool:
-    """True while some process holds the lock on this file."""
+    """True while some process holds the lock on this file. It looks with a shared lock,
+    which no holder's exclusive one allows, so `try_lock` can tell a look from a holder."""
     if not path.exists():
         return False
     fd = open_lock(path)
     try:
-        if try_lock(fd):
-            return False
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False
+    except BlockingIOError:
         return True
     finally:
         os.close(fd)
@@ -365,17 +376,24 @@ def die_with_parent() -> None:
 
 
 def run_command(command: list[str], env: dict) -> tuple[int, int]:
-    """Runs it, in a group of its own, until it ends: (exit code, peak MB)."""
-    child = subprocess.Popen(
-        command, env=env, start_new_session=True, preexec_fn=die_with_parent
-    )
-    group, peak = child.pid, 0
+    """Runs it, in a group of its own, until it ends: (exit code, peak MB). A signal is
+    passed on even when it comes the moment the command starts (a busy machine)."""
+    group, peak, early = 0, 0, []
 
     def forward(number, _frame):
-        signal_all(group, number)
+        if group:
+            signal_all(group, number)
+        else:
+            early.append(number)
 
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, forward)
+    child = subprocess.Popen(
+        command, env=env, start_new_session=True, preexec_fn=die_with_parent
+    )
+    group = child.pid
+    for number in early:
+        signal_all(group, number)
     while True:
         try:
             code = child.wait(timeout=SAMPLE)
@@ -489,10 +507,8 @@ def main(argv: list[str]) -> int:
     name = None
     alone = False
     args = list(argv)
-    if (
-        args[:1] in (["--start"], ["--ask"], ["--again"])
-        or (args[:1] == ["--status"]
-        and len(args) == 2)
+    if args[:1] in (["--start"], ["--ask"], ["--again"]) or (
+        args[:1] == ["--status"] and len(args) == 2
     ):
         import jobs
 

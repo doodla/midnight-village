@@ -164,6 +164,13 @@ class RevertRelease(unittest.TestCase):
                 self.assertIn("Roll forward", said)
         self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
 
+    def test_a_short_commit_of_digits_only_is_a_commit_not_a_pr_number(self):
+        module = load(self.root, self.floor)
+        self.assertEqual(
+            [module.is_number(w) for w in ("80", "#80", "0755554034", "#0755554034")],
+            [True, True, False, True],
+        )
+
     def test_a_commit_not_on_main_is_refused(self):
         self.git("switch", "-q", "-c", "side")
         (self.root / "x.txt").write_text("x")

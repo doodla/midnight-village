@@ -17,19 +17,20 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
 sys.path.insert(0, str(FRAMES))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks  # noqa: E402
 import moments  # noqa: E402
 import page_probe  # noqa: E402
 import script  # noqa: E402
 import speed_verdict  # noqa: E402
 import verdict  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 PILLOW = importlib.util.find_spec("PIL") is not None
 
@@ -308,7 +309,7 @@ class TheCommand(unittest.TestCase):
             [sys.executable, str(FRAMES / "speed_verdict.py"), "--list"],
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=BOUND,
         )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn(HOLD, done.stdout)
@@ -324,7 +325,7 @@ class TheCommand(unittest.TestCase):
             ],
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=BOUND,
         )
         self.assertEqual(done.returncode, 2)
         self.assertIn("no moment is named 'nope'", done.stderr)
@@ -371,10 +372,7 @@ class TheCommand(unittest.TestCase):
                 ],
                 env=env,
             )
-            for _ in range(500):
-                if held.exists():
-                    break
-                time.sleep(0.02)
+            until(held.exists, "the other job holds a slot", lambda: other.poll() is None)
             # A ref that does not exist: given every slot, it could only stop at once.
             verdict_run = subprocess.Popen(
                 [sys.executable, str(FRAMES / "speed_verdict.py"), "no-such-ref-for-a-test"],
@@ -384,17 +382,23 @@ class TheCommand(unittest.TestCase):
                 text=True,
             )
             try:
-                status = ""
-                for _ in range(500):
-                    status = subprocess.run(
+                said = {"status": ""}
+
+                def waits_for_all():
+                    said["status"] = subprocess.run(
                         [sys.executable, heavy, "--status"],
                         env=env,
                         capture_output=True,
                         text=True,
                     ).stdout
-                    if held.exists() and "waiting 1" in status:
-                        break
-                    time.sleep(0.02)
+                    return "2 of 2 slots busy, 1 waiting" in said["status"]
+
+                until(
+                    waits_for_all,
+                    "the verdict holds one slot and waits for the other",
+                    lambda: verdict_run.poll() is None,
+                )
+                status = said["status"]
                 # One slot of two was free: it holds that one and still waits, for all.
                 self.assertIn("2 of 2 slots busy, 1 waiting", status)
                 self.assertRegex(
@@ -404,7 +408,7 @@ class TheCommand(unittest.TestCase):
                 verdict_run.kill()
                 verdict_run.wait()
                 go.write_text("x")
-                other.wait(timeout=20)
+                other.wait(timeout=BOUND)
 
     def test_the_exit_code_is_the_measurements_not_the_verdicts(self):
         better = [{"verdict": "better"}, {"verdict": "worse"}, {"verdict": "level"}]
