@@ -94,8 +94,8 @@ bypassing. To import it: `gh api -X POST repos/doodla/midnight-village/rulesets 
 When a check is added, renamed or removed, change the job's `name:` and the ruleset in the same
 commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), then import it again.
 
-**The hand-over** holds no one past `tool/foreground.py`'s bound, and says READY only on the
-files of the commit it names.
+**The hand-over and every job** (`tool/job_run.py`) hold no one past `tool/foreground.py`'s
+bound; READY names one commit's files.
 
 ## Adding a check
 
@@ -128,7 +128,7 @@ wall (GitHub is), and fails open.
 | Event | Script |
 |---|---|
 | PreToolUse Agent, Task, Workflow; `mcp__` tools | `.claude/guardrails/runner.py`: repo agents only, model and effort pinned; no connector for a subagent |
-| PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops) |
+| PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
 | SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base |
 | SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on`; the lead's notes and the header that says how to keep them |
 | PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |

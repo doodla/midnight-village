@@ -2,7 +2,8 @@
 """The queue every heavy command goes through, so a machine is never asked for more than it has.
 
     just heavy <command...>        run it when a slot is free (waits its turn)
-    just heavy --status            who holds a slot, since when, who waits
+    just heavy --status [<job>]    who holds a slot, since when, who waits; or one job
+    just heavy --start <command...> | --ask [<job>] | --again <job>    jobs (tool/jobs.py)
     tool/heavy.py [--name WORDS] [--alone] [--] <command...>
 
 `--alone` takes every slot, for a job whose numbers another job beside it would skew (a
@@ -29,6 +30,9 @@ overrides), the rest wait in the order they came.
   (`CI` set) one job has the whole machine, so nothing queues.
 - Each run records its time and its peak memory (the sum over every process it
   started) in `history.jsonl`, and prints them at the end: that is how SLOTS is chosen.
+  A run that held a helper in the foreground says so (`foreground`, `root`): none may
+  pass tool/foreground.py's bound (test_jobs.py); a longer one is a job.
+- Two jobs that write one worktree's Flutter build folders never run at once (`uses`).
 
 State lives in `HEAVY_DIR` (default /tmp/midnight-village-heavy), shared by every
 checkout and session on the machine.
@@ -42,6 +46,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from heavy_uses import toplevel, uses  # noqa: E402
 
 # Measured on 27 Nov 2026, 15 GB and 4 cores: the largest job peaked at 3.2 GB, and five
 # Flutter builds at once restarted the machine. Re-measure when the machine changes.
@@ -212,8 +219,22 @@ class Queue:
         and stays first in line, so no job behind it takes a slot that frees."""
         fcntl.flock(self.gate, fcntl.LOCK_EX)
         try:
-            ahead = [p for p, _ in self.line(sweep=True) if p.name < place.name]
-            if ahead:
+            taken = {
+                use
+                for number, holder in self.holders()
+                if number not in held
+                for use in holder.get("uses", [])
+            }
+            wants = set(info.get("uses", []))
+            for path, waiter in self.line(sweep=True):
+                theirs = set(waiter.get("uses", []))
+                # One ahead holds this one back, unless all that keeps it waiting is a
+                # thing only it needs (its worktree's build folders, held by a job).
+                if path.name < place.name and (
+                    waiter.get("alone") or not theirs & taken or theirs & wants
+                ):
+                    return False
+            if wants & taken:
                 return False
             needs = self.slots if info.get("alone") else 1
             for number in range(1, self.slots + 1):
@@ -395,6 +416,14 @@ def record(root: Path, row: dict) -> None:
         pass  # a history that cannot be kept is no reason to fail a job
 
 
+def held_a_helper(seconds: float) -> dict:
+    """A run a helper waited on in its own shell, not a job's step: how long, and where."""
+    env = os.environ
+    if env.get("CI") or env.get("HEAVY_JOB") or not env.get("CLAUDECODE"):
+        return {}
+    return {"foreground": round(seconds), "root": str(toplevel(Path.cwd()))}
+
+
 def passes_through(env) -> bool:
     return bool(env.get("HEAVY_SLOT")) or bool(env.get("CI"))
 
@@ -453,8 +482,8 @@ def wait_for_slot(queue: Queue, info: dict) -> tuple[list[int], float]:
                 f"heavy: waiting for {what()} ({len(held)} of {queue.slots} busy): number {mine}"
                 f" in line, {span(time.monotonic() - queued)} so far."
                 f" Running: {running or 'nothing (your turn soon)'}."
-                "  `just heavy --status` shows it. Do not poll: start this command"
-                " with run_in_background and end your turn."
+                "  `just heavy --status` shows it. Do not poll: `just heavy --start"
+                " <command>` runs it as a job and `just heavy --ask` answers in pieces."
             )
         time.sleep(0.5)
         got = queue.try_take(place, info, mine_held)
@@ -470,8 +499,19 @@ def main(argv: list[str]) -> int:
     name = None
     alone = False
     args = list(argv)
+    if (
+        args[:1] in (["--start"], ["--ask"], ["--again"])
+        or (args[:1] == ["--status"]
+        and len(args) == 2)
+    ):
+        import jobs
+
+        return jobs.main(args)
     if args[:1] == ["--status"]:
+        import jobs
+
         print(status_text(Queue(state_dir(), slot_count())))
+        print("\n".join(jobs.listing()))
         return 0
     while args[:1] in (["--name"], ["--alone"]):
         if args[0] == "--alone":
@@ -484,7 +524,9 @@ def main(argv: list[str]) -> int:
         args = args[1:]
     if not args:
         print(
-            "usage: just heavy <command...>   |   just heavy --status", file=sys.stderr
+            "usage: just heavy <command...> | --status [<job>] | --start <command...>"
+            " | --ask [<job>] | --again <job>",
+            file=sys.stderr,
         )
         return 2
     if passes_through(os.environ):
@@ -496,6 +538,7 @@ def main(argv: list[str]) -> int:
         "where": Path.cwd().name,
         "queued": time.time(),
         "user": os.environ.get("USER", ""),
+        "uses": uses(args, Path.cwd()),
         **({"alone": True} if alone else {}),
     }
     slot_fds, waited = wait_for_slot(queue, info)
@@ -516,6 +559,7 @@ def main(argv: list[str]) -> int:
             "peak_mb": peak,
             "exit": code,
             "at": time.strftime("%Y-%m-%d %H:%M"),
+            **held_a_helper(waited + took),
         },
     )
     for fd in slot_fds:
