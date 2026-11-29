@@ -58,10 +58,7 @@ List<(ArtImage, Size)> _roleArt(Skin skin, RoleId role, WerewolfPortrait wolf) {
 /// who joins is drawn on the frame the join arrives, so every sigil is
 /// decoded at start, not when its player sits down. All are small.
 List<(ArtImage, Size)> sigilArt(Skin skin, double devicePixelRatio) => [
-  for (final image in [
-    for (final token in TokenId.values) skin.art.token(token),
-    skin.art.end.piece(EndPiece.seal),
-  ])
+  for (final image in [...skin.art.tokens, skin.art.end.piece(EndPiece.seal)])
     for (final box in image.decodeSteps(devicePixelRatio)) (image, box),
 ];
 

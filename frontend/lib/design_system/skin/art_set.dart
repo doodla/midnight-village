@@ -407,6 +407,10 @@ class ArtSet {
   ArtImage token(TokenId token) =>
       ArtImage('$folder/tokens/${token.name}.webp', pixels: tokenPixels);
 
+  /// Every token's picture: what is decoded ahead (`sigilArt`), never a way
+  /// to pick a player's token.
+  List<ArtImage> get tokens => [for (final t in TokenId.values) token(t)];
+
   ArtImage scene(Scene scene) => ArtImage(
     '$folder/scenes/${scene.fileName}.webp',
     pixels: scenePixels[scene]!,
