@@ -275,7 +275,7 @@ APP: tuple[Break, ...] = (
                 "    final ruleRoom = captionHeight + ruleSlack;\n",
             ),
         ),
-        tests=("frontend/test/screen_cases/sweep_1of4_test.dart::06-night-board-4",),
+        tests=("frontend/test/screen_cases/sweep_3of4_test.dart::06-night-board-4",),
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(
