@@ -37,9 +37,10 @@ from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E40
 
 POLL = 2.0
 HEARTBEAT = 30
-FILE_LINE = re.compile(r"^\S+\.\w+:\d+")
-FAILING = re.compile(r"FAILED|FAIL\b|Error|error:|Traceback|\[E\]|✗|failed")
-NOT_FAILING = re.compile(r"\b0 (errors?|failed|failures)\b|^heavy: ")
+NAMED = re.compile(r"^(FAIL|ERROR):|^FAILED\b|\bFAILED \S|^\[E\]|✗")
+FILE_LINE = re.compile(r"^[\w./-]+\.\w+:\d+")
+FAILING = re.compile(r"FAILED|FAIL\b|Error|error:|Traceback|failed")
+NOT_FAILING = re.compile(r"\b0 (errors?|failed|failures)\b|^heavy: |Warning\b")
 
 
 def home() -> Path:
@@ -112,11 +113,11 @@ def stretches(path: Path) -> list[dict]:
 
 
 def first_failure(text: str) -> str:
-    """The line most likely to say what failed: a file:line, else a failing word, else
-    the last line."""
+    """The line most likely to say what failed: a test named as failing, else a
+    file:line, else a failing word, else the last line."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     lines = [line for line in lines if not NOT_FAILING.search(line)]
-    for pattern in (FILE_LINE, FAILING):
+    for pattern in (NAMED, FILE_LINE, FAILING):
         found = next((line for line in lines if pattern.search(line)), None)
         if found:
             return found[:200]

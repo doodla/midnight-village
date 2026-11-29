@@ -167,6 +167,24 @@ class FastPart(Tip):
         self.assertIn("Waited in the foreground: ", self.target.read_text())
 
 
+class FirstFailure(unittest.TestCase):
+    def test_a_test_named_as_failing_comes_before_a_warning_with_a_file_line(self):
+        log = (
+            "....../usr/lib/python3/unittest/suite.py:107: ResourceWarning: unclosed file\n"
+            "FAIL: test_vote (test_x.Vote.test_vote)\n"
+            "AssertionError: 1 != 2\n"
+        )
+        self.assertEqual(
+            handover_run.first_failure(log), "FAIL: test_vote (test_x.Vote.test_vote)"
+        )
+
+    def test_a_lint_line_names_its_file(self):
+        log = "Found 1 error.\nbackend/apps/a.py:3:1: E501 line too long\n"
+        self.assertEqual(
+            handover_run.first_failure(log), "backend/apps/a.py:3:1: E501 line too long"
+        )
+
+
 class Background(Tip):
     def test_it_outlives_its_starter_fills_the_file_and_says_ready_only_at_the_end(
         self,

@@ -394,13 +394,26 @@ class CheapestFirst(unittest.TestCase):
             with unittest.mock.patch.dict(os.environ, {"HEAVY_SLOT": "1"}):
                 with contextlib.redirect_stdout(io.StringIO()):
                     results = tool.run_until_failure(steps)
-            self.assertEqual([(ok, what) for ok, what, _ in results], [(True, "first"), (False, "second")])
+            self.assertEqual(
+                [(ok, what) for ok, what, _ in results],
+                [(True, "first"), (False, "second")],
+            )
             self.assertFalse(marker.exists())
 
 
 class NeverSilent(unittest.TestCase):
     """A builder's run "timed out at 500 s" having printed nothing: the plan says
     what it will cost before it starts, and a quiet step says it is alive."""
+
+    def setUp(self):
+        import os
+        import unittest.mock
+
+        # its steps run at once, not in the machine's heavy queue: in a commit's 100 s
+        # these waited minutes for a slot and the gate ran out of time
+        patch = unittest.mock.patch.dict(os.environ, {"HEAVY_SLOT": "1"})
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_every_step_of_a_plan_has_a_guess_and_none_is_the_fallback(self):
         tool = load(REPO)
