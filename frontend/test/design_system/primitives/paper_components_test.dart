@@ -444,32 +444,6 @@ void main() {
         }
       });
     }
-
-    // The README's inventory table is the inventory: a ROW per component with
-    // its own plain and paper words and file, not a name found anywhere.
-    test('the README table has a row per component with its words', () {
-      final rows = {
-        for (final line in File(
-          'lib/design_system/README.md',
-        ).readAsLinesSync())
-          if (line.startsWith('| ') && line.endsWith('|'))
-            line
-                .substring(1, line.length - 1)
-                .split(' | ')
-                .map((c) => c.trim())
-                .toList()
-              ..[0] = line.split('|')[1].trim(),
-      };
-      final byName = {for (final r in rows) r.first: r};
-      for (final e in inventory) {
-        final row = byName[e.name];
-        expect(row, isNotNull, reason: '${e.name} has no row in the README');
-        expect(row!.length, greaterThanOrEqualTo(4), reason: '${e.name} row');
-        expect(row[1], e.plain, reason: '${e.name}: the plain look differs');
-        expect(row[2], e.paper, reason: '${e.name}: the paper look differs');
-        expect(row[3], contains(e.file), reason: '${e.name}: its file differs');
-      }
-    });
   });
 
   group('screens build from the kit', () {

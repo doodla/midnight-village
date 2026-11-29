@@ -275,7 +275,7 @@ scene-frames *args:
 night-frames *args:
     {{frontend_just}} night-frames {{args}}
 
-# The cold-read pack of first-game journeys (see frontend/lib/design_system/README.md)
+# The cold-read pack of first-game journeys (the journeys: frontend/test/helpers/sheet/pack_journeys.dart)
 playtest-pack *args:
     {{frontend_just}} playtest-pack {{args}}
 

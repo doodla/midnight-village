@@ -148,4 +148,4 @@ The following rules must be enforced server-side during game setup (lobby → ga
 | Role uniqueness | Most roles have max 1 card; Werewolf has max 2, Villager has max 3, Mason has exactly 0 or 2 |
 | Minimum roles | At least player_count + 3 total cards must be selected |
 
-For expansion-specific setup constraints (Alpha Wolf's +4 card count, Center Werewolf card requirement), see [daybreak-overview.md](daybreak-overview.md).
+For expansion-specific setup constraints (Alpha Wolf's +4 card count, Center Werewolf card requirement), see [daybreak-overview.md](../../later/daybreak-overview.md).

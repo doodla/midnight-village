@@ -10,7 +10,9 @@ breaks. So the reading is measured, as tokens (characters / 4), and held to limi
 - each role's read-first path: the CLAUDE.md files it works under, its agent
   definition, every document those or its brief tell it to read, and its brief;
 - each file of our skills (tool/skills.py), read whole when the skill is called;
-- the whole instruction surface: every tracked Markdown file.
+- the whole instruction surface: every tracked Markdown file but the parked ones
+  (`PARKED`: the owner's ideas for later games), and any file one of them tells
+  its reader to read, parked or not.
 
 The rule is the file-size rule (tool/check_file_sizes.py), with no list to keep:
 something under its limit on main may not pass it; something already over it on
@@ -55,6 +57,7 @@ ALWAYS = ["CLAUDE.md", "backend/CLAUDE.md", "frontend/CLAUDE.md"]
 BACKEND = ["CLAUDE.md", "backend/CLAUDE.md"]
 FRONTEND = ["CLAUDE.md", "frontend/CLAUDE.md"]
 SCREENS = "<every screen>"
+PARKED = "docs/later/"
 # role: (its agent definition, the CLAUDE.md files it works under, its briefs)
 ROLES = {
     "backend builder": ("backend-developer", BACKEND, ["server"]),
@@ -90,13 +93,15 @@ def load(name: str):
 
 
 def surface(problems: list[str] | None = None) -> list[str]:
-    """Every instruction file: tracked Markdown, skills included.
-    (A role path adds any other text file it is told to read:
-    `measure`.) Every read sentence in them is checked for a file the budget cannot count."""
-    docs = DOCS.glob("*.md")
+    """Every instruction file: tracked Markdown outside PARKED, skills included, and
+    every file they tell their reader to read. (A role path adds any other text file
+    it is told to read: `measure`.) Every read sentence in them is checked for a file
+    the budget cannot count."""
+    docs = [p for p in DOCS.glob("*.md") if not p.startswith(PARKED)]
+    told: set[str] = set()
     for path in docs:
-        named_reads(path, DOCS.text(path), problems)
-    return docs
+        told.update(named_reads(path, DOCS.text(path), problems))
+    return docs + sorted(p for p in told if p.endswith(".md") and p not in docs)
 
 
 def sentences(text: str) -> list[str]:
