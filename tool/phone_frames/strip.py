@@ -12,7 +12,9 @@ holds one row of COLUMNS phones.
 
 `draw(folder, beside=other)` lays the same moment of a second film (main's, `just
 play-through`'s later pieces) beside each row: each film then gets half the columns,
-this one on the left. Without one, one film takes every column.
+this one on the left. Without one, one film takes every column. A still beside a still
+fills its empty column with the part where the two differ (differing_box), up to ZOOM
+times larger, the same part on both sides: a name a pixel covers is read there.
 
     python3 tool/phone_frames/strip.py <film folder> [<film beside it>]
 """
@@ -21,7 +23,7 @@ import math
 import os
 import sys
 
-from film import read
+from film import THRESHOLD, read
 
 LONG = 1568
 PHONE = 390
@@ -30,6 +32,8 @@ SEAM = 4  # between this film's half and the other's
 HEAD = 30  # the moment's name above its row
 FOOT = 24  # a frame's number and time under it
 COLUMNS = (LONG + GAP) // (PHONE + GAP)
+ZOOM = 2  # the most a still's differing part is enlarged
+MARGIN = 10  # px of screen kept around it
 
 
 def phone_height(size):
@@ -100,6 +104,40 @@ def label(line):
     return text
 
 
+def differing_box(a, b, boxes=(), margin=MARGIN):
+    """Where two stills of a phone's size differ (a pixel moved by more than THRESHOLD),
+    with `margin` around it; their stage clocks' boxes (`boxes`) left out; None when
+    nothing differs."""
+    from PIL import ImageChops, ImageDraw
+
+    a, b = a.convert("L"), b.convert("L")
+    for picture in (a, b):
+        draw = ImageDraw.Draw(picture)
+        for c in boxes:
+            draw.rectangle([c["x"] - 2, c["y"] - 2, c["x"] + c["w"] + 2, c["y"] + c["h"] + 2], fill=0)
+    found = ImageChops.difference(a, b).point(lambda v: 255 if v > THRESHOLD else 0).getbbox()
+    if not found:
+        return None
+    left, top, right, bottom = found
+    return (
+        max(0, left - margin),
+        max(0, top - margin),
+        min(a.size[0], right + margin),
+        min(a.size[1], bottom + margin),
+    )
+
+
+def zoomed(a, b, box, tall):
+    """Both stills' `box`, enlarged as far as a column holds and at most ZOOM times;
+    None when that is no larger than the frame itself."""
+    w, h = box[2] - box[0], box[3] - box[1]
+    scale = min(ZOOM, PHONE / w, tall / h) * PHONE / a.size[0]
+    if scale <= 1.2 * PHONE / a.size[0]:
+        return None
+    size = (round(w * scale), round(h * scale))
+    return [x.crop(box).resize(size) for x in (a, b)]
+
+
 def _font(size):
     from PIL import ImageFont
 
@@ -159,6 +197,21 @@ def draw(folder, beside=None, out=None):
                         width=4,
                     )
                 d.text((x + 4, HEAD + tall + 3), label(line), fill=colour, font=foot)
+            if two and p == 1 and len(my_lines) == len(their_lines) == 1:
+                still = [films[f][0] for f in (0, 1)]
+                if all(x["kind"] == "still" for x in still):
+                    pictures = []
+                    for f, line in enumerate(still):
+                        with Image.open(os.path.join(folders[f], line["file"])) as im:
+                            pictures.append(im.convert("RGB"))
+                    clocks = [x["clock"] for x in still if x.get("clock")]
+                    box = differing_box(*pictures, clocks)
+                    parts = zoomed(*pictures, box, tall) if box else None
+                    for f, part in enumerate(parts or []):
+                        x = x_of(1 + f * (COLUMNS // 2), two)
+                        page.paste(part, (x, HEAD))
+                        said = f"where they differ, x{part.size[0] * pictures[0].size[0] / (PHONE * (box[2] - box[0])):.1f}"
+                        d.text((x + 4, HEAD + tall + 3), said, fill=(170, 200, 255), font=foot)
             file = f"strip-{number:03d}.png"
             page.save(os.path.join(out, file))
             pages.setdefault(name, []).append(file)

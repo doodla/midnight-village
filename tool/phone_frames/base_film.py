@@ -347,6 +347,7 @@ def run(args, command):
         beside.write_stopped(out, ref, stop.line)
         return stop.code
     facts.update(table=args.table, moments=args.moments, slow_at=args.slow_at)
+    facts["intent"] = getattr(args, "intent", "")
     facts["games"] = args.games
     main_folder, reused, main_code = main_film(args, facts["main"], command)
     facts["main_film"], facts["main_reused"] = str(main_folder), reused
