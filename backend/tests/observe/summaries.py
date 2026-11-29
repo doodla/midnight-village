@@ -22,6 +22,7 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
 
     body: dict[str, Any] = {
         "v": 1,
+        "cause_within_ms": 1000,
         "commit": "faf62a1c0ffee",
         "end": "end_board",
         "env": {
@@ -46,6 +47,12 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
                 "total": ms(150, 600),
             },
             "vote tap player_row": {"n": 4, "screen": ms(16, 60, 4)},
+            "table tap other": {
+                "n": 5,
+                "idle": 3,
+                "heard": ms(1, 5, 5),
+                "total": ms(30, 60, 2),
+            },
         },
         "frames": {
             "talk": {"frames": 900, "over_50": 12, "over_100": 3, "worst": 180.0},
@@ -58,6 +65,7 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
                 "first": ms(30, 60, 1),
                 "content": ms(80, 200, 1),
             },
+            "nightBoard > yourCard (none)": {"n": 2},
         },
         "requests": {
             "POST /api/onuw/games/·/ready/": {
@@ -66,6 +74,9 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
                 "server": [50.0, 100.0, 50.0, 50.0, 150.0, 50.0],
                 "connect": ms(8, 30),
                 "outside": ms(30, 250),
+                "setup": [0.0, 0.0, 0.0, 0.0, 0.0, 140.0],
+                "before": ms(150, 300),
+                "wait": ms(250, 400),
             },
             "GET /api/onuw/games/·/me/": {"n": 3, "round": ms(60, 1900, 3)},
         },

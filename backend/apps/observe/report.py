@@ -6,6 +6,12 @@ how many were a game's end.
 Every summary holds, per kind of tap and per leg, up to 16 of its values spread over
 their range (``field_summary.dart``); merging them gives the median and the 90th
 percentile of each leg without keeping every tap.
+
+Frames and screen changes are per kind of phone. A screen change is timed only when its
+summary bounds the cause (``cause_within_ms``) and it had one; the rest are counted in
+``uncaused``: ``none`` (nothing within the bound before it) or ``older build`` (a build
+that took any last input as the cause, however old). A tap's ``idle`` counts the ones that
+started nothing, which have no times.
 """
 
 from __future__ import annotations
@@ -17,7 +23,7 @@ from typing import Any
 
 from apps.core.wire import wire_time
 
-from .summary import CHANGE_LEGS, REQUEST_LEGS, TAP_LEGS
+from .summary import CHANGE_LEGS, REQUEST_LEGS, TAP_COUNTS, TAP_LEGS
 
 MOST_ROWS = 30
 MOST_LATEST_COLD = 10
@@ -52,8 +58,9 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
     commits: dict[str, int] = defaultdict(int)
     devices: dict[str, int] = defaultdict(int)
     taps: dict[tuple[str, str], dict[str, Any]] = {}
-    frames: dict[str, dict[str, float]] = {}
-    changes: dict[str, dict[str, Any]] = {}
+    frames: dict[tuple[str, str], dict[str, float]] = {}
+    changes: dict[tuple[str, str], dict[str, Any]] = {}
+    uncaused: dict[tuple[str, str, str], int] = defaultdict(int)
     requests: dict[str, dict[str, Any]] = {}
     cold_counts = {"boot": 0, "db_wake": 0, "summaries_with_any": 0}
     cold_latest: list[dict[str, Any]] = []
@@ -62,6 +69,9 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
         into: dict[str, Any], entry: dict[str, Any], names: Iterable[str]
     ) -> None:
         into["n"] = into.get("n", 0) + entry.get("n", 0)
+        for name in TAP_COUNTS:
+            if entry.get(name):
+                into[name] = into.get(name, 0) + entry[name]
         for name in names:
             into.setdefault(name, []).extend(entry.get(name, []))
 
@@ -73,13 +83,19 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
             merge(taps.setdefault((kind, row.device), {}), entry, TAP_LEGS)
         for screen, entry in body.get("frames", {}).items():
             into = frames.setdefault(
-                screen, {"frames": 0, "over_50": 0, "over_100": 0, "worst": 0.0}
+                (screen, row.device),
+                {"frames": 0, "over_50": 0, "over_100": 0, "worst": 0.0},
             )
             for name in ("frames", "over_50", "over_100"):
                 into[name] += entry.get(name, 0)
             into["worst"] = max(into["worst"], entry.get("worst", 0.0))
+        bounded = "cause_within_ms" in body
         for change, entry in body.get("screens", {}).items():
-            merge(changes.setdefault(change, {}), entry, CHANGE_LEGS)
+            if change.endswith("(none)") or not bounded:
+                why = "none" if change.endswith("(none)") else "older build"
+                uncaused[(change, row.device, why)] += entry.get("n", 0)
+            else:
+                merge(changes.setdefault((change, row.device), {}), entry, CHANGE_LEGS)
         for path, entry in body.get("requests", {}).items():
             merge(requests.setdefault(path, {}), entry, REQUEST_LEGS)
         seen = body.get("cold", [])
@@ -96,23 +112,37 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
                 )
 
     tap_rows = [
-        {"kind": kind, "device": dev, "taps": e["n"], "legs": _legs(e, TAP_LEGS)}
+        {
+            "kind": kind,
+            "device": dev,
+            "taps": e["n"],
+            **{name: e[name] for name in TAP_COUNTS if e.get(name)},
+            "legs": _legs(e, TAP_LEGS),
+        }
         for (kind, dev), e in taps.items()
     ]
     tap_rows.sort(key=lambda r: (-r["taps"], r["kind"], r["device"]))
     screen_rows = [
         {
             "screen": screen,
+            "device": dev,
             **f,
             "share_over_50": round(f["over_50"] / f["frames"], 3) if f["frames"] else 0,
         }
-        for screen, f in frames.items()
+        for (screen, dev), f in frames.items()
     ]
-    screen_rows.sort(key=lambda r: (-r["over_100"], -r["over_50"], r["screen"]))
+    screen_rows.sort(
+        key=lambda r: (-r["over_100"], -r["over_50"], r["screen"], r["device"])
+    )
     change_rows = [
-        {"change": change, "n": e["n"], **_legs(e, CHANGE_LEGS)}
-        for change, e in changes.items()
+        {"change": change, "device": dev, "n": e["n"], **_legs(e, CHANGE_LEGS)}
+        for (change, dev), e in changes.items()
     ]
+    uncaused_rows = [
+        {"change": change, "device": dev, "n": n, "why": why}
+        for (change, dev, why), n in uncaused.items()
+    ]
+    uncaused_rows.sort(key=lambda r: (-r["n"], r["change"], r["device"]))
     change_rows.sort(key=lambda r: -((r.get("content") or {}).get("p90") or 0))
     request_rows = [
         {"path": path, "n": e["n"], **_legs(e, REQUEST_LEGS)}
@@ -129,6 +159,7 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
         "taps": tap_rows[:MOST_ROWS],
         "screens": screen_rows[:MOST_ROWS],
         "changes": change_rows[:MOST_ROWS],
+        "uncaused": uncaused_rows[:MOST_ROWS],
         "requests": request_rows[:MOST_ROWS],
         "cold": {**cold_counts, "latest": cold_latest},
     }

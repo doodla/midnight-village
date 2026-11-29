@@ -1,3 +1,5 @@
+import 'perf_records.dart';
+
 final _clock = Stopwatch()..start();
 
 /// Off the web: a clock from the app's start (the recorder is web only; tests
@@ -8,7 +10,6 @@ Map<String, Object?> perfEnvironment() => const {};
 
 void perfPrepare() {}
 
-({double start, double end})? perfResourceTiming(String url, double after) =>
-    null;
+NetTiming? perfResourceTiming(String url, double after) => null;
 
 void perfClearResourceTimings() {}
