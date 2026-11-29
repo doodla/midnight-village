@@ -110,18 +110,12 @@ void main() {
       expect(looked.single['action_type'], 'peek_player');
       expect(looked.single['revealed_info']['target_name'], 'Cara');
 
-      // My night: up by itself as the talk opens (her night told her
-      // something), put away by a touch; then shown while it is held, the
-      // same words.
       final said = NightStoryCopy.seerPlayer.fill({
         'name': 'Cara',
         'role': 'Werewolf',
       });
-      expect(r.myNightUp, isTrue);
-      await r.putAwayMyNight(() async {
-        expect(r.readMyNight().any((t) => t.contains(said)), isTrue);
-        await r.shoot('talk-open');
-      });
+      expect(r.myNightUp, isFalse);
+      await r.shoot('talk-open');
       await r.openMyNight(() async {
         expect(r.readMyNight().any((t) => t.contains(said)), isTrue);
         await r.shoot('talk-my-night');

@@ -12,11 +12,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
-import '../test/helpers/component_sheet.dart' show learnedOverrides;
+import '../test/helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../test/helpers/pump_skinned.dart';
 import '../test/helpers/sheet/story_samples.dart';
 
@@ -73,12 +74,13 @@ void main() {
             me: GameMe.fromJson(allNights[night]!()),
             clock: Countdown.held(192),
             onReady: () {},
-            openNight: true,
           ),
         ),
       );
       await tester.pump();
+      final finger = await holdDown(tester, find.byType(SealedNote));
       await _save(tester, name);
+      await finger.up();
     });
   }
 }

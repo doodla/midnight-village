@@ -23,7 +23,7 @@ class _Page {
   var renewals = 0;
 
   /// Whether the service worker can be brought up to date (false: the
-  /// update failed or no new worker came within its bound).
+  /// update failed or the new worker was discarded).
   var workerRenews = true;
 
   /// When set, the worker takes over when this completes.

@@ -824,14 +824,11 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('08 with My night up as it opens: Back puts it away (it is on '
-        'the board, not a sheet); then nothing', (tester) async {
+    testWidgets('08 opens with My night sealed: Back does nothing', (
+      tester,
+    ) async {
       final platform = _Platform.listen(tester);
       final s = await _game(tester, 'me_discussion_choose_seer');
-      await s.settle(tester);
-      expect(find.byType(MyNightPanel), findsOneWidget);
-
-      await _back(tester);
       await s.settle(tester);
       expect(find.byType(MyNightPanel), findsNothing);
       expect(find.byType(DeckPile), findsWidgets);
@@ -870,8 +867,6 @@ void main() {
     addTearDown(tester.view.reset);
     final s = await _game(tester, 'me_talk_ready');
     await s.settle(tester);
-    // My night is open on arrival: Back puts it away.
-    await _back(tester);
     final card = find.byType(DeckPile).first;
     await tester.ensureVisible(card);
     await tester.longPress(card);

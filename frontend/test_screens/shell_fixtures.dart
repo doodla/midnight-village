@@ -2,7 +2,6 @@ import '../test/helpers/finger.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -264,10 +263,9 @@ Future<void> pumpNightTenLong(WidgetTester tester, {double textScale = 1}) =>
 /// board's wave.
 const _firstTalk = {Cue.hold, Cue.nightChoose};
 
-/// 08 as the night ends: the sun, and My night open once, no hold (the
-/// night told this phone something it has not seen at the talk), nobody
-/// ready. Game 7, Ana the Seer: "Cleo's card was: Werewolf."
-Future<ShellSetup> pumpTalkOpen(
+/// 08 as the night ends: My night sealed, nobody ready. Game 7, Ana the
+/// Seer (held: "Cleo's card was: Werewolf.").
+Future<ShellSetup> pumpTalkSeer(
   WidgetTester tester, {
   double textScale = 1,
   Set<Cue> learned = _firstTalk,
@@ -278,37 +276,16 @@ Future<ShellSetup> pumpTalkOpen(
   textScale: textScale,
 );
 
-/// A tap puts the open My night away: the box, the deck under it.
-Future<void> _putAway(WidgetTester tester, ShellSetup setup) async {
-  final face = find.byType(NightStoryView);
-  if (face.evaluate().isEmpty) return;
-  await pressAtLikeAFinger(
-    tester,
-    tester.getRect(face).topCenter + const Offset(0, 24),
-  );
-  await setup.settle(tester);
-}
-
-/// 08 once the open My night is put away: the box and the deck.
-Future<ShellSetup> pumpTalkPutAway(
-  WidgetTester tester, {
-  double textScale = 1,
-}) async {
-  final setup = await pumpTalkOpen(tester, textScale: textScale);
-  await _putAway(tester, setup);
-  return setup;
-}
-
-/// 08 on the Drunk's phone at game 8's nine-seat table, as the talk opens:
-/// "You took Middle, unseen.", open.
-Future<void> pumpTalkOpenDrunk(WidgetTester tester) => _shell(
+/// 08 on the Drunk's phone at game 8's nine-seat table, as the talk opens
+/// (held: "You took Middle, unseen.").
+Future<void> pumpTalkDrunk(WidgetTester tester) => _shell(
   tester,
   sheet.recordedMe('me_discussion_choose_drunk'),
   learned: Cue.values.toSet(),
 );
 
-/// 08 on a phone whose night told it nothing (Esme, a Villager): nothing
-/// opens; My night says "You slept." when held.
+/// 08 on a phone whose night told it nothing (Esme, a Villager): My night
+/// says "You slept." when held.
 Future<void> pumpTalkSlept(WidgetTester tester) => _shell(
   tester,
   sheet.recordedMe('me_discussion_choose_villager'),
@@ -321,14 +298,13 @@ Future<void> pumpTalkHeldNight(
   WidgetTester tester,
   Map<String, dynamic> me,
 ) async {
-  final setup = await _shell(tester, me, learned: Cue.values.toSet());
-  await _putAway(tester, setup);
+  await _shell(tester, me, learned: Cue.values.toSet());
   await holdDown(tester, find.byType(SealedNote));
 }
 
 /// 08 with My night held: its story (Cleo's card).
 Future<void> pumpTalkHeld(WidgetTester tester) async {
-  await pumpTalkPutAway(tester);
+  await pumpTalkSeer(tester);
   await holdDown(tester, find.byType(SealedNote));
 }
 
@@ -339,12 +315,11 @@ void _answerSeen(ShellSetup setup) =>
 /// 08 on the Doppelganger's phone (game 8), held a second time: window 1's
 /// page, after the result.
 Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
-  final setup = await _shell(
+  await _shell(
     tester,
     sheet.recordedMe('me_discussion_choose_doppelganger'),
     learned: _firstTalk,
   );
-  await _putAway(tester, setup);
   final first = await holdDown(tester, find.byType(SealedNote));
   await first.up();
   await tester.pump();
@@ -352,40 +327,37 @@ Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
 }
 
 /// 08 after "Ready to vote", as `/me/` has it: "Ready ✓", one of five
-/// ready (My night put away).
-Future<void> pumpTalkReady(WidgetTester tester) async {
-  final setup = await _shell(tester, sheet.recordedMe('me_talk_ready'));
-  await _putAway(tester, setup);
-}
+/// ready.
+Future<void> pumpTalkReady(WidgetTester tester) =>
+    _shell(tester, sheet.recordedMe('me_talk_ready'));
 
 /// 08 when a ready got no answer: "Not sent." with "Try again".
 Future<void> pumpTalkNotSent(WidgetTester tester) async {
-  final setup = await pumpTalkOpen(tester, learned: Cue.values.toSet());
-  await _putAway(tester, setup);
+  final setup = await pumpTalkSeer(tester, learned: Cue.values.toSet());
   setup.failPost('/ready/');
   await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
   await setup.settle(tester);
 }
 
-/// 08 on a recorded talk [me], every cue learned, My night put away.
-Future<void> pumpTalkAt(WidgetTester tester, Map<String, dynamic> me) async =>
-    _putAway(tester, await _shell(tester, me, learned: Cue.values.toSet()));
+/// 08 on a recorded talk [me], every cue learned.
+Future<void> pumpTalkAt(WidgetTester tester, Map<String, dynamic> me) =>
+    _shell(tester, me, learned: Cue.values.toSet());
 
-/// 08 at game 8's nine-seat table, on the Drunk's phone (put away).
+/// 08 at game 8's nine-seat table, on the Drunk's phone.
 Future<void> pumpTalkNine(WidgetTester tester) =>
     pumpTalkAt(tester, sheet.recordedMe('me_discussion_choose_drunk'));
 
-/// 08 at seven with eight roles, as the owner's table had (put away).
+/// 08 at seven with eight roles, as the owner's table had.
 Future<void> pumpTalkEightRoles(WidgetTester tester) =>
     pumpTalkAt(tester, sheet.recordedMe('me_discussion_choose_hunter'));
 
-/// 08 with six roles as the mock has, their words the widest (put away).
+/// 08 with six roles as the mock has, their words the widest.
 Future<void> pumpTalkSixRoles(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.recordedMe('me_discussion_choose_doppelganger_hunter'),
 );
 
-/// 08 at three: game 7 without Dev and Esme (put away).
+/// 08 at three: game 7 without Dev and Esme.
 Future<void> pumpTalkThree(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.tableOf(
@@ -394,7 +366,7 @@ Future<void> pumpTalkThree(WidgetTester tester) => pumpTalkAt(
   ),
 );
 
-/// 08 at ten, with long names (game 8 and one more seat; put away).
+/// 08 at ten, with long names (game 8 and one more seat).
 Future<void> pumpTalkTenLong(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.tableOf(
@@ -546,7 +518,7 @@ Future<void> pumpNightOffline(WidgetTester tester) async {
 
 /// 08 with the phone offline.
 Future<void> pumpTalkOffline(WidgetTester tester) async {
-  final setup = await pumpTalkPutAway(tester);
+  final setup = await pumpTalkSeer(tester);
   await _offline(tester, setup);
 }
 

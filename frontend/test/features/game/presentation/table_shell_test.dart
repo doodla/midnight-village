@@ -33,8 +33,8 @@ String _button(WidgetTester tester) =>
 ButtonPhase _phase(WidgetTester tester) =>
     tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase;
 
-/// The talk opens a night that told this phone something and acknowledges
-/// it: that POST is answered.
+/// The first hold of My night acknowledges the night: that POST is
+/// answered.
 void _ack(ShellSetup s) => s.answerNightResultsSeen();
 
 /// [player]'s card on the night board.
