@@ -472,6 +472,11 @@ final List<PartSample> partsCatalogue = [
       ),
     ),
   ),
+  PartSample(
+    'ClockCandle',
+    PartState.rest,
+    (c) => const ClockCandle(share: 0.5),
+  ),
   PartSample('PaperMark', PartState.rest, (c) => const PaperMark(size: 30)),
   PartSample(
     'PaperSeal',

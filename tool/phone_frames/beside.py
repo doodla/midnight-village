@@ -2,8 +2,11 @@
 
 `write(out, change, main, facts)` draws the strips (strip.py, main's film on the right
 half of every page) into `out`, then compares the two films moment by moment and writes
-`READ-ME-FIRST.md` and `changed.json` beside them. One game is about 56 pages: the
-read-me is how a reader finds the few that matter.
+`READ-ME-FIRST.md`, `changed.json` and `rules.md` (play_rules.py: the rules a frame can
+break, for the changed moments' screens) beside them. One game is about 56 pages: the
+read-me is how a reader finds the few that matter. Its "Meant to change" quotes the
+pull request's intent (`--intent`): a difference it names is judged against the
+screen's spec, every other one against main's.
 
 The rule, for a still (the screen at rest) and a burst (the frames of a moment that
 moves) alike: each frame of one film is matched with the nearest frame of the same
@@ -27,9 +30,12 @@ import json
 import os
 
 import film
+import play_rules
+import play_verdict
 import strip
 
 SAME = film.SAME
+RULES = "rules.md"
 FIRST = 12  # pages listed by name under "Open these first"
 CLOCK_PAD = 2  # CSS px around the clock's box (its digits' edges, the JPEG's blur)
 CLOCK = (
@@ -47,6 +53,28 @@ NOISE = (
     " 7% of its steps), a running clock's digits (0.2 to 0.4%), and a burst's frame"
     " count moves by one to three. A still that differs, or a burst frame drawn"
     " nowhere in main's beyond that, is this change's."
+)
+
+
+JUDGED = (
+    "## How it is judged\n\n"
+    "Each frame of this change against main's nearest beside it, both ways: what main"
+    " shows that this lacks, and what this shows that main lacks. A difference is noise when the same"
+    " things are drawn, caught at another instant of their motion (the noise below);"
+    ' meant when "Meant to change" names it, and then a fault only if it breaks its'
+    " screen's section of `rules.md`; else a fault when a line of `rules.md` says a"
+    " player sees something wrong that main draws right. Something MISSING or WRONG in a"
+    " frame is a fault even inside the noise. Not judged here: taste, wording,"
+    " smoothness, speed, a fault main's frame shows too, a moment only main has (the"
+    " tool reports it), and in a SLOWED burst anything but what is drawn at each step"
+    " (its durations and clock are the slowed clock's).\n\n"
+)
+REPORT = (
+    "\n## The report\n\n`CLEAN` alone, or one block per fault:\n\n```\n"
+    + play_verdict.SHAPE
+    + "```\n\n"
+    + play_verdict.FIELD_WORDS
+    + "\n"
 )
 
 
@@ -251,22 +279,32 @@ def read_me(facts, judged, pages, sums):
     w = t.write
     w(f"# Play-through: {facts['ref']} merged with main\n\n")
     w(f"- Played: {table_line(facts)}, at 411 points wide, on the slowed phone.\n")
-    w(
-        f"- This change: {facts['ref']} at {facts['sha'][:12]}, played merged with main"
-        f" as {facts['merged'][:12]}; its film: `change/`.\n"
-    )
-    reused = "kept from an earlier play" if facts.get("main_reused") else "played now"
-    w(
-        f"- Main: {facts.get('onto', 'main')} at {facts['main'][:12]}; its film ({reused}):"
-        f" `{facts['main_film']}`.\n"
-    )
+    if facts.get("sha"):
+        w(
+            f"- This change: {facts['ref']} at {facts['sha'][:12]}, played merged with"
+            f" main as {facts['merged'][:12]}; its film: `change/`.\n"
+        )
+        reused = (
+            "kept from an earlier play" if facts.get("main_reused") else "played now"
+        )
+        w(
+            f"- Main: {facts.get('onto', 'main')} at {facts['main'][:12]}; its film"
+            f" ({reused}): `{facts['main_film']}`.\n"
+        )
+    else:
+        w("- This change: its film is `change/`; main's is the right of every page.\n")
     for side, lost in (facts.get("lost") or {}).items():
         if lost:
             w(f"- {side}'s play lost a moment: its film stops there.\n")
     w(
         "- Every page: a moment, this change on the left, main on the right; `#n` is"
-        " the frame's number in its own film.\n\n"
+        " the frame's number in its own film.\n"
     )
+    w(
+        f"- The rules to judge by: `{RULES}`, made from the app's rules and the spec.\n\n"
+    )
+    w(meant(facts.get("intent")))
+    w(JUDGED)
     changed, counted, _ = ranked(judged)
     w(NOISE + "\n\n" + CLOCK + "\n\n")
     w("## Open these first\n\n")
@@ -315,7 +353,24 @@ def read_me(facts, judged, pages, sums):
         )
     w("\n## Every page, changed ones first\n\n")
     w(" ".join(sums["open"]) + "\n")
+    w(REPORT)
     return t.getvalue()
+
+
+def meant(intent):
+    """The read-me's "Meant to change": what the pull request says the change is for."""
+    if not (intent or "").strip():
+        return (
+            "## Meant to change\n\nNothing was stated: every difference from main's is"
+            " unexplained.\n\n"
+        )
+    quoted = "\n".join(f"> {line}" for line in intent.strip().splitlines())
+    return (
+        "## Meant to change\n\nAs the pull request states it:\n\n"
+        f"{quoted}\n\nA difference this names is meant: judge it against its screen's"
+        f" spec in `{RULES}`, not against main. Every other difference from main's is"
+        " unexplained.\n\n"
+    )
 
 
 def counted_line(judged):
@@ -351,6 +406,8 @@ def record(out, facts, judged, pages):
         json.dump(data, f, indent=1)
     with open(os.path.join(out, "READ-ME-FIRST.md"), "w") as f:
         f.write(read_me(facts, judged, pages, sums))
+    with open(os.path.join(out, RULES), "w") as f:
+        f.write(play_rules.text(sums["changed_in_order"]))
     return data
 
 

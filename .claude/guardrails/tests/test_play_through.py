@@ -362,5 +362,42 @@ class TheSeededTables(unittest.TestCase):
         self.assertIn('dropdb --if-exists "${pg[@]}" "$db"', recipe)
 
 
+@unittest.skipUnless(PILLOW, "Pillow is not installed")
+class WhereTwoStillsDiffer(unittest.TestCase):
+    def stills(self):
+        from PIL import Image, ImageDraw
+
+        rng = random.Random(236)
+        a = Image.new("RGB", SIZE, (24, 22, 30))
+        draw = ImageDraw.Draw(a)
+        for _ in range(40):
+            x, y = rng.randrange(SIZE[0] - 20), rng.randrange(SIZE[1] - 20)
+            draw.rectangle([x, y, x + 12, y + 12], fill=(200, 190, 170))
+        b = a.copy()
+        ImageDraw.Draw(b).rectangle([180, 600, 200, 612], fill=(250, 250, 250))
+        return a, b
+
+    def test_the_box_holds_what_differs_and_a_margin_and_leaves_the_clock_out(self):
+        a, b = self.stills()
+        ImageDraw = __import__("PIL.ImageDraw", fromlist=["Draw"])
+        ImageDraw.Draw(b).rectangle([300, 20, 340, 40], fill=(255, 0, 0))
+        clock = {"x": 300, "y": 20, "w": 40, "h": 20}
+        box = strip.differing_box(a, b, [clock])
+        self.assertEqual(box, (170, 590, 211, 623))
+        self.assertIsNone(strip.differing_box(a, a.copy()))
+
+    def test_a_small_part_is_drawn_twice_its_size_on_both_sides(self):
+        a, b = self.stills()
+        box = strip.differing_box(a, b)
+        tall = strip.phone_height(SIZE)
+        parts = strip.zoomed(a, b, box, tall)
+        self.assertEqual(len(parts), 2)
+        self.assertEqual(parts[0].size, parts[1].size)
+        self.assertGreater(
+            parts[0].size[0], 1.9 * (box[2] - box[0]) * strip.PHONE / SIZE[0]
+        )
+        self.assertIsNone(strip.zoomed(a, b, (0, 0) + SIZE, tall))
+
+
 if __name__ == "__main__":
     unittest.main()

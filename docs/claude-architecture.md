@@ -1,16 +1,14 @@
 # Claude Code setup
 
-What `.claude/` enforces, so agents do not have to remember it. Update this file in the same
-commit as any change under `.claude/`.
+What `.claude/` enforces, so agents do not have to remember it.
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 
-The gate only catches the embarrassing things, in seconds. GitHub is the wall: it runs every
-check on every pull request (next section). Enabled by `git config core.hooksPath .claude/hooks/git`
+The gate only catches the embarrassing things, in seconds; GitHub is the wall (next section). Enabled by `git config core.hooksPath .claude/hooks/git`
 (shared by every worktree of the clone), which `.claude/hooks/session-start.sh` sets at the start of every
 session (and `tool/setup_env.sh` calls). The Bash guard blocks a commit while it is not set and
-says to run that script. The hooks check what git is really about to commit, however the commit
-was typed (`-a`, pathspecs, `-C`, global options):
+says to run that script. The hooks check what git is really about to commit, however it
+was typed (`-a`, `-C`):
 
 - `pre-commit`: the instruction link check on the staged text (`--staged`), then the fast
   checks the commit's paths need (`git diff --cached --no-renames`, so a file moved out of code
@@ -25,9 +23,8 @@ check; no test suite runs in a commit, so a commit needs no long Bash timeout. A
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
-recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). A recipe found at the root means
-the same in `backend/` and `frontend/`; an old name stays in its folder as a stub in the `renamed` group, never
-falling back to the root's recipe of that name.
+recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). An old recipe name stays in
+its folder as a stub in the `renamed` group, never falling back to the root's recipe of that name.
 
 ## GitHub: the wall (`.github/workflows/`)
 
@@ -75,7 +72,7 @@ errors swallowed in silence (`just lint-tools` in `backend/`).
 its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`).
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
-`.claude/guardrails/tests/`. `just handover` is the one way to hand over. The copy's one home is `frontend/lib/design_system/copy/`.
+`.claude/guardrails/tests/`.
 
 **As GitHub's backend job runs it.** That job has no Flutter, so `just test-guardrails` runs its tests with Flutter and Dart
 off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_path_without.py`): a test that runs them fails on a builder's
@@ -121,7 +118,6 @@ It goes in one change with its breaks re-pointed to the other guard.
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
 a session whose shell sits in `backend/` or `frontend/` must still find the script.
-A Bash guard whose script is missing lets the command run and warns (the git hooks are the gate).
 
 Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
 wall (GitHub is), and fails open.
@@ -138,8 +134,7 @@ wall (GitHub is), and fails open.
 ## Guardrails (`.claude/guardrails/`)
 
 `runner.py` runs the rules in `config.toml` (deny or warn only; each, and adding one:
-`.claude/guardrails/README.md`). No subagent gets a connector; the lead keeps all (`test_no_connectors.py`). Tests: `just test-guardrails`
-(the tools' too: `test_play_through*.py`, seeded, the night's order, `test_base_film.py`). A test or check that scans repo files reads them
+`.claude/guardrails/README.md`). The lead keeps every connector (`test_no_connectors.py`). A test or check that scans repo files reads them
 from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned.
 
 ## Agents (`.claude/agents/`, each pins model and effort)
@@ -154,27 +149,22 @@ from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned
 | `eyes` | sonnet, medium | Read, Glob |
 | `frontend-code-reviewer` | opus, high | Read, Grep, Glob, Bash |
 | `frontend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash, Agent |
+| `play-tester` | opus, high | Read, Glob |
 | `player-experience` | opus, high | Read, Grep, Glob |
 | `researcher` | sonnet, medium | Read, Grep, Glob, Bash, WebFetch, WebSearch |
 | `worker` | sonnet, medium | Read, Edit, Write, Grep, Glob, Bash |
 <!-- end generated -->
 
-Only these may be spawned. Each lists its tools, never `mcp__` or `Skill`: all tools brings the
+Only these may be spawned; a play-tester reading outside its folder voids its exam. Each lists its tools, never `mcp__` or `Skill`: all tools brings the
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing.
 How to use them: `docs/dev/running-the-work.md`, "Lean helpers".
 
 ## Skills (`.claude/skills/`)
 
-`correct` turns a mistake into a check, its break in `just prove-guards`, or says none is honest. In `no-comments` one haiku per file proposes (`sorter.md`);
-`tool/comment_rows.py` checks the answers and deletes only what `tool/empty_comments.py` proves
-says nothing (`.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`). Adapted from pstack, MIT: `.claude/skills/NOTICE`.
-The lead's, owner-started (`disable-model-invocation`), from Matt Pocock's (same file):
-- `chief-of-staff`: who the lead is; the owner's words verbatim (`test_lead_skills.py`).
-- `to-spec`: a spec from what was said, its stories walked by who is there, as an issue.
-- `to-tickets`: the spec cut into vertical slices that name their blockers, as its sub-issues.
-- `implement-spec`: a fresh builder per ticket over the graph; a spec branch for what players see.
-- `retro`: a look back at one helper's session, filed as issues.
-`writing-for-agents` (model-invoked, same source): the levers for any document an agent reads.
+`correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
+`.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
+The lead's, owner-started (`disable-model-invocation`), from Matt Pocock's (same file), each said by its description:
+`chief-of-staff` (`test_lead_skills.py`), `to-spec`, `to-tickets`, `implement-spec`, `retro`; `writing-for-agents` is model-invoked, same source.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
 capped per file but not in the surface, since no helper can reach it (`tool/context_budget.py`). An agent names the skill and its file in the
 step that uses it and reads it then; `test_agent_briefs.py` fails a named skill an agent cannot load.

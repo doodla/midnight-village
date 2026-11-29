@@ -214,6 +214,50 @@ class LayeredScene {
   }
 }
 
+/// One cut of the candle picture: its file in `candle/`, where its top left
+/// lies on the cut's canvas, and its size, in pixels.
+@immutable
+class CandleCut {
+  const CandleCut(this.file, this.at, this.size);
+
+  final String file;
+  final Offset at;
+  final Size size;
+}
+
+/// The clock's candle, cut from the candle picture so the wax can burn down:
+/// a plain stick with its drips, and the flame. Positions are in pixels of
+/// one canvas.
+@immutable
+class CandleArt {
+  const CandleArt({
+    required this.view,
+    required this.wax,
+    required this.flame,
+    required this.wick,
+    required this.stickBottom,
+    required this.stickTop,
+  });
+
+  /// The part of the canvas the candle is drawn in: the wax's width, flame
+  /// to foot.
+  final Rect view;
+  final CandleCut wax;
+  final CandleCut flame;
+
+  /// Where the flame's foot rests, on the wick's tip.
+  final Offset wick;
+
+  /// The row the stick stands on (its foot, cut square above the picture's
+  /// holder) and the row of its top at rest: the stick burns down between
+  /// them.
+  final double stickBottom;
+  final double stickTop;
+
+  /// The width of a candle [height] high.
+  double widthFor(double height) => height * view.width / view.height;
+}
+
 /// One picture: its asset, its size in pixels, and the point in it that must
 /// stay in view when it is cropped (CSS's `object-position`).
 ///
@@ -299,6 +343,7 @@ class ArtSet {
     required this.scenePixels,
     required this.cardBackPixels,
     required this.layered,
+    required this.candleCut,
     required this.portraitFocus,
     this.sceneFocus = const {},
   });
@@ -317,15 +362,11 @@ class ArtSet {
 
   /// Files of the skin's folder no screen draws any more and nothing
   /// replaces, held in the bundle for the same reason as [retired] (the
-  /// night's candle clock, gone 28 November 2026): each leaves with a dated
-  /// line under "removedOnPurpose" in `tool/release_assets.json` once no
-  /// phone runs a build that draws it.
-  static const held = {
-    'candle/flame.webp',
-    'candle/holder.webp',
-    'candle/wax.webp',
-    'scenes/candle.webp',
-  };
+  /// night's whole candle picture, gone 28 November 2026, and its holder,
+  /// gone from the clock's candle 29 November 2026): each leaves with a dated line under
+  /// "removedOnPurpose" in `tool/release_assets.json` once no phone runs a
+  /// build that draws it.
+  static const held = {'candle/holder.webp', 'scenes/candle.webp'};
 
   /// Every role portrait's size in pixels.
   final Size rolePixels;
@@ -341,6 +382,9 @@ class ArtSet {
 
   /// The layered scenes, in `layers/<folder>/<file>.webp`.
   final Map<LayeredSceneId, LayeredScene> layered;
+
+  /// The clock's candle, in `candle/<file>.webp`.
+  final CandleArt candleCut;
 
   /// Where a role portrait's face is, wherever it is cropped.
   final Alignment portraitFocus;
@@ -384,6 +428,10 @@ class ArtSet {
     '$folder/layers/${layered[id]!.folder}/${layer.file}.webp',
     pixels: layer.size,
   );
+
+  /// One cut of the candle, at its own size in pixels.
+  ArtImage candleSprite(CandleCut cut) =>
+      ArtImage('$folder/candle/${cut.file}.webp', pixels: cut.size);
 
   /// The end board's ornaments (`end/`).
   EndArt get end => EndArt(folder);

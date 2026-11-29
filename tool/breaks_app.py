@@ -15,6 +15,10 @@ CUT_TITLE_LAYOUT = "frontend/lib/design_system/primitives/cut_title_layout.dart"
 CUT_TITLE_TEST = "frontend/test/design_system/primitives/cut_title_test.dart"
 # The sweep's run of 01 at every phone and text size (its cut title's rule among them).
 SWEEP_01_JOIN = "frontend/test/screen_cases/sweep_1of4_test.dart::01-join"
+CLOCK_BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
+CLOCK_TEST = "frontend/test/screen_cases/clock_banner_test.dart"
+CLOCK_08 = f"{CLOCK_TEST}::08-talk (text x1.0): its clock is the one banner"
+CLOCK_06_SWAP = f"{CLOCK_TEST}::06-night-board-troublemaker (text x1.0): its clock is the one banner"
 # The sweep's judge of what moves that nobody touched, on 01 (frontend/test/screen_cases/).
 SETTLED_01_JOIN = (
     "frontend/test/screen_cases/settled_test.dart::"
@@ -226,6 +230,112 @@ APP: tuple[Break, ...] = (
             "08-talk (text x1.0): its clock is the one banner",
         ),
         guards=("frontend/test/screen_cases/clock_banner_test.dart",),
+    ),
+    Break(
+        name="the_clock_line_comes_back",
+        promise="one-look",
+        why="a thin line runs along the clock banner's foot again (the owner, 29 Nov 2026:"
+        ' "Drop the underlines.")',
+        edits=(
+            Edit(
+                CLOCK_BANNER,
+                "          child: _line,\n",
+                "          child: (context) => Column(\n"
+                "            mainAxisSize: MainAxisSize.min,\n"
+                "            children: [\n"
+                "              _line(context),\n"
+                "              SizedBox(\n"
+                "                height: 3,\n"
+                "                width: double.infinity,\n"
+                "                child: ColoredBox(color: context.ground.text),\n"
+                "              ),\n"
+                "            ],\n"
+                "          ),\n",
+            ),
+        ),
+        tests=(CLOCK_08,),
+        guards=(CLOCK_TEST,),
+    ),
+    Break(
+        name="the_candle_slot_follows_the_clock",
+        promise="one-look",
+        why="the candle's slot stands after the number only when the stage is timed, so"
+        " the clock's rooms shift when a timed stage follows an untimed one",
+        edits=(
+            Edit(
+                CLOCK_BANNER,
+                "              end: -(candleGap + candle.width),\n",
+                "              end: countdown == null ? 0 : -(candleGap + candle.width),\n",
+            ),
+        ),
+        tests=(CLOCK_08,),
+        guards=(CLOCK_TEST,),
+    ),
+    Break(
+        name="the_candle_stands_under_the_pin",
+        promise="one-look",
+        why="the clock's candle is taller than the number's baseline less the pin, so its"
+        " flame reaches the pin",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/skin/paper_parts.dart",
+                "    this.clockCandle = 28,\n",
+                "    this.clockCandle = 40,\n",
+            ),
+        ),
+        tests=(CLOCK_08,),
+        guards=(CLOCK_TEST,),
+    ),
+    Break(
+        name="the_untimed_clock_shows_a_candle",
+        promise="one-look",
+        why="a stage with no deadline shows a whole candle, a gauge of a time nobody set",
+        edits=(
+            Edit(
+                CLOCK_BANNER,
+                "                  final share = reading.share;\n",
+                "                  final share = reading.share ?? 1.0;\n",
+            ),
+            Edit(
+                CLOCK_BANNER,
+                "                  if (reading.seconds == null || share == null) {\n",
+                "                  if (share.isNaN) {\n",
+            ),
+        ),
+        tests=(CLOCK_08,),
+        guards=(CLOCK_TEST,),
+    ),
+    Break(
+        name="the_candle_never_burns_down",
+        promise="one-look",
+        why="the clock's candle stays whole to the end of the stage: it gauges nothing",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/clock_candle.dart",
+                "      lowWax + (1 - lowWax) * share.clamp(0.0, 1.0);\n",
+                "      1.0;\n",
+            ),
+        ),
+        tests=(CLOCK_08,),
+        guards=(CLOCK_TEST,),
+    ),
+    Break(
+        name="the_candle_takes_the_titles_room",
+        promise="one-look",
+        why="the candle's slot is added after the number on top of the banner's padding, so"
+        " a title takes a second line or a smaller size it would not without the candle",
+        edits=(
+            Edit(
+                CLOCK_BANNER,
+                "              ),\n            ],\n          ),\n          if (context.dress.isPaper)\n",
+                "              ),\n"
+                "              if (context.dress.isPaper)\n"
+                "                SizedBox(width: candle.width + candleGap),\n"
+                "            ],\n          ),\n          if (context.dress.isPaper)\n",
+            ),
+        ),
+        tests=(CLOCK_06_SWAP,),
+        guards=(CLOCK_TEST,),
     ),
     Break(
         name="the_banner_title_ends_on_a_word_alone",
