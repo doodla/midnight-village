@@ -11,7 +11,9 @@ files. The ones nearest the changed code, and one import further, are run, with
 every test file you edited (`--far`, and `just handover`: all that can see it).
 So there is no table of "this test covers that file" to keep.
 
-Steps run cheapest first (`GUESSES`) and it stops at the first failure.
+Steps run cheapest first (`GUESSES`) and it stops at the first failure. For a helper
+(tool/jobs.py's `foreground_reason` says when) the fast steps run now, and the rest as one
+job that returns at once: `just heavy --ask` answers in pieces.
 
 - Backend: `just check`, then every backend test in parallel (a few minutes;
   choosing among them does not pay, see `plan`); the migration tests when a
@@ -37,6 +39,7 @@ usage: tool/piece_check.py [--list] [--far] [--no-screens] [--both-widths] [--ba
            left the branch it is built on, tool/change_base.py)
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -45,7 +48,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import foreground  # noqa: E402
 import heavy  # noqa: E402
+import job_run  # noqa: E402
+import jobs  # noqa: E402
 import pub_flag  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
 
@@ -362,7 +368,9 @@ def is_fast(command: list[str]) -> bool:
     return light and not command[1].startswith("test")
 
 
-def ordered(steps: list[tuple[str, str, list[str]]]) -> list[tuple[str, str, list[str]]]:
+def ordered(
+    steps: list[tuple[str, str, list[str]]],
+) -> list[tuple[str, str, list[str]]]:
     """Cheapest first: a run that stops at its first failure stops as early as it can."""
     return sorted(steps, key=lambda step: guess(step[0], step[2]))
 
@@ -399,6 +407,45 @@ def run_until_failure(steps) -> list[tuple[bool, str, float]]:
         if not ok:
             break
     return results
+
+
+def in_pieces(steps) -> int:
+    """For a helper: the fast steps now (they only read and lint: seconds), cheapest first,
+    stopping at the first failure and never past tool/foreground.py's bound; the rest as
+    one job (tool/jobs.py), and back at once with its name."""
+    began = time.monotonic()
+    fast = [s for s in steps if is_fast(s[2])]
+    slow = [s for s in steps if not is_fast(s[2])]
+    logs = jobs.jobs_dir() / "piece-check-now" / ROOT.name
+    for number, (what, folder, command) in enumerate(fast, 1):
+        print(f"\n== {number}/{len(fast)} now: {what}", flush=True)
+        step = {"what": what, "command": command}
+        log = job_run.log_of(logs, number, step)
+        started = time.monotonic()
+        until = foreground.deadline(began)
+        ok = job_run.run_step(step, log, until, aloud=True, cwd=ROOT / folder)
+        if ok is None:
+            slow = fast[number - 1 :] + slow
+            print(f"== the bound came first: {what} and the rest go to the job")
+            break
+        took = time.monotonic() - started
+        print(f"== {'ok' if ok else 'FAILED'} in {took:.0f} s: {what}", flush=True)
+        if not ok:
+            text = log.read_text(errors="replace")
+            print(f"   {job_run.first_failure(text)}\n   (all of it: {log})")
+            print(f"not run   {len(steps) - number} steps: fix this first")
+            return 1
+    print(for_the_description(), end="")
+    if not slow:
+        print(
+            "\nThis is the fast check: GitHub runs the whole suite on the pull request."
+        )
+        return 0
+    rows = [(what, ROOT / folder, command) for what, folder, command in slow]
+    path, how = jobs.create("piece-check", rows, ROOT, queue=True)
+    print(f"\npiece-check: the {len(slow)} slow steps run as one job, cheapest first.")
+    print(jobs.started_text(path, how))
+    return 0
 
 
 def for_the_description() -> str:
@@ -459,6 +506,8 @@ def main(argv: list[str]) -> int:
                 f"  {what}\n    ({folder}) {shown[:300]}{' ...' if len(shown) > 300 else ''}"
             )
         return 0
+    if not jobs.foreground_reason(os.environ, argv):
+        return in_pieces(steps)
     results = run_until_failure(steps)
     print()
     for ok, what, took in results:

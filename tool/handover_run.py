@@ -11,8 +11,9 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
 - One background run per worktree: it holds `frontend/build/handover/background.lock` for
   its life, so two runs never share the build folders. A second `just handover` on the same
   tip attaches to it, or returns its result; a new tip stops the old run first.
-- The run is a session of its own (it outlives the helper that started it) and each step a
-  session of its own, stopped whole when it ends: nothing is left running.
+- The run is tool/job_run.py's, as every job's is: a session of its own (it outlives the
+  helper that started it), each step a session of its own, stopped whole when it ends, and
+  a warden that cleans up after a run killed outright: nothing is left running.
 - Every verdict is decided in `publish`, after a look at the worktree (`look`): a step's
   result counts for the tip only once a look after it found exactly the tip's files, and
   READY needs that of the last look too. A look that finds the branch moved, a file edited
@@ -20,13 +21,11 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
   Only what .gitignore names is excepted (build folders, caches, installed packages): the
   steps write and need those, and no commit carries them.
 
-    tool/handover_run.py --run <state.json>    the background run itself
+    tool/handover_run.py --run <state.json>      the background run itself
+    tool/handover_run.py --warden <state.json>   its warden (the run starts it)
 """
 
 import json
-import os
-import re
-import signal
 import subprocess
 import sys
 import time
@@ -37,14 +36,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import heavy  # noqa: E402
+import job_run  # noqa: E402
 from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
+from job_run import first_failure, load  # noqa: E402,F401
 
 POLL = 2.0
-HEARTBEAT = 30
-NAMED = re.compile(r"^(FAIL|ERROR):|^FAILED\b|\bFAILED \S|^\[E\]|✗")
-FILE_LINE = re.compile(r"^[\w./-]+\.\w+:\d+")
-FAILING = re.compile(r"FAILED|FAIL\b|Error|error:|Traceback|failed")
-NOT_FAILING = re.compile(r"\b0 (errors?|failed|failures)\b|^heavy: |Warning\b")
+HEARTBEAT = job_run.HEARTBEAT
+ended = job_run.ended
 
 
 def home() -> Path:
@@ -68,13 +66,6 @@ def git(*args: str) -> str:
     ).stdout
 
 
-def load(path: Path) -> dict | None:
-    try:
-        return json.loads(path.read_text())
-    except (OSError, ValueError):
-        return None
-
-
 def targets(path: Path) -> list[Path]:
     try:
         names = (path.parent / "targets.txt").read_text().splitlines()
@@ -94,10 +85,7 @@ def publish(state: dict, path: Path, checks=None) -> str:
     it; the verdict. The one place a verdict is decided."""
     look(state)
     drawn(state, path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(".state.json.part")
-    part.write_text(json.dumps(state, indent=1))
-    part.replace(path)
+    job_run.save(state, path)
     return handover_file.write(
         {**state, "foreground": stretches(path)}, targets(path), checks
     )
@@ -117,18 +105,6 @@ def stretches(path: Path) -> list[dict]:
     except OSError:
         return []
     return [json.loads(line) for line in lines if line.strip()]
-
-
-def first_failure(text: str) -> str:
-    """The line most likely to say what failed: a test named as failing, else a
-    file:line, else a failing word, else the last line."""
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    lines = [line for line in lines if not NOT_FAILING.search(line)]
-    for pattern in (NAMED, FILE_LINE, FAILING):
-        found = next((line for line in lines if pattern.search(line)), None)
-        if found:
-            return found[:200]
-    return lines[-1][:200] if lines else "(it printed nothing)"
 
 
 def steps_state(steps, fast, before: dict | None, again: bool) -> list[dict]:
@@ -203,70 +179,18 @@ def drawn(state: dict, path: Path) -> None:
 
 
 def run_step(step: dict, log: Path, until: float | None = None, aloud: bool = False):
-    """Runs one step, its output in `log`, in a session of its own that is stopped whole
-    when it ends: True passed, False failed, None stopped at `until`."""
-    log.parent.mkdir(parents=True, exist_ok=True)
-    command = heavy.wrap(step["command"], step["what"])
-    env = {k: v for k, v in os.environ.items() if k != "HEAVY_SAY_FD"}
-    # Only the queue reads the notice fd, and it keeps it from what it runs: a light step
-    # given it would pass its number on to processes where it is another file.
-    say = os.dup(2) if command != step["command"] else None
-    if say is not None:
-        env["HEAVY_SAY_FD"] = str(say)
-    started = time.monotonic()
-    with log.open("w") as out:
-        process = subprocess.Popen(
-            command,
-            cwd=ROOT / step["folder"],
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL,
-            pass_fds=() if say is None else (say,),
-            env=env,
-            start_new_session=True,
-            preexec_fn=heavy.die_with_parent,
-        )
-        if say is not None:
-            os.close(say)
-        try:
-            while True:
-                limit = (
-                    HEARTBEAT
-                    if until is None
-                    else min(HEARTBEAT, until - time.monotonic())
-                )
-                try:
-                    code = process.wait(timeout=max(0.05, limit))
-                    break
-                except subprocess.TimeoutExpired:
-                    if until is not None and time.monotonic() >= until:
-                        heavy.stop_session(process.pid)
-                        process.wait()
-                        return None
-                    if aloud:
-                        print(
-                            f"   ... still running after {time.monotonic() - started:.0f} s: {step['what']}",
-                            flush=True,
-                        )
-        finally:
-            heavy.stop_session(process.pid)
-    return code == 0
-
-
-def ended(step: dict, ok: bool, took: float, log: Path) -> None:
-    """Records a step's result, which counts once `look` finds the tip's files after it."""
-    step.update(status=PASSED if ok else FAILED, seconds=round(took), unseen=True)
-    step.pop("since", None)
-    if ok:
-        step.pop("log", None)
-    else:
-        step["log"] = str(log)
-        step["first_failure"] = first_failure(log.read_text(errors="replace"))
+    """Runs one step of the tip in the worktree (tool/job_run.py's run_step)."""
+    return job_run.run_step(step, log, until, aloud, cwd=ROOT / step["folder"])
 
 
 def log_of(path: Path, number: int, step: dict) -> Path:
-    words = step["what"].split()
-    return path.parent / "logs" / f"{number}-{words[0]}-{words[-1]}.log"
+    return job_run.log_of(path.parent, number, step)
+
+
+def progress(state: dict, path: Path, checks=None) -> None:
+    """What a running step printed so far (its first failing line), saved without a look."""
+    job_run.save(state, path)
+    handover_file.write({**state, "foreground": stretches(path)}, targets(path), checks)
 
 
 # ---- the background run ------------------------------------------------------------
@@ -274,107 +198,54 @@ def log_of(path: Path, number: int, step: dict) -> Path:
 
 def holder() -> dict | None:
     """What holds this worktree's background lock ({"pid", "head", "since"}), or None."""
-    path = lock_path()
-    if not heavy.is_held(path):
-        return None
-    return heavy.read_info(path) or {"pid": 0, "head": ""}
+    return job_run.holder(lock_path())
 
 
 def start(path: Path) -> None:
-    """Starts the background run of the state at `path`: a process that leaves at once,
-    after starting the run in a session of its own, so nobody's child is left behind."""
-    log = path.parent / "background.log"
-    with log.open("a") as out:
-        subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()), "--run", str(path)],
-            cwd=ROOT,
-            stdin=subprocess.DEVNULL,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-            close_fds=True,
-            check=True,
-        )
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline and not holder():
-        time.sleep(0.05)
+    """Starts the background run of the state at `path` (tool/job_run.py's start)."""
+    job_run.start(Path(__file__).resolve(), path, lock_path(), path.parent / "background.log")
 
 
 def stop(info: dict, grace: float = 10.0) -> None:
     """Stops a background run (another tip's) and waits for it to let go of the lock."""
-    try:
-        pid = int(info.get("pid") or 0)
-    except (TypeError, ValueError):
-        pid = 0
-    # 0 or less names the caller's own group: an unreadable lock must never stop us.
-    if pid > 0:
-        try:
-            os.killpg(pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError, OSError):
-            pass
-    end = time.monotonic() + grace
-    while holder() and time.monotonic() < end:
-        time.sleep(0.1)
+    job_run.stop(info, lock_path(), grace)
+
+
+def checks_of() -> list | None:
+    gh = handover_file.tool("github_checks")
+    return gh.required_checks(ROOT) if (ROOT / ".github").is_dir() else None
 
 
 def background(path: Path) -> int:
     global ROOT
     state = load(path)
     ROOT = Path(state["root"])
-    lock = heavy.open_lock(lock_path())
-    if not heavy.try_lock(lock):
-        print("handover: another background run holds this worktree; this one ends.")
-        return 0
-    heavy.write_info(
-        lock, {"pid": os.getpid(), "head": state["head"], "since": time.time()}
-    )
-    gh = handover_file.tool("github_checks")
-    checks = gh.required_checks(ROOT) if (ROOT / ".github").is_dir() else None
-    stopped = {"why": ""}
-
-    def on_signal(number, _frame):
-        stopped["why"] = f"stopped by signal {number}"
-        raise KeyboardInterrupt
-
-    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-        signal.signal(number, on_signal)
-    state["run"] = {"pid": os.getpid(), "started": time.time(), "stopped": ""}
+    checks = checks_of()
     state["log"] = str(path.parent / "background.log")
-    try:
-        for number, step in enumerate(state["steps"], 1):
-            if step["status"] == PASSED:
-                continue
-            log, began = log_of(path, number, step), time.monotonic()
-            step.update(status=RUNNING, since=time.time(), log=str(log))
-            publish(state, path, checks)
-            if state["tree"]:
-                state["run"]["stopped"] = state["tree"]
-                break
-            print(f"== {number}/{len(state['steps'])} {step['what']}", flush=True)
-            ended(step, run_step(step, log), time.monotonic() - began, log)
-            print(
-                f"== {step['status']} in {step['seconds']} s: {step['what']}",
-                flush=True,
-            )
-            publish(state, path, checks)
-            if step["status"] == FAILED:
-                for later in state["steps"][number:]:
-                    if later["status"] == WAITING:
-                        later["status"] = SKIPPED
-                break
-            if state["tree"]:
-                state["run"]["stopped"] = state["tree"]
-                break
-    except KeyboardInterrupt:
-        for step in state["steps"]:
-            if step["status"] == RUNNING:
-                step.update(status=WAITING)
-        state["run"]["stopped"] = stopped["why"] or "interrupted"
-    state["run"]["ended"] = time.time()
-    said = publish(state, path, checks)
+
+    def publish_(state: dict, path: Path) -> str:
+        publish(state, path, checks)
+        return state["tree"]
+
+    def progress_(state: dict, path: Path) -> None:
+        progress(state, path, checks)
+
+    job_run.run_steps(
+        state, path, lock_path(), Path(__file__).resolve(), publish_, progress_
+    )
+    said = handover_file.verdict(load(path) or state)
     print(f"handover: the background run ended: {said}", flush=True)
-    os.close(lock)
     return 0
+
+
+def warden(path: Path) -> int:
+    """Cleans up after a run killed outright (tool/job_run.py's warden)."""
+    global ROOT
+    ROOT = Path((load(path) or {}).get("root") or ROOT)
+    checks = checks_of()
+    return job_run.warden(
+        path, lock_path(), lambda state, path: publish(state, path, checks)
+    )
 
 
 # ---- the foreground ----------------------------------------------------------------
@@ -430,36 +301,32 @@ def wait(path: Path, started: float, checks=None) -> str:
 
 
 def waiting(path: Path, started: float, checks=None) -> str:
-    said: set[str] = set()
-    while True:
-        state = load(path)
-        for step in state["steps"]:
-            if step["status"] in (PASSED, FAILED) and step["what"] not in said:
-                said.add(step["what"])
-                print(
-                    f"   {step['status']} in {step['seconds']} s: {step['what']}",
-                    flush=True,
-                )
-        if handover_file.finished(state):
-            return handover_file.verdict(state)
-        if not holder():
-            state = load(path)
-            if handover_file.finished(state):
-                return handover_file.verdict(state)
-            state.setdefault("run", {})["stopped"] = "the background run is gone"
-            publish(state, path, checks)
-            return "STOPPED"
-        if foreground.left(started) <= POLL:
-            return "RUNNING"
-        time.sleep(POLL)
+    told = job_run.told_of(path)
+    said = job_run.follow(
+        path,
+        started,
+        lambda state: handover_file.verdict(state) if state.get("steps") else "RUNNING",
+        lambda: holder() is not None,
+        lambda line: print(line, flush=True),
+        told,
+        POLL,
+    )
+    job_run.keep_told(path, told)
+    if said != "RUNNING" or holder():
+        return said
+    state = load(path)
+    if handover_file.finished(state):
+        return handover_file.verdict(state)
+    state.setdefault("run", {})["stopped"] = "the background run is gone"
+    publish(state, path, checks)
+    return "STOPPED"
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--run"] and len(sys.argv) == 3:
-        if os.fork():
-            os._exit(0)
-        os.setsid()
-        sys.exit(background(Path(sys.argv[2])))
+    if sys.argv[1:2] in (["--run"], ["--warden"]) and len(sys.argv) == 3:
+        job_run.daemon(sys.argv)
+        entry = background if sys.argv[1] == "--run" else warden
+        sys.exit(entry(Path(sys.argv[2])))
     print(
         "usage: tool/handover_run.py --run <state.json>   (`just handover` starts it)",
         file=sys.stderr,

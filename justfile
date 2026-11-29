@@ -44,17 +44,20 @@ makemigrations *args:
 # --- Testing ---
 
 # Run backend tests, then the .claude/ guardrail tests. With arguments only those backend
-# tests, without the coverage floor: `just test tests/onuw/test_x.py -v`
+# tests, without the coverage floor: `just test tests/onuw/test_x.py -v`. A helper's whole
+# run is a job (tool/jobs.py: it returns at once; `just heavy --ask` answers in pieces).
 test *args:
+    @{{ if args == "" { "tool/jobs.py front test -- just _test" } else { "just _test " + args } }}
+
+_test *args:
     {{backend_just}} test-backend {{args}}
     @{{ if args == "" { "just test-guardrails" } else { "true" } }}
 
 # Run the .claude/ hook tests: guardrails (python3 >= 3.11), the workflows' recipes and the commit gate's routing.
-# Without Flutter and Dart on PATH, as in GitHub's "Backend Checks" job (which runs this): a test that
-# needs them fails here, not only there (tool/path_without.py).
+# Side by side as the commit gate runs them, without Flutter and Dart as in GitHub's "Backend Checks"
+# (which runs this): a test that fails only beside another, or needs them, fails here (tool/guardrail_run.py).
 test-guardrails:
-    PATH="$(tool/path_without.py flutter dart)" python3 -m unittest discover -s .claude/guardrails/tests
-    PATH="$(tool/path_without.py flutter dart)" .claude/hooks/test_gate_routing.sh
+    python3 tool/guardrail_run.py
 
 # When the change has a migration: the previous build's own tests on a database built by
 # this change's migrations (the live server migrates while the previous build serves).
@@ -89,12 +92,13 @@ copy-page *args:
 # `--redundant [guard file]` lists the guards whose every break another also kills (deletes nothing).
 # GitHub runs the server's in "Backend Checks" and the app's in "Analyze and Format".
 prove-guards *args:
-    @tool/heavy.py --name prove-guards -- tool/prove_guards.py {{args}}
+    @tool/jobs.py front prove-guards -- tool/heavy.py --name prove-guards -- tool/prove_guards.py {{args}}
 
 # The queue every heavy command goes through. (tool/heavy.py: a few at once, the rest wait their
 # turn and say where they are. The recipes that are heavy (tests, builds, screens, phone-frames,
-# the harness) use it themselves. `just heavy --status`: who holds a slot, since when, who waits.
-# Usage: just heavy <command...>   |   just heavy --status
+# the harness) use it themselves; the long ones run as jobs for a helper (tool/jobs.py).
+# `--start <command>` runs any command as a job; `--ask [job]` answers in pieces under 4.5 minutes.
+# Usage: just heavy <command...> | --status [job] | --start <command...> | --ask [job] | --again <job>
 heavy *args:
     @tool/heavy.py {{args}}
 
@@ -130,7 +134,12 @@ brief *args:
 # Every required GitHub check that can run here, on demand (minutes); it ends by naming
 # the ones only GitHub runs. Optionally only some of: backend frontend guardrails
 gate-full *blocks:
-    .claude/hooks/gate-full.sh {{blocks}}
+    @tool/jobs.py front gate-full -- .claude/hooks/gate-full.sh {{blocks}}
+
+# The TLA+ model checks (docs/dev/models/README.md): each model's run script in turn, each a
+# step of one job for a helper. Needs TLA2TOOLS. Usage: just models [night2 phone/day ...]
+models *args:
+    @tool/jobs.py front models -- tool/heavy.py --name models -- python3 tool/models.py {{args}}
 
 # Re-record contract_samples/ from the real server (see backend/tests/README.md)
 samples:
@@ -155,12 +164,12 @@ test-contract:
 # A whole game on a slowed phone (release web build, Chrome, CPU 4x): every screen, transition and tap, budgets reported; own backend; every slot of the heavy queue. About 4 minutes a game. Exit 0 measured, 3 a step lost (said), 2 not played. Usage: just phone-frames [--cpu 1|2|4] [--games 1-3] [--moments a,b] [--out f.json] | --list
 [positional-arguments]
 phone-frames *args:
-    tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
+    tool/jobs.py front phone-frames -- tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
 # One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first), rules.md (what the play-tester judges by) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b] [--intent <file or words>]
 [positional-arguments]
 play-through *args:
-    tool/heavy.py --name play-through -- python3 tool/phone_frames/play_through.py "$@"
+    tool/jobs.py front play-through -- tool/heavy.py --name play-through -- python3 tool/phone_frames/play_through.py "$@"
 
 # The play-tester's exam (issue #236; tool/play_exam.py): prepare plays eleven folders (about an hour), refresh rebuilds them unplayed, score judges the saved reports per model, a reader's read outside its folder voiding its report. Usage: just play-exam prepare|refresh --key-dir <dir> [--out <dir>] | just play-exam score <reports> --key-dir <dir> --transcripts <dir>
 [positional-arguments]
@@ -170,11 +179,11 @@ play-exam *args:
 # Is a change faster or slower on a phone? <base> against <head> (default: this tree), alternated, N runs a side, one command holding every slot of the heavy queue: per moment better / level / worse with each side's median and range, a sentence for the owner, verdict.json beside it. Exit 0 when measured, whatever the verdict. It holds the whole machine about 34 min (no other heavy job runs): run it when nothing else does, never as a routine step. Usage: just speed-verdict origin/main [<head>] [--moments a,b] [--runs N] | just speed-verdict --list
 [positional-arguments]
 speed-verdict *args:
-    @python3 tool/phone_frames/speed_verdict.py "$@"
+    @tool/jobs.py front speed-verdict -- python3 tool/phone_frames/speed_verdict.py "$@"
 
 # On the real game in Chrome, CPU 1x and 4x, idle and busy: quick touches tap, held ones hold, on every part with a hold (tool/tap_hold/parts.py); own backend. Usage: just tap-hold [part,...] [--touches n]; TAP_HOLD_BREAK=1 builds the break
 tap-hold *args:
-    tool/heavy.py -- tool/tap_hold/run.sh {{args}}
+    tool/jobs.py front tap-hold -- tool/heavy.py -- tool/tap_hold/run.sh {{args}}
 
 # The live server's round trips and socket events, with three throwaway guests at one throwaway table (read-mostly, no load)
 phone-frames-live *args:
@@ -191,7 +200,7 @@ test-harness:
 
 # Tap to guest screen on a slowed phone (deal, play again) against a budget; own backend, web build, Chrome. About 5 minutes. Usage: just phone-timing [rounds]
 phone-timing *args:
-    tool/heavy.py -- tool/phone_timing/run.sh {{args}}
+    tool/jobs.py front phone-timing -- tool/heavy.py -- tool/phone_timing/run.sh {{args}}
 
 # --- Code Quality ---
 

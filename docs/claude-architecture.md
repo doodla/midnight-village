@@ -17,9 +17,9 @@ was typed (`-a`, `-C`):
   `git commit`, which runs `pre-commit`; a fast-forward makes no commit.
 - `commit-msg`: the subject reads `type(scope): description` (git's merge and revert subjects pass).
 
-Which checks a path needs, the record of what already passed, and the 100 s stop: the comments of
-`.claude/hooks/lib/gate.sh`. Markdown runs only the link
-check; no test suite runs in a commit, so a commit needs no long Bash timeout. A broken or missing `gate.sh` blocks
+Which checks a path needs, what already passed, the 100 s stop: the comments of
+`.claude/hooks/lib/gate.sh`. Markdown runs only the link check; a guardrail path, all guardrail tests
+side by side (`tool/guardrail_run.py`). A broken or missing `gate.sh` blocks
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
@@ -74,8 +74,8 @@ its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`.
 
-**As GitHub's backend job runs it.** That job has no Flutter, so `just test-guardrails` runs its tests with Flutter and Dart
-off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_path_without.py`): a test that runs them fails on a builder's
+**As GitHub's backend job runs it.** That job has no Flutter, so `tool/guardrail_run.py` runs its tests with Flutter and Dart
+off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_guardrail_run.py`): a test that runs them fails on a builder's
 machine too, not only on the pull request.
 
 **A rule holds per change.** A check that reads the whole tree can be passed by two pull
@@ -94,8 +94,8 @@ bypassing. To import it: `gh api -X POST repos/doodla/midnight-village/rulesets 
 When a check is added, renamed or removed, change the job's `name:` and the ruleset in the same
 commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), then import it again.
 
-**The hand-over** holds no one past `tool/foreground.py`'s bound, and says READY only on the
-files of the commit it names.
+**The hand-over and every job** (`tool/job_run.py`) hold no one past `tool/foreground.py`'s
+bound; READY names a commit's files, a job's answer its files: no pass once changed.
 
 ## Adding a check
 
@@ -120,7 +120,7 @@ It goes in one change with its breaks re-pointed to the other guard.
 ## Claude Code hooks (`.claude/settings.json`; timeouts in seconds)
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
-a session whose shell sits in `backend/` or `frontend/` must still find the script.
+a session in `backend/` or `frontend/` must still find the script.
 
 Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
 wall (GitHub is), and fails open.
@@ -128,7 +128,7 @@ wall (GitHub is), and fails open.
 | Event | Script |
 |---|---|
 | PreToolUse Agent, Task, Workflow; `mcp__` tools | `.claude/guardrails/runner.py`: repo agents only, model and effort pinned; no connector for a subagent |
-| PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops) |
+| PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
 | SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base |
 | SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on` (names `mods/lead-compact/`): its notes, how to keep them |
 | PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |

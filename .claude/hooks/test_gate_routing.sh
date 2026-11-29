@@ -2,8 +2,9 @@
 # Tests the commit gate: routing (which checks a commit's paths run), renames,
 # the commit-subject check, the Bash guard, the "already passed on this content"
 # record, failing closed when the gate is broken, that the gate runs only the
-# fast checks (never a test suite) while `just gate-full` runs everything, and
-# the git hooks end to end in a throwaway repository. Run by `just test-guardrails`.
+# fast checks (no suite but the guardrail tests, side by side) while `just
+# gate-full` runs everything, and the git hooks end to end in a throwaway
+# repository. Run by `just test-guardrails`.
 set -uo pipefail
 # A hook (or a test run from one) inherits git's variables: never let them
 # point the throwaway repositories below at this one.
@@ -54,6 +55,8 @@ cp -r "$HOOKS" "$R/.claude/hooks"
 printf '#!/bin/sh\nexit 0\n' > "$R/tool/check_instruction_links.sh"; chmod +x "$R/tool/check_instruction_links.sh"
 cp "$REPO/tool/check_file_sizes.py" "$R/tool/check_file_sizes.py"
 cp "$REPO/tool/change_base.py" "$R/tool/change_base.py"
+# the guardrail runner: a stand-in that says how it was called
+printf 'import sys\nopen("%s/runner.log", "a").write(" ".join(sys.argv[1:]) + "\\n")\n' "$TMP" > "$R/tool/guardrail_run.py"
 echo a > "$R/backend/x.py"; echo b > "$R/frontend/lib/y.dart"; echo c > "$R/docs/z.md"
 (
   # the copied hooks hold a long file: it is in the first commit, so the size check (which
@@ -139,6 +142,12 @@ grep -qE ' (test|test-guardrails|gen-check|screens)' "$TMP/just.log" && fail "th
 echo i >> "$R/docs/z.md"; (cd "$R" && git add docs/z.md)
 commit_ok -m "docs: only" || fail "a docs-only commit was blocked"
 [ ! -s "$TMP/just.log" ] || fail "a docs-only commit ran checks: $(cat "$TMP/just.log")"
+[ ! -s "$TMP/runner.log" ] || fail "a docs-only commit ran the guardrail tests"
+# a tool change runs every guardrail test side by side, stopped before the gate's own limit
+echo 'echo hi' > "$R/tool/x.sh"; (cd "$R" && git add tool/x.sh)
+commit_ok -m "fix: a tool" || fail "a tool commit whose checks pass was blocked"
+[ "$(cat "$TMP/runner.log" 2>/dev/null)" = "--within 4" ] || fail "the gate did not run the guardrail runner within its limit: '$(cat "$TMP/runner.log" 2>/dev/null)'"
+grep -q 'test-guardrails' "$TMP/just.log" && fail "the commit gate ran the guardrail tests one file after another"
 # `just gate-full` runs the suites and the extras, records the pass, and fails when a suite fails
 : > "$TMP/just.log"
 (cd "$R" && PATH="$TMP/bin:$PATH" gate_full >/dev/null 2>&1) || fail "gate_full failed with every step passing"

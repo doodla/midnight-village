@@ -7,7 +7,6 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
 
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -67,13 +66,12 @@ class TheTool(unittest.TestCase):
 
 
 class TheRecipe(unittest.TestCase):
-    def test_guardrail_tests_run_without_flutter_and_dart(self):
+    def test_guardrail_tests_run_through_the_runner_that_takes_flutter_and_dart_away(self):
+        """test_guardrail_run.py holds the runner to it."""
         text = (ROOT / "justfile").read_text()
         recipe = text[text.index("\ntest-guardrails:") :].split("\n\n")[0]
         self.assertEqual(
-            len(re.findall(r'PATH="\$\(tool/path_without\.py flutter dart\)"', recipe)),
-            2,
-            recipe,
+            recipe.splitlines()[2:], ["    python3 tool/guardrail_run.py"], recipe
         )
 
 

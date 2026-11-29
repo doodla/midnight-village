@@ -19,7 +19,7 @@ small bound, where tests check only the paths someone thought of.
    naming the files and commit it was modelled from. Every `await` or transaction boundary
    is a point where any other step may happen.
 2. Check it with TLC (`tla2tools.jar`, not in the repository; the run scripts read
-   `$TLA2TOOLS`).
+   `$TLA2TOOLS`; `just models` runs them all).
 3. Keep the bound small (two faults, one restart, two or three taps) and add a `FIX_*`
    constant per proposed fix, so the same model shows the bug and the fix.
 4. Every finding becomes a real test that replays the path against the real code (backend:

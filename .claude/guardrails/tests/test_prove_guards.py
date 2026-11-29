@@ -14,6 +14,7 @@ sys.path.insert(0, str(REPO / "tool"))
 
 import breaks_app  # noqa: E402,F401  (each file of the harness is a guard this file holds)
 import breaks_app_still  # noqa: E402,F401
+import breaks_jobs  # noqa: E402,F401
 import breaks_rules  # noqa: E402,F401
 import breaks_server  # noqa: E402,F401
 import breaks_tools  # noqa: E402,F401

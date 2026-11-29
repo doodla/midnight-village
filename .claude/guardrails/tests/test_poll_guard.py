@@ -76,6 +76,49 @@ def run_hook(command: str) -> subprocess.CompletedProcess:
     )
 
 
+def run_call(command: str, **asked) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(HOOKS / "poll_guard.py")],
+        input=json.dumps(
+            {"tool_name": "Bash", "tool_input": {"command": command, **asked}}
+        ),
+        capture_output=True,
+        text=True,
+    )
+
+
+class NoWaitPastTheBound(unittest.TestCase):
+    """302 waits in one week sat at the Bash tool's ten-minute cap, half of them with no
+    answer: a foreground call may ask for no more than tool/foreground.py allows."""
+
+    def test_a_foreground_call_asking_for_ten_minutes_is_refused_and_told_the_job_way(
+        self,
+    ):
+        done = run_call("just screens", timeout=600000)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("just heavy --start", done.stderr)
+        self.assertIn("just heavy --ask", done.stderr)
+        self.assertIn("300000", done.stderr)
+
+    def test_a_call_within_the_bound_or_in_the_background_goes_on(self):
+        for asked in (
+            {"timeout": 300000},
+            {"timeout": 600000, "run_in_background": True},
+            {},
+        ):
+            done = run_call("just handover --wait x.md", **asked)
+            self.assertEqual((done.returncode, done.stderr), (0, ""), asked)
+
+    def test_the_limit_is_the_bound_and_the_helpers_half_minute(self):
+        sys.path.insert(0, str(ROOT / "tool"))
+        import foreground
+
+        self.assertEqual(
+            foreground.CALL_LIMIT_MS, (foreground.FOREGROUND_SECONDS + 30) * 1000
+        )
+        self.assertLessEqual(foreground.CALL_LIMIT_MS, 300000)
+
+
 class AsAHook(unittest.TestCase):
     def test_a_blocked_command_exits_2_and_says_what_to_do(self):
         done = run_hook("until pgrep -f flutter; do sleep 5; done")
@@ -115,7 +158,7 @@ class AsAHook(unittest.TestCase):
 class TheRuleIsWhereHelpersRead(unittest.TestCase):
     """The waiting rule is said in the brief every helper starts from and in the running-the-work page."""
 
-    RULE = "run_in_background"
+    RULE = "just heavy --ask"
 
     def test_an_area_brief_prints_it(self):
         # not a screen's brief: that one walks the app with Flutter, which GitHub's backend job lacks
@@ -127,7 +170,7 @@ class TheRuleIsWhereHelpersRead(unittest.TestCase):
         )
         self.assertEqual(done.returncode, 0, done.stderr[-300:])
         self.assertIn(self.RULE, done.stdout)
-        self.assertIn("Never poll with a sleep loop", done.stdout)
+        self.assertIn("Never poll", done.stdout)
 
     def test_a_screen_brief_prints_it_too(self):
         # read from the source, for the same reason: both briefs print brief_areas.WAITING
@@ -137,9 +180,9 @@ class TheRuleIsWhereHelpersRead(unittest.TestCase):
 
     def test_the_running_the_work_page_says_it(self):
         text = (ROOT / "docs" / "dev" / "running-the-work.md").read_text()
-        self.assertIn("a command that may take more than two minutes", text.lower())
+        self.assertIn("a long check is a job", text.lower())
         self.assertIn(self.RULE, text)
-        self.assertIn("never poll with a sleep loop", text.lower())
+        self.assertIn("never poll", text.lower())
 
 
 if __name__ == "__main__":
