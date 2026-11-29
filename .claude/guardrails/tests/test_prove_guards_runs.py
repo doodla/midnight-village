@@ -239,6 +239,10 @@ class AGuardAnotherGuardAlsoKillsIsListed(unittest.TestCase):
         self.assertEqual(table["g/b.py"][0], "sole killer of b2")
         self.assertEqual(table["g/a.py"][0], "redundant by breaks")
 
+    def test_a_long_list_of_sole_breaks_is_cut_to_three_names(self):
+        table = pg.redundancy({f"b{n}": {"g/a.py"} for n in range(5)})
+        self.assertEqual(table["g/a.py"][0], "sole killer of b0, b1, b2 and 2 more")
+
     def test_two_guards_that_kill_the_same_break_are_each_redundant_alone(self):
         table = pg.redundancy({"b1": {"g/a.py", "g/b.py"}})
         self.assertEqual(

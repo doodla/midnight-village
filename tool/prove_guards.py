@@ -13,7 +13,7 @@
                                          first, and list per guard file whether every break it
                                          kills another guard kills too. It lists; it never
                                          deletes. Naming guard files runs only the breaks they
-                                         kill (their verdict is whole); naming none runs all.
+                                         kill (their verdict is whole); naming none runs all (80 breaks: 470 s on 2 jobs, 29 Nov 2026).
                                          A model's verdict is never a killer.
 
 Each break (tool/breaks_server.py, breaks_tools.py, breaks_app.py) is a small realistic
@@ -418,7 +418,8 @@ def redundancy(killed: dict[str, set[str]]) -> dict[str, tuple[str, dict[str, se
     out = {}
     for guard, rows in by_guard.items():
         sole = sorted(name for name, others in rows.items() if not others)
-        verdict = f"sole killer of {', '.join(sole)}" if sole else "redundant by breaks"
+        shown = ", ".join(sole[:3]) + (f" and {len(sole) - 3} more" if len(sole) > 3 else "")
+        verdict = f"sole killer of {shown}" if sole else "redundant by breaks"
         out[guard] = (verdict, rows)
     return out
 
