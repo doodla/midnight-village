@@ -21,7 +21,7 @@ class PaperParts {
     this.bannerAngle = -0.012,
     this.bannerDepth = 4.5,
     this.bannerStep = 13,
-    this.clockCandle = 32,
+    this.clockCandle = 44,
     this.clockCandleGap = 4,
     this.plaqueDepth = 3.4,
     this.plaqueStep = 7,
