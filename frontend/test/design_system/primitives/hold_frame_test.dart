@@ -154,9 +154,6 @@ void main() {
           s.answerPost('/night-results/seen/', 'game/night_results_seen'),
     );
     await s.settle(tester);
-    // It comes up by itself the first time: a touch puts it away.
-    await pressAtLikeAFinger(tester, const Offset(4, 400));
-    await tester.pumpAndSettle();
 
     final frames = await _framesToShow(
       tester,

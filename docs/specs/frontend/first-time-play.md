@@ -607,14 +607,9 @@ she looks last.
   My night is one picture, not pages: your card on top, what you touched below it (a face-up card is one you saw, a face-down card one you did not), threads
   between them, and one sentence (`NightStoryCopy.copiedCenter`), the same on every phone.
   (the longest sentence is the Doppelganger's).
-- **Opening (playtest, 21 November 2026: "never saw my result"):** a phone whose night told it something
-  (a result other than `NightCopy.slept` or `SawCopy.didNothing`, or the Doppelganger's copy) that the server has not had acknowledged opens the talk with My
-  night UP, once, on the board (the square, above):
-  every word on screen. The ack (night-results/seen) goes as it shows;
-  the first touch anywhere (only that: it presses nothing), `RoleSheetCopy.close` for a screen reader, or Back puts it away
-  (changed 23 November 2026: it used to be a sheet over the screen).
-  A phone that slept opens nothing; a restart after the ack opens nothing.
-  No server change, no wait.
+- **Opening (owner, 29 November 2026: "Hide it until I hold"; replaces 21 November's "opens by itself"):**
+  every phone opens the talk with My night SEALED; it shows only while held (below). A night not yet acknowledged stirs the seal
+  once as the talk opens (its "not yet seen"; no words). No server change, no wait.
 - **My night is held, and shows on the board
   (owner, 23 November 2026: "The 'My night' thing seems like it floats: depending on where I tap it, it shows up in a different spot"; decided the same day, and sections 7 and 8 say the same):**
   press and hold the sealed note on the discussion screen, and the player's night shows on the board, from its top, in the same place wherever the note is held,

@@ -155,12 +155,7 @@ Future<void> _pump(
     case PackScreen.talkOpen || PackScreen.talk || PackScreen.talkHeld:
       await _pumpView(
         tester,
-        TalkPage(
-          viewer: viewer!,
-          me: body,
-          secondsLeft: step.secondsLeft!,
-          open: step.screen == PackScreen.talkOpen,
-        ),
+        TalkPage(viewer: viewer!, me: body, secondsLeft: step.secondsLeft!),
         learned,
       );
       if (step.screen == PackScreen.talkHeld) {

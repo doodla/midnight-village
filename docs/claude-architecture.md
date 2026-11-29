@@ -157,6 +157,7 @@ from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned
 
 Only these may be spawned; a play-tester reading outside its folder voids its exam.
 A differing still nobody meant: "unexplained".
+Its rules.md: no frame at rest shows a role or night, no exception.
 Each lists its tools, never `mcp__` or `Skill`: all tools brings the
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing.
 How to use them: `docs/dev/running-the-work.md`, "Lean helpers".

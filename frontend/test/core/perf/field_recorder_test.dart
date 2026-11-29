@@ -42,10 +42,6 @@ Future<ShellSetup> _talk(WidgetTester tester) async {
         s.answerPost('/night-results/seen/', 'game/night_results_seen'),
   );
   await s.settle(tester);
-  // My night is up by itself as the talk opens: the first touch puts it
-  // away.
-  await pressAtLikeAFinger(tester, const Offset(4, 400));
-  await tester.pumpAndSettle();
   return s;
 }
 

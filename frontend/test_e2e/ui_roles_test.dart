@@ -187,10 +187,8 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
     }
   }
 
-  await r.putAwayMyNight(() async {
-    expectLearned(r.readMyNight(), 'as the talk opened');
-    await r.shoot('talk-open');
-  });
+  expect(r.myNightUp, isFalse, reason: 'My night is sealed at dawn');
+  await r.shoot('talk-open');
   await r.openMyNight(() async {
     expectLearned(r.readMyNight(), 'held');
     await r.shoot('talk-my-night');

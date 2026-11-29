@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
-import '../../../../core/router/back_policy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
-import '../../../../design_system/primitives/until_touched.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -28,10 +26,9 @@ import 'talk_square.dart';
 /// 08 Talk, wired to the server: [TalkView] fed from `/me/` (with this
 /// phone's taps on it), the clock counting to the stage's deadline
 /// ([stageCountdown]: a second going by redraws the clock alone), "Ready to vote" sent through the game's outbox as a
-/// toggle. A phone whose night told it something it has not acknowledged
-/// opens the talk with My night up, once ([TalkView.openNight]): the ack
-/// goes when it is shown, the first touch (or Back) puts it away. Otherwise the
-/// results are acknowledged the first time My night is held. The talk ends
+/// toggle. The talk opens with My night sealed (owner, 29 November 2026:
+/// "Hide it until I hold"); its results are acknowledged the first time it
+/// is held. The talk ends
 /// on the server (everyone ready, or its deadline); this screen never
 /// decides it.
 class TalkScreen extends ConsumerStatefulWidget {
@@ -49,24 +46,6 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
-  /// My night is up as the talk opens: decided once, on the talk's first
-  /// frame (results the server has not had acknowledged, and a night that
-  /// told something). A restart after the ack opens nothing.
-  late final bool _open =
-      widget.game.me.hasUnseenResults && widget.game.me.report.tellsSomething;
-
-  @override
-  void initState() {
-    super.initState();
-    // Shown is seen: the ack goes once the first frame is up; nothing
-    // waits on it.
-    if (_open) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_notifier.acknowledgeNightResults());
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final me = widget.game.me;
@@ -80,7 +59,6 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
       // A toggle; taps in a row go out in order, the latest last.
       onReady: () => unawaited(_notifier.setReady(!(me.ready ?? false))),
       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
-      openNight: _open,
       notSent: widget.game.unsent.contains(OutboxLane.ready),
       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),
     );
@@ -106,7 +84,6 @@ class TalkView extends ConsumerStatefulWidget {
     required this.clock,
     required this.onReady,
     this.onMyNightSeen,
-    this.openNight = false,
     this.notSent = false,
     this.onTryAgain,
   });
@@ -119,12 +96,8 @@ class TalkView extends ConsumerStatefulWidget {
   /// "Ready to vote" / "Ready ✓" tapped.
   final VoidCallback onReady;
 
-  /// My night was shown (held, or [openNight]).
+  /// My night was shown (held, or activated by a screen reader).
   final VoidCallback? onMyNightSeen;
-
-  /// My night is up as the talk opens, until the first touch: its first
-  /// sight of a night that told this phone something, once.
-  final bool openNight;
 
   /// The last ready tap got no answer: "Not sent." with [onTryAgain].
   final bool notSent;
@@ -138,11 +111,10 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The note is held (or shown to a screen reader).
   var _held = false;
 
-  /// Up by itself as the talk opens ([TalkView.openNight]), until a touch.
-  late var _opened = widget.openNight;
-
-  /// How many times the seal has stirred to teach the hold.
-  late var _stirs = !_learned && !widget.openNight ? 1 : 0;
+  /// How many times the seal has stirred: once as the talk opens while the
+  /// hold is not learned or the night is not yet seen, then (until learned)
+  /// on each tap too short to open it.
+  late var _stirs = !_learned || widget.me.hasUnseenResults ? 1 : 0;
 
   /// The held night's panel, kept while the night is the same: a new `/me/`
   /// rebuilds this screen, and the very same widget is not built again (nor
@@ -165,8 +137,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
-    final up = _held || _opened;
-    final frame = ScreenFrame(
+    return ScreenFrame(
       ground: GroundKind.night,
       dress: Dress.paper,
       bleed: true,
@@ -182,7 +153,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: up
+                    child: _held
                         ? _panelOf(me)
                         : SquareBoard(
                             deck: me.deck,
@@ -191,38 +162,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
                           ),
                   ),
                   const SizedBox(height: Space.sm),
-                  Center(child: _note(me, pressed: up)),
+                  Center(child: _note(me, pressed: _held)),
                   const SizedBox(height: Space.md),
                 ],
               ),
             ),
           ),
           _foot(context, me),
-        ],
-      ),
-    );
-    if (!_opened) return frame;
-    // Up by itself: the first touch anywhere puts it away (and is only that),
-    // and so does Back (it is on the screen, not a sheet over it).
-    return BackHandler(
-      onBack: () => setState(() => _opened = false),
-      child: Stack(
-        children: [
-          frame,
-          Positioned.fill(
-            child: UntilTouched(
-              child: Semantics(
-                button: true,
-                label: RoleSheetCopy.close,
-                onTap: () => setState(() => _opened = false),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTapDown: (_) => setState(() => _opened = false),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );

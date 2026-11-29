@@ -4,6 +4,12 @@ The owner plays the live app (web and an Android install) and reports what they 
 words are the brief; do not soften them. Add to the top; move an item to "Done" with the
 commit when it has shipped. In-flight state is here too, so a new session can pick up.
 
+## 29 November 2026, 08: the talk opens with your night result showing (board card; verbatim)
+
+> Hide it until I hold
+
+HANDLED (`talk-opens-sealed`, #267): 08 opens sealed; held, it shows. Reverses 21 November's "opens by itself".
+
 ## 28 and 29 November 2026, the clocks at the top (verbatim)
 
 > The timers up top are all different styles and widths. (29th:) Drop the underlines. Why is the candle gone?

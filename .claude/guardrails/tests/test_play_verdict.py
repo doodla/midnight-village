@@ -5,7 +5,7 @@ frame number, no quoted rule, a quote that is not in the folder's rules.md, or a
 not of its moment is refused with its line. The verdict: success for CLEAN or only unsure
 findings, failure for a sure one, "not played" for a lost moment, "unexplained" for a
 still that differs with no intent naming it, whatever the report says. rules.md
-(tool/phone_frames/play_rules.py) holds the two rules of every frame, the 08 exception, and
+(tool/phone_frames/play_rules.py) holds the two rules of every frame, with no exception, and
 the spec of each screen a changed moment shows; the read-me says what the change is
 meant to change.
 
@@ -505,10 +505,13 @@ class WhatItJudgesBy(unittest.TestCase):
         self.assertIn("A player's name is never truncated.", claude)
         self.assertIn("No moment differs from main's", text)
 
-    def test_the_talks_opening_exception_is_quoted_when_the_talk_changed(self):
+    def test_no_frame_at_rest_may_show_a_night_and_the_talk_opens_sealed(self):
         text = rules.text(["guest Seer: 08 talk"])
-        self.assertIn("**Opening (playtest, 21 November 2026", text)
-        self.assertNotIn("**Opening (playtest", rules.text([SEER]))
+        every = text.split("## On every frame", 1)[1].split("\n## ", 1)[0]
+        self.assertNotIn("exception", every)
+        self.assertIn("**Opening (owner, 29 November 2026", text)
+        self.assertIn("opens the talk with My night SEALED", text)
+        self.assertNotIn("**Opening (owner", rules.text([SEER]))
 
     def test_a_changed_moment_brings_its_screens_spec_and_the_end_boards_own(self):
         sections = rules.brief.spec_sections(rules.DOCS.text(rules.brief.SPEC))

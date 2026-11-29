@@ -15,8 +15,7 @@ import 'you_seal.dart';
 /// every phone, its flap sealed with this player's own wax ([YouSeal]) and its
 /// words at its foot. What is in it shows only while it is held (the screen's
 /// [HoldToReveal], drawn on the board), so the note itself never holds a
-/// secret. [pressed]: under the thumb (or open by itself as the talk begins)
-/// it sinks into its shadow. [stir]: the seal lifts off the flap and settles,
+/// secret. [pressed]: under the thumb it sinks into its shadow. [stir]: the seal lifts off the flap and settles,
 /// once each time the number goes up (and once as it is first built, when
 /// it is above 0): the gesture taught by doing it,
 /// never in words (none under reduce motion). The flap is a fold of the same

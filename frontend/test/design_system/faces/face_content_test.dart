@@ -185,30 +185,6 @@ void main() {
     ]);
   });
 
-  test('the talk opens My night only where the night told something: a '
-      'result, or the copy; never "You slept." or "You did nothing."', () {
-    bool tells(String name) =>
-        NightReport.fromMe(recordedMe(name)).tellsSomething;
-    for (final name in [
-      'me_discussion_choose_seer',
-      'me_discussion_choose_robber',
-      'me_discussion_choose_drunk',
-      'me_discussion_choose_minion',
-      'me_discussion_choose_mason',
-      'me_discussion_choose_insomniac',
-      'me_discussion_choose_werewolf_lone',
-      'me_discussion_choose_doppelganger',
-    ]) {
-      expect(tells(name), isTrue, reason: name);
-    }
-    for (final name in [
-      'me_discussion_choose_villager',
-      'me_discussion_choose_seer_nothing_chosen',
-    ]) {
-      expect(tells(name), isFalse, reason: name);
-    }
-  });
-
   test('every line is a fact of the night: nothing says "now" but the '
       "Insomniac's, who looks last", () {
     for (final name in _game7Talks.followedBy(_game8Talks)) {

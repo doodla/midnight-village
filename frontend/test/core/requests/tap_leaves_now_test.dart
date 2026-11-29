@@ -76,10 +76,6 @@ void main() {
       },
     );
     await s.settle(tester);
-    // My night is up by itself as the talk opens: the first touch puts it
-    // away.
-    await pressAtLikeAFinger(tester, const Offset(4, 400));
-    await tester.pumpAndSettle();
     s.answerPost('/ready/', 'game/ready_talk');
     final before = s.posts('/ready/');
 
