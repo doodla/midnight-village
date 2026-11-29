@@ -6,7 +6,9 @@ phone's role in some game of some table, so a role added to the server cannot be
 out of the film; the Seer among them at a table of four (her "or" between the players
 and the centre, the owner's fault at 4 players). Each table seats as many bots as it
 has seats but the phone's, deals each game from its own deck, and names each moment
-once.
+once. Each night ends on the phone's last choice, after the bots', and that tap lasts
+until the talk has come; a phone with nothing to choose films the bots ending its night
+(one film caught the talk inside the Swap, another after it: 49% of the screen).
 
 Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
@@ -38,6 +40,60 @@ def line_of(text, name="tables.py"):
         if text in line:
             return n
     return 1
+
+
+def played_nights(at, film):
+    """Every game of table `at` played without a browser: the night's moments and the
+    bots' night, in the order they happened."""
+    import asyncio
+
+    log = []
+
+    async def triggered(trigger):
+        got = trigger()
+        if got is not None:
+            await got
+
+    class Notes(script._Names):
+        async def rest(self, name, *_a, **_k):
+            log.append(("rest", name))
+
+        async def tap(self, name, _pattern, final, **k):
+            log.append(("tap", name, tuple(final), k.get("screen", False)))
+
+        async def wait(self, name, trigger, *_a, **_k):
+            log.append(("moment", name))
+            await triggered(trigger)
+
+        async def event(self, name, trigger, *_a, **_k):
+            log.append(("moment", name))
+            await triggered(trigger)
+
+    class Bots(script._NoTable):
+        def night(self):
+            log.append(("bots start",))
+
+            async def choose():
+                await asyncio.sleep(0.01)
+                log.append(("bots",))
+
+            return asyncio.ensure_future(choose())
+
+    async def both():
+        await script.host_leg(Notes("host", film), Bots(), at, len(at.games))
+        if at.guest:
+            await script.guest_leg(Notes("guest", film), Bots(), at)
+
+    asyncio.run(both())
+    return log
+
+
+def nights(log):
+    """(the index of each night's still, the index its bots started at)."""
+    stills = [i for i, e in enumerate(log) if e[0] == "rest" and ": night " in e[1]]
+    starts = [i for i, e in enumerate(log) if e == ("bots start",)]
+    assert len(stills) == len(starts), (stills, starts)
+    return list(zip(stills, starts, strict=True))
 
 
 class EveryNightTurnIsFilmed(unittest.TestCase):
@@ -125,6 +181,42 @@ class EachTable(unittest.TestCase):
         owners = script.TABLES["owners"]
         asyncio.run(script.host_leg(run, script._NoTable(), owners, 1))
         self.assertEqual(seen, [[f"={n} of 6"] for n in range(2, 7)])
+
+    def test_a_phone_with_nothing_to_choose_films_the_bots_ending_its_night(self):
+        for name, at in script.TABLES.items():
+            for film in (False, True):
+                log = played_nights(at, film)
+                for still, start in nights(log):
+                    mine = log[still][1].split(": night ")[1]
+                    if mine in script.TURNS:
+                        continue
+                    with self.subTest(table=name, film=film, game=log[still][1]):
+                        self.assertEqual(log[start - 1][0], "moment")
+                        self.assertIn("night -> talk", log[start - 1][1])
+
+    def test_the_phones_last_choice_ends_the_night_and_its_tap_waits_for_the_talk(
+        self,
+    ):
+        self.assertEqual(script.LENGTHS["night_min_window_seconds"], 0)
+        for name, at in script.TABLES.items():
+            for film in (False, True):
+                log = played_nights(at, film)
+                for tag, mine in {
+                    (e[1].split(": night ")[0], e[1].split(": night ")[1])
+                    for e in log
+                    if e[0] == "rest" and ": night " in e[1]
+                }:
+                    if mine not in script.TURNS or mine in script.FIRST_WINDOW:
+                        continue
+                    last = f"{tag}: night {script.TURNS[mine][-1][0]}"
+                    at_tap = next(i for i, e in enumerate(log) if e[1:2] == (last,))
+                    with self.subTest(table=name, film=film, game=tag):
+                        before = log[:at_tap]
+                        started = max(
+                            i for i, e in enumerate(before) if e == ("bots start",)
+                        )
+                        self.assertIn(("bots",), before[started:])
+                        self.assertEqual(log[at_tap][2:], (("Ready to vote",), True))
 
     def test_phone_frames_plays_four_as_before_and_a_film_adds_the_guest(self):
         self.assertEqual(script.legs("four", False), {"join", "host"})
