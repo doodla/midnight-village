@@ -38,13 +38,14 @@ CLOCK = (
     f" {CLOCK_PAD} px around it, on either side's still. The second a still is caught"
     " at is the camera's."
 )
-# Measured: two plays of the same main commit (29 Nov 2026, d866c0e), what differs alone.
+# Measured: two plays of one commit, tables seeded (29 Nov 2026), what differs alone.
 NOISE = (
-    "Two plays of one main commit differ too (measured): each table has its own code,"
-    " QR and players' badges (3 to 6% of a 02 screen, 1 to 3% where badges show), the"
-    " clock's last digit, and a staged reveal caught at another instant (up to 12% of"
-    " the end board's reveal). A difference bigger than that, or of another kind, is"
-    " this change's."
+    "Two plays of one commit (measured, every table seeded: the same code, QR, badges"
+    " and card backs): no still differs. Bursts differ in which instants the camera"
+    " caught: a card's flight or a reveal caught mid-way (up to 49% of the night's"
+    " Swap, 17% of the end board's reveal, 11% of the night turning to talk), and a"
+    " burst's frame count moves by one or two. A still that differs, or a burst frame"
+    " drawn nowhere in main's beyond that, is this change's."
 )
 
 
