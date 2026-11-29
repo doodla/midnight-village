@@ -112,9 +112,6 @@ def alive(path: Path) -> bool:
     return job_run.holder(lock_of(path)) is not None
 
 
-# ---- what a job says -------------------------------------------------------------
-
-
 def verdict(state: dict) -> str:
     statuses = [s["status"] for s in state["steps"]]
     if FAILED in statuses:
@@ -202,9 +199,6 @@ def progress(state: dict, path: Path) -> None:
     if now is not None:
         state["place"] = job_run.place(now.get("pid"), state["run"].get("mark", ""))
     publish(state, path)
-
-
-# ---- starting one ------------------------------------------------------------------
 
 
 def named(name: str) -> Path:
@@ -325,9 +319,6 @@ def stretches(path: Path) -> list[dict]:
     except OSError:
         return []
     return [json.loads(row) for row in rows if row.strip()]
-
-
-# ---- the commands ------------------------------------------------------------------
 
 
 def find(job: str | None) -> Path | None:

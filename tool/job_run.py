@@ -207,9 +207,6 @@ def ended(step: dict, ok: bool, took: float, log: Path) -> None:
         )
 
 
-# ---- the run, in the background ----------------------------------------------------
-
-
 def holder(lock: Path) -> dict | None:
     """What holds a run's lock ({"pid", ...}), or None."""
     if not heavy.is_held(lock):
@@ -416,9 +413,6 @@ def run_steps(state: dict, path: Path, lock: Path, entry: Path, publish, progres
     publish(state, path)
     os.close(fd)
     return 0
-
-
-# ---- asking, in the foreground -----------------------------------------------------
 
 
 def told_of(path: Path) -> set[str]:
