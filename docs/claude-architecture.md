@@ -65,8 +65,8 @@ or shrink but not grow: move something out first, then add. Tests and generated 
 its top (no list: a new guard joins by carrying the line). `tool/guard_edits.py`
 (`just guard-edits`, a step of GitHub's "Backend Checks") fails a pull request that edits one
 unless its description has a line `- <file name>: <why>`; locally it only reminds
-(`.claude/guardrails/tests/test_guard_edits.py`; a binary file is never read). `just check` also lints `tool/` and the hooks for
-errors swallowed in silence (`just lint-tools` in `backend/`).
+(`.claude/guardrails/tests/test_guard_edits.py`; a binary file is never read). `just lint-tools` fails a tool
+that swallows an error or imports a name another lacks (`tool/tool_imports.py`).
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`).
