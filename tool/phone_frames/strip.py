@@ -13,8 +13,11 @@ holds one row of COLUMNS phones.
 `draw(folder, beside=other)` lays the same moment of a second film (main's, `just
 play-through`'s later pieces) beside each row: each film then gets half the columns,
 this one on the left. Without one, one film takes every column. A still beside a still
-fills its empty column with the part where the two differ (differing_box), up to ZOOM
-times larger, the same part on both sides: a name a pixel covers is read there.
+fills its empty column with the parts where the two differ once lined up (lined_up.py:
+a board moved by a few px is not a difference, a plate over a name is), the same parts
+on both sides, at one scale up to ZOOM times the phone beside them, as many to a row as
+fit: a name a pixel covers is read there. When they are too many to enlarge, the one
+box where the two differ pixel by pixel (differing_box) is drawn instead.
 
     python3 tool/phone_frames/strip.py <film folder> [<film beside it>]
 """
@@ -23,6 +26,7 @@ import math
 import os
 import sys
 
+import lined_up
 from film import THRESHOLD, read
 
 LONG = 1568
@@ -32,8 +36,9 @@ SEAM = 4  # between this film's half and the other's
 HEAD = 30  # the moment's name above its row
 FOOT = 24  # a frame's number and time under it
 COLUMNS = (LONG + GAP) // (PHONE + GAP)
-ZOOM = 2  # the most a still's differing part is enlarged
+ZOOM = 4  # the most a still's differing parts are enlarged, times the phone beside
 MARGIN = 10  # px of screen kept around it
+APART = 8  # px between two enlarged parts
 
 
 def phone_height(size):
@@ -114,8 +119,15 @@ def differing_box(a, b, boxes=(), margin=MARGIN):
     for picture in (a, b):
         draw = ImageDraw.Draw(picture)
         for c in boxes:
-            draw.rectangle([c["x"] - 2, c["y"] - 2, c["x"] + c["w"] + 2, c["y"] + c["h"] + 2], fill=0)
-    found = ImageChops.difference(a, b).point(lambda v: 255 if v > THRESHOLD else 0).getbbox()
+            draw.rectangle(
+                [c["x"] - 2, c["y"] - 2, c["x"] + c["w"] + 2, c["y"] + c["h"] + 2],
+                fill=0,
+            )
+    found = (
+        ImageChops.difference(a, b)
+        .point(lambda v: 255 if v > THRESHOLD else 0)
+        .getbbox()
+    )
     if not found:
         return None
     left, top, right, bottom = found
@@ -127,15 +139,59 @@ def differing_box(a, b, boxes=(), margin=MARGIN):
     )
 
 
-def zoomed(a, b, box, tall):
-    """Both stills' `box`, enlarged as far as a column holds and at most ZOOM times;
-    None when that is no larger than the frame itself."""
-    w, h = box[2] - box[0], box[3] - box[1]
-    scale = min(ZOOM, PHONE / w, tall / h) * PHONE / a.size[0]
-    if scale <= 1.2 * PHONE / a.size[0]:
+def shelves(sizes, scale):
+    """Where parts of `sizes` (w, h) go at `scale`, left to right in rows a column
+    wide: ([(x, y)], the height used); None when one is wider than the column."""
+    places, x, y, row = [], 0, 0, 0
+    for w, h in sizes:
+        w, h = round(w * scale), round(h * scale)
+        if w > PHONE:
+            return None
+        if x and x + w > PHONE:
+            x, y, row = 0, y + row + APART, 0
+        places.append((x, y))
+        x, row = x + w + APART, max(row, h)
+    return places, y + row
+
+
+def enlarged(a, b, found, tall):
+    """Both stills' parts (`found`: [(box in a, box in b)]) in a column each, at the one
+    scale that holds them all, at most ZOOM times the phone beside: ([two columns],
+    times the phone); None when that is no larger than the phone itself."""
+    from PIL import Image
+
+    plain = PHONE / a.size[0]
+    sizes = [(x[2] - x[0], x[3] - x[1]) for x, _ in found]
+    times = ZOOM
+    while times > 1.2:
+        laid = shelves(sizes, times * plain)
+        if laid and laid[1] <= tall:
+            break
+        times = round(times - 0.05, 2)
+    else:
         return None
-    size = (round(w * scale), round(h * scale))
-    return [x.crop(box).resize(size) for x in (a, b)]
+    columns = []
+    for picture, side in ((a, 0), (b, 1)):
+        column = Image.new("RGB", (PHONE, tall), (24, 22, 30))
+        for (x, y), boxes, (w, h) in zip(laid[0], found, sizes):
+            part = picture.crop(boxes[side])
+            column.paste(
+                part.resize((round(w * times * plain), round(h * times * plain))),
+                (x, y),
+            )
+        columns.append(column)
+    return columns, times
+
+
+def still_parts(a, b, clocks, tall):
+    """The columns beside two stills that differ, and times the phone; None when they
+    do not differ or nothing can be enlarged."""
+    box = differing_box(a, b, clocks)
+    if not box:
+        return None
+    found = lined_up.parts(a, b, clocks)
+    made = enlarged(a, b, found, tall) if found else None
+    return made or enlarged(a, b, [(box, box)], tall)
 
 
 def _font(size):
@@ -205,13 +261,17 @@ def draw(folder, beside=None, out=None):
                         with Image.open(os.path.join(folders[f], line["file"])) as im:
                             pictures.append(im.convert("RGB"))
                     clocks = [x["clock"] for x in still if x.get("clock")]
-                    box = differing_box(*pictures, clocks)
-                    parts = zoomed(*pictures, box, tall) if box else None
-                    for f, part in enumerate(parts or []):
+                    made = still_parts(*pictures, clocks, tall)
+                    for f, column in enumerate(made[0] if made else []):
                         x = x_of(1 + f * (COLUMNS // 2), two)
-                        page.paste(part, (x, HEAD))
-                        said = f"where they differ, x{part.size[0] * pictures[0].size[0] / (PHONE * (box[2] - box[0])):.1f}"
-                        d.text((x + 4, HEAD + tall + 3), said, fill=(170, 200, 255), font=foot)
+                        page.paste(column, (x, HEAD))
+                        said = f"where they differ, x{made[1]:.1f}"
+                        d.text(
+                            (x + 4, HEAD + tall + 3),
+                            said,
+                            fill=(170, 200, 255),
+                            font=foot,
+                        )
             file = f"strip-{number:03d}.png"
             page.save(os.path.join(out, file))
             pages.setdefault(name, []).append(file)

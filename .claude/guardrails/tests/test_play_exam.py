@@ -179,7 +179,9 @@ class NothingButThePictures(unittest.TestCase):
         self.assertEqual(sorted(built[0]), sorted(built[1]))
         for name in built[0]:
             self.assertEqual(built[0][name], built[1][name], name)
-        self.assertNotIn("reached", json.loads(built[0][Path("changed.json")]))
+        data = json.loads(built[0][Path("changed.json")])
+        self.assertNotIn("reached", data)
+        self.assertEqual(data["moments_asked"], play_exam.END["moments"])
 
     def test_after_prepare_nothing_outside_the_key_names_a_planted_commit_or_file(self):
         top = Path(tempfile.mkdtemp())
@@ -321,6 +323,21 @@ class TheScore(unittest.TestCase):
         self.assertEqual(said.count("VOID"), 4, said)
         self.assertIn("key.json, outside", said)
         self.assertIn("its reader used Bash", said)
+
+    def test_a_reader_that_hands_its_report_back_through_the_harness_is_not_void(self):
+        self.answer("opus", self.right, read=False)
+        for folder, entry in self.key["folders"].items():
+            where = self.out / folder
+            report = (self.reports / "opus" / f"{folder}.md").read_text()
+            self.read(
+                "opus",
+                folder,
+                ("Read", {"file_path": str(where / "READ-ME-FIRST.md")}),
+                ("SubagentHandback", {"message": report}),
+            )
+        code, said = self.score()
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("VOID", said)
 
     def test_a_report_with_no_transcript_of_its_reader_is_void(self):
         self.answer("opus", self.right, read=False)

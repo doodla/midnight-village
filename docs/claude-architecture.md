@@ -155,7 +155,9 @@ from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned
 | `worker` | sonnet, medium | Read, Edit, Write, Grep, Glob, Bash |
 <!-- end generated -->
 
-Only these may be spawned; a play-tester reading outside its folder voids its exam. Each lists its tools, never `mcp__` or `Skill`: all tools brings the
+Only these may be spawned; a play-tester reading outside its folder voids its exam.
+Its report may end in `NOTES:`, which no verdict reads.
+Each lists its tools, never `mcp__` or `Skill`: all tools brings the
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing.
 How to use them: `docs/dev/running-the-work.md`, "Lean helpers".
 

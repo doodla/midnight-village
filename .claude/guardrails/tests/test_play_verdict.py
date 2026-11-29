@@ -50,8 +50,9 @@ def report(*faults):
     return f"FAULTS: {len(faults)}\n\n" + "\n".join(faults)
 
 
-def folder(lost=None, played=True, why=""):
-    """A play-through folder of four players: the reveal and the Seer's board."""
+def folder(lost=None, played=True, why="", timed=False):
+    """A play-through folder of four players: the reveal and the Seer's board; `timed`:
+    the reveal a burst whose frames carry their time into it."""
     out = Path(tempfile.mkdtemp())
     if not played:
         data = {"ref": "x", "played": False, "why": why}
@@ -68,6 +69,10 @@ def folder(lost=None, played=True, why=""):
                 {"moment": SEER, "frames": [300], "main_frames": [290]},
             ],
         }
+        if timed:
+            data["moments"][0].update(
+                kind="motion", ms=[2300, 3700, 4200], main_ms=[2100, 3400]
+            )
         (out / "change").mkdir()
         (out / "change" / "moments.json").write_text(
             json.dumps({"lost": {"at": lost, "why": "no answer"} if lost else None})
@@ -79,16 +84,41 @@ def folder(lost=None, played=True, why=""):
 
 class TheShape(unittest.TestCase):
     def test_the_example_the_read_me_shows_is_accepted(self):
-        self.assertIn("report shape", AGENT.read_text())
         count, faults = play_verdict.parse(the_read_mes_example())
         self.assertEqual(count, 1)
         self.assertEqual(faults[0]["certainty"][1], "sure")
+        self.assertIn(play_verdict.LATER, faults[0])
+
+    def test_the_definition_ends_on_the_reports_shape_with_its_notes(self):
+        text = AGENT.read_text().rstrip()
+        self.assertTrue(text.endswith("```"))
+        shape = text[: -len("```")].rsplit("```", 1)[1]
+        lines = [x.strip() for x in shape.splitlines() if x.strip()]
+        self.assertRegex(lines[0], r"^FAULTS: \d+$")
+        self.assertIn(play_verdict.NOTES, lines)
 
     def test_clean_alone_is_accepted_and_clean_with_more_is_refused(self):
         self.assertEqual(play_verdict.parse("CLEAN\n"), (0, []))
         with self.assertRaises(play_verdict.Refused) as said:
             play_verdict.parse("CLEAN\nthough the vote looked odd\n")
         self.assertIn("line 2", said.exception.problems[0])
+
+    def test_notes_under_clean_or_the_faults_are_for_the_lead_never_judged(self):
+        notes = "\nNOTES:\n- 04 Ready (#76 to #81): noise, the clock a second apart\n"
+        notes += "1. moment: not a fault\ncertainty: maybe\n"
+        self.assertEqual(play_verdict.parse("CLEAN\n" + notes), (0, []))
+        count, faults = play_verdict.parse(report(fault(), fault(2, SEER)) + notes)
+        self.assertEqual((count, faults[1]["moment"][1]), (2, SEER))
+        said, _, _ = play_verdict.verdict("CLEAN\n" + notes, folder())
+        self.assertEqual(said, "success")
+
+    def test_a_paragraph_before_the_first_line_is_still_refused(self):
+        text = "I lost main's half of the pages.\n\n" + report(fault())
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.parse(text + "\nNOTES:\nnoise\n")
+        self.assertRegex(said.exception.problems[0], r"^line 1: .*`CLEAN` or `FAULTS")
+        with self.assertRaises(play_verdict.Refused):
+            play_verdict.parse("NOTES:\n" + report(fault()))
 
     def test_a_finding_with_no_frame_number_is_refused_naming_its_line(self):
         with self.assertRaises(play_verdict.Refused) as said:
@@ -159,6 +189,41 @@ class AgainstTheFolder(unittest.TestCase):
         with self.assertRaises(play_verdict.Refused) as said:
             play_verdict.verdict(report(fault(moment="the end")), folder())
         self.assertIn("no moment 'the end'", said.exception.problems[0])
+
+
+def later(at, **kw):
+    """A fault in the reveal's burst naming main's frame `at` as main_later."""
+    text = fault(**kw)
+    return text.replace("   sees:", f"   main_later: {at}\n   sees:", 1)
+
+
+class InABurst(unittest.TestCase):
+    def test_a_sure_finding_in_a_burst_with_no_later_frame_of_mains_is_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.verdict(report(fault()), folder(timed=True))
+        self.assertIn("has no `main_later:`", said.exception.problems[0])
+
+    def test_mains_frame_caught_before_the_changes_is_the_cameras_instant(self):
+        text = report(later("#399", change="#413, #414"))
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.verdict(text, folder(timed=True))
+        self.assertIn("+3400 ms, before", said.exception.problems[0])
+
+    def test_mains_frame_at_the_same_time_or_later_makes_a_sure_finding(self):
+        said, _, _ = play_verdict.verdict(
+            report(later("#399", change="#412, #413")), folder(timed=True)
+        )
+        self.assertEqual(said, "failure")
+
+    def test_a_later_frame_not_of_mains_moment_is_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.verdict(report(later("#413")), folder(timed=True))
+        self.assertIn("is not a frame of main's", said.exception.problems[0])
+
+    def test_unsure_and_still_findings_need_no_later_frame(self):
+        text = report(fault(sure="unsure"), fault(2, SEER, "#300", "#290"))
+        said, _, _ = play_verdict.verdict(text, folder(timed=True))
+        self.assertEqual(said, "failure")
 
 
 class TheVerdict(unittest.TestCase):
