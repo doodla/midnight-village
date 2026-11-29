@@ -29,9 +29,10 @@ from moments import Run
 from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
-from script import DECK
+from tables import TABLES
 from playwright.async_api import async_playwright
 
+DECK = TABLES["four"].deck
 QUICK = (80, 150)
 LONG = 3  # long touches per part, speed and row: a hold either works or it does not
 # The table's own lengths: long enough for every touch (the night is closed by
