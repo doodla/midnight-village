@@ -10,6 +10,10 @@ SEND = "  Future<StageAnswer> _send(OutboxItem item) async {\n"
 CARD_FLIGHT = "frontend/lib/design_system/feel/card_flight.dart"
 CARD_FLIGHT_BOXES = "frontend/lib/design_system/feel/card_flight_boxes.dart"
 SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
+CUT_TITLE = "frontend/lib/design_system/primitives/cut_title.dart"
+CUT_TITLE_TEST = "frontend/test/design_system/primitives/cut_title_test.dart"
+# The sweep's run of 01 at every phone and text size (its cut title's rule among them).
+SWEEP_01_JOIN = "frontend/test/screen_cases/sweep_1of4_test.dart::01-join"
 # The sweep's judge of what moves that nobody touched, on 01 (frontend/test/screen_cases/).
 SETTLED_01_JOIN = (
     "frontend/test/screen_cases/settled_test.dart::"
@@ -198,8 +202,8 @@ APP: tuple[Break, ...] = (
         name="the_clock_slot_sized_to_its_number",
         promise="one-look",
         why="the clock banner's number takes its own width, so the title shifts as"
-        " the clock goes from minutes to seconds (the owner, 28 Nov 2026: \"The timers"
-        " up top are all different styles and widths\")",
+        ' the clock goes from minutes to seconds (the owner, 28 Nov 2026: "The timers'
+        ' up top are all different styles and widths")',
         edits=(
             Edit(
                 "frontend/lib/design_system/primitives/clock_banner.dart",
@@ -221,7 +225,7 @@ APP: tuple[Break, ...] = (
         name="the_banner_title_ends_on_a_word_alone",
         promise="one-look",
         why="the title keeps its natural break even where a narrower width or a smaller"
-        " size keeps its last word company: \"Who dies / today?\" at 81% of its size",
+        ' size keeps its last word company: "Who dies / today?" at 81% of its size',
         edits=(
             Edit(
                 "frontend/lib/design_system/primitives/fit_line.dart",
@@ -348,5 +352,52 @@ APP: tuple[Break, ...] = (
             "frontend/test/design_system/feel/card_flight_test.dart",
             "frontend/test/features/game/presentation/card_flight_shell_test.dart",
         ),
+    ),
+    Break(
+        name="cut_title_grows_with_the_text_size",
+        promise="one-look",
+        why="01's cut title is sized by the phone's text size, so at large text it"
+        " grows and takes the room of the name field and the buttons",
+        edits=(
+            Edit(
+                CUT_TITLE,
+                "    final style = skin.typography.heroTitle;\n",
+                "    final style = skin.typography.heroTitle.copyWith(fontSize: MediaQuery"
+                ".textScalerOf(context).scale(skin.typography.heroTitle.fontSize!));\n",
+            ),
+        ),
+        tests=(CUT_TITLE_TEST, SWEEP_01_JOIN),
+        guards=(
+            "frontend/test/helpers/cut_title_rules.dart",
+            "frontend/test/screen_cases/sweep_run.dart",
+        ),
+    ),
+    Break(
+        name="cut_title_hand_jitters_at_run_time",
+        promise="screens-still",
+        why="the cut title's letters are turned from the clock, so every build and"
+        " every phone draws a different title",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/skin/paper_parts.dart",
+                "    var x = seed % _modulus;\n",
+                "    var x = DateTime.now().microsecondsSinceEpoch % _modulus;\n",
+            ),
+        ),
+        tests=(CUT_TITLE_TEST,),
+    ),
+    Break(
+        name="cut_title_never_gives_way",
+        promise="one-look",
+        why="on a short phone the cut title keeps its full size and pushes the form"
+        " down instead of being set smaller",
+        edits=(
+            Edit(
+                CUT_TITLE,
+                "    final room = math.min(constraints.maxHeight, _room ?? double.infinity);\n",
+                "    final room = double.infinity;\n",
+            ),
+        ),
+        tests=(CUT_TITLE_TEST,),
     ),
 )

@@ -3,8 +3,9 @@ part of 'screen_frame.dart';
 // How `ScreenFrame` lays its body out: the fading scroll, the slot above the rest, and
 // the art drawn over or above the body. Part of screen_frame.dart.
 
-/// A part of a `fitsHeight` body that scrolls only when it cannot fit (the
-/// vote's rows at ten long names on a small phone at large text), with the
+/// A part of a body that scrolls only when it cannot fit.
+///
+/// A part of a `fitsHeight` body (the vote's rows at ten long names on a small phone at large text), with the
 /// same hint as a scrolling body: while there is more below, the ground
 /// fades in over its lower edge.
 class FadingScroll extends StatelessWidget {

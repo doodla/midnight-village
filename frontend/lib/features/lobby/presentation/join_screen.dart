@@ -9,6 +9,7 @@ import '../../../core/host/app_download.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
+import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/mood.dart';
@@ -160,16 +161,10 @@ class OpeningWait extends StatelessWidget {
       mood: MoodKind.lantern,
       topArt: skin.art.streetDoor,
       topArtLayout: TopArtLayout.fill,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: FitLine(JoinCopy.title, style: skin.typography.heroTitle),
-          ),
-          // The lanterns hang from the title, as from a sign.
-          Waiting(failing: unanswered, onRetry: onRetry),
-        ],
+      // The lanterns hang from the title, as from a sign.
+      body: CutTitle(
+        JoinCopy.title,
+        below: Waiting(failing: unanswered, onRetry: onRetry),
       ),
     );
   }

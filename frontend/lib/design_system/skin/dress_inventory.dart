@@ -273,6 +273,13 @@ const inventory = <PartEntry>[
     paper: 'torn bone paper with two pins',
   ),
   PartEntry(
+    'CutTitle',
+    'primitives/cut_title.dart',
+    plain: 'the hero title on one line',
+    paper:
+        'each letter cut from bone paper with the grain, a darker cut side and the title\'s own shadow, turned by a fixed hand; two lines, one block',
+  ),
+  PartEntry(
     'TextBacking',
     'primitives/text_backing.dart',
     plain: 'nothing',

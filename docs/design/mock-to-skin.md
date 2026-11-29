@@ -43,7 +43,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Element | Primitive / role |
 |---|---|
 | Street-door picture, 330 tall, focus 50% 12%, fading from 160 | `ScreenFrame(topArt: skin.art.streetDoor, topArtLayout: TopArtLayout.scene)`; focus from `ArtSet.sceneFocus` |
-| "Midnight Village" 46, -0.02em (42 in the owner's 22 November 2026 pass: the title no longer fills the width) | `FitLine` in `type.heroTitle` set to 42 (hero line) |
+| "Midnight Village": letters cut from paper, two lines (the owner's pick B, 29 November 2026) | `CutTitle`: `type.heroTitle` times `skin.parts.title.scale` |
 | Subtitle 16/500 quiet | `type.lede`, `ground.quietText`; gap `Space.xs` |
 | Column gaps 18 | `Space.lgPlus` |
 | "Your name" label 13/700 +0.12em | **Cut** by the first-time play spec (no labels; the field's hint "Your name" says it) |

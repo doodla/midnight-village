@@ -12,6 +12,7 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'art_picture.dart';
+import 'cut_title.dart';
 import 'layered_art.dart';
 import 'mood.dart';
 import 'paper_light.dart';
@@ -79,8 +80,9 @@ class FrameMark extends InheritedWidget {
   bool updateShouldNotify(FrameMark old) => false;
 }
 
-/// A whole screen, laid out as a stack (design brief section 3, rule 6): an
-/// optional top (a picture behind the body's start, or a band in
+/// A whole screen, laid out as a stack.
+///
+/// Design brief section 3, rule 6: an optional top (a picture behind the body's start, or a band in
 /// [topSlot]), the [body] (scrolling when it does not fit, with the ground
 /// fading in over its lower edge while there is more below), and [actions]
 /// pinned to the bottom. Each part starts where the one above ends, so larger
@@ -273,7 +275,19 @@ class ScreenFrame extends StatelessWidget {
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(padding: padded, child: body),
+                  // With lines following it, the body keeps clear of the
+                  // fade that says there is more below.
+                  BodyRoom(
+                    height:
+                        box.maxHeight -
+                        safeTop -
+                        (follow
+                            ? Space.screenBottom +
+                                  MediaQuery.paddingOf(context).bottom +
+                                  _ScrollBody.fade
+                            : bottom),
+                    child: Padding(padding: padded, child: body),
+                  ),
                   if (follow)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(

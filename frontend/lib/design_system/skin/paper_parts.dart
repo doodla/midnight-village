@@ -1,11 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
 import 'ground.dart';
+import 'skin_tilt.dart';
 
-/// The sizes, angles and edges of the paper parts a dressed screen is made of
-/// (pins, banners, the plaque, torn cards), so no part and no screen carries a
-/// number of its own. Only a screen dressed up draws them (`Dress.paper`).
+/// The paper parts' sizes, angles and edges.
+///
+/// The parts a dressed screen is made of (pins, banners, the plaque, torn
+/// cards), so no part and no screen carries a number of its own. Only a screen dressed up draws them (`Dress.paper`).
 @immutable
 class PaperParts {
   const PaperParts({
@@ -99,6 +103,7 @@ class PaperParts {
     this.nightMoonWidth = 40,
     this.nightMoonAt = const Offset(72, 4),
     this.nightFeltReach = 1.6,
+    this.title = TitleParts.standard,
   });
 
   /// The standard parts (the dressed skin's).
@@ -306,4 +311,113 @@ class PaperParts {
   /// A loser's portrait: how much of its colour it keeps, and how dark it is.
   final double loserKeep;
   final double loserDark;
+
+  /// The game's name cut from paper on 01 (`CutTitle`).
+  final TitleParts title;
+}
+
+/// The cut title's values (`CutTitle`, the game's name on 01): letters cut
+/// from bone paper, each set down by hand. The title is art with words for a
+/// label, so its size is the skin's [scale] of the hero title role, kept
+/// whatever the phone's text size, never a type role of its own.
+@immutable
+class TitleParts {
+  const TitleParts({
+    this.scale = 1.5,
+    this.track = 0.04,
+    this.turn = 1.5 * SkinTilt.degree,
+    this.nudge = 1.5,
+    this.seed = 23,
+    this.edge = 2,
+    this.least = 0.3,
+    this.shadow = const TitleShadow(),
+  });
+
+  static const standard = TitleParts();
+
+  /// The letters' size, of the hero title role's.
+  final double scale;
+
+  /// The room between letters, of their size: each is a piece of its own.
+  final double track;
+
+  /// The most a letter is turned (radians) and nudged off its baseline.
+  final double turn;
+  final double nudge;
+
+  /// Where the hand's jitter starts: fixed, so every phone and every frame
+  /// draws the same title.
+  final int seed;
+
+  /// The cut side's thickness under each letter, at full size.
+  final double edge;
+
+  /// The smallest share of its size the title is set at to give way to what
+  /// stands under it (a short phone, large text, the keyboard).
+  final double least;
+
+  final TitleShadow shadow;
+
+  /// The hand's jitter for letters 0 to [count]: each one's turn (radians)
+  /// and its nudge off the baseline, from [seed] by a generator that gives
+  /// the same numbers on every platform (whole numbers under 2^53).
+  List<(double, double)> jitter(int count) {
+    var x = seed % _modulus;
+    if (x <= 0) x += _modulus - 1;
+    double next() {
+      x = (x * 16807) % _modulus;
+      return x / _modulus * 2 - 1;
+    }
+
+    // A small seed's first numbers lie near one end: let it run in first.
+    for (var i = 0; i < _runIn; i++) {
+      next();
+    }
+    return [for (var i = 0; i < count; i++) (next() * turn, next() * nudge)];
+  }
+
+  static const _modulus = 2147483647;
+  static const _runIn = 4;
+}
+
+/// The cut title's shadow (`CutTitle`): stronger than `PaperShadow`, so bone
+/// letters read on the dark ground. A contact copy and [castSteps] stepped
+/// cast copies of the letters, flat, moved and never grown, leaning
+/// down-right by [lean] of their fall (the mock the owner picked).
+@immutable
+class TitleShadow {
+  const TitleShadow({
+    this.drop = 4.5,
+    this.contactAlpha = 0.8,
+    this.contactReach = 0.25,
+    this.castSteps = 4,
+    this.castAlpha = 0.22,
+    this.lean = 0.6,
+  });
+
+  /// How far the letters lie above the scene, at their full size.
+  final double drop;
+  final double contactAlpha;
+  final double contactReach;
+  final int castSteps;
+  final double castAlpha;
+  final double lean;
+
+  /// The copies for letters drawn at [scale] of their full size, outermost
+  /// first: where each lies and its alpha.
+  List<(Offset, double)> copies(double scale) {
+    final d = drop * scale;
+    final contact = 0.5 * scale + d * contactReach;
+    return [
+      for (var k = castSteps; k >= 1; k--)
+        (Offset(lean * d * k / castSteps, d * k / castSteps), castAlpha),
+      (Offset(lean * contact, contact), contactAlpha),
+    ];
+  }
+
+  /// How far the shadow reaches past the letters, right and down, at [scale].
+  Offset reach(double scale) => copies(scale).fold(
+    Offset.zero,
+    (most, c) => Offset(math.max(most.dx, c.$1.dx), math.max(most.dy, c.$1.dy)),
+  );
 }

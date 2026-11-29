@@ -4,6 +4,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/count_badge.dart';
+import 'package:midnight_village/design_system/primitives/cut_title.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
 import 'package:midnight_village/design_system/primitives/fanned.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -446,6 +447,14 @@ final List<PartSample> partsCatalogue = [
     'PaperBanner',
     PartState.rest,
     (c) => PaperBanner(id: #parts, child: (c) => const Text('Look at cards')),
+  ),
+  PartSample(
+    'CutTitle',
+    PartState.rest,
+    (c) => const SizedBox(
+      width: 340,
+      child: CutTitle(JoinCopy.title, below: SizedBox.shrink()),
+    ),
   ),
   PartSample(
     'TextBacking',
