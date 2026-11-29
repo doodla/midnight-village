@@ -12,6 +12,10 @@ that did not do the same is lost (`Lost`): the run stops there, loudly.
 
 A plan (`Plan`) names the moments to measure: the others are played, and checked, but
 not timed, and the run ends after the last one asked for (`Enough`).
+
+With a film (`--film`, film.py) the measured pass keeps every moment: a rest's still,
+and every screencast frame of the others. `--slow-at` names moments whose motion is
+filmed under the slowed clock (page_probe.SLOW); they are marked so in the film.
 """
 
 import asyncio
@@ -20,9 +24,19 @@ import re
 import time
 
 import checks
-from page_probe import NODES, changes
+from page_probe import HEIGHT, NODES, SLOWER, changes
 
 STEP = 0.03  # share that counts as a visible step of a screen filling in
+# A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
+# go still, so the film holds the motion through.
+SLOWED_MOST = 20.0
+
+
+def named(words, name):
+    """Does `words` (comma-separated, each a case-insensitive part of a name, as
+    `--moments` takes them) name this moment?"""
+    parts = [w.strip().lower() for w in (words or "").split(",") if w.strip()]
+    return any(w in name.lower() for w in parts)
 
 
 class Lost(Exception):
@@ -61,6 +75,7 @@ class Run:
         # The share of each step's answer that differed from the map pass's picture.
         self.checked = {}
         self.rec = None
+        self.slowed = False
 
     def _done(self, name):
         if name == self.plan.last:
@@ -74,6 +89,8 @@ class Run:
     async def quiet(self, gap=0.4, most=6.0):
         """Until the app asks for no frame for `gap` seconds and no request of
         the app's is in flight (or `most` seconds)."""
+        if self.slowed:
+            most = max(most, SLOWED_MOST)
         end = time.monotonic() + most
         while time.monotonic() < end:
             since = await self.P.page.evaluate(
@@ -84,9 +101,29 @@ class Run:
                 return
             await asyncio.sleep(0.1)
 
+    async def films(self, name):
+        """Measured pass: the film's next moment begins, slowed if `--slow-at` names it."""
+        if not self.measuring:
+            return
+        self.slowed = named(self.args.slow_at, name)
+        if self.P.film:
+            self.P.film.begin(name, "motion", self.slowed)
+        if self.slowed:
+            await self.P.page.evaluate("n => { window.__slow = n; }", SLOWER)
+
+    async def filmed(self):
+        """The clock at its own speed again, and still, before the step is checked."""
+        if self.slowed:
+            await self.P.page.evaluate("() => { window.__slow = 1; }")
+            self.slowed = False
+            await self.quiet()
+
     async def rest(self, name, seconds=3.0):
         t0 = await self.P.now()
         await asyncio.sleep(seconds)
+        if self.measuring and self.P.film:
+            self.P.film.begin(name, "still")
+            await self.P.still()
         if self.measuring and self.plan.wants(name):
             self.moments.append(
                 {"name": name, "kind": "screen", "t0": t0, "t1": await self.P.now()}
@@ -94,7 +131,7 @@ class Run:
         await self.note(name)
 
     def _steps(self, since_s, box=None):
-        return changes(self.P.shots, since_s, box)
+        return changes(self.P.shots, since_s, box, width=self.P.width)
 
     # ---- what a step did, recorded by the map pass, checked by the measured one ----
 
@@ -166,7 +203,7 @@ class Run:
             (s for s in self.P.shots if before is None or s[0] <= before),
             key=lambda s: s[0],
         )
-        return bool(shots) and checks.shows(answer, shots[-1][1])
+        return bool(shots) and checks.shows(answer, shots[-1][1], self.P.width)
 
     async def _arrives(self, name, since, most):
         """Until the step's answer shows (or, for a step whose answer is words going
@@ -194,6 +231,7 @@ class Run:
             await self.quiet()
             await self.record(name, wall, markers)
             return
+        await self.films(name)
         await P.screencast(True)
         await asyncio.sleep(0.4)
         await P.base()
@@ -202,6 +240,7 @@ class Run:
         came = await self._arrives(name, wall, most)
         await self.quiet()
         await P.screencast(False)
+        await self.filmed()
         if not came:
             raise Lost(name, f"none of {markers} showed within {most:.0f} s")
         await self.check(name, wall)
@@ -220,6 +259,7 @@ class Run:
             await self.note(name)
             self._done(name)
             return
+        await self.films(name)
         await P.screencast(True)
         await asyncio.sleep(0.4)
         await P.base()
@@ -237,6 +277,7 @@ class Run:
         await self.quiet(most=most)
         t1 = await P.now()
         await P.screencast(False)
+        await self.filmed()
         steps = [(round(t * 1000), s) for t, s in self._steps(since) if s > STEP]
         if not came or not steps:
             raise Lost(name, f"none of {markers} showed within 30 s of it")
@@ -286,6 +327,7 @@ class Run:
         box = self.boxes.get(name)
         if box is None:
             raise LookupError(f"{name}: the map pass never reached it")
+        await self.films(name)
         await P.screencast(True)
         await asyncio.sleep(0.4)
         based = await P.base()
@@ -300,6 +342,7 @@ class Run:
         await self.quiet(gap=0.6, most=most)
         t1 = await P.now()
         await P.screencast(False)
+        await self.filmed()
         origin = await P.origin()
         downs = await P.page.evaluate(
             "t => window.__pf.touches.filter(e => e[0] == 'pointerdown' && e[1] >= t)",
@@ -374,7 +417,7 @@ class Run:
             await P.page.wait_for_selector(
                 "flt-semantics-placeholder", state="attached", timeout=90000
             )
-            await P.touch(206, 457.5)
+            await P.touch(P.width / 2, HEIGHT / 2)
             if await P.seen(90) is None:
                 raise LookupError(f"{name}: none of {markers} showed")
             await self.quiet()
@@ -382,6 +425,8 @@ class Run:
             await self.note(name)
             self._done(name)
             return
+        if P.film:
+            P.film.begin(name, "motion")
         await P.screencast(True)
         origin = await P.origin()
         await P.page.wait_for_function("window.__pf.first !== null", timeout=90000)

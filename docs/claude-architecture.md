@@ -187,9 +187,9 @@ prompt gets a line when state.md is stale.
 ## Guardrails (`.claude/guardrails/`)
 
 `runner.py` runs the rules in `config.toml` (deny or warn only; each, and adding one:
-`.claude/guardrails/README.md`). No subagent gets a connector; the lead keeps all (`test_no_connectors.py`). Tests: `just test-guardrails`. A test or check that scans
-repo files reads them from `tool/repo_files.py` (the files git tracks or does not ignore), so a builder's
-worktree copy under `.claude/worktrees/` is never scanned.
+`.claude/guardrails/README.md`). No subagent gets a connector; the lead keeps all (`test_no_connectors.py`). Tests: `just test-guardrails`
+(the tools' too: `test_play_through.py`). A test or check that scans repo files reads them
+from `tool/repo_files.py`, so a builder's worktree copy under `.claude/worktrees/` is never scanned.
 
 ## Agents (`.claude/agents/`, each pins model and effort)
 

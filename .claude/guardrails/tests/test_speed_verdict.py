@@ -26,6 +26,7 @@ FRAMES = ROOT / "tool" / "phone_frames"
 sys.path.insert(0, str(FRAMES))
 import checks  # noqa: E402
 import moments  # noqa: E402
+import page_probe  # noqa: E402
 import script  # noqa: E402
 import speed_verdict  # noqa: E402
 import verdict  # noqa: E402
@@ -208,6 +209,9 @@ class StepChecks(unittest.TestCase):
 class FakePage:
     """Enough of page_probe.Page for one measured tap."""
 
+    width = page_probe.WIDTH
+    film = None
+
     def __init__(self, downs):
         self.shots, self.requests, self.sent, self.inflight = [], [], [], 0
         self.downs = downs
@@ -248,6 +252,7 @@ class FakePage:
 class Args:
     dump = False
     perf = ""
+    slow_at = ""
 
 
 def measured_tap(downs, hold, expect):

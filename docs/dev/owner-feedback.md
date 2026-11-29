@@ -8,7 +8,7 @@ commit when it has shipped. In-flight state is here too, so a new session can pi
 
 > The timers up top are all different styles and widths. (29th:) Drop the underlines. Why is the candle gone?
 
-HANDLED (`clock-banner`, `clock-candle`): one `ClockBanner` on 04, 05, 06, 08 and 09, a candle at its right end, no line.
+HANDLED (`clock-banner`, `clock-candle`): one `ClockBanner` on 04, 05, 06, 08 and 09, with a candle, no line.
 
 ## 28 November 2026, 01 on the live app (Chrome, a Pixel, 412 wide; verbatim)
 

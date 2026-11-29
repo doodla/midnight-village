@@ -7,8 +7,9 @@ import '../skin/skin.dart';
 /// The parts of the candle, the keys tests find them by.
 enum ClockCandlePart { slot, wax, flame }
 
-/// The clock banner's gauge of time left: a plain stick of the candle
-/// picture's wax (`CandleArt`) and its flame, standing on the banner's paper.
+/// The time left, as a candle.
+///
+/// A plain stick of the candle picture's wax (`CandleArt`) and its flame.
 /// With [share] 1 it is whole; as the stage runs out the wax burns down and
 /// the flame shrinks, to a short stub with a small flame at 0 (it never goes
 /// out: the server says when the stage ends). A new level glides in over
