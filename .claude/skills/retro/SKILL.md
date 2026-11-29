@@ -23,8 +23,8 @@ helpers work in.
      who has the least to hold in its head. Use when the reviewer missed it.
    - **Standing instructions that should be a check**: a line in a CLAUDE.md, an agent or a
      brief that a check could hold. Use when the instructions are long.
-   - **Tool economy**: expensive calls (a file read whole, pictures one by one, a long log);
-     a builder far past about 150 calls. Use when a call was expensive.
+   - **Tool economy**: expensive calls (a file read whole, pictures one by one, a long log,
+     a wait over five minutes). Use when a call was expensive.
    - **No-ops**: instructions that changed nothing it did. Use when they are long.
    - **Information it could not reach**: a log, a database, a picture, a decision. Use
      when something it needed was not there.

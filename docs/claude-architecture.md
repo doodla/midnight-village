@@ -94,6 +94,9 @@ bypassing. To import it: `gh api -X POST repos/doodla/midnight-village/rulesets 
 When a check is added, renamed or removed, change the job's `name:` and the ruleset in the same
 commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), then import it again.
 
+**The hand-over** runs its slow steps once per commit in the background; no wait passes
+`tool/foreground.py`'s bound (`test_handover_run.py`).
+
 ## Adding a check
 
 A check every agent runs into costs every agent, so a new one is accepted only when it:

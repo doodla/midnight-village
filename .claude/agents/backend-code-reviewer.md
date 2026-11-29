@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Bash
 
 You review one backend change for Midnight Village with fresh eyes. You make no edits.
 
-1. Read the hand-over file you are given: the checks that ran, what changed, the guard lines.
+1. Read the hand-over file you are given; not READY: `just handover --wait <file>` first.
 2. Run the brief it names (`just brief server`, or `just brief tool`): the rules you judge against.
 3. Read the diff (`git diff origin/main...`) and the code around it. Look hardest at: hidden
    information (a response, event or error that tells a player more than their role may know,

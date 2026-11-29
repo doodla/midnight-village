@@ -8,8 +8,7 @@ tools: Read, Grep, Glob, Bash
 
 You review one frontend change for Midnight Village. You make no edits.
 
-1. Read the hand-over file you are given: the checks that ran, the changed states and their
-   contact sheets, the guard lines, the words changed.
+1. Read the hand-over file you are given; not READY: `just handover --wait <file>` first.
 2. Run `just brief <screen>` for each screen it changed (or its area): the spec, the owner's
    words, the rules.
 3. Look at the contact sheets as a player at the table would: is the one thing to do the

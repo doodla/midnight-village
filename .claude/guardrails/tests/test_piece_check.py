@@ -1,5 +1,6 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-"""`just piece-check` (tool/piece_check.py): which tests a change can reach.
+"""`just piece-check` (tool/piece_check.py): which tests a change can reach, and in what
+order they run.
 
 Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
@@ -352,6 +353,49 @@ class ScreensThatDrawAChange(unittest.TestCase):
         self.assertFalse(
             any("screen states" in s for s in steps("backend/apps/core/views.py"))
         )
+
+
+class CheapestFirst(unittest.TestCase):
+    """Seven hand-overs failed a 5-second check after ten minutes of slow ones: the steps
+    run cheapest first and the run stops at the first failure."""
+
+    CHANGED = [
+        "backend/apps/core/views.py",
+        "backend/apps/core/migrations/0001_initial.py",
+        "frontend/lib/app.dart",
+        "contract_samples/http/x.json",
+        "tool/piece_check.py",
+    ]
+
+    def test_the_steps_run_cheapest_first(self):
+        tool = load(REPO)
+        steps = tool.ordered(tool.plan(self.CHANGED))
+        costs = [tool.guess(what, command) for what, _, command in steps]
+        self.assertEqual(costs, sorted(costs))
+        self.assertEqual(len(steps), len(tool.plan(self.CHANGED)), "none dropped")
+        fast = [what for what, _, command in steps if tool.is_fast(command)]
+        self.assertEqual([what for what, _, _ in steps[: len(fast)]], fast)
+
+    def test_it_stops_at_the_first_failure(self):
+        import contextlib
+        import io
+        import os
+        import sys
+        import unittest.mock
+
+        tool = load(REPO)
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "third-ran"
+            steps = [
+                ("first", ".", [sys.executable, "-c", "pass"]),
+                ("second", ".", [sys.executable, "-c", "raise SystemExit(1)"]),
+                ("third", ".", [sys.executable, "-c", f"open({str(marker)!r}, 'w')"]),
+            ]
+            with unittest.mock.patch.dict(os.environ, {"HEAVY_SLOT": "1"}):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    results = tool.run_until_failure(steps)
+            self.assertEqual([(ok, what) for ok, what, _ in results], [(True, "first"), (False, "second")])
+            self.assertFalse(marker.exists())
 
 
 class NeverSilent(unittest.TestCase):

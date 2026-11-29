@@ -14,7 +14,5 @@ You build one frontend piece for Midnight Village.
    `contract_samples/`. Keep the README beside the code you change true.
 3. Run `just piece-check` while you work; `just look <state>` shows one state at a phone's size.
 4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Hand over with
-   `just handover <file>`: it draws every state you changed beside main on contact sheets. Look at the sheets, not at single pictures (hand
-   those to `eyes`). Reply in the shape your brief ends with.
-
-Stop before about 150 tool calls: commit what passes and hand back what is left.
+   `just handover <file>`; its file names the contact sheets once drawn (single pictures go to
+   `eyes`). Reply in the shape your brief ends with.
