@@ -1,11 +1,10 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 
 import '../../helpers/pump_skinned.dart';
+import '../../helpers/lib_scan.dart';
 import '../../helpers/still_screen.dart';
 
 /// Only a clock reads the seconds (the owner, 24 November 2026: "it felt
@@ -14,22 +13,16 @@ import '../../helpers/still_screen.dart';
 /// `Countdown`; `ClockTick`, which turns it into seconds, is used by the
 /// clock primitives and nothing else in `lib/`.
 const clockPrimitives = {
-  'lib/design_system/primitives/countdown.dart',
-  'lib/design_system/primitives/clock_banner.dart',
+  'lib/design_system/primitives/countdown.dart':
+      'the clock: turns a deadline into seconds',
+  'lib/design_system/primitives/clock_banner.dart': 'the clock that shows them',
 };
 
 void main() {
   test('ClockTick is used by the clock primitives alone', () {
     final users = <String>[];
-    for (final file in Directory('lib').listSync(recursive: true)) {
-      if (file is! File || !file.path.endsWith('.dart')) continue;
-      final path = file.path.replaceAll(r'\', '/');
-      if (clockPrimitives.contains(path)) continue;
-      // Code, not the words about it.
-      final code = file.readAsStringSync().replaceAll(RegExp(r'//.*'), '');
-      if (RegExp(r'\bClockTick\b').hasMatch(code)) {
-        users.add(path);
-      }
+    for (final file in libFiles(allowed: clockPrimitives)) {
+      if (RegExp(r'\bClockTick\b').hasMatch(file.code)) users.add(file.path);
     }
     expect(
       users,

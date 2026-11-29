@@ -2,6 +2,7 @@
 """The app's deliberate breaks (tool/prove_guards.py). They run where Flutter is: on GitHub in
 "Analyze and Format"; locally when `flutter` is on PATH."""
 
+from breaks_app_scans import SCANS
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -593,3 +594,4 @@ APP: tuple[Break, ...] = (
         ),
     ),
 )
+APP += SCANS

@@ -10,9 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// a mocked HTTP client answering with whatever the test wrote, an adapter
 /// serving its own bodies, a mock answering with a literal map, a
 /// server-backed domain object built by constructor, a literal map parsed
-/// with `fromJson`. Each rule names the only files allowed to match it, and
-/// why. What it cannot see: a literal map put in a variable first and parsed
-/// later, or a mock of a class it does not list.
+/// with `fromJson`. And the way around the scans of the app: a test's own
+/// loop over `lib/` instead of `libFiles` (lib_scan.dart, held to all of it).
+/// Each rule names the only files allowed to match it, and why. What it
+/// cannot see: a literal map put in a variable first and parsed later, a
+/// mock of a class it does not list, or a folder listed through a variable
+/// that holds a `Directory`.
 void main() {
   final rules = <_Rule>[
     _Rule(
@@ -69,6 +72,26 @@ void main() {
         // The design system's own example (User), outside this guard's
         // reach: test/design_system/ is not changed with the app's tests.
         'test/design_system/examples/unit_test_example.dart',
+      },
+    ),
+    _Rule(
+      'its own loop over lib/ (read it with libFiles, lib_scan.dart)',
+      example: "for (final f in Directory('lib').listSync(recursive: true)) {}",
+      RegExp(r'''Directory\(\s*r?['"]lib(/|['"])'''),
+      allowed: const {},
+    ),
+    _Rule(
+      'a listing of a folder it names by a variable (lib/ is read by libFiles)',
+      example: "Directory(root)\n    .listSync(recursive: true)",
+      RegExp(
+        r'''Directory\(\s*([A-Za-z_$]|r?['"][^'"]*\$)[^;]*?\)\s*\.\.?\s*'''
+        r'list(Sync)?\(',
+      ),
+      allowed: const {
+        // test/ and test_screens/, not the app.
+        'test/design_system/night/night_fixture_sources_test.dart',
+        // The Android launcher icons, not the app's code.
+        'test/platform/launcher_resources_test.dart',
       },
     ),
   ];

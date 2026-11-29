@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/shell_setup.dart';
 
@@ -110,20 +111,16 @@ void main() {
         isFalse,
       );
       final old = RegExp(r'roles/werewolf\.(webp|jpg)');
-      for (final root in ['lib', 'test', 'test_screens', 'tool']) {
-        for (final file in Directory(root).listSync(recursive: true)) {
-          if (file is! File ||
-              file.path.endsWith('werewolf_portrait_test.dart') ||
-              file.path.endsWith('skin/art_set.dart')) {
-            continue;
-          }
-          if (!RegExp(r'\.(dart|py|md|yaml)$').hasMatch(file.path)) continue;
-          expect(
-            old.hasMatch(file.readAsStringSync()),
-            isFalse,
-            reason: file.path,
-          );
-        }
+      for (final file in libFiles(
+        under: const ['lib', 'test', 'test_screens', 'tool'],
+        suffixes: const {'.dart', '.py', '.md', '.yaml'},
+        allowed: const {
+          'lib/design_system/skin/art_set.dart': 'the retired names themselves',
+          'test/design_system/skin/werewolf_portrait_test.dart':
+              'this test, which names them',
+        },
+      )) {
+        expect(old.hasMatch(file.text), isFalse, reason: file.path);
       }
     });
   });
