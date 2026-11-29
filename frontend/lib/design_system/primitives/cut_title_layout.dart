@@ -5,30 +5,33 @@ part of 'cut_title.dart';
 
 /// Lays [children] out as a title over what stands under it: the second
 /// child at its own height, the first given the room the page has left
-/// ([room]) and no less than its least, [gap] between them, the title
-/// centred.
+/// over [hold] (the second child's own height when null) and no less than
+/// its least, [gap] between them, the title centred.
 class _GiveWay extends MultiChildRenderObjectWidget {
   const _GiveWay({
     required this.room,
     required this.keyboard,
     required this.gap,
+    required this.hold,
     required super.children,
   });
 
   final double? room;
   final bool keyboard;
   final double gap;
+  final double? hold;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGiveWay(room, gap, keyboard: keyboard);
+      _RenderGiveWay(room, gap, hold, keyboard: keyboard);
 
   @override
   void updateRenderObject(BuildContext context, _RenderGiveWay renderObject) =>
       renderObject
         ..room = room
         ..keyboard = keyboard
-        ..gap = gap;
+        ..gap = gap
+        ..hold = hold;
 }
 
 class _GiveWayData extends ContainerBoxParentData<RenderBox> {}
@@ -36,9 +39,20 @@ class _GiveWayData extends ContainerBoxParentData<RenderBox> {}
 class _RenderGiveWay extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _GiveWayData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _GiveWayData> {
-  _RenderGiveWay(this._room, this._gap, {required bool keyboard})
+        RenderBoxContainerDefaultsMixin<RenderBox, _GiveWayData>
+    implements HeldBox {
+  _RenderGiveWay(this._room, this._gap, this._hold, {required bool keyboard})
     : _keyboard = keyboard;
+
+  double? _hold;
+  set hold(double? value) {
+    if (value == _hold) return;
+    _hold = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double growth = 0;
 
   bool _keyboard;
   set keyboard(bool value) {
@@ -108,14 +122,23 @@ class _RenderGiveWay extends RenderBox
     );
   }
 
+  /// The height the title stands over: [_hold], or with the keyboard up
+  /// (the form rides on it, the title with it) what [below] takes.
+  double _held(double below) =>
+      _keyboard ? math.max(below, _hold ?? below) : _hold ?? below;
+
   @override
   Size computeDryLayout(BoxConstraints constraints) {
     final below = _below.getDryLayout(
       BoxConstraints.tightFor(width: constraints.maxWidth),
     );
-    final top = _title.getDryLayout(_titleRoom(constraints, below.height));
+    final held = _held(below.height);
+    final top = _title.getDryLayout(_titleRoom(constraints, held));
     return constraints.constrain(
-      Size(constraints.maxWidth, top.height + _gap + below.height),
+      Size(
+        constraints.maxWidth,
+        top.height + _gap + math.max(held, below.height),
+      ),
     );
   }
 
@@ -123,7 +146,9 @@ class _RenderGiveWay extends RenderBox
   void performLayout() {
     final width = constraints.maxWidth;
     _below.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-    final room = _titleRoom(constraints, _below.size.height);
+    final below = _below.size.height;
+    final held = _held(below);
+    final room = _titleRoom(constraints, held);
     final title = _title;
     final letters = _lettersIn(title);
     _aside = _keyboard && letters != null && !letters.fitsWhole(room);
@@ -135,7 +160,8 @@ class _RenderGiveWay extends RenderBox
       0,
     );
     (_below.parentData! as _GiveWayData).offset = Offset(0, top);
-    size = constraints.constrain(Size(width, top + _below.size.height));
+    growth = math.max(0, below - held);
+    size = constraints.constrain(Size(width, top + math.max(held, below)));
   }
 
   /// The letters under [title]'s own wrappers (its heading).

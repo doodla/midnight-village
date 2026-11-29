@@ -322,6 +322,10 @@ class _JoinViewState extends State<JoinView> {
                 builder: (context) => CutTitle(
                   JoinCopy.title,
                   gap: Space.lgPlus,
+                  // The title stands over the form as the opening keeps it:
+                  // a notice or "Go there" grows the form down, never the
+                  // title up.
+                  hold: JoinView.formRoom(context, link: link != null),
                   below: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: Space.lgPlus,

@@ -40,7 +40,8 @@ enum TopArtLayout {
   /// foot, so 01's title stands in its grass (the owner's pick, 29 November
   /// 2026), and its top off the page where that leaves no room. It never
   /// moves with the body's height or the keyboard; the body sits at the
-  /// page's foot and scrolls over it when it cannot fit.
+  /// page's foot (by its held shape, `HeldBox`, where it has one) and
+  /// scrolls over it when it cannot fit.
   fill(height: 330, bodyTop: 230, fadeFrom: 160, artFoot: 295),
 
   /// A quiet strip behind a title (S06 the night board): 170 tall, the body

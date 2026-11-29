@@ -226,30 +226,90 @@ class _FillArt extends StatelessWidget {
 
 /// [children] in a column at the foot of a box at least [minHeight] tall,
 /// [top] (the status bar) kept clear above them: a body that needs more
-/// room makes the page taller, to scroll, never starts under the bar.
-class _AtFoot extends StatelessWidget {
+/// room makes the page taller, to scroll, never starts under the bar. A
+/// body placed by a held shape ([HeldBox], 01's title) stands where that
+/// shape would: what it grows past it pushes the lines under it down.
+class _AtFoot extends MultiChildRenderObjectWidget {
   const _AtFoot({
     required this.minHeight,
     required this.top,
-    required this.children,
+    required super.children,
   });
 
   final double minHeight;
   final double top;
-  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(minHeight: minHeight),
-    child: Padding(
-      padding: EdgeInsets.only(top: top),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    ),
-  );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderAtFoot(minHeight, top);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderAtFoot renderObject) =>
+      renderObject
+        ..minHeight = minHeight
+        ..top = top;
+}
+
+class _AtFootData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderAtFoot extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _AtFootData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _AtFootData> {
+  _RenderAtFoot(this._minHeight, this._top);
+
+  double _minHeight;
+  set minHeight(double value) {
+    if (value == _minHeight) return;
+    _minHeight = value;
+    markNeedsLayout();
+  }
+
+  double _top;
+  set top(double value) {
+    if (value == _top) return;
+    _top = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _AtFootData) child.parentData = _AtFootData();
+  }
+
+  /// What [child] grew past its held shape: the first [HeldBox] down its
+  /// line of single children.
+  static double _growthOf(RenderObject? child) => switch (child) {
+    final HeldBox held => held.growth,
+    RenderObjectWithChildMixin<RenderBox>(:final child) => _growthOf(child),
+    _ => 0,
+  };
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    var total = 0.0;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      child.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      total += child.size.height;
+    }
+    final growth = _growthOf(firstChild);
+    final inner = math.max(0.0, _minHeight - _top);
+    var y = _top + math.max(0.0, inner - (total - growth));
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      (child.parentData! as _AtFootData).offset = Offset(0, y);
+      y += child.size.height;
+    }
+    size = constraints.constrain(Size(width, math.max(_minHeight, y)));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 /// The top picture, its lower part fading into the ground.

@@ -32,11 +32,23 @@ part 'cut_title_layout.dart';
 /// goes. A screen reader hears it once, as a heading. On a plain screen it is
 /// today's one line of the hero title.
 class CutTitle extends StatelessWidget {
-  const CutTitle(this.text, {super.key, required this.below, this.gap = 0});
+  const CutTitle(
+    this.text, {
+    super.key,
+    required this.below,
+    this.gap = 0,
+    this.hold,
+  });
 
   final String text;
   final Widget below;
   final double gap;
+
+  /// The height the page places the title over (01's form as it first
+  /// stands, kept by the opening too); [below] takes what it needs under
+  /// the title, and what it takes past [hold] grows downward, never moving
+  /// the title. Null: [below]'s own height.
+  final double? hold;
 
   /// The size the letters of [render] are drawn at, where it draws a cut
   /// title's letters (the screen sweep's rule reads it); else null.
@@ -63,6 +75,7 @@ class CutTitle extends StatelessWidget {
       room: BodyRoom.of(context),
       keyboard: BodyRoom.keyboardOf(context),
       gap: gap,
+      hold: hold,
       children: [
         Semantics(
           header: true,
@@ -109,6 +122,13 @@ class BodyRoom extends InheritedWidget {
   @override
   bool updateShouldNotify(BodyRoom old) =>
       height != old.height || keyboard != old.keyboard;
+}
+
+/// A body the page places by a held shape ([CutTitle.hold]): the bottom
+/// [growth] of its height is what it took past that shape, laid below the
+/// place the page gave it rather than pushing it up.
+abstract interface class HeldBox {
+  double get growth;
 }
 
 /// The letters themselves (see [CutTitle]), drawn once into their own layer.

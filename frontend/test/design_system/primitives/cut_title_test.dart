@@ -21,10 +21,21 @@ import '../../helpers/table_setup.dart';
 
 const _form = SizedBox(height: 300, width: double.infinity);
 
-Widget _title({double? room, double width = 364, bool keyboard = false}) {
+Widget _title({
+  double? room,
+  double width = 364,
+  bool keyboard = false,
+  Widget below = _form,
+  double? hold,
+}) {
   final title = SizedBox(
     width: width,
-    child: CutTitle(JoinCopy.title, gap: Space.lgPlus, below: _form),
+    child: CutTitle(
+      JoinCopy.title,
+      gap: Space.lgPlus,
+      hold: hold,
+      below: below,
+    ),
   );
   return DressScope(
     dress: Dress.paper,
@@ -128,6 +139,26 @@ void main() {
     final form = tester.getRect(find.byWidget(_form));
     expect(title.bottom, lessThanOrEqualTo(form.top));
     expect(form.bottom - title.top, lessThanOrEqualTo(400));
+  });
+
+  testWidgets('a form taller than its hold grows down under the title: the '
+      'title keeps the size and place its hold gives it', (tester) async {
+    const taller = SizedBox(height: 360, width: double.infinity);
+    // Where the letters stand in the title's own box (the test centres it).
+    Rect inBox() {
+      final top = tester.getTopLeft(find.byType(CutTitle));
+      return tester.getRect(_cut).shift(-top);
+    }
+
+    await pumpSkinned(tester, _title(room: 420));
+    final held = inBox();
+    await pumpSkinned(tester, _title(room: 420, below: taller, hold: 300));
+    expect(inBox(), held);
+    expect(
+      tester.renderObject<RenderBox>(find.byType(CutTitle)),
+      isA<HeldBox>(),
+    );
+    expect((tester.renderObject(find.byType(CutTitle)) as HeldBox).growth, 60);
   });
 
   testWidgets('on a narrow column the title is set smaller, never cut', (
