@@ -6,11 +6,15 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.test import override_settings
 
 import pytest
+
+from apps.observe import report
 
 from .summaries import summary
 
@@ -36,10 +40,49 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "talk tap main_button POST /api/onuw/games/·/ready/ [android chrome] x6" in (
         printed
     )
-    assert "Screens, most long frames first" in printed
-    assert "end: 300, 9, 4, 240 ms" in printed
+    assert "Screens per phone, most long frames first" in printed
+    assert "end [android chrome]: 300, 9, 4, 240 ms" in printed
+    assert "table tap other [android chrome] x5 (3 started nothing)" in printed
+    assert "No recent cause x2, counted, not timed:" in printed
     assert "1 database waking, in 1 of 1 summaries" in printed
     assert "412 s after the phone's last request" in printed
+
+
+def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() -> None:
+    """The owner's 29 Nov report printed "nightBoard > yourCard (socket game_started)
+    x6: 139305/398093" and "table tap other [android chrome] x18: 822/3132": an older
+    build's change is counted apart, and a tap that started nothing has no time."""
+    old = summary()
+    del old["cause_within_ms"]
+    old["screens"] = {
+        "nightBoard > yourCard (socket game_started)": {
+            "n": 6,
+            "first": [139305.0, 398093.0],
+            "content": [139305.0, 398093.0],
+        }
+    }
+    new = summary(seed=2)
+    new["taps"]["table tap other"] = {"n": 18, "idle": 18, "heard": [2.0, 3.0]}
+    rows = [
+        SimpleNamespace(
+            body=body,
+            device=device,
+            commit=body["commit"],
+            received_at=datetime(2026, 11, 29, 10, tzinfo=UTC),
+        )
+        for body, device in ((new, "android chrome"), (old, "iphone safari"))
+    ]
+
+    printed = field_report.text(report.build(rows))
+
+    timed = printed.split("Screen changes, slowest first")[1].split("Requests")[0]
+    assert "139305" not in printed
+    assert "From older builds (any last input taken as the cause) x6" in timed
+    assert "nightBoard > yourCard (socket game_started) [iphone safari] x6" in timed
+    assert (
+        "table tap other [android chrome] x18 (18 started nothing): - - - - - -"
+        in printed
+    )
 
 
 def test_no_summaries_says_so() -> None:

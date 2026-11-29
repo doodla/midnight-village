@@ -237,11 +237,8 @@ What Vercel offers was read from its docs on 27 November 2026 (both projects are
   can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
   `FIELD_REPORT_KEY` (an environment variable, not set today: the report is closed to everyone and the summaries are
   kept). With the key set on the server and on the owner's machine, `FIELD_REPORT_KEY=... just field-report [--last N]
-  [--json]` (`tool/field_report.py`) prints the last summaries merged: how many were a game's end, per kind of tap and
-  device the median and 90th percentile of each leg, the screens with the most long frames, the slowest screen
-  changes, each request split into the server's own time and the time outside it, and cold starts seen in play
-  (`boot`: far slower outside the server than the summary's other requests, an instance starting; `db_wake`: the
-  database connection was, Neon waking), each with how long the phone had asked nothing before it.
+  [--json]` (`tool/field_report.py`) prints the last summaries merged; what each part means:
+  `backend/apps/observe/README.md`.
   `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
   to anyone without an account.
 - **Not free, so not on** (each needs Pro, $20 a month with $20 of usage included):

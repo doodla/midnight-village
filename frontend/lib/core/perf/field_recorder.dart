@@ -48,8 +48,7 @@ class FieldRecorder implements PerfRecorder {
 
   /// The browser's record of the request to [url] that went out after
   /// [after] (ms): when it went and when its answer was in. Null: unknown.
-  final ({double start, double end})? Function(String url, double after)?
-  resourceTiming;
+  final NetTiming? Function(String url, double after)? resourceTiming;
 
   /// Whether the engine reports frame timings here (a test's binding does
   /// not): a tap then finishes on its frames' own timings.
@@ -79,8 +78,7 @@ class FieldRecorder implements PerfRecorder {
   var _requestIds = 0;
   final _down = <int, TapRecord>{};
   TapRecord? _current;
-  TapRecord? _lastTap;
-  SocketRecord? _lastSocket;
+  ({String cause, double at, double seen})? _lastCause;
   double _lastActivity = -busyFor;
   final _recentActivity = ListQueue<double>();
   var _installed = false;
@@ -150,6 +148,7 @@ class FieldRecorder implements PerfRecorder {
           heardDownAt: heard,
         );
         _activity(heard);
+        _caused('tap', heard);
         _down[event.pointer] = tap;
         _keep(taps, tap, _keptTaps);
         // From the down until the lift has been handled, a request made
@@ -179,12 +178,16 @@ class FieldRecorder implements PerfRecorder {
           ..upAt = up
           ..heardUpAt = heard
           ..hold = up - tap.downAt >= kLongPressTimeout.inMilliseconds;
-        _lastTap = tap;
+        _caused('tap', heard);
+        final screens = this.screens.length;
         // What the handler started in this task still belongs to it (the
         // request leaves in the tap's task: `inThisTask`).
-        Timer.run(() {
-          if (identical(_current, tap)) _current = null;
-        });
+        Timer.run(
+          () => quietly(() {
+            if (identical(_current, tap)) _current = null;
+            _idleIf(tap, screens);
+          }),
+        );
         _frameAfter((mark, at) {
           tap
             ..upFrameMark = mark
@@ -198,6 +201,29 @@ class FieldRecorder implements PerfRecorder {
       default:
     }
   }
+
+  /// [tap] started nothing once its handler ran: no request, no screen
+  /// change, and no frame asked for (nor drawn, for a hold) since. One flag
+  /// read per tap; nothing per frame.
+  void _idleIf(TapRecord tap, int screensAtLift) {
+    if (tap.done || tap.request != null || tap.madePlayerRequest) return;
+    if (screens.length != screensAtLift) return;
+    if (tap.hold && tap.downFrameMark != null) return;
+    if (SchedulerBinding.instance.hasScheduledFrame) return;
+    tap
+      ..idle = true
+      ..done = true;
+  }
+
+  void _caused(String cause, double at) =>
+      _lastCause = (cause: cause, at: at, seen: at);
+
+  /// The tap or socket message within [busyFor] before [at] (or before an
+  /// answer it led to), or null.
+  ({String cause, double at})? _causeAt(double at) => switch (_lastCause) {
+    final c? when at - c.seen < busyFor => (cause: c.cause, at: c.at),
+    _ => null,
+  };
 
   /// Calls [then] once the next frame is drawn, with a time inside it (its
   /// own callbacks, before the engine finishes it): the mark its timing is
@@ -247,6 +273,9 @@ class FieldRecorder implements PerfRecorder {
           ? 'event'
           : 'poll',
     );
+    record.origin = tap != null
+        ? (cause: 'tap', at: tap.heardAt ?? tap.heardDownAt)
+        : _causeAt(at);
     _keep(requests, record, _keptRequests);
     if (tap != null && tap.request == null) tap.request = record;
     return _HttpMark(this, record);
@@ -262,6 +291,9 @@ class FieldRecorder implements PerfRecorder {
 
   void _answered(HttpRecord record) {
     _activity(record.doneAt!);
+    if (record.origin case final o?) {
+      _lastCause = (cause: o.cause, at: o.at, seen: record.doneAt!);
+    }
     // A tap that made a read only: the read's answer is what it applied.
     for (final tap in _lastTaps) {
       if (identical(tap.request, record) && !tap.madePlayerRequest) {
@@ -319,7 +351,7 @@ class FieldRecorder implements PerfRecorder {
       type is String && _word.hasMatch(type) ? type : 'message',
       at,
     );
-    _lastSocket = record;
+    _caused('socket ${record.what}', at);
     _activity(at);
     _keep(sockets, record, _keptSockets);
   }
@@ -342,12 +374,8 @@ class FieldRecorder implements PerfRecorder {
     final name = place is Enum ? place.name : '$place';
     if (name == _screen) return;
     final at = now();
-    final tapAt = _lastTap?.heardUpAt;
-    final socketAt = _lastSocket?.at;
-    final (cause, causeAt) = switch ((tapAt, socketAt)) {
-      (final t?, final s?) when s > t => ('socket ${_lastSocket!.what}', s),
-      (final t?, _) => ('tap', t),
-      (null, final s?) => ('socket ${_lastSocket!.what}', s),
+    final (cause, causeAt) = switch (_causeAt(at)) {
+      final c? => (c.cause, c.at),
       _ => ('none', at),
     };
     final change = ScreenRecord(

@@ -15,7 +15,9 @@ import 'perf_records.dart';
 /// Per kind of tap and per leg it holds up to [mostValues] of its values,
 /// spread over their range (the smallest, the largest and evenly between),
 /// so the server can merge summaries into a median and a 90th percentile
-/// without every tap.
+/// without every tap. A tap that started nothing is counted (`idle`), not
+/// timed; a screen change with no cause within `cause_within_ms` is
+/// `(none)`, counted, not timed.
 const fieldSummaryVersion = 1;
 const mostEntries = 16;
 const mostValues = 16;
@@ -81,6 +83,7 @@ Map<String, Object?>? fieldSummary(
   final env = environment ?? r.environment;
   return {
     'v': fieldSummaryVersion,
+    'cause_within_ms': FieldRecorder.busyFor.round(),
     'commit': commit,
     'end': end,
     'env': {
@@ -98,15 +101,19 @@ Map<String, Object?>? fieldSummary(
     },
     'taps': {
       for (final (kind, taps) in _grouped(done, (t) => t.kind).take(entries))
-        kind: legs(taps.length, {
-          'heard': taps.map((t) => t.heard),
-          'screen': taps.map((t) => t.toScreen),
-          'left': taps.map((t) => t.toLeft),
-          'answer': taps.map((t) => t.roundTrip),
-          'applied': taps.map((t) => t.toApplied),
-          'shown': taps.map((t) => t.toShown),
-          'total': taps.map((t) => t.total),
-        }),
+        kind: {
+          ...legs(taps.length, {
+            'heard': taps.map((t) => t.heard),
+            'screen': taps.map((t) => t.toScreen),
+            'left': taps.map((t) => t.toLeft),
+            'answer': taps.map((t) => t.roundTrip),
+            'applied': taps.map((t) => t.toApplied),
+            'shown': taps.map((t) => t.toShown),
+            'total': taps.map((t) => t.total),
+          }),
+          if (taps.where((t) => t.idle).length case final idle when idle > 0)
+            'idle': idle,
+        },
     },
     'frames': {
       for (final MapEntry(key: screen, value: f)
@@ -127,10 +134,12 @@ Map<String, Object?>? fieldSummary(
         r.screens,
         (s) => '${s.from} > ${s.to} (${s.cause})',
       ).take(entries))
-        change: legs(list.length, {
-          'first': list.map((s) => s.toFirstFrame),
-          'content': list.map((s) => s.toContent),
-        }),
+        change: list.first.cause == 'none'
+            ? {'n': list.length}
+            : legs(list.length, {
+                'first': list.map((s) => s.toFirstFrame),
+                'content': list.map((s) => s.toContent),
+              }),
     },
     'requests': {
       for (final (path, list) in _grouped(
@@ -142,6 +151,9 @@ Map<String, Object?>? fieldSummary(
           'server': list.map((q) => q.serverTotal),
           'connect': list.map((q) => q.serverConnect),
           'outside': list.map(_outside),
+          'setup': list.map((q) => q.setup),
+          'before': list.map((q) => q.before),
+          'wait': list.map((q) => q.wait),
         }),
     },
     'cold': coldStarts(asked),
