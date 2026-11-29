@@ -138,6 +138,8 @@ class _CutLetters extends LeafRenderObjectWidget {
   );
 }
 
+/// A letter laid out once in the role's own style, where it lies in the
+/// block at the role's size, and how the hand set it down.
 class _Glyph {
   _Glyph(this.painter, this.at, this.turn, this.nudge);
 
@@ -147,14 +149,12 @@ class _Glyph {
   final double nudge;
 }
 
-/// Where every letter lies at one size, and the box they and their shadow
-/// fill.
-class _Plan {
-  _Plan(this.letterSize, this.glyphs, this.size);
+/// The letters at the role's size: every glyph, and the box their ink fills.
+class _Block {
+  _Block(this.glyphs, this.ink);
 
-  final double letterSize;
   final List<_Glyph> glyphs;
-  final Size size;
+  final Size ink;
 
   void dispose() {
     for (final g in glyphs) {
@@ -219,16 +219,19 @@ class _RenderCutLetters extends RenderBox
     }
   }
 
-  _Plan? _natural;
-  _Plan? _plan;
+  _Block? _block;
+  double? _letterSize;
   ui.Picture? _mask;
 
+  /// The role's own size: the letters are laid out at it and drawn scaled.
+  double get _roleSize => _style.fontSize ?? 0;
+
   /// The letters' full size: the hero title role's, times the skin's scale.
-  double get fullSize => (_style.fontSize ?? 0) * _parts.scale;
+  double get fullSize => _roleSize * _parts.scale;
 
   /// The size the letters are drawn at now (smaller than [fullSize] where
   /// the title gives way).
-  double get letterSize => _plan?.letterSize ?? fullSize;
+  double get letterSize => _letterSize ?? fullSize;
 
   @override
   bool get isRepaintBoundary => true;
@@ -240,10 +243,9 @@ class _RenderCutLetters extends RenderBox
   }
 
   void _forget() {
-    if (!identical(_plan, _natural)) _plan?.dispose();
-    _natural?.dispose();
-    _natural = null;
-    _plan = null;
+    _block?.dispose();
+    _block = null;
+    _letterSize = null;
     _mask?.dispose();
     _mask = null;
   }
@@ -254,18 +256,8 @@ class _RenderCutLetters extends RenderBox
     super.dispose();
   }
 
-  TextStyle _at(double size, {required bool spaced}) => TextStyle(
-    fontFamily: _style.fontFamily,
-    fontFamilyFallback: _style.fontFamilyFallback,
-    fontWeight: _style.fontWeight,
-    fontStyle: _style.fontStyle,
-    fontSize: size,
-    letterSpacing: spaced ? _parts.track * size : 0,
-    color: const Color(0xFF000000),
-  );
-
-  /// The room round the letters for their turn, nudge, cut side and shadow:
-  /// nothing is drawn outside the box.
+  /// The room round the letters for their turn, nudge, cut side and shadow
+  /// at [size]: nothing is drawn outside the box.
   EdgeInsets _pad(double size) {
     final share = size / fullSize;
     final reach = _parts.shadow.reach(share);
@@ -273,65 +265,81 @@ class _RenderCutLetters extends RenderBox
     final side = math.max(reach.dx, 0.0) + hand + size * _overhang;
     return EdgeInsets.fromLTRB(
       side,
-      hand,
+      hand + size * _overhang,
       side,
-      reach.dy + _parts.edge * share + hand,
+      reach.dy + _parts.edge * share + hand + size * _overhang,
     );
   }
 
-  /// How far a glyph's ink may reach past its advance, of its size.
+  /// How far a glyph's ink may reach past its line box, of its size.
   static const _overhang = 0.06;
 
-  _Plan _planAt(double size) {
-    final pad = _pad(size);
+  _Block get _letters => _block ??= _lay();
+
+  /// Every letter in the role's style, its line centred on the block's axis,
+  /// the lines [TitleParts.lead] apart.
+  _Block _lay() {
+    final size = _roleSize;
+    final style = _style.copyWith(
+      letterSpacing: _parts.track * size,
+      color: const Color(0xFF000000),
+    );
+    final track = _parts.track * size;
     final lines = [
       for (final line in _lines)
         TextPainter(
-          text: TextSpan(text: line, style: _at(size, spaced: true)),
+          text: TextSpan(text: line, style: style),
           textDirection: _direction,
           textScaler: TextScaler.noScaling,
         )..layout(),
     ];
-    final track = _parts.track * size;
     final widest = lines.fold(0.0, (w, p) => math.max(w, p.width - track));
     final hand = _parts.jitter(_lines.fold<int>(0, (n, l) => n + l.length));
     final glyphs = <_Glyph>[];
-    var top = pad.top;
     var n = 0;
     for (final (i, painter) in lines.indexed) {
       final line = _lines[i];
-      final left = pad.left + (widest - (painter.width - track)) / 2;
+      final top = i * _parts.lead * size;
+      final left = (widest - (painter.width - track)) / 2;
       for (var j = 0; j < line.length; j++) {
         final boxes = painter.getBoxesForSelection(
           TextSelection(baseOffset: j, extentOffset: j + 1),
         );
         final x = boxes.isEmpty ? 0.0 : boxes.first.left;
         final letter = TextPainter(
-          text: TextSpan(text: line[j], style: _at(size, spaced: false)),
+          text: TextSpan(
+            text: line[j],
+            style: style.copyWith(letterSpacing: 0),
+          ),
           textDirection: _direction,
           textScaler: TextScaler.noScaling,
         )..layout();
         final (turn, nudge) = hand[n++];
         glyphs.add(_Glyph(letter, Offset(left + x, top), turn, nudge));
       }
-      if (i < lines.length - 1) top += painter.height;
     }
     final last = lines.isEmpty ? 0.0 : lines.last.height;
+    final height = (lines.length - 1) * _parts.lead * size + last;
     for (final p in lines) {
       p.dispose();
     }
-    return _Plan(
-      size,
-      glyphs,
-      Size(pad.left + widest + pad.right, top + last + pad.bottom),
+    return _Block(glyphs, Size(widest, math.max(0, height)));
+  }
+
+  /// The box the letters fill at [size], padding and all.
+  Size _boxAt(double size) {
+    final pad = _pad(size);
+    final ink = _letters.ink * (size / _roleSize);
+    return Size(
+      pad.left + ink.width + pad.right,
+      pad.top + ink.height + pad.bottom,
     );
   }
 
-  _Plan get _full => _natural ??= _planAt(fullSize);
-
-  /// The share of its size the letters are set at in [constraints].
-  double _share(BoxConstraints constraints) {
-    final full = _full.size;
+  /// The size the letters are set at in [constraints]: their full size, or
+  /// smaller (never under [TitleParts.least] of it) where it does not fit.
+  double _sizeIn(BoxConstraints constraints) {
+    final full = _boxAt(fullSize);
     var share = math.min(
       1.0,
       math.min(
@@ -340,55 +348,57 @@ class _RenderCutLetters extends RenderBox
       ),
     );
     if (share < 1) share *= _safety;
-    return math.max(share, _parts.least);
+    return fullSize * math.max(share, _parts.least);
   }
 
   static const _safety = 0.99;
 
-  Size _sizeAt(double share) => share == 1 ? _full.size : _full.size * share;
-
   @override
   double computeMinIntrinsicHeight(double width) =>
-      _sizeAt(_parts.least).height;
+      _boxAt(fullSize * _parts.least).height;
 
   @override
   double computeMaxIntrinsicHeight(double width) =>
-      _sizeAt(_share(BoxConstraints(maxWidth: width))).height;
+      _boxAt(_sizeIn(BoxConstraints(maxWidth: width))).height;
 
   @override
-  double computeMinIntrinsicWidth(double height) => _sizeAt(_parts.least).width;
+  double computeMinIntrinsicWidth(double height) =>
+      _boxAt(fullSize * _parts.least).width;
 
   @override
-  double computeMaxIntrinsicWidth(double height) => _full.size.width;
+  double computeMaxIntrinsicWidth(double height) => _boxAt(fullSize).width;
 
   @override
   Size computeDryLayout(BoxConstraints constraints) =>
-      constraints.constrain(_sizeAt(_share(constraints)));
+      constraints.constrain(_boxAt(_sizeIn(constraints)));
 
   @override
   void performLayout() {
-    final share = _share(constraints);
-    final size = fullSize * share;
-    if (_plan?.letterSize != size) {
-      if (!identical(_plan, _natural)) _plan?.dispose();
-      _plan = share == 1 ? _full : _planAt(size);
+    final size = _sizeIn(constraints);
+    if (_letterSize != size) {
+      _letterSize = size;
       _mask?.dispose();
       _mask = null;
     }
-    this.size = constraints.constrain(_plan!.size);
+    this.size = constraints.constrain(_boxAt(size));
   }
 
-  /// Every letter in black, turned and nudged: the shape every layer is
-  /// drawn from.
-  ui.Picture _record(_Plan plan) {
+  /// Every letter in black at [size], turned and nudged: the shape every
+  /// layer is drawn from.
+  ui.Picture _record(double size) {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final share = plan.letterSize / fullSize;
-    for (final g in plan.glyphs) {
+    final pad = _pad(size);
+    final scale = size / _roleSize;
+    final share = size / fullSize;
+    canvas
+      ..translate(pad.left, pad.top)
+      ..scale(scale);
+    for (final g in _letters.glyphs) {
       final centre = g.at + Offset(g.painter.width / 2, g.painter.height / 2);
       canvas
         ..save()
-        ..translate(centre.dx, centre.dy + g.nudge * share)
+        ..translate(centre.dx, centre.dy + g.nudge * share / scale)
         ..rotate(g.turn)
         ..translate(-centre.dx, -centre.dy);
       g.painter.paint(canvas, g.at);
@@ -399,12 +409,12 @@ class _RenderCutLetters extends RenderBox
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    final plan = _plan;
-    if (plan == null) return;
-    final mask = _mask ??= _record(plan);
+    final letters = _letterSize;
+    if (letters == null) return;
+    final mask = _mask ??= _record(letters);
     final canvas = context.canvas;
     final bounds = offset & size;
-    final share = plan.letterSize / fullSize;
+    final share = letters / fullSize;
     final cut = _parts.edge * share;
 
     void layer(Color colour, List<Offset> at) {

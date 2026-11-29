@@ -328,6 +328,7 @@ class TitleParts {
     this.turn = 1.5 * SkinTilt.degree,
     this.nudge = 1.5,
     this.seed = 23,
+    this.lead = 1.22,
     this.edge = 2,
     this.least = 0.3,
     this.shadow = const TitleShadow(),
@@ -348,6 +349,9 @@ class TitleParts {
   /// Where the hand's jitter starts: fixed, so every phone and every frame
   /// draws the same title.
   final int seed;
+
+  /// From one line's top to the next, of the letters' size.
+  final double lead;
 
   /// The cut side's thickness under each letter, at full size.
   final double edge;
