@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -177,20 +178,25 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     );
   }
 
-  Widget _card(GameMe me, double width, double height) => TeachingHold(
-    target: CardCopy.headline,
-    face: me.report.card,
-    replay: _replay,
-    inPlace: true,
-    onRevealed: () {
-      if (_revealedIn != me.stage) unawaited(_remember(me));
-      if (mounted) setState(() => _revealedIn = me.stage);
-    },
-    cover: (teaching) => FaceDownCard(
-      size: FaceDownSize.hero,
-      cardWidth: width,
-      cardHeight: height,
-      hold: teaching,
+  /// The card the night board's "You" is carried from (`CardFlight`), face
+  /// down whatever is up as it goes.
+  Widget _card(GameMe me, double width, double height) => CardFlightFrom(
+    tag: CardFlightTag.own,
+    child: TeachingHold(
+      target: CardCopy.headline,
+      face: me.report.card,
+      replay: _replay,
+      inPlace: true,
+      onRevealed: () {
+        if (_revealedIn != me.stage) unawaited(_remember(me));
+        if (mounted) setState(() => _revealedIn = me.stage);
+      },
+      cover: (teaching) => FaceDownCard(
+        size: FaceDownSize.hero,
+        cardWidth: width,
+        cardHeight: height,
+        hold: teaching,
+      ),
     ),
   );
 

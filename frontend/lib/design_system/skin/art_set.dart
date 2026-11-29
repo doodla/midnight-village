@@ -287,17 +287,29 @@ class ArtImage {
 
   /// The width, in pixels, to decode this picture at to cover a [box] of
   /// logical pixels at [devicePixelRatio]: the smallest step that is still
-  /// sharp. An unbounded box gets the full size.
+  /// sharp, in whole device pixels (so each box of [decodeSteps] gives its
+  /// own step at any ratio). An unbounded box gets the full size.
   int decodeWidth(Size box, double devicePixelRatio) {
     final full = pixels.width;
     if (!box.isFinite || box.isEmpty) return full.round();
     final cover = math.max(box.width / full, box.height / pixels.height);
-    final needed = full * cover * devicePixelRatio;
+    final needed = (full * cover * devicePixelRatio).round();
     var width = full;
     for (var step = 0; step < _steps && width / 2 >= needed; step++) {
       width /= 2;
     }
     return width.round();
+  }
+
+  /// A box of logical pixels for each width [decodeWidth] can give at
+  /// [devicePixelRatio]: decoding at each covers every size it is drawn at.
+  Iterable<Size> decodeSteps(double devicePixelRatio) sync* {
+    var width = pixels.width;
+    for (var step = 0; step <= _steps; step++) {
+      yield Size(width, pixels.height * width / pixels.width) /
+          devicePixelRatio;
+      width /= 2;
+    }
   }
 
   /// The image to draw for a [box] of logical pixels at [devicePixelRatio].

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../feel/card_flight.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../layout/space.dart';
@@ -178,6 +179,48 @@ class FaceDownCard extends StatefulWidget {
   /// The hold ring's share of a card back's width.
   static const holdShare = 0.8;
 
+  /// A board card's paper back as it lies [width] wide (with the hold ring
+  /// while [hold] teaches it): drawn by the card, and by the card carried
+  /// to its place (`CardFlight`), so the two are one picture.
+  static Widget paperBack(
+    BuildContext context, {
+    required double width,
+    TokenId? owner,
+    bool selected = false,
+    bool? hold,
+    Animation<double>? press,
+    Size? decodeAt,
+  }) {
+    final ground = context.ground;
+    // Paper layers, no ring and no glow: lifted, it casts a deeper shadow.
+    final lying = selected
+        ? ground.elevation.selected
+        : ground.elevation.lying.scaled(width / _shadowWidth);
+    return CardBackPaper(
+      id: owner ?? 'back',
+      elevation: lying,
+      press: press,
+      pressed: lying.lowered(dip),
+      over: _holdRing(width, owner, hold),
+      decodeAt: decodeAt,
+    );
+  }
+
+  /// The hold ring over the card's eye, clear of the token on its lower edge.
+  static Widget? _holdRing(double width, TokenId? owner, bool? hold) {
+    if (hold case final teaching? when teaching) {
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: owner == null ? 0 : ownerTokenFor(width) / 2,
+        ),
+        child: Center(
+          child: HoldCue(teaching: teaching, size: width * holdShare),
+        ),
+      );
+    }
+    return null;
+  }
+
   @override
   State<FaceDownCard> createState() => _FaceDownCardState();
 }
@@ -294,13 +337,15 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
                   right: 0,
                   bottom: 0,
                   child: Center(
-                    child: SizedBox.square(
-                      dimension: token,
-                      child: FittedBox(
-                        child: PlayerToken(
-                          owner,
-                          size: TokenSize.card,
-                          ringColor: selected ? ground.selection : null,
+                    child: CardFlightAbove(
+                      child: SizedBox.square(
+                        dimension: token,
+                        child: FittedBox(
+                          child: PlayerToken(
+                            owner,
+                            size: TokenSize.card,
+                            ringColor: selected ? ground.selection : null,
+                          ),
                         ),
                       ),
                     ),
@@ -354,16 +399,15 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
     final selected = widget.selected;
     final radius = BorderRadius.circular(skin.shape.radius);
     if (context.dress.isPaper) {
-      // Paper layers, no ring and no glow: lifted, it casts a deeper shadow.
-      final lying = selected
-          ? ground.elevation.selected
-          : ground.elevation.lying.scaled(width / FaceDownCard._shadowWidth);
-      return CardBackPaper(
-        id: widget.owner ?? 'back',
-        elevation: lying,
-        press: press,
-        pressed: lying.lowered(FaceDownCard.dip),
-        over: _hold(context, width),
+      return CardFlightPicture(
+        child: FaceDownCard.paperBack(
+          context,
+          width: width,
+          owner: widget.owner,
+          selected: selected,
+          hold: widget.hold,
+          press: press,
+        ),
       );
     }
     final base = selected
@@ -423,25 +467,8 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
     );
   }
 
-  /// The hold ring over the card's eye, clear of the token on its lower edge.
-  Widget? _hold(BuildContext context, double width) {
-    if (widget.hold case final teaching? when teaching) {
-      return Padding(
-        padding: EdgeInsets.only(
-          bottom: widget.owner == null
-              ? 0
-              : FaceDownCard.ownerTokenFor(width) / 2,
-        ),
-        child: Center(
-          child: HoldCue(
-            teaching: teaching,
-            size: width * FaceDownCard.holdShare,
-          ),
-        ),
-      );
-    }
-    return null;
-  }
+  Widget? _hold(BuildContext context, double width) =>
+      FaceDownCard._holdRing(width, widget.owner, widget.hold);
 
   /// The one card a screen is about: the back in a paper frame, lifted, with
   /// the hold ring on it while the hold is taught (04).
@@ -519,14 +546,17 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
 
   /// The back picture in a hero card given its own height ([cardHeight]):
   /// whole, in its own shape, as large as the paper allows, centred (the
-  /// paper equal on both sides). In the mock's 3 by 4 card it fills it.
-  Widget _wholeBack(BuildContext context, Widget back) =>
-      widget.cardHeight == null
-      ? back
-      : Center(
-          child: AspectRatio(
-            aspectRatio: context.cardBack.pixels.aspectRatio,
-            child: back,
-          ),
-        );
+  /// paper equal on both sides). In the mock's 3 by 4 card it fills it. The
+  /// back is where a card carried off this one takes off (`CardFlight`).
+  Widget _wholeBack(BuildContext context, Widget back) {
+    final picture = CardFlightPicture(child: back);
+    return widget.cardHeight == null
+        ? picture
+        : Center(
+            child: AspectRatio(
+              aspectRatio: context.cardBack.pixels.aspectRatio,
+              child: picture,
+            ),
+          );
+  }
 }
