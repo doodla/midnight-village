@@ -1,8 +1,10 @@
-import 'dart:ui' show FrameTiming;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:midnight_village/core/perf/field_recorder.dart';
+import 'package:midnight_village/core/perf/field_summary.dart';
 import 'package:midnight_village/core/perf/perf.dart';
 import 'package:midnight_village/core/perf/perf_records.dart';
 import 'package:midnight_village/design_system/perf/control_kind.dart';
@@ -185,5 +187,153 @@ void main() {
       );
     }
     expect(recorder.taps, isEmpty);
+  });
+
+  // The 29 Nov report (`field_report.txt`): "nightBoard > yourCard (socket
+  // game_started) 139305 ms", the last socket message 139 s before.
+  testWidgets('a screen change with no tap or socket message within a second '
+      'before it has no cause: counted apart, never timed', (tester) async {
+    var t = 0.0;
+    final recorder = FieldRecorder(now: () => t, controlAt: (_, _) => null);
+    recorder.screen('nightBoard');
+    recorder.socketMessage('wss://x/ws/game/7/', '{"type":"game_started"}');
+    t = 139305;
+    recorder.screen('yourCard');
+    t = 140000;
+    recorder.socketMessage('wss://x/ws/game/7/', '{"type":"night_window"}');
+    t = 140300;
+    recorder.screen('nightBoard');
+
+    final [_, stale, prompt] = recorder.screens;
+    expect(stale.cause, 'none');
+    expect(stale.causeAt, 139305);
+    expect(prompt.cause, 'socket night_window');
+    expect(prompt.causeAt, 140000);
+    tester.binding.scheduleFrame();
+    await tester.pump();
+
+    final mark = recorder.httpQueued()!..left(RequestOptions(path: '/me/'));
+    await mark.watch(Future.value(null));
+    final summary = fieldSummary(recorder, commit: 'faf62a1', end: 'hidden')!;
+    final screens = summary['screens']! as Map<String, Object?>;
+    expect(screens['nightBoard > yourCard (none)'], {'n': 1});
+    expect(
+      (screens['yourCard > nightBoard (socket night_window)']!
+          as Map<String, Object?>)['first'],
+      isNotEmpty,
+    );
+    expect(summary['cause_within_ms'], FieldRecorder.busyFor);
+  });
+
+  testWidgets('a screen change an answer brings is timed from the socket '
+      'message or tap that asked, while each step came within a second', (
+    tester,
+  ) async {
+    var t = 0.0;
+    final recorder = FieldRecorder(now: () => t, controlAt: (_, _) => null);
+    recorder.socketMessage('wss://x/ws/game/7/', '{"type":"game_started"}');
+    t = 40;
+    final mark = recorder.httpQueued()!..left(RequestOptions(path: '/me/'));
+    t = 1800;
+    await mark.watch(Future.value(null));
+    t = 1830;
+    recorder.screen('yourCard');
+    t = 5000;
+    recorder.screen('nightBoard');
+
+    expect(recorder.requests.single.origin, (
+      cause: 'socket game_started',
+      at: 0.0,
+    ));
+    expect(recorder.screens.first.cause, 'socket game_started');
+    expect(recorder.screens.first.causeAt, 0);
+    expect(recorder.screens.last.cause, 'none');
+    await tester.pump();
+  });
+
+  // The 29 Nov report: "table tap other [android chrome] x18: 822/3132", a
+  // touch on bare paper timed to whatever frame came next.
+  testWidgets('a tap that starts nothing (no request, screen change or frame '
+      'asked for) is counted, not timed; one that asks for a frame is timed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SizedBox());
+    final recorder = FieldRecorder(
+      now: () => _now(tester),
+      controlAt: (_, _) => 'other',
+    )..install();
+    addTearDown(recorder.uninstall);
+    recorder.screen('table');
+    await tester.pumpAndSettle();
+
+    Future<TapRecord> touch({required bool draws}) async {
+      final router = GestureBinding.instance.pointerRouter;
+      router.route(PointerDownEvent(timeStamp: _stamp(tester), pointer: 1));
+      router.route(PointerUpEvent(timeStamp: _stamp(tester), pointer: 1));
+      if (draws) SchedulerBinding.instance.scheduleFrame();
+      await tester.pump(Duration.zero);
+      return recorder.taps.last;
+    }
+
+    final bare = await touch(draws: false);
+    await tester.pump(const Duration(seconds: 3));
+    final drawn = await touch(draws: true);
+    await tester.pump();
+
+    expect(bare.done, isTrue);
+    expect(bare.idle, isTrue);
+    expect(bare.toScreen, isNull);
+    expect(bare.total, isNull);
+    expect(drawn.idle, isFalse);
+    expect(drawn.toScreen, isNotNull);
+    final taps =
+        fieldSummary(recorder, commit: 'faf62a1', end: 'hidden')!['taps']!
+            as Map<String, Object?>;
+    final other = taps['table tap other']! as Map<String, Object?>;
+    expect(other['n'], 2);
+    expect(other['idle'], 1);
+    expect(other['total'], hasLength(1));
+  });
+
+  test('where the browser gives it, a request splits into a new '
+      'connection, the time before it went (a preflight) and the wait for '
+      'its first byte; where it does not, only the round trip', () async {
+    var t = 1000.0;
+    NetTiming? net = (
+      start: 1002,
+      end: 1700,
+      setup: 120,
+      requestAt: 1400,
+      firstByteAt: 1650,
+    );
+    final recorder = FieldRecorder(
+      now: () => t,
+      controlAt: (_, _) => null,
+      resourceTiming: (_, _) => net,
+    );
+    Future<HttpRecord> ask() async {
+      final mark = recorder.httpQueued()!
+        ..left(RequestOptions(path: 'https://api.example/api/me/table/'));
+      t += 710;
+      await mark.watch(Future.value(null));
+      return recorder.requests.last;
+    }
+
+    final told = await ask();
+    expect(told.setup, 120);
+    expect(told.before, 280, reason: '1400 - 1000 - 120');
+    expect(told.wait, 250);
+    expect(told.roundTrip, 698);
+
+    net = (
+      start: 1712,
+      end: 2400,
+      setup: null,
+      requestAt: null,
+      firstByteAt: null,
+    );
+    final hidden = await ask();
+    expect([hidden.setup, hidden.before, hidden.wait], [null, null, null]);
+    expect(hidden.roundTrip, 688);
   });
 }

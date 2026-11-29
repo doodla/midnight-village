@@ -79,3 +79,58 @@ def test_no_summaries_is_an_empty_report() -> None:
     assert got["summaries"] == 0
     assert got["taps"] == []
     assert got["first"] is None
+
+
+def _older(seed: int = 7) -> dict:
+    """A summary from a build before the cause's bound: any last input was the cause."""
+    body = summary(seed=seed)
+    del body["cause_within_ms"]
+    body["screens"] = {
+        "nightBoard > yourCard (socket game_started)": {
+            "n": 6,
+            "first": [139305.0, 398093.0],
+            "content": [139305.0, 398093.0],
+        }
+    }
+    return body
+
+
+def test_frames_and_screen_changes_are_per_phone() -> None:
+    got = report.build([row(summary()), row(summary(seed=3), "iphone safari")])
+
+    assert {(s["screen"], s["device"]) for s in got["screens"]} >= {
+        ("end", "android chrome"),
+        ("end", "iphone safari"),
+    }
+    assert sorted(c["device"] for c in got["changes"]) == [
+        "android chrome",
+        "iphone safari",
+    ]
+
+
+def test_a_change_with_no_recent_cause_or_from_an_older_build_is_counted_not_timed() -> (
+    None
+):
+    """The 29 Nov report showed "nightBoard > yourCard (socket game_started)" at
+    139305 ms: the last socket message, 139 s before. Now it is a count."""
+    got = report.build([row(summary()), row(_older(), "iphone safari")])
+
+    timed = [c["change"] for c in got["changes"]]
+    assert timed == ["talk > vote (socket phase_change)"]
+    assert {(u["change"], u["device"], u["why"], u["n"]) for u in got["uncaused"]} == {
+        ("nightBoard > yourCard (none)", "android chrome", "none", 2),
+        (
+            "nightBoard > yourCard (socket game_started)",
+            "iphone safari",
+            "older build",
+            6,
+        ),
+    }
+    assert all("first" not in u for u in got["uncaused"])
+
+
+def test_taps_that_started_nothing_are_summed() -> None:
+    got = report.build([row(summary()), row(summary(seed=2))])
+
+    other = next(t for t in got["taps"] if t["kind"] == "table tap other")
+    assert (other["taps"], other["idle"]) == (10, 6)

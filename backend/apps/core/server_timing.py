@@ -19,6 +19,12 @@ through ``apps.core.effects``; the few lobby events a view sends itself are not
 counted) and ``queue`` (timer messages): ``just server-timing`` and a local browser
 read them.
 
+``Timing-Allow-Origin`` names the app's own origin (one CORS allows) on every answer,
+so its browser's record of the request shows the network's parts too: a new connection
+(DNS, TCP, TLS), the time before the request went (a CORS preflight, the browser's
+queue) and the wait for the first byte. Without it the browser gives a cross-origin
+page only the start and the end.
+
 It never opens a connection the request would not have opened (the connection is
 timed where Django makes it), and nothing here can fail or delay an answer: a
 problem building the header leaves the header out.
@@ -41,6 +47,12 @@ TOTAL_STEP_MS = 50
 DETAIL_PARTS = ("db", "sockets", "queue")
 
 _current = threading.local()
+
+
+def _cors_allows(origin: str) -> bool:
+    if getattr(settings, "CORS_ALLOW_ALL_ORIGINS", False):
+        return True
+    return origin in getattr(settings, "CORS_ALLOWED_ORIGINS", ())
 
 
 def note(part: str, seconds: float) -> None:
@@ -117,4 +129,8 @@ class ServerTimingMiddleware:
         with contextlib.suppress(Exception):
             total = time.perf_counter() - started
             response["Server-Timing"] = header(parts, total, detail=detail)
+        with contextlib.suppress(Exception):
+            origin = request.headers.get("Origin", "")
+            if origin and _cors_allows(origin):
+                response["Timing-Allow-Origin"] = origin
         return response
