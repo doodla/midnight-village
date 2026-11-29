@@ -20,6 +20,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -60,11 +61,20 @@ def load(path: Path) -> dict | None:
         return None
 
 
-def save(state: dict, path: Path) -> None:
+def whole(path: Path, text: str) -> None:
+    """Writes the file whole: a reader never sees half of it, and two writers at once never
+    share a part file (one's rename would take the other's, which then fails)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(f".{path.name}.part")
-    part.write_text(json.dumps(state, indent=1))
-    part.replace(path)
+    part = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.part")
+    try:
+        part.write_text(text)
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def save(state: dict, path: Path) -> None:
+    whole(path, json.dumps(state, indent=1))
 
 
 def first_failure(text: str) -> str:
@@ -168,16 +178,11 @@ def run_step(
         try:
             while True:
                 limit = POLL if until is None else min(POLL, until - time.monotonic())
-                try:
-                    code = process.wait(timeout=max(0.05, limit))
+                if heavy.ended(process, max(0.05, limit)):
                     break
-                except subprocess.TimeoutExpired:
-                    pass
                 if on_output is not None:
                     on_output(reader.lines())
                 if until is not None and time.monotonic() >= until:
-                    heavy.stop_session(process.pid)
-                    process.wait()
                     return None
                 if aloud and time.monotonic() - last_beat >= HEARTBEAT:
                     last_beat = time.monotonic()
@@ -187,9 +192,10 @@ def run_step(
                     )
         finally:
             heavy.stop_session(process.pid)
+            process.wait()
     if on_output is not None:
         on_output(reader.lines())
-    return code == 0
+    return process.returncode == 0
 
 
 def ended(step: dict, ok: bool, took: float, log: Path) -> None:
@@ -332,10 +338,13 @@ def warden(path: Path, lock: Path, publish) -> int:
     return 0
 
 
-def run_steps(state: dict, path: Path, lock: Path, entry: Path, publish, progress):
-    """The background run: each step not yet passed, in order, until one fails or
-    `publish` (which saves the state and says why it must stop, or "") stops it.
-    `progress` saves what a running step printed (its first failing line at once)."""
+def run_steps(
+    state: dict, path: Path, lock: Path, entry: Path, publish, progress, go_on=False
+):
+    """The background run: each step not yet passed, in order, until one fails (with
+    `go_on` the rest still run, none needing another's, unless the failed one left the
+    files changed) or `publish` (which saves the state and says why it must stop, or "")
+    stops it. `progress` saves what a running step printed (its first failing line at once)."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
@@ -394,7 +403,7 @@ def run_steps(state: dict, path: Path, lock: Path, entry: Path, publish, progres
                 flush=True,
             )
             why = publish(state, path)
-            if step["status"] == FAILED:
+            if step["status"] == FAILED and (why or not go_on):
                 for later in state["steps"][number:]:
                     if later["status"] == WAITING:
                         later["status"] = SKIPPED

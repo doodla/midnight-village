@@ -222,7 +222,8 @@ class NothingLeftBehind(Tree):
             "import os, subprocess, tempfile, time\n"
             "kept = tempfile.mkdtemp()\n"
             "child = subprocess.Popen(['sleep', '300'], start_new_session=True)\n"
-            f"open({str(self.pids)!r}, 'a').write(f'{{child.pid}} {{os.getpid()}}\\n')\n"
+            "near = subprocess.Popen(['sleep', '300'])\n"
+            f"open({str(self.pids)!r}, 'a').write(f'{{child.pid}} {{near.pid}} {{os.getpid()}}\\n')\n"
             + then
             + PASSING,
         )
@@ -270,6 +271,41 @@ class NothingLeftBehind(Tree):
         said, _ = runner.communicate(timeout=BOUND)
         self.assertEqual(runner.returncode, 0, said)
         self.gone(self.started(runner))
+
+    def test_a_stranger_given_an_ended_tests_number_is_never_killed(self):
+        """Linux gives a number again once its process is reaped, and a busy machine goes
+        round its 32768 in a minute or two. The run killed every process whose session
+        had the number of any test it had run: at its end, another builder's job or
+        another run's test that had been given one."""
+        each = guardrail_run.Run(self.root, self.mine)
+        stranger = subprocess.Popen(["sleep", "300"], start_new_session=True)
+        self.addCleanup(stranger.wait)
+        self.addCleanup(stranger.kill)
+        ended = subprocess.Popen(["true"])
+        ended.wait()
+        ended.pid = stranger.pid
+        each.running["test_x.py"] = (ended, time.monotonic())
+        each.stop_all()
+        self.assertTrue(
+            alive(stranger.pid),
+            "guardrail_run.py stop_all: it killed a session named by a reaped test's"
+            " number. Fix: only the sessions of tests not yet reaped",
+        )
+
+    def test_each_test_file_has_a_heavy_queue_of_its_own(self):
+        self.put(
+            f"{TESTS}/test_q.py",
+            "import os, unittest\nclass T(unittest.TestCase):\n    def test_q(self):\n"
+            "        self.assertTrue(os.environ.get('HEAVY_DIR', '').startswith("
+            "os.environ['TMPDIR']))\n",
+        )
+        code, said, _ = self.run_them()
+        self.assertEqual(
+            code,
+            0,
+            "guardrail_run.py: a test file's heavy commands wait in the machine's queue"
+            f" (or another run's). Fix: HEAVY_DIR inside its own temp folder.\n{said}",
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -362,6 +362,29 @@ def stop_session(session: int, grace: float = 3.0) -> int:
     return left
 
 
+def ended(child: subprocess.Popen, timeout: float) -> bool:
+    """Waits at most `timeout` for the child to end, unreaped: its session is stopped by its
+    number, which once reaped may be given to a stranger (another builder's job)."""
+    end = time.monotonic() + timeout
+    while child.returncode is None:
+        if not hasattr(os, "waitid"):
+            try:
+                child.wait(timeout=max(0.0, end - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                return False
+            return True
+        try:
+            flags = os.WEXITED | os.WNOHANG | os.WNOWAIT
+            if os.waitid(os.P_PID, child.pid, flags) is not None:
+                return True
+        except ChildProcessError:
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def die_with_parent() -> None:
     """The command is killed if this process is (Linux): a slot freed by a crash must
     not leave its work running unqueued."""
@@ -394,13 +417,10 @@ def run_command(command: list[str], env: dict) -> tuple[int, int]:
     group = child.pid
     for number in early:
         signal_all(group, number)
-    while True:
-        try:
-            code = child.wait(timeout=SAMPLE)
-            break
-        except subprocess.TimeoutExpired:
-            peak = max(peak, tree_memory_mb(group))
+    while not ended(child, SAMPLE):
+        peak = max(peak, tree_memory_mb(group))
     left = stop_session(group)
+    code = child.wait()
     if left:
         say(
             f"heavy: the command ended and left {left} process{'es' if left > 1 else ''}"
