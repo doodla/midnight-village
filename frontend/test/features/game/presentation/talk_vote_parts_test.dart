@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -84,55 +85,39 @@ void main() {
   });
 
   group('ClockBanner', () {
-    testWidgets('no deadline: no number, the title alone, the bar unlit', (
+    Future<void> paper(WidgetTester tester, Countdown? countdown) =>
+        pumpSkinned(
+          tester,
+          DressScope(
+            dress: Dress.paper,
+            child: ClockBanner(countdown: countdown, title: VoteCopy.headline),
+          ),
+          ground: GroundKind.day,
+        );
+
+    testWidgets('no deadline: no number, the title alone, no candle', (
       tester,
     ) async {
-      await pumpSkinned(
-        tester,
-        const ClockBanner(countdown: null, title: VoteCopy.headline),
-        ground: GroundKind.day,
-      );
+      await paper(tester, null);
       expect(find.text(VoteCopy.headline), findsOneWidget);
       expect(find.byType(ClockFigure), findsNothing, reason: 'no number');
-      final lit = tester.widget<FractionallySizedBox>(
-        find.byType(FractionallySizedBox),
-      );
-      expect(lit.widthFactor, 0);
+      expect(find.byType(ClockCandle), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('no share: the number, and the bar unlit', (tester) async {
-      await pumpSkinned(
-        tester,
-        const ClockBanner(
-          title: VoteCopy.headline,
-          countdown: Countdown.held(72),
-        ),
-        ground: GroundKind.day,
-      );
+    testWidgets('no share: the number, and no candle', (tester) async {
+      await paper(tester, const Countdown.held(72));
       expect(find.text('1:12'), findsOneWidget);
-      expect(
-        tester
-            .widget<FractionallySizedBox>(find.byType(FractionallySizedBox))
-            .widthFactor,
-        0,
-      );
+      expect(find.byType(ClockCandle), findsNothing);
     });
 
-    testWidgets('with a share, that much of the bar is lit', (tester) async {
-      await pumpSkinned(
-        tester,
-        const ClockBanner(
-          title: VoteCopy.headline,
-          countdown: Countdown.held(27, share: 0.3),
-        ),
-        ground: GroundKind.day,
-      );
+    testWidgets('with a share, the candle burnt down to it', (tester) async {
+      await paper(tester, const Countdown.held(27, share: 0.3));
+      expect(tester.widget<ClockCandle>(find.byType(ClockCandle)).share, 0.3);
       expect(
-        tester
-            .widget<FractionallySizedBox>(find.byType(FractionallySizedBox))
-            .widthFactor,
-        0.3,
+        find.byType(FractionallySizedBox),
+        findsNothing,
+        reason: 'no line',
       );
     });
 

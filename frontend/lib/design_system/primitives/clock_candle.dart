@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../feel/ambient.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
@@ -13,9 +12,9 @@ enum ClockCandlePart { slot, wax, holder, flame }
 /// the banner's paper. With [share] 1 it is whole; as the stage runs out the
 /// wax burns down into the holder and the flame shrinks, to a stub with a
 /// small flame at 0 (it never goes out: the server says when the stage
-/// ends). A new level glides in over [Motion.settle], then the candle is
-/// still; now and then the flame swells a little ([Ambient]); with reduce
-/// motion it holds still at each level.
+/// ends). A new level glides in over [Motion.settle] (at once with reduce
+/// motion), then the candle is still: the flame does not flicker, so a
+/// screen at rest draws nothing.
 ///
 /// It is art: its height is the skin's (`PaperParts.clockCandle`), the same
 /// at every text size.
@@ -30,9 +29,6 @@ class ClockCandle extends StatelessWidget {
 
   /// The wax at the end of the stage, as a share of the whole stick.
   static const lowWax = 0.2;
-
-  /// How much the flame swells when it flickers.
-  static const flicker = 0.08;
 
   /// The wax's height, of the whole stick's, for [share].
   static double waxScale(double share) =>
@@ -139,7 +135,7 @@ class _Candle extends StatelessWidget {
   }
 }
 
-/// The flame, shrunk about its foot for [share], swelling now and then.
+/// The flame, shrunk about its foot for [share].
 class _Flame extends StatelessWidget {
   const _Flame({required this.share});
 
@@ -154,17 +150,7 @@ class _Flame extends StatelessWidget {
       key: const ValueKey(ClockCandlePart.flame),
       scale: ClockCandle.flameScale(share),
       alignment: Alignment.bottomCenter,
-      child: Ambient(
-        id: (ClockCandle).toString(),
-        still: 0,
-        period: Motion.beat,
-        builder: (context, loop, child) => ScaleTransition(
-          scale: loop.drive(Tween(begin: 1, end: 1 + ClockCandle.flicker)),
-          alignment: Alignment.bottomCenter,
-          child: child,
-        ),
-        child: _cut(context, cut.flame, scale),
-      ),
+      child: _cut(context, cut.flame, scale),
     );
   }
 }
