@@ -6,7 +6,8 @@
 - `film.jsonl`: one line per kept frame: `n`, `file`, `t` (the page's time, ms),
   `ms` (since its moment began), `moment` (its name), `kind` (`still`: the screen at
   rest; `motion`: a screencast frame of a moment that moves), `slowed` (shot under the
-  slowed clock, `--slow-at`) and `count` (how many frames it stands for);
+  slowed clock, `--slow-at`), `count` (how many frames it stands for) and, on a still
+  of a timed screen, `clock` (where its stage clock reads, in CSS px: clock_box.CLOCK);
 - `moments.json` (written by `index`): each moment in order with its frames and the
   strip pages it is on, and the moment the run lost, if it lost one.
 
@@ -56,13 +57,15 @@ class Film:
         self.moments = []
         self.last = None  # (its line, its grey picture): kept, its line not yet written
 
-    def begin(self, name, kind, slowed=False):
-        """The moment the next frames belong to (`kind`: still or motion)."""
+    def begin(self, name, kind, slowed=False, clock=None):
+        """The moment the next frames belong to (`kind`: still or motion; `clock`:
+        the box of the stage clock's reading on a still, in CSS px, or None)."""
         self._write()
         self.moment = {
             "name": name,
             "kind": kind,
             "slowed": slowed,
+            "clock": clock,
             "began": self.clock(),
             "frames": [],
         }
@@ -96,6 +99,8 @@ class Film:
             "slowed": self.moment["slowed"],
             "count": 1,
         }
+        if self.moment.get("clock"):
+            line["clock"] = self.moment["clock"]
         self.moment["frames"].append(self.n)
         self.last = (line, picture)
 

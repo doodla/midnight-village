@@ -15,7 +15,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `presence.py`, `online.py` | socket rows with heartbeats; the players-at-tables count |
 | `timers.py`, `queue_worker.py` | durable timers (`ScheduledTimer`) and the Vercel Queues subscriber |
 | `effects.py`, `channel_layer.py` | after-commit sends, one batch per call |
-| `practice.py`, `tokens.py` | practice seats; the ten seat tokens |
+| `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
 | `parsers.py`, `frames.py`, `server_timing.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the deep health check |
 

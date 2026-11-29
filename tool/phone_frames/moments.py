@@ -24,6 +24,7 @@ import re
 import time
 
 import checks
+from clock_box import clock_box
 from page_probe import HEIGHT, NODES, SLOWER, changes
 
 STEP = 0.03  # share that counts as a visible step of a screen filling in
@@ -121,8 +122,13 @@ class Run:
     async def rest(self, name, seconds=3.0):
         t0 = await self.P.now()
         await asyncio.sleep(seconds)
+        clocks = self.boxes.setdefault("_clock", {})
+        if not self.measuring:
+            box = await clock_box(self.P.page)
+            if box:
+                clocks[name] = box
         if self.measuring and self.P.film:
-            self.P.film.begin(name, "still")
+            self.P.film.begin(name, "still", clock=clocks.get(name))
             await self.P.still()
         if self.measuring and self.plan.wants(name):
             self.moments.append(

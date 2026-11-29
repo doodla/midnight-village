@@ -16,6 +16,9 @@ NOTE: GuestCreateView sets its own throttle (``SignUpThrottle``, scope "sign_up"
 so we relax by raising that rate, not by clearing DEFAULT_THROTTLE_CLASSES.
 """
 
+import os
+import re
+
 from .development import *
 from .development import DATABASES, REST_FRAMEWORK
 
@@ -23,7 +26,16 @@ from .development import DATABASES, REST_FRAMEWORK
 # DB_NAME (development.py does): an exported DB_NAME=midnight_village_dev would
 # otherwise aim the harness's migrate / throwaway-data workflow at the dev
 # database. The `harness-serve` recipe createdb's this same name.
-DATABASES["default"]["NAME"] = "midnight_village_harness"
+# A run of its own (`tool/phone_frames/run.sh`): HARNESS_DB_NAME names a fresh
+# throwaway database, so a seeded table (apps.core.seed) takes the same code every
+# run. Only a name under the harness's own is taken, never dev's.
+HARNESS_DB = "midnight_village_harness"
+_OWN = os.environ.get("HARNESS_DB_NAME", "")
+_OWN_OK = re.fullmatch(HARNESS_DB + r"_[A-Za-z0-9_]+", _OWN) is not None
+DATABASES = {
+    **DATABASES,
+    "default": {**DATABASES["default"], "NAME": _OWN if _OWN_OK else HARNESS_DB},
+}
 
 # Effectively disable rate limiting for the harness (high ceiling beats removing
 # the class, since the guest view sets its throttle explicitly).

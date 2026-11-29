@@ -27,8 +27,8 @@ through `just speed-verdict`.
 """
 
 import argparse
-import base64
 import asyncio
+import base64
 import json
 import os
 import sys
@@ -41,6 +41,7 @@ from moments import Enough, Lost, Plan, Run
 from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
 from playwright.async_api import async_playwright
 from report import BUDGETS, markdown, measure, over_budget, save, table
+from seeded import SEED, Seeded, seeds
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -50,8 +51,8 @@ NET = {"latency": 150, "down": 9e6 / 8, "up": 3e6 / 8}
 
 
 class Bots:
-    def __init__(self, api):
-        self.api = api
+    def __init__(self, api, seeded):
+        self.api, self.seeded = api, seeded
         self.c = httpx.AsyncClient(timeout=15)
         self.players = {}  # name -> (user id, headers)
 
@@ -64,9 +65,10 @@ class Bots:
         )
 
     async def call(self, method, path, name, **kw):
-        r = await self.c.request(
-            method, self.api + path, headers=self.players[name][1], **kw
-        )
+        url = self.api + path
+        if method == "POST" and seeds(url):
+            kw["json"] = self.seeded.body(url, kw.get("json") or {})
+        r = await self.c.request(method, url, headers=self.players[name][1], **kw)
         return r
 
     async def me(self, game, name):
@@ -145,6 +147,7 @@ async def phone(browser, args, measuring, film=None):
         user_agent=UA,
     )
     page = await ctx.new_page()
+    await args.seeded.watch(page)
     await page.add_init_script(RECORDER)
     if measuring and args.slow_at:
         await page.add_init_script(SLOW)
@@ -199,9 +202,8 @@ class Table:
         )
 
     async def host_start(self):
-        """The host bot deals, with the game's roles forced (a DEBUG backend)."""
-        body = {"debug": {"forced_assignment": self.forced}}
-        got = await self._host("POST", f"/onuw/lobbies/{self.seen['code']}/start/", body)
+        """The host bot deals; `Bots.call` adds the seed and the forced roles."""
+        got = await self._host("POST", f"/onuw/lobbies/{self.seen['code']}/start/", {})
         self.seen["game"] = got["game_id"]
 
     async def host_play_again(self):
@@ -304,7 +306,9 @@ def watched(page, me, seen, tokens):
 
 async def play(args, measuring, boxes, plan, legs, games, film=None):
     api = args.api.rstrip("/") + "/api"
-    bots = Bots(api)
+    # One per pass: every phone (`phone`) and the bots seed the tables they make.
+    args.seeded = Seeded(args.seed, args.dump)
+    bots = Bots(api, args.seeded)
     seats = script.TABLES[args.table]
     for n in dict.fromkeys([script.HOST_BOT, *seats.bots(), *seats.bots(True)]):
         await bots.guest(n)
@@ -324,7 +328,7 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                if (!g) return 'no WebGL2'; const d = g.getExtension('WEBGL_debug_renderer_info');
                return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'WebGL2'; }"""
         )
-        none = Table(bots, api, {}, {}, {}, {})
+        none = Table(bots, api, {}, {}, {}, args.seeded.forced)
         if "join" in legs:
             # Leg 1: a guest by the table's link.
             run = Run(args, P, bots, boxes, measuring, plan)
@@ -337,21 +341,9 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
             ctx, P = await phone(browser, args, measuring, film)
             run = Run(args, P, bots, boxes, measuring, plan)
             runs.append(run)
-            seen, me, tokens, forced = {}, {}, {}, {}
+            seen, me, tokens = {}, {}, {}
             watched(P.page, me, seen, tokens)
-
-            async def start_route(route):
-                if route.request.method != "POST":
-                    await route.continue_()
-                    return
-                body = json.loads(route.request.post_data or "{}")
-                body["debug"] = {"forced_assignment": forced}
-                if args.dump:
-                    print(f"[start] {route.request.url} {body}", file=sys.stderr)
-                await route.continue_(post_data=json.dumps(body))
-
-            await P.page.route("**/onuw/lobbies/*/start/", start_route)
-            table = Table(bots, api, seen, me, tokens, forced, seats.bots())
+            table = Table(bots, api, seen, me, tokens, args.seeded.forced, seats.bots())
             play_it = script.host_leg(run, table, seats, games)
             more, lost = await leg(run, ctx, play_it)
         if "guest" in legs and more and seats.guest:
@@ -362,9 +354,11 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
             ctx, P = await phone(browser, args, measuring, film)
             run = Run(args, P, bots, boxes, measuring, plan)
             runs.append(run)
-            seen, me, tokens, forced = {}, {}, {}, {}
+            seen, me, tokens = {}, {}, {}
             watched(P.page, me, seen, tokens)
-            table = Table(bots, api, seen, me, tokens, forced, seats.bots(True))
+            table = Table(
+                bots, api, seen, me, tokens, args.seeded.forced, seats.bots(True)
+            )
             more, lost = await leg(run, ctx, script.guest_leg(run, table, seats))
         await browser.close()
     return runs, gpu, lost
@@ -390,6 +384,12 @@ def options():
         default="four",
         choices=list(script.TABLES),
         help="where the phone sits (script.TABLES)",
+    )
+    a.add_argument(
+        "--seed",
+        type=int,
+        default=SEED,
+        help=f"every table's code and deal, on run.sh's fresh database ({SEED})",
     )
     a.add_argument(
         "--moments",
@@ -454,6 +454,7 @@ def main():
         if not (args.api and args.app):
             print("[phone-frames] --api and --app are needed (run.sh gives them)")
             sys.exit(2)
+        print(f"[phone-frames] seed {args.seed}: every table's code and deal")
         try:
             if args.boxes and os.path.exists(args.boxes):
                 with open(args.boxes) as f:
@@ -503,6 +504,7 @@ def main():
                 "budgets": BUDGETS,
                 "asked": sorted(plan.names) if plan.names else None,
                 "games": games,
+                "seed": args.seed,
                 "rows": rows,
                 "over": over,
                 "lost": lost,
