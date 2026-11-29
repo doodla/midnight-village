@@ -287,8 +287,9 @@ class Run:
 
     async def event(self, name, trigger, markers, most=6.0, held=None, share=STEP):
         """A screen change the server causes (another player's request). `held`: the
-        name of a tap whose control a finger holds down from before the change until
-        it has come (the measured pass; a screen reader's map pass has no hold).
+        name of a tap whose control a finger holds down, the change caused only once
+        the hold has shown, until it has come (the measured pass; a screen reader's
+        map pass has no hold).
         `share`: how much of the screen a change with no answer to picture moves."""
         P = self.P
         if not self.measuring:
@@ -317,8 +318,11 @@ class Run:
             )
         box = self.boxes.get(held) if held else None
         if box:
-            await P.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
-            await asyncio.sleep(1.0)
+            # Until the face is up and still: a fixed 1 s raced the slowed phone, and
+            # the night came before the face (#263).
+            if not await P.hold_open(box, checks.HOLD_SHOWS, checks.HOLD_SHOWS_MOST):
+                raise Lost(name, "nothing showed while it was held: no hold registered")
+            await self.quiet(most=checks.HOLD_SHOWS_MOST)
         await trigger()
         came = await self._arrives(name, since, 30, share)
         if box:

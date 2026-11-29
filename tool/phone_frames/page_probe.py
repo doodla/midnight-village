@@ -261,6 +261,16 @@ class Page:
             "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
         )
 
+    async def hold_open(self, box, share, most):
+        """A finger down at the middle of `box` until `share` of the screen has
+        changed (what it holds shows): False, the finger lifted, after `most` s."""
+        pressed = time.time()
+        await self.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+        if await self.changed(pressed, share, most):
+            return True
+        await self.lift()
+        return False
+
     async def lift(self):
         await self.cdp.send(
             "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
