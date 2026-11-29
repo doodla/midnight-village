@@ -30,7 +30,7 @@ class ClockCandle extends StatelessWidget {
   final double share;
 
   /// Whether the candle stands in its ink dish.
-  static const holder = false;
+  static const holder = true;
 
   /// The dish's width, of the whole candle's height.
   static const dishShare = 0.4;
