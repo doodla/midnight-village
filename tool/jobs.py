@@ -22,7 +22,8 @@ Else (a helper's shell) the command starts as a job, and `front` returns at once
 
 A job is a folder `<HEAVY_DIR>/jobs/<job>/`: `state.json`, a log per step, and `result.md`,
 the one file its result is in, rewritten as each step starts and ends and while it runs;
-its first line says QUEUED, RUNNING, PASSED, FAILED, STOPPED or OLDER FILES. The run is
+its first line says QUEUED, RUNNING, PASSED, FAILED, STOPPED or OLDER FILES. While the
+run lives only it writes them (`look`): an ask or a status prints what it found. The run is
 tool/job_run.py's, the hand-over's own: steps through the heavy queue, the first failure
 heard as it is printed, a warden that cleans up a run killed outright.
 
@@ -238,9 +239,7 @@ def write_result(state: dict, path: Path, changed=None) -> None:
         f"Ask: `just heavy --ask {state['job']}` (answers within"
         f" {foreground.FOREGROUND_SECONDS} s). Run again: `just heavy --again {state['job']}`.",
     ]
-    part = path.with_name(".result.md.part")
-    part.write_text("\n".join(lines) + "\n")
-    part.replace(result_of(path))
+    job_run.whole(result_of(path), "\n".join(lines) + "\n")
 
 
 def publish(state: dict, path: Path) -> str:
@@ -253,11 +252,16 @@ def publish(state: dict, path: Path) -> str:
     return ""
 
 
-def progress(state: dict, path: Path) -> None:
+def placed(state: dict) -> dict:
     now = next((s for s in state["steps"] if s["status"] == RUNNING), None)
     if now is not None:
-        state["place"] = job_run.place(now.get("pid"), state["run"].get("mark", ""))
-    publish(state, path)
+        run = state.get("run") or {}
+        state["place"] = job_run.place(now.get("pid"), run.get("mark", ""))
+    return state
+
+
+def progress(state: dict, path: Path) -> None:
+    publish(placed(state), path)
 
 
 def named(name: str) -> Path:
@@ -310,7 +314,7 @@ def supersede(path: Path, by: str) -> None:
     info = job_run.holder(lock_of(path))
     if info:
         job_run.stop(info, lock_of(path))
-    state = load(path)
+    state = None if alive(path) else load(path)
     if state and verdict(state) not in ("PASSED", FAILED):
         state.setdefault("run", {})["stopped"] = (
             f"the files changed: job {by} runs on them"
@@ -390,21 +394,27 @@ def find(job: str | None) -> Path | None:
     return max(mine, key=lambda p: p.stat().st_mtime, default=None)
 
 
-def settle(state: dict, path: Path) -> dict:
-    """A job that says it is queued or running but whose run is gone says STOPPED: one that
-    ended without writing so, or one that never started (given job_run.start's time)."""
+def look(path: Path) -> tuple[dict, bool]:
+    """A job's state and whether its run lives. Only the run writes a job while it lives,
+    and it writes its end before it lets go: so a look sees the run first and reads the
+    state after, and writes only what it read after the run let go (else a look the run
+    ended under writes its old copy over the end). A job that says it is queued or running
+    but whose run is gone says STOPPED: one that ended without writing so, or one that
+    never started (given job_run.start's time)."""
+    live = alive(path)
+    state = load(path)
     run = state.get("run") or {}
-    if alive(path) or run.get("ended") or verdict(state) not in ("RUNNING", "QUEUED"):
-        return state
+    if live or run.get("ended") or verdict(state) not in ("RUNNING", "QUEUED"):
+        return state, live
     if not run and time.time() - state["created"] < job_run.STARTING:
-        return state
+        return state, live
     state["run"] = {
         **run,
         "stopped": "the run is gone" if run else "the run never started",
         "ended": time.time(),
     }
     publish(state, path)
-    return state
+    return state, live
 
 
 def changes(state: dict) -> list[str]:
@@ -436,13 +446,13 @@ def ask(job: str | None) -> int:
     if path is None:
         print(f"heavy: no job {job or 'started from this worktree'}.", file=sys.stderr)
         return 2
-    state = settle(load(path), path)
+    state, live = look(path)
     changed, said = changes(state), ""
     if not changed:
         said = wait(path, began)
-        state = settle(load(path), path)
+        state, live = look(path)
         changed = changes(state)
-    if not alive(path):
+    if not live:
         write_result(state, path, changed)
     print("\n".join(describe(state, path, changed)))
     said = said if said == "FAILING" else verdict(state)
@@ -468,10 +478,10 @@ def status(job: str | None) -> int:
     if path is None:
         print(f"heavy: no job {job or 'started from this worktree'}.", file=sys.stderr)
         return 2
-    state = settle(load(path), path)
+    state, live = look(path)
     changed = changes(state)
-    if alive(path):
-        progress(state, path)
+    if live:
+        placed(state)
     else:
         write_result(state, path, changed)
     print("\n".join(describe(state, path, changed)))
