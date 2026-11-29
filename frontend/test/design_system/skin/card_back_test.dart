@@ -33,6 +33,14 @@ import '../../helpers/shell_setup.dart';
 
 final _art = SkinId.fallback.skin.art;
 
+/// Where `ArtImage.decodeWidth` is, as `file:line`.
+String get _decodeWidthAt {
+  const file = 'lib/design_system/skin/art_set.dart';
+  final lines = File(file).readAsLinesSync();
+  final at = lines.indexWhere((l) => l.contains('int decodeWidth('));
+  return 'frontend/$file:${at + 1}';
+}
+
 /// The app's bundle, noting every asset asked for.
 class _AskedBundle extends AssetBundle {
   _AskedBundle(this.asked);
@@ -339,6 +347,29 @@ void main() {
   });
 
   group('every back the night board draws is decoded before it opens', () {
+    test('at every pixel ratio a phone or a browser zoom has, the steps '
+        'decoded ahead are the full width, a half and a quarter', () {
+      const ratios = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.625, 2.75, 3.0];
+      for (final back in CardBack.values) {
+        final art = _art.cardBack(back);
+        final full = art.pixels.width.round();
+        for (final ratio in ratios) {
+          expect(
+            {
+              for (final box in art.decodeSteps(ratio))
+                art.decodeWidth(box, ratio),
+            },
+            {full, full ~/ 2, full ~/ 4},
+            reason:
+                '$_decodeWidthAt: at ratio '
+                '$ratio a step decoded ahead (decodeSteps) is not the width '
+                'decodeWidth gives for its box, so the card drawn at it '
+                'comes in blank. Fix: decodeWidth compares whole pixels.',
+          );
+        }
+      }
+    });
+
     // The board's cards are at no mock's size (they take the room the phone
     // has): decoded only at the mocks' sizes, they came in blank for a
     // moment on the live game. The back is decoded at every step a picture
