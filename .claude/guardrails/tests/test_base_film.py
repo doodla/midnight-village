@@ -418,6 +418,13 @@ class NothingIsPlayed(unittest.TestCase):
         self.assertEqual(stop.exception.code, 0)
         self.assertIn("nothing a player sees changed", stop.exception.line)
 
+    def test_another_commit_can_be_played_as_main_to_play_a_change_against_itself(self):
+        self.branch("seeded", "frontend/lib/end_board.dart", "seeded art\n")
+        with unittest.mock.patch.dict(os.environ, {"PLAY_THROUGH_MAIN": "seeded"}):
+            facts = base_film.prepare("seeded", always=True, fetch=False)
+        self.assertEqual(facts["main"], base_film.commit("seeded"))
+        self.assertEqual(facts["reached"], [])
+
     def test_a_change_that_does_not_merge_with_main_says_so_and_names_the_file(self):
         self.branch("bare-sky", "frontend/lib/end_board.dart", "no art\n")
         self.g("checkout", "-q", "main")
