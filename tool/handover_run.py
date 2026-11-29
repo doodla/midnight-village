@@ -13,8 +13,12 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
   tip attaches to it, or returns its result; a new tip stops the old run first.
 - The run is a session of its own (it outlives the helper that started it) and each step a
   session of its own, stopped whole when it ends: nothing is left running.
-- Before and after each step the run checks the worktree is still at the tip with nothing
-  edited; if not, it stops and says so, since its results would not be the tip's.
+- Every verdict is decided in `publish`, after a look at the worktree (`look`): a step's
+  result counts for the tip only once a look after it found exactly the tip's files, and
+  READY needs that of the last look too. A look that finds the branch moved, a file edited
+  or a file git does not know drops the results since the last good one and stops the run.
+  Only what .gitignore names is excepted (build folders, caches, installed packages): the
+  steps write and need those, and no commit carries them.
 
     tool/handover_run.py --run <state.json>    the background run itself
 """
@@ -86,7 +90,10 @@ def add_target(path: Path, target: Path) -> None:
 
 
 def publish(state: dict, path: Path, checks=None) -> str:
-    """Saves the state whole and rewrites every file that asked for it; the verdict."""
+    """Looks at the worktree, saves the state whole and rewrites every file that asked for
+    it; the verdict. The one place a verdict is decided."""
+    look(state)
+    drawn(state, path)
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(".state.json.part")
     part.write_text(json.dumps(state, indent=1))
@@ -147,14 +154,52 @@ def steps_state(steps, fast, before: dict | None, again: bool) -> list[dict]:
 
 
 def at_tip(head: str) -> str:
-    """Empty while the worktree is at `head` with no tracked file edited; else what moved."""
+    """Empty while the worktree holds exactly the files of commit `head`, untracked ones
+    counted (what .gitignore names excepted); else how it differs."""
     now = git("rev-parse", "HEAD").strip()
     if now != head:
         return f"the branch moved to {now[:9]}"
-    edited = git("status", "--porcelain", "--untracked-files=no").splitlines()
-    if edited:
-        return f"{len(edited)} files were edited during the run (the first: {edited[0][3:]})"
+    differ = git("status", "--porcelain", "--untracked-files=all").splitlines()
+    if differ:
+        more = f" and {len(differ) - 1} more" if len(differ) > 1 else ""
+        return f"the worktree differs from {head[:9]}: `{differ[0]}`{more}"
     return ""
+
+
+def look(state: dict) -> None:
+    """Holds every result to the tip's files: a step that ended since the last look counts
+    only if this look finds them; else it goes back to not yet started (a failure stays,
+    unless the branch moved), and so does a step about to start."""
+    why = at_tip(state["head"])
+    state["tree"] = why
+    moved = why.startswith("the branch moved")
+    for step in state["steps"]:
+        unseen = step.pop("unseen", False)
+        if not why:
+            continue
+        if step["status"] == RUNNING or (
+            unseen and (step["status"] == PASSED or moved)
+        ):
+            for key in ("since", "seconds", "kept", "log", "first_failure"):
+                step.pop(key, None)
+            step["status"] = WAITING
+
+
+def drawn(state: dict, path: Path) -> None:
+    """The pictures, read from the file their step writes (pictures.json), the one owner:
+    a step kept from an earlier run keeps them, and a passed step whose file or sheets are
+    gone runs again, so READY never describes sheets that are not there."""
+    step = next(
+        (s for s in state["steps"] if s["what"] == handover_file.PICTURES), None
+    )
+    ended = step is not None and step["status"] in (PASSED, FAILED)
+    shots = load(path.parent / "pictures.json") if ended else None
+    if ended and step["status"] == PASSED:
+        sheets = (shots or {}).get("sheets") or []
+        if shots is None or not all(Path(s).is_file() for s in sheets):
+            step.pop("kept", None)
+            step["status"], shots = WAITING, None
+    state["pictures"] = shots
 
 
 def run_step(step: dict, log: Path, until: float | None = None, aloud: bool = False):
@@ -209,7 +254,8 @@ def run_step(step: dict, log: Path, until: float | None = None, aloud: bool = Fa
 
 
 def ended(step: dict, ok: bool, took: float, log: Path) -> None:
-    step.update(status=PASSED if ok else FAILED, seconds=round(took))
+    """Records a step's result, which counts once `look` finds the tip's files after it."""
+    step.update(status=PASSED if ok else FAILED, seconds=round(took), unseen=True)
     step.pop("since", None)
     if ok:
         step.pop("log", None)
@@ -257,9 +303,15 @@ def start(path: Path) -> None:
 def stop(info: dict, grace: float = 10.0) -> None:
     """Stops a background run (another tip's) and waits for it to let go of the lock."""
     try:
-        os.killpg(int(info.get("pid") or 0), signal.SIGTERM)
-    except (ProcessLookupError, PermissionError, ValueError, OSError):
-        pass
+        pid = int(info.get("pid") or 0)
+    except (TypeError, ValueError):
+        pid = 0
+    # 0 or less names the caller's own group: an unreadable lock must never stop us.
+    if pid > 0:
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
     end = time.monotonic() + grace
     while holder() and time.monotonic() < end:
         time.sleep(0.1)
@@ -292,31 +344,26 @@ def background(path: Path) -> int:
         for number, step in enumerate(state["steps"], 1):
             if step["status"] == PASSED:
                 continue
-            why = at_tip(state["head"])
-            if why:
-                state["run"]["stopped"] = why
-                break
             log, began = log_of(path, number, step), time.monotonic()
             step.update(status=RUNNING, since=time.time(), log=str(log))
             publish(state, path, checks)
-            print(f"== {number}/{len(state['steps'])} {step['what']}", flush=True)
-            ok = run_step(step, log)
-            why = at_tip(state["head"])
-            if why and (ok or why.startswith("the branch moved")):
-                step.update(status=WAITING)
-                state["run"]["stopped"] = why
+            if state["tree"]:
+                state["run"]["stopped"] = state["tree"]
                 break
-            ended(step, ok, time.monotonic() - began, log)
-            if step["what"] == handover_file.PICTURES:
-                state["pictures"] = load(path.parent / "pictures.json")
+            print(f"== {number}/{len(state['steps'])} {step['what']}", flush=True)
+            ended(step, run_step(step, log), time.monotonic() - began, log)
             print(
                 f"== {step['status']} in {step['seconds']} s: {step['what']}",
                 flush=True,
             )
-            if not ok:
+            publish(state, path, checks)
+            if step["status"] == FAILED:
                 for later in state["steps"][number:]:
                     if later["status"] == WAITING:
                         later["status"] = SKIPPED
+                break
+            if state["tree"]:
+                state["run"]["stopped"] = state["tree"]
                 break
     except KeyboardInterrupt:
         for step in state["steps"]:
@@ -333,15 +380,16 @@ def background(path: Path) -> int:
 # ---- the foreground ----------------------------------------------------------------
 
 
-def fast_part(state: dict, path: Path, started: float) -> str:
+def fast_part(state: dict, path: Path, started: float, checks=None) -> str:
     """Runs the fast steps not yet passed, cheapest first, until the first failure or the
-    foreground's bound: "passed", "failed" or "moved" (the bound came first)."""
-    said = fast_steps(state, path, started)
+    foreground's bound: "passed", "failed", "moved" (the bound came first) or "stopped"
+    (a look after a step did not find the tip's files)."""
+    said = fast_steps(state, path, started, checks)
     held(path, "the fast steps", started)
     return said
 
 
-def fast_steps(state: dict, path: Path, started: float) -> str:
+def fast_steps(state: dict, path: Path, started: float, checks) -> str:
     until = foreground.deadline(started)
     for number, step in enumerate(state["steps"], 1):
         if step["part"] != "fast" or step["status"] == PASSED:
@@ -360,11 +408,14 @@ def fast_steps(state: dict, path: Path, started: float) -> str:
             return "moved"
         ended(step, ok, time.monotonic() - began, log)
         print(f"== {step['status']} in {step['seconds']} s: {step['what']}", flush=True)
-        if not ok:
+        publish(state, path, checks)
+        if step["status"] == FAILED:
             for later in state["steps"][number:]:
                 if later["status"] != PASSED:
                     later["status"] = SKIPPED
             return "failed"
+        if state["tree"]:
+            return "stopped"
     return "passed"
 
 

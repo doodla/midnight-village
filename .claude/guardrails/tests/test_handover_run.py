@@ -326,6 +326,87 @@ class Background(Tip):
         self.assertEqual(again[0]["status"], handover_file.WAITING)
 
 
+class TheTree(Tip):
+    """READY names one commit: every step it counts ran on exactly that commit's files,
+    nothing edited and nothing untracked but what .gitignore names. Each way the worktree
+    can differ, through the real fast part and the real background run."""
+
+    def assert_not_ready_while_it_differed(self, state: dict) -> None:
+        said = handover_file.verdict(state)
+        tree = self.git("status", "--porcelain").strip().splitlines()
+        self.assertNotEqual(
+            said,
+            "READY",
+            f"READY on {self.head[:9]} while the tree differed: {tree[:1]}."
+            " Fix: at_tip must see it (tool/handover_run.py)",
+        )
+        self.assertEqual(said, "STOPPED")
+        self.assertIn("**NOT READY**: STOPPED", self.target.read_text())
+
+    def background(self, steps) -> dict:
+        state, path = self.state(steps)
+        handover_run.start(path)
+        return self.finish(path)
+
+    def fast(self, steps) -> tuple[str, dict, Path]:
+        state, path = self.state(steps, fast_words=("fast",))
+        with contextlib.redirect_stdout(io.StringIO()):
+            said = handover_run.fast_part(state, path, time.monotonic())
+        return said, handover_run.load(path), path
+
+    def make(self, name: str, text: str = "x") -> list[str]:
+        return [PY, "-c", f"open({str(self.root / name)!r}, 'w').write({text!r})"]
+
+    def needs(self, name: str) -> list[str]:
+        there = f"import os, sys; sys.exit(0 if os.path.exists({str(self.root / name)!r}) else 1)"
+        return [PY, "-c", there]
+
+    def test_a_file_made_during_a_slow_step_that_a_later_step_reads(self):
+        done = self.background(
+            [("maker", ".", self.make("b.txt")), ("reader", ".", self.needs("b.txt"))]
+        )
+        self.assert_not_ready_while_it_differed(done)
+        self.assertIn("b.txt", done["run"]["stopped"])
+        self.assertEqual(done["steps"][0]["status"], handover_file.WAITING)
+
+    def test_a_tracked_file_edited_during_a_slow_step(self):
+        done = self.background([("edit", ".", self.make("a.txt", "edited"))])
+        self.assert_not_ready_while_it_differed(done)
+
+    def test_a_tracked_file_edited_during_a_fast_step(self):
+        said, state, _ = self.fast(
+            [("fast edit", ".", [*self.make("a.txt", "e"), "fast"])]
+        )
+        self.assertEqual(said, "stopped")
+        self.assert_not_ready_while_it_differed(state)
+
+    def test_a_file_made_during_a_fast_step(self):
+        said, state, _ = self.fast([("fast make", ".", [*self.make("c.txt"), "fast"])])
+        self.assertEqual(said, "stopped")
+        self.assert_not_ready_while_it_differed(state)
+
+    def test_a_step_that_ran_on_other_files_is_not_kept_once_they_are_gone(self):
+        said, state, path = self.fast(
+            [("fast make", ".", [*self.make("c.txt"), "fast"])]
+        )
+        (self.root / "c.txt").unlink()
+        steps = [(s["what"], s["folder"], s["command"]) for s in state["steps"]]
+        again = handover_run.steps_state(steps, lambda c: True, state, False)
+        self.assertEqual(again[0]["status"], handover_file.WAITING)
+
+    def test_what_gitignore_names_is_not_a_difference(self):
+        done = self.background([("build", ".", self.make("frontend/build/out.txt"))])
+        self.assertEqual(handover_file.verdict(done), "READY")
+
+    def test_a_tree_that_differs_before_a_kept_ready_tip_is_published(self):
+        state, path = self.state([("first", ".", [PY, "-c", "pass"])])
+        handover_run.start(path)
+        done = self.finish(path)
+        self.assertEqual(handover_file.verdict(done), "READY")
+        (self.root / "d.txt").write_text("x")
+        self.assertEqual(handover_run.publish(done, path), "STOPPED")
+
+
 class Wait(Tip):
     def test_wait_answers_within_the_bound_while_the_run_goes_on(self):
         state, path = self.state(
@@ -356,11 +437,16 @@ class TheBound(unittest.TestCase):
         self.assertLess(foreground.FOREGROUND_SECONDS, 300)
         self.assertIn("five minutes", foreground.__doc__)
 
-    def test_no_recorded_foreground_stretch_here_went_over_the_bound(self):
-        """Every hand-over on this machine records how long it held its builder: one over
-        the bound fails here, naming the tip (a few seconds over: the process's own exit)."""
-        tips = REPO / "frontend" / "build" / "handover" / "tips"
-        for path in tips.glob("*/state.json"):
+    def test_no_recorded_foreground_stretch_of_this_tip_went_over_the_bound(self):
+        """Every hand-over records how long it held its builder: one over the bound on the
+        commit checked out here fails, naming it (a few seconds over: the process's own
+        exit). Only this commit's: an older tip's stretch is not this change's to fix."""
+        head = subprocess.run(
+            ["git", "-C", str(REPO), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        for path in [handover_run.state_path(head)] if head else []:
             for stretch in handover_run.stretches(path):
                 self.assertLessEqual(
                     stretch["seconds"],

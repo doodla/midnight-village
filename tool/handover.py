@@ -33,8 +33,9 @@ from facts, not from a summary.
    request needs; the words that changed; whether a spec or the owner's feedback file was
    touched.
 
-Exit 0 when READY or when the slow steps are running in the background, 1 when not ready,
-3 when `--wait` gave its answer before the run ended (run it again).
+Exit 0 only when READY, 1 when FAILED or STOPPED, 3 while the slow steps still run in the
+background (hand back; a reviewer starts from the file once it says READY, or from
+`just handover --wait <file>`, which answers within the bound: run it again on exit 3).
 """
 
 import importlib.util
@@ -241,11 +242,9 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
         "foreground": [],
         "pictures": None,
     }
-    before = handover_run.load(path)
-    again = "--again" in argv
-    if before and before.get("pictures") and not again:
-        state["pictures"] = before["pictures"]
+    before, again = handover_run.load(path), "--again" in argv
     state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again)
+    handover_run.drawn(state, path)
     if "--plan" not in argv:
         state["found"] = handover_file.facts(changed, base)
     return state, path, steps
@@ -253,7 +252,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
 
 def report(state: dict, path: Path, target: Path, said: str) -> int:
     """What the builder reads: the verdict, what still runs and where the answer lands.
-    Exit 0 READY or still running in the background, 1 not ready, 3 `--wait` ran out."""
+    Exit 0 READY, 1 FAILED or STOPPED, 3 still running in the background."""
     print(f"\nhandover: wrote {target}")
     for sheet in (state.get("pictures") or {}).get("sheets") or []:
         print(f"handover: look at {sheet}")
@@ -267,9 +266,10 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
             f"handover: {target} fills in as each ends and says READY only when all have"
             f" passed on {state['head'][:9]}. The run's log: {path.parent / 'background.log'}."
             f" To block: `just handover --wait {target}` (answers within"
-            f" {foreground.FOREGROUND_SECONDS} s; exit 3 means run it again)."
+            f" {foreground.FOREGROUND_SECONDS} s, so give the Bash tool timeout 300000;"
+            " exit 3 means still running: run it again)."
         )
-        return 3 if state.get("waited") else 0
+        return 3
     print(f"handover: {handover_file.first_line(state, None).split('**: ', 1)[-1]}")
     return 0 if said == "READY" else 1
 
@@ -294,15 +294,13 @@ def run(state: dict, path: Path, checks, started: float) -> str | None:
         for step in state["steps"]:
             if step["status"] == WAITING:
                 step["status"] = SKIPPED
-        handover_run.publish(state, path, checks)
-        return said
+        return handover_run.publish(state, path, checks)
     handover_run.publish(state, path, checks)
-    fast = handover_run.fast_part(state, path, started)
+    fast = handover_run.fast_part(state, path, started, checks)
     said = handover_run.publish(state, path, checks)
     if fast == "failed":
         fast_failure(state)
-        return said
-    if said == "READY":
+    if said != "RUNNING":
         return said
     handover_run.start(path)
     return None
@@ -354,7 +352,6 @@ def main(argv: list[str]) -> int:
         )
         said = handover_run.wait(path, started, checks)
         state = handover_run.load(path) or state
-        state["waited"] = said == "RUNNING"
         return report(state, path, target, said)
     state = handover_run.load(path) or state
     return report(state, path, target, handover_file.verdict(state))

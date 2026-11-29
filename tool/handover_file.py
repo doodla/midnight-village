@@ -2,10 +2,12 @@
 each time a step starts or ends, in one fixed shape.
 
 Its first line is one of four, and only one says READY:
-- **READY (...)**: every step passed on the tip the file names, and every reached state was drawn.
+- **READY (...)**: every step passed on exactly the files of the tip the file names (nothing
+  edited, nothing untracked but what .gitignore names), and every reached state was drawn.
 - **FAILED (...)**: a step failed; its name and first failing line follow.
 - **STILL RUNNING, NOT READY**: steps are running or have not started; it says which.
-- **STOPPED, NOT READY**: the background run ended before its steps did, and why.
+- **STOPPED, NOT READY**: not every step ran on the tip's files (the worktree differed, or
+  the run ended first), and why.
 """
 
 import importlib.util
@@ -106,15 +108,29 @@ def facts(changed: list[str], base: str) -> dict:
 
 
 def verdict(state: dict) -> str:
-    """READY, FAILED, RUNNING or STOPPED: what the tip's steps add up to."""
-    statuses = [s["status"] for s in state["steps"]]
-    if FAILED in statuses or (state.get("pictures") or {}).get("missing"):
+    """READY, FAILED, RUNNING or STOPPED: what the tip's steps add up to. READY needs the
+    last look at the worktree to have found the tip's files (tool/handover_run.py's `look`)
+    and a passed pictures step to have its pictures."""
+    shots = state.get("pictures")
+    statuses = [
+        WAITING
+        if s["what"] == PICTURES and s["status"] == PASSED and not shots
+        else s["status"]
+        for s in state["steps"]
+    ]
+    if FAILED in statuses or (shots or {}).get("missing"):
         return "FAILED"
+    if state.get("tree"):
+        return "STOPPED"
     if all(s == PASSED for s in statuses):
         return "READY"
     if state.get("run", {}).get("stopped"):
         return "STOPPED"
     return "RUNNING"
+
+
+def stopped_why(state: dict) -> str:
+    return state.get("tree") or state.get("run", {}).get("stopped") or "it was stopped"
 
 
 def finished(state: dict) -> bool:
@@ -149,11 +165,17 @@ def first_line(state: dict, rows) -> str:
         if bad is None:
             return f"**{word}**: FAILED to draw states on {head}: see Screens."
         why = bad.get("first_failure") or "see its log"
-        return f"**{word}**: `{bad['what']}` FAILED on {head}: {why}"
+        again = (
+            " A failure on this commit is kept: `just handover --again <file>` runs it again."
+            if bad.get("part") == "slow"
+            else ""
+        )
+        return f"**{word}**: `{bad['what']}` FAILED on {head}: {why}{again}"
     if said == "STOPPED":
         return (
-            f"**{word}**: STOPPED: the background run on {head} ended before its steps did"
-            f" ({state['run']['stopped']}). Run `just handover <file>` again."
+            f"**{word}**: STOPPED: not every step ran on {head}'s files ({stopped_why(state)})."
+            + (" Commit or remove what differs, then" if state.get("tree") else " Run")
+            + " `just handover <file>` again."
         )
     left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
     now = next((s for s in left if s["status"] == RUNNING), None)

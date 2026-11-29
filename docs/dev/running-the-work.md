@@ -31,10 +31,10 @@ through the remote `send_message` tool. No other cloud sessions.
 
 ## Heavy work
 
-**The waiting rule.** `just handover` runs its slow steps in the background: hand back; to
-block, `just handover --wait <file>`. A command that may take more than two minutes (a test
-suite, a build, `just screens`, `just phone-frames`): start it once with `run_in_background`,
-end your turn, you are woken when it exits. Never poll with a sleep loop: a hook refuses it
+**The waiting rule.** `just handover` runs its slow steps in the background: hand back;
+review once its file says `**READY`.
+A command that may take more than two minutes (tests, a build, screens): start it once with
+`run_in_background`, end your turn, you are woken when it exits. Never poll with a sleep loop: a hook refuses it
 (`.claude/hooks/poll_guard.py`).
 
 **The queue.** Every heavy recipe waits for a slot of `tool/heavy.py` (its docstring).

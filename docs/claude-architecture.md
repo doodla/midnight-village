@@ -94,7 +94,8 @@ bypassing. To import it: `gh api -X POST repos/doodla/midnight-village/rulesets 
 When a check is added, renamed or removed, change the job's `name:` and the ruleset in the same
 commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), then import it again.
 
-**The hand-over** holds no one past `tool/foreground.py`'s bound.
+**The hand-over** holds no one past `tool/foreground.py`'s bound, and says READY only on the
+files of the commit it names.
 
 ## Adding a check
 

@@ -6,6 +6,7 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 import contextlib
 import importlib.util
 import io
+import json
 import subprocess
 import tempfile
 import unittest
@@ -216,6 +217,7 @@ class TheFile(unittest.TestCase):
             text.startswith("**NOT READY**: `test-harness` FAILED"), text[:120]
         )
         self.assertIn("FAILED test_vote", text.splitlines()[0])
+        self.assertIn("`just handover --again <file>`", text.splitlines()[0])
         self.assertIn("| **FAILED** | 12 s | test-harness (background) |", text)
         self.assertIn("`/l.log`", text)
 
@@ -265,6 +267,94 @@ class TheFile(unittest.TestCase):
         self.assertIn("| `VoteCopy.lock` | Lock | Lock my vote |", text)
         self.assertIn("**No spec file changed**", text)
         self.assertIn("owner-feedback.md` was not changed", text)
+
+
+class Pictures(unittest.TestCase):
+    """The pictures belong to their step: kept with it, drawn again with it, and READY
+    never describes contact sheets that are not there."""
+
+    def test_pictures_drawn_on_this_commit_are_not_drawn_again(self):
+        pictures = load(REPO).tool("handover_pictures")
+        drawn = []
+        pictures.draw = (
+            lambda checkout, states, w, h, out, what: drawn.append(what) or True
+        )
+        pictures.base_checkout = lambda base: Path("/nowhere")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            real_run = pictures.subprocess.run
+            pictures.subprocess.run = lambda *a, **k: type(
+                "Done",
+                (),
+                {
+                    "returncode": 0,
+                    "stdout": '{"changed": [], "new": [], "missing": [], "sheets": []}',
+                    "stderr": "",
+                },
+            )()
+            try:
+                for size in pictures.SIZES:
+                    (out / "run-aaaaaaaaaaaa" / f"{size[0]}x{size[1]}").mkdir(
+                        parents=True
+                    )
+                with contextlib.redirect_stdout(io.StringIO()):
+                    pictures.pictures(["09-vote"], "base", out, "a" * 40)
+                    first = len(drawn)
+                    pictures.pictures(["09-vote"], "base", out, "a" * 40)
+                    self.assertEqual(first, 4)
+                    self.assertEqual(len(drawn), 4, "the second run drew nothing again")
+                    pictures.pictures(["09-vote", "08-talk"], "base", out, "a" * 40)
+                    self.assertEqual(len(drawn), 8)
+            finally:
+                pictures.subprocess.run = real_run
+
+    def kept(self, tmp: Path, again: bool, sheet_there: bool = True) -> dict:
+        """A tip whose pictures passed and whose harness failed, as `just handover
+        [--again]` builds it on the same commit."""
+        run, files = load(REPO).handover_run, load(REPO).handover_file
+        sheet = tmp / "sheet-1.png"
+        if sheet_there:
+            sheet.write_bytes(b"png")
+        path = tmp / "state.json"
+        shots = {
+            "changed": ["09-vote"],
+            "new": [],
+            "missing": [],
+            "sheets": [str(sheet)],
+        }
+        (tmp / "pictures.json").write_text(json.dumps(shots))
+        before = {
+            "steps": [
+                {**done(files.PICTURES), "command": ["draw"]},
+                done("harness", "FAILED", first_failure="flake", log="/l.log"),
+            ]
+        }
+        steps = [(files.PICTURES, ".", ["draw"]), ("harness", ".", ["just", "harness"])]
+        state = tip(run.steps_state(steps, lambda c: False, before, again))
+        run.drawn(state, path)
+        return state
+
+    def test_again_keeps_the_pictures_of_the_pictures_step_it_keeps(self):
+        files = load(REPO).handover_file
+        with tempfile.TemporaryDirectory() as tmp:
+            state = self.kept(Path(tmp), again=True)
+            self.assertEqual(state["steps"][0]["status"], "passed")
+            self.assertEqual(state["steps"][1]["status"], "not yet started")
+            state["steps"][1].update(status="passed", seconds=9)
+            self.assertEqual(files.verdict(state), "READY")
+            self.assertIn(f"- {tmp}/sheet-1.png", files.render(state))
+
+    def test_a_kept_pictures_step_whose_sheets_are_gone_is_drawn_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = self.kept(Path(tmp), again=False, sheet_there=False)
+            self.assertEqual(state["steps"][0]["status"], "not yet started")
+            self.assertIsNone(state["pictures"])
+
+    def test_a_passed_pictures_step_without_its_pictures_is_never_ready(self):
+        files = load(REPO).handover_file
+        state = tip([{**done(files.PICTURES)}, done("harness")], pictures=None)
+        self.assertNotEqual(files.verdict(state), "READY")
+        self.assertNotIn("**READY", files.render(state))
 
 
 class EveryStep(unittest.TestCase):
