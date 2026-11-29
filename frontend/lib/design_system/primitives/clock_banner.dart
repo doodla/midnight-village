@@ -20,7 +20,7 @@ export 'countdown.dart' show Countdown, StageShare;
 
 /// The one clock of the game, across the top of every timed screen (put it
 /// in `ScreenFrame.topSlot`): the screen's [title] at the left, the time
-/// left at the right, and, dressed up, a candle under it that burns down
+/// left at the right, and, dressed up, a candle after it that burns down
 /// with the share of the stage left (the owner, 28 November 2026:
 /// "The timers up top are all different styles and widths"; 29 November:
 /// "Drop the underlines. Why is the candle gone?"). Dressed up it is a torn
@@ -29,13 +29,11 @@ export 'countdown.dart' show Countdown, StageShare;
 ///
 /// Only the words of [title] change from screen to screen. The banner is as
 /// wide as the screen and as high as two lines of a title at the text size
-/// (up to [maxScale]) and the candle under the number, whatever it shows:
-/// the number stands in a slot as wide as the widest it can ever read
-/// ("60:00"); the candle stands under the slot's end, from the number's
-/// baseline to the paper's foot, a little in front of it, inside the
-/// banner's box, so it costs the title no room and covers nothing below:
-/// "10:00", "4 s", no number, a whole candle and a stub never move the
-/// title, the number or the banner.
+/// (up to [maxScale]), whatever it shows: the number stands in a slot as
+/// wide as the widest it can ever read ("60:00"), and the candle, a plain
+/// stick, stands on the number's baseline in the banner's right padding, so
+/// it costs the title no room: "10:00", "4 s", no number, a whole candle and
+/// a stub never move the title, the number or the banner.
 ///
 /// Nothing is drawn that is not known: with no deadline (null [countdown],
 /// an untimed stage, a wait) there is no number and no candle; with no share
@@ -111,41 +109,40 @@ class ClockBanner extends StatelessWidget {
     child: Builder(builder: _banner),
   );
 
-  Widget _banner(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final dressed = context.dress.isPaper;
-      final top = MediaQuery.paddingOf(context).top;
-      final drop = context.skin.parts.clockCandleOverhang;
-      final foot = footRoom(context, box.maxWidth);
-      return GroundScope(
-        ground: GroundKind.night,
-        fill: !dressed,
-        child: Padding(
-          padding: dressed
-              ? EdgeInsets.fromLTRB(Space.md, Space.lg + top, Space.md, drop)
-              // Plain, there is no paper: its room is kept, so the banner is
-              // as high in both dresses.
-              : EdgeInsets.fromLTRB(
-                  Space.gutter,
-                  Space.lg + top + Space.sm,
-                  Space.gutter,
-                  foot + drop,
-                ),
-          child: PaperBanner(
-            id: #clock,
-            padding: EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, foot),
-            child: (context) =>
-                _line(context, foot - rise(context, box.maxWidth)),
+  Widget _banner(BuildContext context) {
+    final dressed = context.dress.isPaper;
+    final top = MediaQuery.paddingOf(context).top;
+    return GroundScope(
+      ground: GroundKind.night,
+      fill: !dressed,
+      child: Padding(
+        padding: dressed
+            ? EdgeInsets.fromLTRB(Space.md, Space.lg + top, Space.md, 0)
+            // Plain, there is no paper: its room is kept, so the banner is as
+            // high in both dresses.
+            : EdgeInsets.fromLTRB(
+                Space.gutter,
+                Space.lg + top + Space.sm,
+                Space.gutter,
+                Space.md,
+              ),
+        child: PaperBanner(
+          id: #clock,
+          padding: const EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.sm,
+            Space.lg,
+            Space.md,
           ),
+          child: _line,
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 
   /// The title and the number, on one line as high as [lineHeight]; dressed
-  /// up, the candle under the number's slot, its foot [foot] under the line
-  /// and the drop below the paper's.
-  Widget _line(BuildContext context, double foot) {
+  /// up, the candle after the number, in the banner's right padding.
+  Widget _line(BuildContext context) {
     final type = context.skin.typography;
     final ink = context.ground.text;
     final number = type.timer.copyWith(color: ink);
@@ -201,12 +198,8 @@ class ClockBanner extends StatelessWidget {
           if (context.dress.isPaper)
             PositionedDirectional(
               key: const ValueKey(ClockCandlePart.slot),
-              end: 0,
-              top:
-                  height +
-                  foot +
-                  context.skin.parts.clockCandleOverhang -
-                  candle.height,
+              end: -(candleGap + candle.width),
+              top: baseline(number, height) - candle.height,
               width: candle.width,
               height: candle.height,
               child: ClockTick(
@@ -225,35 +218,11 @@ class ClockBanner extends StatelessWidget {
     );
   }
 
-  /// The paper under the line: room for the candle from the number's
-  /// baseline down to the paper's foot (the candle's foot stands the skin's
-  /// drop below it, in front of the torn edge), the paper turned by its
-  /// angle; never less than the banner's own margin.
-  static double footRoom(BuildContext context, double width) {
-    final skin = context.skin;
-    final type = skin.typography;
-    final line = lineHeight(type, MediaQuery.textScalerOf(context));
-    final under =
-        baseline(type.timer, line) +
-        skin.parts.clockCandle -
-        skin.parts.clockCandleOverhang -
-        line +
-        rise(context, width);
-    return math.max(Space.md, under);
-  }
-
-  /// How far the paper's foot, turned by its angle, rises under the
-  /// candle's middle, on a banner [width] wide.
-  static double rise(BuildContext context, double width) {
-    final skin = context.skin;
-    final ltr = Directionality.of(context) == TextDirection.ltr;
-    final away =
-        width / 2 - Space.md - Space.lg - ClockCandle.sizeOf(skin).width / 2;
-    return (ltr ? away : -away) * math.sin(-skin.parts.bannerAngle);
-  }
+  /// Between the number's slot and the candle: the least gap.
+  static const candleGap = Space.hairline;
 
   /// Where the number's baseline lies in its line [height] high: the candle
-  /// stands under it.
+  /// stands on it.
   static double baseline(TextStyle number, double height) {
     final painter = TextPainter(
       text: TextSpan(text: format(widest), style: number),

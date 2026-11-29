@@ -285,7 +285,7 @@ const inventory = <PartEntry>[
     plain:
         'a strip of night: the screen\'s title, the time left in a slot of fixed width',
     paper:
-        'the same on a torn paper banner, pinned, over the screen\'s own scene, a candle standing on its foot under the number; every timed screen\'s one clock',
+        'the same on a torn paper banner, pinned, over the screen\'s own scene, a candle at its right end; every timed screen\'s one clock',
   ),
   PartEntry(
     'ClockCandle',

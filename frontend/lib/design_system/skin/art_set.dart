@@ -239,8 +239,8 @@ class CandleArt {
     required this.stickTop,
   });
 
-  /// The part of the canvas the candle is drawn in: the wax's width, the
-  /// flame where it shows to the foot.
+  /// The part of the canvas the candle is drawn in: the wax's width, flame
+  /// to foot.
   final Rect view;
   final CandleCut wax;
   final CandleCut flame;

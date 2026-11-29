@@ -12,12 +12,10 @@
 //   "9:59" and half, "4 s" and nearly out, and no number (and no candle);
 // - the rooms of the number and the candle are the same on every timed
 //   state at a text size;
-// - no line is drawn in it; dressed up, the candle stands under the number's
-//   baseline inside the paper's sides, clear of the torn edge and the pins,
-//   its foot on the paper's turned foot (PaperParts.clockCandleOverhang in
-//   front of it) and inside the banner's box, so it covers nothing of the
-//   screen below; it burns down with the share left, and is not drawn
-//   without a number: every sweep size and text size;
+// - no line is drawn in it; dressed up, the candle stands on the number's
+//   baseline inside the paper, clear of the torn edge and the pins, burns
+//   down with the share left, and is not drawn without a number: every sweep
+//   size and text size;
 // - no title the catalogue shows leaves one word alone on its last line
 //   where a width or a size could keep it company, nor one word alone on
 //   the first of two lines where more fit: every sweep size and text size,
@@ -36,7 +34,6 @@ import 'package:midnight_village/design_system/primitives/countdown.dart'
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
 import 'package:midnight_village/design_system/primitives/paper_banner.dart';
 import 'package:midnight_village/design_system/primitives/paper_pin.dart';
-import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 
@@ -56,8 +53,8 @@ const _fix =
     'Fix: the screen\'s clock is ClockBanner(title:, countdown:) in '
     'ScreenFrame.topSlot and nothing else draws one; its number stands in '
     'ClockBanner.slotWidth, never its own width; its candle, never a line, '
-    'stands under the number with its foot on the paper\'s, as high as '
-    'PaperParts.clockCandle '
+    'stands on the number\'s baseline in the banner\'s right padding, as high '
+    'as PaperParts.clockCandle '
     '(frontend/lib/design_system/primitives/clock_banner.dart).';
 
 /// The share of the stage left the banner is drawn at with [seconds]: the
@@ -70,10 +67,9 @@ double? _shareAt(int? seconds) => switch (seconds) {
 };
 
 /// What is wrong with the candle and the line of the banner on screen:
-/// a thin line anywhere in it; dressed up and timed, a candle missing, its
-/// head outside the paper's torn edge (the paper turned by its angle), its
-/// foot off the paper's foot or out of the banner's box, in the number's
-/// row or under a pin; untimed, a candle.
+/// a thin line anywhere in it; dressed up and timed, a candle missing,
+/// outside the paper's torn edge (the paper turned by its angle), under a
+/// pin or off the number's baseline; untimed, a candle.
 List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
   final problems = <String>[];
   final banner = find.byType(ClockBanner);
@@ -131,31 +127,17 @@ List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
         );
   }
 
-  final head = [shown.topLeft, shown.topRight];
-  if (!head.every((c) => solid.contains(onPaper(c)))) {
+  final corners = [
+    shown.topLeft,
+    shown.topRight,
+    shown.bottomLeft,
+    shown.bottomRight,
+  ];
+  if (!corners.every((c) => solid.contains(onPaper(c)))) {
     problems.add(
-      'the candle $shown does not stand inside the paper (turned by '
+      'the candle $shown is not inside the paper (turned by '
       'PaperParts.bannerAngle) clear of its torn edge $solid. Fix: '
-      'ClockBanner.footRoom',
-    );
-  }
-  final foot = onPaper(shown.bottomCenter);
-  final standsOn = paper.bottom + parts.clockCandleOverhang;
-  if ((foot.dy - standsOn).abs() > 0.5 ||
-      foot.dx < solid.left ||
-      foot.dx > solid.right) {
-    problems.add(
-      'the candle\'s foot ${shown.bottomCenter} is not on the paper\'s foot '
-      'as the paper turns (${foot.dy} on the paper, $standsOn wanted). Fix: '
-      'ClockBanner.rise and ClockBanner.footRoom',
-    );
-  }
-  if (!box.inflate(0.5).contains(shown.topLeft) ||
-      !box.inflate(0.5).contains(shown.bottomRight)) {
-    problems.add(
-      'the candle $shown leaves the ClockBanner\'s box $box, over the screen '
-      'below. Fix: the banner keeps PaperParts.clockCandleOverhang under the '
-      'paper (ClockBanner._banner)',
+      'PaperParts.clockCandle smaller',
     );
   }
   final figure = find.descendant(
@@ -174,10 +156,10 @@ List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
         tester.getTopLeft(figure).dy +
         painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
     painter.dispose();
-    if (shown.top < baseline - 0.5) {
+    if ((shown.bottom - baseline).abs() > 0.5) {
       problems.add(
-        'the candle\'s top ${shown.top} is above the number\'s baseline '
-        '$baseline: it stands in the number\'s row. Fix: ClockBanner.footRoom',
+        'the candle stands at ${shown.bottom}, not on the number\'s baseline '
+        '$baseline. Fix: ClockBanner.baseline',
       );
     }
   }
@@ -194,8 +176,8 @@ List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
     );
     if (cast.overlaps(shown)) {
       problems.add(
-        'the candle $shown is under a pin $cast. Fix: the candle stands '
-        'under the number (ClockBanner._line)',
+        'the candle $shown is under a pin $cast. Fix: PaperParts.clockCandle '
+        'lower than the number\'s baseline less the pin',
       );
     }
   }
@@ -206,39 +188,6 @@ List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
     );
   }
   return problems;
-}
-
-/// What of the screen below the candle lies on: words or a picture of the
-/// screen's body or actions (a label, a name, a card, a button) under it.
-List<String> _candleCovers(WidgetTester tester) {
-  final banner = find.byType(ClockBanner);
-  final candle = find.descendant(
-    of: banner,
-    matching: find.byType(ClockCandle),
-  );
-  final frame = find.byType(ScreenFrame);
-  if (candle.evaluate().length != 1 || frame.evaluate().length != 1) {
-    return const [];
-  }
-  final shown = tester.getRect(candle);
-  final screen = tester.widget<ScreenFrame>(frame);
-  final below = [
-    for (final part in [screen.body, ...screen.actions])
-      for (final kind in [RichText, Image])
-        ...find
-            .descendant(of: find.byWidget(part), matching: find.byType(kind))
-            .evaluate(),
-  ];
-  return [
-    for (final e in below)
-      if (tester
-          .getRect(find.byElementPredicate((x) => x == e))
-          .overlaps(shown))
-        'the candle $shown lies on ${_owner(e)} '
-            '(${tester.getRect(find.byElementPredicate((x) => x == e))}) of the '
-            'screen below. Fix: the candle stays in the banner\'s box '
-            '(ClockBanner._banner)',
-  ];
 }
 
 /// The top of the candle's wax, from the banner's corner.
@@ -332,7 +281,6 @@ Future<List<String>> _problems(
   final rooms = _rooms(tester, banners);
   record(box.size, rooms);
   problems.addAll(_candleFaults(tester, timed: shownDeadline() != null));
-  problems.addAll(_candleCovers(tester));
   if (box.top.abs() > 0.5 || (box.width - _phone.width).abs() > 0.5) {
     problems.add(
       'the ClockBanner is not edge to edge from the top: $box on a '
@@ -600,7 +548,7 @@ Future<List<String>> _widows(WidgetTester tester, String title) async {
             problems.add(
               '"$title" $cost, at ${sizeLabel(size)}, text x$scale: the '
               'candle costs it a line or a size step. Fix: the candle stands '
-              'under the number, never in the title\'s room '
+              'in the banner\'s right padding, never in the title\'s room '
               '(ClockBanner._line, PaperParts.clockCandle)',
             );
           }

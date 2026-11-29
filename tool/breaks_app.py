@@ -229,11 +229,11 @@ APP: tuple[Break, ...] = (
         edits=(
             Edit(
                 CLOCK_BANNER,
-                "                _line(context, foot - rise(context, box.maxWidth)),\n",
-                "                Column(\n"
+                "          child: _line,\n",
+                "          child: (context) => Column(\n"
                 "            mainAxisSize: MainAxisSize.min,\n"
                 "            children: [\n"
-                "              _line(context, foot - rise(context, box.maxWidth)),\n"
+                "              _line(context),\n"
                 "              SizedBox(\n"
                 "                height: 3,\n"
                 "                width: double.infinity,\n"
@@ -254,39 +254,23 @@ APP: tuple[Break, ...] = (
         edits=(
             Edit(
                 CLOCK_BANNER,
-                "              end: 0,\n",
-                "              end: countdown == null ? Space.md : 0,\n",
+                "              end: -(candleGap + candle.width),\n",
+                "              end: countdown == null ? 0 : -(candleGap + candle.width),\n",
             ),
         ),
         tests=(CLOCK_08,),
         guards=(CLOCK_TEST,),
     ),
     Break(
-        name="the_candle_climbs_into_the_numbers_row",
+        name="the_candle_stands_under_the_pin",
         promise="one-look",
-        why="the paper keeps only its margin under the line, so the candle standing on its"
-        " foot reaches up beside the number again (the owner, 29 Nov 2026: \"Why is the"
-        ' candle gone?", a fleck beside the number)',
+        why="the clock's candle is taller than the number's baseline less the pin, so its"
+        " flame reaches the pin",
         edits=(
             Edit(
-                CLOCK_BANNER,
-                "    return math.max(Space.md, under);\n",
-                "    return Space.md;\n",
-            ),
-        ),
-        tests=(CLOCK_08,),
-        guards=(CLOCK_TEST,),
-    ),
-    Break(
-        name="the_candle_hangs_over_the_screen_below",
-        promise="one-look",
-        why="the banner keeps no room under the paper for the candle's foot, so it stands"
-        " on what the screen shows under the banner",
-        edits=(
-            Edit(
-                CLOCK_BANNER,
-                "              ? EdgeInsets.fromLTRB(Space.md, Space.lg + top, Space.md, drop)\n",
-                "              ? EdgeInsets.fromLTRB(Space.md, Space.lg + top, Space.md, 0)\n",
+                "frontend/lib/design_system/skin/paper_parts.dart",
+                "    this.clockCandle = 28,\n",
+                "    this.clockCandle = 40,\n",
             ),
         ),
         tests=(CLOCK_08,),
@@ -336,7 +320,7 @@ APP: tuple[Break, ...] = (
                 "              ),\n            ],\n          ),\n          if (context.dress.isPaper)\n",
                 "              ),\n"
                 "              if (context.dress.isPaper)\n"
-                "                SizedBox(width: candle.width + Space.md),\n"
+                "                SizedBox(width: candle.width + candleGap),\n"
                 "            ],\n          ),\n          if (context.dress.isPaper)\n",
             ),
         ),
