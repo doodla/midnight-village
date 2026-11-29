@@ -11,8 +11,13 @@ breaks. So the reading is measured, as tokens (characters / 4), and held to limi
   definition, every document those or its brief tell it to read, and its brief;
 - each file of our skills (tool/skills.py), read whole when the skill is called;
 - the whole instruction surface: every tracked Markdown file but the parked ones
-  (`PARKED`: the owner's ideas for later games), and any file one of them tells
-  its reader to read, parked or not.
+  (`PARKED`: the owner's ideas for later games) and the owner-started skills, and
+  any file one of them tells its reader to read, parked or not.
+
+An owner-started skill (`disable-model-invocation: true` in its own front matter) is
+capped per file but not in the surface: the surface measures the context load a helper
+can be handed, and such a skill costs nothing until the owner starts it, and no helper
+can reach it. Its folder's files are shown on their own line of the report.
 
 The rule is the file-size rule (tool/check_file_sizes.py), with no list to keep:
 something under its limit on main may not pass it; something already over it on
@@ -97,11 +102,23 @@ def surface(problems: list[str] | None = None) -> list[str]:
     every file they tell their reader to read. (A role path adds any other text file
     it is told to read: `measure`.) Every read sentence in them is checked for a file
     the budget cannot count."""
-    docs = [p for p in DOCS.glob("*.md") if not p.startswith(PARKED)]
+    hidden = set(owner_started(DOCS.glob("*.md")))
+    docs = [p for p in DOCS.glob("*.md") if not p.startswith(PARKED) and p not in hidden]
     told: set[str] = set()
     for path in docs:
         told.update(named_reads(path, DOCS.text(path), problems))
     return docs + sorted(p for p in told if p.endswith(".md") and p not in docs)
+
+
+def owner_started(paths: list[str]) -> list[str]:
+    """The files of `paths` in a skill folder whose SKILL.md only the owner can start."""
+    ours = skills.ours(paths)
+    folders = [
+        p.removesuffix("SKILL.md")
+        for p in ours
+        if p.endswith("/SKILL.md") and not skills.invocable(DOCS.text(p))
+    ]
+    return [p for p in ours if any(p.startswith(f) for f in folders)]
 
 
 def sentences(text: str) -> list[str]:
@@ -203,6 +220,18 @@ class Briefs:
         return out
 
 
+def skill_files() -> dict[str, tuple[int, int, str]]:
+    """Each file of our skills against its cap, owner-started or not."""
+    return {
+        f"skill file {path}": (
+            tokens(DOCS.text(path)),
+            SKILL_LIMIT,
+            "read whole when the skill is called",
+        )
+        for path in skills.ours(DOCS.glob("*.md"))
+    }
+
+
 def measure(problems: list[str] | None = None) -> dict[str, tuple[int, int, str]]:
     """{what: (tokens, its limit, how it adds up)} on the documents DOCS reads now;
     a required read it cannot count goes into `problems`."""
@@ -216,12 +245,7 @@ def measure(problems: list[str] | None = None) -> dict[str, tuple[int, int, str]
                 CLAUDE_MD_LIMIT,
                 "loaded in every session below it",
             )
-    for path in skills.ours(files):
-        found[f"skill file {path}"] = (
-            tokens(DOCS.text(path)),
-            SKILL_LIMIT,
-            "read whole when the skill is called",
-        )
+    found.update(skill_files())
     briefs = Briefs()
     for role, (agent, claude, which) in ROLES.items():
         definition = f".claude/agents/{agent}.md"
@@ -251,6 +275,12 @@ def measure(problems: list[str] | None = None) -> dict[str, tuple[int, int, str]
     files += sorted(read_on_a_path - set(files))
     total = sum(tokens(DOCS.text(p)) for p in files)
     found["the instruction surface"] = (total, SURFACE_LIMIT, f"{len(files)} files")
+    hidden = [p for p in owner_started(DOCS.glob("*.md")) if p not in files]
+    found["owner-started skills"] = (
+        sum(tokens(DOCS.text(p)) for p in hidden),
+        SKILL_LIMIT * len(hidden),
+        f"in {len(hidden)} files, capped per file, not in the surface",
+    )
     return found
 
 
