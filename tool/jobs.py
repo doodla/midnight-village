@@ -7,7 +7,7 @@ helper never waits on it past its prompt cache and never writes a loop to poll i
                                    end at most the bound (exit 0 passed, 1 failed or failing,
                                    3 still running: ask again). No job: this worktree's newest.
     just heavy --status [<job>]    at once: queued behind how many, running which step, done
-    just heavy --again <job>       runs a job's command again, even on the same files
+    just heavy --again <job>       runs a job's commands again, in the asker's environment
     tool/jobs.py front <name> [--queue] -- <command...>   a long recipe's one line (below)
 
 A long recipe (`just screens`, `just test`, `just gate-full`, ...) is `front`. It runs the
@@ -23,8 +23,13 @@ A job is a folder `<HEAVY_DIR>/jobs/<job>/`: `state.json`, a log per step, and `
 the one file its result is in, rewritten as each step starts and ends and while it runs;
 its first line says QUEUED, RUNNING, PASSED, FAILED or STOPPED. The run is
 tool/job_run.py's, the hand-over's own: steps through the heavy queue, the first failure
-heard as it is printed, a warden that cleans up a run killed outright. The same command in
-the same place on the same files attaches to the job running it, or returns its result.
+heard as it is printed, a warden that cleans up a run killed outright.
+
+A job's answer is for exactly what was asked. A start joins the job that runs it only on
+the same commands in the same folders, the same files (`fingerprint`) and the same
+environment (`environment`: every variable but those a shell sets for itself); a running
+job of the same commands on files that changed since is stopped, and a new one starts. A
+finished job's result is never handed to a new start: ask it by name.
 """
 
 import fcntl
@@ -44,6 +49,7 @@ from change_base import MAIN
 from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, load, save
 
 KEEP = 80
+SHELL_OWN = frozenset({"PWD", "OLDPWD", "SHLVL", "_", "HEAVY_SAY_FD"})
 QUICK = {"--list", "--plan", "--help", "-h"}
 ENTRY = Path(__file__).resolve()
 
@@ -92,6 +98,14 @@ def fingerprint(root: Path) -> str:
         except OSError:
             continue
     return seen.hexdigest()
+
+
+def environment(env=None) -> str:
+    """The environment a job runs with: a recipe can read any variable (`TLA2TOOLS`,
+    `TAP_HOLD_BREAK`), so every one counts but those a shell sets for itself."""
+    env = os.environ if env is None else env
+    kept = sorted((k, v) for k, v in env.items() if k not in SHELL_OWN)
+    return hashlib.sha1(json.dumps(kept).encode()).hexdigest()
 
 
 def key_of(steps: list[dict]) -> str:
@@ -233,39 +247,51 @@ def tidy() -> None:
             path.parent.rmdir()
 
 
-def same(steps: list[dict], root: Path, files: str) -> tuple[Path, str] | None:
-    """A job of the same steps in the same worktree: (its state, "running" or "done") when
-    it runs now, or ended on these same files."""
-    key = key_of(steps)
+def running(steps: list[dict], root: Path) -> list[tuple[Path, dict]]:
+    """The jobs of the same steps in the same worktree that run now, newest first."""
+    key, found = key_of(steps), []
     for path in sorted(
         jobs_dir().glob("*/state.json"), key=lambda p: -p.stat().st_mtime
     ):
         state = load(path)
-        if not state or state.get("key") != key or state.get("root") != str(root):
-            continue
-        if alive(path):
-            return path, "running"
-        if verdict(state) in ("PASSED", FAILED) and state.get("files") == files:
-            return path, "done"
-    return None
+        if state and state.get("key") == key and state.get("root") == str(root):
+            if alive(path):
+                found.append((path, state))
+    return found
+
+
+def supersede(path: Path, by: str) -> None:
+    """Stops a job whose files changed since it started: nobody can use its answer."""
+    info = job_run.holder(lock_of(path))
+    if info:
+        job_run.stop(info, lock_of(path))
+    state = load(path)
+    if state and verdict(state) not in ("PASSED", FAILED):
+        state.setdefault("run", {})["stopped"] = f"the files changed: job {by} runs on them"
+        state["run"].setdefault("ended", time.time())
+        publish(state, path)
 
 
 def create(
     name: str, steps: list[tuple], cwd: Path, queue: bool, again: bool = False
 ) -> tuple[Path, str]:
-    """Starts a job of `steps` [(what, folder, command)], or finds the same one: (its
-    state, "started", "running" or "done")."""
+    """Starts a job of `steps` [(what, folder, command)], or joins the one that runs them
+    now on these files in this environment: (its state, "started" or "running")."""
     root = worktree(cwd)
     rows = [
         {"what": w, "folder": str(Path(f).resolve()), "command": c, "queue": queue}
         for w, f, c in steps
     ]
-    files = fingerprint(root)
-    found = None if again else same(rows, root, files)
-    if found:
-        return found
+    files, env = fingerprint(root), environment()
+    others = running(rows, root)
+    for path, state in [] if again else others:
+        if state.get("files") == files and state.get("env") == env:
+            return path, "running"
     tidy()
     path = named(name)
+    for old, state in others:
+        if state.get("files") != files:
+            supersede(old, path.parent.name)
     for row in rows:
         row["status"] = WAITING
     state = {
@@ -277,6 +303,7 @@ def create(
         "cwd": str(Path(cwd).resolve()),
         "key": key_of(rows),
         "files": files,
+        "env": env,
         "created": time.time(),
         "steps": rows,
     }
@@ -288,15 +315,11 @@ def create(
 def started_text(path: Path, how: str) -> str:
     state = load(path)
     job = state["job"]
-    if how == "done":
-        head = f"job {job} already ran this on these same files: {verdict(state)}."
-        tail = f" `just heavy --again {job}` runs it again."
-    else:
-        head = (
-            f"job {job} {'is already running this' if how == 'running' else 'started'}:"
-            f" `{state['what']}`."
-        )
-        tail = " Carry on with other work and ask once at the end."
+    head = (
+        f"job {job} {'is already running this' if how == 'running' else 'started'}:"
+        f" `{state['what']}`."
+    )
+    tail = " Carry on with other work and ask once at the end."
     return (
         f"{head}{tail}\n  ask: `just heavy --ask {job}` (answers within"
         f" {foreground.FOREGROUND_SECONDS} s; exit 0 passed, 1 failed, 3 still running)\n"
@@ -334,6 +357,23 @@ def find(job: str | None) -> Path | None:
     return max(mine, key=lambda p: p.stat().st_mtime, default=None)
 
 
+def settle(state: dict, path: Path) -> dict:
+    """A job that says it is queued or running but whose run is gone says STOPPED: one that
+    ended without writing so, or one that never started (given job_run.start's time)."""
+    run = state.get("run") or {}
+    if alive(path) or run.get("ended") or verdict(state) not in ("RUNNING", "QUEUED"):
+        return state
+    if not run and time.time() - state["created"] < job_run.STARTING:
+        return state
+    state["run"] = {
+        **run,
+        "stopped": "the run is gone" if run else "the run never started",
+        "ended": time.time(),
+    }
+    publish(state, path)
+    return state
+
+
 def ask(job: str | None) -> int:
     began = time.monotonic()
     path = find(job)
@@ -352,17 +392,11 @@ def ask(job: str | None) -> int:
         lambda: alive(path),
         lambda line: print(line, flush=True),
         told,
+        failing_ends=True,
     )
     job_run.keep_told(path, told)
     held(path, "`just heavy --ask`", began)
-    state = load(path)
-    if (
-        said in ("RUNNING", "QUEUED")
-        and not alive(path)
-        and not state["run"].get("ended")
-    ):
-        state["run"]["stopped"] = "the run is gone"
-        publish(state, path)
+    state = settle(load(path), path)
     print("\n".join(describe(state, path)))
     said = verdict(state) if said != "FAILING" else said
     if said in ("RUNNING", "QUEUED"):
@@ -378,7 +412,7 @@ def status(job: str | None) -> int:
     if path is None:
         print(f"heavy: no job {job or 'started from this worktree'}.", file=sys.stderr)
         return 2
-    state = load(path)
+    state = settle(load(path), path)
     if alive(path):
         progress(state, path)
     print("\n".join(describe(state, path)))

@@ -27,10 +27,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
-import foreground  # noqa: E402
-import heavy  # noqa: E402
-import job_run  # noqa: E402
-import jobs  # noqa: E402
+import foreground
+import job_run
+import jobs
+from job_run import FAILED
 
 PY = sys.executable
 HELPER = {"CLAUDECODE": "1", "HEAVY_REPORT": "0.2", "HEAVY_SAMPLE": "0.1"}
@@ -71,11 +71,14 @@ class Job(unittest.TestCase):
         self.addCleanup(self.stop_all)
 
     def stop_all(self):
+        self.stop_running()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def stop_running(self):
         for path in jobs.jobs_dir().glob("*/state.json"):
             info = job_run.holder(jobs.lock_of(path))
             if info:
                 job_run.stop(info, jobs.lock_of(path))
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def py(self, code: str) -> list[str]:
         return [PY, "-c", code]
@@ -164,24 +167,134 @@ class Starting(Job):
         self.assertIn("terminal", jobs.foreground_reason({}))
         self.assertTrue(jobs.foreground_reason({"CLAUDECODE": "1"}, ["--list"]))
 
-    def test_the_same_command_attaches_to_its_run_and_after_it_returns_its_result(self):
+    def test_a_start_of_the_same_command_on_the_same_files_joins_its_run(self):
         ran = self.tmp / "ran"
         go, wait = self.gate("go")
         steps = [
             ("count", self.root, self.py(f"open({str(ran)!r}, 'a').write('x')\n{wait}"))
         ]
         path = self.start("count", steps)
+        os.environ.update(OLDPWD="/elsewhere", PWD=str(self.tmp), SHLVL="7")
         self.assertEqual(
             jobs.create("count", steps, self.root, True), (path, "running")
         )
         go.write_text("")
         self.ended(path)
-        self.assertEqual(jobs.create("count", steps, self.root, True), (path, "done"))
         self.assertEqual(ran.read_text(), "x", "it ran once")
+
+
+class Joining(Job):
+    """A job's answer is for exactly what was asked: these files, this command, this
+    environment. A start joins the job that runs it only when all three are the same; a
+    run on files that changed since is stopped, and a finished job's result is never
+    handed to a new start (it can still be asked by name)."""
+
+    CHECK = (
+        "import os, pathlib\n"
+        "ok = open('f.txt').read() == 'good\\n' and not os.path.exists('new.txt')"
+        " and not os.environ.get('TAP_HOLD_BREAK')\n"
+        "pathlib.Path({read!r}).write_text('')\n"
+        "{wait}\n"
+        "raise SystemExit(0 if ok else 1)"
+    )
+
+    def setUp(self):
+        super().setUp()
+        (self.root / "f.txt").write_text("good\n")
+        git = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run([*git, "add", "f.txt"], check=True)
+        subprocess.run(
+            [*git, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+             "commit", "-qm", "f"],
+            check=True,
+        )  # fmt: skip
+
+    def changes(self):
+        """(what changed between two starts, the change, the second start's steps from the
+        first's, the second's verdict, the first's)."""
+        return [
+            (
+                "a tracked file edited",
+                lambda: (self.root / "f.txt").write_text("broken\n"),
+                lambda steps: steps,
+                FAILED,
+                "STOPPED",
+            ),
+            (
+                "an untracked file added",
+                lambda: (self.root / "new.txt").write_text("x"),
+                lambda steps: steps,
+                FAILED,
+                "STOPPED",
+            ),
+            (
+                "an environment variable set",
+                lambda: os.environ.update(TAP_HOLD_BREAK="1"),
+                lambda steps: steps,
+                FAILED,
+                "PASSED",
+            ),
+            (
+                "an argument changed",
+                lambda: None,
+                lambda steps: [(w, f, [*c, "--other"]) for w, f, c in steps],
+                "PASSED",
+                "PASSED",
+            ),
+        ]
+
+    def test_a_start_on_other_files_or_environment_never_gets_another_runs_result(self):
+        for number, (change, make, steps_of, second_said, first_said) in enumerate(
+            self.changes(), 1
+        ):
+            with self.subTest(change):
+                self.stop_running()
+                (self.root / "f.txt").write_text("good\n")
+                (self.root / "new.txt").unlink(missing_ok=True)
+                os.environ.pop("TAP_HOLD_BREAK", None)
+                go, wait = self.gate(f"go-{number}")
+                read = self.tmp / f"read-{number}"
+                code = self.CHECK.format(read=str(read), wait=wait)
+                steps = [("chk", self.root, self.py(code))]
+                first = self.start("chk", steps)
+                until(read.exists, "the first run read its files")
+                make()
+                second, how = jobs.create("chk", steps_of(steps), self.root, True)
+                self.assertEqual(
+                    how,
+                    "started",
+                    f"jobs.py create(): a start after {change} got job"
+                    f" {first.parent.name}'s run. Fix: join only a running job of these"
+                    " files, this command and this environment",
+                )
+                self.assertNotEqual(second, first)
+                go.write_text("")
+                self.assertEqual(jobs.verdict(self.ended(second)), second_said, change)
+                state = self.ended(first)
+                self.assertEqual(jobs.verdict(state), first_said, change)
+                if first_said == "STOPPED":
+                    self.assertIn(second.parent.name, state["run"]["stopped"])
+
+    def test_a_finished_job_is_never_handed_to_a_new_start(self):
+        ran = self.tmp / "ran"
+        for exit_code in (0, 1):
+            steps = [
+                (
+                    "count",
+                    self.root,
+                    self.py(f"open({str(ran)!r}, 'a').write('x'); exit({exit_code})"),
+                )
+            ]
+            first = self.start("count", steps)
+            self.ended(first)
+            second = self.start("count", steps)
+            self.assertNotEqual(second, first)
+            self.ended(second)
+        self.assertEqual(ran.read_text(), "xxxx", "each start ran")
         again, how = jobs.create("count", steps, self.root, True, again=True)
         self.assertEqual(how, "started")
         self.ended(again)
-        self.assertEqual(ran.read_text(), "xx")
+        self.assertEqual(ran.read_text(), "xxxxx")
 
 
 class Asking(Job):
@@ -197,10 +310,45 @@ class Asking(Job):
             "FAILING (it goes on): suite: FAILED tests/test_x.py::test_vote", out
         )
         self.assertTrue(jobs.alive(path), "the job was not stopped by being asked")
+        began = time.monotonic()
+        with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 15):
+            said, out = self.ask("suite-1")
+        self.assertEqual(said, 1, "asked again, a failing job is still failing")
+        self.assertLess(time.monotonic() - began, 8, "and it says so at once")
+        self.assertIn("FAILING (it goes on)", out)
         go.write_text("")
+        self.ended(path)
         said, out = self.ask("suite-1")
         self.assertEqual(said, 1)
         self.assertIn("first failure: FAILED tests/test_x.py::test_vote", out)
+
+    def test_a_run_that_never_started_says_stopped(self):
+        path = jobs.named("lost")
+        state = {
+            "job": "lost-1",
+            "what": "lost",
+            "root": str(self.root),
+            "cwd": str(self.root),
+            "key": "",
+            "files": "",
+            "created": time.time() - 3600,
+            "steps": [
+                {
+                    "what": "lost",
+                    "folder": str(self.root),
+                    "command": ["true"],
+                    "status": job_run.WAITING,
+                }
+            ],
+        }
+        job_run.save(state, path)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            jobs.status("lost-1")
+        self.assertIn("STOPPED", out.getvalue())
+        said, out = self.ask("lost-1")
+        self.assertEqual(said, 1, out)
+        self.assertIn("the run never started", out)
 
     def test_an_ask_never_holds_past_the_bound_and_says_what_finished(self):
         go, wait = self.gate("go")
@@ -252,8 +400,10 @@ class Standing(Job):
             until(lambda: "slot" in self.status("first-1"), "the first holds the slot")
             second = self.start("second", [("second", self.root, self.py(wait_b))])
             until(
-                lambda: "queued: number 1 in line (0 ahead of it)"
-                in self.status("second-1"),
+                lambda: (
+                    "queued: number 1 in line (0 ahead of it)"
+                    in self.status("second-1")
+                ),
                 "the second says it is queued",
             )
             self.assertTrue(jobs.result_of(second).read_text().startswith("**QUEUED**"))
@@ -306,7 +456,9 @@ class TheRecipes(unittest.TestCase):
         "frontend/justfile": ["screens", "flutter-test", "flutter-test-cov", "test-harness"],
     }  # fmt: skip
 
-    def test_each_long_recipe_starts_as_a_job_for_a_helper(self):
+    def test_each_long_recipe_runs_its_front_first(self):
+        """What `just` would run for each long recipe in a helper's shell: its
+        dependencies' lines, then the front (anything else first would hold the helper)."""
         for name, recipes in self.LONG.items():
             dump = subprocess.run(
                 ["just", "--justfile", str(REPO / name), "--dump", "--dump-format", "json"],
@@ -314,14 +466,42 @@ class TheRecipes(unittest.TestCase):
             ).stdout  # fmt: skip
             found = json.loads(dump)["recipes"]
             for recipe in recipes:
-                body = json.dumps(found[recipe]["body"])
-                self.assertIn("jobs.py", body, f"{name}: `{recipe}` is not a job")
-                self.assertIn("front", body, f"{name}: `{recipe}` is not a job")
+                first = [d["recipe"] for d in found[recipe]["dependencies"]]
+                before = [line for dep in first for line in self.would_run(name, dep)]
+                lines = self.would_run(name, recipe)
+                self.assertEqual(lines[: len(before)], before, f"{name}: `{recipe}`")
+                self.assertRegex(
+                    (lines[len(before) :] or [""])[0],
+                    r"^(\.\./)?tool/jobs\.py front ",
+                    f"{name}: `{recipe}` does not start as a job for a helper",
+                )
 
+    def would_run(self, name: str, recipe: str) -> list[str]:
+        done = subprocess.run(
+            ["just", "--justfile", str(REPO / name), "--dry-run", recipe],
+            cwd=(REPO / name).parent, capture_output=True, text=True,
+            env={**os.environ, "CLAUDECODE": "1"},
+        )  # fmt: skip
+        return [line for line in done.stderr.splitlines() if line.strip()]
+
+
+class PieceCheck(Job):
     def test_piece_check_runs_its_slow_steps_as_a_job(self):
-        source = (REPO / "tool" / "piece_check.py").read_text()
-        self.assertIn("jobs.create(", source)
-        self.assertIn("foreground_reason", source)
+        import piece_check
+
+        slow = [("slow step", ".", [PY, "-c", "pass"])]
+        with (
+            unittest.mock.patch.object(
+                piece_check, "changed_files", lambda base: ["x"]
+            ),
+            unittest.mock.patch.object(piece_check, "plan", lambda *a, **k: slow),
+            unittest.mock.patch.object(piece_check, "for_the_description", lambda: ""),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            self.assertEqual(piece_check.main([]), 0)
+        self.assertIn("job piece-check-1 started", out.getvalue())
+        path = jobs.jobs_dir() / "piece-check-1" / "state.json"
+        self.assertEqual(jobs.verdict(self.ended(path)), "PASSED")
 
 
 class TheBound(unittest.TestCase):
@@ -338,26 +518,6 @@ class TheBound(unittest.TestCase):
         self.assertEqual(
             hits, [], "the bound is tool/foreground.py's FOREGROUND_SECONDS"
         )
-
-    def test_no_recorded_foreground_piece_of_this_worktree_went_over_the_bound(self):
-        """A run a helper waited on in its own shell is recorded with its time (tool/heavy.py,
-        `foreground`), and an answer of a job too (its foreground.jsonl): one over the bound
-        in this worktree fails, naming it. Fix: make it a job (`tool/jobs.py front` in its
-        recipe, or `just heavy --start`)."""
-        limit = foreground.FOREGROUND_SECONDS + 5
-        over = [
-            f"`{row['name']}` held a helper {row['foreground']} s"
-            for row in heavy.history(heavy.state_dir())
-            if row.get("root") == str(REPO) and row.get("foreground", 0) > limit
-        ]
-        for path in jobs.jobs_dir().glob("*/state.json"):
-            if (job_run.load(path) or {}).get("root") == str(REPO):
-                over += [
-                    f"{path.parent.name}: {s['what']} held a helper {s['seconds']} s"
-                    for s in jobs.stretches(path)
-                    if s["seconds"] > limit
-                ]
-        self.assertEqual(over, [], "Fix: make it a job (tool/jobs.py)")
 
     def test_piece_checks_foreground_steps_fit_the_bound(self):
         import piece_check

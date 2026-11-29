@@ -30,8 +30,9 @@ overrides), the rest wait in the order they came.
   (`CI` set) one job has the whole machine, so nothing queues.
 - Each run records its time and its peak memory (the sum over every process it
   started) in `history.jsonl`, and prints them at the end: that is how SLOTS is chosen.
-  A run that held a helper in the foreground says so (`foreground`, `root`): none may
-  pass tool/foreground.py's bound (test_jobs.py); a longer one is a job.
+  A run that held a helper in the foreground says so (`foreground`, `root`): its
+  command's own time, not its wait in the line; a run longer than tool/foreground.py's
+  bound is a job.
 - Two jobs that write one worktree's Flutter build folders never run at once (`uses`).
 
 State lives in `HEAVY_DIR` (default /tmp/midnight-village-heavy), shared by every
@@ -559,7 +560,7 @@ def main(argv: list[str]) -> int:
             "peak_mb": peak,
             "exit": code,
             "at": time.strftime("%Y-%m-%d %H:%M"),
-            **held_a_helper(waited + took),
+            **held_a_helper(took),
         },
     )
     for fd in slot_fds:

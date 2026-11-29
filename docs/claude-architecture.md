@@ -95,7 +95,7 @@ When a check is added, renamed or removed, change the job's `name:` and the rule
 commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), then import it again.
 
 **The hand-over and every job** (`tool/job_run.py`) hold no one past `tool/foreground.py`'s
-bound; READY names one commit's files.
+bound; READY names one commit's files, a job's answer its files and environment.
 
 ## Adding a check
 
@@ -120,7 +120,7 @@ It goes in one change with its breaks re-pointed to the other guard.
 ## Claude Code hooks (`.claude/settings.json`; timeouts in seconds)
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
-a session whose shell sits in `backend/` or `frontend/` must still find the script.
+a session in `backend/` or `frontend/` must still find the script.
 
 Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
 wall (GitHub is), and fails open.

@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 HEAVY = ROOT / "tool" / "heavy.py"
 sys.path.insert(0, str(ROOT / "tool"))
-import heavy  # noqa: E402
+import heavy
 
 
 def until(condition, what, seconds=20.0):
@@ -194,8 +194,10 @@ class Queue(unittest.TestCase):
         self.assertIn("left 1 process", said)
         pid = int(marker.read_text())
         until(
-            lambda: not Path(f"/proc/{pid}").exists()
-            or "Z" in Path(f"/proc/{pid}/stat").read_text().split(")")[1][:3],
+            lambda: (
+                not Path(f"/proc/{pid}").exists()
+                or "Z" in Path(f"/proc/{pid}/stat").read_text().split(")")[1][:3]
+            ),
             "the daemon is gone",
         )
         # and the slot is free at once
@@ -266,6 +268,26 @@ class Queue(unittest.TestCase):
         self.assertEqual(rows[-1]["name"], "big")
         self.assertGreater(rows[-1]["peak_mb"], 250)
         self.assertIn("`big`", self.status())
+
+    def test_a_helpers_wait_in_the_line_is_not_counted_as_the_runs_time(self):
+        """The time a run held a helper (`foreground`) is its command's own: a wait in a
+        busy queue is the machine's, not the run's, and must not mark it as too long."""
+        self.env["HEAVY_SLOTS"] = "1"
+        self.env["CLAUDECODE"] = "1"
+        self.env.pop("HEAVY_JOB", None)
+        a, a_held, a_go = self.holder("a")
+        until(a_held.exists, "a holds the slot")
+        b = self.start(sys.executable, "-c", "pass", name="quick")
+        until(lambda: "waiting 1" in self.status(), "the quick run waits")
+        time.sleep(1.5)
+        a_go.write_text("x")
+        self.assertEqual(b.wait(timeout=20), 0)
+        rows = [
+            json.loads(line)
+            for line in (self.tmp / "state" / "history.jsonl").read_text().splitlines()
+        ]
+        quick = next(row for row in rows if row["name"] == "quick")
+        self.assertEqual(quick["foreground"], quick["seconds"], quick)
 
     def test_a_dead_waiter_does_not_hold_up_the_line(self):
         self.env["HEAVY_SLOTS"] = "1"

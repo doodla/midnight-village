@@ -36,6 +36,7 @@ PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
 )
 MARK = "JOB_RUN"
 POLL = 1.0
+STARTING = 10
 HEARTBEAT = 30
 NAMED = re.compile(r"^(FAIL|ERROR):|^FAILED\b|\bFAILED \S|^\[E\]|✗")
 FILE_LINE = re.compile(r"^[\w./-]+\.\w+:\d+")
@@ -228,7 +229,7 @@ def start(entry: Path, path: Path, lock: Path, log: Path) -> None:
             close_fds=True,
             check=True,
         )
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + STARTING
     while time.monotonic() < deadline and not holder(lock):
         time.sleep(0.05)
 
@@ -451,11 +452,19 @@ def place(pid: int | None, mark: str = "") -> str:
 
 
 def follow(
-    path: Path, started: float, verdict, alive, say, told: set, poll: float = POLL
+    path: Path,
+    started: float,
+    verdict,
+    alive,
+    say,
+    told: set,
+    poll: float = POLL,
+    failing_ends: bool = False,
 ) -> str:
     """Waits on a run until it ends, a failure is heard, or the foreground's bound is
     near, saying each step as it ends and where it stands in the queue: the verdict, or
-    FAILING (a step failed and the run goes on) or RUNNING (the bound came first)."""
+    FAILING (a step failed and the run goes on) or RUNNING (the bound came first). A
+    failure is said once; with `failing_ends` one said before ends the wait too."""
     where = ""
     while True:
         state = load(path) or {"steps": []}
@@ -473,6 +482,8 @@ def follow(
                 if key not in told:
                     told.add(key)
                     say(f"   FAILING (it goes on): {step['what']}: {step['failing']}")
+                    return "FAILING"
+                if failing_ends:
                     return "FAILING"
         said = verdict(state)
         if said not in ("RUNNING", "QUEUED"):

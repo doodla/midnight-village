@@ -2,6 +2,7 @@
 """Deliberate breaks of the tools that guard the work, and of the guards themselves
 (tool/prove_guards.py): one for each guard file, so each is proved to bite."""
 
+from breaks_jobs import JOBS
 from breaks_kit import Break, Edit
 
 GUARDRAILS = ".claude/guardrails/tests"
@@ -9,7 +10,7 @@ PROVE_GUARDS_TEST = f"{GUARDRAILS}/test_prove_guards.py"
 # the harness's own files, held by the tests of test_prove_guards.py, which imports each
 HARNESS = tuple(
     f"tool/{name}.py"
-    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app".split()
+    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app breaks_jobs".split()
 )
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
 LEAD_STATE = ".claude/hooks/lead_state.py"
@@ -46,7 +47,7 @@ def _tool(name, promise, why, edit, test) -> Break:
     )
 
 
-TOOLS: tuple[Break, ...] = (
+TOOLS: tuple[Break, ...] = JOBS + (
     Break(
         name="sample_coverage_loses_the_unmade_choice",
         promise="fixtures-from-samples",
