@@ -157,10 +157,15 @@ test-contract:
 phone-frames *args:
     tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
-# One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b]
+# One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first), rules.md (what the play-tester judges by) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b] [--intent <file or words>]
 [positional-arguments]
 play-through *args:
     tool/heavy.py --name play-through -- python3 tool/phone_frames/play_through.py "$@"
+
+# The play-tester's exam (issue #236), re-run whenever .claude/agents/play-tester.md, the strip or rules.md's maker changes. prepare: eleven play-through folders exam-01..11 and key.json beside them (five of main's own tree, three recorded mistakes twice each; about an hour through the heavy queue); refresh: their read-me and rules.md rewritten (--strips: the strips too) without playing; score: the lead's saved reports against the key, per model, PASS or FAIL. Usage: just play-exam prepare|refresh [--out <dir>] | just play-exam score <reports> [--out <dir>]
+[positional-arguments]
+play-exam *args:
+    python3 tool/play_exam.py "$@"
 
 # Is a change faster or slower on a phone? <base> against <head> (default: this tree), alternated, N runs a side, one command holding every slot of the heavy queue: per moment better / level / worse with each side's median and range, a sentence for the owner, verdict.json beside it. Exit 0 when measured, whatever the verdict. It holds the whole machine about 34 min (no other heavy job runs): run it when nothing else does, never as a routine step. Usage: just speed-verdict origin/main [<head>] [--moments a,b] [--runs N] | just speed-verdict --list
 [positional-arguments]
