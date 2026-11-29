@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks the answers of the no-comments fan-out (.claude/skills/no-comments/SKILL.md).
+"""Checks the answers of the no-comments sort (.claude/skills/no-comments/SKILL.md).
 
-A cheap sorter (one per file) answers one JSON line per comment it judged:
+The sort of each file (by sorter.md's rules) answers one JSON line per comment it judged:
   {"file": "...", "line": 12, "end": 14, "comment": "<its first line, exact>",
    "code": "<a line of code it judged it against, exact>",
    "verdict": "delete" | "keep" | "review", "why": "<the rule, a few words>"}
@@ -19,7 +19,7 @@ Nobody reads twenty answers to trust them, so this does:
 Then it prints the counts, five applied deletions to check against the code, the proposed
 and the review lists. It fails (exit 1) while anything is to be sorted again.
 
---files lists what to fan out: each changed file with the comments the change added,
+--files lists what to sort: each changed file with the comments the change added,
 generated files left out. --apply deletes the applied rows (working tree only). The change is the working tree against the main it was built on
 (tool/change_base.py), or --range A..B for commits.
 

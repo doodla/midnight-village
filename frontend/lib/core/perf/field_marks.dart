@@ -65,6 +65,9 @@ class _HttpMark implements HttpMark {
       _record
         ..netStart = net?.start
         ..netEnd = net?.end
+        ..netSetup = net?.setup
+        ..netRequestAt = net?.requestAt
+        ..netFirstByteAt = net?.firstByteAt
         ..url = null;
     }
     _recorder._answered(_record);

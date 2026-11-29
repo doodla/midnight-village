@@ -6,6 +6,8 @@ and one of the play before its tab was hidden. This keeps only:
 * the keys named here, at the depth named here; anything else is dropped;
 * labels made only of the closed lists' words (``vocabulary.py``): a label with any
   other word (a join code, a name, an id, anything made up) is dropped with its entry;
+* ``cause_within_ms``: how close before a screen change its cause must be (a summary
+  without it is from a build that took any last input as the cause, however old);
 * numbers that are finite, 0 or more and at most an hour;
 * at most ``MOST_ENTRIES`` labels per part and ``MOST_VALUES`` values per leg;
 * of what the phone says about itself, the kind of phone and browser (``device``,
@@ -34,8 +36,12 @@ MOST_MS = 3_600_000.0
 _COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 
 TAP_LEGS = ("heard", "screen", "left", "answer", "applied", "shown", "total")
+# A tap that started nothing (no request, screen change or frame): counted, not timed.
+TAP_COUNTS = ("idle",)
 CHANGE_LEGS = ("first", "content")
-REQUEST_LEGS = ("round", "server", "connect", "outside")
+# setup: a new connection (DNS, TCP, TLS; 0 reused); before: the app sending it to the
+# request going, less setup (a CORS preflight, the queue); wait: to the first byte.
+REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wait")
 ENDS = ("end_board", "hidden")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
@@ -82,7 +88,7 @@ def _map(raw: Any, allowed: Callable[[str], bool], entry: Any) -> dict[str, Any]
     return out
 
 
-def _legs(names: tuple[str, ...]) -> Any:
+def _legs(names: tuple[str, ...], counts: tuple[str, ...] = ()) -> Any:
     def entry(value: Any) -> dict[str, Any] | None:
         if not isinstance(value, dict):
             return None
@@ -90,6 +96,10 @@ def _legs(names: tuple[str, ...]) -> Any:
         if not n:
             return None
         kept: dict[str, Any] = {"n": n}
+        for name in counts:
+            count = _count(value.get(name))
+            if count:
+                kept[name] = min(count, n)
         for name in names:
             values = _values(value.get(name))
             if values:
@@ -154,12 +164,17 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
     commit = raw.get("commit")
     summary = {
         "v": VERSION,
+        **(
+            {"cause_within_ms": within}
+            if (within := _number(raw.get("cause_within_ms"))) is not None
+            else {}
+        ),
         "commit": commit
         if isinstance(commit, str) and _COMMIT.match(commit[:40])
         else "",
         "end": raw.get("end") if raw.get("end") in ENDS else "hidden",
         "env": _env(env),
-        "taps": _map(raw.get("taps"), vocabulary.tap_kind, _legs(TAP_LEGS)),
+        "taps": _map(raw.get("taps"), vocabulary.tap_kind, _legs(TAP_LEGS, TAP_COUNTS)),
         "frames": _map(raw.get("frames"), vocabulary.screen, _frames),
         "screens": _map(
             raw.get("screens"), vocabulary.screen_change, _legs(CHANGE_LEGS)

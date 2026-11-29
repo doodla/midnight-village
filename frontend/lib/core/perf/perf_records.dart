@@ -54,6 +54,11 @@ class TapRecord {
 
   var done = false;
 
+  /// It started nothing: no request, no screen change and no frame asked
+  /// for once its handler ran. Counted, never timed (the next frame drawn
+  /// would be another thing's).
+  var idle = false;
+
   /// The moment the tap acts: the lift, or the down of a hold.
   double get from => hold ? downAt : (upAt ?? downAt);
   double? get heardAt => hold ? heardDownAt : heardUpAt;
@@ -68,14 +73,28 @@ class TapRecord {
 
   /// Each leg, in ms (null: did not happen, or not yet).
   double? get heard => _gap(from, heardAt);
-  double? get toScreen => _gap(from, screenAt);
+  double? get toScreen => idle ? null : _gap(from, screenAt);
   double? get toLeft => _gap(from, request?.leftAt);
   double? get roundTrip => request?.roundTrip;
   double? get toApplied =>
       _gap(request?.netEnd ?? request?.arrivedAt ?? request?.doneAt, appliedAt);
   double? get toShown => _gap(appliedAt, shownAt);
-  double? get total => _gap(from, shownAt ?? screenAt);
+  double? get total => idle ? null : _gap(from, shownAt ?? screenAt);
 }
+
+/// The browser's record of one request (Resource Timing, ms on the page's
+/// clock): when it went out and when its answer was in; and, where the
+/// server lets the page read them (`Timing-Allow-Origin`), the new
+/// connection's cost (DNS, TCP, TLS; 0 on a reused one), when the request
+/// itself went and when the first byte came. A CORS preflight has no record
+/// of its own: it is in the time before the request went.
+typedef NetTiming = ({
+  double start,
+  double end,
+  double? setup,
+  double? requestAt,
+  double? firstByteAt,
+});
 
 /// One HTTP request.
 class HttpRecord {
@@ -95,6 +114,10 @@ class HttpRecord {
   /// `poll` (nothing did: a timer).
   final String cause;
 
+  /// What a screen change it leads to is timed from: the tap or socket
+  /// message it came from, and when (null: none, a timer).
+  ({String cause, double at})? origin;
+
   var method = '';
 
   /// The path with every id, code and query removed.
@@ -109,6 +132,9 @@ class HttpRecord {
   /// run for it (a busy page runs it later: [sat]).
   double? netStart;
   double? netEnd;
+  double? netSetup;
+  double? netRequestAt;
+  double? netFirstByteAt;
 
   /// The full address, only to find the browser's record; never reported.
   String? url;
@@ -122,6 +148,20 @@ class HttpRecord {
   double? get waited => _gap(queuedAt, leftAt);
   double? get roundTrip =>
       _gap(netStart, netEnd) ?? _gap(leftAt, arrivedAt ?? doneAt);
+
+  /// A new connection's DNS, TCP and TLS (0: one was reused).
+  double? get setup => netSetup;
+
+  /// From the app sending it to the request going, less a new connection:
+  /// a CORS preflight and the browser's queue.
+  double? get before => switch ((leftAt, netRequestAt)) {
+    (final left?, final went?) => _atLeast0(went - left - (netSetup ?? 0)),
+    _ => null,
+  };
+
+  /// From the request going to the answer's first byte: the distance both
+  /// ways and the server.
+  double? get wait => _gap(netRequestAt, netFirstByteAt);
 
   /// How long the answer waited on the phone for the app to run.
   double? get sat => _gap(netEnd, arrivedAt ?? doneAt);
@@ -155,8 +195,9 @@ class ScreenRecord {
   final String to;
   final double at;
 
-  /// `tap`, `socket <type>`, or `none` (the app's own start, an answer
-  /// long after any tap).
+  /// `tap` or `socket <type>`: what came within `FieldRecorder.busyFor`
+  /// before it (or before the answer it led to); else `none`, counted and
+  /// not timed.
   final String cause;
   final double causeAt;
   double? firstFrameAt;
@@ -296,3 +337,5 @@ const apiWords = {
   }
   return (connect: connect, total: total);
 }
+
+double _atLeast0(double ms) => ms < 0 ? 0 : ms;

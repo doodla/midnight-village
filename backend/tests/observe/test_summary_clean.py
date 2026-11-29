@@ -213,3 +213,21 @@ def test_a_commit_that_is_not_one_is_left_blank_and_an_unknown_end_is_hidden() -
 )
 def test_the_device_is_a_kind_of_phone_and_browser(agent: str, kind: str) -> None:
     assert device(agent) == kind
+
+
+def test_a_summary_from_an_older_build_is_still_kept_without_the_new_keys() -> None:
+    sent = summary()
+    del sent["cause_within_ms"]
+    del sent["taps"]["table tap other"]["idle"]
+
+    kept = _kept(sent)
+
+    assert "cause_within_ms" not in kept
+    assert "idle" not in kept["taps"]["table tap other"]
+
+
+def test_more_taps_that_started_nothing_than_taps_is_cut_to_the_taps() -> None:
+    sent = summary()
+    sent["taps"]["table tap other"]["idle"] = 99
+
+    assert _kept(sent)["taps"]["table tap other"]["idle"] == 5

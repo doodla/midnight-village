@@ -105,3 +105,21 @@ def test_a_lobby_read_at_a_four_player_table_names_its_round_trips() -> None:
     assert len(response.json()["players"]) == 4
     got = parts(response.headers["Server-Timing"])
     assert got["db"][1] == str(len(queries.captured_queries))
+
+
+APP = "https://app.example"
+
+
+@pytest.mark.parametrize(
+    ("origin", "allowed"),
+    [(APP, True), ("https://elsewhere.example", False), (None, False)],
+)
+def test_the_apps_own_origin_may_read_the_networks_parts_of_its_request(
+    origin: str | None, allowed: bool
+) -> None:
+    headers = {"Origin": origin} if origin else {}
+    view = server_timing.ServerTimingMiddleware(lambda r: HttpResponse("ok"))
+    with override_settings(CORS_ALLOWED_ORIGINS=[APP], CORS_ALLOW_ALL_ORIGINS=False):
+        response = view(RequestFactory().get("/", headers=headers))
+
+    assert response.get("Timing-Allow-Origin") == (APP if allowed else None)
