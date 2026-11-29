@@ -18,9 +18,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import handover_run  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 PY = sys.executable
 
@@ -101,14 +103,15 @@ class Tip(unittest.TestCase):
         handover_run.publish(state, path)
         return state, path
 
-    def finish(self, path: Path, within: float = 30) -> dict:
-        end = time.monotonic() + within
-        while time.monotonic() < end:
-            state = handover_run.load(path)
-            if handover_file.finished(state) and not handover_run.holder():
-                return state
-            time.sleep(0.1)
-        self.fail(f"the background run did not end in {within} s")
+    def finish(self, path: Path) -> dict:
+        until(
+            lambda: (
+                handover_file.finished(handover_run.load(path))
+                and not handover_run.holder()
+            ),
+            "the background run ended",
+        )
+        return handover_run.load(path)
 
 
 class FastPart(Tip):
@@ -226,14 +229,19 @@ class Background(Tip):
             f" from pathlib import Path; handover_run.ROOT = Path({str(self.root)!r});"
             f" handover_run.start(Path({str(path)!r}))"
         )
-        subprocess.run([PY, "-c", starter], check=True, timeout=30)
-        end = time.monotonic() + 20
-        while time.monotonic() < end and not (
-            self.target.is_file()
-            and "| passed |" in self.target.read_text()
-            and "| running |" in self.target.read_text()
-        ):
-            time.sleep(0.05)
+        subprocess.run([PY, "-c", starter], check=True, timeout=BOUND)
+        until(
+            lambda: (
+                self.target.is_file()
+                and "| passed |" in self.target.read_text()
+                and "| running |" in self.target.read_text()
+            ),
+            "the file says the first step passed and the second runs",
+            lambda: (
+                handover_run.holder() is not None
+                or not (handover_run.load(path) or {}).get("run")
+            ),
+        )
         text = self.target.read_text()
         self.assertTrue(text.startswith("**NOT READY**: STILL RUNNING"), text[:200])
         self.assertNotIn("**READY", text)
@@ -304,13 +312,15 @@ class Background(Tip):
         handover_run.start(path)
         self.finish(path)
         pid = int(pid_file.read_text())
-        time.sleep(0.2)
-        alive = Path(f"/proc/{pid}").exists() and "Z" not in (
-            Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[:1]
-            if Path(f"/proc/{pid}").exists()
-            else ["Z"]
-        )
-        self.assertFalse(alive, "the sleep a step left behind was stopped")
+
+        def gone() -> bool:
+            try:
+                stat = Path(f"/proc/{pid}/stat").read_text()
+            except OSError:
+                return True
+            return stat.rsplit(")", 1)[1].split()[0] == "Z"
+
+        until(gone, "the sleep a step left behind was stopped")
 
     def test_a_slow_failure_is_kept_for_the_tip_and_run_again_only_when_asked(self):
         state, path = self.state(

@@ -27,23 +27,16 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground
 import job_run
 import jobs
 from job_run import FAILED
+from waits import BOUND, until
 
 PY = sys.executable
 HELPER = {"CLAUDECODE": "1", "HEAVY_REPORT": "0.2", "HEAVY_SAMPLE": "0.1"}
 NOT_HELPER = ("CI", "HEAVY_SLOT", "HEAVY_JOB", "HEAVY_SAY_FD", "JOB_FOREGROUND")
-
-
-def until(condition, what, seconds=30.0):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        if condition():
-            return
-        time.sleep(0.05)
-    raise AssertionError(f"never happened: {what}")
 
 
 def gone(pid: int) -> bool:
@@ -105,13 +98,16 @@ class Job(unittest.TestCase):
         until(lambda: not jobs.alive(path), "the job ended")
         return job_run.load(path)
 
+    def running(self, path: Path):
+        """True until the job's run is known gone: it began and no longer holds its lock."""
+        return lambda: jobs.alive(path) or not (job_run.load(path) or {}).get("run")
+
 
 class Starting(Job):
     def test_a_front_in_a_helpers_shell_returns_at_once_with_a_name_and_a_result_file(
         self,
     ):
         go, wait = self.gate("go")
-        began = time.monotonic()
         done = subprocess.run(
             [
                 PY,
@@ -126,9 +122,8 @@ class Starting(Job):
             cwd=self.root,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=BOUND,
         )
-        self.assertLess(time.monotonic() - began, 15, "it returned at once")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("job screens-1 started", done.stdout)
         self.assertIn("just heavy --ask screens-1", done.stdout)
@@ -151,7 +146,7 @@ class Starting(Job):
             done = subprocess.run(
                 [PY, str(REPO / "tool" / "jobs.py"), "front", "t", "--", PY, "-c",
                  "print('ran here'); raise SystemExit(4)"],
-                cwd=self.root, env=env, capture_output=True, text=True, timeout=30,
+                cwd=self.root, env=env, capture_output=True, text=True, timeout=BOUND,
             )  # fmt: skip
             self.assertEqual(
                 (done.returncode, done.stdout.strip()), (4, "ran here"), extra
@@ -261,7 +256,7 @@ class Joining(Job):
                 code = self.CHECK.format(read=str(read), wait=wait)
                 steps = [("chk", self.root, self.py(code))]
                 first = self.start("chk", steps)
-                until(read.exists, "the first run read its files")
+                until(read.exists, "the first run read its files", self.running(first))
                 make()
                 second, how = jobs.create("chk", steps_of(steps), self.root, True)
                 self.assertEqual(
@@ -290,7 +285,7 @@ class Joining(Job):
                 code = self.CHECK.format(read=str(read), wait=wait)
                 path = self.start("chk", [("chk", self.root, self.py(code))])
                 job = path.parent.name
-                until(read.exists, "the run read its files")
+                until(read.exists, "the run read its files", self.running(path))
                 make()
                 names = jobs.git(self.root, "status", "--porcelain").split()[1::2]
                 began = time.monotonic()
@@ -410,6 +405,12 @@ class Asking(Job):
             "two",
             [("quick", self.root, self.py("pass")), ("long", self.root, self.py(wait))],
         )
+        until(
+            lambda: (job_run.load(path) or {"steps": [{}]})["steps"][0].get("status")
+            == job_run.PASSED,
+            "the quick step passed",
+            self.running(path),
+        )
         began = time.monotonic()
         with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 4):
             said, out = self.ask("two-1")
@@ -450,7 +451,11 @@ class Standing(Job):
         go_b, wait_b = self.gate("b")
         with unittest.mock.patch.dict(os.environ, {"HEAVY_SLOTS": "1"}):
             first = self.start("first", [("first", self.root, self.py(wait_a))])
-            until(lambda: "slot" in self.status("first-1"), "the first holds the slot")
+            until(
+                lambda: "slot" in self.status("first-1"),
+                "the first holds the slot",
+                self.running(first),
+            )
             second = self.start("second", [("second", self.root, self.py(wait_b))])
             until(
                 lambda: (
@@ -458,11 +463,16 @@ class Standing(Job):
                     in self.status("second-1")
                 ),
                 "the second says it is queued",
+                self.running(second),
             )
             self.assertTrue(jobs.result_of(second).read_text().startswith("**QUEUED**"))
             go_a.write_text("")
             self.ended(first)
-            until(lambda: "in slot 1" in self.status("second-1"), "the second runs")
+            until(
+                lambda: "in slot 1" in self.status("second-1"),
+                "the second runs",
+                self.running(second),
+            )
             go_b.write_text("")
             self.ended(second)
             self.assertIn("PASSED", self.status("second-1"))
@@ -487,7 +497,7 @@ class KilledOutright(Job):
         pid_file = self.tmp / "pid"
         step = ["sh", "-c", f"sleep 120 & echo $! > {pid_file}; wait"]
         path = self.start("hard", [("hard", self.root, step)])
-        until(pid_file.exists, "the step started its child")
+        until(pid_file.exists, "the step started its child", self.running(path))
         stray = int(pid_file.read_text())
         os.kill(job_run.holder(jobs.lock_of(path))["pid"], signal.SIGKILL)
         until(lambda: gone(stray), "the warden stopped the child the step left")

@@ -114,21 +114,32 @@ def open_lock(path: Path) -> int:
 
 
 def try_lock(fd: int) -> bool:
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return True
-    except BlockingIOError:
-        return False
+    """Takes the lock, False when a process holds it. A look (`is_held`) holds it shared
+    for a moment and is waited out: a run that took it for a holder ended unrun."""
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            pass
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        time.sleep(0.01)
 
 
 def is_held(path: Path) -> bool:
-    """True while some process holds the lock on this file."""
+    """True while some process holds the lock on this file. It looks with a shared lock,
+    which no holder's exclusive one allows, so `try_lock` can tell a look from a holder."""
     if not path.exists():
         return False
     fd = open_lock(path)
     try:
-        if try_lock(fd):
-            return False
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False
+    except BlockingIOError:
         return True
     finally:
         os.close(fd)

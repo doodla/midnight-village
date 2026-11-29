@@ -19,7 +19,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guardrail_run
+from waits import BOUND, until
 
 TESTS = ".claude/guardrails/tests"
 PASSING = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n"
@@ -69,7 +71,7 @@ class Tree(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
-    def run_them(self, within: float | None = 60.0) -> tuple[int, str, float]:
+    def run_them(self, within: float | None = BOUND) -> tuple[int, str, float]:
         tests = guardrail_run.test_files(self.root)
         said = io.StringIO()
         started = time.monotonic()
@@ -225,12 +227,13 @@ class NothingLeftBehind(Tree):
             + PASSING,
         )
 
-    def started(self) -> list[int]:
-        for _ in range(1000):
-            if self.pids.exists() and self.pids.read_text().endswith("\n"):
-                return [int(p) for p in self.pids.read_text().split()]
-            time.sleep(0.01)
-        self.fail("the test never started")
+    def started(self, runner: subprocess.Popen) -> list[int]:
+        until(
+            lambda: self.pids.exists() and self.pids.read_text().endswith("\n"),
+            "the test started",
+            lambda: runner.poll() is None,
+        )
+        return [int(p) for p in self.pids.read_text().split()]
 
     def gone(self, pids: list[int]) -> None:
         for pid in pids:
@@ -254,9 +257,9 @@ class NothingLeftBehind(Tree):
     def test_sigterm_stops_every_test_process_and_removes_their_temp_folders(self):
         self.leaver("time.sleep(600)\n")
         runner = self.start_runner()
-        pids = self.started()
+        pids = self.started(runner)
         runner.send_signal(signal.SIGTERM)
-        said, _ = runner.communicate(timeout=60)
+        said, _ = runner.communicate(timeout=BOUND)
         self.assertEqual(runner.returncode, 128 + signal.SIGTERM, said)
         self.assertIn("stopped", said)
         self.gone(pids)
@@ -264,9 +267,9 @@ class NothingLeftBehind(Tree):
     def test_a_process_a_passing_test_left_is_stopped_when_the_run_ends(self):
         self.leaver("")
         runner = self.start_runner()
-        said, _ = runner.communicate(timeout=60)
+        said, _ = runner.communicate(timeout=BOUND)
         self.assertEqual(runner.returncode, 0, said)
-        self.gone(self.started())
+        self.gone(self.started(runner))
 
 if __name__ == "__main__":
     unittest.main()
