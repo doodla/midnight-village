@@ -223,7 +223,9 @@ async def game(run, t, tag, mine, table, guest=False):
         held=f"{tag}: 04 hold the card" if film else None,
     )
     await run.rest(f"{tag}: night {mine}", 2.5)
-    if film:
+    if film and mine in TURNS:
+        # A phone with nothing to choose holds no window open: its night ends at the
+        # table's least window, too soon for a look at the clock first.
         await run.watch(f"{tag}: night its clock", 3)
     night = t.night()
     for step, control, shows in TURNS.get(mine, []):

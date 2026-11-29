@@ -208,7 +208,10 @@ class Table:
         await self._host("POST", f"/onuw/lobbies/{self.seen['code']}/play-again/", {})
 
     async def join(self, name):
-        return await self.bots.call("POST", f"/lobbies/{self.seen['code']}/join/", name)
+        r = await self.bots.call("POST", f"/lobbies/{self.seen['code']}/join/", name)
+        if r.status_code >= 400:
+            raise RuntimeError(f"{name} could not sit down: {r.status_code} {r.text[:200]}")
+        return r
 
     async def settings(self, settings):
         r = await self.bots.c.patch(
@@ -352,7 +355,10 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
             play_it = script.host_leg(run, table, seats, games)
             more, lost = await leg(run, ctx, play_it)
         if "guest" in legs and more and seats.guest:
-            # Leg 3: a guest's whole game, a bot hosting.
+            # Leg 3: a guest's whole game, a bot hosting. The bots of the host leg still
+            # sit at its table (nobody sits at two): new ones, of the same names.
+            for n in seats.bots(True):
+                await bots.guest(n)
             ctx, P = await phone(browser, args, measuring, film)
             run = Run(args, P, bots, boxes, measuring, plan)
             runs.append(run)

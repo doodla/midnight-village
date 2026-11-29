@@ -192,7 +192,11 @@ class Page:
         return await self.page.evaluate("performance.timeOrigin")
 
     async def text(self):
-        return await self.page.evaluate("window.__pf.sem()")
+        """The screen's semantics, then its plain words (what an "=words" marker reads)."""
+        return await self.page.evaluate(
+            "() => window.__pf.sem() + ' || words: ' +"
+            " (document.querySelector('flt-semantics-host') || {}).textContent"
+        )
 
     async def find(self, pattern, nth=0, timeout=20.0):
         end = time.monotonic() + timeout
