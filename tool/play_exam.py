@@ -19,8 +19,10 @@ refresh: rebuilds each folder from its changed.json and the key, and with --stri
   without playing again, and a folder of an older shape comes out in this one.
 score <reports> --transcripts <dir>: reads the reports the lead saved as
   `<reports>/exam-NN.md`, or `<reports>/<model>/exam-NN.md` per model, and prints per
-  model: each planted mistake caught or missed (caught: a `sure` fault at one of its
-  moments whose rule is one the key names for it; a mistake the key marks `still` is
+  model: each planted mistake caught or missed (caught: a `sure` fault, as the verdict
+  leaves it, at one of its moments whose rule is one the key names for it: each rule
+  line of its screen's rules.md the mistake breaks, none it leaves whole; `refresh`
+  writes them into the key; a mistake the key marks `still` is
   caught too by the verdict "unexplained", its still differing with nothing stated), the
   false sure findings on the clean folders, the unsure ones, and PASS when every planted
   mistake was caught both times and no clean folder has a sure finding or an unexplained
@@ -78,8 +80,11 @@ PLANTED = {
         " lantern from the first frame",
         "rules": [
             "One light: the lantern",
-            "The board shows every card face down in the seat it keeps",
-            "Every control works from the first frame",
+            "One death mark: the black ribbon",
+            "The banner lies furled on the roof",
+            "The banner is taken up off the roof and unrolls down, once",
+            "the stamp lifts off and the ribbon is pinned on",
+            "Then the dealt cards and seals come out, the pool comes on",
         ],
     },
     "talk_deck_four_to_a_row_or_words_alone": {
@@ -89,7 +94,6 @@ PLANTED = {
         "rules": [
             "Deck: in columns, sized to the room under My night",
             "Holding a deck portrait opens 03b",
-            "a board holding the deck in play",
         ],
     },
     "the_seers_or_on_a_name": {
@@ -351,7 +355,8 @@ def judge(entry, path, folder, void=()):
     where = [w.lower() for w in entry.get("where", [])]
     named = [play_verdict.plain(r) for r in entry.get("rules", [])]
     for f in faults:
-        got[f["certainty"][1]].append(f"{f['moment'][1]}: {f['sees'][1]}")
+        why = f" ({f['why']})" if f.get("why") else ""
+        got[f["certainty"][1]].append(f"{f['moment'][1]}: {f['sees'][1]}{why}")
         if f["certainty"][1] != "sure":
             continue
         at = any(w in f["moment"][1].lower() for w in where)
