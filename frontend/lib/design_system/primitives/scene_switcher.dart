@@ -6,6 +6,7 @@ import '../../core/router/back_policy.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
+import 'clock_candle.dart';
 import 'layered_art.dart';
 import 'scene_arrival.dart';
 import 'screen_frame.dart';
@@ -76,8 +77,9 @@ class SceneSwitcher<T> extends StatefulWidget {
   /// Decodes the layers of the scene's arriving header (04's village) at
   /// the size its screen draws them, before the scene that brings it in, so
   /// a scene never lands on an empty header and the same decoded pictures
-  /// are found. Not awaited.
+  /// are found; and the clock banner's candle. Not awaited.
   static void precacheHeader(BuildContext context) {
+    ClockCandle.precache(context);
     final size = MediaQuery.sizeOf(context);
     final top = MediaQuery.paddingOf(context).top;
     final width = size.width.clamp(0, ScreenFrame.maxWidth).toDouble();
