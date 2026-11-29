@@ -30,6 +30,10 @@ STEP = 0.03  # share that counts as a visible step of a screen filling in
 # A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
 # go still, so the film holds the motion through.
 SLOWED_MOST = 20.0
+# A stage clock's reading as the app labels it (ClockBanner.format: "57 s", "2:57").
+# The map pass keeps where it is on each screen at rest; a still's comparison leaves
+# that box out (beside.py), since the second it is caught at is the camera's.
+CLOCK = r"^\d+ s$|^\d+:\d\d$"
 
 
 def named(words, name):
@@ -121,8 +125,13 @@ class Run:
     async def rest(self, name, seconds=3.0):
         t0 = await self.P.now()
         await asyncio.sleep(seconds)
+        clocks = self.boxes.setdefault("_clock", {})
+        if not self.measuring:
+            box = await self.P.page.evaluate(_FIND_ANY, [CLOCK, 0])
+            if box:
+                clocks[name] = {k: round(box[k], 1) for k in ("x", "y", "w", "h")}
         if self.measuring and self.P.film:
-            self.P.film.begin(name, "still")
+            self.P.film.begin(name, "still", clock=clocks.get(name))
             await self.P.still()
         if self.measuring and self.plan.wants(name):
             self.moments.append(

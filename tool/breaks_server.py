@@ -347,6 +347,23 @@ SERVER_AUDIT: tuple[Break, ...] = (
         ),
     ),
     Break(
+        name="B13_a_seeded_table_drawn_by_chance",
+        promise="determinism",
+        why="a seeded table's code is drawn by chance (the play-through's two films"
+        " of one commit differ on every QR and badge again)",
+        edits=(
+            Edit(
+                "backend/apps/core/seed.py",
+                'rng = random.Random(f"{seed}:lobby-code")',
+                "rng = random.Random()",
+                within="seeded_codes",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_seeded_tables.py::test_two_tables_made_from_one_seed_in_fresh_databases_are_identical",
+        ),
+    ),
+    Break(
         name="B7_ready_over_the_socket",
         promise="http-for-actions",
         why="the game socket takes a ready and writes it",

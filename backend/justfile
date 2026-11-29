@@ -64,7 +64,15 @@ harness-serve:
     fi
     # Runs on other ports share the throwaway database: one migrates at a time.
     if command -v flock >/dev/null; then exec 9>"${TMPDIR:-/tmp}/midnight_village_harness.lock"; flock 9; fi
-    PGPASSWORD="${DB_PASSWORD:-}" createdb -h "${DB_HOST:-localhost}" -p "${DB_PORT:-5432}" ${DB_USER:+-U "$DB_USER"} midnight_village_harness 2>&1 | grep -v "already exists" || true
+    pg=(-h "${DB_HOST:-localhost}" -p "${DB_PORT:-5432}" ${DB_USER:+-U "$DB_USER"})
+    db=midnight_village_harness
+    # A run's own (config/settings/harness.py, tool/phone_frames/run.sh): made fresh.
+    if [[ "${HARNESS_DB_NAME:-}" =~ ^midnight_village_harness_[A-Za-z0-9_]+$ ]]; then
+      db=$HARNESS_DB_NAME
+      PGPASSWORD="${DB_PASSWORD:-}" dropdb --if-exists "${pg[@]}" "$db"
+    fi
+    echo "[harness-serve] database $db"
+    PGPASSWORD="${DB_PASSWORD:-}" createdb "${pg[@]}" "$db" 2>&1 | grep -v "already exists" || true
     DJANGO_SETTINGS_MODULE=config.settings.harness uv run python manage.py migrate
     if command -v flock >/dev/null; then flock -u 9; exec 9>&-; fi
     exec env DJANGO_SETTINGS_MODULE=config.settings.harness uv run python manage.py runserver --noreload "127.0.0.1:$port"

@@ -9,9 +9,8 @@ Whole games driven against a real backend: DEBUG-only server endpoints
 `just test-harness` (repo root or `frontend/`) boots `just harness-serve`
 (`config.settings.harness`: `DEBUG=True`, throwaway database `midnight_village_harness`,
 `127.0.0.1:$HARNESS_PORT` or a free port it prints), waits for `/api/health/`, runs
-`frontend/test_e2e/` and stops only the backend it started. Tests read the port from
-`--dart-define=HARNESS_PORT` (`HarnessConfig.port`). The harness uses the memory timer
-backend (one process) and allows untimed nights (`ONUW_ALLOW_UNTIMED_NIGHT`).
+`frontend/test_e2e/` and stops only its backend. Tests read the port from
+`--dart-define=HARNESS_PORT`. One process (memory timers); untimed nights allowed.
 
 ## The gates
 
@@ -26,8 +25,8 @@ backend (one process) and allows untimed nights (`ONUW_ALLOW_UNTIMED_NIGHT`).
 
 - **Forced deal**: `POST /api/onuw/lobbies/<code>/start/` with
   `{"debug": {"forced_assignment": {"player_roles": {"<user id>": "Werewolf", ...}, "center": [3 roles]}}}`
-  or `{"debug": {"seed": n}}`. Role names TitleCase; the cards must equal the table's deck
-  exactly, every player once, else 400 and nothing is made.
+  or `{"debug": {"seed": n}}` or both (`POST /api/lobbies/` too: `backend/apps/core/seed.py`).
+  Role names TitleCase; cards equal the deck, every player once, else 400.
 - **Oracle**: `GET /api/onuw/games/<id>/debug-state/`: `phase`, `current_wave` (0, 1 or 2),
   `center_cards`, `dealt_center_cards`, `players[]` (`user_id`, `display_name`, `is_host`,
   `original_role`, `current_role`, `doppelganger_copied_role`, `team` (`werewolf`, `village`,

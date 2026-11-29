@@ -16,18 +16,15 @@ class User(AbstractUser):
     is_guest = models.BooleanField(default=False)
 
 
+# Six of these make a lobby code: no 0, O, I, 1 or L, which read alike.
+LOBBY_CODE_ALPHABET = "".join(
+    c for c in string.ascii_uppercase + string.digits if c not in "0OI1L"
+)
+
+
 def generate_lobby_code() -> str:
     """Generate a unique 6-character alphanumeric lobby code."""
-    alphabet = string.ascii_uppercase + string.digits
-    # Remove ambiguous characters (0, O, I, 1, L)
-    alphabet = (
-        alphabet.replace("0", "")
-        .replace("O", "")
-        .replace("I", "")
-        .replace("1", "")
-        .replace("L", "")
-    )
-    return "".join(secrets.choice(alphabet) for _ in range(6))
+    return "".join(secrets.choice(LOBBY_CODE_ALPHABET) for _ in range(6))
 
 
 class Lobby(models.Model):
