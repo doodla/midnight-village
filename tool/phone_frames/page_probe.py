@@ -246,6 +246,18 @@ class Page:
             "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
         )
 
+    async def press(self, x, y):
+        """A finger down that stays down (`lift` takes it away)."""
+        point = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+        await self.cdp.send(
+            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
+        )
+
+    async def lift(self):
+        await self.cdp.send(
+            "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
+        )
+
     async def base(self):
         """A fresh picture of the screen just before the finger, the base every change
         after it is measured from. The screencast's own frames cannot be: a still

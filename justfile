@@ -156,7 +156,7 @@ test-contract:
 phone-frames *args:
     tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"
 
-# One bot game filmed at the owner's phone width (411): every frame kept, a still at each rest, a strip page per moment, in frontend/build/play-through/<commit>/; one slot of the heavy queue. Exit 0 filmed, 3 a moment lost (named), 2 not played. Usage: just play-through [--table four] [--moments a,b] [--slow-at a,b]
+# One bot game filmed at the owner's phone width (411): every frame kept, a still at each rest, a strip page per moment, in frontend/build/play-through/<commit>/; one slot of the heavy queue. Exit 0 filmed, 3 a moment lost (named), 2 not played. Usage: just play-through [--table four|owners|wakers] [--games n] [--moments a,b] [--slow-at a,b]
 [positional-arguments]
 play-through *args:
     tool/heavy.py --name play-through -- python3 tool/phone_frames/play_through.py "$@"

@@ -1,0 +1,157 @@
+"""The tables the phone sits at (`just play-through --table <name>`): each its seats,
+its deck, the phone's games as host and its game as a guest. script.py plays them;
+.claude/guardrails/tests/test_play_through_tables.py holds that every role that wakes
+at night, read from the server's own registry, is the phone's in some game here.
+"""
+
+# The bots, in the order they sit down. The host bot makes the table of the join leg
+# and hosts the guest leg; the phone is GUEST there and "Host" in the host leg.
+NAMES = ["Bea", "Cal", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jon"]
+HOST_BOT = "Ada"
+GUEST = "Zoe"
+WORDS = {4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+
+
+class Table:
+    """A table: `games` are (the phone's role, the bots' roles in their order, the
+    centre) with the phone as host; `guest` the same with the phone as a guest (the
+    host bot first). `counted`: set for its number of seats, so 02 counts each join
+    ("5 of 6") in words the tool can see."""
+
+    def __init__(self, about, seats, deck, games, guest=None, counted=False):
+        self.about, self.seats, self.deck = about, seats, deck
+        self.games, self.guest, self.counted = games, guest, counted
+        for mine, theirs, centre in games + ([guest] if guest else []):
+            dealt = [mine, *theirs, *centre]
+            if len(theirs) != seats - 1 or sorted(dealt) != sorted(self.cards()):
+                raise ValueError(f"{about}: a game of {mine} does not fit its deck")
+
+    def __str__(self):
+        return self.about
+
+    def cards(self):
+        return [role for role, n in self.deck.items() for _ in range(n)]
+
+    def bots(self, guest=False):
+        return (
+            [HOST_BOT, *NAMES[: self.seats - 2]] if guest else NAMES[: self.seats - 1]
+        )
+
+    def roles(self):
+        """The phone's role in each of its games, host and guest."""
+        return [g[0] for g in self.games + ([self.guest] if self.guest else [])]
+
+
+TABLES = {
+    "four": Table(
+        "4 seats: the phone and three bots, 6 kinds of role",
+        4,
+        {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Troublemaker": 1,
+            "Drunk": 1,
+            "Villager": 1,
+            "Insomniac": 1,
+        },
+        [
+            (
+                "Drunk",
+                ["Werewolf", "Seer", "Villager"],
+                ["Werewolf", "Troublemaker", "Insomniac"],
+            ),
+            (
+                "Troublemaker",
+                ["Seer", "Werewolf", "Drunk"],
+                ["Werewolf", "Villager", "Insomniac"],
+            ),
+            (
+                "Villager",
+                ["Werewolf", "Werewolf", "Insomniac"],
+                ["Seer", "Troublemaker", "Drunk"],
+            ),
+            (
+                "Werewolf",
+                ["Werewolf", "Seer", "Troublemaker"],
+                ["Drunk", "Villager", "Insomniac"],
+            ),
+            (
+                "Insomniac",
+                ["Werewolf", "Werewolf", "Seer"],
+                ["Troublemaker", "Drunk", "Villager"],
+            ),
+        ],
+        # The Seer with 4 players: her "or" between the players and the centre.
+        guest=(
+            "Seer",
+            ["Werewolf", "Troublemaker", "Villager"],
+            ["Werewolf", "Drunk", "Insomniac"],
+        ),
+    ),
+    # The owner's table of 28 November 2026 ("The images are all gone dude"): six
+    # seats, nine cards of eight kinds, five of the six people guests.
+    "owners": Table(
+        "6 seats: the phone and five bots, 8 kinds of role (the owner's table)",
+        6,
+        {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Troublemaker": 1,
+            "Drunk": 1,
+            "Insomniac": 1,
+            "Minion": 1,
+            "Villager": 1,
+        },
+        [
+            (
+                "Minion",
+                ["Werewolf", "Seer", "Werewolf", "Villager", "Insomniac"],
+                ["Robber", "Troublemaker", "Drunk"],
+            ),
+            (
+                "Robber",
+                ["Werewolf", "Seer", "Troublemaker", "Minion", "Villager"],
+                ["Werewolf", "Drunk", "Insomniac"],
+            ),
+            (
+                "Seer",
+                ["Werewolf", "Werewolf", "Robber", "Drunk", "Insomniac"],
+                ["Troublemaker", "Minion", "Villager"],
+            ),
+        ],
+        guest=(
+            "Troublemaker",
+            ["Werewolf", "Seer", "Minion", "Villager", "Insomniac"],
+            ["Werewolf", "Robber", "Drunk"],
+        ),
+        counted=True,
+    ),
+    # The roles the other tables leave out: the Doppelganger's own window (the
+    # village asleep, 05, for everyone else) and the Masons.
+    "wakers": Table(
+        "5 seats: the phone and four bots, the Doppelganger and the Masons",
+        5,
+        {
+            "Doppelganger": 1,
+            "Mason": 2,
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Villager": 1,
+        },
+        [
+            (
+                "Mason",
+                ["Mason", "Werewolf", "Seer", "Werewolf"],
+                ["Doppelganger", "Robber", "Villager"],
+            ),
+            (
+                "Doppelganger",
+                ["Villager", "Werewolf", "Mason", "Mason"],
+                ["Werewolf", "Seer", "Robber"],
+            ),
+        ],
+        counted=True,
+    ),
+}

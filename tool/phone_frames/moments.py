@@ -130,6 +130,40 @@ class Run:
             )
         await self.note(name)
 
+    async def watch(self, name, seconds=3.0):
+        """The screen left alone for `seconds`, every frame kept (a film's: the clock
+        going down, a line arriving late). Not timed, not checked."""
+        if not (self.measuring and self.P.film):
+            await asyncio.sleep(seconds)
+            return
+        self.P.film.begin(name, "motion")
+        await self.P.screencast(True)
+        await asyncio.sleep(seconds)
+        await self.P.screencast(False)
+
+    async def story(self, name, toggle, steps=4, at=(0.5, 0.35)):
+        """A film's What happened: the control named by `toggle` opens the night, a
+        touch on the board (`at`, a share of the screen) is each next step, `steps`
+        of them, and the control again closes it. The map pass only finds the
+        control: the night is the phone's own, nothing the server sees."""
+        if not self.measuring:
+            self.boxes[name] = await self.P.find(toggle)
+            return
+        if not self.P.film:
+            return
+        P, box = self.P, self.boxes[name]
+        P.film.begin(name, "motion")
+        await P.screencast(True)
+        middle = (box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+        await P.touch(*middle)
+        for _ in range(steps):
+            await asyncio.sleep(1.5)
+            await P.touch(P.width * at[0], HEIGHT * at[1])
+        await asyncio.sleep(1.5)
+        await P.touch(*middle)
+        await self.quiet(gap=0.6)
+        await P.screencast(False)
+
     def _steps(self, since_s, box=None):
         return changes(self.P.shots, since_s, box, width=self.P.width)
 
@@ -245,8 +279,10 @@ class Run:
             raise Lost(name, f"none of {markers} showed within {most:.0f} s")
         await self.check(name, wall)
 
-    async def event(self, name, trigger, markers, most=6.0):
-        """A screen change the server causes (another player's request)."""
+    async def event(self, name, trigger, markers, most=6.0, held=None):
+        """A screen change the server causes (another player's request). `held`: the
+        name of a tap whose control a finger holds down from before the change until
+        it has come (the measured pass; a screen reader's map pass has no hold)."""
         P = self.P
         if not self.measuring:
             await P.want(markers)
@@ -272,8 +308,14 @@ class Run:
                 " time. Fix the script (script.py): make it a `run.wait`, or start it"
                 " before what brings the answer",
             )
+        box = self.boxes.get(held) if held else None
+        if box:
+            await P.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+            await asyncio.sleep(1.0)
         await trigger()
         came = await self._arrives(name, since, 30)
+        if box:
+            await P.lift()
         await self.quiet(most=most)
         t1 = await P.now()
         await P.screencast(False)
@@ -318,7 +360,9 @@ class Run:
             # A screen reader's hold is a tap ("Activate to show").
             await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
             if await P.seen(20) is None and not tolerate:
-                raise LookupError(f"{name}: none of {final} showed after the tap")
+                raise LookupError(
+                    f"{name}: none of {final} showed after the tap: {await P.text()}"
+                )
             await self.quiet(most=most)
             await self.record(name, wall, final)
             await self.note(name)
@@ -377,11 +421,18 @@ class Run:
             )
         self._done(name)
 
-    async def type_name(self, name):
+    async def type_name(self, name, fresh=False):
+        """`fresh`: a field that took the keyboard as its screen opened (a table's
+        link): a touch on blank ground first lets it go, so the touch on the field is
+        the one that gives it the keyboard."""
         P = self.P
+        key = "name field (fresh)" if fresh else "name field"
         if not self.measuring:
-            self.boxes["name field"] = await P.find("^Your name")
-        box = self.boxes["name field"]
+            self.boxes[key] = await P.find("^Your name")
+        box = self.boxes[key]
+        if fresh:
+            await P.touch(P.width / 2, 8)
+            await asyncio.sleep(0.5)
         # Until the field has the keyboard (set-up, not timed: a touch again if not),
         # and then the field must hold the name: the join screen's name (focused as it
         # opens) was never typed on the headless phone, and its Join was timed as a tap

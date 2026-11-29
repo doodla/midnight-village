@@ -188,8 +188,8 @@ prompt gets a line when state.md is stale.
 
 `runner.py` runs the rules in `config.toml` (deny or warn only; each, and adding one:
 `.claude/guardrails/README.md`). No subagent gets a connector; the lead keeps all (`test_no_connectors.py`). Tests: `just test-guardrails`
-(the tools' too: `test_play_through.py`). A test or check that scans repo files reads them
-from `tool/repo_files.py`, so a builder's worktree copy under `.claude/worktrees/` is never scanned.
+(the tools' too: `test_play_through*.py`). A check that scans repo files reads them from
+`tool/repo_files.py`, never a worktree copy under `.claude/worktrees/`.
 
 ## Agents (`.claude/agents/`, each pins model and effort)
 
