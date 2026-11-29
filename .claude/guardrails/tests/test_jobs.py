@@ -201,13 +201,17 @@ class Joining(Job):
     def setUp(self):
         super().setUp()
         (self.root / "f.txt").write_text("good\n")
-        git = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t"]
-        subprocess.run([*git, "add", "f.txt"], check=True)
-        subprocess.run(
-            [*git, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
-             "commit", "-qm", "f"],
-            check=True,
-        )  # fmt: skip
+        self.commit("f.txt")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def git(self, *args):
+        base = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run([*base, *args], check=True)
+
+    def commit(self, name):
+        self.git("add", name)
+        self.git("-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+                 "commit", "-qm", name)  # fmt: skip
 
     def changes(self):
         """(what changed between two starts, the change, the second start's steps from the
@@ -274,6 +278,56 @@ class Joining(Job):
                 self.assertEqual(jobs.verdict(state), first_said, change)
                 if first_said == "STOPPED":
                     self.assertIn(second.parent.name, state["run"]["stopped"])
+
+    def file_changes(self):
+        return [change for change in self.changes() if change[4] == "STOPPED"]
+
+    def test_an_ask_on_files_changed_since_the_start_names_them_and_never_passes(self):
+        for number, (change, make, *_) in enumerate(self.file_changes(), 1):
+            with self.subTest(change):
+                go, wait = self.gate(f"go-{number}")
+                read = self.tmp / f"read-{number}"
+                code = self.CHECK.format(read=str(read), wait=wait)
+                path = self.start("chk", [("chk", self.root, self.py(code))])
+                job = path.parent.name
+                until(read.exists, "the run read its files")
+                make()
+                names = jobs.git(self.root, "status", "--porcelain").split()[1::2]
+                began = time.monotonic()
+                with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 15):
+                    said, out = self.ask(job)
+                self.assertEqual(said, jobs.OLDER_EXIT, out)
+                self.assertLess(time.monotonic() - began, 8, "said at once")
+                go.write_text("")
+                self.ended(path)
+                with contextlib.chdir(self.root):
+                    for asked in (job, None):
+                        said, out = self.ask(asked)
+                        self.assertEqual(
+                            said,
+                            jobs.OLDER_EXIT,
+                            f"jobs.py:ask: job {job} answered {said} for files that"
+                            f" changed since it started ({change}). Fix: ask compares"
+                            ' state["files"] with the files now (since) and says so',
+                        )
+                        [line] = [x for x in out.splitlines() if "older files" in x]
+                        for name in names:
+                            self.assertIn(name, line)
+                self.assertFalse(jobs.result_of(path).read_text().startswith("**PASSED**"))
+                (self.root / "f.txt").write_text("good\n")
+                (self.root / "new.txt").unlink(missing_ok=True)
+                said, out = self.ask(job)
+                self.assertEqual(said, 0, out)
+                self.assertIn("for the files", out)
+                self.assertTrue(jobs.result_of(path).read_text().startswith("**PASSED**"))
+
+    def test_a_commit_of_the_files_a_job_ran_on_changes_nothing(self):
+        (self.root / "other.txt").write_text("x")
+        path = self.start("count", [("count", self.root, self.py("pass"))])
+        self.ended(path)
+        self.commit("other.txt")
+        said, out = self.ask(path.parent.name)
+        self.assertEqual(said, 0, out)
 
     def test_a_finished_job_is_never_handed_to_a_new_start(self):
         ran = self.tmp / "ran"
@@ -347,7 +401,7 @@ class Asking(Job):
             jobs.status("lost-1")
         self.assertIn("STOPPED", out.getvalue())
         said, out = self.ask("lost-1")
-        self.assertEqual(said, 1, out)
+        self.assertEqual(said, jobs.STOPPED_EXIT, out)
         self.assertIn("the run never started", out)
 
     def test_an_ask_never_holds_past_the_bound_and_says_what_finished(self):
@@ -364,7 +418,6 @@ class Asking(Job):
         self.assertIn("passed in", out)
         self.assertIn("now step 2 of 2, long", out)
         self.assertIn("ask again", out)
-        self.assertLessEqual(jobs.stretches(path)[-1]["seconds"], 4.5)
         go.write_text("")
         self.assertEqual(self.ask("two-1")[0], 0)
 
@@ -442,6 +495,7 @@ class KilledOutright(Job):
         self.assertEqual(jobs.verdict(state), "STOPPED")
         self.assertIn("killed outright", state["run"]["stopped"])
         self.assertTrue(jobs.result_of(path).read_text().startswith("**STOPPED**"))
+        self.assertEqual(self.ask(path.parent.name)[0], jobs.STOPPED_EXIT)
 
 
 class TheRecipes(unittest.TestCase):

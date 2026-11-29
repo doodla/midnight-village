@@ -5,7 +5,8 @@ helper never waits on it past its prompt cache and never writes a loop to poll i
     just heavy --start [--name N] <command...>   start any command as a job; returns at once
     just heavy --ask [<job>]       what has finished and the first failure; waits for the
                                    end at most the bound (exit 0 passed, 1 failed or failing,
-                                   3 still running: ask again). No job: this worktree's newest.
+                                   3 still running: ask again; 4 stopped, 5 its files changed
+                                   since: start again). No job: this worktree's newest.
     just heavy --status [<job>]    at once: queued behind how many, running which step, done
     just heavy --again <job>       runs a job's commands again, in the asker's environment
     tool/jobs.py front <name> [--queue] -- <command...>   a long recipe's one line (below)
@@ -21,15 +22,16 @@ Else (a helper's shell) the command starts as a job, and `front` returns at once
 
 A job is a folder `<HEAVY_DIR>/jobs/<job>/`: `state.json`, a log per step, and `result.md`,
 the one file its result is in, rewritten as each step starts and ends and while it runs;
-its first line says QUEUED, RUNNING, PASSED, FAILED or STOPPED. The run is
+its first line says QUEUED, RUNNING, PASSED, FAILED, STOPPED or OLDER FILES. The run is
 tool/job_run.py's, the hand-over's own: steps through the heavy queue, the first failure
 heard as it is printed, a warden that cleans up a run killed outright.
 
 A job's answer is for exactly what was asked. A start joins the job that runs it only on
-the same commands in the same folders, the same files (`fingerprint`) and the same
+the same commands in the same folders, the same files (`inputs`) and the same
 environment (`environment`: every variable but those a shell sets for itself); a running
 job of the same commands on files that changed since is stopped, and a new one starts. A
-finished job's result is never handed to a new start: ask it by name.
+finished job's result is never handed to a new start: ask it by name. Every answer names
+the files it is for; one asked after they changed names what changed and never passes.
 """
 
 import fcntl
@@ -49,6 +51,7 @@ from change_base import MAIN
 from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, load, save
 
 KEEP = 80
+STOPPED_EXIT, OLDER_EXIT = 4, 5
 SHELL_OWN = frozenset({"PWD", "OLDPWD", "SHLVL", "_", "HEAVY_SAY_FD"})
 QUICK = {"--list", "--plan", "--help", "-h"}
 ENTRY = Path(__file__).resolve()
@@ -85,19 +88,51 @@ def worktree(cwd: Path) -> Path:
     return Path(git(cwd, "rev-parse", "--show-toplevel").strip() or cwd)
 
 
-def fingerprint(root: Path) -> str:
-    """The files a job ran on: the commit and main's (a play-through films main too), what
-    differs from it, and every untracked file (by name, size and time), so the same command
-    on the same files is known."""
-    seen = hashlib.sha1(git(root, "rev-parse", "HEAD", MAIN).encode())
-    seen.update(git(root, "diff", "HEAD", "--binary").encode())
-    for name in git(root, "ls-files", "--others", "--exclude-standard").splitlines():
-        try:
-            info = (root / name).stat()
-            seen.update(f"{name}:{info.st_size}:{info.st_mtime_ns}".encode())
-        except OSError:
-            continue
-    return seen.hexdigest()
+def content(path: Path) -> str:
+    try:
+        return hashlib.sha1(path.read_bytes()).hexdigest() if path.is_file() else "gone"
+    except OSError:
+        return "gone"
+
+
+def inputs(root: Path) -> dict:
+    """The files a job runs on, apart from the commits they are in (committing what a job
+    ran on changes nothing): main's tip (a play-through films main too), HEAD's without a
+    main, and the content of each file that differs from it, untracked ones too."""
+    at = git(root, "rev-parse", "--verify", "-q", f"{MAIN}^{{commit}}").strip()
+    base = MAIN if at else "HEAD"
+    at = at or git(root, "rev-parse", "--verify", "-q", "HEAD").strip()
+    names = git(root, "diff", at, "--name-only", "-z").split("\0") if at else []
+    names += git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0")
+    return {"base": base, "at": at, "files": {n: content(root / n) for n in names if n}}
+
+
+def fingerprint_of(seen: dict) -> str:
+    return hashlib.sha1(json.dumps(seen, sort_keys=True).encode()).hexdigest()
+
+
+def since(state: dict) -> list[str]:
+    """What changed in the job's worktree since it started: [] when nothing did."""
+    now = inputs(Path(state["root"]))
+    if fingerprint_of(now) == state.get("files"):
+        return []
+    before = state.get("inputs") or {}
+    out = [now["base"]] if before.get("at") != now["at"] else []
+    old = before.get("files") or {}
+    out += sorted(
+        n for n in old.keys() | now["files"].keys() if old.get(n) != now["files"].get(n)
+    )
+    return out or ["the files"]
+
+
+def files_line(state: dict) -> str:
+    seen = state.get("inputs") or {}
+    names = sorted(seen.get("files") or {})
+    shown = ", ".join(names[:6]) + (f" and {len(names) - 6} more" if names[6:] else "")
+    at = f"{seen.get('base', MAIN)} {(seen.get('at') or '?')[:7]}"
+    return f"  for the files at its start: {at}" + (
+        f" with changes to {shown}" if names else ""
+    )
 
 
 def environment(env=None) -> str:
@@ -145,13 +180,16 @@ def took(state: dict) -> str:
     return heavy.span(end - run.get("started", state["created"]))
 
 
-def describe(state: dict, path: Path) -> list[str]:
-    """What a job has done so far and where it stands, in a few lines."""
+def describe(state: dict, path: Path, changed=()) -> list[str]:
+    """What a job has done so far, where it stands and for which files, in a few lines."""
     said = verdict(state)
+    if changed:
+        said += f", for older files ({', '.join(changed)} changed since),"
     inside = os.path.relpath(state["cwd"], state["root"])
     where = Path(state["root"]).name + ("" if inside == "." else f"/{inside}")
     out = [
-        f"job {state['job']}: {said} after {took(state)}: `{state['what']}` in {where}"
+        f"job {state['job']}: {said} after {took(state)}: `{state['what']}` in {where}",
+        files_line(state),
     ]
     total = len(state["steps"])
     for number, step in enumerate(state["steps"], 1):
@@ -183,12 +221,19 @@ def describe(state: dict, path: Path) -> list[str]:
     return out
 
 
-def write_result(state: dict, path: Path) -> None:
+def write_result(state: dict, path: Path, changed=None) -> None:
     said = verdict(state)
+    if changed is None:
+        changed = since(state) if said in ("PASSED", FAILED) else []
+    head = f"**{said}**: job {state['job']}"
+    if changed:
+        head = (
+            f"**OLDER FILES**: job {state['job']} {said}; since: {', '.join(changed)}"
+        )
     lines = [
-        f"**{said}**: job {state['job']}, `{state['what']}`, after {took(state)}.",
+        f"{head}, `{state['what']}`, after {took(state)}.",
         "",
-        *describe(state, path)[1:],
+        *describe(state, path, changed)[1:],
         "",
         f"Ask: `just heavy --ask {state['job']}` (answers within"
         f" {foreground.FOREGROUND_SECONDS} s). Run again: `just heavy --again {state['job']}`.",
@@ -267,7 +312,9 @@ def supersede(path: Path, by: str) -> None:
         job_run.stop(info, lock_of(path))
     state = load(path)
     if state and verdict(state) not in ("PASSED", FAILED):
-        state.setdefault("run", {})["stopped"] = f"the files changed: job {by} runs on them"
+        state.setdefault("run", {})["stopped"] = (
+            f"the files changed: job {by} runs on them"
+        )
         state["run"].setdefault("ended", time.time())
         publish(state, path)
 
@@ -282,7 +329,8 @@ def create(
         {"what": w, "folder": str(Path(f).resolve()), "command": c, "queue": queue}
         for w, f, c in steps
     ]
-    files, env = fingerprint(root), environment()
+    seen, env = inputs(root), environment()
+    files = fingerprint_of(seen)
     others = running(rows, root)
     for path, state in [] if again else others:
         if state.get("files") == files and state.get("env") == env:
@@ -303,6 +351,7 @@ def create(
         "cwd": str(Path(cwd).resolve()),
         "key": key_of(rows),
         "files": files,
+        "inputs": seen,
         "env": env,
         "created": time.time(),
         "steps": rows,
@@ -322,26 +371,10 @@ def started_text(path: Path, how: str) -> str:
     tail = " Carry on with other work and ask once at the end."
     return (
         f"{head}{tail}\n  ask: `just heavy --ask {job}` (answers within"
-        f" {foreground.FOREGROUND_SECONDS} s; exit 0 passed, 1 failed, 3 still running)\n"
+        f" {foreground.FOREGROUND_SECONDS} s; exit 0 passed, 1 failed, 3 still running,"
+        " 4 stopped, 5 its files changed since)\n"
         f"  result: {result_of(path)}"
     )
-
-
-def held(path: Path, what: str, began: float) -> None:
-    """Records how long an answer held the helper in the foreground (tool/foreground.py)."""
-    with (path.parent / "foreground.jsonl").open("a") as out:
-        out.write(
-            json.dumps({"what": what, "seconds": round(time.monotonic() - began, 1)})
-            + "\n"
-        )
-
-
-def stretches(path: Path) -> list[dict]:
-    try:
-        rows = (path.parent / "foreground.jsonl").read_text().splitlines()
-    except OSError:
-        return []
-    return [json.loads(row) for row in rows if row.strip()]
 
 
 def find(job: str | None) -> Path | None:
@@ -374,12 +407,11 @@ def settle(state: dict, path: Path) -> dict:
     return state
 
 
-def ask(job: str | None) -> int:
-    began = time.monotonic()
-    path = find(job)
-    if path is None:
-        print(f"heavy: no job {job or 'started from this worktree'}.", file=sys.stderr)
-        return 2
+def changes(state: dict) -> list[str]:
+    return [] if verdict(state) == "STOPPED" else since(state)
+
+
+def wait(path: Path, began: float) -> str:
     told = job_run.told_of(path)
     print(
         f"heavy: asking {path.parent.name}, at most {foreground.FOREGROUND_SECONDS} s:",
@@ -395,10 +427,34 @@ def ask(job: str | None) -> int:
         failing_ends=True,
     )
     job_run.keep_told(path, told)
-    held(path, "`just heavy --ask`", began)
+    return said
+
+
+def ask(job: str | None) -> int:
+    began = time.monotonic()
+    path = find(job)
+    if path is None:
+        print(f"heavy: no job {job or 'started from this worktree'}.", file=sys.stderr)
+        return 2
     state = settle(load(path), path)
-    print("\n".join(describe(state, path)))
-    said = verdict(state) if said != "FAILING" else said
+    changed, said = changes(state), ""
+    if not changed:
+        said = wait(path, began)
+        state = settle(load(path), path)
+        changed = changes(state)
+    if not alive(path):
+        write_result(state, path, changed)
+    print("\n".join(describe(state, path, changed)))
+    said = said if said == "FAILING" else verdict(state)
+    again = (
+        f"start it again (its `just` command, or `just heavy --again {state['job']}`)"
+    )
+    if said == "STOPPED":
+        print(f"heavy: stopped, so no answer: {again}.")
+        return STOPPED_EXIT
+    if changed:
+        print(f"heavy: no answer for the files as they are now: {again}.")
+        return OLDER_EXIT
     if said in ("RUNNING", "QUEUED"):
         print(
             f"heavy: still {said.lower()}: ask again (`just heavy --ask {state['job']}`)."
@@ -413,9 +469,12 @@ def status(job: str | None) -> int:
         print(f"heavy: no job {job or 'started from this worktree'}.", file=sys.stderr)
         return 2
     state = settle(load(path), path)
+    changed = changes(state)
     if alive(path):
         progress(state, path)
-    print("\n".join(describe(state, path)))
+    else:
+        write_result(state, path, changed)
+    print("\n".join(describe(state, path, changed)))
     return 0
 
 
@@ -438,7 +497,6 @@ def listing(limit: int = 8) -> list[str]:
 
 def start(argv: list[str], front: bool = False) -> int:
     """`--start [--name N] [--no-queue] -- cmd` and `front <name> [--queue] -- cmd`."""
-    began = time.monotonic()
     args, name, queue = list(argv), None, not front
     if front:
         name, args = args[0], args[1:]
@@ -456,7 +514,6 @@ def start(argv: list[str], front: bool = False) -> int:
         os.execvp(args[0], args)
     name = name or Path(args[0]).name
     path, how = create(name, [(name, Path.cwd(), args)], Path.cwd(), queue)
-    held(path, f"starting `{name}`", began)
     print(started_text(path, how))
     return 0
 

@@ -95,7 +95,7 @@ When a check is added, renamed or removed, change the job's `name:` and the rule
 commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), then import it again.
 
 **The hand-over and every job** (`tool/job_run.py`) hold no one past `tool/foreground.py`'s
-bound; READY names one commit's files, a job's answer its files and environment.
+bound; READY names a commit's files, a job's answer its files: no pass once changed.
 
 ## Adding a check
 

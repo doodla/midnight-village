@@ -30,9 +30,6 @@ overrides), the rest wait in the order they came.
   (`CI` set) one job has the whole machine, so nothing queues.
 - Each run records its time and its peak memory (the sum over every process it
   started) in `history.jsonl`, and prints them at the end: that is how SLOTS is chosen.
-  A run that held a helper in the foreground says so (`foreground`, `root`): its
-  command's own time, not its wait in the line; a run longer than tool/foreground.py's
-  bound is a job.
 - Two jobs that write one worktree's Flutter build folders never run at once (`uses`).
 
 State lives in `HEAVY_DIR` (default /tmp/midnight-village-heavy), shared by every
@@ -49,7 +46,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from heavy_uses import toplevel, uses  # noqa: E402
+from heavy_uses import uses  # noqa: E402
 
 # Measured on 27 Nov 2026, 15 GB and 4 cores: the largest job peaked at 3.2 GB, and five
 # Flutter builds at once restarted the machine. Re-measure when the machine changes.
@@ -417,14 +414,6 @@ def record(root: Path, row: dict) -> None:
         pass  # a history that cannot be kept is no reason to fail a job
 
 
-def held_a_helper(seconds: float) -> dict:
-    """A run a helper waited on in its own shell, not a job's step: how long, and where."""
-    env = os.environ
-    if env.get("CI") or env.get("HEAVY_JOB") or not env.get("CLAUDECODE"):
-        return {}
-    return {"foreground": round(seconds), "root": str(toplevel(Path.cwd()))}
-
-
 def passes_through(env) -> bool:
     return bool(env.get("HEAVY_SLOT")) or bool(env.get("CI"))
 
@@ -560,7 +549,6 @@ def main(argv: list[str]) -> int:
             "peak_mb": peak,
             "exit": code,
             "at": time.strftime("%Y-%m-%d %H:%M"),
-            **held_a_helper(took),
         },
     )
     for fd in slot_fds:

@@ -63,17 +63,17 @@ JOBS: tuple[Break, ...] = (
         f"{GUARDRAILS}/test_jobs.py::Asking.test_a_run_that_never_started_says_stopped",
     ),
     _job(
-        "a_wait_in_the_queue_counts_as_the_runs_time",
-        "a run's time in a helper's shell counts its wait for a slot, so one busy hour"
-        " marks a 30 s test run as holding the helper past the bound",
+        "an_ask_after_an_edit_says_passed_for_old_files",
+        "a helper edits while its job runs, as the brief says, asks at the end and is told"
+        " PASSED, exit 0, for files nothing tested",
         Edit(
-            "tool/heavy.py",
-            "**held_a_helper(took),",
-            "**held_a_helper(waited + took),",
-            within="main",
+            "tool/jobs.py",
+            'if fingerprint_of(now) == state.get("files"):',
+            "if True:",
+            within="since",
         ),
-        f"{GUARDRAILS}/test_heavy.py::Queue"
-        ".test_a_helpers_wait_in_the_line_is_not_counted_as_the_runs_time",
+        f"{JOINING}"
+        ".test_an_ask_on_files_changed_since_the_start_names_them_and_never_passes",
     ),
     _job(
         "a_foreground_call_may_wait_ten_minutes",
