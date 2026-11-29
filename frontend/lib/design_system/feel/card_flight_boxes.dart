@@ -1,24 +1,20 @@
 part of 'card_flight.dart';
 
 class _Hide extends SingleChildRenderObjectWidget {
-  const _Hide({required this.spot, required this.whole, super.child});
+  const _Hide({required this.spot, super.child});
 
   final _Spot? spot;
-  final bool whole;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _WholeBox(spot, whole: whole);
+  RenderObject createRenderObject(BuildContext context) => _HideBox(spot);
 
   @override
-  void updateRenderObject(BuildContext context, _WholeBox renderObject) =>
-      renderObject
-        ..spot = spot
-        ..whole = whole;
+  void updateRenderObject(BuildContext context, _HideBox renderObject) =>
+      renderObject.spot = spot;
 }
 
-/// Paints its child unless its spot's card is flying; laid out and hit as
-/// always.
+/// Paints its child unless its spot's card is flying (a take-off's, from
+/// then until it goes); laid out and hit as always.
 class _HideBox extends RenderProxyBox {
   _HideBox(this._spot);
 
@@ -61,46 +57,25 @@ class _HideBox extends RenderProxyBox {
   }
 }
 
-/// All of a take-off's child: hidden once its card flies while [whole] is
-/// set, and so until it is taken away.
-class _WholeBox extends _HideBox {
-  _WholeBox(super.spot, {required bool whole}) : _whole = whole;
-
-  bool _whole;
-  var _latched = false;
-
-  set whole(bool value) {
-    if (value == _whole) return;
-    _whole = value;
-    _latch();
-    markNeedsPaint();
-  }
-
-  void _latch() {
-    if (_whole && super._hidden) _latched = true;
-  }
-
-  @override
-  bool get _hidden => _latched;
-
-  @override
-  void _changed() {
-    _latch();
-    super._changed();
-  }
-
-  @override
-  void _join() {
-    super._join();
-    _latch();
-  }
-}
-
 class _PictureBox extends _HideBox {
   _PictureBox(super.spot);
 
-  Rect get drawnRect =>
-      MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
+  /// Where the picture is drawn, on the screen, in its own shape: centred on
+  /// it, as large as its larger side is drawn, so a turn or a squash keeps
+  /// the card's shape and a uniform scale is kept.
+  Rect get drawnRect {
+    final box = MatrixUtils.transformRect(
+      getTransformTo(null),
+      Offset.zero & size,
+    );
+    if (size.isEmpty) return box;
+    final scale = math.max(box.width / size.width, box.height / size.height);
+    return Rect.fromCenter(
+      center: box.center,
+      width: size.width * scale,
+      height: size.height * scale,
+    );
+  }
 
   @override
   void _join() {

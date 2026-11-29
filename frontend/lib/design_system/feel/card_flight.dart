@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -102,20 +104,13 @@ class _SpotScope extends InheritedWidget {
 }
 
 /// Where a card takes off ([tag]): the [CardFlightPicture] inside [child]
-/// is the card, hidden from the frame it flies; [whole] at take-off hides
-/// all of [child] from then until it goes, whatever [whole] says after (a
-/// face held up is put away: the flight carries a back, and a face let go
-/// of mid-flight does not turn back into sight).
+/// is the card; all of [child] is hidden from the frame it flies until it
+/// goes (the flight carries a back: a face up or turning, held or let go,
+/// goes with it and never turns back into sight).
 class CardFlightFrom extends StatefulWidget {
-  const CardFlightFrom({
-    super.key,
-    required this.tag,
-    this.whole = false,
-    required this.child,
-  });
+  const CardFlightFrom({super.key, required this.tag, required this.child});
 
   final CardFlightTag tag;
-  final bool whole;
   final Widget child;
 
   @override
@@ -153,7 +148,7 @@ class _CardFlightFromState extends State<CardFlightFrom> {
   @override
   Widget build(BuildContext context) => _SpotScope(
     spot: _spot,
-    child: _Hide(spot: _spot, whole: widget.whole, child: widget.child),
+    child: _Hide(spot: _spot, child: widget.child),
   );
 }
 

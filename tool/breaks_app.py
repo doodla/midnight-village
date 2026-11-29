@@ -270,15 +270,32 @@ APP: tuple[Break, ...] = (
     Break(
         name="card_flight_face_back_on_release",
         promise="one-look",
-        why="a face held as the night opens, let go during the flight, turns back"
-        " into sight on 04 while its back still flies: two own cards, one face up",
+        why="a face up on 04 as the night opens (held, or let go and still turning"
+        " back) stays in sight there while its back flies: two own cards, one face up",
         edits=(
             Edit(
-                CARD_FLIGHT_BOXES,
-                "  bool get _hidden => _latched;\n",
-                "  bool get _hidden => _whole && super._hidden;\n",
+                CARD_FLIGHT,
+                "    child: _Hide(spot: _spot, child: widget.child),\n",
+                "    child: widget.child,\n",
             ),
         ),
         tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+    ),
+    Break(
+        name="card_flight_squashed_by_a_turn",
+        promise="one-look",
+        why="the night opens while 04's card is turning: the flight takes off from the"
+        " turned card's bounding box, so the flying back is a narrow strip until it lands",
+        edits=(
+            Edit(
+                CARD_FLIGHT_BOXES,
+                "    if (size.isEmpty) return box;\n",
+                "    return box;\n",
+            ),
+        ),
+        tests=(
+            "frontend/test/design_system/feel/card_flight_test.dart",
+            "frontend/test/features/game/presentation/card_flight_shell_test.dart",
+        ),
     ),
 )

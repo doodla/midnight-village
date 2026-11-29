@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import '../../../helpers/finger.dart';
 import 'package:flutter/rendering.dart';
@@ -12,6 +13,8 @@ import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/paper_flip.dart';
 import 'package:midnight_village/design_system/primitives/player_token.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -161,12 +164,41 @@ void _faceAway(WidgetTester tester, Duration release, Duration elapsed) {
         '${_declared('CardFlightFrom')}: $when 04 paints '
         '$shown while its back flies to the board: two own cards, one face up. '
         'Fix: CardFlightFrom keeps all of its child hidden from a take-off '
-        'with whole: true until it is disposed, whatever whole says after.',
+        'until it is disposed.',
   );
   expect(
     _ownBacks(tester),
     hasLength(1),
     reason: '$when: one own card back in a frame',
+  );
+}
+
+/// Where `drawnRect` is declared, as `file:line`.
+String get _drawnRect {
+  const file = 'lib/design_system/feel/card_flight_boxes.dart';
+  final lines = File(file).readAsLinesSync();
+  final at = lines.indexWhere((l) => l.contains('Rect get drawnRect'));
+  return 'frontend/$file:${at + 1}';
+}
+
+/// The flying back has a card's own shape: between the shape of 04's card
+/// as laid out ([from]) and the board's, where it lands (the flying back is
+/// laid out at that size), never squashed by how 04's card is drawn.
+void _cardShaped(WidgetTester tester, Size from, String when) {
+  final rect = tester.getRect(_flying);
+  final to = tester.getSize(_flying);
+  final shapes = [from.width / from.height, to.width / to.height];
+  final (wide, narrow) = (shapes.reduce(math.max), shapes.reduce(math.min));
+  final (least, most) = (rect.width / wide, rect.width / narrow);
+  expect(
+    rect.height,
+    inInclusiveRange(least - 0.5, most + 0.5),
+    reason:
+        '$_drawnRect: $when the flying back is drawn ${rect.size}, not the '
+        'shape of 04\'s card $from or of the board\'s $to: it is squashed. '
+        'Fix: _PictureBox.drawnRect gives a flight\'s ends the picture\'s '
+        'own shape, centred where it is drawn, scaled by the larger of drawn '
+        'to laid-out width and height.',
   );
 }
 
@@ -185,7 +217,7 @@ Future<(Rect, ShellSetup)> _open(
   WidgetTester tester,
   _Case c, {
   bool disableAnimations = false,
-  List<TestGesture>? held,
+  Future<void> Function()? before,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = c.size;
@@ -198,7 +230,7 @@ Future<(Rect, ShellSetup)> _open(
     disableAnimations: disableAnimations,
   );
   await s.settle(tester);
-  if (held != null) held.add(await holdDown(tester, find.byType(FaceDownCard)));
+  await before?.call();
   s.answerMe(_at(sheet.recordedMe('me_choose_prompt_seer'), c.seats));
   s.resume();
   var last = tester.getRect(_onCard);
@@ -292,7 +324,12 @@ void main() {
         'let go ${release.inMilliseconds} ms into it',
         (tester) async {
           final fingers = <TestGesture>[];
-          final (_, s) = await _open(tester, first, held: fingers);
+          final (_, s) = await _open(
+            tester,
+            first,
+            before: () async =>
+                fingers.add(await holdDown(tester, find.byType(FaceDownCard))),
+          );
           expect(
             find.byType(HeldFace),
             findsOneWidget,
@@ -317,6 +354,63 @@ void main() {
           await s.close(tester);
         },
       );
+    }
+
+    /// The night opens [at] into 04's card turning: up ([lift] false, the
+    /// finger down) or back down ([lift], the face let go).
+    Future<void> openMidTurn(
+      WidgetTester tester,
+      Duration at, {
+      required bool lift,
+    }) async {
+      TestGesture? finger;
+      var from = Size.zero;
+      final (_, s) = await _open(
+        tester,
+        first,
+        before: () async {
+          from = tester.getSize(_onCard);
+          final card = find.byType(FaceDownCard);
+          if (lift) {
+            finger = await holdDown(tester, card);
+            await finger!.up();
+            await tester.pump();
+          } else {
+            finger = await tester.startGesture(tester.getCenter(card.first));
+            await tester.pump(HoldToReveal.holdDelay);
+          }
+          await tester.pump(at);
+        },
+      );
+      final when = lift ? 'turning back' : 'turning up';
+      var elapsed = Duration.zero;
+      while (_flying.evaluate().isNotEmpty) {
+        final now =
+            '$when ${at.inMilliseconds} ms, ${elapsed.inMilliseconds} '
+            'ms into the flight:';
+        _cardShaped(tester, from, now);
+        _faceAway(tester, Duration.zero, elapsed);
+        await tester.pump(fingerFrame);
+        elapsed += fingerFrame;
+      }
+      expect(elapsed, greaterThan(Duration.zero), reason: '$when: it flew');
+      if (!lift) await finger!.up();
+      await tester.pump(fingerFrame);
+      expect(_ownBacks(tester), ['the board\'s "You"']);
+      await s.close(tester);
+    }
+
+    for (final (lift, turn) in [
+      (false, HoldToReveal.flip),
+      (true, PaperFlip.turnBack),
+    ]) {
+      for (var at = Duration.zero; at <= turn; at += fingerFrame) {
+        testWidgets(
+          'the night opens ${at.inMilliseconds} ms into 04\'s card turning '
+          '${lift ? 'back' : 'up'}: the flying back keeps the card\'s shape',
+          (tester) => openMidTurn(tester, at, lift: lift),
+        );
+      }
     }
 
     testWidgets('the board takes a press during the flight, and a finger on '

@@ -75,8 +75,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
   /// The stage in which this phone held its card for a reveal that counts.
   String? _revealedIn;
 
-  var _faceUp = false;
-
   @override
   void initState() {
     super.initState();
@@ -180,11 +178,10 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     );
   }
 
-  /// The card the night board's "You" is carried from (`CardFlight`); a face
-  /// held up then is put away, so it goes face down.
+  /// The card the night board's "You" is carried from (`CardFlight`), face
+  /// down whatever is up as it goes.
   Widget _card(GameMe me, double width, double height) => CardFlightFrom(
     tag: CardFlightTag.own,
-    whole: _faceUp,
     child: TeachingHold(
       target: CardCopy.headline,
       face: me.report.card,
@@ -193,9 +190,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
       onRevealed: () {
         if (_revealedIn != me.stage) unawaited(_remember(me));
         if (mounted) setState(() => _revealedIn = me.stage);
-      },
-      onRevealChanged: (up) {
-        if (mounted && up != _faceUp) setState(() => _faceUp = up);
       },
       cover: (teaching) => FaceDownCard(
         size: FaceDownSize.hero,
