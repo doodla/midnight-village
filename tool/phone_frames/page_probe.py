@@ -261,15 +261,35 @@ class Page:
             "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
         )
 
-    async def hold_open(self, box, share, most):
-        """A finger down at the middle of `box` until `share` of the screen has
-        changed (what it holds shows): False, the finger lifted, after `most` s."""
+    async def hold_open(self, box, lit, most):
+        """A finger down at the middle of `box` until the face it holds is up and
+        still: the box's mean brightness has moved by `lit` (of 255) from the frame
+        before the touch and stopped moving. A press only shrinks the card, so a share
+        of changed pixels fired on the press, before the face. False, the finger
+        lifted, after `most` s."""
+        shots = sorted(self.shots, key=lambda s: s[0])
+        base = self._lit(shots[-1][1], box) if shots else None
         pressed = time.time()
         await self.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
-        if await self.changed(pressed, share, most):
-            return True
+        end, last = time.monotonic() + most, None
+        while base is not None and time.monotonic() < end:
+            after = sorted((s for s in self.shots if s[0] > pressed), key=lambda s: s[0])
+            now = self._lit(after[-1][1], box) if after else base
+            if abs(now - base) >= lit and last is not None and abs(now - last) < 2:
+                return True
+            last = now
+            await asyncio.sleep(0.25)
         await self.lift()
         return False
+
+    def _lit(self, jpeg, box):
+        """The mean brightness (0 to 255) of `box` (CSS px) in a frame."""
+        from PIL import ImageStat
+
+        img = _img(jpeg)
+        k = img.size[0] / self.width
+        x, y, w, h = (box[c] * k for c in ("x", "y", "w", "h"))
+        return ImageStat.Stat(img.crop((int(x), int(y), int(x + w), int(y + h)))).mean[0]
 
     async def lift(self):
         await self.cdp.send(

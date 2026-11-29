@@ -35,7 +35,10 @@ ACT_WAIT = 8.0
 ANSWER_DIFF = 0.04
 # A hold shows something while held: this share of the screen changes.
 HOLD_SHOWS = 0.03
-HOLD_SHOWS_MOST = 6.0  # s a hold held through a change may take to show
+# A held card's face is up: its box's mean brightness moved this much (of 255; the
+# 04 back reads 44, its face 131), within HOLD_SHOWS_MOST s.
+HOLD_LIT = 40
+HOLD_SHOWS_MOST = 6.0
 HOLD_CHECKED = 0.3  # holds at least this long (s) are checked so
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
