@@ -322,6 +322,21 @@ class TheScore(unittest.TestCase):
         self.assertIn("key.json, outside", said)
         self.assertIn("its reader used Bash", said)
 
+    def test_a_reader_that_hands_its_report_back_through_the_harness_is_not_void(self):
+        self.answer("opus", self.right, read=False)
+        for folder, entry in self.key["folders"].items():
+            where = self.out / folder
+            report = (self.reports / "opus" / f"{folder}.md").read_text()
+            self.read(
+                "opus",
+                folder,
+                ("Read", {"file_path": str(where / "READ-ME-FIRST.md")}),
+                ("SubagentHandback", {"message": report}),
+            )
+        code, said = self.score()
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("VOID", said)
+
     def test_a_report_with_no_transcript_of_its_reader_is_void(self):
         self.answer("opus", self.right, read=False)
         code, said = self.score()

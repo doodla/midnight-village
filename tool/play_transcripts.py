@@ -7,7 +7,9 @@ names an exam folder (`.../exam-NN`) and its `.meta.json`, when there is one, sa
 `play-tester`; its model is the one its replies name (or its
 `.meta.json`). A report is void when no transcript of its model and folder is found, when
 its reader was given another folder than the exam's, used a tool but Read and Glob, or read
-or globbed a path outside its folder (after `..` and links are resolved).
+or globbed a path outside its folder (after `..` and links are resolved). The harness's own
+hand-back call (`DELIVERY`), which every helper's transcript ends with, is how its report
+reaches the lead: it reads and runs nothing, so it is not counted.
 """
 
 import json
@@ -17,6 +19,7 @@ from pathlib import Path
 
 NAMED = re.compile(r"(/[^\s`'\"<>()]*?\bexam-\d\d)(?![\w-])")
 TOOLS = ("Read", "Glob")
+DELIVERY = "SubagentHandback"
 AGENT = "play-tester"
 
 
@@ -77,6 +80,8 @@ def outside(found, folder):
         return [f"its reader was given {found['given']}, not {folder}"]
     out = []
     for tool, given, cwd in found["calls"]:
+        if tool == DELIVERY:
+            continue
         if tool not in TOOLS:
             out.append(f"its reader used {tool}")
             continue
