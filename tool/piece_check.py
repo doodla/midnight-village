@@ -11,9 +11,11 @@ files. The ones nearest the changed code, and one import further, are run, with
 every test file you edited (`--far`, and `just handover`: all that can see it).
 So there is no table of "this test covers that file" to keep.
 
-- Backend: `just check`, then every backend test in parallel (about a minute and
-  a half; choosing among them does not pay, see `plan`); the migration tests when
-  a migration changed.
+Steps run cheapest first (`GUESSES`) and it stops at the first failure.
+
+- Backend: `just check`, then every backend test in parallel (a few minutes;
+  choosing among them does not pay, see `plan`); the migration tests when a
+  migration changed.
 - Frontend: analyze and format, then `flutter test` on the affected test files;
   the generated-code check when a file with generated parts changed.
 - Guardrails: when .claude/, tool/, a justfile or a workflow changed.
@@ -325,19 +327,20 @@ def plan(
 # ---- the run ---------------------------------------------------------------------
 
 # What a step takes on a builder's machine, in seconds, by the words its name
-# starts with or holds: a guess to plan by, said before anything runs.
+# starts with or holds (the medians of 37 hand-overs and 39 piece-checks, 22-29 Nov
+# 2026): a guess to plan by, said before anything runs, and the order steps run in.
 GUESSES = (
-    ("the end-to-end harness", 200),
+    ("the end-to-end harness", 220),
     ("the tap/hold check", 650),
-    ("checks", 25),
-    ("all backend tests", 130),
-    ("the migration tests", 40),
-    ("analyze", 30),
+    ("checks", 15),
+    ("all backend tests", 210),
+    ("the migration tests", 15),
+    ("analyze", 10),
     ("format", 5),
     ("all frontend tests", 500),
-    ("the screen states", 150),
-    ("generated code", 50),
-    ("guardrail tests", 20),
+    ("the screen states", 210),
+    ("generated code", 20),
+    ("guardrail tests", 50),
 )
 # A selected frontend run: the build, then each file.
 FRONTEND_START, FRONTEND_FILE = 25, 6
@@ -350,6 +353,18 @@ def guess(what: str, command: list[str]) -> int:
         files = sum(1 for part in command if part.endswith("_test.dart"))
         return FRONTEND_START + FRONTEND_FILE * files
     return next((seconds for words, seconds in GUESSES if what.startswith(words)), 60)
+
+
+def is_fast(command: list[str]) -> bool:
+    """A step that only reads and lints, outside the heavy queue: seconds, never a wait for
+    a slot. `just handover` runs these while the builder waits, the rest in the background."""
+    light = command[:1] == ["just"] and len(command) > 1 and command[1] in heavy.LIGHT
+    return light and not command[1].startswith("test")
+
+
+def ordered(steps: list[tuple[str, str, list[str]]]) -> list[tuple[str, str, list[str]]]:
+    """Cheapest first: a run that stops at its first failure stops as early as it can."""
+    return sorted(steps, key=lambda step: guess(step[0], step[2]))
 
 
 def minutes(seconds: float) -> str:
@@ -369,6 +384,21 @@ def run_aloud(command: list[str], folder: Path, what: str, started: float) -> in
                 f"   ... still running after {time.monotonic() - started:.0f} s: {what}",
                 flush=True,
             )
+
+
+def run_until_failure(steps) -> list[tuple[bool, str, float]]:
+    """Runs the steps in order and stops at the first that fails: (ok, what, seconds)."""
+    results = []
+    for number, (what, folder, command) in enumerate(steps, 1):
+        print(f"\n== {number}/{len(steps)} {what}", flush=True)
+        started = time.monotonic()
+        ok = run_aloud(command, ROOT / folder, what, started) == 0
+        took = time.monotonic() - started
+        results.append((ok, what, took))
+        print(f"== {'ok' if ok else 'FAILED'} in {took:.0f} s: {what}", flush=True)
+        if not ok:
+            break
+    return results
 
 
 def for_the_description() -> str:
@@ -393,11 +423,13 @@ def main(argv: list[str]) -> int:
     if not changed:
         print(f"piece-check: nothing changed against {base or base_ref(ROOT)}.")
         return 0
-    steps = plan(
-        changed,
-        everything="--far" in argv,
-        screens="--no-screens" not in argv,
-        both_widths="--both-widths" in argv,
+    steps = ordered(
+        plan(
+            changed,
+            everything="--far" in argv,
+            screens="--no-screens" not in argv,
+            both_widths="--both-widths" in argv,
+        )
     )
     # The plan first, always: what was seen and what will run, before any of it.
     print(
@@ -427,17 +459,12 @@ def main(argv: list[str]) -> int:
                 f"  {what}\n    ({folder}) {shown[:300]}{' ...' if len(shown) > 300 else ''}"
             )
         return 0
-    results = []
-    for number, (what, folder, command) in enumerate(steps, 1):
-        print(f"\n== {number}/{len(steps)} {what}", flush=True)
-        started = time.monotonic()
-        ok = run_aloud(command, ROOT / folder, what, started) == 0
-        took = time.monotonic() - started
-        results.append((ok, what, took))
-        print(f"== {'ok' if ok else 'FAILED'} in {took:.0f} s: {what}", flush=True)
+    results = run_until_failure(steps)
     print()
     for ok, what, took in results:
         print(f"{'ok  ' if ok else 'FAIL'} {took:5.0f} s  {what}")
+    for what, _, _ in steps[len(results) :]:
+        print(f"not run   {what} (an earlier step failed: fix it first)")
     print(for_the_description(), end="")
     if all(ok for ok, _, _ in results):
         print(

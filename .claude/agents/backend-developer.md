@@ -14,5 +14,3 @@ You build one backend or tool piece for Midnight Village.
 3. Run `just piece-check` while you work.
 4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Hand over with `just handover <file>` and reply in the shape
    your brief ends with.
-
-Stop before about 150 tool calls: commit what passes and hand back what is left.
