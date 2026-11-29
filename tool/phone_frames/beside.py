@@ -1,0 +1,292 @@
+"""A change's film beside main's: what differs, written for a reader and a program.
+
+`write(out, change, main, facts)` draws the strips (strip.py, main's film on the right
+half of every page) into `out`, then compares the two films moment by moment and writes
+`READ-ME-FIRST.md` and `changed.json` beside them. One game is about 56 pages: the
+read-me is how a reader finds the few that matter.
+
+The rule, for a still (the screen at rest) and a burst (the frames of a moment that
+moves) alike: each frame of one film is matched with the nearest frame of the same
+moment in the other film; a frame differs when even its nearest one differs by SAME of
+the screen or more (film.py's near-identical rule: a pixel moved by more than THRESHOLD
+of 255). So a burst caught at other instants (the camera's timing) still matches, and a
+frame drawn on one side and nowhere on the other (a bare sky where main has its board)
+does not. A moment's share is its worst frame's; changed moments are listed by it,
+biggest first. A burst whose frame count differs is said too, after them: the count
+moves with the camera's timing from one play to the next.
+"""
+
+import io
+import json
+import os
+
+import film
+import strip
+
+SAME = film.SAME
+FIRST = 12  # pages listed by name under "Open these first"
+
+
+def nearest(mine, theirs, distance):
+    """For each of `mine`: (its index, the nearest of `theirs`' index, the share)."""
+    out = []
+    for i, a in enumerate(mine):
+        if not theirs:
+            out.append((i, None, 1.0))
+            continue
+        shares = [distance(a, b) for b in theirs]
+        j = min(range(len(shares)), key=shares.__getitem__)
+        out.append((i, j, shares[j]))
+    return out
+
+
+def judge(name, kind, mine, theirs, distance, same=SAME):
+    """One moment's facts. `mine` and `theirs`: its frames' lines in each film."""
+    fact = {
+        "moment": name,
+        "kind": kind,
+        "frames": [x["n"] for x in mine],
+        "main_frames": [x["n"] for x in theirs],
+        "share": 0.0,
+        "new": [],
+        "missing": [],
+        "only": None,
+    }
+    if not mine or not theirs:
+        fact["only"] = "main" if theirs else "change"
+        fact["share"] = 1.0
+    for side, a, b in (("new", mine, theirs), ("missing", theirs, mine)):
+        for i, j, share in nearest(a, b, distance):
+            if share >= same:
+                closest = b[j]["n"] if j is not None else None
+                fact[side].append([a[i]["n"], closest, round(share, 4)])
+                fact["share"] = max(fact["share"], share)
+    fact["share"] = round(fact["share"], 4)
+    fact["differs"] = fact["share"] >= same
+    fact["count_differs"] = kind == "motion" and len(mine) != len(theirs)
+    return fact
+
+
+def compare(change, main, distance=None):
+    """Every moment of the two films in the change's order (then main's own), judged."""
+    distance = distance or Pictures(change, main).distance
+    out = []
+    for name, mine, theirs in strip.moments(film.read(change), film.read(main)):
+        lines = mine or theirs
+        kind = "still" if all(x["kind"] == "still" for x in lines) else "motion"
+        out.append(
+            judge(name, kind, sided(mine, "change"), sided(theirs, "main"), distance)
+        )
+    return out
+
+
+class Pictures:
+    """Grey pictures of two films' frames, read once each."""
+
+    def __init__(self, change, main):
+        self.folders = {"change": change, "main": main}
+        self.grey = {}
+
+    def distance(self, a, b):
+        return film.differing(self.picture(a), self.picture(b))
+
+    def picture(self, line):
+        side = line.get("side", "change")
+        k = (side, line["file"])
+        if k not in self.grey:
+            with open(os.path.join(self.folders[side], line["file"]), "rb") as f:
+                self.grey[k] = film.grey(f.read())
+        return self.grey[k]
+
+
+def sided(lines, side):
+    return [{**x, "side": side} for x in lines]
+
+
+def ranked(facts):
+    """Changed moments, biggest share first; then those whose burst only counts
+    differently; then the rest, in game order."""
+    changed = sorted(
+        (f for f in facts if f["differs"]), key=lambda f: (-f["share"], facts.index(f))
+    )
+    counted = [f for f in facts if f["count_differs"] and not f["differs"]]
+    rest = [f for f in facts if not f["differs"] and not f["count_differs"]]
+    return changed, counted, rest
+
+
+def pages_in_order(facts, pages):
+    changed, counted, rest = ranked(facts)
+    out = []
+    for f in changed + counted + rest:
+        out += [p for p in pages.get(f["moment"], []) if p not in out]
+    return out
+
+
+def percent(share):
+    return f"{share * 100:.1f}%" if share >= 0.001 else f"{share * 100:.2f}%"
+
+
+def what(f):
+    """One line: how a moment differs from main's."""
+    if f["only"] == "main":
+        return "only main has it (this change lost it or never played it)"
+    if f["only"] == "change":
+        return "only this change has it"
+    parts = []
+    for side, said in (("new", "drawn nowhere in main's"), ("missing", "of main's")):
+        rows = f[side]
+        if not rows:
+            continue
+        worst = max(rows, key=lambda r: r[2])
+        if side == "new":
+            parts.append(
+                f"{len(rows)} of {len(f['frames'])} frames {said} (worst #{worst[0]},"
+                f" {percent(worst[2])} of the screen against main's #{worst[1]})"
+            )
+        else:
+            parts.append(
+                f"{len(rows)} of {len(f['main_frames'])} {said} drawn nowhere here"
+                f" (worst main's #{worst[0]}, {percent(worst[2])} against #{worst[1]})"
+            )
+    if f["count_differs"]:
+        parts.append(f"{len(f['frames'])} frames, main {len(f['main_frames'])}")
+    return "; ".join(parts) or "the same"
+
+
+def summary(facts, pages):
+    stills = [f for f in facts if f["kind"] == "still"]
+    bursts = [f for f in facts if f["kind"] == "motion"]
+    changed, counted, _ = ranked(facts)
+    return {
+        "stills": len(stills),
+        "stills_differ": [f["moment"] for f in stills if f["differs"]],
+        "bursts": len(bursts),
+        "bursts_differ": [f["moment"] for f in bursts if f["differs"]],
+        "bursts_count_differs": [f["moment"] for f in bursts if f["count_differs"]],
+        "changed_in_order": [f["moment"] for f in changed],
+        "open": pages_in_order(facts, pages),
+        "changed_pages": [p for f in changed for p in pages.get(f["moment"], [])],
+    }
+
+
+def table_line(facts):
+    games = facts.get("games", 1)
+    parts = [f"table {facts.get('table', 'four')}", f"{games} game(s)"]
+    parts.append(f"moments: {facts.get('moments') or 'all'}")
+    parts.append(f"slowed clock: {facts.get('slow_at') or 'none'}")
+    return ", ".join(parts)
+
+
+def read_me(facts, judged, pages, sums):
+    t = io.StringIO()
+    w = t.write
+    w(f"# Play-through: {facts['ref']} merged with main\n\n")
+    w(f"- Played: {table_line(facts)}, at 411 points wide, on the slowed phone.\n")
+    w(
+        f"- This change: {facts['ref']} at {facts['sha'][:12]}, played merged with main"
+        f" as {facts['merged'][:12]}; its film: `change/`.\n"
+    )
+    reused = "kept from an earlier play" if facts.get("main_reused") else "played now"
+    w(
+        f"- Main: origin/main at {facts['main'][:12]}; its film ({reused}):"
+        f" `{facts['main_film']}`.\n"
+    )
+    for side, lost in (facts.get("lost") or {}).items():
+        if lost:
+            w(f"- {side}'s play lost a moment: its film stops there.\n")
+    w(
+        "- Every page: a moment, this change on the left, main on the right; `#n` is"
+        " the frame's number in its own film.\n\n"
+    )
+    changed, counted, _ = ranked(judged)
+    w("## Open these first\n\n")
+    if not changed:
+        w("No still and no burst differs from main's.\n\n")
+    for f in changed[:FIRST]:
+        files = ", ".join(pages.get(f["moment"], [])) or "no page"
+        w(f"1. {files}: **{f['moment']}** ({f['kind']}): {what(f)}\n")
+    if len(changed) > FIRST:
+        w(f"\n{len(changed) - FIRST} more changed moments: in the list below.\n")
+    w("\n## What differs from main's\n\n")
+    w(
+        f"- Stills: {len(sums['stills_differ'])} of {sums['stills']} differ"
+        f" (a frame differs when {percent(SAME)} of the screen or more differs from"
+        " the nearest one of main's)"
+        + (": " + "; ".join(sums["stills_differ"]) if sums["stills_differ"] else "")
+        + ".\n"
+    )
+    w(
+        f"- Motion bursts: {len(sums['bursts_differ'])} of {sums['bursts']} differ in"
+        " content"
+        + (": " + "; ".join(sums["bursts_differ"]) if sums["bursts_differ"] else "")
+        + ".\n"
+    )
+    w(
+        f"- Motion bursts whose frame count differs: {len(sums['bursts_count_differs'])}"
+        " (the camera catches 2 to 5 frames a second, so a count moves by one or two"
+        " from play to play)"
+        + (
+            ": " + "; ".join(counted_line(judged))
+            if sums["bursts_count_differs"]
+            else ""
+        )
+        + ".\n\n"
+    )
+    w("## Every moment, in the order played\n\n")
+    w(
+        "| | moment | kind | frames here / main | differs | pages |\n|---|---|---|---|---|---|\n"
+    )
+    for i, f in enumerate(judged, 1):
+        mark = what(f) if f["differs"] or f["count_differs"] else ""
+        files = ", ".join(pages.get(f["moment"], []))
+        w(
+            f"| {i} | {f['moment']} | {f['kind']} | {len(f['frames'])} /"
+            f" {len(f['main_frames'])} | {mark} | {files} |\n"
+        )
+    w("\n## Every page, changed ones first\n\n")
+    w(" ".join(sums["open"]) + "\n")
+    return t.getvalue()
+
+
+def counted_line(judged):
+    return [
+        f"{f['moment']} ({len(f['frames'])} / {len(f['main_frames'])})"
+        for f in judged
+        if f["count_differs"]
+    ]
+
+
+def write(out, change, main, facts):
+    """Strips beside main's, READ-ME-FIRST.md and changed.json in `out`."""
+    out, change, main = str(out), str(change), str(main)
+    for name in os.listdir(out):
+        if name.startswith("strip-") and name.endswith(".png"):
+            os.remove(os.path.join(out, name))
+    pages = strip.draw(change, beside=main, out=out)
+    judged = compare(change, main)
+    return record(out, facts, judged, pages)
+
+
+def record(out, facts, judged, pages):
+    sums = summary(judged, pages)
+    data = {
+        **{k: v for k, v in facts.items() if k != "reached"},
+        "reached": facts.get("reached", []),
+        "same": SAME,
+        "threshold": film.THRESHOLD,
+        **sums,
+        "moments": [{**f, "pages": pages.get(f["moment"], [])} for f in judged],
+    }
+    with open(os.path.join(out, "changed.json"), "w") as f:
+        json.dump(data, f, indent=1)
+    with open(os.path.join(out, "READ-ME-FIRST.md"), "w") as f:
+        f.write(read_me(facts, judged, pages, sums))
+    return data
+
+
+def write_stopped(out, ref, line):
+    """Nothing was played: the read-me and changed.json say why."""
+    with open(os.path.join(out, "changed.json"), "w") as f:
+        json.dump({"ref": ref, "played": False, "why": line}, f, indent=1)
+    with open(os.path.join(out, "READ-ME-FIRST.md"), "w") as f:
+        f.write(f"# Play-through: {ref}\n\nNothing was played. {line}\n")

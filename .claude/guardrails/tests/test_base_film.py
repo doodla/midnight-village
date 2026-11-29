@@ -1,0 +1,358 @@
+"""`just play-through <branch>`: main's film made once, the change merged with main,
+the two compared (tool/phone_frames/base_film.py, beside.py), without a browser.
+
+Main's film is kept per main commit and what was played (table, moments, the tool that
+plays), and asking again plays nothing; two branches share it. A still or a burst
+differs from main's only when a frame of it is near no frame of main's by film.py's
+threshold, so a burst caught at other instants does not; the read-me lists the biggest
+difference first. A change that reaches nothing a player sees, or that does not merge
+with main, plays nothing and says so.
+
+Run with: python3 -m unittest discover -s .claude/guardrails/tests
+"""
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+FRAMES = ROOT / "tool" / "phone_frames"
+sys.path.insert(0, str(FRAMES))
+import base_film  # noqa: E402
+import beside  # noqa: E402
+
+SAME = beside.SAME
+
+
+def args(**over):
+    a = {"table": "four", "moments": "", "slow_at": "", "games": 1, "always": False}
+    return argparse.Namespace(**{**a, **over})
+
+
+def frames(*pictures, kind="motion", start=1):
+    """Film lines whose `file` is the picture itself (a distance reads it)."""
+    return [{"n": start + i, "file": p, "kind": kind} for i, p in enumerate(pictures)]
+
+
+def by_letters(a, b):
+    """A seeded distance: pictures are words; each letter that differs is 1% of the
+    screen."""
+    a, b = a["file"], b["file"]
+    return sum(x != y for x, y in zip(a, b)) / 100 + abs(len(a) - len(b)) / 100
+
+
+class MainsFilmIsMadeOnce(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.env = unittest.mock.patch.dict(os.environ, {"PLAY_THROUGH_DIR": self.dir})
+        self.env.start()
+        self.played = []
+
+        def play(place, out, a, command):
+            out.mkdir(parents=True, exist_ok=True)
+            self.played.append(out)
+            return 0
+
+        self.patches = [
+            unittest.mock.patch.object(base_film, "play", play),
+            unittest.mock.patch.object(base_film, "checkout", lambda p, s: p),
+            unittest.mock.patch.object(base_film, "instrument", lambda: "tool-1"),
+        ]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.env.stop()
+
+    def film(self, a, main="a" * 40):
+        said = []
+        folder, reused, code = base_film.main_film(a, main, None, say=said.append)
+        return folder, reused, said
+
+    def test_asking_again_for_the_same_commit_plays_nothing_and_says_reused(self):
+        first, reused_first, _ = self.film(args())
+        second, reused_second, said = self.film(args())
+        self.assertEqual(first, second)
+        self.assertEqual((reused_first, reused_second), (False, True))
+        self.assertEqual(len(self.played), 1)
+        self.assertIn("main's film reused", said[0])
+        self.assertTrue(first.name.startswith("main-" + "a" * 12))
+
+    def test_two_branches_on_one_main_share_it_and_a_new_main_plays_again(self):
+        for branch in ("talk-deck", "clock-candle"):
+            base_film.main_film(args(ref=branch), "a" * 40, None, say=lambda _: None)
+        self.assertEqual(len(self.played), 1)
+        self.film(args(), main="b" * 40)
+        self.assertEqual(len(self.played), 2)
+
+    def test_another_table_moment_list_or_tool_is_another_film(self):
+        k = base_film.key(args(), "a" * 40, "tool-1")
+        names = {base_film.film_name(k)}
+        for other in (
+            base_film.key(args(table="six"), "a" * 40, "tool-1"),
+            base_film.key(args(moments="end board"), "a" * 40, "tool-1"),
+            base_film.key(args(slow_at="deal"), "a" * 40, "tool-1"),
+            base_film.key(args(games=3), "a" * 40, "tool-1"),
+            base_film.key(args(), "a" * 40, "tool-2"),
+        ):
+            names.add(base_film.film_name(other))
+        self.assertEqual(len(names), 6)
+        self.assertEqual(base_film.film_name(k), base_film.film_name(dict(k)))
+
+    def test_a_film_that_lost_a_moment_or_was_cut_short_is_played_again(self):
+        k = base_film.key(args(), "a" * 40, "tool-1")
+        folder = Path(self.dir) / "f"
+        folder.mkdir()
+        self.assertFalse(base_film.kept(folder, k))
+        (folder / "made.json").write_text(json.dumps({"key": k, "code": 3}))
+        self.assertFalse(base_film.kept(folder, k))
+        (folder / "made.json").write_text(json.dumps({"key": k, "code": 0}))
+        self.assertTrue(base_film.kept(folder, k))
+
+    def test_the_tool_that_plays_is_named_by_what_phone_frames_imports(self):
+        names = {p.name for p in base_film.local_imports(FRAMES / "phone_frames.py")}
+        self.assertTrue({"phone_frames.py", "moments.py", "film.py"} <= names)
+        self.assertNotIn("base_film.py", names)
+        self.assertNotIn("beside.py", names)
+
+
+class WhatDiffersFromMain(unittest.TestCase):
+    def test_the_same_still_does_not_differ_and_one_just_over_the_threshold_does(self):
+        same = beside.judge(
+            "02 table", "still", frames("abc"), frames("abc"), by_letters
+        )
+        self.assertFalse(same["differs"])
+
+        def share(n):
+            return lambda a, b: n
+
+        under = beside.judge("x", "still", frames("a"), frames("b"), share(SAME / 2))
+        at = beside.judge("x", "still", frames("a"), frames("b"), share(SAME))
+        self.assertEqual((under["differs"], at["differs"]), (False, True))
+
+    def test_a_burst_caught_at_other_instants_differs_only_in_its_count(self):
+        main = frames("dusk", "board", "board", start=400)
+        mine = frames("dusk", "board", start=410)
+        got = beside.judge("09 -> end board reveal", "motion", mine, main, by_letters)
+        self.assertEqual((got["new"], got["missing"]), ([], []))
+        self.assertFalse(got["differs"])
+        self.assertTrue(got["count_differs"])
+
+    def test_a_frame_drawn_nowhere_in_mains_burst_differs_with_both_numbers(self):
+        main = frames("board", "board", start=400)
+        mine = frames("sky..", "board", start=410)
+        got = beside.judge("09 -> end board reveal", "motion", mine, main, by_letters)
+        self.assertTrue(got["differs"])
+        self.assertEqual(got["new"], [[410, 400, 0.05]])
+        self.assertFalse(got["count_differs"])
+
+    def test_a_moment_only_one_film_has_is_the_biggest_difference(self):
+        got = beside.judge("g1 Drunk: 08 talk", "still", [], frames("talk"), by_letters)
+        self.assertEqual(
+            (got["only"], got["share"], got["differs"]), ("main", 1.0, True)
+        )
+
+
+class TheReadMe(unittest.TestCase):
+    def judged(self):
+        return [
+            beside.judge(
+                "01 first screen", "still", frames("aaa"), frames("aab"), by_letters
+            ),
+            beside.judge("02 table", "still", frames("abc"), frames("abc"), by_letters),
+            beside.judge(
+                "g1 Drunk: 09 -> end board reveal",
+                "motion",
+                frames("sky......", "board"),
+                frames("board", "board", "board"),
+                by_letters,
+            ),
+            beside.judge(
+                "g1 Drunk: 04 Ready",
+                "motion",
+                frames("a", "a"),
+                frames("a"),
+                by_letters,
+            ),
+        ]
+
+    def write(self):
+        out = tempfile.mkdtemp()
+        pages = {
+            "01 first screen": ["strip-001.png"],
+            "02 table": ["strip-002.png"],
+            "g1 Drunk: 09 -> end board reveal": ["strip-003.png", "strip-004.png"],
+            "g1 Drunk: 04 Ready": ["strip-005.png"],
+        }
+        facts = {
+            "ref": "end-board-bare",
+            "sha": "c" * 40,
+            "main": "a" * 40,
+            "merged": "d" * 40,
+            "main_film": "/cache/main/main-aaaa",
+            "main_reused": True,
+            "table": "four",
+            "games": 1,
+            "reached": ["frontend/lib/x.dart"],
+        }
+        data = beside.record(out, facts, self.judged(), pages)
+        return Path(out), data
+
+    def test_it_names_the_table_both_commits_and_puts_the_biggest_change_first(self):
+        out, data = self.write()
+        text = (out / "READ-ME-FIRST.md").read_text()
+        first = text.split("## Open these first\n\n", 1)[1].splitlines()
+        self.assertIn("g1 Drunk: 09 -> end board reveal", first[0])
+        self.assertIn("strip-003.png, strip-004.png", first[0])
+        self.assertIn("01 first screen", first[1])
+        for said in (
+            "table four",
+            "c" * 12,
+            "a" * 12,
+            "d" * 12,
+            "kept from an earlier play",
+        ):
+            self.assertIn(said, text)
+        self.assertEqual(
+            data["open"][:3], ["strip-003.png", "strip-004.png", "strip-001.png"]
+        )
+        self.assertEqual(data["open"][3], "strip-005.png")
+
+    def test_changed_json_holds_the_same_facts_for_a_program(self):
+        out, _ = self.write()
+        data = json.loads((out / "changed.json").read_text())
+        self.assertEqual(data["stills_differ"], ["01 first screen"])
+        self.assertEqual(data["bursts_differ"], ["g1 Drunk: 09 -> end board reveal"])
+        self.assertEqual(
+            data["bursts_count_differs"],
+            ["g1 Drunk: 09 -> end board reveal", "g1 Drunk: 04 Ready"],
+        )
+        self.assertEqual(
+            [m["moment"] for m in data["moments"]],
+            [
+                "01 first screen",
+                "02 table",
+                "g1 Drunk: 09 -> end board reveal",
+                "g1 Drunk: 04 Ready",
+            ],
+        )
+        self.assertEqual(data["same"], SAME)
+
+    def test_every_moment_is_listed_in_the_order_played(self):
+        out, _ = self.write()
+        text = (out / "READ-ME-FIRST.md").read_text()
+        table = text.split("## Every moment, in the order played", 1)[1]
+        at = [
+            table.index(m)
+            for m in ("01 first screen", "02 table", "09 -> end", "04 Ready")
+        ]
+        self.assertEqual(at, sorted(at))
+
+
+def repo():
+    """A seeded repository: main with a screen and a doc, origin/main pointing at it."""
+    d = Path(tempfile.mkdtemp())
+
+    def g(*a):
+        subprocess.run(
+            ["git", *a],
+            cwd=d,
+            check=True,
+            capture_output=True,
+            env={**os.environ, **base_film.FIXED},
+        )
+
+    g("init", "-q", "-b", "main")
+    (d / "frontend" / "lib").mkdir(parents=True)
+    (d / "frontend" / "lib" / "end_board.dart").write_text("art\n")
+    (d / "docs").mkdir()
+    (d / "docs" / "notes.md").write_text("notes\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "main")
+    g("update-ref", "refs/remotes/origin/main", "HEAD")
+    return d, g
+
+
+class NothingIsPlayed(unittest.TestCase):
+    def setUp(self):
+        self.dir, self.g = repo()
+        self.root = unittest.mock.patch.object(base_film, "ROOT", self.dir)
+        self.root.start()
+
+    def tearDown(self):
+        self.root.stop()
+
+    def branch(self, name, path, text, base="main"):
+        self.g("checkout", "-q", "-b", name, base)
+        (self.dir / path).write_text(text)
+        self.g("commit", "-q", "-am", name)
+        self.g("checkout", "-q", "main")
+
+    def test_a_change_to_words_only_says_nothing_a_player_sees_changed(self):
+        self.branch("words", "docs/notes.md", "more notes\n")
+        with self.assertRaises(base_film.Stop) as stop:
+            base_film.prepare("words", fetch=False)
+        self.assertEqual(stop.exception.code, 0)
+        self.assertIn("nothing a player sees changed", stop.exception.line)
+
+    def test_a_change_that_does_not_merge_with_main_says_so_and_names_the_file(self):
+        self.branch("bare-sky", "frontend/lib/end_board.dart", "no art\n")
+        self.g("checkout", "-q", "main")
+        (self.dir / "frontend/lib/end_board.dart").write_text("new art\n")
+        self.g("commit", "-q", "-am", "main moves on")
+        self.g("update-ref", "refs/remotes/origin/main", "HEAD")
+        with self.assertRaises(base_film.Stop) as stop:
+            base_film.prepare("bare-sky", fetch=False)
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("conflicts in frontend/lib/end_board.dart", stop.exception.line)
+
+    def test_a_change_a_player_sees_is_played_as_one_merged_commit_every_time(self):
+        self.branch("bare-sky", "frontend/lib/end_board.dart", "no art\n")
+        first = base_film.prepare("bare-sky", fetch=False)
+        again = base_film.prepare("bare-sky", fetch=False)
+        self.assertEqual(first["reached"], ["frontend/lib/end_board.dart"])
+        self.assertEqual(first["merged"], again["merged"])
+
+    def test_the_stop_is_written_in_the_folder_a_reader_is_given(self):
+        self.branch("words", "docs/notes.md", "more notes\n")
+        with (
+            unittest.mock.patch.object(subprocess, "run", wraps=subprocess.run),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = base_film.run(args(ref="words"), None)
+        self.assertEqual(code, 0)
+        out = self.dir / "frontend" / "build" / "play-through" / "words"
+        self.assertIn("Nothing was played", (out / "READ-ME-FIRST.md").read_text())
+        self.assertFalse(json.loads((out / "changed.json").read_text())["played"])
+
+    def test_what_reaches_a_player_is_read_from_what_run_sh_builds(self):
+        inputs = base_film.built_from()
+        self.assertIn("frontend/lib/", inputs)
+        self.assertIn("frontend/pubspec.yaml", inputs)
+        files = [
+            "docs/x.md",
+            "tool/phone_frames/strip.py",
+            "frontend/test/x_test.dart",
+            "backend/tests/test_x.py",
+            "backend/README.md",
+            "frontend/lib/x.dart",
+            "backend/apps/onuw/views.py",
+        ]
+        self.assertEqual(
+            base_film.reaches(files, inputs),
+            ["frontend/lib/x.dart", "backend/apps/onuw/views.py"],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
