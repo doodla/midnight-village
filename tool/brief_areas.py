@@ -170,6 +170,7 @@ AREAS: dict[str, dict] = {
             (ARCH, "paragraph", "Guards."),
             (ARCH, "paragraph", "As GitHub's backend job runs it."),
             (ARCH, "section", "Adding a check"),
+            (ARCH, "section", "Deleting a check"),
             (ARCH, "see", "The commit gate"),
             (ARCH, "see", "Claude Code hooks"),
         ],

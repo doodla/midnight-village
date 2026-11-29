@@ -85,7 +85,8 @@ copy-page *args:
 
 # Deliberate breaks that prove each guard bites: each break is put into a throwaway copy
 # of the tree and its focused tests must fail (tool/prove_guards.py). `just prove-guards <name>` runs one,
-# `--list` lists them, `--reached` only those this change touches (what `just handover` runs).
+# `--list` lists them, `--reached` only those this change touches (what `just handover` runs),
+# `--redundant [guard file]` lists the guards whose every break another also kills (deletes nothing).
 # GitHub runs the server's in "Backend Checks" and the app's in "Analyze and Format".
 prove-guards *args:
     @tool/heavy.py --name prove-guards -- tool/prove_guards.py {{args}}

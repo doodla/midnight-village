@@ -24,31 +24,13 @@ import re
 import time
 
 import checks
+from clock_box import clock_box
 from page_probe import HEIGHT, NODES, SLOWER, changes
 
 STEP = 0.03  # share that counts as a visible step of a screen filling in
 # A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
 # go still, so the film holds the motion through.
 SLOWED_MOST = 20.0
-# A stage clock's reading as the app labels it (ClockBanner.format: "57 s", "2:57").
-# The map pass keeps where it is on each screen at rest; a still's comparison leaves
-# that box out (beside.py), since the second it is caught at is the camera's.
-CLOCK = r"^\d+\s*s$|^\d+:\d\d$"
-# The box of the deepest semantics node whose whole text is `re` (a plain label is
-# drawn in a child span on the web, so its node's own text is read, not aria-label).
-_FIND_WHOLE = r"""([re]) => {
-  const host = document.querySelector('flt-semantics-host');
-  if (!host) return null;
-  const rx = new RegExp(re);
-  let found = null;
-  for (const e of host.querySelectorAll('flt-semantics')) {
-    const label = (e.getAttribute('aria-label') || e.innerText || '').trim();
-    const r = e.getBoundingClientRect();
-    if (rx.test(label) && r.width >= 2 && r.height >= 2)
-      found = {x: r.x, y: r.y, w: r.width, h: r.height};
-  }
-  return found;
-}"""
 
 
 def named(words, name):
@@ -142,9 +124,9 @@ class Run:
         await asyncio.sleep(seconds)
         clocks = self.boxes.setdefault("_clock", {})
         if not self.measuring:
-            box = await self.P.page.evaluate(_FIND_WHOLE, [CLOCK])
+            box = await clock_box(self.P.page)
             if box:
-                clocks[name] = {k: round(box[k], 1) for k in ("x", "y", "w", "h")}
+                clocks[name] = box
         if self.measuring and self.P.film:
             self.P.film.begin(name, "still", clock=clocks.get(name))
             await self.P.still()
@@ -153,6 +135,40 @@ class Run:
                 {"name": name, "kind": "screen", "t0": t0, "t1": await self.P.now()}
             )
         await self.note(name)
+
+    async def watch(self, name, seconds=3.0):
+        """The screen left alone for `seconds`, every frame kept (a film's: the clock
+        going down, a line arriving late). Not timed, not checked."""
+        if not (self.measuring and self.P.film):
+            await asyncio.sleep(seconds)
+            return
+        self.P.film.begin(name, "motion")
+        await self.P.screencast(True)
+        await asyncio.sleep(seconds)
+        await self.P.screencast(False)
+
+    async def story(self, name, toggle, steps=4, at=(0.5, 0.35)):
+        """A film's What happened: the control named by `toggle` opens the night, a
+        touch on the board (`at`, a share of the screen) is each next step, `steps`
+        of them, and the control again closes it. The map pass only finds the
+        control: the night is the phone's own, nothing the server sees."""
+        if not self.measuring:
+            self.boxes[name] = await self.P.find(toggle)
+            return
+        if not self.P.film:
+            return
+        P, box = self.P, self.boxes[name]
+        P.film.begin(name, "motion")
+        await P.screencast(True)
+        middle = (box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+        await P.touch(*middle)
+        for _ in range(steps):
+            await asyncio.sleep(1.5)
+            await P.touch(P.width * at[0], HEIGHT * at[1])
+        await asyncio.sleep(1.5)
+        await P.touch(*middle)
+        await self.quiet(gap=0.6)
+        await P.screencast(False)
 
     def _steps(self, since_s, box=None):
         return changes(self.P.shots, since_s, box, width=self.P.width)
@@ -171,7 +187,7 @@ class Run:
         """Map pass: the actions the step sent at once and its answer's picture."""
         soon = checks.actions(self.P.sent, wall, wall + checks.ACT_SOON)
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
-        words = [m for m in sorted(seen, key=seen.get) if m[:1] not in ("!", "~")]
+        words = [m for m in sorted(seen, key=seen.get) if m[:1] not in ("!", "~", "=")]
         answer = None
         for word in words:
             box = await self.P.page.evaluate(_FIND_ANY, [re.escape(word), 0])
@@ -184,7 +200,7 @@ class Run:
                     "png": base64.b64encode(crop).decode(),
                 }
                 break
-        if answer is None and any(m[:1] not in ("!", "~") for m in markers):
+        if answer is None and any(m[:1] not in ("!", "~", "=") for m in markers):
             # Words it waits for that never showed: the script's words are stale.
             print(
                 f"[phone-frames] map: {name}: none of {markers} showed as words, so its"
@@ -229,11 +245,11 @@ class Run:
         )
         return bool(shots) and checks.shows(answer, shots[-1][1], self.P.width)
 
-    async def _arrives(self, name, since, most):
-        """Until the step's answer shows (or, for a step whose answer is words going
-        away, until the screen changes at all): False after `most` seconds."""
+    async def _arrives(self, name, since, most, share=STEP):
+        """Until the step's answer shows (or, for a step with no answer to picture,
+        until `share` of the screen changes): False after `most` seconds."""
         if self._shows(name) is None:
-            return await self.P.changed(since, STEP, most)
+            return await self.P.changed(since, share, most)
         end = time.monotonic() + most
         while time.monotonic() < end:
             if self._shows(name):
@@ -269,8 +285,11 @@ class Run:
             raise Lost(name, f"none of {markers} showed within {most:.0f} s")
         await self.check(name, wall)
 
-    async def event(self, name, trigger, markers, most=6.0):
-        """A screen change the server causes (another player's request)."""
+    async def event(self, name, trigger, markers, most=6.0, held=None, share=STEP):
+        """A screen change the server causes (another player's request). `held`: the
+        name of a tap whose control a finger holds down from before the change until
+        it has come (the measured pass; a screen reader's map pass has no hold).
+        `share`: how much of the screen a change with no answer to picture moves."""
         P = self.P
         if not self.measuring:
             await P.want(markers)
@@ -296,13 +315,19 @@ class Run:
                 " time. Fix the script (script.py): make it a `run.wait`, or start it"
                 " before what brings the answer",
             )
+        box = self.boxes.get(held) if held else None
+        if box:
+            await P.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+            await asyncio.sleep(1.0)
         await trigger()
-        came = await self._arrives(name, since, 30)
+        came = await self._arrives(name, since, 30, share)
+        if box:
+            await P.lift()
         await self.quiet(most=most)
         t1 = await P.now()
         await P.screencast(False)
         await self.filmed()
-        steps = [(round(t * 1000), s) for t, s in self._steps(since) if s > STEP]
+        steps = [(round(t * 1000), s) for t, s in self._steps(since) if s > share]
         if not came or not steps:
             raise Lost(name, f"none of {markers} showed within 30 s of it")
         await self.check(name, since)
@@ -342,7 +367,9 @@ class Run:
             # A screen reader's hold is a tap ("Activate to show").
             await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
             if await P.seen(20) is None and not tolerate:
-                raise LookupError(f"{name}: none of {final} showed after the tap")
+                raise LookupError(
+                    f"{name}: none of {final} showed after the tap: {await P.text()}"
+                )
             await self.quiet(most=most)
             await self.record(name, wall, final)
             await self.note(name)
@@ -401,11 +428,18 @@ class Run:
             )
         self._done(name)
 
-    async def type_name(self, name):
+    async def type_name(self, name, fresh=False):
+        """`fresh`: a field that took the keyboard as its screen opened (a table's
+        link): a touch on blank ground first lets it go, so the touch on the field is
+        the one that gives it the keyboard."""
         P = self.P
+        key = "name field (fresh)" if fresh else "name field"
         if not self.measuring:
-            self.boxes["name field"] = await P.find("^Your name")
-        box = self.boxes["name field"]
+            self.boxes[key] = await P.find("^Your name")
+        box = self.boxes[key]
+        if fresh:
+            await P.touch(P.width / 2, 8)
+            await asyncio.sleep(0.5)
         # Until the field has the keyboard (set-up, not timed: a touch again if not),
         # and then the field must hold the name: the join screen's name (focused as it
         # opens) was never typed on the headless phone, and its Join was timed as a tap

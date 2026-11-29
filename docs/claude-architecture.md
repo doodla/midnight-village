@@ -19,32 +19,15 @@ was typed (`-a`, pathspecs, `-C`, global options):
   `git commit`, which runs `pre-commit`; a fast-forward makes no commit.
 - `commit-msg`: the subject reads `type(scope): description` (git's merge and revert subjects pass).
 
-Routing and what each block runs (`.claude/hooks/lib/gate.sh`, mode "fast"):
+Which checks a path needs, the record of what already passed, and the 100 s stop: the comments of
+`.claude/hooks/lib/gate.sh`. Markdown runs only the link
+check; no test suite runs in a commit, so a commit needs no long Bash timeout. A broken or missing `gate.sh` blocks
+every commit.
 
-| Paths | Block | Fast checks |
-|---|---|---|
-| `backend/**` (not Markdown), `docs/specs/onuw/recommended-setups.md` | backend | the root `just check` (its steps: `just --show check`) |
-| `frontend/**` (not Markdown) | frontend | `just analyze`, `just flutter-format-check` |
-| `contract_samples/**` | backend, frontend | both of the above |
-| `.claude/**` (not skills), `tool/**`, `.github/**`, `docs/dev/main-ruleset.json`, root `justfile` | guardrails | `just test-guardrails`: guardrail, gate-routing and workflow tests |
-| Markdown, `docs/**` | none | only the link check (under a second) |
-| anything else | backend, frontend | both of the above |
-
-A block that already passed on the same inputs (its files, `backend/.env`, the root `justfile`,
-tool versions; recorded in the git dir for 14 days) is not run again; a `just gate-full` pass
-counts. A block is stopped after 100 s, which blocks. A broken or missing `gate.sh` blocks every
-commit. No test suite runs in a commit, so a commit needs no long Bash timeout.
-
-`just gate-full [backend|frontend|guardrails ...]` (`.claude/hooks/gate-full.sh`, mode "full") runs every
-required GitHub check that can run here, in parallel, with times, and ends by naming the ones only
-GitHub runs (`GATE_FULL_SKIPS` in `.claude/hooks/lib/gate.sh`). A pass is recorded.
-`.claude/guardrails/tests/test_gate_full.py` holds its steps and that list to the workflows, and that a
-recipe of `backend/` or `frontend/` found at the root means the same there (`check-backend`,
-`test-backend`, `flutter-test`, `flutter-format-check` carry the folder's own meaning).
-An old name stays in its folder as a stub in the `renamed` group (`cd frontend && just test` fails
-with `renamed: just flutter-test`), never falling back to the root's recipe of that name: the test
-reads the group as the rename table, and fails a name a folder had on main that it no longer has.
-`.claude/hooks/test_gate_routing.sh` checks routing and that a commit runs no suite.
+`just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
+recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). A recipe found at the root means
+the same in `backend/` and `frontend/`; an old name stays in its folder as a stub in the `renamed` group, never
+falling back to the root's recipe of that name.
 
 ## GitHub: the wall (`.github/workflows/`)
 
@@ -68,13 +51,8 @@ merge for ever) or has a job with no name or time limit.
 | `Web page smoke` | `just web-smoke` |
 <!-- end generated -->
 
-Not part of the wall, and told in `docs/dev/deploy-vercel.md`: `android-download.yml` (the
-Android app's rolling release), `deployed-check.yml` (after each merge: `tool/promote_live.py`
-moves `live-server` and `live-app`, then `tool/deployed_check.py` proves the live server and app
-work together), `live-watch.yml` (the same check every 6 hours), the live-branch rulesets in
-`docs/dev/rulesets/` rehearsed by `live-rehearsal.yml`, and the way back, `just revert-release`.
-Their rules are held by `.claude/guardrails/tests/test_workflows.py` and the tests named after
-their tools; the wall's rules above apply to every other workflow.
+Not part of the wall: the release and live-check workflows, told in `docs/dev/deploy-vercel.md` and held by
+`.claude/guardrails/tests/test_workflows.py`.
 
 **Words added.** `tool/words_added.py` (in `just guard-edits`): a copy class with more words
 than on main needs a line under `Words added` in the pull request's description
@@ -96,40 +74,8 @@ errors swallowed in silence (`just lint-tools` in `backend/`).
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`).
 
-Each of these tools says what it does in its docstring and is held by the test of its name in
-`.claude/guardrails/tests/`:
-
-- `tool/tidy.py` (`just tidy`, and the session-start hook): gives build output and merged
-  worktrees back; never a helper's worktree.
-- `tool/copy_page.py` (`just copy-page`; in `just check`): fails a spec that names a copy key
-  that does not exist or quotes a key's words. The copy's one home is
-  `frontend/lib/design_system/copy/`.
-- `tool/brief.py`, `tool/brief_areas.py` (`just brief`), `tool/handover.py` (`just handover`,
-  the one way to hand over: it refuses work not committed, pushed and mergeable, and says which
-  of GitHub's checks ran here, never "GitHub will pass"), `tool/failed_tests.py`.
-- `tool/root_recipes.py`: every recipe of `frontend/` and `backend/` also exists at the root
-  (`--fix` writes the line).
-- `tool/context_budget.py` (in `just check` and the commit gate; `--report`): the tokens of each
-  CLAUDE.md, brief, role's read-first path, skill file and the whole instruction surface, held
-  like file sizes: under its limit on main it may not pass it, over it it may not grow. The
-  surface leaves out the parked ideas for later games (`PARKED`), until a document tells its
-  reader to read one. The screen and design-system briefs quote every bold rule of
-  `frontend/docs/app-rules.md`.
-- `tool/check_instruction_links.py` (in `just check`; staged text in the commit gate; `--fix`):
-  every path, quoted section and `just` recipe a tracked Markdown file names exists.
-- `tool/gen_docs.py` (in `just check`; `--fix`): writes every `generated by tool/gen_docs.py`
-  block (CLAUDE.md commands, the screens and sizes, the checks and agents tables below, the
-  design system's parts from each file's doc comment).
-- `tool/doc_lines.py` (in `just check`; `--fix`): no prose line over 200 characters.
-- `tool/heavy.py` (`just heavy <command...>`, `--status`, `--alone` for a speed measurement):
-  every heavy command waits for one of a few slots.
-- `tool/piece_check.py` (`just piece-check`): between edits, the fast checks and only the tests
-  and screen states the change can reach; it ends with the lines the pull request must carry.
-- `frontend/tool/web_build_cached.sh`: a tool reuses a finished web build unless its inputs
-  changed. `test_tap_hold_parts.py` fails a hold in `frontend/lib` that
-  `tool/tap_hold/parts.py` does not touch.
-- `test_checkout_whole.py`: every shell script parses, lint and type tools run as
-  `uv run --group lint <tool>`, and `tool/ensure_env.sh` writes a missing `backend/.env` only.
+Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
+`.claude/guardrails/tests/`. `just handover` is the one way to hand over. The copy's one home is `frontend/lib/design_system/copy/`.
 
 **As GitHub's backend job runs it.** That job has no Flutter, so `just test-guardrails` runs its tests with Flutter and Dart
 off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_path_without.py`): a test that runs them fails on a builder's
@@ -162,33 +108,38 @@ A check every agent runs into costs every agent, so a new one is accepted only w
 
 A check that cannot meet these is not added: say so instead.
 
+## Deleting a check
+
+A check may go only when:
+1. every recorded break it kills another guard kills too (`just prove-guards --redundant <file>` lists it, never deletes; a model's verdict, such as the play-tester's, is never a killer);
+2. its cases are inside that guard's: read both and say in the pull request which case answers which, because the breaks prove only the mistakes recorded;
+3. it costs something measured: minutes on every run, or red runs that were not faults.
+
+It goes in one change with its breaks re-pointed to the other guard.
+
 ## Claude Code hooks (`.claude/settings.json`; timeouts in seconds)
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
 a session whose shell sits in `backend/` or `frontend/` must still find the script.
 A Bash guard whose script is missing lets the command run and warns (the git hooks are the gate).
 
-| Event | Script | Does |
-|---|---|---|
-| PreToolUse Agent, Task, Workflow | `.claude/guardrails/runner.py` | Blocks a subagent not pinned to `opus`, `sonnet` or `haiku` (on trial) with an effort, a fork, and a type not in `.claude/agents/`. |
-| PreToolUse `mcp__` tools | `.claude/guardrails/runner.py` | Refuses a subagent's call (it has `agent_id`); the lead's goes. |
-| PreToolUse Bash | `.claude/hooks/git_guard.py` | Stops the commands that would skip the commit gate (`--no-verify`, a changed hooks path, a push to `live-server` or `live-app`, and the rest its docstring lists), reading the command as the shell would (`.claude/hooks/shell_text.py`). Not a wall: GitHub is. Tests: `.claude/guardrails/tests/test_git_guard.py`. |
-| SessionStart startup, resume, compact | `.claude/hooks/session-start.sh` | Turns the commit gate on (above); starts Postgres when it is installed and down; warns when the checkout is behind the remote's main (every hook, guard and instruction comes from it) and when a hook script the settings run is missing; never fails the session. A fresh container's tools: `tool/bootstrap_container.sh` (`docs/dev/environment.md`). |
-| PreToolUse Bash | `.claude/hooks/poll_guard.py` | Refuses a sleep loop that waits on another job and says what to do instead: start it once with `run_in_background` (what counts: its docstring). A reminder, not a wall; fails open. Tests: `.claude/guardrails/tests/test_poll_guard.py`. |
-| PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` | Formats the edited `.py` (the ruff in `uv.lock`: `uv run --group lint`, never one from PATH) or `.dart` file. |
-| SessionStart (as above), UserPromptSubmit | `.claude/hooks/lead_state.py` | Lead mode, below. Fails open. Tests: `test_lead_state.py`. |
-| Stop | `.claude/hooks/verify-done.sh` | With uncommitted `.py`/`.dart` work, runs the fast checks it touches (as the commit gate does), unless they already passed on the same inputs. No test suite. |
+Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
+wall (GitHub is), and fails open.
 
-**Lead mode**: only for the session that ran `tool/lead_mode.py on` (its id in `.claude/lead/on`),
-never a subagent, the lead's notes outside git (`.claude/lead/standing.md`, `state.md`) come back
-after a compaction, resume or start, a hook each (one's text is cut at 10,000 characters); a
-prompt gets a line when state.md is stale.
+| Event | Script |
+|---|---|
+| PreToolUse Agent, Task, Workflow; `mcp__` tools | `.claude/guardrails/runner.py`: repo agents only, model and effort pinned; no connector for a subagent |
+| PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops) |
+| SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind main |
+| SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on`; the lead's notes and the header that says how to keep them |
+| PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |
+| Stop | `.claude/hooks/verify-done.sh`: the fast checks uncommitted `.py`/`.dart` work touches |
 
 ## Guardrails (`.claude/guardrails/`)
 
 `runner.py` runs the rules in `config.toml` (deny or warn only; each, and adding one:
 `.claude/guardrails/README.md`). No subagent gets a connector; the lead keeps all (`test_no_connectors.py`). Tests: `just test-guardrails`
-(the tools': `test_play_through.py`, seeded tables too, `test_base_film.py`). A test or check that scans repo files reads them
+(the tools' too: `test_play_through*.py`, seeded tables, `test_base_film.py`). A test or check that scans repo files reads them
 from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned.
 
 ## Agents (`.claude/agents/`, each pins model and effort)
@@ -217,5 +168,13 @@ How to use them: `docs/dev/running-the-work.md`, "Lean helpers".
 `correct` turns a mistake into a check, its break in `just prove-guards`, or says none is honest. In `no-comments` one haiku per file proposes (`sorter.md`);
 `tool/comment_rows.py` checks the answers and deletes only what `tool/empty_comments.py` proves
 says nothing (`.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`). Adapted from pstack, MIT: `.claude/skills/NOTICE`.
-Every skill is measured and link-checked like any instruction (`tool/skills.py`). An agent names the skill and its file in the
+The lead's, owner-started (`disable-model-invocation`), from Matt Pocock's (same file):
+- `chief-of-staff`: who the lead is; the owner's words verbatim (`test_lead_skills.py`).
+- `to-spec`: a spec from what was said, its stories walked by who is there, as an issue.
+- `to-tickets`: the spec cut into vertical slices that name their blockers, as its sub-issues.
+- `implement-spec`: a fresh builder per ticket over the graph; a spec branch for what players see.
+- `retro`: a look back at one helper's session, filed as issues.
+`writing-for-agents` (model-invoked, same source): the levers for any document an agent reads.
+Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
+capped per file but not in the surface, since no helper can reach it (`tool/context_budget.py`). An agent names the skill and its file in the
 step that uses it and reads it then; `test_agent_briefs.py` fails a named skill an agent cannot load.

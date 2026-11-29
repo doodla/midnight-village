@@ -7,7 +7,7 @@
   `ms` (since its moment began), `moment` (its name), `kind` (`still`: the screen at
   rest; `motion`: a screencast frame of a moment that moves), `slowed` (shot under the
   slowed clock, `--slow-at`), `count` (how many frames it stands for) and, on a still
-  of a timed screen, `clock` (where its stage clock reads, in CSS px: moments.CLOCK);
+  of a timed screen, `clock` (where its stage clock reads, in CSS px: clock_box.CLOCK);
 - `moments.json` (written by `index`): each moment in order with its frames and the
   strip pages it is on, and the moment the run lost, if it lost one.
 

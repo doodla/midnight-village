@@ -17,7 +17,7 @@ moves with the camera's timing from one play to the next.
 
 A still of a timed screen leaves its stage clock's reading out (CLOCK, said in the
 read-me): the box where the app's own semantics label the clock in the map pass
-(moments.CLOCK), on either film's still, padded by CLOCK_PAD. Which second a still
+(clock_box.CLOCK), on either film's still, padded by CLOCK_PAD. Which second a still
 is caught at is the camera's; the clock's number is the app's only at a tick.
 """
 

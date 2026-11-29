@@ -18,7 +18,7 @@ sys.path.insert(0, str(REPO / "tool"))
 import breaks_rules  # noqa: E402
 import breaks_verdict as v  # noqa: E402
 import prove_guards as pg  # noqa: E402
-from breaks_kit import Break  # noqa: E402
+from breaks_kit import Break, Edit  # noqa: E402
 
 KILLER = "backend/tests/privacy/test_two_deals.py"
 
@@ -222,6 +222,97 @@ class AGuardIsProvedByARunThatSawItFail(unittest.TestCase):
 
     def test_a_skipped_flutter_break_fails_on_github(self):
         self.assertTrue(pg.can_run("backend"))
+
+
+class AGuardAnotherGuardAlsoKillsIsListed(unittest.TestCase):
+    """`just prove-guards --redundant`: given each break's killers, which guard files could go."""
+
+    def test_a_guard_whose_every_break_another_guard_kills_is_redundant_by_breaks(self):
+        table = pg.redundancy(
+            {"b1": {"g/a.py", "g/b.py"}, "b2": {"g/a.py", "g/c.py"}, "b3": {"g/c.py"}}
+        )
+        self.assertEqual(table["g/a.py"][0], "redundant by breaks")
+        self.assertEqual(table["g/a.py"][1], {"b1": {"g/b.py"}, "b2": {"g/c.py"}})
+
+    def test_the_sole_killer_of_one_break_is_named_for_it_and_stays(self):
+        table = pg.redundancy({"b1": {"g/a.py", "g/b.py"}, "b2": {"g/b.py"}})
+        self.assertEqual(table["g/b.py"][0], "sole killer of b2")
+        self.assertEqual(table["g/a.py"][0], "redundant by breaks")
+
+    def test_a_long_list_of_sole_breaks_is_cut_to_three_names(self):
+        table = pg.redundancy({f"b{n}": {"g/a.py"} for n in range(5)})
+        self.assertEqual(table["g/a.py"][0], "sole killer of b0, b1, b2 and 2 more")
+
+    def test_two_guards_that_kill_the_same_break_are_each_redundant_alone(self):
+        table = pg.redundancy({"b1": {"g/a.py", "g/b.py"}})
+        self.assertEqual(
+            {g: v for g, (v, _) in table.items()},
+            {"g/a.py": "redundant by breaks", "g/b.py": "redundant by breaks"},
+        )
+
+    def test_a_models_verdict_never_counts_as_another_killer(self):
+        table = pg.redundancy({"b1": {"g/a.py", "play-tester"}})
+        self.assertEqual(table["g/a.py"][0], "sole killer of b1")
+        self.assertNotIn("play-tester", table)
+
+    def test_a_break_nothing_killed_gives_no_guard_a_row(self):
+        self.assertEqual(pg.redundancy({"b1": set()}), {})
+
+    def test_the_report_names_each_guard_its_verdict_and_the_other_killers(self):
+        report = "\n".join(
+            pg.redundant_report(
+                pg.redundancy({"b1": {"g/a.py", "g/b.py"}, "b2": {"g/b.py"}})
+            )
+        )
+        self.assertIn("redundant by breaks  g/a.py", report)
+        self.assertIn("b1: also g/b.py", report)
+        self.assertIn("sole killer of b2  g/b.py", report)
+
+    def test_every_killer_of_a_break_is_run_in_its_own_command(self):
+        two = Break(
+            name="m",
+            promise="atomicity",
+            why="w",
+            edits=(),
+            tests=("backend/tests/a.py::t1", "backend/tests/a.py::t2", "backend/tests/b.py"),
+        )
+        stop_at_first = pg.commands(two, Path("/c"))
+        every = pg.commands(two, Path("/c"), every=True)
+        self.assertEqual(len(stop_at_first), 1)
+        self.assertIn("-x", stop_at_first[0][1])
+        self.assertEqual(
+            [k for _, _, k in every], ["backend/tests/a.py", "backend/tests/b.py"]
+        )
+        self.assertTrue(all("-x" in argv for _, argv, _ in every))
+        self.assertEqual(
+            [a for a in every[0][1] if a.startswith("tests/")],
+            ["tests/a.py::t1", "tests/a.py::t2"],
+        )
+
+    def test_a_run_for_redundancy_sees_every_killer_not_the_first(self):
+        guards = ("t/test_a.py", "t/test_b.py", "t/test_c.py")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "t").mkdir()
+            (root / "src.py").write_text("VALUE = 1\n")
+            for guard in guards:
+                (root / guard).write_text(
+                    "import unittest\nimport src\n\n\nclass T(unittest.TestCase):\n"
+                    "    def test_value(self):\n        self.assertEqual(src.VALUE, 1)\n"
+                )
+            m = Break(
+                name="m",
+                promise="atomicity",
+                why="w",
+                edits=(Edit("src.py", "VALUE = 1", "VALUE = 3"),),
+                tests=guards,
+            )
+            first = pg.run_one(m, root)
+            every = pg.run_one(m, root, every=True)
+            put_back = (root / "src.py").read_text()
+        self.assertEqual((first["status"], len(first["failed"])), ("killed", 1))
+        self.assertEqual((every["status"], every["failed"]), ("killed", set(guards)))
+        self.assertEqual(put_back, "VALUE = 1\n")
 
 
 if __name__ == "__main__":

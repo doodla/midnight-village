@@ -49,6 +49,7 @@ def options():
 
 def command(args, out):
     cmd = [str(HERE / "run.sh"), "--games", str(args.games), "--film", str(out)]
+    cmd += ["--table", args.table]
     cmd += ["--out", str(out / "pf.json")]
     if args.moments:
         cmd += ["--moments", args.moments]

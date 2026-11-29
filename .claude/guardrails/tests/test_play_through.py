@@ -239,7 +239,7 @@ class TheCommand(unittest.TestCase):
         err = io.StringIO()
         old, sys.stderr = sys.stderr, err
         try:
-            code = play_through.main(["--table", "owners"])
+            code = play_through.main(["--table", "nine"])
         finally:
             sys.stderr = old
         self.assertEqual(code, 2)
@@ -332,6 +332,24 @@ class TheSeededTables(unittest.TestCase):
         }
         self.assertIn(".seeded.watch(page)", found["phone"])
         self.assertIn("self.seeded.body(", found["call"])
+        tables = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "Table"
+        ]
+        self.assertEqual(len(tables), 3, "the join, host and guest legs' tables")
+        for node in tables:
+            self.assertEqual(ast.unparse(node.args[5]), "args.seeded.forced")
+
+    def test_a_bots_deal_keeps_its_own_debug_and_gains_the_seed_and_the_roles(self):
+        seeded = Seeded(7)
+        seeded.forced.update({"player_roles": {"9": "Seer"}, "center": ["Drunk"]})
+        url = self.API + "/onuw/lobbies/ABC234/start/"
+        sent = seeded.body(url, {"debug": {"note": "guest leg"}})
+        self.assertEqual(
+            sent["debug"],
+            {"note": "guest leg", "seed": 7, "forced_assignment": seeded.forced},
+        )
 
     def test_each_film_gets_a_fresh_database_of_its_own_dropped_after(self):
         text = (FRAMES / "run.sh").read_text()

@@ -32,10 +32,10 @@ class Seeded:
 
     def body(self, url, body):
         """The request's JSON body with this pass's `debug` added (others untouched)."""
+        debug = {**(body.get("debug") or {}), "seed": self.seed}
         if TABLE_MADE.search(url):
-            return {**body, "debug": {"seed": self.seed}}
+            return {**body, "debug": debug}
         if DEALT.search(url):
-            debug = {"seed": self.seed}
             if self.forced:
                 debug["forced_assignment"] = self.forced
             if self.dump:
