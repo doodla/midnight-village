@@ -1,6 +1,6 @@
 ---
 name: play-tester
-description: Reads one play-through folder and returns what a player would see wrong, by frame, or CLEAN. Give it the folder's path only.
+description: After `just play-through <branch>`: what a player would see wrong in the filmed game beside main's, by frame, or CLEAN. Stills go to `eyes`, taste to the critics, code to `frontend-code-reviewer`. Give it the play-through folder's path only.
 model: opus
 effort: high
 tools: Read, Glob

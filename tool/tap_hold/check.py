@@ -29,6 +29,7 @@ from moments import Run
 from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
+from seeded import Seeded
 from tables import TABLES
 from playwright.async_api import async_playwright
 
@@ -266,7 +267,7 @@ async def speeds(t, part, cpus):
 
 async def play(args):
     api = args.api.rstrip("/") + "/api"
-    bots = Bots(api)
+    bots = Bots(api, Seeded())
     names = ["Bea", "Cal", "Dan"]
     for n in names:
         await bots.guest(n)

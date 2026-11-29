@@ -65,8 +65,8 @@ or shrink but not grow: move something out first, then add. Tests and generated 
 its top (no list: a new guard joins by carrying the line). `tool/guard_edits.py`
 (`just guard-edits`, a step of GitHub's "Backend Checks") fails a pull request that edits one
 unless its description has a line `- <file name>: <why>`; locally it only reminds
-(`.claude/guardrails/tests/test_guard_edits.py`; a binary file is never read). `just check` also lints `tool/` and the hooks for
-errors swallowed in silence (`just lint-tools` in `backend/`).
+(`.claude/guardrails/tests/test_guard_edits.py`; a binary file is never read). `just lint-tools` fails a tool
+that swallows an error or imports a name another lacks (`tool/tool_imports.py`).
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`).
@@ -143,14 +143,14 @@ from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned
 | Agent | Model, effort | Tools |
 |---|---|---|
 | `backend-code-reviewer` | opus, high | Read, Grep, Glob, Bash |
-| `backend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash, Agent |
+| `backend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash |
 | `critic-art-director` | opus, high | Read, Glob |
 | `critic-editor` | opus, high | Read, Glob |
 | `eyes` | sonnet, medium | Read, Glob |
 | `frontend-code-reviewer` | opus, high | Read, Grep, Glob, Bash |
-| `frontend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash, Agent |
+| `frontend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash |
 | `play-tester` | opus, high | Read, Glob |
-| `player-experience` | opus, high | Read, Grep, Glob |
+| `player-experience` | opus, high | Read, Grep, Glob, Bash, Write |
 | `researcher` | sonnet, medium | Read, Grep, Glob, Bash, WebFetch, WebSearch |
 | `worker` | sonnet, medium | Read, Edit, Write, Grep, Glob, Bash |
 <!-- end generated -->
@@ -159,15 +159,15 @@ Only these may be spawned; a play-tester reading outside its folder voids its ex
 A differing still nobody meant: "unexplained".
 Its rules.md: no frame at rest shows a role or night, no exception.
 Each lists its tools, never `mcp__` or `Skill`: all tools brings the
-owner's connectors (about 70k tokens), `Skill` the account's whole skill listing.
-How to use them: `docs/dev/running-the-work.md`, "Lean helpers".
+owner's connectors (about 70k tokens), `Skill` the account's whole skill listing. None lists
+`Agent`: no helper is given it (none of about 390 up to 29 Nov 2026), so only the lead starts one.
 
 ## Skills (`.claude/skills/`)
 
 `correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
 `.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
-The lead's, owner-started (`disable-model-invocation`), from Matt Pocock's (same file), each said by its description:
-`chief-of-staff` (`test_lead_skills.py`), `to-spec`, `to-tickets`, `implement-spec`, `retro`; `writing-for-agents` is model-invoked, same source.
+From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`; `test_lead_skills.py`), and the lead's
+`to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked, each reached by its description, trigger first.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
-capped per file but not in the surface, since no helper can reach it (`tool/context_budget.py`). An agent names the skill and its file in the
+capped per file but not in the surface (`tool/context_budget.py`). An agent names the skill and its file in the
 step that uses it and reads it then; `test_agent_briefs.py` fails a named skill an agent cannot load.

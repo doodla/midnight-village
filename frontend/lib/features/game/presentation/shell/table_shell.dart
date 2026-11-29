@@ -68,7 +68,8 @@ class _TableShellState extends ConsumerState<TableShell>
     with WidgetsBindingObserver {
   late final WakelockService _wakelock;
 
-  /// This phone was at the table (02, 03) and the game has started: until the
+  /// This phone was at the table (02, 03) or at the end of the game before
+  /// (a deal straight after play again) and a game has started: until the
   /// night's own `/me/` lands, the night's first screen is the card's frame.
   var _dealt = false;
 
@@ -140,7 +141,7 @@ class _TableShellState extends ConsumerState<TableShell>
     final at = ref.watch(tableScreenProvider);
     final shown = at.value;
     switch (shown?.screen) {
-      case AppScreen.table || AppScreen.deck:
+      case AppScreen.table || AppScreen.deck || AppScreen.end:
         _dealt = true;
       case AppScreen.yourCard || AppScreen.nightBoard:
         break;

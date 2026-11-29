@@ -36,7 +36,9 @@ from tables import GUEST, HOST_BOT, NAMES, TABLES, WORDS, Table  # noqa: F401
 # Window 1 at 0 closes like window 2, once the Doppelganger has chosen; no least window,
 # so a night ends on its last choice, never on a clock the films' timing races.
 LENGTHS = {
-    "card_look_seconds": 60,
+    # The server's longest: the slowed phone takes seconds to show a held face, and
+    # the film holds it twice before the bots are ready (#263).
+    "card_look_seconds": 120,
     "night_wave_seconds": 60,
     "night_min_window_seconds": 0,
     "night_doppelganger_window_seconds": 0,

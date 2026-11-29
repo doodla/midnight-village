@@ -1,7 +1,6 @@
 ---
 name: to-spec
-description: Spec from what was already said, published by the lead as a GitHub issue.
-disable-model-invocation: true
+description: When work is larger than one builder, or the owner describes something new: the spec, written from what was already said and published as a GitHub issue. Then `to-tickets`.
 ---
 
 # To spec

@@ -284,6 +284,10 @@ class ShellSetup {
             }),
           ),
         );
+    // A guest's end board holds the table's lobby (`EndScreen`).
+    if (me['phase'] == 'results') {
+      answerLobby(me['lobby_code'] as String, sample: 'detail_in_game');
+    }
     if (table) answerTable(tableOf(me));
   }
 

@@ -90,6 +90,17 @@ TOOLS: tuple[Break, ...] = (
         "test_file_sizes.py",
     ),
     _tool(
+        "a_tool_imports_a_name_that_moved",
+        "guards-hold",
+        "tap-hold takes the deck from script.py again, where it no longer is",
+        Edit(
+            "tool/tap_hold/check.py",
+            "from tables import TABLES",
+            "from script import DECK, TABLES",
+        ),
+        "test_tool_imports.py",
+    ),
+    _tool(
         "a_comment_with_a_rule_is_deleted_unattended",
         "the-wall",
         "no-comments applies a sorter's deletion of a comment that says never or only",

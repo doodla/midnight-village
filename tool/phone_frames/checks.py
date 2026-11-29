@@ -35,6 +35,11 @@ ACT_WAIT = 8.0
 ANSWER_DIFF = 0.04
 # A hold shows something while held: this share of the screen changes.
 HOLD_SHOWS = 0.03
+# A held card's face is up: this share of its box differs (`differs`) from before
+# the touch. Measured on a film's 04: the face 0.63, the back pressed or its ring
+# gone at most 0.27. The slowed phone has drawn it 9 s after the touch.
+HOLD_FACE = 0.5
+HOLD_SHOWS_MOST = 20.0
 HOLD_CHECKED = 0.3  # holds at least this long (s) are checked so
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
