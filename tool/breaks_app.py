@@ -13,6 +13,7 @@ SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
 CLOCK_BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
 CLOCK_TEST = "frontend/test/screen_cases/clock_banner_test.dart"
 CLOCK_08 = f"{CLOCK_TEST}::08-talk (text x1.0): its clock is the one banner"
+CLOCK_06_SWAP = f"{CLOCK_TEST}::06-night-board-troublemaker (text x1.0): its clock is the one banner"
 # The sweep's judge of what moves that nobody touched, on 01 (frontend/test/screen_cases/).
 SETTLED_01_JOIN = (
     "frontend/test/screen_cases/settled_test.dart::"
@@ -323,7 +324,7 @@ APP: tuple[Break, ...] = (
                 "            ],\n          ),\n          if (context.dress.isPaper)\n",
             ),
         ),
-        tests=(CLOCK_08,),
+        tests=(CLOCK_06_SWAP,),
         guards=(CLOCK_TEST,),
     ),
     Break(
