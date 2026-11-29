@@ -95,7 +95,9 @@ class FitWords extends StatelessWidget {
   /// word, the text is set as narrow as it can be in the same number of
   /// lines ([widowFreeWidth]), which brings a word down to keep it company;
   /// where that cannot be, it is set smaller (not under 0.8 of its size) until
-  /// it can.
+  /// it can. Where neither can (two lines of three words or fewer), it keeps
+  /// its natural break, more words above: "The village / wakes", never
+  /// "The / village wakes".
   final bool noWidow;
 
   /// The least size the text is drawn at, in the phone's own pixels of text

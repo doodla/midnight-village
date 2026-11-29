@@ -94,6 +94,9 @@ class SliceArt {
     477 / 128,
   );
 
+  /// Every cut piece, as `SlicedArt` draws them.
+  static const all = [banner, bannerRed, frame, roof];
+
   /// A banner of three lines: the middle stretches in height too (the ends
   /// stay as they are).
   static const bannerTall = Rect.fromLTRB(300, 140, 1130, 330);
@@ -130,6 +133,15 @@ class EndArt {
 
   /// How wide and tall the lantern is drawn.
   static const lanternSize = Size(88, 152);
+
+  /// The uncut pieces the end board draws (`ArtPicture`): the lantern, the
+  /// seal, the death ribbon and the foot's cobbles.
+  static const pictures = [
+    EndPiece.lantern,
+    EndPiece.seal,
+    EndPiece.ribbon,
+    EndPiece.cobbles,
+  ];
 
   /// The crows, in the order of the files.
   static const crows = [

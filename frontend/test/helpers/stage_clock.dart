@@ -120,15 +120,15 @@ List<String> stageClockProblems(WidgetTester tester, Size screen) {
   // The clock covers no card (04's card turns over in that same frame), nor
   // the main button. A face held on the night board shows above the finger,
   // over anything, only while it is held: not a card at rest.
-  final candles = find.byType(ClockBanner);
+  final banners = find.byType(ClockBanner);
   problems.addAll(
     apartProblems(
-      Apart.from('the clock and a card', candles, find.byType(FaceDownCard)),
+      Apart.from('the clock and a card', banners, find.byType(FaceDownCard)),
     ),
   );
   for (final button in actingMainButtons()) {
     final b = paintedRect(button);
-    for (final c in paintedRects(candles)) {
+    for (final c in paintedRects(banners)) {
       if (liesOn(c, b)) problems.add('the clock lies on the main button');
     }
   }

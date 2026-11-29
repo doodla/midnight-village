@@ -35,6 +35,9 @@ bodies in `docs/specs/onuw/api-contract-v2.md`. How each part works is in its do
   `requests_per_game_test.dart` counts what each phone asks in a whole game against
   `request_budget.json`; `end_night_sweep_test.dart` fails when a card of the night's step is
   clipped, covered or off screen.
+- The next screen's art is read and decoded while the screen before it is up, never waited for:
+  09 warms the end board's (`frontend/lib/features/game/presentation/end/end_board_art.dart`, `EndBoardArt.warm`); `end_board_art_test.dart`
+  fails a file a 10 state paints at rest that 09 did not warm.
 
 **Known and accepted**: a request whose answer was lost but which the server processes later can
 land after a newer tap of the same lane; closing that needs a per-phone sequence number on the

@@ -6,7 +6,7 @@ import '../skin/skin.dart';
 import '../skin/dress.dart';
 
 /// A small cut-paper lantern, the village's own light (the one in the door's
-/// window in 01, the candle of the night): a paper body with ribs, a dark
+/// window in 01): a paper body with ribs, a dark
 /// cap and foot, a hard paper shadow, and a warm glow inside that is [lit]
 /// from 0 (out, the paper alone) to 1 (burning). The glow is the lantern
 /// amber of the ground (`Ground.accent`): art, never a fill of the screen's

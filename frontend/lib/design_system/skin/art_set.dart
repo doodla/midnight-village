@@ -48,7 +48,7 @@ enum TokenId {
   static TokenId? fromServer(String? name) => values.asNameMap()[name];
 }
 
-/// The scene pictures (flat). 04's village and 08's dawn are not here: they
+/// The scene pictures (flat). 04's village and the dawn gallows are not here: they
 /// are layered ([LayeredSceneId]).
 enum Scene {
   table('table'),
@@ -66,7 +66,7 @@ enum LayeredSceneId {
   /// 04's village at night: the plate, the moon and the clouds.
   nightVillage,
 
-  /// 08's dawn: the sky, the sun, the hills, the birds and the roofs.
+  /// The dawn gallows: the sky, the sun, the hills, the birds and the roofs.
   dawnGallows,
 }
 

@@ -216,6 +216,57 @@ APP: tuple[Break, ...] = (
         guards=("frontend/test/screen_cases/clock_banner_test.dart",),
     ),
     Break(
+        name="the_banner_title_ends_on_a_word_alone",
+        promise="one-look",
+        why="the title keeps its natural break even where a narrower width or a smaller"
+        " size keeps its last word company: \"Who dies / today?\" at 81% of its size",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/fit_line.dart",
+                "          if (noWidow) {\n",
+                "          if (noWidow && text.isEmpty) {\n",
+            ),
+        ),
+        tests=(
+            "frontend/test/screen_cases/clock_banner_test.dart::"
+            "09-vote (text x1.0): its clock is the one banner",
+        ),
+        guards=("frontend/test/screen_cases/clock_banner_test.dart",),
+    ),
+    Break(
+        name="the_end_board_opens_without_its_art",
+        promise="one-look",
+        why="the vote no longer warms the end board's art, so the board opens on a bare"
+        " sky and its banner, roof and lantern arrive piece by piece",
+        edits=(
+            Edit(
+                "frontend/lib/features/game/presentation/shell/vote_screen.dart",
+                "      if (mounted) EndBoardArt.warm(context);\n",
+                "      if (!mounted) EndBoardArt.warm(context);\n",
+            ),
+        ),
+        tests=(
+            "frontend/test/screen_cases/end_board_art_test.dart::"
+            "12-end-village-one-hanged: its art was warmed by 09-vote",
+        ),
+        guards=("frontend/test/screen_cases/end_board_art_test.dart",),
+    ),
+    Break(
+        name="the_seers_or_on_a_name",
+        promise="names-in-full",
+        why="the Seer's rule keeps only its words' room, so the paper of her \"or\""
+        " covers the foot of the name above it (06 with 4 players)",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/night/board_layout.dart",
+                "    final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;\n",
+                "    final ruleRoom = captionHeight + ruleSlack;\n",
+            ),
+        ),
+        tests=("frontend/test/screen_cases/sweep_1of4_test.dart::06-night-board-4",),
+        guards=("frontend/test/screen_cases/sweep_run.dart",),
+    ),
+    Break(
         name="own_night_card_face_up_at_rest",
         promise="hidden-information",
         why="the night board's own card draws its face with no finger on it (the"
