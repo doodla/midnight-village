@@ -277,8 +277,9 @@ async def game(run, t, tag, mine, table, guest=False):
         await run.watch(f"{tag}: 09 its clock", 3)
     await run.tap(f"{tag}: 09 pick Bea", "^Bea", ["Lock in Bea"], tolerate=True)
     await run.tap(f"{tag}: 09 Lock in", "^Lock in", ["Locked"], tolerate=True)
-    # A guest's end board has Leave and who deals next where the host's Play again is.
-    foot = [f"{HOST_BOT} deals next", "Leave"] if guest else ["Play again"]
+    # A guest's end board has Leave and who deals next where the host's Play again is
+    # (words only: its torn Leave is not where a screen reader's board puts it).
+    foot = [f"={HOST_BOT} deals next"] if guest else ["Play again"]
     await run.event(f"{tag}: 09 -> end board reveal", t.all_lock, foot)
     await run.rest(f"{tag}: 12 end board", 3)
     if film:
