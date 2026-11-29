@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
@@ -17,7 +19,9 @@ enum ClockCandlePart { slot, wax, flame }
 /// the flame does not flicker, so a screen at rest draws nothing.
 ///
 /// It is art: its height is the skin's (`PaperParts.clockCandle`), the same
-/// at every text size.
+/// at every text size. The wax casts a soft shadow on the paper
+/// (`PaperParts.clockCandleShadow`), so wax near the paper's colour keeps
+/// its shape; no outline.
 class ClockCandle extends StatelessWidget {
   const ClockCandle({super.key, required this.share});
 
@@ -26,11 +30,11 @@ class ClockCandle extends StatelessWidget {
 
   /// The flame at the end of the stage, as a share of the whole flame: the
   /// least that still reads as a flame.
-  static const lowFlame = 0.6;
+  static const lowFlame = 0.7;
 
   /// The wax at the end of the stage, as a share of the whole stick: a stub
-  /// about as tall as it is wide.
-  static const lowWax = 0.35;
+  /// a little taller than it is wide.
+  static const lowWax = 0.4;
 
   /// The wax's height, of the whole stick's, for [share].
   static double waxScale(double share) =>
@@ -102,6 +106,11 @@ class _Candle extends StatelessWidget {
                   clipBehavior: Clip.none,
                   children: [
                     Positioned(
+                      left: wax.dx + skin.parts.clockCandleShadow.dx,
+                      top: wax.dy + skin.parts.clockCandleShadow.dy,
+                      child: _Shadow(child: _cut(context, cut.wax, scale)),
+                    ),
+                    Positioned(
                       left: wax.dx,
                       top: wax.dy,
                       child: _cut(
@@ -143,6 +152,27 @@ class _Flame extends StatelessWidget {
       scale: ClockCandle.flameScale(share),
       alignment: Alignment.bottomCenter,
       child: _cut(context, cut.flame, scale),
+    );
+  }
+}
+
+/// [child]'s shape as a soft shadow on the paper: the pins' shadow colour,
+/// blurred as far as it falls.
+class _Shadow extends StatelessWidget {
+  const _Shadow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = context.skin.parts;
+    final blur = parts.clockCandleShadow.distance;
+    return ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+      child: ColorFiltered(
+        colorFilter: ColorFilter.mode(parts.pinShadow, BlendMode.srcIn),
+        child: child,
+      ),
     );
   }
 }

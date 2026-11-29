@@ -21,7 +21,9 @@ class PaperParts {
     this.bannerAngle = -0.012,
     this.bannerDepth = 4.5,
     this.bannerStep = 13,
-    this.clockCandle = 28,
+    this.clockCandle = 48,
+    this.clockCandleOverhang = 6,
+    this.clockCandleShadow = const Offset(1.5, 1),
     this.plaqueDepth = 3.4,
     this.plaqueStep = 7,
     this.markScale = 1.4,
@@ -124,11 +126,18 @@ class PaperParts {
   final double bannerDepth;
   final double bannerStep;
 
-  /// The clock banner's candle, flame to foot: between the number's cap
-  /// height and its line, as tall as its width (the wax's) still fits in the
-  /// banner's right padding inside the torn edge. Art: the same at every
-  /// text size.
+  /// The clock banner's candle, flame to foot, standing under the number:
+  /// tall enough to read as wax and flame at arm's length on a small phone.
+  /// Art: the same at every text size.
   final double clockCandle;
+
+  /// How far the candle's foot stands below the banner's torn foot, in
+  /// front of the paper.
+  final double clockCandleOverhang;
+
+  /// The candle's soft shadow on the paper (in [pinShadow]'s colour), so
+  /// wax near the paper's colour keeps its shape: how far it falls.
+  final Offset clockCandleShadow;
 
   /// The plaque (the primary button's amber paper): its torn edge.
   final double plaqueDepth;
