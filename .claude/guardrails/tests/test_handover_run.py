@@ -185,6 +185,24 @@ class FirstFailure(unittest.TestCase):
         )
 
 
+class TheNoticeFd(unittest.TestCase):
+    def test_a_step_outside_the_queue_is_never_handed_the_queues_notice_fd(self):
+        """A light step given HEAVY_SAY_FD passed it on to the heavy runs inside its tests,
+        where fd 4 was a queue file: the notices went into it (test_speed_verdict, red)."""
+        light = [PY, "-c", "import os; print(os.environ.get('HEAVY_SAY_FD'))"]
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "step.log"
+            with unittest.mock.patch.dict(os.environ, {"HEAVY_SAY_FD": "4"}):
+                with unittest.mock.patch.object(
+                    handover_run.heavy, "wrap", lambda command, _what: command
+                ):
+                    ok = handover_run.run_step(
+                        {"what": "light", "folder": ".", "command": light}, log
+                    )
+            self.assertTrue(ok)
+            self.assertEqual(log.read_text().strip(), "None")
+
+
 class Background(Tip):
     def test_it_outlives_its_starter_fills_the_file_and_says_ready_only_at_the_end(
         self,

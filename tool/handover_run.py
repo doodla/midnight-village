@@ -161,21 +161,28 @@ def run_step(step: dict, log: Path, until: float | None = None, aloud: bool = Fa
     """Runs one step, its output in `log`, in a session of its own that is stopped whole
     when it ends: True passed, False failed, None stopped at `until`."""
     log.parent.mkdir(parents=True, exist_ok=True)
-    say = os.dup(2)
+    command = heavy.wrap(step["command"], step["what"])
+    env = {k: v for k, v in os.environ.items() if k != "HEAVY_SAY_FD"}
+    # Only the queue reads the notice fd, and it keeps it from what it runs: a light step
+    # given it would pass its number on to processes where it is another file.
+    say = os.dup(2) if command != step["command"] else None
+    if say is not None:
+        env["HEAVY_SAY_FD"] = str(say)
     started = time.monotonic()
     with log.open("w") as out:
         process = subprocess.Popen(
-            heavy.wrap(step["command"], step["what"]),
+            command,
             cwd=ROOT / step["folder"],
             stdout=out,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
-            pass_fds=(say,),
-            env={**os.environ, "HEAVY_SAY_FD": str(say)},
+            pass_fds=() if say is None else (say,),
+            env=env,
             start_new_session=True,
             preexec_fn=heavy.die_with_parent,
         )
-        os.close(say)
+        if say is not None:
+            os.close(say)
         try:
             while True:
                 limit = (
