@@ -225,8 +225,9 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   }
 }
 
-/// Before the table is known: its ground; "One moment" while it cannot be
-/// read (it is read again until it answers).
+/// Before the table is known: 02's own frame (its ground and the lantern's
+/// light over the village, as [AtTableView] lays it), never a bare ground;
+/// "One moment" while it cannot be read (it is read again until it answers).
 class _Waiting extends StatelessWidget {
   const _Waiting({this.offline = false, this.onRetry});
 
@@ -234,11 +235,16 @@ class _Waiting extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => ScreenFrame(
-    ground: GroundKind.night,
-    body: Align(
-      alignment: Alignment.topCenter,
-      child: Waiting(failing: offline, onRetry: onRetry, centred: true),
+  Widget build(BuildContext context) => DressScope(
+    dress: AtTableView.defaultDress,
+    child: ScreenFrame(
+      ground: GroundKind.night,
+      mood: MoodKind.lantern,
+      moodLight: MoodLight.high,
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: Waiting(failing: offline, onRetry: onRetry, centred: true),
+      ),
     ),
   );
 }
