@@ -11,9 +11,13 @@ Its first line is one of four, and only one says READY:
 """
 
 import importlib.util
+import sys
 import tempfile
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from job_run import whole
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_FOR = ("frontend/lib/features/", "frontend/lib/design_system/copy/")
@@ -366,8 +370,5 @@ def write(state: dict, paths: list[Path], checks=None) -> str:
     rows = gh.judge(checks, results(state)) if checks else None
     text = render(state, rows)
     for path in paths:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        part = path.with_name(f".{path.name}.part")
-        part.write_text(text)
-        part.replace(path)
+        whole(path, text)
     return verdict(state)

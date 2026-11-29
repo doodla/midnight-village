@@ -20,6 +20,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -60,11 +61,20 @@ def load(path: Path) -> dict | None:
         return None
 
 
-def save(state: dict, path: Path) -> None:
+def whole(path: Path, text: str) -> None:
+    """Writes the file whole: a reader never sees half of it, and two writers at once never
+    share a part file (one's rename would take the other's, which then fails)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(f".{path.name}.part")
-    part.write_text(json.dumps(state, indent=1))
-    part.replace(path)
+    part = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.part")
+    try:
+        part.write_text(text)
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def save(state: dict, path: Path) -> None:
+    whole(path, json.dumps(state, indent=1))
 
 
 def first_failure(text: str) -> str:

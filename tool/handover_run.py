@@ -203,7 +203,9 @@ def holder() -> dict | None:
 
 def start(path: Path) -> None:
     """Starts the background run of the state at `path` (tool/job_run.py's start)."""
-    job_run.start(Path(__file__).resolve(), path, lock_path(), path.parent / "background.log")
+    job_run.start(
+        Path(__file__).resolve(), path, lock_path(), path.parent / "background.log"
+    )
 
 
 def stop(info: dict, grace: float = 10.0) -> None:
@@ -292,11 +294,15 @@ def fast_steps(state: dict, path: Path, started: float, checks) -> str:
 
 def wait(path: Path, started: float, checks=None) -> str:
     """Waits for the tip's run until it ends or the foreground's bound is near, saying each
-    step as it ends: the verdict (RUNNING when the bound came first)."""
+    step as it ends: the verdict (RUNNING when the bound came first). It rewrites the file
+    only once the run let go: while it lives only the run writes it (tool/jobs.py, `look`)."""
     said = waiting(path, started, checks)
     held(path, "`just handover --wait`", started)
-    state = load(path)
-    handover_file.write({**state, "foreground": stretches(path)}, targets(path), checks)
+    if holder() is None:
+        state = load(path)
+        handover_file.write(
+            {**state, "foreground": stretches(path)}, targets(path), checks
+        )
     return said
 
 

@@ -7,6 +7,7 @@ from breaks_kit import Break, Edit
 
 GUARDRAILS = ".claude/guardrails/tests"
 JOINING = f"{GUARDRAILS}/test_jobs.py::Joining"
+ONE_WRITER = f"{GUARDRAILS}/test_jobs.py::OneWriter"
 JOINED = 'if state.get("files") == files and state.get("env") == env:'
 
 
@@ -58,7 +59,7 @@ JOBS: tuple[Break, ...] = (
             "tool/jobs.py",
             'if not run and time.time() - state["created"] < job_run.STARTING:',
             "if not run:",
-            within="settle",
+            within="look",
         ),
         f"{GUARDRAILS}/test_jobs.py::Asking.test_a_run_that_never_started_says_stopped",
     ),
@@ -100,6 +101,38 @@ JOBS: tuple[Break, ...] = (
         ),
         f"{GUARDRAILS}/test_heavy.py::KeptApart"
         ".test_what_a_job_uses_is_read_from_its_command_and_its_folder",
+    ),
+    _job(
+        "two_writers_share_a_part_file",
+        "`just heavy --status` writes a job's state as its run does; the look's rename"
+        " takes the run's part file, the run's own rename fails and the job nobody stopped"
+        " says STOPPED, killed outright",
+        Edit(
+            "tool/job_run.py",
+            'f".{path.name}.{os.getpid()}-{threading.get_ident()}.part"',
+            'f".{path.name}.part"',
+            within="whole",
+        ),
+        f"{ONE_WRITER}.test_two_writers_of_a_jobs_files_at_once_each_land_whole",
+    ),
+    _job(
+        "a_look_writes_a_live_job",
+        "`just heavy --status` saves the job's state beside its run, so a run it lands"
+        " on can lose its end or die",
+        Edit("tool/jobs.py", "placed(state)", "progress(state, path)", within="status"),
+        f"{ONE_WRITER}.test_a_look_at_a_live_job_writes_none_of_its_files",
+    ),
+    _job(
+        "a_look_reads_the_job_before_the_run",
+        "an ask as the job ends reads it running, then sees no run and writes STOPPED,"
+        " the run is gone, over its PASSED: exit 4 for a job that passed",
+        Edit(
+            "tool/jobs.py",
+            "live = alive(path)\n    state = load(path)",
+            "state = load(path)\n    live = alive(path)",
+            within="look",
+        ),
+        f"{ONE_WRITER}.test_a_look_the_run_ends_under_never_writes_over_its_end",
     ),
     _job(
         "the_guardrail_runner_leaves_out_the_hook_tests",
