@@ -147,10 +147,17 @@ class FastPart(Tip):
         self.assertFalse(marker.exists(), "nothing after the failure ran")
 
     def test_a_fast_step_still_running_at_the_bound_moves_to_the_background(self):
+        """At the bound the step still running is stopped and moves, with the rest, to the
+        background. What it held the builder is recorded: at least the bound, and the
+        stopping after it (seconds on a busy machine) is the bound's margin to the prompt
+        cache (test_no_recorded_foreground_stretch_of_this_tip_went_over_the_bound), so
+        no clock here: a run past the bound would have said "passed", not "moved"."""
+        pid = Path(self.tmp.name) / "slow-pid"
+        slow = f"import os, time; open({str(pid)!r}, 'w').write(str(os.getpid())); time.sleep(300)"
         state, path = self.state(
             [
                 ("fast quick", ".", [PY, "-c", "pass", "fast"]),
-                ("fast slow", ".", [PY, "-c", "import time; time.sleep(30)", "fast"]),
+                ("fast slow", ".", [PY, "-c", slow, "fast"]),
                 ("fast after", ".", [PY, "-c", "pass", "fast"]),
             ]
         )
@@ -158,13 +165,16 @@ class FastPart(Tip):
         with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 1.5):
             with contextlib.redirect_stdout(io.StringIO()):
                 said = handover_run.fast_part(state, path, started)
-        took = time.monotonic() - started
         self.assertEqual(said, "moved")
-        self.assertLess(took, 1.5 + 1.0, "the foreground ended at the bound")
         moved = [(s["status"], s["part"]) for s in state["steps"][1:]]
         self.assertEqual(moved, [(handover_file.WAITING, "slow")] * 2)
+        stat = Path(f"/proc/{pid.read_text() if pid.exists() else 0}/stat")
+        self.assertTrue(
+            not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z",
+            "the step still running at the bound was left running",
+        )
         [stretch] = handover_run.stretches(path)
-        self.assertLessEqual(stretch["seconds"], 1.5 + 0.5, "the recorded wait")
+        self.assertGreaterEqual(stretch["seconds"], 1.5, "the recorded wait")
         handover_run.publish(state, path)
         self.assertIn("Waited in the foreground: ", self.target.read_text())
 

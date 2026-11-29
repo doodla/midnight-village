@@ -11,6 +11,7 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -31,6 +32,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground
+import heavy
 import job_run
 import jobs
 from job_run import FAILED
@@ -202,7 +204,15 @@ class Joining(Job):
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
     def git(self, *args):
-        base = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t"]
+        base = [
+            "git",
+            "-C",
+            str(self.root),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+        ]
         subprocess.run([*base, *args], check=True)
 
     def commit(self, name):
@@ -310,13 +320,17 @@ class Joining(Job):
                         [line] = [x for x in out.splitlines() if "older files" in x]
                         for name in names:
                             self.assertIn(name, line)
-                self.assertFalse(jobs.result_of(path).read_text().startswith("**PASSED**"))
+                self.assertFalse(
+                    jobs.result_of(path).read_text().startswith("**PASSED**")
+                )
                 (self.root / "f.txt").write_text("good\n")
                 (self.root / "new.txt").unlink(missing_ok=True)
                 said, out = self.ask(job)
                 self.assertEqual(said, 0, out)
                 self.assertIn("for the files", out)
-                self.assertTrue(jobs.result_of(path).read_text().startswith("**PASSED**"))
+                self.assertTrue(
+                    jobs.result_of(path).read_text().startswith("**PASSED**")
+                )
 
     def test_a_commit_of_the_files_a_job_ran_on_changes_nothing(self):
         (self.root / "other.txt").write_text("x")
@@ -452,9 +466,17 @@ class Standing(Job):
         go_a, wait_a = self.gate("a")
         go_b, wait_b = self.gate("b")
         with unittest.mock.patch.dict(os.environ, {"HEAVY_SLOTS": "1"}):
+            gate = self.slow_to_queue()
             first = self.start("first", [("first", self.root, self.py(wait_a))])
             until(
-                lambda: "slot" in self.status("first-1"),
+                lambda: "not waiting for the queue" in self.status("first-1"),
+                "the first's step runs, its queue command not yet in the queue",
+                self.running(first),
+            )
+            self.assertNotIn("in slot", self.status("first-1"))
+            os.close(gate)
+            until(
+                lambda: "in slot 1 of the heavy queue" in self.status("first-1"),
                 "the first holds the slot",
                 self.running(first),
             )
@@ -482,6 +504,17 @@ class Standing(Job):
             go_b.write_text("")
             self.ended(second)
             self.assertIn("PASSED", self.status("second-1"))
+
+    def slow_to_queue(self) -> int:
+        """Holds the queue's gate, as a busy machine holds up a queue command on its way in:
+        until it is let go the step runs and holds no slot. A wait that took any line
+        naming slots for holding one ("0 of 1 slots busy") let the second job take the
+        only slot, so it was never queued (300 s, a hand-over's guardrail run)."""
+        root = heavy.state_dir()
+        root.mkdir(parents=True, exist_ok=True)
+        gate = heavy.open_lock(root / "gate.lock")
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        return gate
 
     def status(self, job: str) -> str:
         out = io.StringIO()
