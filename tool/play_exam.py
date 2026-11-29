@@ -315,7 +315,6 @@ def reports(where):
 
 
 def names_its_rule(fault, rules, named):
-    """The fault's quote is from a rule of rules.md that the key names for the plant."""
     for quote in play_verdict.QUOTE.findall(fault["rule"][1]):
         rule = play_verdict.rule_of(quote, rules)
         if rule and any(n in rule for n in named):
