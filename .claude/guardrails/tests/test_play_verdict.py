@@ -191,6 +191,21 @@ class TheVerdict(unittest.TestCase):
         self.assertIn('"context": "Play-through"', printed.getvalue())
         self.assertIn('"state": "failure"', printed.getvalue())
 
+    def test_a_sure_finding_prints_its_picture_and_words_for_the_owners_board(self):
+        where = folder()
+        listed = json.loads((where / "changed.json").read_text())
+        listed["moments"][0]["pages"] = ["strip-086.png", "strip-087.png"]
+        (where / "changed.json").write_text(json.dumps(listed))
+        unsure = fault(2, SEER, "#300", "#290", sure="unsure")
+        (where / "report.md").write_text(report(fault(), unsure))
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            play_verdict.main([str(where / "report.md")])
+        lines = [x for x in printed.getvalue().splitlines() if "owner's board" in x]
+        self.assertEqual(len(lines), 1)
+        self.assertIn(str(where / "strip-087.png"), lines[0])
+        self.assertIn(f'the board is bare sky; breaks: "{RULE}"', printed.getvalue())
+
     def test_a_refused_report_exits_2_with_file_and_line(self):
         where = folder()
         (where / "report.md").write_text(report(fault(change="early on")))

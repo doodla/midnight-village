@@ -16,6 +16,9 @@ The verdict, from the report and the folder's `changed.json` and `change/moments
 - not played: a moment was lost (named), or the game could not be played. Never a failure:
   the lead plays it once more.
 
+A sure finding also prints its line for the owner's board: the strip pages that show it
+(main beside the change) and the play-tester's words under them.
+
 `--post <pr>` prints the commit status for the lead to post on the pull request's head (the
 commit the folder played): no tool a helper holds can set a status, and the owner's
 accounts are not touched. "Play-through" is not a required check: it is posted and read
@@ -234,6 +237,27 @@ def verdict(text, folder=None):
     return "success", "CLEAN", faults
 
 
+def board(faults, folder):
+    """For the owner's board: per sure finding, its strip page (main beside it) and the
+    play-tester's own words under it."""
+    changed = Path(folder) / "changed.json" if folder else None
+    pages = {}
+    if changed and changed.is_file():
+        for m in json.loads(changed.read_text()).get("moments", []):
+            pages[plain(m["moment"])] = m.get("pages", [])
+    out = []
+    for f in faults:
+        if f["certainty"][1] != "sure":
+            continue
+        shown = pages.get(plain(f["moment"][1]), [])
+        picture = ", ".join(str(Path(folder) / x) for x in shown) or "(no page)"
+        out.append(
+            f"  for the owner's board: {picture}\n    frames {f['change'][1]} (main"
+            f" {f['main'][1]}): {f['sees'][1]}; breaks: {f['rule'][1]}"
+        )
+    return out
+
+
 def cut(text, most):
     return text if len(text) <= most else text[: most - 3].rstrip() + "..."
 
@@ -288,6 +312,8 @@ def main(argv=None):
     unsure = [f for f in faults if f["certainty"][1] == "unsure"]
     for f in unsure:
         print(f"  unsure, for the lead: {f['moment'][1]}: {f['sees'][1]}")
+    for line in board(faults, folder):
+        print(line)
     if args.post:
         print(status(said, description, args.post, folder))
     return {"success": 0, "failure": 1, "not played": 3}[said]

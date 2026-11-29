@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""`just play-exam`: the play-tester's exam, kept and re-run whenever its definition,
-the strip or the rules it is given change.
+"""`just play-exam`: the play-tester's exam, kept and re-run whenever its definition, the
+read-me (beside.py), the strip or the rules it is given (play_rules.py) change.
 
 prepare: eleven play-through folders, `exam-01` to `exam-11`, and `key.json` beside them.
   Five are a change with main's own tree played against main's film (CLEAN: the same game
@@ -212,6 +212,7 @@ def refresh(out, strips=False):
     import beside
     import strip
 
+    key = json.loads((out / "key.json").read_text())["folders"]
     for folder in sorted(out.glob("exam-*")):
         data = json.loads((folder / "changed.json").read_text())
         pages = {m["moment"]: m["pages"] for m in data["moments"]}
@@ -225,9 +226,8 @@ def refresh(out, strips=False):
         judged = [{k: v for k, v in m.items() if k != "pages"} for m in data["moments"]]
         keys = ("ref", "sha", "merged", "main", "main_film", "main_reused", "lost")
         facts = {k: data.get(k) for k in keys}
-        facts.update(
-            {k: data.get(k, "") for k in ("table", "moments", "slow_at", "intent")}
-        )
+        facts.update({k: data.get(k, "") for k in ("table", "slow_at", "intent")})
+        facts["moments"] = key.get(folder.name, {}).get("moments", "")
         facts["games"] = data.get("games", 1)
         beside.record(str(folder), facts, judged, pages)
         scrub(folder)

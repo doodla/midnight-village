@@ -70,6 +70,19 @@ TOOLS: tuple[Break, ...] = (
         ),
     ),
     _tool(
+        "a_play_finding_with_no_frame_blocks",
+        "the-wall",
+        "the play-tester's finding with no frame number is accepted, so a vague worry"
+        " can fail a pull request",
+        Edit(
+            "tool/play_verdict.py",
+            "        if not FRAME.search(value):",
+            "        if False:",
+            within="shape",
+        ),
+        "test_play_verdict.py::TheShape.test_a_finding_with_no_frame_number_is_refused_naming_its_line",
+    ),
+    _tool(
         "file_size_limit_raised",
         "files-under-600",
         "the size check allows 700 lines",
