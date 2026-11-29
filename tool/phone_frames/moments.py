@@ -318,9 +318,9 @@ class Run:
             )
         box = self.boxes.get(held) if held else None
         if box:
-            # Until the face is up and still: the slowed phone shows it about 1.2 s
-            # after the touch, and the change must not come before it (#263).
-            if not await P.hold_open(box, checks.HOLD_LIT, checks.HOLD_SHOWS_MOST):
+            # Until the face is up and still: the slowed phone shows it seconds after
+            # the touch, and the change must not come before it (#263).
+            if not await P.hold_open(box, checks.HOLD_FACE, checks.HOLD_SHOWS_MOST):
                 raise Lost(name, "the held card never turned face up: no hold registered")
         await trigger()
         came = await self._arrives(name, since, 30, share)
