@@ -12,6 +12,7 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'art_picture.dart';
+import 'cut_title.dart';
 import 'layered_art.dart';
 import 'mood.dart';
 import 'paper_light.dart';
@@ -34,11 +35,14 @@ enum TopArtLayout {
   /// the body from 52, fading from 300.
   backdrop(height: 520, bodyTop: 52, fadeFrom: 300),
 
-  /// A scene that takes all the height the body leaves (S01 Join): at least
-  /// [scene]'s, the body at its foot over the last of its fade, so a tall
-  /// phone shows more of the village instead of an empty lower half. The
-  /// body still scrolls when it cannot fit.
-  fill(height: 330, bodyTop: 282, fadeFrom: 160),
+  /// A scene placed by the page alone (S01 Join and the opening wait): the
+  /// whole picture at the page's width, its foot [artFoot] above the body's
+  /// foot, so 01's title stands in its grass (the owner's pick, 29 November
+  /// 2026), and its top off the page where that leaves no room. It never
+  /// moves with the body's height or the keyboard; the body sits at the
+  /// page's foot (by its held shape, `HeldBox`, where it has one) and
+  /// scrolls over it when it cannot fit.
+  fill(height: 330, bodyTop: 230, fadeFrom: 160, artFoot: 295),
 
   /// A quiet strip behind a title (S06 the night board): 170 tall, the body
   /// from the top margin (where a screen with no picture starts it), the
@@ -51,11 +55,15 @@ enum TopArtLayout {
     required this.bodyTop,
     required this.fadeFrom,
     this.veil = 0,
+    this.artFoot = 0,
   });
 
   final double height;
   final double bodyTop;
   final double fadeFrom;
+
+  /// [fill]: how far above the body's foot the picture's foot stands.
+  final double artFoot;
 
   /// How much of the ground lies over the whole picture (0 none), for a
   /// picture that must stay behind what is written on it.
@@ -79,8 +87,9 @@ class FrameMark extends InheritedWidget {
   bool updateShouldNotify(FrameMark old) => false;
 }
 
-/// A whole screen, laid out as a stack (design brief section 3, rule 6): an
-/// optional top (a picture behind the body's start, or a band in
+/// A whole screen, laid out as a stack.
+///
+/// Design brief section 3, rule 6: an optional top (a picture behind the body's start, or a band in
 /// [topSlot]), the [body] (scrolling when it does not fit, with the ground
 /// fading in over its lower edge while there is more below), and [actions]
 /// pinned to the bottom. Each part starts where the one above ends, so larger
@@ -251,46 +260,61 @@ class ScreenFrame extends StatelessWidget {
     final Widget top;
     if (art != null && topArtLayout == TopArtLayout.fill) {
       final follow = actionsFollow && actions.isNotEmpty;
+      final foot = follow
+          ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
+          : bottom;
+      // Read above the frame's own scaffold, which takes the keyboard off
+      // the height it gives the body: the page is the screen without it.
+      final keyboard = MediaQuery.viewInsetsOf(context).bottom;
       return _frame(
         context,
         colors,
         LayoutBuilder(
-          builder: (context, box) => _ScrollBody(
-            fadeTo: _fade(context, colors),
-            bottom: follow
-                ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
-                : bottom,
-            child: _FillTop(
-              minHeight:
-                  box.maxHeight -
-                  (follow
-                      ? Space.screenBottom +
-                            MediaQuery.paddingOf(context).bottom
-                      : bottom),
-              art: art,
-              fadeTo: _fade(context, colors),
-              safeTop: safeTop,
-              body: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(padding: padded, child: body),
-                  if (follow)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.gutter,
-                        Space.md + Space.xs,
-                        Space.gutter,
-                        0,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: actionGap,
-                        children: actions,
-                      ),
-                    ),
-                ],
+          builder: (context, box) => Stack(
+            fit: StackFit.expand,
+            children: [
+              _FillArt(
+                art: art,
+                width: box.maxWidth,
+                foot: box.maxHeight + keyboard - foot,
+                fadeTo: _fade(context, colors),
               ),
-            ),
+              _ScrollBody(
+                fadeTo: _fade(context, colors),
+                bottom: foot,
+                child: _AtFoot(
+                  minHeight: box.maxHeight - foot,
+                  top: safeTop,
+                  children: [
+                    // With lines following it, the body keeps clear of the
+                    // fade that says there is more below.
+                    BodyRoom(
+                      height:
+                          box.maxHeight -
+                          safeTop -
+                          foot -
+                          (follow ? _ScrollBody.fade : 0),
+                      keyboard: keyboard > 0,
+                      child: Padding(padding: padded, child: body),
+                    ),
+                    if (follow)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.gutter,
+                          Space.md + Space.xs,
+                          Space.gutter,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: actionGap,
+                          children: actions,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       );

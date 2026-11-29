@@ -3,8 +3,9 @@ part of 'screen_frame.dart';
 // How `ScreenFrame` lays its body out: the fading scroll, the slot above the rest, and
 // the art drawn over or above the body. Part of screen_frame.dart.
 
-/// A part of a `fitsHeight` body that scrolls only when it cannot fit (the
-/// vote's rows at ten long names on a small phone at large text), with the
+/// A part of a body that scrolls only when it cannot fit.
+///
+/// A part of a `fitsHeight` body (the vote's rows at ten long names on a small phone at large text), with the
 /// same hint as a scrolling body: while there is more below, the ground
 /// fades in over its lower edge.
 class FadingScroll extends StatelessWidget {
@@ -185,107 +186,77 @@ class _RenderSlotThenRest extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// [TopArtLayout.fill]: the picture takes the height the [body] leaves of
-/// [minHeight], and the body sits at its foot, over the last of the fade:
-/// the scene's own overlap ([TopArtLayout.height] - [TopArtLayout.bodyTop])
-/// and its fade length. The picture is decoration and gives way first, by
-/// rule: a body that needs the room (a short phone, large text, the keyboard
-/// up) pushes it up and off the top, never the body down past the foot; only
-/// the status bar's height is kept, so the body never starts under it.
-class _FillTop extends StatelessWidget {
-  const _FillTop({
-    required this.minHeight,
+/// [TopArtLayout.fill]'s picture, placed by the page alone: the whole scene
+/// at [width] (never cropped), its foot [TopArtLayout.artFoot] above [foot],
+/// the body's foot on the page without the keyboard; never lower than its
+/// top at the page's top. The body's height and the keyboard never move it,
+/// so the opening wait and every state of 01 draw it in one place.
+class _FillArt extends StatelessWidget {
+  const _FillArt({
     required this.art,
+    required this.width,
+    required this.foot,
     required this.fadeTo,
-    required this.safeTop,
-    required this.body,
   });
 
-  final double minHeight;
   final ArtImage art;
+  final double width;
+  final double foot;
   final Color fadeTo;
-  final double safeTop;
-  final Widget body;
 
   @override
   Widget build(BuildContext context) {
     const layout = TopArtLayout.fill;
-    final fade = layout.height - layout.fadeFrom;
-    return _ArtOverBody(
-      // Never taller than the picture is at this width: the whole scene,
-      // side to side, never cropped to cover a taller box (what is left
-      // over is ground between its fade and the body).
-      artAspect: art.pixels.height / art.pixels.width,
-      minHeight: minHeight,
-      artTop: safeTop,
-      overlap: layout.height - layout.bodyTop,
-      children: [
-        LayoutBuilder(
-          builder: (context, box) => _TopArt(
-            picture: ArtPicture(art),
-            fadeTo: fadeTo,
-            fadeFrom: 1 - fade / box.maxHeight,
-          ),
+    final shape = width * art.pixels.height / art.pixels.width;
+    return Positioned(
+      top: math.min(0, foot - layout.artFoot - shape),
+      left: 0,
+      width: width,
+      height: shape,
+      child: IgnorePointer(
+        child: _TopArt(
+          picture: ArtPicture(art),
+          fadeTo: fadeTo,
+          fadeFrom: 1 - (layout.height - layout.fadeFrom) / shape,
         ),
-        body,
-      ],
+      ),
     );
   }
 }
 
-/// Lays out its second child (the body) at its natural height at the foot
-/// of a box at least [minHeight] tall, and its first child (the picture)
-/// from the top down to [overlap] below the body's start, at least
-/// [artTop] + [overlap] tall and at most its own shape ([artAspect], height
-/// over width) at the box's width. The body paints over the picture.
-class _ArtOverBody extends MultiChildRenderObjectWidget {
-  const _ArtOverBody({
-    required this.artAspect,
+/// [children] in a column at the foot of a box at least [minHeight] tall,
+/// [top] (the status bar) kept clear above them: a body that needs more
+/// room makes the page taller, to scroll, never starts under the bar. A
+/// body placed by a held shape ([HeldBox], 01's title) stands where that
+/// shape would: what it grows past it pushes the lines under it down.
+class _AtFoot extends MultiChildRenderObjectWidget {
+  const _AtFoot({
     required this.minHeight,
-    required this.artTop,
-    required this.overlap,
+    required this.top,
     required super.children,
   });
 
-  final double artAspect;
   final double minHeight;
-  final double artTop;
-  final double overlap;
+  final double top;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderArtOverBody(artAspect, minHeight, artTop, overlap);
+      _RenderAtFoot(minHeight, top);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderArtOverBody renderObject,
-  ) => renderObject
-    ..artAspect = artAspect
-    ..minHeight = minHeight
-    ..artTop = artTop
-    ..overlap = overlap;
+  void updateRenderObject(BuildContext context, _RenderAtFoot renderObject) =>
+      renderObject
+        ..minHeight = minHeight
+        ..top = top;
 }
 
-class _ArtOverBodyData extends ContainerBoxParentData<RenderBox> {}
+class _AtFootData extends ContainerBoxParentData<RenderBox> {}
 
-class _RenderArtOverBody extends RenderBox
+class _RenderAtFoot extends RenderBox
     with
-        ContainerRenderObjectMixin<RenderBox, _ArtOverBodyData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _ArtOverBodyData> {
-  _RenderArtOverBody(
-    this._artAspect,
-    this._minHeight,
-    this._artTop,
-    this._overlap,
-  );
-
-  double _artAspect;
-  set artAspect(double value) {
-    if (value == _artAspect) return;
-    _artAspect = value;
-    markNeedsLayout();
-  }
+        ContainerRenderObjectMixin<RenderBox, _AtFootData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _AtFootData> {
+  _RenderAtFoot(this._minHeight, this._top);
 
   double _minHeight;
   set minHeight(double value) {
@@ -294,47 +265,42 @@ class _RenderArtOverBody extends RenderBox
     markNeedsLayout();
   }
 
-  double _artTop;
-  set artTop(double value) {
-    if (value == _artTop) return;
-    _artTop = value;
-    markNeedsLayout();
-  }
-
-  double _overlap;
-  set overlap(double value) {
-    if (value == _overlap) return;
-    _overlap = value;
+  double _top;
+  set top(double value) {
+    if (value == _top) return;
+    _top = value;
     markNeedsLayout();
   }
 
   @override
   void setupParentData(RenderBox child) {
-    if (child.parentData is! _ArtOverBodyData) {
-      child.parentData = _ArtOverBodyData();
-    }
+    if (child.parentData is! _AtFootData) child.parentData = _AtFootData();
   }
+
+  /// What [child] grew past its held shape: the first [HeldBox] down its
+  /// line of single children.
+  static double _growthOf(RenderObject? child) => switch (child) {
+    final HeldBox held => held.growth,
+    RenderObjectWithChildMixin<RenderBox>(:final child) => _growthOf(child),
+    _ => 0,
+  };
 
   @override
   void performLayout() {
-    final art = firstChild!;
-    final body = childAfter(art)!;
     final width = constraints.maxWidth;
-    body.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-    final bodyHeight = body.size.height;
-    final height = constraints.constrainHeight(
-      math.max(_minHeight, _artTop + bodyHeight),
-    );
-    final bodyTop = height - bodyHeight;
-    art.layout(
-      BoxConstraints.tightFor(
-        width: width,
-        height: math.min(bodyTop + _overlap, width * _artAspect),
-      ),
-    );
-    (art.parentData! as _ArtOverBodyData).offset = Offset.zero;
-    (body.parentData! as _ArtOverBodyData).offset = Offset(0, bodyTop);
-    size = Size(width, height);
+    var total = 0.0;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      child.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      total += child.size.height;
+    }
+    final growth = _growthOf(firstChild);
+    final inner = math.max(0.0, _minHeight - _top);
+    var y = _top + math.max(0.0, inner - (total - growth));
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      (child.parentData! as _AtFootData).offset = Offset(0, y);
+      y += child.size.height;
+    }
+    size = constraints.constrain(Size(width, math.max(_minHeight, y)));
   }
 
   @override

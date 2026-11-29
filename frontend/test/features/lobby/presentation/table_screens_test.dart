@@ -74,8 +74,9 @@ void main() {
       // the name and sends nothing (main_button_states_test.dart).
       expect(tester.widget(_button(JoinCopy.startTable)), isA<PrimaryButton>());
       expect(find.text(JoinCopy.online.fill({'n': 23})), findsOneWidget);
-      expect(find.text(JoinCopy.lastWon), findsNothing);
-      expect(find.text(JoinCopy.lastLost), findsNothing);
+      // Its room is kept (01 has one shape for everyone), its words unseen.
+      expect(find.text(JoinCopy.lastWon).hitTestable(), findsNothing);
+      expect(find.text(JoinCopy.lastLost).hitTestable(), findsNothing);
 
       await tester.enterText(find.byType(TextField), 'Ana');
       await tester.pump();

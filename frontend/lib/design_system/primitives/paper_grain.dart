@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
-/// The grain of paper: a small tile of speckle and fibre, drawn once (seeded,
-/// so every phone makes the same one), kept for the life of the app and tiled
+/// The grain of paper.
+///
+/// A small tile of speckle and fibre, drawn once (seeded, so every phone
+/// makes the same one), kept for the life of the app and tiled
 /// over a paper fill as a [DecorationImage]. Nothing is drawn per frame and
 /// no layer is saved: a tile is a few image draws.
 abstract final class PaperGrain {
@@ -21,9 +23,14 @@ abstract final class PaperGrain {
   static const _fibres = 26;
 
   static ImageProvider? _provider;
+  static ui.Image? _tile;
+
+  /// The tile itself, at [density] (a shader over a shape that is no box:
+  /// the cut title's letters).
+  static ui.Image get tileImage => _tile ??= _make();
 
   /// The grain as an image provider that has its image at once.
-  static ImageProvider get provider => _provider ??= _GrainProvider(_make());
+  static ImageProvider get provider => _provider ??= _GrainProvider(tileImage);
 
   /// The tiled grain over a paper fill, for a [BoxDecoration.image].
   static DecorationImage get image => DecorationImage(

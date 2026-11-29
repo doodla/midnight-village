@@ -12,7 +12,6 @@ import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
 import 'package:midnight_village/design_system/primitives/viewfinder.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
-import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.dart';
 
 import '../test/helpers/contract/contract_samples.dart';
@@ -224,13 +223,18 @@ Future<void> pumpStartNotSent(WidgetTester tester) async {
 Future<void> pumpJoinKeyboard(WidgetTester tester) =>
     TableSetup.pump(tester, keyboard: 336);
 
-/// 01 after the game's table closed (a fetch answered 404).
+/// 01 after the game's table closed (a fetch answered 404): as in the app
+/// (`_tableGone`), the notice is set before where this phone is is read
+/// again, so 01 is drawn with it from its first frame.
 Future<void> pumpJoinClosed(WidgetTester tester) async {
-  await pumpJoinReturning(tester);
-  ProviderScope.containerOf(
-    tester.element(find.byType(JoinScreen)),
-  ).read(joinFlowProvider.notifier).tableClosed();
-  await tester.pump();
+  final setup = await TableSetup.pump(
+    tester,
+    signedInAs: 'Ben',
+    lastWon: false,
+    settle: false,
+  );
+  setup.container(tester).read(joinFlowProvider.notifier).tableClosed();
+  await setup.settle(tester);
 }
 
 /// 01 for a player back after a game: their own name, how it went.
