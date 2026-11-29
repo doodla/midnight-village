@@ -7,8 +7,10 @@
   "pending" forever and blocks the merge;
 - every job has a `name:` (the name is what branch protection requires) and
   `timeout-minutes` (a hung job must end, not hold a merge);
-- the required checks in docs/dev/main-ruleset.json are exactly the jobs' names (a
-  renamed or added job fails here until the ruleset file is updated).
+- the required checks in docs/dev/main-ruleset.json and in
+  docs/dev/rulesets/spec-branches.json are exactly the jobs' names (a renamed or added job
+  fails here until the ruleset files are updated), and a pull request into `spec/**` runs
+  them as one into main does.
 
 One workflow is not part of the wall: PUBLISHING (android-download.yml) builds the Android
 app's download on pushes to main. It is held to its own rules (WorkflowPublishing): never on a
@@ -150,6 +152,25 @@ class RulesetMatchesWorkflows(unittest.TestCase):
         self.assertIn("non_fast_forward", rules)
         self.assertIn("deletion", rules)
 
+    def test_a_spec_branch_requires_the_same_checks_and_takes_main_by_a_plain_merge(
+        self,
+    ):
+        path = ROOT / "docs" / "dev" / "rulesets" / "spec-branches.json"
+        ruleset = json.loads(path.read_text())
+        rules = {r["type"]: r.get("parameters", {}) for r in ruleset["rules"]}
+        required = [
+            c["context"]
+            for c in rules["required_status_checks"]["required_status_checks"]
+        ]
+        self.assertEqual(sorted(required), sorted(job_names()))
+        self.assertEqual(
+            ruleset["conditions"]["ref_name"]["include"], ["refs/heads/spec/**"]
+        )
+        self.assertEqual(ruleset["enforcement"], "active")
+        self.assertEqual(ruleset["bypass_actors"], [])
+        self.assertIn("merge", rules["pull_request"]["allowed_merge_methods"])
+        self.assertIn("non_fast_forward", rules)
+
 
 class Gates(unittest.TestCase):
     """A required check that stands for other jobs passes only when each of them
@@ -246,6 +267,24 @@ class WorkflowShape(unittest.TestCase):
                 r"(?m)^  pull_request:",
                 f"{wf.name} does not run on pull requests",
             )
+
+    def test_a_pull_request_into_a_spec_branch_runs_the_wall_and_nothing_else_runs_for_one(
+        self,
+    ):
+        """A ticket aimed at `spec/<name>` meets the ten checks on its own pull request,
+        and the spec branch's own run after each merge sees two tickets that break each
+        other, as main's does; what deploys, publishes or watches stays main's alone."""
+        for wf in ALL_WORKFLOWS:
+            code = "\n".join(l.split("#", 1)[0] for l in wf.read_text().splitlines())
+            if wf in WORKFLOWS:
+                for event in ("push", "pull_request"):
+                    self.assertRegex(
+                        code,
+                        rf'(?m)^  {event}:\s*\n    branches: \["main", "spec/\*\*"\]',
+                        f"{wf.name}: a {event} to a spec branch must run it",
+                    )
+                code = re.sub(r'(?m)^    branches: \["main", "spec/\*\*"\]', "", code)
+            self.assertNotIn("spec/", code, f"{wf.name} runs for a spec branch")
 
 
 class WorkflowPublishing(unittest.TestCase):
@@ -546,7 +585,9 @@ class WorkflowMainIsRed(unittest.TestCase):
             text = wf.read_text()
             if wf.name in WATCHING or wf.name in PUBLISHING:
                 continue
-            if re.search(r'(?m)^  push:\s*\n    branches: \["main"\]', text):
+            if re.search(
+                r'(?m)^  push:\s*\n    branches: \["main"(, "spec/\*\*")?\]', text
+            ):
                 runs_on_main.append(re.search(r"(?m)^name:\s*(.+?)\s*$", text).group(1))
         self.assertEqual(sorted(watched), sorted(runs_on_main))
         self.assertEqual(sorted(self.tool.WATCHED), sorted(watched))
