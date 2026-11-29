@@ -6,8 +6,9 @@
 # Tested by .claude/hooks/test_gate_routing.sh.
 #
 # Two modes. "fast" is the commit gate: format, lint, types, analyze and the
-# hook tests, seconds in all. "full" adds the test suites and the extra checks
-# GitHub runs; it is `just gate-full`, on demand. GitHub runs everything on a
+# guardrail tests the commit can reach (tool/guardrail_reach.py), seconds in all.
+# "full" adds the test suites and the extra checks GitHub runs; it is
+# `just gate-full`, on demand. GitHub runs everything on a
 # pull request and nothing merges on red, so a commit only has to catch the
 # embarrassing things.
 
@@ -22,7 +23,7 @@ GATE_FULL_SKIPS="Integration Tests|Web page smoke"
 
 # The functions a hook needs; a hook that sourced this file checks they exist
 # (gate_require) and blocks if not, so a broken gate never lets a commit through.
-GATE_FUNCTIONS="gate_route gate_staged_paths gate_inputs gate_hash gate_passed gate_block_passed gate_record gate_run_blocks gate_check_commit gate_full"
+GATE_FUNCTIONS="gate_route gate_paths_for gate_fast_key gate_staged_paths gate_inputs gate_hash gate_passed gate_block_passed gate_record gate_run_blocks gate_check_commit gate_full"
 
 gate_require() {
   local f
@@ -54,6 +55,15 @@ gate_route() {
       *) echo backend; echo frontend ;;   # anything else: be safe, run both
     esac
   done | sort -u
+}
+
+# gate_paths_for <block>: of the paths on stdin, those that route to <block>.
+gate_paths_for() {
+  local path
+  while IFS= read -r path; do
+    [ -n "$path" ] && printf '%s\n' "$path" | gate_route | grep -qx "$1" && printf '%s\n' "$path"
+  done
+  return 0
 }
 
 # gate_staged_paths: every path the commit being made changes, as git will
@@ -118,9 +128,20 @@ gate_stamp_dir() { git rev-parse --git-path claude-gate; }
 # gate_passed <key>: true if a run with this key already passed here.
 gate_passed() { [ -f "$(gate_stamp_dir)/$1" ]; }
 
-# gate_block_passed <block> <hash>: the fast checks passed on this content (a
-# full run counts: it holds the fast checks too).
-gate_block_passed() { gate_passed "$1-fast-$2" || gate_passed "$1-full-$2"; }
+# gate_fast_key <block> <hash> <out_dir>: the record of a fast pass. The guardrail
+# block runs only the tests its paths reach (<out_dir>/guardrails.paths), so its
+# record names those paths too: the same content with other paths runs again.
+gate_fast_key() {
+  if [ "$1" = guardrails ] && [ -f "$3/guardrails.paths" ]; then
+    echo "$1-fast-$2-$(git hash-object "$3/guardrails.paths")"
+  else
+    echo "$1-fast-$2"
+  fi
+}
+
+# gate_block_passed <block> <hash> <fast_key>: the fast checks passed on this
+# content (a full run counts: it holds the fast checks too).
+gate_block_passed() { gate_passed "${3:-$1-fast-$2}" || gate_passed "$1-full-$2"; }
 
 # gate_record <key>: remember a pass; records older than 14 days are dropped.
 gate_record() {
@@ -136,7 +157,9 @@ gate_record() {
 # mode "fast": the commit gate (seconds). mode "full": the suites and the extra
 # checks too (minutes).
 # A block is stopped after GATE_BLOCK_TIMEOUT seconds (default 100 for fast, 1500
-# for full; killed 30 s later if it ignores that), which counts as a failure.
+# for full; killed 30 s later if it ignores that), which counts as a failure; the
+# fast guardrail tests stop at nine tenths of it and say which were too slow.
+# They run on the paths in <out_dir>/guardrails.paths (none written: every one).
 # Steps run without the GIT_* variables git sets for hooks, so a test that makes
 # its own repository cannot write into this one.
 gate_run_blocks() {
@@ -155,7 +178,8 @@ gate_run_blocks() {
         frontend:fast) steps="just analyze && just flutter-format-check" ; dir=frontend ;;
         # every frontend job of GitHub's but those in GATE_FULL_SKIPS
         frontend:full) steps="just analyze && just flutter-format-check && just gen-check && just flutter-test && just check-release && just screens 360 strict && just screens 390 strict && just test-harness && just prove-guards --runner flutter" ; dir=frontend ;;
-        guardrails:*) steps="just test-guardrails" ; dir=. ;;
+        guardrails:fast) steps="python3 tool/guardrail_reach.py --within $((limit * 9 / 10)) --paths '$out/guardrails.paths'" ; dir=. ;;
+        guardrails:full) steps="just test-guardrails" ; dir=. ;;
         *) echo 1 > "$out/$block.status"; exit 0 ;;
       esac
       cd "$root/$dir" || { echo 1 > "$out/$block.status"; exit 0; }
@@ -201,18 +225,21 @@ gate_check_commit() {
 
   local -a to_run=()
   local -A key_fast=()
+  local paths
+  paths=$(mktemp -d)
+  gate_staged_paths | gate_paths_for guardrails > "$paths/guardrails.paths"
   for block in $(gate_staged_paths | gate_route); do
     hash=$(gate_hash "$block")
-    key_fast[$block]="$block-fast-$hash"
-    if gate_block_passed "$block" "$hash"; then
+    key_fast[$block]=$(gate_fast_key "$block" "$hash" "$paths")
+    if gate_block_passed "$block" "$hash" "${key_fast[$block]}"; then
       echo "gate: $block already passed on this content" >&2
     else
       to_run+=("$block")
     fi
   done
 
+  out=$paths
   if [ ${#to_run[@]} -gt 0 ]; then
-    out=$(mktemp -d)
     echo "gate: checking ${to_run[*]} (seconds; GitHub runs the full suites on the pull request)" >&2
     gate_run_blocks "$root" "$out" fast "${to_run[@]}"
     for block in "${to_run[@]}"; do
@@ -227,8 +254,8 @@ gate_check_commit() {
         failed=1
       fi
     done
-    rm -rf "$out"
   fi
+  rm -rf "$paths"
   return $failed
 }
 

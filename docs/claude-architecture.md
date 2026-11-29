@@ -17,9 +17,9 @@ was typed (`-a`, `-C`):
   `git commit`, which runs `pre-commit`; a fast-forward makes no commit.
 - `commit-msg`: the subject reads `type(scope): description` (git's merge and revert subjects pass).
 
-Which checks a path needs, the record of what already passed, and the 100 s stop: the comments of
-`.claude/hooks/lib/gate.sh`. Markdown runs only the link
-check; no test suite runs in a commit, so a commit needs no long Bash timeout. A broken or missing `gate.sh` blocks
+Which checks a path needs, what already passed, the 100 s stop: the comments of
+`.claude/hooks/lib/gate.sh`. Markdown runs only the link check; guardrail tests, only those the
+commit reaches (`tool/guardrail_reach.py`). A broken or missing `gate.sh` blocks
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is

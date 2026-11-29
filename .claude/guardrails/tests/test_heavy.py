@@ -228,6 +228,32 @@ class Queue(unittest.TestCase):
             lambda: not Path(f"/proc/{pid}").exists(), "the background part is gone too"
         )
 
+    def test_a_signal_the_moment_the_command_starts_still_reaches_it(self):
+        """On a busy machine Ctrl-C can come before heavy has said where it goes."""
+        script = (
+            "import os, signal, subprocess, sys\n"
+            f"sys.path.insert(0, {str(ROOT / 'tool')!r})\n"
+            "import heavy\n"
+            "real = subprocess.Popen\n"
+            "def at_once(*args, **kwargs):\n"
+            "    child = real(*args, **kwargs)\n"
+            "    os.kill(os.getpid(), signal.SIGTERM)\n"
+            "    return child\n"
+            "heavy.subprocess.Popen = at_once\n"
+            "code, _ = heavy.run_command(['sleep', '300'], dict(os.environ))\n"
+            "print(code)\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", script],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(
+            (done.returncode, done.stdout.strip()), (0, "143"), done.stderr
+        )
+
     def test_a_command_run_inside_a_slot_runs_at_once(self):
         """A recipe that calls a recipe must not wait for the slot its parent holds."""
         self.env["HEAVY_SLOTS"] = "1"
