@@ -1,8 +1,9 @@
 /// What settled_test.dart found when it was widened (29 November 2026) to
 /// every phone in `sweepSizes` and to landmarks matched across a screen swap,
 /// and the states did not hold yet: by id prefix, or `id@size` for one phone,
-/// each with what it finds. A to-do that only shrinks, as settled_not_yet.dart
-/// (screen_registry_test.dart).
+/// each with what it finds. A to-do that only shrinks: nothing is added to it
+/// (screen_registry_test.dart) and an entry that holds now fails until it is
+/// taken off (settled_test.dart).
 const settledWidenedNotYet = {
   '01-join-closed':
       'the "table closed" notice lands between the name and the buttons '

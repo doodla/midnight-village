@@ -4,7 +4,10 @@
 // later, its landmarks (the scene's picture, the cut title) stay where they
 // were first drawn across the swap from one screen to the next, and a finger
 // down presses and moves only the part under it.
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../test_screens/screen_catalogue.dart';
 
 import '../helpers/screen_sweep.dart';
 import '../helpers/settled_parts.dart';
@@ -24,19 +27,7 @@ void main() {
       if (settledWidenedWaits(entry.id, sizeLabel(size)) && !_all) continue;
       testWidgets('${entry.id} opens in place and a touch moves only its '
           'part, at ${sizeLabel(size)}', (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = size;
-        addTearDown(tester.view.reset);
-        final opening = await openingProblems(tester, () async {
-          await entry.build!(tester);
-          for (var i = 0; i < (entry.frames ?? 10); i++) {
-            await tester.pump(const Duration(milliseconds: 100));
-          }
-        });
-        final problems = [
-          for (final p in [...opening, ...await touchProblems(tester)])
-            'at ${sizeLabel(size)}: $p',
-        ];
+        final problems = await _problemsOf(tester, entry, size);
         if (_all) {
           // ignore: avoid_print
           print('SETTLED ${entry.id} | ${problems.join(' || ')}');
@@ -57,4 +48,49 @@ void main() {
       });
     }
   }
+  // The widened to-do only shrinks: an entry whose states hold now fails
+  // here until it is taken off, so the list cannot outlive its reason.
+  for (final key in settledWidenedNotYet.keys) {
+    testWidgets('$key still moves, or it leaves the to-do', (tester) async {
+      final [prefix, ...at] = key.split('@');
+      final problems = <String>[];
+      for (final entry in sweptEntries()) {
+        if (!entry.id.startsWith(prefix)) continue;
+        for (final size in sweepSizes) {
+          if (at.isNotEmpty && at.single != sizeLabel(size)) continue;
+          problems.addAll(await _problemsOf(tester, entry, size));
+        }
+      }
+      expect(
+        problems,
+        isNotEmpty,
+        reason:
+            'frontend/test/screen_cases/settled_widened_not_yet.dart: '
+            '"$key" holds now, nothing on it moves. Fix: delete its entry '
+            'from the list, so the settled check holds it from here on.',
+      );
+    });
+  }
+}
+
+/// What moved on [entry] at [size] that nobody touched, each line with its
+/// phone.
+Future<List<String>> _problemsOf(
+  WidgetTester tester,
+  ScreenEntry entry,
+  Size size,
+) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+  final opening = await openingProblems(tester, () async {
+    await entry.build!(tester);
+    for (var i = 0; i < (entry.frames ?? 10); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  });
+  return [
+    for (final p in [...opening, ...await touchProblems(tester)])
+      'at ${sizeLabel(size)}: $p',
+  ];
 }
