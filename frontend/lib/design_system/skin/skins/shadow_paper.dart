@@ -333,16 +333,10 @@ const _nightVillage = LayeredScene(
 const _clouds = ArrivalSpan(0.3, 0.85);
 const _moon = ArrivalSpan(0.5, 1);
 
-/// 08's dawn (1024 x 768, `docs/design/art/layers/dawn-gallows/`): the sky,
-/// the sun on its dotted path (the screen's own), the far hills that hide
-/// the ends of the path, the birds, the middle roofs with the gallows
-/// standing on them, and the near roofs. Brought in by the dawn the hills,
-/// the middle roofs, the gallows and the near roofs rise from 300 canvas px
-/// below as one bank (the paper under their seams is drawn 12 px deep, so
-/// the near roofs start 12 px further down than the rest, no more, and no
-/// edge of one is ever shown free of what hides it), the sun comes up from
-/// behind the hills and the birds drift in; the sky stays. Light from the
-/// upper right, so shadows fall down and to the left.
+/// The dawn gallows (1024 x 768, `docs/design/art/layers/dawn-gallows/`): the sky,
+/// the sun, the far hills, the birds, the middle roofs with the gallows
+/// standing on them, and the near roofs, drawn still. Light from the upper
+/// right, so shadows fall down and to the left.
 const _dawnGallows = LayeredScene(
   folder: 'dawn_gallows',
   canvas: Size(1024, 768),

@@ -204,8 +204,8 @@ scene-frames folder="build/scene_frames" label="after":
       --dart-define=SCENE_FRAMES_LABEL={{label}}
 
 # The night board's small moments in motion (frontend/test/README.md): a finger
-# on a card, the pick, the pick taken back, and the candle across a window, one
-# PNG per 17 ms step into <folder>/<label>/pick and /candle. No backend.
+# on a card, the pick, the pick taken back, and the clock across a window, one
+# PNG per 17 ms step into <folder>/<label>/pick and /clock. No backend.
 # Usage: just night-frames [folder] [label]
 night-frames folder="build/night_frames" label="run":
     ../tool/heavy.py -- flutter test test_screens/night_frames_test.dart --reporter expanded \

@@ -61,7 +61,8 @@ class ClockBanner extends StatelessWidget {
   /// The lines of room the title has, at its full size.
   static const titleLines = 2;
 
-  /// The widest the clock can read: an hour, the most a table may set.
+  /// The widest the clock can read: the server's `MAX_TIMER_SECONDS`, the
+  /// most a table may set (`clock_widest_test.dart` holds them equal).
   static const widest = 3600;
 
   /// Seconds as a clock: "19 s" under a minute, "4:12" from a minute.

@@ -425,6 +425,25 @@ void main() {
           expect(assets, contains(path), reason: 'ArtSet.held names $path');
           expect(drawn, isNot(contains(path)), reason: '$path is drawn');
         }
+        // Each folder a held file is in holds what is drawn from it and the
+        // held files, nothing else: a file added there is dead.
+        final folders = {
+          for (final file in ArtSet.held)
+            '${art.folder}/${file.substring(0, file.lastIndexOf('/'))}/',
+        };
+        for (final folder in folders) {
+          expect(
+            assets.where((path) => path.startsWith(folder)).toSet(),
+            {
+              for (final file in ArtSet.held) '${art.folder}/$file',
+              ...drawn,
+            }.where((path) => path.startsWith(folder)).toSet(),
+            reason:
+                '$folder holds exactly what is drawn from it and ArtSet.held '
+                '(frontend/lib/design_system/skin/art_set.dart). Fix: name '
+                'the file in ArtSet.held, or remove it from the folder',
+          );
+        }
       });
 
       test('every end board ornament is in the bundle at its declared size, '

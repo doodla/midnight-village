@@ -412,6 +412,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
                             scaler: MediaQuery.textScalerOf(context),
                             tilt: tilt,
                             plate: dressed ? 2 * FaceDownCard.nameBleed : 0,
+                            labelBleed: dressed
+                                ? context.skin.parts.backingBleed.dy
+                                : 0,
                           ),
                         );
                         return _board(layout, room.biggest, wave);

@@ -56,7 +56,7 @@ so every screen has it; no screen asks.
 
 **Torn edges and pins** (`frontend/lib/design_system/primitives/deckle.dart`). `DeckleBorder`: the four sides of a piece of
 paper step in by up to `depth` (2.4 px for cards, rows, scraps, the field; 3.2 for the plaque;
-4.5 and long bites, `torn`, for a banner; 9 for the talk's sky) in nibbles of `step` px, seeded from
+4.5 and long bites, `torn`, for a banner) in nibbles of `step` px, seeded from
 the piece's own id (`deckleSeed`), so the same piece is torn the same on every phone. Only the paint
 is torn: `dimensions` is zero, the layout box and the hit target are the plain rectangle's.
 `PaperPin`: a flat matte pin (9 px), its own hard shadow leaning away from the light.
@@ -95,7 +95,7 @@ vignette, and shadows that fall AWAY from the light (`Mood.leanOf`, read as `Pap
 | dawn (the results) | none | the lantern's pool low on the board | the night's | straight down |
 | day | the dawn gallows at the foot, clear in its middle, the day's gold over its top and its foot | a low sun on the left edge, a wide warm pool and a long beam across the screen | warm plum, 26% | right (long, from the left sun) |
 
-A screen with a picture of its own (01's street, 04's backdrop, the talk's sky) has no village
+A screen with a picture of its own (01's street, 04's backdrop) has no village
 behind it. Bare words are not set on the village: they sit on paper (banner, slip, plaque), a
 backing of the ground (the deck's stepper values), or the plain ground. Contrast is held on the
 ground and its lights (`mood_test.dart`, `scene: false`: 7:1 for the ground's text, 4.5:1 for the
@@ -274,7 +274,7 @@ motion: "cut" is the end state at once; "same" is unchanged.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Board opens | The title in front of a quiet strip of the night village (under a half veil of the ground, the title above 7:1 on it), the candle and the seconds beside it, the cards using the height the phone gives them with no dead band (3 to 10 players, 320 wide and up), the Choose button waiting as a slot. Nothing moves; the same on every phone | none | Same | exists |
+| Board opens | The clock banner (the title and the seconds) over the night village, the cards using the height the phone gives them with no dead band (3 to 10 players, 320 wide and up), the Choose button waiting as a slot. Nothing moves; the same on every phone | none | Same | exists |
 | Board opens (first game only) | Each card lifts 8 px in one left-to-right wave; learned at the first taken Choose, never again | 120 ms each, 90 ms apart | No wave | exists |
 | Finger on a card | The frame the finger lands the card dips 2 px and its shadow stays where it was (`Pressable`); every card, whatever the role, whether or not a pick could take it (a dimmed card, a sleeper's card too). No vibration | `press` down, `quick` on `land` back | The shadow tightens, nothing moves | exists (press piece 2) |
 | Tap picks a card | The card lifts 8 px with the selection outline (bone), a soft bone glow and the deeper hard shadow, tweened together; the cards that cannot join dim | `quick` | Cut to the end state: the lift, the outline and the glow still show | exists |
@@ -285,21 +285,20 @@ motion: "cut" is the end state at once; "same" is unchanged.
 | Choose pressed | "Chosen" at once, before any answer; picks stay lifted; nothing flashes. No vibration | `press` | Cut | exists |
 | Hold "You" | The face is cut in above the thumb 120 ms after the press and cut out on release | 120 ms | Same | exists |
 | A sleeper taps a card | The card bobs 8 px once; nothing is picked or sent; there is no button | 120 ms | No bob (the press state answers) | exists |
-| Candle and seconds | The seconds tick and the paper candle (cut from the candle picture, on a ledge of the village, a warm light behind its flame) burns down with them: its wax sinks into the holder and its flame shrinks one step each second (from the server's own window), never out, no tween and no flicker, nothing between the steps; the number (the size it was on main, never smaller than the players' names, on the title's first line with the candle standing under it, in a fixed slot) is the one true carrier | 1 s steps | Same | exists |
+| Seconds | The banner's number steps each second (the server's own window) in a slot of fixed width, and the line along its foot shortens with it; no tween, nothing else moves | 1 s steps | Same | exists |
 | Doppelganger's result arrives | Her picks drop and Choose locks again; only her held face changes | `quick` | Cut | exists |
 
 ### Waiting
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| 05 "The village sleeps" (only while `/me/` loads) | The candle and the title; nothing moves, so no phone looks different | none | Same | exists |
+| 05 "The village sleeps" (only while `/me/` loads) | The clock banner; nothing moves, so no phone looks different | none | Same | exists |
 | A sleeper's board | "The village sleeps", cards calm, "Nothing to do" quiet where the button is | none | Same | exists |
 
 ### What a wait shows, over time
 
 One body for every place the app waits (`Waiting`), laid in the frame of the screen it waits for:
-the opening (the saved account, then `/me/table/`: 01's village and its title), 04's village and "Your card", 08's sky and "The village wakes", 09's band and
-"Who dies today?", 10's and 11's ground.
+the opening (the saved account, then `/me/table/`: 01's village and its title), 04's village and "Your card", 08's and 09's clock banner, 10's and 11's ground.
 The screen's frame is up in the first frame;
 nothing is held back.
 
@@ -318,8 +317,8 @@ nothing is held back.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Dawn (night to talk, all phones together) | 500 ms: the day breaks. The night sinks off the phone on its top edge over the first 425 ms (its lip's shadow thins as it goes); the talk, whole and live underneath, has its own header come into its window as layers: the hills, the middle roofs and the gallows standing on them rise as one bank from 300 px (canvas px; 114 on the phone) below, the near roofs 12 px further (the most the art's seams allow, so no edge ever shows free); the birds drift 40 px in; the sun comes up from behind the far hills to where the clock puts it; the sky stays; while "7:38", the card and Ready do not move at all. While `/me/` loads, the talk's own sky and headline are what rise. Ready is uncovered at 285 ms (57% of the scene) and takes touches from frame one. No vibration | `scene` | Cut | exists |
-| The timer | Digits tick each second, and the paper sun on the talk's sky steps along its dotted arc with them, a jump with no tween (the vote's bar on 09 steps the same way). It stands just clear of the far ridge at 0 of the talk (all of the disc in view) and, at 1, 60% of the disc is still in view over the roofs (77% at 0.9, 85% at 0.75), so the picture of the time is never gone before time is up; the ends of the arc are behind the hills. While `/me/` loads the talk's own frame has the sky and the path and no sun (a player who opens the app mid-talk sees no sun leave); only the dawn lifts it into place | 1 s | Same | exists |
+| Dawn (night to talk, all phones together) | 500 ms: the day breaks. The night sinks off the phone on its top edge over the first 425 ms (its lip's shadow thins as it goes); the talk, whole and live underneath, is uncovered with its clock banner, the card and Ready still. Ready is uncovered at 285 ms (57% of the scene) and takes touches from frame one. No vibration | `scene` | Cut | exists |
+| The timer | The banner's digits tick each second and its line steps with them, a jump with no tween (as on 06 and 09). While `/me/` loads the banner has no number | 1 s | Same | exists |
 | My night opens by itself (once, when the night told this phone something) | The same paper card a hold shows, every word on screen; a tap puts it away | none | Same | exists |
 | Hold "My night" | The face above the thumb; each hold shows the next page, dots inside | 120 ms | Same | exists |
 | "Ready to vote" tapped | "Ready ✓" at once, pips up; a light vibration on the tap | `press`, `light` | Cut | pass 4 |
