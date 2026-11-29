@@ -1,0 +1,20 @@
+{
+  "name": "lead-compact",
+  "version": "0.1.2",
+  "description": "Lead mode only: compacts the lead session between turns when it passes a size, or when the lead asks, steering the summary with its two note files.",
+  "author": { "name": "doodla" },
+  "userConfig": {
+    "threshold": {
+      "type": "number",
+      "title": "Compact past (tokens)",
+      "description": "When a turn ends and the conversation is over this many tokens, it compacts.",
+      "default": 300000
+    },
+    "auto": {
+      "type": "boolean",
+      "title": "Compact by itself",
+      "description": "When on, a turn that ends over the threshold compacts. Off: it only logs the size it read; compact_now still works.",
+      "default": false
+    }
+  }
+}

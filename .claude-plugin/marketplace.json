@@ -1,0 +1,6 @@
+{
+  "name": "midnight-village",
+  "owner": { "name": "doodla" },
+  "description": "Claude Code mods for building Midnight Village.",
+  "plugins": [{ "name": "lead-compact", "source": "./mods/lead-compact" }]
+}

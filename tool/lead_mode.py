@@ -3,7 +3,8 @@
 
 on      make `.claude/lead/` from the templates where a file is missing, write the marker
         with this session's id (`CLAUDE_CODE_SESSION_ID`, which Claude Code sets in every
-        Bash call) and print what the hooks will put back after a compaction.
+        Bash call), print what the hooks will put back after a compaction, and how to
+        install the lead's compaction mod (mods/lead-compact/).
 off     remove the marker: no hook acts for any session.
 status  on (for this session or another) or off, and the age and size of both files.
 
@@ -17,6 +18,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".claude" / "hooks"))
 import lead_state
+
+COMPACT_MOD = (
+    "The lead can compact itself (compact_now; mods/lead-compact/). Install once:\n"
+    "  /plugin install lead-compact --marketplace doodla/midnight-village"
+)
 
 
 def session() -> str:
@@ -37,6 +43,7 @@ def switch_on(folder: Path) -> int:
     if before and before != me:
         print(f"Lead mode moves from session {before} to this one ({me}).\n")
     print(lead_state.context(folder, time.time()))
+    print(COMPACT_MOD)
     return 0
 
 
