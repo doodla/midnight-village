@@ -7,9 +7,9 @@ files that can see a file you changed.
 
 For the app, which tests is worked out, not listed: a test file can see a change
 when it, or anything it imports (followed all the way down), is one of the changed
-files. The ones nearest the change, and one import further, are run (`--far`: all
-that can see it). So there is no
-table of "this test covers that file" to keep.
+files. The ones nearest the changed code, and one import further, are run, with
+every test file you edited (`--far`, and `just handover`: all that can see it).
+So there is no table of "this test covers that file" to keep.
 
 - Backend: `just check`, then every backend test in parallel (about a minute and
   a half; choosing among them does not pay, see `plan`); the migration tests when
@@ -157,7 +157,14 @@ def frontend_tests(
     match = re.search(r"^name:\s*(\S+)", (top / "pubspec.yaml").read_text(), re.M)
     if match:
         package = match.group(1)
-    targets = {(ROOT / c).resolve() for c in mine if c.endswith(".dart")}
+    # The reach is measured from changed code: an edited test runs, but does not
+    # pull the cutoff in to its own distance (0) and drop the tests 2 imports away.
+    targets = {
+        (ROOT / c).resolve()
+        for c in mine
+        if c.endswith(".dart") and not c.endswith("_test.dart")
+    }
+    edited = {(ROOT / c).resolve() for c in mine if c.endswith("_test.dart")}
     samples = any(c.startswith("contract_samples/") for c in changed)
     cache: dict = {}
     reads_samples: dict[Path, bool] = {}
@@ -189,21 +196,25 @@ def frontend_tests(
         return {p.resolve() for p in imports(path)}
 
     how_far: dict[str, int] = {}
+    own: set[str] = set()
     for test in sorted((top / "test").rglob("*_test.dart")):
         test = test.resolve()
         name = str(test.relative_to(top.resolve()))
+        if test in edited:
+            own.add(name)
         steps = distance(test, resolved_imports, targets, cache) if targets else None
         if steps is None and samples and sees_samples(test):
             steps = 0
         if steps is not None:
             how_far[name] = steps
     if not how_far or everything:
-        return sorted(how_far), ""
+        return sorted(own | set(how_far)), ""
     # The tests nearest the change and one step further: a central file is seen by
     # half the suite through the app's router, and those far tests say little
-    # about this change. GitHub runs them all.
+    # about this change. The hand-over runs them all (`everything`), GitHub too.
     nearest = min(how_far.values())
-    return sorted(n for n, steps in how_far.items() if steps <= nearest + 1), ""
+    near = {n for n, steps in how_far.items() if steps <= nearest + 1}
+    return sorted(own | near), ""
 
 
 # The harness's own tests and runner: a change to them is proved by running them.
