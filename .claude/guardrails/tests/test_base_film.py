@@ -13,6 +13,7 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 
 import argparse
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -126,6 +127,34 @@ class MainsFilmIsMadeOnce(unittest.TestCase):
         self.assertNotIn("beside.py", names)
 
 
+class TheCacheIsKeptSmall(unittest.TestCase):
+    def test_the_branches_and_films_played_least_lately_go_a_busy_one_stays(self):
+        root = Path(tempfile.mkdtemp())
+        films = root / "main" / "frontend" / "build" / "play-through"
+        films.mkdir(parents=True)
+        for i in range(4):
+            lock = root / f"change-b{i}.lock"
+            lock.write_text("")
+            (root / f"change-b{i}").mkdir()
+            os.utime(lock, (1000 + i, 1000 + i))
+            film = films / f"main-{i:012d}-key"
+            film.mkdir()
+            os.utime(film, (1000 + i, 1000 + i))
+        with open(root / "change-b0.lock") as busy, unittest.mock.patch.dict(
+            os.environ, {"PLAY_THROUGH_DIR": str(root)}
+        ):
+            fcntl.flock(busy, fcntl.LOCK_EX)
+            base_film.tidy(keep=2)
+        self.assertEqual(
+            sorted(p.name for p in root.glob("change-*") if p.is_dir()),
+            ["change-b0", "change-b2", "change-b3"],
+        )
+        self.assertEqual(
+            sorted(p.name for p in films.iterdir()),
+            ["main-000000000002-key", "main-000000000003-key"],
+        )
+
+
 class WhatDiffersFromMain(unittest.TestCase):
     def test_the_same_still_does_not_differ_and_one_just_over_the_threshold_does(self):
         same = beside.judge(
@@ -161,6 +190,44 @@ class WhatDiffersFromMain(unittest.TestCase):
         self.assertEqual(
             (got["only"], got["share"], got["differs"]), ("main", 1.0, True)
         )
+
+
+class Words:
+    """Pictures that are words: a strip of the screen is one that starts "torn"."""
+
+    distance = staticmethod(by_letters)
+
+    def size(self, line):
+        return (411, 83) if line["file"].startswith("torn") else (411, 915)
+
+
+def film_of(*moments):
+    d = Path(tempfile.mkdtemp())
+    rows, n = [], 0
+    for name, kind, pictures in moments:
+        for p in pictures:
+            n += 1
+            rows.append({"n": n, "file": p, "moment": name, "kind": kind})
+    (d / "film.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return d
+
+
+class TwoFilms(unittest.TestCase):
+    def test_a_strip_of_the_screen_the_camera_sent_is_named_not_compared(self):
+        change = film_of(("09 -> end board reveal", "motion", ["torn", "vote", "board"]))
+        main = film_of(("09 -> end board reveal", "motion", ["vote", "board"]))
+        (got,) = beside.compare(change, main, Words())
+        self.assertEqual(got["torn"], [1])
+        self.assertFalse(got["differs"])
+        self.assertIn("left out: #1", beside.what({**got, "differs": True}))
+
+    def test_moments_are_judged_in_the_order_played_and_a_lost_one_shows(self):
+        change = film_of(("01", "still", ["a"]), ("02", "still", ["b"]))
+        main = film_of(("01", "still", ["a"]), ("02", "still", ["b"]), ("04", "still", ["c"]))
+        got = beside.compare(change, main, Words())
+        self.assertEqual([f["moment"] for f in got], ["01", "02", "04"])
+        self.assertEqual([f["differs"] for f in got], [False, False, True])
+        self.assertEqual(got[2]["only"], "main")
 
 
 class TheReadMe(unittest.TestCase):

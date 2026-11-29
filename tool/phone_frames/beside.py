@@ -16,6 +16,7 @@ biggest first. A burst whose frame count differs is said too, after them: the co
 moves with the camera's timing from one play to the next.
 """
 
+import collections
 import io
 import json
 import os
@@ -25,6 +26,14 @@ import strip
 
 SAME = film.SAME
 FIRST = 12  # pages listed by name under "Open these first"
+# Measured: two plays of the same main commit (29 Nov 2026, d866c0e), what differs alone.
+NOISE = (
+    "Two plays of one main commit differ too (measured): each table has its own code,"
+    " QR and players' badges (3 to 6% of a 02 screen, 1 to 3% where badges show), the"
+    " clock's last digit, and a staged reveal caught at another instant (up to 12% of"
+    " the end board's reveal). A difference bigger than that, or of another kind, is"
+    " this change's."
+)
 
 
 def nearest(mine, theirs, distance):
@@ -67,16 +76,25 @@ def judge(name, kind, mine, theirs, distance, same=SAME):
     return fact
 
 
-def compare(change, main, distance=None):
-    """Every moment of the two films in the change's order (then main's own), judged."""
-    distance = distance or Pictures(change, main).distance
+def compare(change, main, pictures=None):
+    """Every moment of the two films in the change's order (then main's own), judged.
+    A frame not the size of the phone (the screencast sometimes sends a strip of the
+    screen, 411 by 83) is the camera's, not the app's: it is named, not compared."""
+    pictures = pictures or Pictures(change, main)
+    mine, theirs = film.read(change), film.read(main)
+    every = sided([x for _, ls in mine for x in ls], "change")
+    every += sided([x for _, ls in theirs for x in ls], "main")
+    phone = collections.Counter(pictures.size(x) for x in every).most_common(1)
     out = []
-    for name, mine, theirs in strip.moments(film.read(change), film.read(main)):
-        lines = mine or theirs
+    for name, my_lines, their_lines in strip.moments(mine, theirs):
+        lines = my_lines or their_lines
         kind = "still" if all(x["kind"] == "still" for x in lines) else "motion"
-        out.append(
-            judge(name, kind, sided(mine, "change"), sided(theirs, "main"), distance)
-        )
+        sides = [sided(my_lines, "change"), sided(their_lines, "main")]
+        torn = [x["n"] for side in sides for x in side if pictures.size(x) != phone[0][0]]
+        whole = [[x for x in side if pictures.size(x) == phone[0][0]] for side in sides]
+        fact = judge(name, kind, whole[0], whole[1], pictures.distance)
+        fact["torn"] = torn
+        out.append(fact)
     return out
 
 
@@ -86,15 +104,27 @@ class Pictures:
     def __init__(self, change, main):
         self.folders = {"change": change, "main": main}
         self.grey = {}
+        self.sizes = {}
 
     def distance(self, a, b):
         return film.differing(self.picture(a), self.picture(b))
 
+    def path(self, line):
+        return os.path.join(self.folders[line.get("side", "change")], line["file"])
+
+    def size(self, line):
+        from PIL import Image
+
+        k = self.path(line)
+        if k not in self.sizes:
+            with Image.open(k) as im:
+                self.sizes[k] = im.size
+        return self.sizes[k]
+
     def picture(self, line):
-        side = line.get("side", "change")
-        k = (side, line["file"])
+        k = self.path(line)
         if k not in self.grey:
-            with open(os.path.join(self.folders[side], line["file"]), "rb") as f:
+            with open(k, "rb") as f:
                 self.grey[k] = film.grey(f.read())
         return self.grey[k]
 
@@ -150,6 +180,9 @@ def what(f):
             )
     if f["count_differs"]:
         parts.append(f"{len(f['frames'])} frames, main {len(f['main_frames'])}")
+    if f.get("torn"):
+        parts.append("a strip of the screen the camera sent, left out: #" + ", #".join(
+            str(n) for n in f["torn"]))
     return "; ".join(parts) or "the same"
 
 
@@ -199,6 +232,7 @@ def read_me(facts, judged, pages, sums):
         " the frame's number in its own film.\n\n"
     )
     changed, counted, _ = ranked(judged)
+    w(NOISE + "\n\n")
     w("## Open these first\n\n")
     if not changed:
         w("No still and no burst differs from main's.\n\n")

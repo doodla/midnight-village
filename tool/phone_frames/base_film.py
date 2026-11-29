@@ -40,6 +40,9 @@ import beside  # noqa: E402
 from speed_verdict import port_for  # noqa: E402
 
 MAIN = "origin/main"
+# The branches' worktrees (about 300 MB each, with their builds) and main's films kept:
+# the ones played least lately go.
+KEEP = 6
 SAID = "[play-through]"
 # A commit made of a merged tree is the same commit every time for the same tree.
 FIXED = {
@@ -255,6 +258,7 @@ def main_film(args, main, command, say=print):
     with locked(cache_dir() / "main.lock"):
         folder = place / "frontend" / "build" / "play-through" / film_name(k)
         if kept(folder, k):
+            os.utime(folder)
             say(f"{SAID} main's film reused: {folder}")
             return folder, True, 0
         say(f"{SAID} main ({main[:12]}): playing its film once, into {folder}")
@@ -293,6 +297,34 @@ def prepare(ref, always=False, fetch=True):
     return facts
 
 
+def stale(paths, keep=KEEP):
+    """All but the `keep` of `paths` used most lately."""
+    return sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True)[keep:]
+
+
+def tidy(keep=KEEP):
+    """Keep the cache to `keep` branches' worktrees and `keep` of main's films."""
+    root = cache_dir()
+    for lock in stale(list(root.glob("change-*.lock")), keep):
+        with open(lock, "w") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            place = lock.with_suffix("")
+            if (place / ".git").exists():
+                subprocess.run(
+                    ["git", "worktree", "remove", "--force", str(place)],
+                    cwd=ROOT,
+                    capture_output=True,
+                )
+            shutil.rmtree(place, ignore_errors=True)
+            lock.unlink()
+    films = root / "main" / "frontend" / "build" / "play-through"
+    for folder in stale(list(films.glob("main-*")), keep):
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def run(args, command):
     """`just play-through [<branch>]`: exit 0 filmed (or nothing to film), 3 a moment
     lost, 2 not played."""
@@ -312,6 +344,7 @@ def run(args, command):
     facts["games"] = args.games
     main_folder, reused, main_code = main_film(args, facts["main"], command)
     facts["main_film"], facts["main_reused"] = str(main_folder), reused
+    tidy()
     if main_code not in (0, 3):
         print(f"{SAID} main's film could not be played (exit {main_code})")
         return 2
