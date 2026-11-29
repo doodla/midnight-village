@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Read-only research and audits of the code, docs and web, with sources. No edits. A repo lookup goes to worker.
+description: When a question needs reading wide, in the repo or on the web (an audit, how others do it): the answer with sources, no edits. A lookup in a known place goes to `worker`. Give it the question and where to start.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch

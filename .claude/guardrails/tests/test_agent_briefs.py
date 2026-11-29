@@ -41,7 +41,9 @@ def skill_problems(definitions: dict[str, str], skills_dir: Path) -> list[str]:
         tools = re.search(r"^tools: (.*)$", text, re.M)
         listed = [t.strip() for t in tools[1].split(",")] if tools else []
         preload = re.search(r"^skills: (.*)$", text, re.M)
-        preloaded = [s.strip() for s in preload[1].strip("[]").split(",")] if preload else []
+        preloaded = (
+            [s.strip() for s in preload[1].strip("[]").split(",")] if preload else []
+        )
         if "Skill" in listed:
             problems.append(
                 f".claude/agents/{name}: lists the Skill tool, which brings every skill of the"
@@ -58,7 +60,9 @@ def skill_problems(definitions: dict[str, str], skills_dir: Path) -> list[str]:
                     continue
                 body = path.read_text()
                 file = f".claude/skills/{skill}/SKILL.md"
-                if "Read" not in listed or (file not in line and skill not in preloaded):
+                if "Read" not in listed or (
+                    file not in line and skill not in preloaded
+                ):
                     problems.append(
                         f"{where} cannot be loaded. Fix: give its file (`{file}`) on that"
                         " line, and Read in its tools"
@@ -102,7 +106,7 @@ def agents() -> dict[str, tuple[str, str]]:
 
 class TheOneEntry(unittest.TestCase):
     def test_a_builder_starts_from_its_brief_and_hands_over_with_handover(self):
-        builders = [n for n, (d, _) in agents().items() if d.startswith("Implements")]
+        builders = [n for n, (d, _) in agents().items() if "Implements" in d]
         self.assertTrue(builders)
         for name in builders:
             text = agents()[name][1]
