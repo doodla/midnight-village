@@ -464,6 +464,32 @@ class WhereTwoStillsDiffer(unittest.TestCase):
         for text in said:
             self.assertRegex(text, r"^#\d+  \+\d+ ms")
 
+    def test_a_changed_burst_draws_only_what_differs_and_its_nearest_once(self):
+        import beside
+
+        reveal, before = "g1 Drunk: 09 -> end board reveal", "g1 Drunk: 09 vote"
+        change, main, out = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
+        for folder, odd in ((change, 900), (main, 901)):
+            f = film.Film(folder, clock=Clock())
+            f.begin(before, "motion")
+            for i in range(4):
+                f.clock.now += 0.4
+                f.frame(screen(100 + i), 0, "motion")
+            f.begin(reveal, "motion")
+            for i in range(8):
+                f.clock.now += 0.4
+                f.frame(screen(odd if i == 6 else 300 + i), 0, "motion")
+            f.close()
+        facts = {"ref": "seeded", "table": "four", "moments": "", "games": 1}
+        data = beside.write(out, change, main, facts)
+        moment = {m["moment"]: m for m in data["moments"]}
+        self.assertEqual(len(moment[before]["pages"]), 2)
+        self.assertEqual(len(moment[reveal]["pages"]), 1)
+        self.assertEqual(data["open"], moment[reveal]["pages"])
+        text = (Path(out) / "READ-ME-FIRST.md").read_text()
+        for page in moment[before]["pages"]:
+            self.assertNotIn(page, text)
+
 
 if __name__ == "__main__":
     unittest.main()

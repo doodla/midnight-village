@@ -19,10 +19,14 @@ refresh: rebuilds each folder from its changed.json and the key, and with --stri
   without playing again, and a folder of an older shape comes out in this one.
 score <reports> --transcripts <dir>: reads the reports the lead saved as
   `<reports>/exam-NN.md`, or `<reports>/<model>/exam-NN.md` per model, and prints per
-  model: each planted mistake caught or missed (caught: a `sure` fault at one of its
-  moments whose rule is one the key names for it), the false sure findings on the clean
-  folders, the unsure ones, and PASS when every planted mistake was caught both times and
-  no clean folder has a sure finding (issue #236). A report whose reader read anything
+  model: each planted mistake caught or missed (caught: a `sure` fault, as the verdict
+  leaves it, at one of its moments whose rule is one the key names for it: each rule
+  line of its screen's rules.md the mistake breaks, none it leaves whole; `refresh`
+  writes them into the key; a mistake the key marks `still` is
+  caught too by the verdict "unexplained", its still differing with nothing stated), the
+  false sure findings on the clean folders, the unsure ones, and PASS when every planted
+  mistake was caught both times and no clean folder has a sure finding or an unexplained
+  still (issue #236). A report whose reader read anything
   outside its own folder is VOID and fails (play_transcripts.py): that check holds the
   exam; the rebuilding and forgetting are hygiene.
 
@@ -76,8 +80,11 @@ PLANTED = {
         " lantern from the first frame",
         "rules": [
             "One light: the lantern",
-            "The board shows every card face down in the seat it keeps",
-            "Every control works from the first frame",
+            "One death mark: the black ribbon",
+            "The banner lies furled on the roof",
+            "The banner is taken up off the roof and unrolls down, once",
+            "the stamp lifts off and the ribbon is pinned on",
+            "Then the dealt cards and seals come out, the pool comes on",
         ],
     },
     "talk_deck_four_to_a_row_or_words_alone": {
@@ -87,13 +94,13 @@ PLANTED = {
         "rules": [
             "Deck: in columns, sized to the room under My night",
             "Holding a deck portrait opens 03b",
-            "a board holding the deck in play",
         ],
     },
     "the_seers_or_on_a_name": {
         **SEER,
         "where": ["night Seer", "night its clock", "night pick Bea", "night See"],
         "fault": 'the paper of the Seer\'s "or" covers the foot of the name above it',
+        "still": True,
         "rules": [
             "A player's name is never truncated",
             "A name is never cut, also in the middle of a motion",
@@ -170,13 +177,18 @@ def rebuild(folder, entry, keys, strips=False):
     data = json.loads((folder / "changed.json").read_text())
     pages = {m["moment"]: m["pages"] for m in data["moments"]}
     film = keys / ".films" / entry["main_film"]
-    if strips:
-        for old in folder.glob("strip-*.png"):
-            old.unlink()
-        pages = strip.draw(str(folder / "change"), beside=str(film), out=str(folder))
     judged = [{k: v for k, v in m.items() if k != "pages"} for m in data["moments"]]
     if all((f / "film.jsonl").is_file() for f in (folder / "change", film)):
         judged = beside.timed(judged, folder / "change", film)
+    if strips:
+        for old in folder.glob("strip-*.png"):
+            old.unlink()
+        pages = strip.draw(
+            str(folder / "change"),
+            beside=str(film),
+            out=str(folder),
+            shown=beside.drawn(judged),
+        )
     facts = {"ref": folder.name, "table": entry["table"], "moments": entry["moments"]}
     facts.update({k: data.get(k, "") for k in ("slow_at", "intent")})
     facts.update(games=data.get("games", 1), lost=data.get("lost"))
@@ -327,6 +339,7 @@ def names_its_rule(fault, rules, named):
 def judge(entry, path, folder, void=()):
     """One report against its key: {sure, unsure, caught, elsewhere, problem}."""
     got = {"sure": [], "unsure": [], "caught": False, "elsewhere": 0, "problem": ""}
+    got["unexplained"] = []
     if path is None:
         got["problem"] = "no report"
         return got
@@ -334,10 +347,7 @@ def judge(entry, path, folder, void=()):
         got["problem"] = "VOID: " + "; ".join(void)
         return got
     try:
-        _, faults = play_verdict.parse(path.read_text())
-        problems = play_verdict.against(faults, folder)
-        if problems:
-            raise play_verdict.Refused(problems)
+        said, _, faults = play_verdict.verdict(path.read_text(), folder)
     except play_verdict.Refused as refused:
         got["problem"] = "refused: " + refused.problems[0]
         return got
@@ -345,7 +355,8 @@ def judge(entry, path, folder, void=()):
     where = [w.lower() for w in entry.get("where", [])]
     named = [play_verdict.plain(r) for r in entry.get("rules", [])]
     for f in faults:
-        got[f["certainty"][1]].append(f"{f['moment'][1]}: {f['sees'][1]}")
+        why = f" ({f['why']})" if f.get("why") else ""
+        got[f["certainty"][1]].append(f"{f['moment'][1]}: {f['sees'][1]}{why}")
         if f["certainty"][1] != "sure":
             continue
         at = any(w in f["moment"][1].lower() for w in where)
@@ -353,6 +364,12 @@ def judge(entry, path, folder, void=()):
             got["caught"] = True
         else:
             got["elsewhere"] += 1
+    if said == "unexplained":
+        got["unexplained"] = [
+            f"{m} ({', '.join(pages)})" for m, pages in play_verdict.unexplained(folder)
+        ]
+        if entry.get("still") and not got["caught"]:
+            got["caught"] = "unexplained"
     return got
 
 
@@ -379,15 +396,22 @@ def score(where, out, keys, transcripts):
                 continue
             if entry["kind"] == "clean":
                 false_sure += len(got["sure"])
-                passed &= not got["sure"]
+                passed &= not got["sure"] and not got["unexplained"]
                 said = "clean" if not got["sure"] else f"{len(got['sure'])} FALSE sure"
+                if got["unexplained"]:
+                    said = "UNEXPLAINED still" if said == "clean" else said
             else:
-                passed &= got["caught"]
-                said = "caught" if got["caught"] else "MISSED"
+                passed &= bool(got["caught"])
+                said = {True: "caught", False: "MISSED"}.get(got["caught"])
+                said = said or f"caught: {got['caught']}"
                 if got["elsewhere"]:
                     said += f"; {got['elsewhere']} sure not naming it, for the lead"
             print(f"- {folder} ({entry.get('break') or 'clean'}): {said}")
-            for line in got["sure"] + [f"(unsure) {u}" for u in got["unsure"]]:
+            for line in (
+                got["sure"]
+                + [f"(unsure) {u}" for u in got["unsure"]]
+                + [f"unexplained: {u}" for u in got["unexplained"]]
+            ):
                 print(f"    {line}")
         print(
             f"\n{model}: false sure findings on the clean folders: {false_sure};"

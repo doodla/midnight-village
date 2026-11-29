@@ -329,11 +329,12 @@ class TheReadMe(unittest.TestCase):
     def test_it_names_the_table_both_commits_and_lists_stills_before_noisy_bursts(self):
         out, data = self.write()
         text = (out / "READ-ME-FIRST.md").read_text()
-        first = text.split("## Open these first\n\n", 1)[1].splitlines()
-        self.assertIn("01 first screen", first[0])
-        self.assertIn("Bursts within the noise of two plays (22.0% or less)", first[2])
-        self.assertIn("g1 Drunk: 09 -> end board reveal", first[4])
-        self.assertIn("strip-003.png, strip-004.png", first[4])
+        first = text.split("## Open these, once each\n\n", 1)[1].splitlines()
+        self.assertIn("no other page is read", first[0])
+        self.assertIn("01 first screen", first[2])
+        self.assertIn("Bursts within the noise of two plays (22.0% or less)", first[4])
+        self.assertIn("g1 Drunk: 09 -> end board reveal", first[6])
+        self.assertIn("strip-003.png, strip-004.png", first[6])
         for said in (
             "table four",
             "c" * 12,
@@ -343,9 +344,9 @@ class TheReadMe(unittest.TestCase):
         ):
             self.assertIn(said, text)
         self.assertEqual(
-            data["open"][:3], ["strip-001.png", "strip-003.png", "strip-004.png"]
+            data["open"], ["strip-001.png", "strip-003.png", "strip-004.png"]
         )
-        self.assertEqual(data["open"][3], "strip-005.png")
+        self.assertNotIn("strip-005.png", text.split("## The report", 1)[0])
 
     def test_changed_json_holds_the_same_facts_for_a_program(self):
         out, _ = self.write()

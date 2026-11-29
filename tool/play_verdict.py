@@ -4,22 +4,31 @@
 The play-tester (`.claude/agents/play-tester.md`) returns `CLEAN` or `FAULTS: <n>` and one
 block per fault, then if it likes `NOTES:` and anything (what it sorted as noise, for the
 lead; never read for the verdict): SHAPE, which the play-through's read-me shows it
-(beside.py). This refuses a report that is not in that shape, naming the line: a word
-before its first line, a fault with no frame number of the change's or main's, no
-moment, nothing a player sees, no rule quoted in double quotes, or no `sure`/`unsure`.
+(beside.py). Before `NOTES:`, a line that is not a numbered fault's field is notes too,
+and `certainty` is read by its first word. This refuses a report that is not in that
+shape, naming the line: a word before its first line, a count that is not the faults', a
+fault under CLEAN, a fault with no frame number of the change's or main's, no moment,
+nothing a player sees, no rule quoted in double quotes, or no `sure`/`unsure`.
 Against the play-through folder (`--folder`, required: no verdict without the folder it
 was checked against; one with no `changed.json`, or played with no `rules.md`, is
 refused), a quote must be one rule of its `rules.md` whole or RULE_WORDS words of one in a
 row, a moment one of its `changed.json`, and a frame one of that moment's. A sure fault in
-a burst names `main_later`: a frame of main's at the same time into the moment as the
-change's earliest named frame or later (both times in `changed.json`), drawing what this
-one lacks; one caught before is the camera's instant, not a fault. A vague worry cannot
-fail anyone.
+a burst names `main_later`: first a frame of main's at the same time into the moment as
+the change's earliest named frame or later (both times in `changed.json`), drawing what
+this one lacks, then any words; one caught before is the camera's instant, not a fault.
+One frame of a burst is not evidence: a sure fault in a burst whose named frames drawn
+nowhere in main's (`new`) neither take in the burst's last frame nor number HOLDS is
+made unsure, and the verdict says why (downgrade). A vague worry cannot fail anyone.
 
 The verdict, from the report and the folder's `changed.json` and `change/moments.json`:
 - success: `CLEAN`, only `unsure` faults (they go to the lead), or nothing a player sees
   changed (nothing was played);
 - failure: a `sure` fault, its moment and what a player sees as the description;
+- unexplained, from the folder alone: a still that differs from main's and that the
+  change's `--intent` does not name (its screen as the read-me writes it, `night Seer`).
+  Two plays of one commit never differ at rest, so it is this change's: its builder
+  names it in `--intent`, or it is a fault. A CLEAN report does not clear it; the still
+  and its strip page are named;
 - not played: a moment was lost (named), or the game could not be played. Never a failure:
   the lead plays it once more.
 
@@ -32,8 +41,8 @@ accounts are not touched. "Play-through" is not a required check: it is posted a
 for a trial of ten pull requests first.
 
 usage: tool/play_verdict.py <report> --folder <play-through folder> [--post <pr number>]
-exit:  0 success, 1 failure, 3 not played, 2 the report refused, or it or its folder
-       could not be read
+exit:  0 success, 1 failure, 4 unexplained (posted as pending), 3 not played, 2 the
+       report refused, or it or its folder could not be read
 """
 
 import argparse
@@ -59,25 +68,34 @@ NOTES:
 What you sorted as noise or meant, and why, for the lead.
 """
 FIELD_WORDS = (
-    "`moment`: its name as the read-me writes it. `change` and `main`: the frame numbers"
-    " (`#n`) where it shows, and main's nearest. `main_later`, for a sure fault in a"
+    "`moment`: its name as the read-me writes it. `change`: every frame (`#n`) that"
+    " shows it; `main`: main's nearest. `main_later`, for a sure fault in a"
     " burst: a frame of main's at the change frame's `+ms` or later that draws it right."
     " `sees`: what a player sees, the missing"
     " thing named. `rule`: one rule of rules.md copied exactly, in double quotes: the whole rule, or six"
     " of its words or more in a row."
-    " `certainty`: `sure` when the frames show it plainly and main's beside shows it right;"
+    " `certainty`: `sure` when the frames show it plainly and main's beside shows it right"
+    " (in a burst: still so at its last frame);"
     " `unsure` when it could be the camera's instant or the frame is too small to read."
     " `NOTES:` ends the report: everything under it is for the lead."
 )
 FIELDS = ("moment", "change", "main", "sees", "rule", "certainty")
 LATER = "main_later"
 NOTES = "NOTES:"
+FIELD = re.compile(r"\s*(?:[-*]\s+)?[*`]*(\w+)[*`]*:[*`]*\s*(.*)$")
 FRAME = re.compile(r"#(\d+)")
 QUOTE = re.compile(r"[\"“](.+?)[\"”]")
 DESCRIPTION = 140
 RULE_WORDS = 6
+HOLDS = 3  # frames: the planted end board's finds name 3 to 6, the false ones 1
 ITEM = re.compile(r"^\s*(?:[-*] |\d+\. |\|)")
-STATES = {"success": "success", "failure": "failure", "not played": "error"}
+STATES = {
+    "success": "success",
+    "failure": "failure",
+    "unexplained": "pending",
+    "not played": "error",
+}
+EXITS = {"success": 0, "failure": 1, "not played": 3, "unexplained": 4}
 
 
 class Refused(Exception):
@@ -93,8 +111,18 @@ def plain(text):
     return " ".join(re.sub(r"[*`]", "", text).split()).lower()
 
 
+def field_of(line):
+    """(name, value) when `line` is one of a fault's fields, its name maybe in bold."""
+    found = FIELD.match(line)
+    if found and found.group(1) in (*FIELDS, LATER):
+        return found.group(1), found.group(2).strip()
+    return None
+
+
 def parse(text):
-    """(count said, [fault {field: (line number, value)}]) or Refused."""
+    """(count said, [fault {field: (line number, value)}]) or Refused. A fault starts at
+    a numbered line that is a field; any other line before `NOTES:` is notes too, and a
+    field said twice keeps its first. `certainty` is its first word."""
     lines = text.splitlines()
     body = [(n, x) for n, x in enumerate(lines, 1) if x.strip() and x.strip() != "```"]
     notes = next((i for i, (_, x) in enumerate(body) if x.startswith(NOTES)), None)
@@ -102,17 +130,8 @@ def parse(text):
     if not body:
         raise Refused(["line 1: the report is empty. Fix: `CLEAN` or `FAULTS: <n>`"])
     n, first = body[0]
-    if first.strip() == "CLEAN":
-        if len(body) > 1:
-            raise Refused(
-                [
-                    f"line {body[1][0]}: CLEAN has nothing under it but {NOTES}."
-                    f" Fix: `FAULTS: <n>`, or `{NOTES}` above it"
-                ]
-            )
-        return 0, []
     said = re.fullmatch(r"FAULTS: (\d+)", first.strip())
-    if not said:
+    if first.strip() != "CLEAN" and not said:
         raise Refused(
             [
                 f"line {n}: {first.strip()!r}. Fix: the first line is `CLEAN` or `FAULTS: <n>`"
@@ -121,18 +140,26 @@ def parse(text):
     faults, problems = [], []
     for n, line in body[1:]:
         head = re.match(r"\s*\d+\.\s+(.*)$", line)
-        if head:
+        if head and field_of(head.group(1)):
             faults.append({"_line": n})
             line = head.group(1)
-        field = re.match(r"\s*(\w+):\s*(.*)$", line)
-        if not faults or not field or field.group(1) not in (*FIELDS, LATER):
-            problems.append(
-                f"line {n}: {line.strip()!r} is not a fault's field. Fix: one of"
-                f" {', '.join((*FIELDS, LATER))}, under a numbered fault; or"
-                f" `{NOTES}` on its own line above what is for the lead"
+        field = field_of(line)
+        if faults and field and field[0] not in faults[-1]:
+            faults[-1][field[0]] = (n, field[1])
+    if not said:
+        if faults:
+            raise Refused(
+                [
+                    f"line {faults[0]['_line']}: a fault under CLEAN. Fix: `FAULTS: <n>`"
+                    f" first, or the fault under `{NOTES}`"
+                ]
             )
-            continue
-        faults[-1][field.group(1)] = (n, field.group(2).strip())
+        return 0, []
+    for fault in faults:
+        if "certainty" in fault:
+            n, value = fault["certainty"]
+            word = re.match(r"\W*(\w+)", value)
+            fault["certainty"] = (n, word.group(1).lower() if word else value)
     if len(faults) != int(said.group(1)):
         problems.append(
             f"line {body[0][0]}: says {said.group(1)} faults, the report has"
@@ -250,16 +277,41 @@ def against(faults, folder):
                     f"line {n}: {side}: #{', #'.join(map(str, stray))} not of"
                     f" {name!r} ({key}: {sorted(own)}). Fix: the numbers under its frames"
                 )
+        downgrade(fault, moment)
         out += later(fault, moment)
     return out
 
 
+def downgrade(fault, moment):
+    """A sure fault in a burst stays sure only if what it names holds to the end: of its
+    change frames, those drawn nowhere in main's (`new`) take in the burst's last frame,
+    or HOLDS of its frames. Else it is unsure, and `why` says so."""
+    frames = moment.get("frames", [])
+    if moment.get("kind") != "motion" or fault["certainty"][1] != "sure" or not frames:
+        return
+    named = {int(x) for x in FRAME.findall(fault["change"][1])} & set(frames)
+    if "new" in moment:
+        named &= {row[0] for row in moment["new"]}
+    if frames[-1] in named or len(named) >= HOLDS:
+        return
+    shown = ", ".join(f"#{x}" for x in sorted(named)) or "none"
+    fault["certainty"] = (fault["certainty"][0], "unsure")
+    fault["why"] = (
+        f"unsure, not sure: of the frames named, those drawn nowhere in main's are"
+        f" {shown}; the burst ends on #{frames[-1]}. Sure is what still shows at the"
+        f" burst's last frame, or in {HOLDS} of its frames"
+    )
+
+
 def later(fault, moment):
-    """What is wrong with a fault's `main_later`: missing on a sure fault in a burst, not
-    a frame of main's in the moment, or caught before the change's earliest named frame."""
+    """What is wrong with a sure fault's `main_later` (an unsure one's is notes): missing
+    in a burst, not a frame of main's in the moment, or caught before the change's
+    earliest named frame."""
     at, name = fault["moment"]
+    if fault["certainty"][1] != "sure":
+        return []
     if LATER not in fault:
-        if moment.get("kind") == "motion" and fault["certainty"][1] == "sure":
+        if moment.get("kind") == "motion":
             return [
                 f"line {at}: a sure fault in the burst {name!r} has no `{LATER}:`. Fix:"
                 " main's frame at the change frame's +ms or later that draws it right,"
@@ -267,11 +319,17 @@ def later(fault, moment):
             ]
         return []
     n, value = fault[LATER]
-    named = [int(x) for x in FRAME.findall(value)]
-    own = moment.get("main_frames", [])
-    if not named or any(x not in own for x in named):
+    first = re.match(r"#(\d+)", value)
+    if not first:
         return [
-            f"line {n}: {LATER}: {value!r} is not a frame of main's {name!r}"
+            f"line {n}: {LATER}: {value!r} does not start with a frame. Fix: main's"
+            " frame first, as `#n`, then any words"
+        ]
+    named = [int(first.group(1))]
+    own = moment.get("main_frames", [])
+    if named[0] not in own:
+        return [
+            f"line {n}: {LATER}: #{named[0]} is not a frame of main's {name!r}"
             f" ({sorted(own)}). Fix: one number under main's frames, as `#n`"
         ]
     ms = dict(zip(moment.get("frames", []), moment.get("ms") or []))
@@ -313,6 +371,25 @@ def played(folder):
     return None
 
 
+def screen(moment):
+    """A moment's screen as the read-me writes it: its name without the game's player."""
+    return moment.rsplit(": ", 1)[-1]
+
+
+def unexplained(folder):
+    """[(moment, its pages)]: the stills that differ from main's that the change's
+    intent (changed.json's `intent`) does not name by their screen."""
+    data = json.loads((Path(folder) / "changed.json").read_text())
+    said = plain(data.get("intent") or "")
+    return [
+        (m["moment"], m.get("pages", []))
+        for m in data.get("moments", [])
+        if m.get("kind") == "still"
+        and m.get("differs")
+        and plain(screen(m["moment"])) not in said
+    ]
+
+
 def verdict(text, folder):
     """(verdict, description, faults) or Refused."""
     _, faults = parse(text)
@@ -328,6 +405,14 @@ def verdict(text, folder):
         said = f"{f['moment'][1]}: {f['sees'][1]}"
         more = f" (+{len(sure) - 1} more)" if len(sure) > 1 else ""
         return "failure", cut(said, DESCRIPTION - len(more)) + more, faults
+    stills = unexplained(folder)
+    if stills:
+        moment, pages = stills[0]
+        more = f" (+{len(stills) - 1} more)" if len(stills) > 1 else ""
+        said = (
+            f"{moment} differs at rest, nothing says it is meant ({', '.join(pages)})"
+        )
+        return "unexplained", cut(said, DESCRIPTION - len(more)) + more, faults
     if faults:
         return "success", f"{len(faults)} unsure finding(s), for the lead", faults
     return "success", "CLEAN", faults
@@ -415,11 +500,20 @@ def main(argv=None):
     unsure = [f for f in faults if f["certainty"][1] == "unsure"]
     for f in unsure:
         print(f"  unsure, for the lead: {f['moment'][1]}: {f['sees'][1]}")
+        if f.get("why"):
+            print(f"    ({f['why']})")
     for line in board(faults, folder):
         print(line)
+    if said == "unexplained":
+        for moment, pages in unexplained(folder):
+            shown = ", ".join(str(folder / p) for p in pages) or "(no page)"
+            print(
+                f"  unexplained: {moment}: {shown}. Fix: --intent naming"
+                f" `{screen(moment)}` if it is meant; else the change draws it as main"
+            )
     if args.post:
         print(status(said, description, args.post, folder))
-    return {"success": 0, "failure": 1, "not played": 3}[said]
+    return EXITS[said]
 
 
 if __name__ == "__main__":
