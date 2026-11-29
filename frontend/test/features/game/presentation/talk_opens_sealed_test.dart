@@ -4,12 +4,16 @@
 // hides; the first hold is the ack. Nothing on it at rest tells a role that
 // woke from one that slept: the seal stirs for the unlearned hold alone.
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
-import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -28,32 +32,41 @@ final _talks = recordedRoles('me_discussion_');
 /// A role the server gives no night results: it slept.
 const _slept = 'me_discussion_choose_villager';
 
-void _answerAck(ShellSetup s) =>
-    s.answerPost('/night-results/seen/', 'game/night_results_seen');
+void _answerAck(ShellSetup s) => s
+  ..answerPost('/night-results/seen/', 'game/night_results_seen')
+  ..answerPost('/ready/', 'game/ready_talk');
 
 void _expectSealed(String why) {
   expect(find.byType(NightStoryView), findsNothing, reason: why);
   expect(find.byType(MyNightPanel), findsNothing, reason: why);
 }
 
-/// 08 before a hold, under each recorded night against a role that slept:
-/// the same in every frame (owner, 29 November 2026: "Hide it until I hold").
+/// The talk on the phone [at] shows, from the state's data.
+TalkView? _talkAt(Element? at) => at?.widget as TalkView?;
+
+Element? get _talk => find.byType(TalkView).evaluate().firstOrNull;
+
+/// 08 before a hold, under each recorded night against a role that slept
+/// (at its table; else the first recorded there): the same in every frame,
+/// and after a short tap or a hold on any part but the note (owner, 29
+/// November 2026: "Hide it until I hold").
 final _sealed = SameForEveryRole(
   what: '08 before a hold',
-  under: TalkView,
   baseline: _slept,
   fix:
       'the opening may read learned cues only, never the report or the ack '
       'count',
-  allowed: const {
+  acrossTables: const {
     'the square': Allowed(
       SquareBoard,
-      'the seats and the deck are the table\'s own (the samples come from '
-      'tables of different sizes), the same on every phone at one table',
+      'another table\'s seats and deck (most samples are each from a table '
+      'of their own); at one table the square is compared whole',
     ),
     'the clock': Allowed(
       ClockBanner,
-      'the table\'s deadline, the same on every phone at one table',
+      'another table\'s length: a table may set none (the acting host\'s '
+      'talk has no deadline); at one table the clock is compared whole, its '
+      'seconds alone a Volatile',
     ),
   },
   volatile: {
@@ -61,33 +74,52 @@ final _sealed = SameForEveryRole(
       'the player\'s own token in the seal: whose phone it is, which the '
       'table knows, not what their night was',
       read: () {
-        final at = find.byType(TalkView).evaluate().firstOrNull;
-        final me = (at?.widget as TalkView?)?.me;
+        final me = _talkAt(_talk)?.me;
         final token = me?.seats
             .where((s) => s.id == me.playerId)
             .firstOrNull
             ?.token;
-        return token == null ? null : at!.skin.art.token(token).path;
+        return token == null ? null : _talk!.skin.art.token(token).path;
       },
+      drawnFor: (w) => w is ArtPicture ? w.image.path : null,
+    ),
+    'their seat': Volatile(
+      'the player\'s own name tag carries their seal: whose phone it is, '
+      'where they sit at the table',
+      read: () {
+        final me = _talkAt(_talk)?.me;
+        return me?.seats.where((s) => s.id == me.playerId).firstOrNull?.name;
+      },
+      drawnFor: (w) => w is NameTag ? w.name : null,
     ),
     'd of n': Volatile(
       'how many are ready (CommonCopy.progress): the table\'s size, not the '
       'night',
-      read: () => find
-          .descendant(
-            of: find.byType(TalkView),
-            matching: find.byType(PrimaryButton),
-          )
-          .evaluate()
-          .map((e) => (e.widget as PrimaryButton).detail)
-          .firstOrNull,
-      drawnBy: (w, words) => w is FitWords && w.text == words,
+      read: () => switch (_talkAt(_talk)?.me.progress) {
+        final p? => CommonCopy.progress.fill({'d': p.done, 'n': p.needed}),
+        null => null,
+      },
+      drawnFor: (w) => w is FitWords ? w.text : null,
     ),
+    'the clock': Volatile(
+      'the seconds to the table\'s deadline, the same on every phone at one '
+      'table',
+      read: () => switch (_talkAt(_talk)?.clock) {
+        final c? => ClockBanner.format(c.secondsNow),
+        null => null,
+      },
+      drawnFor: (w) => w is ClockFigure ? w.text : null,
+    ),
+  },
+  noHold: const {
+    HoldToReveal:
+        'holding My night is the reveal: what it shows is the night itself '
+        '(held by the tests above)',
   },
 );
 
 /// [name]'s talk on a phone that has [learned], from its first frame.
-PumpRole _talk(Set<Cue> learned) => (tester, name) async {
+PumpRole _talkOf(Set<Cue> learned) => (tester, name) async {
   final s = await ShellSetup.pump(
     tester,
     recordedMe(name),
@@ -151,15 +183,21 @@ void main() {
       _sealed,
       label: ', the hold $cues',
       roles: _talks,
-      pump: _talk(learned),
-      through: SealedNote.stirTime + Motion.scene,
+      pump: _talkOf(learned),
+      gestures: true,
       everyFrame: _sealedNow,
     );
   }
 
   const seer = 'me_discussion_choose_seer';
   sameForEveryRole(
-    _sealed,
+    _sealed.narrowed(
+      const Narrowed(
+        TalkScreen,
+        'the night board leaving is 06\'s own, and differs by role by design '
+        '(own_card_hidden_test.dart holds it)',
+      ),
+    ),
     label: ', the dawn from the night board',
     roles: const [seer],
     pump: (tester, talk) async {
@@ -182,7 +220,6 @@ void main() {
         await s.close(tester);
       };
     },
-    through: Motion.scene * 2 + SealedNote.stirTime,
     everyFrame: _sealedNow,
   );
 }

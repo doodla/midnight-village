@@ -1,9 +1,14 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show listEquals;
-
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
@@ -17,14 +22,18 @@ import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
 import 'contract/contract_samples.dart';
 import 'finger.dart';
+import 'still_screen.dart';
 
-// What a phone draws where a role must not show is the same for every role
+part 'same_for_every_role_compare.dart';
+part 'same_for_every_role_frames.dart';
+
+// What a phone draws, says and does before a hold is the same for every role
 // (CLAUDE.md, hidden information): the frontend twin of the server's
 // two-deals test. [sameForEveryRole] records a state under each recorded
-// role's `/me/` and fails on any difference from a baseline role that is not
-// on its named allow-list. [ownCardProblems] holds the night board's own card
-// to its face down rule (owner, 28 November 2026: "I remember saying the own
-// role card should be hidden as well").
+// role's `/me/` and fails on any difference from a baseline at its table.
+// [ownCardProblems] holds the night board's own card to its face down rule
+// (owner, 28 November 2026: "I remember saying the own role card should be
+// hidden as well").
 
 /// The recorded `/me/` samples whose name starts with [prefix]
 /// (`me_discussion_`: one per role and night the server records), by name.
@@ -34,8 +43,9 @@ List<String> recordedRoles(String prefix) => [
       s.name.substring('http/game/'.length),
 ];
 
-/// A part another role may draw differently inside, and why: its own box
-/// (kind, size, place, fade) is still compared, its insides are not.
+/// A part another table draws differently inside (its seats, its deck), and
+/// why. It is excused only between samples recorded at different tables: its
+/// own box is still compared, and at one table it is compared whole.
 class Allowed {
   const Allowed(this.part, this.why);
 
@@ -43,17 +53,28 @@ class Allowed {
   final String why;
 }
 
-/// Words or a picture that change with the table or the seat, not the role
-/// (a "d of n ready" count, the player's own sigil): [read] says what they
-/// are on this frame, from the state's data, never from what is drawn; they
-/// are written as their name wherever they appear. The part [drawnBy] picks
-/// is recorded by kind alone (its width follows the words).
+/// What changes with the table or the seat, not the role (a "d of n ready"
+/// count, the clock's seconds, the player's own sigil): [read] says what it
+/// is on this frame, from the state's data, never from what is drawn. Those
+/// words are written as the Volatile's name wherever they appear, on either
+/// phone. A part [drawnFor] says draws them (its words, or null) is recorded
+/// in place by kind alone, and its insides are compared as a set: a seat's
+/// part moves with the seat. Its words may never name a role.
 class Volatile {
-  const Volatile(this.why, {required this.read, this.drawnBy});
+  const Volatile(this.why, {required this.read, this.drawnFor});
 
   final String why;
   final String? Function() read;
-  final bool Function(Widget widget, String words)? drawnBy;
+  final String? Function(Widget widget)? drawnFor;
+}
+
+/// The part a comparison is narrowed to, and why the rest of the screen is
+/// not compared. A narrowed comparison is of the tree alone, not pixels.
+class Narrowed {
+  const Narrowed(this.part, this.why);
+
+  final Type part;
+  final String why;
 }
 
 /// Builds [role]'s state; what it returns puts the state away again.
@@ -64,263 +85,154 @@ typedef PumpRole =
 class SameForEveryRole {
   const SameForEveryRole({
     required this.what,
-    required this.under,
     required this.baseline,
     required this.fix,
-    this.allowed = const {},
+    this.under,
+    this.acrossTables = const {},
     this.volatile = const {},
+    this.noHold = const {},
   });
 
   /// The state, as the failure names it ("08 before a hold").
   final String what;
 
-  /// The widget whose insides are compared.
-  final Type under;
-
+  /// The role every other one is compared with, when it was recorded at
+  /// their table; at another table, the first recorded role there is.
   final String baseline;
 
   /// What the failure tells the author to do.
   final String fix;
-  final Map<String, Allowed> allowed;
+
+  /// The whole screen is compared unless this narrows it.
+  final Narrowed? under;
+  final Map<String, Allowed> acrossTables;
   final Map<String, Volatile> volatile;
 
-  /// Every frame from now until [through] has gone by, 16 ms apart, as
-  /// recorded pictures; [everyFrame] runs on each after the first.
-  Future<List<List<String>>> record(
-    WidgetTester tester, {
-    Duration through = Duration.zero,
-    void Function(Duration at)? everyFrame,
-  }) async {
-    const frame = Duration(milliseconds: 16);
-    final frames = [_picture()];
-    for (var t = Duration.zero; t < through; t += frame) {
-      await tester.pump(frame);
-      everyFrame?.call(t);
-      frames.add(_picture());
-    }
-    return frames;
-  }
+  /// Tappable parts the gestures do not hold, by the kind they stand in,
+  /// each with why.
+  final Map<Type, String> noHold;
 
-  /// One frame: for each element under [under], depth first, its kind; a
-  /// box's size and where three of its corners are drawn (every move, turn
-  /// and scale); every fade and offstage; every text with its colour and
-  /// size; every spoken label, value, hint and tooltip; every picture and
-  /// paint. Lines are `depth|kind|what`.
-  List<String> _picture() {
-    final roots = find.byType(under).evaluate();
-    if (roots.isEmpty) return const ['0|nothing|'];
-    final words = {
-      for (final MapEntry(:key, :value) in volatile.entries)
-        if (value.read() case final w? when w.isNotEmpty) key: w,
-    };
-    String plain(String? s) {
-      if (s == null) return '';
-      var out = s;
-      for (final MapEntry(:key, :value) in words.entries) {
-        out = out.replaceAll(value, '<$key>');
-      }
-      return out.replaceAll(RegExp('#[0-9a-f]{5}'), '#');
-    }
+  /// This comparison narrowed to [to].
+  SameForEveryRole narrowed(Narrowed to) => SameForEveryRole(
+    what: what,
+    baseline: baseline,
+    fix: fix,
+    under: to,
+    acrossTables: acrossTables,
+    volatile: volatile,
+    noHold: noHold,
+  );
 
-    final origin = _corner(roots.first.renderObject, Offset.zero);
-    final out = <String>[];
-    void walk(Element e, int depth) {
-      final w = e.widget;
-      final kind = w.runtimeType.toString();
-      for (final MapEntry(:key, :value) in volatile.entries) {
-        if (words[key] case final said?
-            when value.drawnBy?.call(w, said) ?? false) {
-          out.add('$depth|$kind|<$key>');
-          return;
-        }
-      }
-      final what = StringBuffer();
-      final object = e is RenderObjectElement ? e.renderObject : null;
-      if (object is RenderBox && object.hasSize && object.attached) {
-        final s = object.size;
-        String at(Offset p) {
-          final o = _corner(object, p) - origin;
-          return '(${o.dx.toStringAsFixed(1)}, ${o.dy.toStringAsFixed(1)})';
-        }
+  /// Each allowance, Volatile, narrowing or kept hold without a reason.
+  List<String> get _unexplained => [
+    for (final MapEntry(:key, :value) in acrossTables.entries)
+      if (value.why.trim().isEmpty) 'the allowance "$key" has no reason',
+    for (final MapEntry(:key, :value) in volatile.entries)
+      if (value.why.trim().isEmpty) 'the Volatile "$key" has no reason',
+    if (under case final n? when n.why.trim().isEmpty)
+      'the narrowing to ${n.part} has no reason',
+    for (final MapEntry(:key, :value) in noHold.entries)
+      if (value.trim().isEmpty) 'the kept hold on $key has no reason',
+  ];
 
-        what.write(
-          '${s.width.toStringAsFixed(1)}x${s.height.toStringAsFixed(1)} '
-          'at ${at(Offset.zero)} ${at(Offset(s.width, 0))} '
-          '${at(Offset(0, s.height))}; ',
-        );
-      }
-      if (object case RenderOpacity(:final opacity)) {
-        what.write('fade ${opacity.toStringAsFixed(3)}; ');
-      }
-      if (object case RenderAnimatedOpacityMixin(:final opacity)) {
-        what.write('fade ${opacity.value.toStringAsFixed(3)}; ');
-      }
-      if (object case RenderOffstage(:final offstage) when offstage) {
-        what.write('offstage; ');
-      }
-      if (object?.debugSemantics case final node?) {
-        final d = node.getSemanticsData();
-        what.write(
-          'heard "${plain(d.label)}" "${plain(d.value)}" "${plain(d.hint)}" '
-          '"${plain(d.tooltip)}"; ',
-        );
-      }
-      switch (w) {
-        case RichText(:final text):
-          what.write('text "${plain(text.toPlainText())}"');
-          text.visitChildren((span) {
-            if (span case TextSpan(:final style?)) {
-              what.write(
-                ' ${style.color?.toARGB32().toRadixString(16)}'
-                ' ${style.fontSize} ${style.fontWeight?.value}',
-              );
-            }
-            return true;
-          });
-          what.write('; ');
-        case Semantics(:final properties):
-          what.write(
-            'says "${plain(properties.label)}" "${plain(properties.value)}" '
-            '"${plain(properties.hint)}" "${plain(properties.tooltip)}"; ',
-          );
-        case ArtPicture(:final image):
-          what.write('art ${plain(image.path)}; ');
-        case Image(:final image):
-          what.write('picture ${plain('$image')}; ');
-        case CustomPaint(:final painter, :final foregroundPainter):
-          what.write(
-            'paints ${painter.runtimeType} ${foregroundPainter.runtimeType}; ',
-          );
-        case DecoratedBox(:final decoration):
-          what.write('${plain('$decoration')}; ');
-        case ColoredBox(:final color):
-          what.write('colour ${color.toARGB32().toRadixString(16)}; ');
-      }
-      out.add('$depth|$kind|$what');
-      for (final a in allowed.values) {
-        if (w.runtimeType == a.part) return;
-      }
-      e.visitChildren((child) => walk(child, depth + 1));
-    }
-
-    for (final root in roots) {
-      walk(root, 0);
-    }
-    return out;
-  }
-
-  /// Fails, naming the role, the frame and what differed, when [mine]
-  /// (recorded under [role]) is not [base] (under [baseline]); or when the
-  /// comparison saw nothing, or an allowance matches nothing in it.
-  void expectSame(
-    List<List<String>> mine,
-    List<List<String>> base,
-    String role,
-  ) {
-    if (base.every((f) => f.length == 1 && f.single == '0|nothing|')) {
-      fail('$what: no $under in any frame of $baseline: nothing was compared');
-    }
-    final kinds = {for (final f in base) ...f.map((l) => l.split('|')[1])};
-    for (final MapEntry(:key, :value) in allowed.entries) {
-      if (!kinds.contains('${value.part}')) {
-        fail(
-          '$what: the allowance "$key" (${value.part}) is drawn in no frame '
-          'of $baseline: take it off',
-        );
-      }
-    }
-    final differing = [
-      for (var i = 0; i < mine.length || i < base.length; i++)
-        if (i >= mine.length ||
-            i >= base.length ||
-            !listEquals(mine[i], base[i]))
-          i,
-    ];
-    if (differing.isEmpty) return;
-    final i = differing.first;
-    final at = 'frame $i (${i * 16} ms)';
-    if (i >= mine.length || i >= base.length) {
-      fail(
-        '$what differs by role: $role has ${mine.length} frames, $baseline '
-        '${base.length}. Fix: $fix',
-      );
-    }
-    final (a, b) = (mine[i], base[i]);
-    String line(List<String> f, int j) =>
-        j < f.length ? f[j].split('|').skip(1).join(': ') : '(nothing more)';
-    final lines = [
-      for (var j = 0; j < a.length || j < b.length; j++)
-        if (j >= a.length || j >= b.length || a[j] != b[j]) j,
-    ];
-    fail(
-      '$what differs by role: $role against $baseline, $at '
-      '(${differing.length} frames differ; ${a.length} lines against '
-      '${b.length}):\n'
-      '${[for (final j in lines.take(3)) '  under ${_path(b.length > j ? b : a, j)}:\n'
-            '    $role: ${line(a, j)}\n'
-            '    $baseline: ${line(b, j)}\n'].join()}'
-      'Fix: $fix',
-    );
+  /// The baseline [role] is compared with among [roles]: [baseline] at its
+  /// own table, else the first of [roles] recorded there (or, for that first
+  /// one, [baseline] across the tables).
+  String baselineFor(String role, List<String> roles) {
+    final table = _tableOf(role);
+    if (_tableOf(baseline) == table) return baseline;
+    final first = roles.firstWhere((r) => _tableOf(r) == table);
+    return first == role ? baseline : first;
   }
 }
 
-Offset _corner(RenderObject? object, Offset p) => object is RenderBox
-    ? MatrixUtils.transformPoint(object.getTransformTo(null), p)
-    : Offset.zero;
+/// The baselines' runs, by comparison, case, role, tables and gesture.
+final _baselines = <String?, _Run>{};
 
-/// The kinds above line [at] of [frame], from the top.
-String _path(List<String> frame, int at) {
-  if (at >= frame.length) return '${frame.first.split('|')[1]} (its end)';
-  final path = <String>[];
-  var depth = int.parse(frame[at].split('|')[0]);
-  for (var k = at - 1; k >= 0 && depth > 0; k--) {
-    final [d, kind, ...] = frame[k].split('|');
-    if (int.parse(d) < depth) {
-      path.insert(0, kind);
-      depth = int.parse(d);
-    }
+/// The game a recorded `/me/` is from (null: a sample of no game).
+String? _tableOf(String role) {
+  try {
+    return ContractSamples.map('http/game/$role')['game_id'] as String?;
+  } on ArgumentError {
+    return null;
   }
-  return [
-    ...path.take(2),
-    if (path.length > 6) '...',
-    ...path.skip(path.length > 6 ? path.length - 4 : 2),
-  ].join(' > ');
 }
 
 /// For each of [roles] but [SameForEveryRole.baseline], a test that builds
-/// the baseline's state and then that role's ([pump]), does [act] (a
-/// gesture, whose finger is lifted after), records every frame [through]
-/// and fails on any difference. [label] names the case in the test's name.
+/// the state of its baseline ([SameForEveryRole.baselineFor]) and then its
+/// own ([pump]), records every frame until the screen is at rest (the rest
+/// rule, `still_screen.dart`) and fails on any difference. With [gestures],
+/// it then does a short tap and a hold on each tappable part, each on the
+/// state built afresh, and compares again. [everyFrame] runs at each step;
+/// [label] names the case in the test's name.
 void sameForEveryRole(
   SameForEveryRole same, {
   required Iterable<String> roles,
   required PumpRole pump,
   String label = '',
-  Duration through = Duration.zero,
-  Future<TestGesture?> Function(WidgetTester tester)? act,
+  bool gestures = false,
   void Function(Duration at)? everyFrame,
 }) {
-  for (final role in roles.where((r) => r != same.baseline)) {
-    testWidgets('${same.what}$label: $role draws as ${same.baseline}, '
+  final all = roles.toList();
+  final others = all.where((r) => r != same.baseline).toList();
+  if (others.isEmpty) {
+    test('${same.what}$label: compares something', () {
+      fail(
+        '${same.what}$label: no role but the baseline (${same.baseline}) to '
+        'compare: give it the recorded roles',
+      );
+    });
+    return;
+  }
+  for (final role in others) {
+    final base = same.baselineFor(role, all);
+    testWidgets('${same.what}$label: $role draws as $base, '
         'every frame', (tester) async {
+      if (same._unexplained case final why when why.isNotEmpty) {
+        fail('${same.what}: ${why.join('; ')}: say why or take it off');
+      }
+      final across = _tableOf(role) != _tableOf(base);
       final semantics = tester.ensureSemantics();
+      final recorder = _Recorder(tester, same, across: across)..listen();
       try {
-        Future<List<List<String>>> of(String r) async {
-          final close = await pump(tester, r);
-          final finger = await act?.call(tester);
-          final frames = await same.record(
-            tester,
-            through: through,
+        // A baseline's runs are the same in every test that compares with
+        // it: recorded once.
+        Future<_Run> of(String r, [_Gesture? gesture]) async {
+          final key = r == base
+              ? '${identityHashCode(same)}$label|$r|$across|${gesture?.said}'
+              : null;
+          if (_baselines[key] case final known?) return known;
+          final run = await recorder.run(
+            r,
+            pump,
             everyFrame: everyFrame,
+            gesture: gesture,
           );
-          await finger?.up();
-          await close();
-          return frames;
+          if (key != null) _baselines[key] = run;
+          return run;
         }
 
-        final base = await of(same.baseline);
-        same.expectSame(await of(role), base, role);
+        final opening = await of(base);
+        same._expectSame(await of(role), opening, role, base, across: across);
+        if (!gestures) return;
+        final targets = opening.targets;
+        same._expectHoldsKept(targets);
+        for (final (i, t) in targets.indexed) {
+          for (final hold in [false, if (!t.kept) true]) {
+            final g = _Gesture(i, t.name, hold: hold);
+            final b = await of(base, g);
+            same._expectSame(
+              await of(role, g),
+              b,
+              role,
+              base,
+              across: across,
+              after: g.said,
+            );
+          }
+        }
       } finally {
+        recorder.stop();
         semantics.dispose();
       }
     });
@@ -347,7 +259,9 @@ Set<String> _rolePaths(Element at) => {
 
 final _names = {
   for (final role in RoleId.values)
-    role: RegExp('\\b${RegExp.escape(role.displayName)}\\b'),
+    role: RegExp(
+      '\\b(${RegExp.escape(role.displayName)}|${RegExp.escape(role.pluralName)})\\b',
+    ),
 };
 
 String? _named(String words) {

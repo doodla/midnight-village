@@ -85,12 +85,14 @@ void main() {
           'void walk(Element e) { out.write(e.widget); e.visitChildren(walk); }',
       RegExp(
         r'RoleId\.values|Viewer\.values|recordedRoles\(|'
-        r"startsWith\(\s*'[^']*me_(discussion|choose_prompt|voting|look|talk)_|"
+        r"(startsWith|contains)\(\s*'[^']*me_(discussion|choose_prompt|voting|"
+        r"look|talk)_|"
         r"\['phase'\]\s*==",
       ),
       within: RegExp(
         r'\.visit(Children|ChildElements|AncestorElements)\(|'
-        r'byWidgetPredicate\(\s*\(_\)\s*=>\s*true|toStringDeep\(|debugDumpApp',
+        r'\ball(Elements|Widgets|RenderObjects)\b|'
+        r'byWidgetPredicate\(\s*\(\w*\)\s*=>\s*true|toStringDeep\(|debugDumpApp',
       ),
       allowed: const {
         // The recorder itself.

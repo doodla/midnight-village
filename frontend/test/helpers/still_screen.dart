@@ -60,7 +60,7 @@ const restWindow = Duration(seconds: 16);
 /// How long a state may take to come to rest first (its scenes and
 /// entrances playing out), and the quiet it must show to be at rest.
 const settleAtMost = Duration(seconds: 8);
-const _quiet = Duration(seconds: 1);
+const quietAtRest = Duration(seconds: 1);
 
 const _step = Duration(milliseconds: 100);
 
@@ -265,6 +265,29 @@ String? _frameProblem(_Frame frame) {
   return null;
 }
 
+/// [by] on the test clock and the frame it asks for: whether the screen is
+/// at rest in it by the rest rule (no frame, or one from a source on
+/// [restSources]), whether anything was painted, and whether anything was
+/// rebuilt, laid out or painted at all.
+Future<({bool atRest, bool painted, bool changed})> stepAtRest(
+  WidgetTester tester,
+  Duration by,
+) async {
+  await tester.binding.delayed(by);
+  if (!tester.binding.hasScheduledFrame) {
+    return (atRest: true, painted: false, changed: false);
+  }
+  final frame = await _recorded(() => tester.pump(), tester: tester);
+  return (
+    atRest: _frameProblem(frame) == null,
+    painted: frame.painted.isNotEmpty,
+    changed:
+        frame.rebuilt.isNotEmpty ||
+        frame.painted.isNotEmpty ||
+        frame.marked.isNotEmpty,
+  );
+}
+
 /// How a state's rest went: its frames, and what is wrong.
 class RestReport {
   RestReport(this.frames, this.problems);
@@ -286,7 +309,11 @@ Future<RestReport> watchAtRest(WidgetTester tester) async {
 
   // To rest: a quiet stretch with no frame beyond the allowed ones.
   var quiet = Duration.zero;
-  for (var t = Duration.zero; t < settleAtMost && quiet < _quiet; t += _step) {
+  for (
+    var t = Duration.zero;
+    t < settleAtMost && quiet < quietAtRest;
+    t += _step
+  ) {
     final frame = await step();
     quiet = frame == null || _frameProblem(frame) == null
         ? quiet + _step

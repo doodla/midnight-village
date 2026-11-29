@@ -211,6 +211,25 @@ class AGuardIsProvedByARunThatSawItFail(unittest.TestCase):
                 "not its command's file", breaks_rules.helper_problems(bad, root)[0]
             )
 
+    def test_a_dart_part_is_read_through_its_library(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            helpers = root / "frontend/test/helpers"
+            helpers.mkdir(parents=True)
+            (helpers / "rule.dart").write_text("part 'rule_frames.dart';\n")
+            (helpers / "rule_frames.dart").write_text("part of 'rule.dart';\n")
+            (helpers / "other.dart").write_text("part of 'elsewhere.dart';\n")
+            (root / "t_test.dart").write_text(
+                "import 'frontend/test/helpers/rule.dart';\n"
+            )
+            frames = "frontend/test/helpers/rule_frames.dart"
+            self.assertTrue(breaks_rules.reads(root, "t_test.dart", frames))
+            self.assertFalse(
+                breaks_rules.reads(
+                    root, "t_test.dart", "frontend/test/helpers/other.dart"
+                )
+            )
+
     def test_a_guard_whose_breaks_ran_and_never_failed_in_it_is_unproved(self):
         m = Break(name="m", promise="atomicity", why="w", edits=(), tests=(KILLER,))
         ran = [{"name": "m", "status": "killed", "failed": set()}]
