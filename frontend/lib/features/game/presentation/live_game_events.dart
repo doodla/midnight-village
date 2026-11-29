@@ -250,8 +250,16 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   /// this phone is behind (it missed the end: read, never guess), and while
   /// its own play again is out its answer seats it, with the lobby: false,
   /// and the table is read as for any event.
+  /// A deal heard first on the table's lobby (a guest's end board holds it)
+  /// makes this play again old news: the deal has seated the phone, and
+  /// nothing moves it back.
   bool _seatBackAtTable() {
     if (_playingAgain || !_named) return false;
+    final code = _game.server.lobbyCode;
+    if (ref.exists(lobbyProvider(code))) {
+      final started = ref.read(lobbyProvider(code)).value?.startedGameId;
+      if (started != null && started != gameId) return true;
+    }
     final table = ref.read(myTableProvider).value;
     if (table?.status != TableStatus.finished) return false;
     final viewer = _viewer;

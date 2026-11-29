@@ -171,8 +171,10 @@ lint:
 
 # The scripts and hooks outside backend/: an error there is never swallowed in silence
 # (a bare except, `except: pass`, a blind `except Exception`). A tool that fails says so.
+# And every import between them resolves (tool/tool_imports.py), run by its recipe or not.
 lint-tools:
     uv run --group lint ruff check --no-cache --select E722,S110,S112,BLE001 ../tool ../.claude/hooks ../.claude/guardrails
+    python3 ../tool/tool_imports.py ..
 
 # Lint and fix auto-fixable issues
 lint-fix:
