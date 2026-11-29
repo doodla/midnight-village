@@ -246,6 +246,7 @@ gate_check_commit() {
       status=$(cat "$out/$block.status" 2>/dev/null || echo 1)
       if [ "$status" = "0" ]; then
         gate_record "${key_fast[$block]}"
+        [ "$block" = guardrails ] && tail -1 "$out/$block.log" >&2
       else
         [ "$status" = "124" ] || [ "$status" = "137" ] && echo "BLOCKED: $block checks ran out of time." >&2
         echo "BLOCKED: $block checks are failing. Fix them before committing." >&2
