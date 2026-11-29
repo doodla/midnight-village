@@ -99,14 +99,11 @@ async def join_leg(run, t):
 
 
 async def joins(run, t, table, bots, first, leg=""):
-    """Each bot sitting down. At a counted table the host's button counts the seats
-    left ("Need 2 more", then "Start the game"): words the tool can see for every
-    join, the last one too (an "anything changed" marker missed the sixth)."""
+    """Each bot sitting down. At a counted table 02 counts them ("5 of 6"): words the
+    tool waits for at every join, the last one too (an "anything changed" marker
+    missed the sixth, and a guest's 02 has no control that changes)."""
     for i, n in enumerate(bots):
-        left = table.seats - (first + i)
-        words = ["~"]
-        if table.counted and not leg:
-            words = [f"Need {left} more" if left else "Start the game"]
+        words = [f"={first + i} of {table.seats}"] if table.counted else ["~"]
         await run.event(f"{leg}02 {n} joins (socket)", lambda n=n: t.join(n), words)
 
 
@@ -130,7 +127,7 @@ async def host_leg(run, t, table, games):
         await run.event(
             "02 the number of seats is set (socket)",
             lambda: t.settings({"seats": table.seats}),
-            [f"Need {table.seats - 1} more"],
+            [f"=1 of {table.seats}"],
         )
         await joins(run, t, table, bots, 2)
     else:

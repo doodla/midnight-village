@@ -181,7 +181,7 @@ class Run:
         """Map pass: the actions the step sent at once and its answer's picture."""
         soon = checks.actions(self.P.sent, wall, wall + checks.ACT_SOON)
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
-        words = [m for m in sorted(seen, key=seen.get) if m[:1] not in ("!", "~")]
+        words = [m for m in sorted(seen, key=seen.get) if m[:1] not in ("!", "~", "=")]
         answer = None
         for word in words:
             box = await self.P.page.evaluate(_FIND_ANY, [re.escape(word), 0])
@@ -194,7 +194,7 @@ class Run:
                     "png": base64.b64encode(crop).decode(),
                 }
                 break
-        if answer is None and any(m[:1] not in ("!", "~") for m in markers):
+        if answer is None and any(m[:1] not in ("!", "~", "=") for m in markers):
             # Words it waits for that never showed: the script's words are stale.
             print(
                 f"[phone-frames] map: {name}: none of {markers} showed as words, so its"

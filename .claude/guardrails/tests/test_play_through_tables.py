@@ -111,7 +111,7 @@ class EachTable(unittest.TestCase):
                 with self.subTest(table=name, film=film):
                     self.assertEqual(twice, [])
 
-    def test_each_join_at_a_counted_table_waits_for_the_seats_left_in_words(self):
+    def test_each_join_at_a_counted_table_waits_for_its_count_in_words(self):
         seen = []
 
         class Notes(script._Names):
@@ -124,9 +124,7 @@ class EachTable(unittest.TestCase):
         run = Notes("host", film=True)
         owners = script.TABLES["owners"]
         asyncio.run(script.host_leg(run, script._NoTable(), owners, 1))
-        self.assertEqual(
-            seen, [["Need 4 more"], ["Need 3 more"], ["Need 2 more"], ["Need 1 more"], ["Start the game"]]
-        )
+        self.assertEqual(seen, [[f"={n} of 6"] for n in range(2, 7)])
 
     def test_phone_frames_plays_four_as_before_and_a_film_adds_the_guest(self):
         self.assertEqual(script.legs("four", False), {"join", "host"})

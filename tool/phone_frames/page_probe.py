@@ -56,8 +56,12 @@ RECORDER = r"""
     for (const m of R.want) {
       // "!words": the moment the words are gone.
       // "~": the moment the screen's words or boxes change at all.
+      // "=words": the words anywhere, plain text too ("3 of 6"): never an answer.
       const hit = m === '~' ? text !== R.base
-        : m[0] === '!' ? !text.includes(m.slice(1)) : text.includes(m);
+        : m[0] === '!' ? !text.includes(m.slice(1))
+        : m[0] === '=' ? (document.querySelector('flt-semantics-host') || {})
+            .textContent?.includes(m.slice(1)) || false
+        : text.includes(m);
       if (hit && !(m in R.seen)) R.seen[m] = t;
     }
   };

@@ -16,7 +16,7 @@ class Table:
     """A table: `games` are (the phone's role, the bots' roles in their order, the
     centre) with the phone as host; `guest` the same with the phone as a guest (the
     host bot first). `counted`: set for its number of seats, so 02 counts each join
-    ("5 of 6") in words the tool can see."""
+    in words the tool can see ("5 of 6")."""
 
     def __init__(self, about, seats, deck, games, guest=None, counted=False):
         self.about, self.seats, self.deck = about, seats, deck
