@@ -429,4 +429,33 @@ TOOLS: tuple[Break, ...] = (
         tests=(PROVE_GUARDS_TEST, f"{GUARDRAILS}/test_prove_guards_runs.py"),
         guards=HARNESS,
     ),
+    Break(
+        name="a_models_verdict_counts_as_a_killer",
+        promise="guards-hold",
+        why="the play-tester's report is counted as another killer, so a guard only a model"
+        " saw fail looks redundant in `just prove-guards --redundant`",
+        edits=(
+            Edit(
+                "tool/prove_guards.py",
+                "real = {k for k in killers if not k.startswith(MODEL_VERDICTS)}",
+                "real = set(killers)",
+                within="redundancy",
+            ),
+        ),
+        tests=(f"{GUARDRAILS}/test_prove_guards_runs.py",),
+    ),
+    Break(
+        name="a_sole_killer_is_listed_as_redundant",
+        promise="guards-hold",
+        why="a guard that alone kills a break is reported redundant: the list would delete it",
+        edits=(
+            Edit(
+                "tool/prove_guards.py",
+                "sole = sorted(name for name, others in rows.items() if not others)",
+                "sole = []",
+                within="redundancy",
+            ),
+        ),
+        tests=(f"{GUARDRAILS}/test_prove_guards_runs.py",),
+    ),
 )

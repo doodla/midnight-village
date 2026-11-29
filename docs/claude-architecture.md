@@ -75,8 +75,7 @@ errors swallowed in silence (`just lint-tools` in `backend/`).
 its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`).
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
-`.claude/guardrails/tests/`. `just handover` is the one way to hand
-over. The copy's one home is `frontend/lib/design_system/copy/`.
+`.claude/guardrails/tests/`. `just handover` is the one way to hand over. The copy's one home is `frontend/lib/design_system/copy/`.
 
 **As GitHub's backend job runs it.** That job has no Flutter, so `just test-guardrails` runs its tests with Flutter and Dart
 off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_path_without.py`): a test that runs them fails on a builder's
@@ -108,6 +107,15 @@ A check every agent runs into costs every agent, so a new one is accepted only w
 5. has no allowlist kept by hand that can grow.
 
 A check that cannot meet these is not added: say so instead.
+
+## Deleting a check
+
+A check may go only when:
+1. every recorded break it kills another guard kills too (`just prove-guards --redundant <file>` lists it, never deletes; a model's verdict, such as the play-tester's, is never a killer);
+2. its cases are inside that guard's: read both and say in the pull request which case answers which, because the breaks prove only the mistakes recorded;
+3. it costs something measured: minutes on every run, or red runs that were not faults.
+
+It goes in one change with its breaks re-pointed to the other guard.
 
 ## Claude Code hooks (`.claude/settings.json`; timeouts in seconds)
 
