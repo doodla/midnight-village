@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 HEAVY = ROOT / "tool" / "heavy.py"
 sys.path.insert(0, str(ROOT / "tool"))
-import heavy  # noqa: E402
+import heavy
 
 
 def until(condition, what, seconds=20.0):
@@ -177,7 +177,7 @@ class Queue(unittest.TestCase):
         _, said = b.communicate(timeout=20)
         self.assertRegex(said, r"number 1 in line")
         self.assertIn("`a`", said)
-        self.assertIn("run_in_background", said)
+        self.assertIn("just heavy --start", said)
 
     def test_the_exit_code_is_the_commands(self):
         done = self.start(sys.executable, "-c", "raise SystemExit(7)")
@@ -194,8 +194,10 @@ class Queue(unittest.TestCase):
         self.assertIn("left 1 process", said)
         pid = int(marker.read_text())
         until(
-            lambda: not Path(f"/proc/{pid}").exists()
-            or "Z" in Path(f"/proc/{pid}/stat").read_text().split(")")[1][:3],
+            lambda: (
+                not Path(f"/proc/{pid}").exists()
+                or "Z" in Path(f"/proc/{pid}/stat").read_text().split(")")[1][:3]
+            ),
             "the daemon is gone",
         )
         # and the slot is free at once
@@ -279,6 +281,73 @@ class Queue(unittest.TestCase):
         a_go.write_text("x")
         until(c_held.exists, "c runs although b died in the line")
         c_go.write_text("x")
+
+
+class KeptApart(unittest.TestCase):
+    """Two jobs that write one worktree's Flutter build folders never run at once; jobs of
+    two worktrees do, and one kept waiting for that never holds back one behind it."""
+
+    tearDown, status = Queue.tearDown, Queue.status
+
+    def setUp(self):
+        Queue.setUp(self)
+        self.env["HEAVY_SLOTS"] = "3"
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        self.flutter = bin_dir / "flutter"
+        self.flutter.write_text(
+            f"#!{sys.executable}\nimport pathlib, sys, time\n"
+            "pathlib.Path(sys.argv[1]).write_text('x')\n"
+            "while not pathlib.Path(sys.argv[2]).exists(): time.sleep(0.02)\n"
+        )
+        self.flutter.chmod(0o755)
+        self.trees = {}
+        for name in ("one", "two"):
+            tree = self.tmp / name
+            (tree / "frontend").mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", str(tree)], check=True)
+            self.trees[name] = tree
+
+    def job(self, name, tree, command=None):
+        held, go = self.tmp / f"{name}.held", self.tmp / f"{name}.go"
+        process = subprocess.Popen(
+            [sys.executable, str(HEAVY), "--name", name, "--",
+             *(command or [str(self.flutter)]), str(held), str(go)],
+            cwd=self.trees[tree], env=self.env,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )  # fmt: skip
+        self.started.append(process)
+        return held, go
+
+    def test_one_worktrees_flutter_jobs_take_turns_and_two_worktrees_run_side_by_side(
+        self,
+    ):
+        a_held, a_go = self.job("a", "one")
+        until(a_held.exists, "a runs")
+        b_held, b_go = self.job("b", "one")
+        until(
+            lambda: "waiting 1: `b`" in self.status(), "b waits for one's build folders"
+        )
+        c_held, c_go = self.job("c", "two")
+        until(c_held.exists, "c, in another worktree, runs beside a")
+        light = [sys.executable, "-c", "import pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text('x')\nwhile not pathlib.Path(sys.argv[2]).exists(): time.sleep(0.02)"]  # fmt: skip
+        d_held, d_go = self.job("d", "one", ["env", "-C", "/", *light])
+        until(d_held.exists, "d needs nothing a holds: b waiting does not hold it back")
+        self.assertFalse(b_held.exists(), "b never ran beside a")
+        a_go.write_text("x")
+        until(b_held.exists, "b runs once a is done")
+        for go in (b_go, c_go, d_go):
+            go.write_text("x")
+
+    def test_what_a_job_uses_is_read_from_its_command_and_its_folder(self):
+        from heavy_uses import uses
+
+        tree = self.trees["one"]
+        self.assertEqual(
+            uses(["flutter", "test"], tree), uses(["true"], tree / "frontend")
+        )
+        self.assertTrue(uses(["just", "screens"], ROOT))
+        self.assertEqual(uses(["uv", "run", "pytest"], tree), [])
 
 
 class Counting(unittest.TestCase):
@@ -367,10 +436,14 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
         )
 
     def test_the_recipes_the_helpers_run_most_use_it(self):
-        """piece-check and the hand-over's run (tool/handover_run.py) queue each heavy step
-        themselves; the rest are recipes."""
-        for tool in ("piece_check.py", "handover_run.py"):
+        """piece-check and every background run (tool/job_run.py: the hand-over's, every
+        job's) queue each heavy step themselves; the rest are recipes."""
+        for tool in ("piece_check.py", "job_run.py"):
             self.assertIn("heavy.wrap(", (ROOT / "tool" / tool).read_text(), tool)
+        for tool in ("handover_run.py", "jobs.py"):
+            self.assertIn(
+                "job_run.run_steps(", (ROOT / "tool" / tool).read_text(), tool
+            )
         root = (ROOT / "justfile").read_text()
         self.assertRegex(root, r"(?m)^heavy \*args:\n    @tool/heavy\.py \{\{args\}\}")
         # A speed measurement holds every slot: a test suite beside it skews its numbers.

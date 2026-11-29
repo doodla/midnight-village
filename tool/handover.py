@@ -256,6 +256,15 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
     print(f"\nhandover: wrote {target}")
     for sheet in (state.get("pictures") or {}).get("sheets") or []:
         print(f"handover: look at {sheet}")
+    if said == "FAILING":
+        bad = next((s for s in state["steps"] if s.get("failing")), None) or {}
+        print(
+            f"handover: NOT READY: `{bad.get('what')}` is failing (the run goes on):\n"
+            f"   {bad.get('failing')}\n   (all of it so far: {bad.get('log')})\n"
+            "   Fix it, commit, push, then `just handover` again (it stops this run);"
+            f" `just handover --wait {target}` waits for the rest."
+        )
+        return 1
     if said == "RUNNING":
         left = [s["what"] for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
         print(

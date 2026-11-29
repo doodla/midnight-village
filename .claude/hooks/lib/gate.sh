@@ -163,6 +163,14 @@ gate_run_blocks() {
         timeout -k 30 "$limit" bash -c "$steps" > "$out/$block.log" 2>&1
       echo $? > "$out/$block.status"
       echo $((SECONDS - started)) > "$out/$block.secs"
+      # gate-full says each block as it ends, so a job asked for it hears a failure at once
+      if [ "$mode" = full ]; then
+        if [ "$(cat "$out/$block.status")" = 0 ]; then
+          echo "== $block passed in $((SECONDS - started)) s"
+        else
+          echo "== $block FAILED in $((SECONDS - started)) s:"; tail -15 "$out/$block.log"
+        fi
+      fi
     ) &
   done
   wait
