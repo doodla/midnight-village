@@ -51,6 +51,8 @@ GAMES = [
     ),
 ]
 BOTS = ["Bea", "Cal", "Dan"]
+# The tables a play-through can sit at (`just play-through --table <name>`).
+TABLES = {"four": "4 seats: the phone and three bots, 6 kinds of role"}
 
 
 async def join_leg(run, t):

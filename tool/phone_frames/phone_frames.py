@@ -1,7 +1,7 @@
 """A whole game on a phone profile: every screen, transition and tap, measured.
 
-One phone (headless Chrome: Android's user agent, touch, 412 x 915 at 2.625 device
-pixels, the release web build as Vercel builds it, CanvasKit) plays the game in
+One phone (headless Chrome: Android's user agent, touch, `--width` x 915 CSS px at
+2.625 device pixels, the release web build as Vercel builds it, CanvasKit) plays the game in
 `script.py` (a guest joining by a link; a host setting up, then up to three games)
 while bots fill the table over the API.
 
@@ -20,6 +20,9 @@ measured before it is kept), 2 when the game could not be played.
 `--list` prints the moments; `--moments a,b` measures only those (parts of their names)
 and stops after the last. Run through `just phone-frames`, or two refs side by side
 through `just speed-verdict`.
+
+`--film <folder>` keeps the measured pass as a film (film.py) and draws its strips
+(strip.py), at the owner's width unless `--width` says otherwise (`just play-through`).
 """
 
 import argparse
@@ -31,8 +34,10 @@ import sys
 
 import httpx
 import script
+import strip
+from film import Film
 from moments import Enough, Lost, Plan, Run
-from page_probe import RECORDER, Page
+from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
 from playwright.async_api import async_playwright
 from report import BUDGETS, markdown, measure, over_budget, save, table
 
@@ -130,9 +135,9 @@ class Bots:
             await asyncio.sleep(0.5)
 
 
-async def phone(browser, args, measuring):
+async def phone(browser, args, measuring, film=None):
     ctx = await browser.new_context(
-        viewport={"width": 412, "height": 915},
+        viewport={"width": args.width, "height": HEIGHT},
         device_scale_factor=args.dpr,
         is_mobile=True,
         has_touch=True,
@@ -140,10 +145,12 @@ async def phone(browser, args, measuring):
     )
     page = await ctx.new_page()
     await page.add_init_script(RECORDER)
+    if measuring and args.slow_at:
+        await page.add_init_script(SLOW)
     cdp = await ctx.new_cdp_session(page)
     await cdp.send("Network.enable")
     if not measuring:
-        return ctx, Page(page, cdp)
+        return ctx, Page(page, cdp, args.width)
     await cdp.send(
         "Network.emulateNetworkConditions",
         {
@@ -154,7 +161,7 @@ async def phone(browser, args, measuring):
         },
     )
     await cdp.send("Emulation.setCPUThrottlingRate", {"rate": args.cpu})
-    return ctx, Page(page, cdp)
+    return ctx, Page(page, cdp, args.width, film)
 
 
 class Table:
@@ -240,7 +247,7 @@ async def leg(run, ctx, play_it):
     return more, lost
 
 
-async def play(args, measuring, boxes, plan, legs, games):
+async def play(args, measuring, boxes, plan, legs, games, film=None):
     api = args.api.rstrip("/") + "/api"
     bots = Bots(api)
     for n in ("Ada", "Bea", "Cal", "Dan"):
@@ -255,7 +262,7 @@ async def play(args, measuring, boxes, plan, legs, games):
                 "--ignore-gpu-blocklist",
             ],
         )
-        ctx, P = await phone(browser, args, measuring)
+        ctx, P = await phone(browser, args, measuring, film)
         gpu = await P.page.evaluate(
             """() => { const g = document.createElement('canvas').getContext('webgl2');
                if (!g) return 'no WebGL2'; const d = g.getExtension('WEBGL_debug_renderer_info');
@@ -271,7 +278,7 @@ async def play(args, measuring, boxes, plan, legs, games):
             await ctx.close()
         if "host" in legs and more:
             # Leg 2: the host.
-            ctx, P = await phone(browser, args, measuring)
+            ctx, P = await phone(browser, args, measuring, film)
             run = Run(args, P, bots, boxes, measuring, plan)
             runs.append(run)
             seen, me, tokens, forced = {}, {}, {}, {}
@@ -338,7 +345,31 @@ def options():
         "--dpr", type=float, default=2.625, help="device pixels per point (2.625)"
     )
     a.add_argument("--analyse", default="", help="report a saved .raw.json again")
+    a.add_argument("--film", default="", help="keep every frame here, and its strips")
+    a.add_argument(
+        "--width",
+        type=int,
+        default=None,
+        help=f"the phone's width in CSS px ({WIDTH}; a film {FILM_WIDTH})",
+    )
+    a.add_argument(
+        "--slow-at",
+        default="",
+        help="film these moments' motion on the slowed clock (parts of names;"
+        " not a cold load)",
+    )
     return a
+
+
+def film_it(film, lost):
+    """The film's last line, its strips and its index (moments.json)."""
+    film.close()
+    pages = strip.draw(film.folder)
+    index = film.index(lost, pages)
+    print(
+        f"[phone-frames] film: {index['frames']} frames, {len(index['moments'])}"
+        f" moments, {sum(len(v) for v in pages.values())} strip pages in {film.folder}"
+    )
 
 
 def planned(args):
@@ -352,6 +383,7 @@ def planned(args):
 
 def main():
     args = options().parse_args()
+    args.width = phone_width(args.width, args.film)
     if args.list:
         print(script.describe())
         sys.exit(0)
@@ -379,7 +411,12 @@ def main():
             print(
                 f"[phone-frames] measured pass: CPU {args.cpu}x slower, semantics off"
             )
-            runs, gpu, lost = asyncio.run(play(args, True, boxes, plan, legs, games))
+            film = Film(args.film) if args.film else None
+            runs, gpu, lost = asyncio.run(
+                play(args, True, boxes, plan, legs, games, film)
+            )
+            if film:
+                film_it(film, lost)
         except (LookupError, RuntimeError) as e:
             print(f"[phone-frames] the game could not be played: {e}", file=sys.stderr)
             sys.exit(2)

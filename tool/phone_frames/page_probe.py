@@ -11,13 +11,31 @@
   gets it, so Flutter's gesture arena sees a touch, not a mouse.
 - Screencast: the compositor's frames while a tap is measured; a frame is sent only
   when the screen changed, so the first one that differs from the frame before the
-  finger is the tap's first visible answer.
+  finger is the tap's first visible answer. With a film (`--film`, film.py) every one
+  of them is kept too, and a still of each screen at rest.
+- The slowed clock (`--slow-at`): the time requestAnimationFrame hands the app,
+  divided by `window.__slow` (1 but during a slowed moment), so a motion is drawn in
+  many more steps; nothing in the app changes. It shows what is drawn at each step,
+  never how smooth or how long anything is: timers, the server and the bots run at
+  real speed.
 """
 
 import asyncio
 import base64
 import io
 import time
+
+# The phone's width in CSS px: speed numbers keep this one (`just speed-verdict`'s
+# history); a film is made at the owner's (Chrome on Android, 411.43 points wide).
+WIDTH = 412
+FILM_WIDTH = 411
+HEIGHT = 915
+SLOWER = 24  # how many times slower the app's clock runs in a slowed moment
+
+
+def phone_width(asked, film):
+    """The phone's width: as asked, else the owner's for a film, else the speed one."""
+    return asked or (FILM_WIDTH if film else WIDTH)
 
 RECORDER = r"""
 (() => {
@@ -77,6 +95,19 @@ RECORDER = r"""
 })();
 """
 
+SLOW = r"""
+(() => {
+  const raf = window.requestAnimationFrame.bind(window);
+  let real = null, app = null;
+  window.__slow = 1;
+  window.requestAnimationFrame = (cb) => raf((t) => {
+    if (real === null) { real = t; app = t; }
+    else if (t !== real) { app += (t - real) / window.__slow; real = t; }
+    cb(app);
+  });
+})();
+"""
+
 # The box of the first semantics node whose label matches `re` (a JS regex source).
 FIND = r"""([re, nth]) => {
   const host = document.querySelector('flt-semantics-host');
@@ -108,9 +139,12 @@ NODES = r"""() => Array.from(document.querySelectorAll('flt-semantics, input')).
 class Page:
     """One phone: the page, its CDP session, its network log."""
 
-    def __init__(self, page, cdp):
+    def __init__(self, page, cdp, width=WIDTH, film=None):
         self.page = page
         self.cdp = cdp
+        self.width = width
+        self.film = film  # film.Film: every frame kept, or None
+        self.origin_ms = 0.0  # the page's time origin, for the film's page times
         self.requests = []  # (url, method, start epoch s, end epoch s)
         self.shots = []  # (epoch s, jpeg bytes) while a screencast runs
         cdp.on("Page.screencastFrame", self._frame)
@@ -139,7 +173,10 @@ class Page:
         page.on("requestfailed", over)
 
     def _frame(self, f):
-        self.shots.append((f["metadata"]["timestamp"], base64.b64decode(f["data"])))
+        at, jpeg = f["metadata"]["timestamp"], base64.b64decode(f["data"])
+        self.shots.append((at, jpeg))
+        if self.film:
+            self.film.frame(jpeg, at * 1000 - self.origin_ms, "motion")
         asyncio.ensure_future(
             self.cdp.send("Page.screencastFrameAck", {"sessionId": f["sessionId"]})
         )
@@ -221,12 +258,23 @@ class Page:
         self.shots.append((t, shot))
         return "screenshot"
 
+    async def still(self):
+        """The film's picture of the screen at rest."""
+        shot = await self.page.screenshot(type="jpeg", quality=60, scale="css")
+        self.film.frame(shot, await self.now(), "still")
+
     async def screencast(self, on):
         if on:
             self.shots = []
+            self.origin_ms = await self.origin()
             await self.cdp.send(
                 "Page.startScreencast",
-                {"format": "jpeg", "quality": 60, "maxWidth": 412, "maxHeight": 915},
+                {
+                    "format": "jpeg",
+                    "quality": 60,
+                    "maxWidth": self.width,
+                    "maxHeight": HEIGHT,
+                },
             )
         else:
             await self.cdp.send("Page.stopScreencast")
@@ -244,10 +292,11 @@ def _chops():
     return ImageChops
 
 
-def changes(shots, since, box=None, scale=1.0, threshold=24):
+def changes(shots, since, box=None, scale=1.0, threshold=24, width=WIDTH):
     """The screencast frames after `since` (epoch s) that differ from the frame
     before it: [(seconds after, share of the box changed)]. A pixel counts when it
-    moved by more than `threshold` of 255 (JPEG noise stays under it)."""
+    moved by more than `threshold` of 255 (JPEG noise stays under it). `box` is in
+    CSS px of a phone `width` wide."""
     shots = sorted(shots, key=lambda s: s[0])
     before = [s for s in shots if s[0] <= since]
     after = [s for s in shots if s[0] > since]
@@ -264,7 +313,7 @@ def changes(shots, since, box=None, scale=1.0, threshold=24):
             prev = prev.resize(cur.size)
         diff = _chops().difference(cur, prev)
         if box:
-            k = cur.size[0] / 412 * scale
+            k = cur.size[0] / width * scale
             diff = diff.crop(
                 (
                     int(box["x"] * k),

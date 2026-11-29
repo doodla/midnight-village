@@ -102,9 +102,12 @@ def png(data):
     return Image.open(io.BytesIO(data))
 
 
-def shows(answer, frame, width=412):
-    """Does a screencast frame (JPEG bytes, `width` CSS px wide) show the answer (the
-    map pass's PNG crop, at CSS scale) where the map pass saw it?"""
+def shows(answer, frame, width):
+    """Does a screencast frame (JPEG bytes, of a phone `width` CSS px wide) show the
+    answer (the map pass's PNG crop, at CSS scale) where the map pass saw it? The width
+    is the run's own: a box read at another one is read at the wrong scale (a film at
+    the owner's width was lost at "Done -> 02" with its screen there, read at the
+    speed width)."""
     img = png(frame)
     k = img.size[0] / width
     box = answer["box"]
