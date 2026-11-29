@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../../../helpers/finger.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -7,6 +9,7 @@ import 'package:midnight_village/design_system/feel/card_flight.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/player_token.dart';
@@ -127,6 +130,46 @@ void _youShown(WidgetTester tester, String when) {
   }
 }
 
+/// Where [name] is declared in `card_flight.dart`, as `file:line`.
+String _declared(String name) {
+  const file = 'lib/design_system/feel/card_flight.dart';
+  final lines = File(file).readAsLinesSync();
+  final at = lines.indexWhere((l) => l.startsWith('class $name '));
+  return 'frontend/$file:${at + 1}';
+}
+
+/// 04 paints no face and no role art from the frame its card takes off, the
+/// finger let go [release] into the flight; one own card is drawn.
+void _faceAway(WidgetTester tester, Duration release, Duration elapsed) {
+  Iterable<Element> on04(Type type) => find
+      .descendant(of: find.byType(YourCardScreen), matching: find.byType(type))
+      .evaluate()
+      .where((e) => _painted(e.renderObject!));
+  final shown = [
+    for (final _ in on04(HeldFace)) 'a HeldFace',
+    for (final e in on04(ArtPicture))
+      if ((e.widget as ArtPicture).image.path.contains('roles/'))
+        'the role art ${(e.widget as ArtPicture).image.path}',
+  ];
+  final when =
+      'let go ${release.inMilliseconds} ms into the flight, at '
+      '${elapsed.inMilliseconds} ms';
+  expect(
+    shown,
+    isEmpty,
+    reason:
+        '${_declared('CardFlightFrom')}: $when 04 paints '
+        '$shown while its back flies to the board: two own cards, one face up. '
+        'Fix: CardFlightFrom keeps all of its child hidden from a take-off '
+        'with whole: true until it is disposed, whatever whole says after.',
+  );
+  expect(
+    _ownBacks(tester),
+    hasLength(1),
+    reason: '$when: one own card back in a frame',
+  );
+}
+
 Rect _onScreen(Element element) {
   final box = element.renderObject! as RenderBox;
   return MatrixUtils.transformRect(
@@ -239,25 +282,42 @@ void main() {
     }
 
     final first = _cases.first;
-    testWidgets('a face held up on 04 is put away: the flight carries a back', (
-      tester,
-    ) async {
-      final fingers = <TestGesture>[];
-      final (_, s) = await _open(tester, first, held: fingers);
-      expect(_ownBacks(tester), ['the flying card']);
-      final face = find.byType(HeldFace);
-      expect(face, findsOneWidget, reason: 'the face was up as the night came');
-      expect(_painted(tester.renderObject(face)), isFalse, reason: 'its face');
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(_ownBacks(tester), ['the flying card']);
-      expect(_painted(tester.renderObject(face)), isFalse, reason: 'its face');
-      await fingers.single.up();
-      await tester.pump(Motion.carry);
-      await tester.pump(Motion.carry);
-      await tester.pump();
-      expect(_ownBacks(tester), ['the board\'s "You"']);
-      await s.close(tester);
-    });
+    for (
+      var release = Duration.zero;
+      release <= Motion.carry;
+      release += fingerFrame
+    ) {
+      testWidgets(
+        'a face held up on 04 is put away: the flight carries a back, '
+        'let go ${release.inMilliseconds} ms into it',
+        (tester) async {
+          final fingers = <TestGesture>[];
+          final (_, s) = await _open(tester, first, held: fingers);
+          expect(
+            find.byType(HeldFace),
+            findsOneWidget,
+            reason: 'the face was up as the night came',
+          );
+          _faceAway(tester, release, Duration.zero);
+          var elapsed = Duration.zero;
+          Future<void> frame() async {
+            await tester.pump(fingerFrame);
+            elapsed += fingerFrame;
+            _faceAway(tester, release, elapsed);
+          }
+
+          while (elapsed < release) {
+            await frame();
+          }
+          await fingers.single.up();
+          while (elapsed < Motion.carry * 2) {
+            await frame();
+          }
+          expect(_ownBacks(tester), ['the board\'s "You"']);
+          await s.close(tester);
+        },
+      );
+    }
 
     testWidgets('the board takes a press during the flight, and a finger on '
         '"You" lands it at once', (tester) async {

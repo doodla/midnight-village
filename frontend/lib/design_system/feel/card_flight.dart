@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 
+part 'card_flight_boxes.dart';
+
 /// The cards that are carried from one screen to their place on the next.
 enum CardFlightTag {
   /// The player's own card: 04's card to "You" on the night board.
@@ -100,8 +102,10 @@ class _SpotScope extends InheritedWidget {
 }
 
 /// Where a card takes off ([tag]): the [CardFlightPicture] inside [child]
-/// is the card, hidden from the frame it flies; [whole] hides all of
-/// [child] then (a face held up is put away: the flight carries a back).
+/// is the card, hidden from the frame it flies; [whole] at take-off hides
+/// all of [child] from then until it goes, whatever [whole] says after (a
+/// face held up is put away: the flight carries a back, and a face let go
+/// of mid-flight does not turn back into sight).
 class CardFlightFrom extends StatefulWidget {
   const CardFlightFrom({
     super.key,
@@ -149,7 +153,7 @@ class _CardFlightFromState extends State<CardFlightFrom> {
   @override
   Widget build(BuildContext context) => _SpotScope(
     spot: _spot,
-    child: _Hide(spot: widget.whole ? _spot : null, child: widget.child),
+    child: _Hide(spot: _spot, whole: widget.whole, child: widget.child),
   );
 }
 
@@ -360,227 +364,4 @@ class CardFlightPicture extends SingleChildRenderObjectWidget {
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
       (renderObject as _PictureBox).spot = _SpotScope.of(context);
-}
-
-class _Hide extends SingleChildRenderObjectWidget {
-  const _Hide({required this.spot, super.child});
-
-  final _Spot? spot;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _HideBox(spot);
-
-  @override
-  void updateRenderObject(BuildContext context, _HideBox renderObject) =>
-      renderObject.spot = spot;
-}
-
-/// Paints its child unless its spot's card is flying; laid out and hit as
-/// always.
-class _HideBox extends RenderProxyBox {
-  _HideBox(this._spot);
-
-  _Spot? _spot;
-
-  set spot(_Spot? value) {
-    if (value == _spot) return;
-    if (attached) _leave();
-    _spot = value;
-    if (attached) _join();
-    markNeedsPaint();
-  }
-
-  bool get _hidden => _spot?.hidden.value ?? false;
-
-  void _join() => _spot?.hidden.addListener(markNeedsPaint);
-
-  void _leave() => _spot?.hidden.removeListener(markNeedsPaint);
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _join();
-  }
-
-  @override
-  void detach() {
-    _leave();
-    super.detach();
-  }
-
-  @override
-  bool paintsChild(RenderBox child) => !_hidden;
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    if (!_hidden) super.paint(context, offset);
-  }
-}
-
-class _PictureBox extends _HideBox {
-  _PictureBox(super.spot);
-
-  Rect get drawnRect =>
-      MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
-
-  @override
-  void _join() {
-    super._join();
-    _spot?.picture = this;
-  }
-
-  @override
-  void _leave() {
-    if (_spot?.picture == this) _spot?.picture = null;
-    super._leave();
-  }
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    _spot?.size = size;
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    _spot?.lastRect = drawnRect;
-    super.paint(context, offset);
-  }
-}
-
-class _Flying extends SingleChildRenderObjectWidget {
-  const _Flying({
-    required this.flight,
-    required this.from,
-    required this.to,
-    this.pinned = false,
-    super.child,
-  });
-
-  final Animation<double> flight;
-  final Rect from;
-  final _Spot to;
-  final bool pinned;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _FlightBox(flight, from, to, pinned: pinned);
-
-  @override
-  void updateRenderObject(BuildContext context, _FlightBox renderObject) =>
-      renderObject
-        ..flight = flight
-        ..from = from
-        ..to = to
-        ..pinned = pinned;
-}
-
-/// The overlay's whole size; its child, laid out at the landing picture's
-/// size, drawn from [from] to the landing picture's rect, scaled and moved
-/// together on [Motion.curve] by the flight's time; [pinned], drawn where
-/// the landing picture is in every frame of the flight, as faded as it is
-/// (the screen it is on fading in).
-class _FlightBox extends RenderBox with RenderObjectWithChildMixin<RenderBox> {
-  _FlightBox(this._flight, this.from, this.to, {required this.pinned});
-
-  Animation<double> _flight;
-  Rect from;
-  _Spot to;
-  bool pinned;
-
-  set flight(Animation<double> value) {
-    if (value == _flight) return;
-    if (attached) _flight.removeListener(markNeedsLayout);
-    _flight = value;
-    if (attached) _flight.addListener(markNeedsLayout);
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _flight.addListener(markNeedsLayout);
-  }
-
-  @override
-  void detach() {
-    _flight.removeListener(markNeedsLayout);
-    super.detach();
-  }
-
-  Size get _landing => to.size ?? from.size;
-
-  @override
-  void performLayout() {
-    size = constraints.biggest;
-    child?.layout(BoxConstraints.tight(_landing));
-  }
-
-  /// The card's rect now, in this box.
-  Rect get _rect {
-    final box = to.picture;
-    final end = box != null && box.attached && box.hasSize
-        ? box.drawnRect
-        : from;
-    final now = pinned
-        ? end
-        : Rect.lerp(from, end, Motion.curve.transform(_flight.value))!;
-    final back = Matrix4.tryInvert(getTransformTo(null));
-    return back == null ? now : MatrixUtils.transformRect(back, now);
-  }
-
-  Matrix4 get _matrix {
-    final rect = _rect;
-    final child = this.child!.size;
-    return Matrix4.translationValues(rect.left, rect.top, 0)..scaleByDouble(
-      child.width == 0 ? 1 : rect.width / child.width,
-      child.height == 0 ? 1 : rect.height / child.height,
-      1,
-      1,
-    );
-  }
-
-  @override
-  bool hitTestSelf(Offset position) => false;
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      false;
-
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
-      transform.multiply(_matrix);
-
-  /// The fades over the landing picture.
-  int get _alpha {
-    var alpha = 1.0;
-    for (var box = to.picture?.parent; box != null; box = box.parent) {
-      if (box is RenderAnimatedOpacity) alpha *= box.opacity.value;
-      if (box is RenderOpacity) alpha *= box.opacity;
-    }
-    return Color.getAlphaFromOpacity(alpha);
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    final child = this.child;
-    if (child == null) return;
-    if (pinned) {
-      context.pushOpacity(
-        offset,
-        _alpha,
-        (context, offset) => _paintAt(context, offset, child),
-      );
-      return;
-    }
-    _paintAt(context, offset, child);
-  }
-
-  void _paintAt(PaintingContext context, Offset offset, RenderBox child) {
-    context.pushTransform(
-      needsCompositing,
-      offset,
-      _matrix,
-      (context, offset) => context.paintChild(child, offset),
-    );
-  }
 }

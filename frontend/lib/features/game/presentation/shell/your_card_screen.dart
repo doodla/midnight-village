@@ -75,7 +75,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
   /// The stage in which this phone held its card for a reveal that counts.
   String? _revealedIn;
 
-  /// The card's face is up (held, or turning).
   var _faceUp = false;
 
   @override

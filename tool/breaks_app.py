@@ -8,6 +8,7 @@ NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
 NAME_LINE = "            Flexible(child: FitLine(name, style: style)),\n"
 SEND = "  Future<StageAnswer> _send(OutboxItem item) async {\n"
 CARD_FLIGHT = "frontend/lib/design_system/feel/card_flight.dart"
+CARD_FLIGHT_BOXES = "frontend/lib/design_system/feel/card_flight_boxes.dart"
 SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
 # The sweep's judge of what moves that nobody touched, on 01 (frontend/test/screen_cases/).
 SETTLED_01_JOIN = (
@@ -262,6 +263,20 @@ APP: tuple[Break, ...] = (
                 CARD_FLIGHT,
                 "    _from = rect;\n",
                 "    _from = Offset.zero & rect.size;\n",
+            ),
+        ),
+        tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+    ),
+    Break(
+        name="card_flight_face_back_on_release",
+        promise="one-look",
+        why="a face held as the night opens, let go during the flight, turns back"
+        " into sight on 04 while its back still flies: two own cards, one face up",
+        edits=(
+            Edit(
+                CARD_FLIGHT_BOXES,
+                "  bool get _hidden => _latched;\n",
+                "  bool get _hidden => _whole && super._hidden;\n",
             ),
         ),
         tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
