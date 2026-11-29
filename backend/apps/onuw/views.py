@@ -26,6 +26,7 @@ from rest_framework.views import APIView
 from apps.core import timers
 from apps.core.lobbies import bump_rev, ensure_tokens
 from apps.core.models import Lobby
+from apps.core.seed import BadSeedError, debug_seed, seeded_id
 
 from .deal import deal_refusal, dealt_settings
 from .debug import ForcedAssignmentError, parse_forced_assignment
@@ -126,6 +127,13 @@ class GameStartView(APIView):
         # True; in production the `debug` key is ignored entirely, so it cannot
         # be used to control role assignment.
         debug = request.data.get("debug") if settings.DEBUG else None
+        try:
+            given = debug_seed(request.data)
+        except BadSeedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        # The game's seed (the Drunk's timeout pick, practice players): the one given
+        # on a DEBUG server, so a forced deal is the same game every time too.
+        seed = secrets.randbits(63) if given is None else given
         if isinstance(debug, dict) and "forced_assignment" in debug:
             try:
                 player_id_to_role, center_cards = parse_forced_assignment(
@@ -137,22 +145,8 @@ class GameStartView(APIView):
                     {"detail": str(exc)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            # random_seed is non-nullable; a value is recorded but unused when
-            # the assignment is explicit.
-            seed = secrets.randbits(63)
         else:
-            # Random assignment — from a DEBUG-supplied fixed seed when given
-            # (reproducible), otherwise a fresh random seed.
-            if isinstance(debug, dict) and "seed" in debug:
-                try:
-                    seed = int(debug["seed"])
-                except (TypeError, ValueError):
-                    return Response(
-                        {"detail": "Invalid seed."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-            else:
-                seed = secrets.randbits(63)
+            # Random assignment, from the seed (reproducible when one was given).
             player_id_to_role, center_cards = assign_roles(
                 role_counts, player_ids, seed
             )
@@ -163,7 +157,21 @@ class GameStartView(APIView):
         lobby.save(update_fields=["status", "updated_at"])
         bump_rev(lobby)  # the table's body changed (status, the dealt deck)
 
+        # A seeded deal names its game's id too: the id is the game's look on every
+        # phone (the card back), so two plays of one seeded table look alike.
+        named = (
+            {}
+            if given is None
+            else {
+                "id": seeded_id(
+                    given,
+                    lobby.code,
+                    lambda game_id: Game.objects.filter(id=game_id).exists(),
+                )
+            }
+        )
         game = Game.objects.create(
+            **named,
             lobby=lobby,
             phase=Phase.NIGHT,
             random_seed=seed,

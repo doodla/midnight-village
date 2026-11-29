@@ -14,6 +14,7 @@ All through the real API with seat order different from user-id order (``Night``
 from typing import Any
 
 from django.urls import reverse
+from django.utils import timezone
 
 import pytest
 from rest_framework import status
@@ -1619,19 +1620,24 @@ class TestTablesLookAlike:
     B = ["Seer", "Werewolf", "Drunk", "Insomniac", "Minion"]
     C = ["Doppelganger", "Seer", "Werewolf", "Drunk", "Villager"]
 
-    def run(self, night: Night) -> dict[str, Any]:
+    def run(self, night: Night, clock: pytest.MonkeyPatch) -> dict[str, Any]:
         night.start()
         if night.game.current_wave == 1:
             night.fire_timer(1)  # window 1 (a Doppelganger table) closes
         assert night.refresh().current_wave == 2
-        night.pretend_window_opened(3)
-        mark = len(night.recorder.events)
-        replies = []
-        names = list(night.users)
-        for index, name in enumerate(names):
-            other = names[(index + 1) % len(names)]
-            reply = choose(night, name, [player(night, other)])
-            replies.append((reply.status_code, outside(reply.content)))
+        # The same times on every table: the clock held while the taps go in (five
+        # requests took over half a second on a loaded machine: 4 s, not 5).
+        held = timezone.now()
+        with clock.context() as m:
+            m.setattr(timezone, "now", lambda: held)
+            night.pretend_window_opened(3)
+            mark = len(night.recorder.events)
+            replies = []
+            names = list(night.users)
+            for index, name in enumerate(names):
+                other = names[(index + 1) % len(names)]
+                reply = choose(night, name, [player(night, other)])
+                replies.append((reply.status_code, outside(reply.content)))
         # Everyone chose, 3 s into an 8 s minimum: the close is deferred.
         deferred = night.timer_delays(2)[-1]
         night.fire_timer(2)
@@ -1644,14 +1650,15 @@ class TestTablesLookAlike:
         }
 
     def test_three_differently_dealt_tables_look_the_same_from_outside(
-        self, make_p2
+        self, make_p2, monkeypatch
     ) -> None:
         seen = [
             self.run(
                 make_p2(
                     {f"t{t}_{i}": role for i, role in enumerate(table)},
                     night_min_window_seconds=8,
-                )
+                ),
+                monkeypatch,
             )
             for t, table in enumerate((self.A, self.B, self.C))
         ]

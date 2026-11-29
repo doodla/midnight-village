@@ -33,11 +33,12 @@ from types import SimpleNamespace
 from tables import GUEST, HOST_BOT, NAMES, TABLES, WORDS, Table  # noqa: F401
 
 # The table's own lengths (its settings): long enough that no stage ends by its clock.
-# Window 1 at 0 closes like window 2, once the Doppelganger has chosen.
+# Window 1 at 0 closes like window 2, once the Doppelganger has chosen; no least window,
+# so a night ends on its last choice, never on a clock the films' timing races.
 LENGTHS = {
     "card_look_seconds": 60,
     "night_wave_seconds": 60,
-    "night_min_window_seconds": 6,
+    "night_min_window_seconds": 0,
     "night_doppelganger_window_seconds": 0,
     "discussion_seconds": 180,
     "voting_seconds": 120,
@@ -67,6 +68,8 @@ TURNS = {
         ("Copy", "^Copy ", ["You copied", "Chosen", "Ready to vote"]),
     ],
 }
+# The roles whose turn is window 1, before the bots' (backend/apps/onuw/engine/roles.py).
+FIRST_WINDOW = {"Doppelganger"}
 # What each night board shows first, whatever the role.
 NIGHT = [
     "Choose a card",
@@ -234,25 +237,50 @@ async def game(run, t, tag, mine, table, guest=False):
     )
     await run.rest(f"{tag}: night {mine}", 2.5)
     if film and mine in TURNS:
-        # A phone with nothing to choose holds no window open: its night ends at the
-        # table's least window, too soon for a look at the clock first.
+        # A phone with nothing to choose holds no window open: its night ends once
+        # the bots have chosen, which they do when its moment starts (below).
         await run.watch(f"{tag}: night its clock", 3)
-    night = t.night()
-    for step, control, shows in TURNS.get(mine, []):
+    turn = TURNS.get(mine, [])
+    started = []
+
+    def night():
+        if not started:
+            started.append(t.night())
+        return started[0]
+
+    if turn:
+        night()
+    for step, control, shows in turn[:-1]:
         await run.tap(f"{tag}: night {step}", control, shows, tolerate=True)
+    if turn and mine in FIRST_WINDOW:
+        step, control, shows = turn[-1]
+        await run.tap(f"{tag}: night {step}", control, shows, tolerate=True)
+    elif turn:
+        # The bots choose first, so the phone's last choice ends the night (no least
+        # window: LENGTHS) and the tap lasts until the talk has come. Timed by quiet
+        # alone, the talk fell inside the Swap's burst in one film and after it in
+        # another: 49% of the screen, ranked above a broken end board.
+        bots = night()
+        if bots is not None:
+            await bots
+        step, control, _shows = turn[-1]
+        await run.tap(
+            f"{tag}: night {step}",
+            control,
+            ["Ready to vote"],
+            tolerate=True,
+            screen=True,
+        )
     if mine in TURNS:
-        # The phone acts last: the talk comes with its own last tap (that tap's
-        # final), so there is nothing left to time here (it read "never showed").
-        await run.wait(f"{tag}: night -> talk", lambda: night, ["Ready to vote"])
+        # The talk is already there (the last tap's answer): only checked here.
+        await run.wait(f"{tag}: night -> talk", night, ["Ready to vote"])
     elif film:
-        # Nothing holds the window open past the table's least window (6 s), and a
-        # film's still and held card take part of it: the talk may already be there.
         await run.wait(
-            f"{tag}: night -> talk (window closes)", lambda: night, ["Ready to vote"]
+            f"{tag}: night -> talk (window closes)", night, ["Ready to vote"]
         )
     else:
         await run.event(
-            f"{tag}: night -> talk (window closes)", lambda: night, ["Ready to vote"]
+            f"{tag}: night -> talk (window closes)", night, ["Ready to vote"]
         )
     await run.rest(f"{tag}: 08 talk", 4)
     if film:

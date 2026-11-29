@@ -18,6 +18,9 @@ and changed.json. Before anything is played:
   run.sh builds it, `backend/` but its tests and words) says "nothing a player sees
   changed" and plays nothing (`--always` plays it anyway: main against main);
 - a change whose merge with main has conflicts says so and plays nothing.
+
+PLAY_THROUGH_MAIN=<ref> plays that commit as main (a change to the tool or the server
+it plays, played against itself before it is on main: main against main, its way).
 """
 
 import ast
@@ -275,7 +278,7 @@ def prepare(ref, always=False, fetch=True):
         subprocess.run(
             ["git", "fetch", "-q", "origin", "main"], cwd=ROOT, capture_output=True
         )
-    main = commit(MAIN)
+    main = commit(os.environ.get("PLAY_THROUGH_MAIN") or MAIN)
     sha = commit(ref)
     reached = reaches(changed_files(main, sha), built_from())
     facts = {"ref": ref, "sha": sha, "main": main, "reached": reached}
