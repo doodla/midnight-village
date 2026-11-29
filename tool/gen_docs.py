@@ -10,7 +10,8 @@ So each such fact lives in a block the tool writes:
     <!-- end generated -->
 
 NAME is one of BLOCKS: the commands of a CLAUDE.md (each recipe's own comment in its
-justfile, and the steps of a recipe that is only steps), the screens and the sizes
+justfile, and the steps of a recipe that is only steps), the design system's parts
+(each file's public names and its doc comment's first sentence), the screens and the sizes
 they are judged at (from the app and the tests), GitHub's required checks (from the
 workflows and the ruleset, tool/github_checks.py) and the agents (their front matter).
 
@@ -20,6 +21,7 @@ workflows and the ruleset, tool/github_checks.py) and the agents (their front ma
 
 import json
 import re
+import textwrap
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +40,7 @@ DOCUMENTS = [
     "backend/CLAUDE.md",
     "frontend/CLAUDE.md",
     "docs/claude-architecture.md",
+    "frontend/lib/design_system/README.md",
 ]
 # The recipes each CLAUDE.md names, in its order: (justfile they are described from, names).
 COMMANDS = {
@@ -123,10 +126,10 @@ def comment(justfile: str, name: str) -> str:
     return " ".join(block).removeprefix("(frontend) ").removeprefix("(backend) ")
 
 
-def first_sentence(text: str) -> str:
+def first_sentence(text: str, wide: int = WIDE) -> str:
     sentence = re.split(r"(?<=[.)])\s+(?=[A-Z`(])", text)[0] if text else ""
-    if len(sentence) > WIDE:
-        sentence = sentence[: sentence.rfind(" ", 0, WIDE)] + " ..."
+    if len(sentence) > wide:
+        sentence = sentence[: sentence.rfind(" ", 0, wide)] + " ..."
     return sentence
 
 
@@ -179,7 +182,9 @@ def screens() -> str:
     )
     sweep = (ROOT / "frontend/test/helpers/screen_sweep.dart").read_text()
     sizes = re.search(r"const sweepSizes = \[(.*?)\];", sweep, re.S)[1]
-    sizes = ", ".join(f"{w}x{h}" for w, h in re.findall(r"Size\(([\d.]+), ([\d.]+)\)", sizes))
+    sizes = ", ".join(
+        f"{w}x{h}" for w, h in re.findall(r"Size\(([\d.]+), ([\d.]+)\)", sizes)
+    )
     scales = re.search(r"const sweepScales = \[([^\]]*)\]", sweep)[1]
     pictures = (ROOT / "tool/handover_pictures.py").read_text()
     drawn = ", ".join(
@@ -230,7 +235,75 @@ def agents() -> str:
     return "\n".join(rows) + "\n"
 
 
+KIT = "frontend/lib/design_system"
+PART_WIDE = 80
+# tool/doc_lines.py's longest line.
+LONG = 200
+# The kit's folders a screen builds from, in the order the map lists them.
+KIT_FOLDERS = ["primitives", "faces", "night", "teach", "feel", "layout", "skin"]
+DECLARATION = re.compile(
+    r"^(?:(?:abstract|base|final|sealed|interface|mixin)\s+)*"
+    r"(?:class|enum|mixin|typedef|extension(?:\s+type)?)\s+([A-Z]\w*)"
+    r"|^(?:[A-Z][\w<>?, ]*|void)\s+([a-z]\w*)(?:<[^>(]*>)?\(",
+    re.M,
+)
+
+
+def dart_declarations(source: str) -> list[tuple[str, str]]:
+    """(name, its doc comment as one line) for each public top-level declaration."""
+    lines = source.splitlines()
+    found = []
+    for at, line in enumerate(lines):
+        m = DECLARATION.match(line)
+        if not m:
+            continue
+        doc, up = [], at - 1
+        while up >= 0 and lines[up].startswith("@"):
+            up -= 1
+        while up >= 0 and lines[up].startswith("///"):
+            doc.insert(0, lines[up][3:].strip())
+            up -= 1
+        ends = [i for i, said in enumerate(doc) if not said or said.startswith("- ")]
+        doc = doc[: ends[0]] if ends else doc
+        said = re.sub(r"\[([\w.]+)\]", r"`\1`", " ".join(doc))
+        found.append((m[1] or m[2], said))
+    return found
+
+
+def kit_parts() -> str:
+    """One line per file of the kit: its public names and the first sentence of the
+    doc comment of the one named like the file (else the first with one)."""
+    rows = []
+    for folder in KIT_FOLDERS:
+        for path in sorted((ROOT / KIT / folder).rglob("*.dart")):
+            if path.name.endswith(".g.dart"):
+                continue
+            found = dart_declarations(path.read_text())
+            if not found:
+                continue
+            stem = path.stem.replace("_", "")
+            main = next(
+                (d for d in found if d[0].lower() == stem),
+                next((d for d in found if d[1]), found[0]),
+            )
+            names = ", ".join(f"`{n}`" for n, _ in found)
+            said = first_sentence(main[1], PART_WIDE)
+            if said.count("`") % 2:
+                said = said[: said.rfind("`")].rstrip() + " ..."
+            line = f"- `{path.relative_to(ROOT)}`: {names}"
+            line += f". {said}" if said else ""
+            rows += textwrap.wrap(
+                line,
+                LONG,
+                subsequent_indent="  ",
+                break_long_words=False,
+                break_on_hyphens=False,
+            )
+    return "\n".join(rows) + "\n"
+
+
 BLOCKS = {
+    "kit parts": kit_parts,
     "commands root": lambda: commands("root"),
     "commands backend": lambda: commands("backend"),
     "commands frontend": lambda: commands("frontend"),

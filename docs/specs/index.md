@@ -22,4 +22,3 @@ This is the root entry point for all game and frontend specifications. Agents sh
 | Complete example games for testing | `docs/specs/onuw/reference-games.md` |
 | A screen, its layout or its words | `docs/specs/frontend/first-time-play.md`, `docs/specs/frontend/end-board.md` |
 | The look, sound | `docs/specs/frontend/design-brief.md` |
-| Daybreak expansion (future scope) | `docs/specs/onuw/daybreak-overview.md`, `docs/specs/onuw/daybreak-roles.md`, `docs/specs/onuw/daybreak-mechanics.md` |
