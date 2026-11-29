@@ -250,11 +250,18 @@ extension on SameForEveryRole {
       }
     }
     if (a.length != b.length) {
+      final (longer, who) = a.length > b.length ? (a, role) : (b, baseName);
+      final k = a.length < b.length ? a.length : b.length;
+      final (now, before) = (longer[k], longer[k - 1]);
+      final j = [
+        for (var j = 0; j < now.lines.length; j++)
+          if (j >= before.lines.length || now.lines[j] != before.lines[j]) j,
+      ].skip(1).firstOrNull;
       fail(
         '$state differs by role: $role draws ${a.length} different frames, '
-        '$baseName ${b.length} (the last at ${a.last.at.inMilliseconds} ms '
-        'against ${b.last.at.inMilliseconds} ms: a motion that goes on, or '
-        'stops, for one of them). Fix: $fix',
+        '$baseName ${b.length}: $who goes on at ${now.at.inMilliseconds} ms '
+        '(${j == null ? 'its pixels at ${_differing(now, before)}' : now.lines[j]}): '
+        'a motion that goes on, or stops, for one of them. Fix: $fix',
       );
     }
   }

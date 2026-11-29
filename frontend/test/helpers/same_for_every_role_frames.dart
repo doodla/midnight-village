@@ -232,6 +232,10 @@ class _Recorder {
       } else {
         final target = targets[gesture.at];
         _mark('${gesture.hold ? 'holds' : 'taps'} ${target.name}');
+        // What the screen shows as the finger goes down: what it changes is
+        // seen against it.
+        _frameBody();
+        _capture();
         final finger = await tester.startGesture(target.centre);
         final down = gesture.hold ? _holdFor : fingerFrame * fingerFrames;
         for (var t = Duration.zero; t < down; t += _frameStep) {
