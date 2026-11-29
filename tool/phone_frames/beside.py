@@ -40,12 +40,13 @@ CLOCK = (
 )
 # Measured: two plays of one commit, tables seeded (29 Nov 2026), what differs alone.
 NOISE = (
-    "Two plays of one commit (measured, every table seeded: the same code, QR, badges"
-    " and card backs): no still differs. Bursts differ in which instants the camera"
-    " caught: a card's flight or a reveal caught mid-way (up to 49% of the night's"
-    " Swap, 17% of the end board's reveal, 11% of the night turning to talk), and a"
-    " burst's frame count moves by one or two. A still that differs, or a burst frame"
-    " drawn nowhere in main's beyond that, is this change's."
+    "Two plays of one commit (measured at `four` and `owners`, every table seeded: the"
+    " same code, QR, badges and card backs): no still differs. Bursts differ in which"
+    " instants the camera caught: a fade, a reveal or a card's flight caught mid-way"
+    " (up to 22% as 02's backdrop fades in for a guest, 17% of the end board's reveal,"
+    " 7% of its steps), a running clock's digits (0.2 to 0.4%), and a burst's frame"
+    " count moves by one to three. A still that differs, or a burst frame drawn"
+    " nowhere in main's beyond that, is this change's."
 )
 
 
