@@ -213,9 +213,12 @@ class _FillTop extends StatelessWidget {
     const layout = TopArtLayout.fill;
     final fade = layout.height - layout.fadeFrom;
     return _ArtOverBody(
-      // Never taller than the picture is at this width: the whole scene,
+      // Always the picture's own shape at this width: the whole scene,
       // side to side, never cropped to cover a taller box (what is left
-      // over is ground between its fade and the body).
+      // over is ground between its fade and the body), and on a short page
+      // pushed up off the top, its foot kept under the body's start (the
+      // owner's pick for 01's title, 29 November 2026: the title's feet in
+      // the grass).
       artAspect: art.pixels.height / art.pixels.width,
       minHeight: minHeight,
       artTop: safeTop,
@@ -235,10 +238,11 @@ class _FillTop extends StatelessWidget {
 }
 
 /// Lays out its second child (the body) at its natural height at the foot
-/// of a box at least [minHeight] tall, and its first child (the picture)
-/// from the top down to [overlap] below the body's start, at least
-/// [artTop] + [overlap] tall and at most its own shape ([artAspect], height
-/// over width) at the box's width. The body paints over the picture.
+/// of a box at least [minHeight] tall, and its first child (the picture) in
+/// its own shape ([artAspect], height over width) at the box's width, from
+/// the top, or, where that would reach more than [overlap] below the body's
+/// start, raised until it does not (its top off the box). The body paints
+/// over the picture.
 class _ArtOverBody extends MultiChildRenderObjectWidget {
   const _ArtOverBody({
     required this.artAspect,
@@ -327,13 +331,12 @@ class _RenderArtOverBody extends RenderBox
       math.max(_minHeight, _artTop + bodyHeight),
     );
     final bodyTop = height - bodyHeight;
-    art.layout(
-      BoxConstraints.tightFor(
-        width: width,
-        height: math.min(bodyTop + _overlap, width * _artAspect),
-      ),
+    final shape = width * _artAspect;
+    art.layout(BoxConstraints.tightFor(width: width, height: shape));
+    (art.parentData! as _ArtOverBodyData).offset = Offset(
+      0,
+      math.min(0, bodyTop + _overlap - shape),
     );
-    (art.parentData! as _ArtOverBodyData).offset = Offset.zero;
     (body.parentData! as _ArtOverBodyData).offset = Offset(0, bodyTop);
     size = Size(width, height);
   }

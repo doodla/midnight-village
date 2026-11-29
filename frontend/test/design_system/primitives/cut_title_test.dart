@@ -86,7 +86,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pumpSkinned(tester, _title());
-    await expectLater(_cut, matchesGoldenFile('../goldens/cut_title.png'));
+    await expectLater(_cut, matchesGoldenFile('goldens/cut_title.png'));
   }, tags: ['golden']);
 
   testWidgets('a screen reader hears the name once, as a heading', (
