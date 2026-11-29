@@ -183,7 +183,10 @@ void main() {
       label: ', the hold $cues',
       roles: _talks,
       pump: _talkOf(learned),
-      gestures: true,
+      // Learned, a tap changes nothing, so any answer to one is a leak; each
+      // gesture builds the state again, so unlearned, only the opening is
+      // compared.
+      gestures: learned.contains(Cue.myNight),
       everyFrame: _sealedNow,
     );
   }
