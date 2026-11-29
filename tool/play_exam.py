@@ -169,12 +169,14 @@ def rebuild(folder, entry, keys, strips=False):
 
     data = json.loads((folder / "changed.json").read_text())
     pages = {m["moment"]: m["pages"] for m in data["moments"]}
+    film = keys / ".films" / entry["main_film"]
     if strips:
         for old in folder.glob("strip-*.png"):
             old.unlink()
-        film = keys / ".films" / entry["main_film"]
         pages = strip.draw(str(folder / "change"), beside=str(film), out=str(folder))
     judged = [{k: v for k, v in m.items() if k != "pages"} for m in data["moments"]]
+    if all((f / "film.jsonl").is_file() for f in (folder / "change", film)):
+        judged = beside.timed(judged, folder / "change", film)
     facts = {"ref": folder.name, "table": entry["table"], "moments": entry["moments"]}
     facts.update({k: data.get(k, "") for k in ("slow_at", "intent")})
     facts.update(games=data.get("games", 1), lost=data.get("lost"))

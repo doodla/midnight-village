@@ -179,7 +179,9 @@ class NothingButThePictures(unittest.TestCase):
         self.assertEqual(sorted(built[0]), sorted(built[1]))
         for name in built[0]:
             self.assertEqual(built[0][name], built[1][name], name)
-        self.assertNotIn("reached", json.loads(built[0][Path("changed.json")]))
+        data = json.loads(built[0][Path("changed.json")])
+        self.assertNotIn("reached", data)
+        self.assertEqual(data["moments_asked"], play_exam.END["moments"])
 
     def test_after_prepare_nothing_outside_the_key_names_a_planted_commit_or_file(self):
         top = Path(tempfile.mkdtemp())

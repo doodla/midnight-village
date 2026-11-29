@@ -6,7 +6,9 @@ half of every page) into `out`, then compares the two films moment by moment and
 break, for the changed moments' screens) beside them. One game is about 56 pages: the
 read-me is how a reader finds the few that matter. Its "Meant to change" quotes the
 pull request's intent (`--intent`): a difference it names is judged against the
-screen's spec, every other one against main's.
+screen's spec, every other one against main's. `changed.json` keeps the `--moments`
+words (`moments_asked`) and each frame's time into its moment (`ms`, `main_ms`): a sure
+fault in a burst names main's frame at that time or later (play_verdict.py).
 
 The rule, for a still (the screen at rest) and a burst (the frames of a moment that
 moves) alike: each frame of one film is matched with the nearest frame of the same
@@ -14,8 +16,9 @@ moment in the other film; a frame differs when even its nearest one differs by S
 the screen or more (film.py's near-identical rule: a pixel moved by more than THRESHOLD
 of 255). So a burst caught at other instants (the camera's timing) still matches, and a
 frame drawn on one side and nowhere on the other (a bare sky where main has its board)
-does not. A moment's share is its worst frame's; changed moments are listed by it,
-biggest first. A burst whose frame count differs is said too, after them: the count
+does not. A moment's share is its worst frame's; changed moments are listed stills
+first (a still differs only by the change), then bursts past the noise of two plays
+(NOISE_LEVEL), then bursts within it, each biggest share first. A burst whose frame count differs is said too, after them: the count
 moves with the camera's timing from one play to the next.
 
 A still of a timed screen leaves its stage clock's reading out (CLOCK, said in the
@@ -37,6 +40,7 @@ import strip
 SAME = film.SAME
 RULES = "rules.md"
 FIRST = 12  # pages listed by name under "Open these first"
+NOISE_LEVEL = 0.22  # the most a burst differed between two plays of one commit (NOISE)
 CLOCK_PAD = 2  # CSS px around the clock's box (its digits' edges, the JPEG's blur)
 CLOCK = (
     "A still of a timed screen leaves its clock's number out: the box the app's own"
@@ -64,13 +68,16 @@ JUDGED = (
     ' meant when "Meant to change" names it, and then a fault only if it breaks its'
     " screen's section of `rules.md`; else a fault when a line of `rules.md` says a"
     " player sees something wrong that main draws right. Something MISSING or WRONG in a"
-    " frame is a fault even inside the noise. Not judged here: taste, wording,"
+    " frame is a fault even inside the noise. Under each frame, `+ms` is its time since"
+    " its moment began, on both sides: a burst's frame lacks something only against a"
+    " frame of main's at the same `+ms` or later that draws it. Not judged here: taste, wording,"
     " smoothness, speed, a fault main's frame shows too, a moment only main has (the"
     " tool reports it), and in a SLOWED burst anything but what is drawn at each step"
     " (its durations and clock are the slowed clock's).\n\n"
 )
 REPORT = (
-    "\n## The report\n\n`CLEAN` alone, or one block per fault:\n\n```\n"
+    "\n## The report\n\n`CLEAN`, or `FAULTS: <n>` and one block per fault; then"
+    " `NOTES:` and what you sorted, for the lead:\n\n```\n"
     + play_verdict.SHAPE
     + "```\n\n"
     + play_verdict.FIELD_WORDS
@@ -98,6 +105,8 @@ def judge(name, kind, mine, theirs, distance, same=SAME):
         "kind": kind,
         "frames": [x["n"] for x in mine],
         "main_frames": [x["n"] for x in theirs],
+        "ms": [x.get("ms") for x in mine],
+        "main_ms": [x.get("ms") for x in theirs],
         "share": 0.0,
         "new": [],
         "missing": [],
@@ -175,6 +184,23 @@ class Pictures:
         return self.grey[k]
 
 
+def timed(judged, change, main):
+    """`judged` with each frame's time into its moment (`ms`, `main_ms`) read from the
+    two films: for facts judged before they carried it."""
+    when = [
+        {x["n"]: x.get("ms") for _, ls in film.read(str(f)) for x in ls}
+        for f in (change, main)
+    ]
+    return [
+        {
+            **f,
+            "ms": [when[0].get(n) for n in f["frames"]],
+            "main_ms": [when[1].get(n) for n in f["main_frames"]],
+        }
+        for f in judged
+    ]
+
+
 def blank(picture, boxes, pad=CLOCK_PAD):
     """`picture` with each box (CSS px, as the still is) painted out."""
     if not boxes:
@@ -195,11 +221,23 @@ def sided(lines, side):
     return [{**x, "side": side} for x in lines]
 
 
+def within_noise(f):
+    """A burst that differs no more than two plays of one commit do (NOISE_LEVEL)."""
+    return f["kind"] == "motion" and f["share"] <= NOISE_LEVEL
+
+
 def ranked(facts):
-    """Changed moments, biggest share first; then those whose burst only counts
+    """Changed moments: stills, then bursts past the noise of two plays, then bursts
+    within it, each biggest share first; then those whose burst only counts
     differently; then the rest, in game order."""
     changed = sorted(
-        (f for f in facts if f["differs"]), key=lambda f: (-f["share"], facts.index(f))
+        (f for f in facts if f["differs"]),
+        key=lambda f: (
+            f["kind"] == "motion",
+            within_noise(f),
+            -f["share"],
+            facts.index(f),
+        ),
     )
     counted = [f for f in facts if f["count_differs"] and not f["differs"]]
     rest = [f for f in facts if not f["differs"] and not f["count_differs"]]
@@ -310,7 +348,12 @@ def read_me(facts, judged, pages, sums):
     w("## Open these first\n\n")
     if not changed:
         w("No still and no burst differs from main's.\n\n")
-    for f in changed[:FIRST]:
+    for i, f in enumerate(changed[:FIRST]):
+        if within_noise(f) and (i == 0 or not within_noise(changed[i - 1])):
+            w(
+                f"\nBursts within the noise of two plays ({percent(NOISE_LEVEL)} or"
+                " less), after those above:\n\n"
+            )
         files = ", ".join(pages.get(f["moment"], [])) or "no page"
         w(f"1. {files}: **{f['moment']}** ({f['kind']}): {what(f)}\n")
     if len(changed) > FIRST:
@@ -397,6 +440,7 @@ def record(out, facts, judged, pages):
     data = {
         **{k: v for k, v in facts.items() if k != "reached"},
         "reached": facts.get("reached", []),
+        "moments_asked": facts.get("moments") or "",
         "same": SAME,
         "threshold": film.THRESHOLD,
         **sums,

@@ -40,8 +40,12 @@ def args(**over):
 
 
 def frames(*pictures, kind="motion", start=1):
-    """Film lines whose `file` is the picture itself (a distance reads it)."""
-    return [{"n": start + i, "file": p, "kind": kind} for i, p in enumerate(pictures)]
+    """Film lines whose `file` is the picture itself (a distance reads it), 100 ms
+    apart."""
+    return [
+        {"n": start + i, "file": p, "kind": kind, "ms": 100 * i}
+        for i, p in enumerate(pictures)
+    ]
 
 
 def by_letters(a, b):
@@ -315,19 +319,21 @@ class TheReadMe(unittest.TestCase):
             "main_film": "/cache/main/main-aaaa",
             "main_reused": True,
             "table": "four",
+            "moments": "g1 Drunk: Play again",
             "games": 1,
             "reached": ["frontend/lib/x.dart"],
         }
         data = beside.record(out, facts, self.judged(), pages)
         return Path(out), data
 
-    def test_it_names_the_table_both_commits_and_puts_the_biggest_change_first(self):
+    def test_it_names_the_table_both_commits_and_lists_stills_before_noisy_bursts(self):
         out, data = self.write()
         text = (out / "READ-ME-FIRST.md").read_text()
         first = text.split("## Open these first\n\n", 1)[1].splitlines()
-        self.assertIn("g1 Drunk: 09 -> end board reveal", first[0])
-        self.assertIn("strip-003.png, strip-004.png", first[0])
-        self.assertIn("01 first screen", first[1])
+        self.assertIn("01 first screen", first[0])
+        self.assertIn("Bursts within the noise of two plays (22.0% or less)", first[2])
+        self.assertIn("g1 Drunk: 09 -> end board reveal", first[4])
+        self.assertIn("strip-003.png, strip-004.png", first[4])
         for said in (
             "table four",
             "c" * 12,
@@ -337,7 +343,7 @@ class TheReadMe(unittest.TestCase):
         ):
             self.assertIn(said, text)
         self.assertEqual(
-            data["open"][:3], ["strip-003.png", "strip-004.png", "strip-001.png"]
+            data["open"][:3], ["strip-001.png", "strip-003.png", "strip-004.png"]
         )
         self.assertEqual(data["open"][3], "strip-005.png")
 
@@ -360,6 +366,9 @@ class TheReadMe(unittest.TestCase):
             ],
         )
         self.assertEqual(data["same"], SAME)
+        self.assertEqual(data["moments_asked"], "g1 Drunk: Play again")
+        reveal = data["moments"][2]
+        self.assertEqual((reveal["ms"], reveal["main_ms"]), ([0, 100], [0, 100, 200]))
 
     def test_every_moment_is_listed_in_the_order_played(self):
         out, _ = self.write()
