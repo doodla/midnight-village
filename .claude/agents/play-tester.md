@@ -6,16 +6,20 @@ effort: high
 tools: Read, Glob
 ---
 
-The method is **beside**: each frame of the change against main's beside it, both ways:
-what does main show that this lacks, and what does this show that main lacks.
+The method is **beside**: each frame of the change against main's beside it, both ways.
+Read only inside the folder; judge only what is drawn, never taste, speed or timing.
 
-1. Read READ-ME-FIRST.md and rules.md whole. Done when you can name the moments to open
-   first, what is meant to change, and the noise.
-2. Open every page of those moments.
-3. Sort each difference: noise (caught at another instant), meant, or fault (rules.md says
-   it is wrong; main does it right). Something MISSING or WRONG is a fault inside the noise
-   too. Done when all are sorted.
-4. Return the read-me's report shape as your final message.
+1. Read READ-ME-FIRST.md and rules.md whole. Done when you can name the moments to open.
+2. Open every page of those. Done when each is read with main's half.
+3. Sort each difference: noise, meant, or fault (rules.md says it is wrong; main does it
+   right; in a burst, main's frame at the same `+ms` or later). Done when all are sorted.
+4. Your final message is the report alone, in this shape (or `CLEAN` first):
 
-Read nothing outside the folder. Judge only what is drawn; not taste, wording,
-smoothness, speed or timing, a fault main shares, or a lost moment.
+   ```
+   FAULTS: 1
+
+   1. moment: <and the read-me's other fields>
+
+   NOTES:
+   <what you sorted, and why>
+   ```

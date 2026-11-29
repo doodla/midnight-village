@@ -23,6 +23,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
@@ -30,6 +31,7 @@ sys.path.insert(0, str(FRAMES))
 sys.path.insert(0, str(ROOT / "tool"))
 import checks  # noqa: E402
 import film  # noqa: E402
+import lined_up  # noqa: E402
 import page_probe  # noqa: E402
 import play_through  # noqa: E402
 import strip  # noqa: E402
@@ -386,17 +388,81 @@ class WhereTwoStillsDiffer(unittest.TestCase):
         self.assertEqual(box, (170, 590, 211, 623))
         self.assertIsNone(strip.differing_box(a, a.copy()))
 
-    def test_a_small_part_is_drawn_twice_its_size_on_both_sides(self):
+    def test_a_small_part_is_drawn_four_times_the_phones_size_on_both_sides(self):
         a, b = self.stills()
-        box = strip.differing_box(a, b)
         tall = strip.phone_height(SIZE)
-        parts = strip.zoomed(a, b, box, tall)
-        self.assertEqual(len(parts), 2)
-        self.assertEqual(parts[0].size, parts[1].size)
-        self.assertGreater(
-            parts[0].size[0], 1.9 * (box[2] - box[0]) * strip.PHONE / SIZE[0]
-        )
-        self.assertIsNone(strip.zoomed(a, b, (0, 0) + SIZE, tall))
+        columns, times = strip.still_parts(a, b, [], tall)
+        self.assertEqual([c.size for c in columns], [(strip.PHONE, tall)] * 2)
+        self.assertEqual(times, strip.ZOOM)
+        self.assertIsNone(strip.still_parts(a, a.copy(), [], tall))
+
+    def boards(self):
+        """Main's board of four names, each with its plate a gap under it; the
+        change's the same board 8 px lower, Cal's plate up over the foot of his name."""
+        from PIL import Image, ImageDraw
+
+        rng = random.Random(258)
+        main = Image.new("RGB", SIZE, (24, 22, 30))
+        draw = ImageDraw.Draw(main)
+        for _ in range(60):
+            x, y = rng.randrange(SIZE[0] - 30), rng.randrange(40, SIZE[1] - 30)
+            draw.rectangle([x, y, x + 20, y + 20], fill=(90, 90, 140))
+        names = [(60, 200), (260, 200), (60, 420), (160, 560)]
+        change = Image.new("RGB", SIZE, (24, 22, 30))
+        change.paste(main.crop((0, 0, SIZE[0], SIZE[1] - 8)), (0, 8))
+        for side, dy in ((main, 0), (change, 8)):
+            d = ImageDraw.Draw(side)
+            for i, (x, y) in enumerate(names):
+                d.rectangle([x, y + dy, x + 50, y + 16 + dy], fill=(40, 40, 90))
+                for k in range(4):
+                    d.rectangle(
+                        [x + 6 + 11 * k, y + 3 + dy, x + 12 + 11 * k, y + 13 + dy],
+                        fill=(250, 250, 250),
+                    )
+                lift = 12 if side is change and i == 3 else 0
+                d.rectangle(
+                    [x + 10, y + 24 + dy - lift, x + 40, y + 44 + dy - lift],
+                    fill=(240, 230, 200),
+                )
+        return change, main
+
+    def test_a_board_moved_a_few_px_is_lined_up_and_the_plate_on_a_name_enlarged(self):
+        change, main = self.boards()
+        tall = strip.phone_height(SIZE)
+        box = strip.differing_box(change, main)
+        whole = strip.enlarged(change, main, [(box, box)], tall)
+        columns, times = strip.still_parts(change, main, [], tall)
+        found = lined_up.parts(change, main)
+        self.assertEqual(len(found), 1)
+        (mine, theirs), name = found[0], (160, 568, 210, 584)
+        self.assertTrue(mine[0] <= name[0] and mine[1] <= name[1])
+        self.assertTrue(mine[2] >= name[2] and mine[3] >= name[3])
+        self.assertEqual((theirs[0] - mine[0], theirs[1] - mine[1]), (0, -8))
+        self.assertGreaterEqual(times, 3)
+        self.assertGreaterEqual(times / (whole[1] if whole else 1.2), 2.5)
+        self.assertEqual(columns[0].size, columns[1].size)
+
+    def test_the_time_into_its_moment_is_under_every_frame_of_both_films(self):
+        said = []
+        real = strip.label
+
+        def label(line):
+            said.append(real(line))
+            return said[-1]
+
+        change, main = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for folder in (change, main):
+            f = film.Film(folder, clock=Clock())
+            f.begin("g1 Drunk: 09 -> end board reveal", "motion")
+            for i in range(3):
+                f.clock.now += 0.4
+                f.frame(screen(258 + i), 0, "motion")
+            f.close()
+        with mock.patch.object(strip, "label", label):
+            strip.draw(change, beside=main, out=tempfile.mkdtemp())
+        self.assertEqual(len(said), 6)
+        for text in said:
+            self.assertRegex(text, r"^#\d+  \+\d+ ms")
 
 
 if __name__ == "__main__":
