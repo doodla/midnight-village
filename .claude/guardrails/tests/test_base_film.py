@@ -14,6 +14,7 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 import argparse
 import contextlib
 import fcntl
+import importlib.util
 import io
 import json
 import os
@@ -140,8 +141,9 @@ class TheCacheIsKeptSmall(unittest.TestCase):
             film = films / f"main-{i:012d}-key"
             film.mkdir()
             os.utime(film, (1000 + i, 1000 + i))
-        with open(root / "change-b0.lock") as busy, unittest.mock.patch.dict(
-            os.environ, {"PLAY_THROUGH_DIR": str(root)}
+        with (
+            open(root / "change-b0.lock") as busy,
+            unittest.mock.patch.dict(os.environ, {"PLAY_THROUGH_DIR": str(root)}),
         ):
             fcntl.flock(busy, fcntl.LOCK_EX)
             base_film.tidy(keep=2)
@@ -192,6 +194,46 @@ class WhatDiffersFromMain(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(
+    importlib.util.find_spec("PIL") is not None, "Pillow is not installed here"
+)
+class TheClockAtRest(unittest.TestCase):
+    """A still of a timed screen caught a second later reads another number: its
+    clock's box (where the app labels its reading in the map pass) is left out."""
+
+    CLOCK = {"x": 300.0, "y": 20.0, "w": 80.0, "h": 30.0}
+
+    def still(self, folder, name, digit_ink, elsewhere_ink=None):
+        from PIL import Image, ImageDraw
+
+        picture = Image.new("L", (411, 915), 40)
+        draw = ImageDraw.Draw(picture)
+        draw.rectangle([340, 25, 375, 45], fill=digit_ink)
+        if elsewhere_ink is not None:
+            draw.rectangle([20, 400, 120, 460], fill=elsewhere_ink)
+        picture.save(os.path.join(folder, name), "JPEG", quality=90)
+        return {"n": 1, "file": name, "kind": "still", "clock": self.CLOCK}
+
+    def test_two_stills_that_differ_only_in_the_clocks_number_are_the_same(self):
+        with tempfile.TemporaryDirectory() as d:
+            pictures = beside.Pictures(d, d)
+            a, b = self.still(d, "a.jpg", 250), self.still(d, "b.jpg", 90)
+            self.assertEqual(pictures.distance(a, b), 0)
+            without = [{**x, "clock": None} for x in (a, b)]
+            self.assertGreater(pictures.distance(*without), 0)
+
+    def test_a_difference_outside_the_clock_still_counts(self):
+        with tempfile.TemporaryDirectory() as d:
+            pictures = beside.Pictures(d, d)
+            a = self.still(d, "a.jpg", 250)
+            b = self.still(d, "b.jpg", 90, elsewhere_ink=250)
+            self.assertGreaterEqual(pictures.distance(a, b), SAME)
+
+    def test_the_read_me_states_the_rule(self):
+        self.assertIn("clock's number out", beside.CLOCK)
+        self.assertIn("semantics", beside.CLOCK)
+
+
 class Words:
     """Pictures that are words: a strip of the screen is one that starts "torn"."""
 
@@ -214,7 +256,9 @@ def film_of(*moments):
 
 class TwoFilms(unittest.TestCase):
     def test_a_strip_of_the_screen_the_camera_sent_is_named_not_compared(self):
-        change = film_of(("09 -> end board reveal", "motion", ["torn", "vote", "board"]))
+        change = film_of(
+            ("09 -> end board reveal", "motion", ["torn", "vote", "board"])
+        )
         main = film_of(("09 -> end board reveal", "motion", ["vote", "board"]))
         (got,) = beside.compare(change, main, Words())
         self.assertEqual(got["torn"], [1])
@@ -223,7 +267,9 @@ class TwoFilms(unittest.TestCase):
 
     def test_moments_are_judged_in_the_order_played_and_a_lost_one_shows(self):
         change = film_of(("01", "still", ["a"]), ("02", "still", ["b"]))
-        main = film_of(("01", "still", ["a"]), ("02", "still", ["b"]), ("04", "still", ["c"]))
+        main = film_of(
+            ("01", "still", ["a"]), ("02", "still", ["b"]), ("04", "still", ["c"])
+        )
         got = beside.compare(change, main, Words())
         self.assertEqual([f["moment"] for f in got], ["01", "02", "04"])
         self.assertEqual([f["differs"] for f in got], [False, False, True])
@@ -371,6 +417,13 @@ class NothingIsPlayed(unittest.TestCase):
             base_film.prepare("words", fetch=False)
         self.assertEqual(stop.exception.code, 0)
         self.assertIn("nothing a player sees changed", stop.exception.line)
+
+    def test_another_commit_can_be_played_as_main_to_play_a_change_against_itself(self):
+        self.branch("seeded", "frontend/lib/end_board.dart", "seeded art\n")
+        with unittest.mock.patch.dict(os.environ, {"PLAY_THROUGH_MAIN": "seeded"}):
+            facts = base_film.prepare("seeded", always=True, fetch=False)
+        self.assertEqual(facts["main"], base_film.commit("seeded"))
+        self.assertEqual(facts["reached"], [])
 
     def test_a_change_that_does_not_merge_with_main_says_so_and_names_the_file(self):
         self.branch("bare-sky", "frontend/lib/end_board.dart", "no art\n")

@@ -44,7 +44,11 @@ PROMISES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "determinism": (
         "all randomness seeded and logged",
-        ("backend/apps/onuw/engine/", "backend/apps/onuw/night_window.py"),
+        (
+            "backend/apps/onuw/engine/",
+            "backend/apps/onuw/night_window.py",
+            "backend/apps/core/seed.py",
+        ),
     ),
     "separate-game-apps": (
         "core is shared; each game is its own app",
@@ -71,7 +75,8 @@ PROMISES: dict[str, tuple[str, tuple[str, ...]]] = {
             "backend/tests/guard_counts.json",
             "tool/guard_edits.py",
             "tool/guard_counts.py",
-            "tool/prove_guards.py", "tool/breaks_",
+            "tool/prove_guards.py",
+            "tool/breaks_",
             ".github/",
         ),
     ),

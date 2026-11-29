@@ -25,6 +25,7 @@ from .lobbies import (
     touch,
 )
 from .models import Lobby, LobbyMember, User
+from .seed import BadSeedError, debug_seed, seeded_code
 from .serializers import LobbyCreateSerializer, LobbySerializer
 
 # The views that are not about one table live in views_home.py; they are offered
@@ -44,13 +45,15 @@ class LobbyCreateView(CreateAPIView):
     serializer_class = LobbyCreateSerializer
     permission_classes = [IsAuthenticated]
 
-    def perform_create(self, serializer):
+    def perform_create(self, serializer, seed=None):
         # The host takes the first seat (and token) in the same transaction. A
         # person has practice players at one table at a time: a new table clears
-        # theirs from the others (``practice.clear_elsewhere``).
+        # theirs from the others (``practice.clear_elsewhere``). A DEBUG server's
+        # ``debug.seed`` names the code (``apps.core.seed``).
         with transaction.atomic():
             cleared = practice.clear_elsewhere(self.request.user.id)  # type: ignore[arg-type]
-            lobby = serializer.save(host=self.request.user)
+            made = {} if seed is None else {"code": seeded_code(seed)}
+            lobby = serializer.save(host=self.request.user, **made)
             add_member(lobby, self.request.user.id)  # type: ignore[misc]
             for other in cleared:
                 announce_lobby(other)
@@ -58,6 +61,13 @@ class LobbyCreateView(CreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        try:
+            seed = debug_seed(request.data)
+        except BadSeedError as exc:
+            return Response(
+                {"detail": str(exc), "code": "bad_request"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         # ``defaults`` (optional) names a set of settings the game offers for a new
         # table; the settings given in the body win over it. Nothing is written
@@ -109,7 +119,7 @@ class LobbyCreateView(CreateAPIView):
                     {"detail": errors[0], "code": "bad_request"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-        self.perform_create(serializer)
+        self.perform_create(serializer, seed)
 
         # Return full lobby data
         lobby = serializer.instance

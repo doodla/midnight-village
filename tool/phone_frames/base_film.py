@@ -21,6 +21,9 @@ and changed.json. Before anything is played:
   run.sh builds it, `backend/` but its tests and words) says "nothing a player sees
   changed" and plays nothing (`--always` plays it anyway: main against main);
 - a change whose merge with main has conflicts says so and plays nothing.
+
+PLAY_THROUGH_MAIN=<ref> plays that commit as main (a change to the tool or the server
+it plays, played against itself before it is on main: main against main, its way).
 """
 
 import ast
@@ -275,7 +278,7 @@ def main_film(args, main, command, say=print):
 
 def prepare(ref, always=False, fetch=True):
     """What is to be played, or Stop: {ref, sha, main, merged, reached}."""
-    onto = change_base.base_ref(ROOT, ref)
+    onto = os.environ.get("PLAY_THROUGH_MAIN") or change_base.base_ref(ROOT, ref)
     if fetch:
         change_base.fetch(ROOT, onto, fresh=True)
     main = commit(onto)

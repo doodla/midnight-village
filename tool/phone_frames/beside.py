@@ -14,6 +14,11 @@ frame drawn on one side and nowhere on the other (a bare sky where main has its 
 does not. A moment's share is its worst frame's; changed moments are listed by it,
 biggest first. A burst whose frame count differs is said too, after them: the count
 moves with the camera's timing from one play to the next.
+
+A still of a timed screen leaves its stage clock's reading out (CLOCK, said in the
+read-me): the box where the app's own semantics label the clock in the map pass
+(clock_box.CLOCK), on either film's still, padded by CLOCK_PAD. Which second a still
+is caught at is the camera's; the clock's number is the app's only at a tick.
 """
 
 import collections
@@ -26,13 +31,22 @@ import strip
 
 SAME = film.SAME
 FIRST = 12  # pages listed by name under "Open these first"
-# Measured: two plays of the same main commit (29 Nov 2026, d866c0e), what differs alone.
+CLOCK_PAD = 2  # CSS px around the clock's box (its digits' edges, the JPEG's blur)
+CLOCK = (
+    "A still of a timed screen leaves its clock's number out: the box the app's own"
+    ' semantics label with the clock\'s reading ("57 s", "2:57") in the map pass,'
+    f" {CLOCK_PAD} px around it, on either side's still. The second a still is caught"
+    " at is the camera's."
+)
+# Measured: two plays of one commit, tables seeded (29 Nov 2026), what differs alone.
 NOISE = (
-    "Two plays of one main commit differ too (measured): each table has its own code,"
-    " QR and players' badges (3 to 6% of a 02 screen, 1 to 3% where badges show), the"
-    " clock's last digit, and a staged reveal caught at another instant (up to 12% of"
-    " the end board's reveal). A difference bigger than that, or of another kind, is"
-    " this change's."
+    "Two plays of one commit (measured at `four` and `owners`, every table seeded: the"
+    " same code, QR, badges and card backs): no still differs. Bursts differ in which"
+    " instants the camera caught: a fade, a reveal or a card's flight caught mid-way"
+    " (up to 22% as 02's backdrop fades in for a guest, 17% of the end board's reveal,"
+    " 7% of its steps), a running clock's digits (0.2 to 0.4%), and a burst's frame"
+    " count moves by one to three. A still that differs, or a burst frame drawn"
+    " nowhere in main's beyond that, is this change's."
 )
 
 
@@ -90,7 +104,9 @@ def compare(change, main, pictures=None):
         lines = my_lines or their_lines
         kind = "still" if all(x["kind"] == "still" for x in lines) else "motion"
         sides = [sided(my_lines, "change"), sided(their_lines, "main")]
-        torn = [x["n"] for side in sides for x in side if pictures.size(x) != phone[0][0]]
+        torn = [
+            x["n"] for side in sides for x in side if pictures.size(x) != phone[0][0]
+        ]
         whole = [[x for x in side if pictures.size(x) == phone[0][0]] for side in sides]
         fact = judge(name, kind, whole[0], whole[1], pictures.distance)
         fact["torn"] = torn
@@ -107,7 +123,9 @@ class Pictures:
         self.sizes = {}
 
     def distance(self, a, b):
-        return film.differing(self.picture(a), self.picture(b))
+        """The share that differs, a stage clock's reading on either left out."""
+        boxes = [x["clock"] for x in (a, b) if x.get("clock")]
+        return film.differing(*(blank(self.picture(x), boxes) for x in (a, b)))
 
     def path(self, line):
         return os.path.join(self.folders[line.get("side", "change")], line["file"])
@@ -127,6 +145,22 @@ class Pictures:
             with open(k, "rb") as f:
                 self.grey[k] = film.grey(f.read())
         return self.grey[k]
+
+
+def blank(picture, boxes, pad=CLOCK_PAD):
+    """`picture` with each box (CSS px, as the still is) painted out."""
+    if not boxes:
+        return picture
+    from PIL import ImageDraw
+
+    out = picture.copy()
+    draw = ImageDraw.Draw(out)
+    for b in boxes:
+        draw.rectangle(
+            [b["x"] - pad, b["y"] - pad, b["x"] + b["w"] + pad, b["y"] + b["h"] + pad],
+            fill=0,
+        )
+    return out
 
 
 def sided(lines, side):
@@ -181,8 +215,10 @@ def what(f):
     if f["count_differs"]:
         parts.append(f"{len(f['frames'])} frames, main {len(f['main_frames'])}")
     if f.get("torn"):
-        parts.append("a strip of the screen the camera sent, left out: #" + ", #".join(
-            str(n) for n in f["torn"]))
+        parts.append(
+            "a strip of the screen the camera sent, left out: #"
+            + ", #".join(str(n) for n in f["torn"])
+        )
     return "; ".join(parts) or "the same"
 
 
@@ -232,7 +268,7 @@ def read_me(facts, judged, pages, sums):
         " the frame's number in its own film.\n\n"
     )
     changed, counted, _ = ranked(judged)
-    w(NOISE + "\n\n")
+    w(NOISE + "\n\n" + CLOCK + "\n\n")
     w("## Open these first\n\n")
     if not changed:
         w("No still and no burst differs from main's.\n\n")

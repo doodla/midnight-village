@@ -345,6 +345,15 @@ TOOLS: tuple[Break, ...] = (
         "test_speed_verdict.py::MeasuredSteps.test_a_step_without_its_action_is_lost",
     ),
     _tool(
+        "the_phones_last_night_choice_races_the_bots",
+        "determinism",
+        "the night's talk falls inside the phone's last tap in one film and after it in"
+        " another (main against main: 49% of the screen, above a broken end board)",
+        Edit("tool/phone_frames/script.py", "await bots", "pass", within="game"),
+        "test_play_through_tables.py::EachTable"
+        ".test_the_phones_last_choice_ends_the_night_and_its_tap_waits_for_the_talk",
+    ),
+    _tool(
         "a_speed_verdict_runs_beside_other_heavy_jobs",
         "the-wall",
         "a speed verdict takes one slot of the heavy queue, so a test suite runs beside it",
