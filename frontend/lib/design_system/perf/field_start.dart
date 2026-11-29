@@ -6,6 +6,7 @@ import '../../core/perf/field_beacon.dart';
 import '../../core/perf/field_recorder.dart';
 import '../../core/perf/perf.dart';
 import '../../core/perf/perf_env.dart';
+import '../../core/perf/perf_records.dart';
 import '../../core/update/build_id.dart';
 import 'control_kind.dart';
 
@@ -43,8 +44,7 @@ void startPerfField() {
   required double Function() now,
   required bool Function(String summary) send,
   Map<String, Object?> Function()? environment,
-  ({double start, double end})? Function(String url, double after)?
-  resourceTiming,
+  NetTiming? Function(String url, double after)? resourceTiming,
   void Function()? sent,
 }) {
   final recorder = FieldRecorder(
