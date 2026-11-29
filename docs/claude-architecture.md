@@ -83,8 +83,8 @@ machine too, not only on the pull request.
 
 **A rule holds per change.** A check that reads the whole tree can be passed by two pull
 requests separately and fail once both are merged, for a builder who did neither. So a rule
-compares a change with the main it was built on, never main as it is now (`tool/change_base.py`,
-`test_change_base.py`; the merge base in a Dart test) and fails only for what that change did: file sizes, guard edits, root recipes,
+compares a change with the branch it was built on (main or its spec branch), never as it is now (`tool/change_base.py`,
+`test_change_base.py`) and fails only for what that change did: file sizes, guard edits, root recipes,
 the to-do list of unswept states, raw values, removed assets. What cannot be made so (two
 changes that break each other's code or re-record the same samples) is caught by main's own
 run after each merge, and said: `.github/workflows/main-red.yml` (`tool/main_red.py`) opens

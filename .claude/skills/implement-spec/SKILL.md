@@ -21,5 +21,4 @@ disable-model-invocation: true
 6. **Clean up**: close the spec, remove its worktrees. Done when `git worktree list` shows none
    of the spec's.
 
-Until the workflows run for `spec/**` and the owner's ruleset covers it, GitHub does not hold
-a spec branch: hold each ticket's pull request until you have seen its checks green.
+Until `docs/dev/rulesets/spec-branches.json` is imported, merge a ticket only on green.

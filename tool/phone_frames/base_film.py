@@ -1,7 +1,10 @@
 """Main's film, made once per main commit, and a change played merged with main.
 
+"Main" here is the branch the change is built on (tool/change_base.py): origin/main, or
+for a ticket of a spec branch that spec branch, so the ticket is seen beside it alone.
+
 `just play-through [<branch>]` (play_through.py) comes here. The change is played as it
-will be on main: the tree `git merge-tree --write-tree origin/main <branch>` gives, as a
+will be on main: the tree `git merge-tree --write-tree <main> <branch>` gives, as a
 commit of its own, checked out in a cached worktree (one per branch name, reused, so its
 web build and its server's packages are kept). Main is played from a cached worktree of
 origin/main, and its film is kept there, in
@@ -36,10 +39,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
 import beside  # noqa: E402
+import change_base  # noqa: E402
 from speed_verdict import port_for  # noqa: E402
 
-MAIN = "origin/main"
 # The branches' worktrees (about 300 MB each, with their builds) and main's films kept:
 # the ones played least lately go.
 KEEP = 6
@@ -271,14 +275,13 @@ def main_film(args, main, command, say=print):
 
 def prepare(ref, always=False, fetch=True):
     """What is to be played, or Stop: {ref, sha, main, merged, reached}."""
+    onto = change_base.base_ref(ROOT, ref)
     if fetch:
-        subprocess.run(
-            ["git", "fetch", "-q", "origin", "main"], cwd=ROOT, capture_output=True
-        )
-    main = commit(MAIN)
+        change_base.fetch(ROOT, onto, fresh=True)
+    main = commit(onto)
     sha = commit(ref)
     reached = reaches(changed_files(main, sha), built_from())
-    facts = {"ref": ref, "sha": sha, "main": main, "reached": reached}
+    facts = {"ref": ref, "sha": sha, "main": main, "onto": onto, "reached": reached}
     if not reached and not always:
         raise Stop(
             f"{SAID} nothing a player sees changed: {ref} reaches no file under"
@@ -288,7 +291,7 @@ def prepare(ref, always=False, fetch=True):
     tree, conflicts = merged_tree(main, sha)
     if tree is None:
         raise Stop(
-            f"{SAID} {ref} does not merge with main ({main[:12]}): conflicts in "
+            f"{SAID} {ref} does not merge with {onto} ({main[:12]}): conflicts in "
             + ", ".join(conflicts)
             + ". Merge main into it first; nothing was played.",
             2,

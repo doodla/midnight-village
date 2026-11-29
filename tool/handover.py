@@ -52,6 +52,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
 import pub_flag  # noqa: E402
+from change_base import base_ref, change_base, fetch  # noqa: E402
 
 # What the harness and a drawn state cost, in seconds: said before anything runs.
 HARNESS_SECONDS, STATE_SECONDS, DRAW_START = 180, 2, 25
@@ -103,7 +104,8 @@ def not_ready() -> list[str]:
             "    fix: `git switch -c <branch>` (a piece is handed over on its own branch)."
         )
         return problems
-    git("fetch", "--quiet", "--no-tags", "origin", "main", check=False)
+    onto = base_ref(ROOT)
+    fetch(ROOT, onto, fresh=True)
     git("fetch", "--quiet", "--no-tags", "origin", branch, check=False)
     head = git("rev-parse", "HEAD").stdout.strip()
     pushed = git(
@@ -120,15 +122,15 @@ def not_ready() -> list[str]:
             f"    fix: `git push -u origin {branch}`. A reviewer can only read what is pushed."
         )
     merged = git(
-        "merge-tree", "--write-tree", "--name-only", "origin/main", "HEAD", check=False
+        "merge-tree", "--write-tree", "--name-only", onto, "HEAD", check=False
     )
     if merged.returncode == 1:
         files = [line for line in merged.stdout.splitlines()[1:] if line.strip()]
         files = files[: files.index("")] if "" in files else files
         shown = "\n".join(f"      {name}" for name in files[:12])
         problems.append(
-            f"main has moved and this branch conflicts with it in:\n{shown}\n"
-            "    fix: `git fetch origin main && git merge origin/main`, resolve those"
+            f"{onto} has moved and this branch conflicts with it in:\n{shown}\n"
+            f"    fix: `git fetch origin {onto.split('/', 1)[1]} && git merge {onto}`, resolve those"
             f" files, commit, `git push origin {branch}`."
         )
     return problems
@@ -504,10 +506,10 @@ def main(argv: list[str]) -> int:
         return 1
     piece, screens = tool("piece_check"), tool("piece_screens")
     shots_of = tool("handover_pictures")
-    base = git("merge-base", "origin/main", "HEAD").stdout.strip()
+    onto, base = base_ref(ROOT), change_base(ROOT) or "HEAD"
     head = git("rev-parse", "HEAD").stdout.strip()
     branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-    behind = int(git("rev-list", "--count", "HEAD..origin/main").stdout or 0)
+    behind = int(git("rev-list", "--count", f"HEAD..{onto}").stdout or 0)
     changed = piece.changed_files(base)
     steps = steps_for(changed, piece)
     states, why_all = shots_of.reached_states(changed, screens)
@@ -518,7 +520,7 @@ def main(argv: list[str]) -> int:
         else 0
     )
     print(
-        f"handover: {branch} at {head[:9]}, {len(changed)} changed files, {behind} commits behind main."
+        f"handover: {branch} at {head[:9]}, {len(changed)} changed files, {behind} commits behind {onto}."
     )
     print(
         f"handover: {len(steps)} checks (about {piece.minutes(cost)}), then {len(states)} states drawn at two sizes from this change and from main (about {piece.minutes(drawing)})."

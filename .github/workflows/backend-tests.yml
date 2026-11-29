@@ -25,7 +25,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "spec/**"]
     # `edited`: the guard-edits step reads the description, so fixing it re-runs the check.
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:

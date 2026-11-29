@@ -235,8 +235,8 @@ TOOLS: tuple[Break, ...] = (
         "Backend Checks runs only when backend/ changes, so it may never start",
         Edit(
             ".github/workflows/backend-tests.yml",
-            '  pull_request:\n    branches: ["main"]\n',
-            '  pull_request:\n    branches: ["main"]\n    paths: ["backend/**"]\n',
+            '  pull_request:\n    branches: ["main", "spec/**"]\n',
+            '  pull_request:\n    branches: ["main", "spec/**"]\n    paths: ["backend/**"]\n',
         ),
         "test_workflows.py",
     ),
@@ -266,7 +266,7 @@ TOOLS: tuple[Break, ...] = (
         "undoing a release deletes the migrations the live database has already run",
         Edit(
             "tool/revert_release.py",
-            'git("checkout", "origin/main", "--", *migrations)',
+            'git("checkout", MAIN, "--", *migrations)',
             "pass",
             within="revert",
         ),
@@ -457,5 +457,30 @@ TOOLS: tuple[Break, ...] = (
             ),
         ),
         tests=(f"{GUARDRAILS}/test_prove_guards_runs.py",),
+    ),
+    _tool(
+        "a_ticket_is_compared_with_main_not_its_spec_branch",
+        "the-wall",
+        "a ticket of a spec branch is compared with main, so the tickets before it"
+        " look like its own change",
+        Edit(
+            "tool/change_base.py",
+            "return cut_from(root, head)",
+            "return MAIN",
+            within="base_ref",
+        ),
+        "test_change_base.py::SpecBranch",
+    ),
+    _tool(
+        "a_tool_names_main_itself",
+        "the-wall",
+        "a tool compares with main written out, past the one answer of what a change is built on",
+        Edit(
+            "tool/guard_edits.py",
+            'if "--base" in argv else None',
+            'if "--base" in argv else "origin/main"',
+            within="main",
+        ),
+        "test_change_base.py::MainOnlyThroughOneName",
     ),
 )

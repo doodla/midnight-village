@@ -305,7 +305,7 @@ def judge(now: dict, before: dict) -> list[str]:
 
 
 def base_ref() -> str | None:
-    return change_base(ROOT, os.environ.get("CONTEXT_BUDGET_BASE", "origin/main"))
+    return change_base(ROOT, os.environ.get("CONTEXT_BUDGET_BASE"))
 
 
 def main(argv: list[str]) -> int:

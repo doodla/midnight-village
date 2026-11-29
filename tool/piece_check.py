@@ -32,7 +32,7 @@ usage: tool/piece_check.py [--list] [--far] [--no-screens] [--both-widths] [--ba
   --both-widths   render at 360 and 390 however many states it is (by default more
                   than 60 states are rendered at 390 only)
   --base   what the change is measured against (default: where this branch
-           left origin/main)
+           left the branch it is built on, tool/change_base.py)
 """
 
 import re
@@ -45,6 +45,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
 import pub_flag  # noqa: E402
+from change_base import base_ref, change_base, fetch  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
@@ -88,16 +89,8 @@ def git(*args: str) -> str:
 def changed_files(base: str | None) -> list[str]:
     """Paths that differ from the base (committed, staged or not, and new files)."""
     if base is None:
-        # main as it is now on the remote: with a stale copy, a branch that has
-        # merged main would count everything main gained as its own change
-        subprocess.run(
-            ["git", "-C", str(ROOT), "fetch", "--quiet", "--no-tags", "origin", "main"],
-            capture_output=True,
-        )
-        try:
-            base = git("merge-base", "origin/main", "HEAD").strip()
-        except subprocess.CalledProcessError:
-            base = "HEAD"
+        fetch(ROOT, base_ref(ROOT), fresh=True)
+        base = change_base(ROOT) or "HEAD"
     names = set(git("diff", "--name-only", "--no-renames", base).splitlines())
     names |= set(git("ls-files", "--others", "--exclude-standard").splitlines())
     return sorted(n for n in names if n)
