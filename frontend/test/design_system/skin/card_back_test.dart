@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/panels.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
@@ -20,6 +21,7 @@ import 'package:midnight_village/features/game/presentation/shell/night_screen.d
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 
 import '../../helpers/real_wait.dart';
+import '../../helpers/screen_sweep.dart' show sweepSizes;
 import '../../helpers/contract/sample_sets.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/shell_setup.dart';
@@ -30,6 +32,14 @@ import '../../helpers/shell_setup.dart';
 // another would let a player follow a card.
 
 final _art = SkinId.fallback.skin.art;
+
+/// Where `ArtImage.decodeWidth` is, as `file:line`.
+String get _decodeWidthAt {
+  const file = 'lib/design_system/skin/art_set.dart';
+  final lines = File(file).readAsLinesSync();
+  final at = lines.indexWhere((l) => l.contains('int decodeWidth('));
+  return 'frontend/$file:${at + 1}';
+}
 
 /// The app's bundle, noting every asset asked for.
 class _AskedBundle extends AssetBundle {
@@ -332,6 +342,93 @@ void main() {
       );
       expect(drawn, isNotEmpty);
       expect(drawn.every((picture) => picture.image != null), isTrue);
+      await s.close(tester);
+    });
+  });
+
+  group('every back the night board draws is decoded before it opens', () {
+    test('at every pixel ratio a phone or a browser zoom has, the steps '
+        'decoded ahead are the full width, a half and a quarter', () {
+      const ratios = [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.625, 2.75, 3.0];
+      for (final back in CardBack.values) {
+        final art = _art.cardBack(back);
+        final full = art.pixels.width.round();
+        for (final ratio in ratios) {
+          expect(
+            {
+              for (final box in art.decodeSteps(ratio))
+                art.decodeWidth(box, ratio),
+            },
+            {full, full ~/ 2, full ~/ 4},
+            reason:
+                '$_decodeWidthAt: at ratio '
+                '$ratio a step decoded ahead (decodeSteps) is not the width '
+                'decodeWidth gives for its box, so the card drawn at it '
+                'comes in blank. Fix: decodeWidth compares whole pixels.',
+          );
+        }
+      }
+    });
+
+    // The board's cards are at no mock's size (they take the room the phone
+    // has): decoded only at the mocks' sizes, they came in blank for a
+    // moment on the live game. The back is decoded at every step a picture
+    // is decoded at, so every card has its picture on the board's first
+    // frame, the one 04's card lands in.
+    testWidgets('04 to the board: every card back painted on its first '
+        'frame', (tester) async {
+      final me = recordedMe('me_look_ready');
+      final back = CardBack.forGame(me['game_id'] as String);
+      // The owner's phone: a Pixel in Chrome.
+      tester.view.devicePixelRatio = 2;
+      tester.view.physicalSize = sweepSizes[3] * 2;
+      addTearDown(tester.view.reset);
+      PaintingBinding.instance.imageCache.clear();
+      final s = await ShellSetup.pump(tester, me);
+      await s.settle(tester);
+      final context = tester.element(find.byType(YourCardScreen));
+      final ratio = MediaQuery.devicePixelRatioOf(context);
+      final config = ImageConfiguration(devicePixelRatio: ratio);
+      final cache = PaintingBinding.instance.imageCache;
+      final art = _art.cardBack(back);
+      final keys = <Object>[
+        for (final box in art.decodeSteps(ratio))
+          (await tester.runAsync(
+            () => art.decodedFor(box, ratio).obtainKey(config),
+          ))!,
+      ];
+      await untilReal(
+        tester,
+        () => keys.every((key) {
+          final status = cache.statusForKey(key);
+          return status.tracked && !status.pending;
+        }),
+        what: 'the card back at every decode step',
+      );
+      s.answerMe(recordedMe('me_choose_prompt_seer'));
+      s.resume();
+      for (
+        var i = 0;
+        i < 60 && find.byType(NightScreen).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 5));
+      }
+      final drawn = tester.widgetList<RawImage>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(NightScreen),
+            matching: find.byType(CardBackPaper),
+          ),
+          matching: find.byType(RawImage),
+        ),
+      );
+      expect(drawn, isNotEmpty);
+      expect(
+        drawn.where((picture) => picture.image == null),
+        isEmpty,
+        reason: 'a card back on the board has no picture on its first frame',
+      );
       await s.close(tester);
     });
   });

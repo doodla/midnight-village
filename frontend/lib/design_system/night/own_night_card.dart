@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../feel/card_flight.dart';
 import '../primitives/face_down_card.dart';
 import '../skin/art_set.dart' show TokenId;
+import '../skin/dress.dart';
 
 /// The player's own card on the night board, "You": face down, the same card
 /// back 04 shows, in the place and at the size of a table card. Nothing on it
@@ -35,19 +37,37 @@ class OwnNightCard extends StatelessWidget {
   final bool teaching;
   final VoidCallback onTap;
 
+  /// It is where 04's card lands as the night opens (`CardFlight`): carried
+  /// face down, as its own back.
   @override
-  Widget build(BuildContext context) => FaceDownCard(
-    size: FaceDownSize.board,
-    cardWidth: cardWidth,
-    nameSize: nameSize,
-    nameHeight: nameHeight,
-    tapExtra: tapExtra,
-    owner: owner,
-    ownerName: NightCopy.you,
-    youName: true,
-    selected: selected,
-    hold: teaching,
-    semanticLabel: NightCopy.you,
-    onTap: onTap,
+  Widget build(BuildContext context) => CardFlightTo(
+    tag: CardFlightTag.own,
+    flying: context.dress.isPaper
+        ? (context) => LayoutBuilder(
+            builder: (context, box) => FaceDownCard.paperBack(
+              context,
+              width: box.maxWidth,
+              owner: owner,
+              selected: selected,
+              hold: teaching,
+              // 04's sharp picture, scaled down as it lands.
+              decodeAt: FaceDownSize.hero.mock,
+            ),
+          )
+        : null,
+    child: FaceDownCard(
+      size: FaceDownSize.board,
+      cardWidth: cardWidth,
+      nameSize: nameSize,
+      nameHeight: nameHeight,
+      tapExtra: tapExtra,
+      owner: owner,
+      ownerName: NightCopy.you,
+      youName: true,
+      selected: selected,
+      hold: teaching,
+      semanticLabel: NightCopy.you,
+      onTap: onTap,
+    ),
   );
 }

@@ -7,6 +7,8 @@ from breaks_kit import Break, Edit
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
 NAME_LINE = "            Flexible(child: FitLine(name, style: style)),\n"
 SEND = "  Future<StageAnswer> _send(OutboxItem item) async {\n"
+CARD_FLIGHT = "frontend/lib/design_system/feel/card_flight.dart"
+CARD_FLIGHT_BOXES = "frontend/lib/design_system/feel/card_flight_boxes.dart"
 SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
 # The sweep's judge of what moves that nobody touched, on 01 (frontend/test/screen_cases/).
 SETTLED_01_JOIN = (
@@ -287,5 +289,64 @@ APP: tuple[Break, ...] = (
         ),
         tests=("frontend/test/screen_cases/own_card_hidden_test.dart",),
         guards=("frontend/test/helpers/own_card_hidden.dart",),
+    ),
+    Break(
+        name="card_flight_two_cards_at_once",
+        promise="one-look",
+        why="as the night opens the board's own card shows while 04's card is still"
+        " flying to it: two cards (the owner, 28 November 2026: one card moves)",
+        edits=(
+            Edit(
+                CARD_FLIGHT,
+                "    _spot.hidden.value = true;\n",
+                "",
+            ),
+        ),
+        tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+    ),
+    Break(
+        name="card_flight_from_a_fixed_place",
+        promise="one-look",
+        why="the carried card takes off from the top of the screen, not from where"
+        " 04's card was: it jumps at take-off",
+        edits=(
+            Edit(
+                CARD_FLIGHT,
+                "    _from = rect;\n",
+                "    _from = Offset.zero & rect.size;\n",
+            ),
+        ),
+        tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+    ),
+    Break(
+        name="card_flight_face_back_on_release",
+        promise="one-look",
+        why="a face up on 04 as the night opens (held, or let go and still turning"
+        " back) stays in sight there while its back flies: two own cards, one face up",
+        edits=(
+            Edit(
+                CARD_FLIGHT,
+                "    child: _Hide(spot: _spot, child: widget.child),\n",
+                "    child: widget.child,\n",
+            ),
+        ),
+        tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+    ),
+    Break(
+        name="card_flight_squashed_by_a_turn",
+        promise="one-look",
+        why="the night opens while 04's card is turning: the flight takes off from the"
+        " turned card's bounding box, so the flying back is a narrow strip until it lands",
+        edits=(
+            Edit(
+                CARD_FLIGHT_BOXES,
+                "    if (size.isEmpty) return box;\n",
+                "    return box;\n",
+            ),
+        ),
+        tests=(
+            "frontend/test/design_system/feel/card_flight_test.dart",
+            "frontend/test/features/game/presentation/card_flight_shell_test.dart",
+        ),
     ),
 )

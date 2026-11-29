@@ -23,6 +23,7 @@ class CardBackPaper extends StatelessWidget {
     this.over,
     this.press,
     this.pressed,
+    this.decodeAt,
   });
 
   final Object id;
@@ -37,6 +38,10 @@ class CardBackPaper extends StatelessWidget {
 
   /// What the whole card casts all the way down.
   final Elevation? pressed;
+
+  /// The box its picture is decoded for, whatever box it is drawn in (a card
+  /// carried from a larger one keeps that one's sharp picture).
+  final Size? decodeAt;
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +100,7 @@ class CardBackPaper extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      ArtPicture(art, inset: inset),
+                      ArtPicture(art, inset: inset, decodeAt: decodeAt),
                       ?over,
                     ],
                   ),
