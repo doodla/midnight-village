@@ -27,6 +27,7 @@ from rest_framework import status
 from apps.core import host as host_module
 from apps.core import timers
 from apps.core.models import Lobby, LobbyMember, ScheduledTimer, User
+from apps.core.seed import seeded_ids
 from apps.onuw import night_window
 from apps.onuw.models import Game, Phase, PlayerRole
 
@@ -144,6 +145,71 @@ class TestForcedAssignment:
             assert pr.original_role == role
             # current_role must equal original_role at game start (forced).
             assert pr.current_role == role
+
+    @override_settings(DEBUG=True)
+    def test_a_forced_deal_with_a_seed_keeps_that_seed_for_the_game(
+        self, api_client, db
+    ):
+        """The play-through's deal: forced roles AND its seed, so the game's own
+        randomness (the Drunk's timeout pick, practice players) is the same too."""
+        host, others = _make_5_users()
+        roles = {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Villager": 2,
+            "Drunk": 1,
+            "Tanner": 1,
+        }
+        lobby = _create_lobby(host, others, roles)
+        ids = [host.id] + [u.id for u in others]
+        dealt = ["Werewolf", "Werewolf", "Seer", "Robber", "Villager"]
+        api_client.force_authenticate(user=host)
+        with _no_channels():
+            resp = api_client.post(
+                _start_url(lobby.code),
+                {
+                    "debug": {
+                        "seed": 246,
+                        "forced_assignment": {
+                            "player_roles": {
+                                str(i): r for i, r in zip(ids, dealt, strict=True)
+                            },
+                            "center": ["Villager", "Drunk", "Tanner"],
+                        },
+                    }
+                },
+                format="json",
+            )
+        assert resp.status_code == status.HTTP_201_CREATED
+        game = Game.objects.get(id=resp.data["game_id"])
+        assert game.random_seed == 246
+        # The game's id is its look on every phone (the card back): named by the seed.
+        assert game.id == next(seeded_ids(246, lobby.code))
+        assert [
+            PlayerRole.objects.get(game=game, user_id=i).original_role for i in ids
+        ] == dealt
+
+    def test_a_real_server_never_reads_the_deal_seed(self, api_client, db):
+        """DEBUG off: `debug.seed` is ignored, even a malformed one."""
+        host, others = _make_5_users()
+        roles = {
+            "Werewolf": 2,
+            "Seer": 1,
+            "Robber": 1,
+            "Villager": 2,
+            "Drunk": 1,
+            "Tanner": 1,
+        }
+        lobby = _create_lobby(host, others, roles)
+        api_client.force_authenticate(user=host)
+        with _no_channels():
+            resp = api_client.post(
+                _start_url(lobby.code),
+                {"debug": {"seed": "not-a-number"}},
+                format="json",
+            )
+        assert resp.status_code == status.HTTP_201_CREATED
 
     @override_settings(DEBUG=True)
     def test_string_keys_are_int_coerced(self, api_client, db):

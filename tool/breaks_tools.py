@@ -194,6 +194,30 @@ TOOLS: tuple[Break, ...] = (
         "test_piece_check.py",
     ),
     _tool(
+        "an_edited_test_pulls_the_reach_in",
+        "the-wall",
+        "an edited test is a target at distance 0, so the cutoff drops tests 2 imports from the change",
+        Edit(
+            "tool/piece_check.py",
+            'if c.endswith(".dart") and not c.endswith("_test.dart")',
+            'if c.endswith(".dart")',
+            within="frontend_tests",
+        ),
+        "test_piece_check.py",
+    ),
+    _tool(
+        "the_handover_runs_only_the_nearest_tests",
+        "the-wall",
+        "READY is said while a test the change reaches 3 imports away never ran",
+        Edit(
+            "tool/handover.py",
+            "piece.plan(changed, everything=True, screens=True, both_widths=True)",
+            "piece.plan(changed, screens=True, both_widths=True)",
+            within="steps_for",
+        ),
+        "test_github_checks.py",
+    ),
+    _tool(
         "docs_change_ships_the_server",
         "the-wall",
         "a changed .md file moves what Vercel serves",
@@ -319,6 +343,15 @@ TOOLS: tuple[Break, ...] = (
             within="lost_actions",
         ),
         "test_speed_verdict.py::MeasuredSteps.test_a_step_without_its_action_is_lost",
+    ),
+    _tool(
+        "the_phones_last_night_choice_races_the_bots",
+        "determinism",
+        "the night's talk falls inside the phone's last tap in one film and after it in"
+        " another (main against main: 49% of the screen, above a broken end board)",
+        Edit("tool/phone_frames/script.py", "await bots", "pass", within="game"),
+        "test_play_through_tables.py::EachTable"
+        ".test_the_phones_last_choice_ends_the_night_and_its_tap_waits_for_the_talk",
     ),
     _tool(
         "a_speed_verdict_runs_beside_other_heavy_jobs",

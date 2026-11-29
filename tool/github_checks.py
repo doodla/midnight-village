@@ -39,7 +39,7 @@ COVERS = {
     "flutter-test": {"flutter-test", "test-widgets", "flutter-test-golden"},
 }
 PARTLY = {
-    # the nearest test files, or only the whole-lib scans: some of the widget tests
+    # the test files a change reaches, or only the whole-lib scans: some widget tests
     "flutter test": {"test-widgets"},
     # every backend test without the coverage floor, or only the hook tests
     "test-fast": {"test"},

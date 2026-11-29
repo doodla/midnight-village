@@ -5,11 +5,14 @@ into one with a count, every kept frame has its line in film.jsonl, numbered for
 whole game; the strip's layout (strip.py): pages within what a model reads whole,
 phones wide enough to read, a second film laid beside; the phone's width written once
 (a run at 411 was lost at "Done -> 02" because answers were read at 412); the recipe
-takes one slot of the heavy queue.
+takes one slot of the heavy queue; every table the tool makes is seeded, on a fresh
+database of the film's own (seeded.py, run.sh).
 
 Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
 
+import ast
+import asyncio
 import importlib.util
 import inspect
 import io
@@ -31,6 +34,7 @@ import page_probe  # noqa: E402
 import play_through  # noqa: E402
 import strip  # noqa: E402
 from repo_files import checkout_files  # noqa: E402
+from seeded import Seeded, seeds  # noqa: E402
 
 PILLOW = importlib.util.find_spec("PIL") is not None
 SIZE = (page_probe.FILM_WIDTH, page_probe.HEIGHT)
@@ -235,7 +239,7 @@ class TheCommand(unittest.TestCase):
         err = io.StringIO()
         old, sys.stderr = sys.stderr, err
         try:
-            code = play_through.main(["--table", "owners"])
+            code = play_through.main(["--table", "nine"])
         finally:
             sys.stderr = old
         self.assertEqual(code, 2)
@@ -262,6 +266,100 @@ class TheCommand(unittest.TestCase):
         body = text.split("\nplay-through *args:\n", 1)[1].splitlines()[0]
         self.assertIn("tool/heavy.py", body)
         self.assertNotIn("--alone", body)
+
+
+class Route:
+    """A request Playwright holds: its method, address and body, and what went on."""
+
+    def __init__(self, method, url, body):
+        self.request = type(
+            "Request", (), {"method": method, "url": url, "post_data": body}
+        )()
+        self.sent = "never sent on"
+
+    async def continue_(self, post_data=None):
+        self.sent = post_data
+
+
+class TheSeededTables(unittest.TestCase):
+    """Two plays of one commit make the same tables: every one the tool makes, by a
+    phone or a bot, carries the seed (a new random code was a new QR and new badges on
+    6 of 11 stills of main played against main)."""
+
+    API = "http://127.0.0.1:40123/api"
+
+    def routed(self, seeded, method, url, body):
+        route = Route(method, url, json.dumps(body))
+        asyncio.run(seeded.route(route))
+        return "untouched" if route.sent is None else json.loads(route.sent)
+
+    def test_a_table_made_by_a_phone_carries_the_seed_and_keeps_its_own_words(self):
+        body = {"game_type": "onuw", "defaults": "v2"}
+        sent = self.routed(Seeded(7), "POST", self.API + "/lobbies/", body)
+        self.assertEqual(sent, {**body, "debug": {"seed": 7}})
+
+    def test_a_deal_carries_the_seed_and_the_scripts_forced_roles(self):
+        seeded = Seeded(7)
+        url = self.API + "/onuw/lobbies/ABC234/start/"
+        self.assertEqual(seeded.body(url, {}), {"debug": {"seed": 7}})
+        seeded.forced.update({"player_roles": {"1": "Drunk"}, "center": ["Seer"]})
+        self.assertEqual(
+            self.routed(seeded, "POST", url, {})["debug"],
+            {"seed": 7, "forced_assignment": seeded.forced},
+        )
+
+    def test_every_other_request_goes_on_as_it_was(self):
+        seeded = Seeded(7)
+        for method, path in (
+            ("GET", "/lobbies/"),
+            ("POST", "/lobbies/ABC234/join/"),
+            ("POST", "/onuw/games/1/vote/"),
+            ("POST", "/auth/guest/"),
+        ):
+            self.assertEqual(
+                self.routed(seeded, method, self.API + path, {"a": 1}),
+                "untouched" if method == "GET" else {"a": 1},
+            )
+        self.assertFalse(seeds(self.API + "/lobbies/ABC234/join/"))
+        self.assertTrue(seeds(self.API + "/lobbies/"))
+
+    def test_every_phone_and_every_bot_seeds_what_it_makes(self):
+        tree = ast.parse((FRAMES / "phone_frames.py").read_text())
+        found = {
+            node.name: ast.unparse(node)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.AsyncFunctionDef)
+        }
+        self.assertIn(".seeded.watch(page)", found["phone"])
+        self.assertIn("self.seeded.body(", found["call"])
+        tables = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "Table"
+        ]
+        self.assertEqual(len(tables), 3, "the join, host and guest legs' tables")
+        for node in tables:
+            self.assertEqual(ast.unparse(node.args[5]), "args.seeded.forced")
+
+    def test_a_bots_deal_keeps_its_own_debug_and_gains_the_seed_and_the_roles(self):
+        seeded = Seeded(7)
+        seeded.forced.update({"player_roles": {"9": "Seer"}, "center": ["Drunk"]})
+        url = self.API + "/onuw/lobbies/ABC234/start/"
+        sent = seeded.body(url, {"debug": {"note": "guest leg"}})
+        self.assertEqual(
+            sent["debug"],
+            {"note": "guest leg", "seed": 7, "forced_assignment": seeded.forced},
+        )
+
+    def test_each_film_gets_a_fresh_database_of_its_own_dropped_after(self):
+        text = (FRAMES / "run.sh").read_text()
+        self.assertIn("db=midnight_village_harness_pf_$api_port", text)
+        self.assertIn("HARNESS_DB_NAME=$db exec just harness-serve", text)
+        self.assertIn("dropdb --if-exists", text)
+        serve = (ROOT / "backend" / "justfile").read_text()
+        recipe = serve.split("\nharness-serve:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("^midnight_village_harness_[A-Za-z0-9_]+$", recipe)
+        self.assertIn('dropdb --if-exists "${pg[@]}" "$db"', recipe)
 
 
 if __name__ == "__main__":

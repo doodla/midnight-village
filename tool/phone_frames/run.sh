@@ -16,7 +16,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 case " $* " in
   # The moments, from the script itself: nothing to build or serve.
-  *" --list "*) exec python3 "$root/tool/phone_frames/script.py" ;;
+  *" --list "*) exec python3 "$root/tool/phone_frames/script.py" "$@" ;;
 esac
 front=${PHONE_FRAMES_FRONTEND:-$root/frontend}
 free() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
@@ -24,6 +24,11 @@ free() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)
 # (the build names its server: a new port is a new build unless pinned).
 api_port=${PHONE_FRAMES_PORT:-$(free)}
 app_port=$(free)
+# The backend's own database, made fresh for this run and dropped after it: a seeded
+# table (phone_frames.py's --seed) then takes the same code, so the same QR and
+# badges, every run, and two runs at once never share one.
+db=midnight_village_harness_pf_$api_port
+back=${PHONE_FRAMES_BACKEND:-$root}
 work=$(mktemp -d)
 backend=""
 server=""
@@ -40,6 +45,12 @@ cleanup() {
     kill -KILL -- "-$backend" 2>/dev/null || true
   fi
   if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; fi
+  if [ -n "$backend" ]; then
+    (cd "$back/backend" && { [ ! -f .env ] || { set -a; . ./.env; set +a; }; } &&
+      PGPASSWORD="${DB_PASSWORD:-}" dropdb --if-exists -h "${DB_HOST:-localhost}" \
+        -p "${DB_PORT:-5432}" ${DB_USER:+-U "$DB_USER"} "$db") ||
+      echo "[phone-frames] $db was not dropped: the next run on port $api_port drops it"
+  fi
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -48,7 +59,7 @@ trap 'exit 130' INT TERM
 echo "[phone-frames] backend on $api_port"
 # Job control on: the backend gets a process group of its own (its pid).
 set -m
-(cd "${PHONE_FRAMES_BACKEND:-$root}" && HARNESS_PORT=$api_port exec just harness-serve > "$work/backend.log" 2>&1) &
+(cd "$back" && HARNESS_PORT=$api_port HARNESS_DB_NAME=$db exec just harness-serve > "$work/backend.log" 2>&1) &
 backend=$!
 set +m
 
@@ -60,12 +71,16 @@ defines=()
 for define in ${PHONE_FRAMES_DEFINES:-}; do defines+=("--dart-define=$define"); done
 inputs=(lib web pubspec.yaml pubspec.lock assets)
 tree=$(cd "$front" && git rev-parse "${inputs[@]/#/HEAD:./}" | sha1sum | cut -c1-12)
-stamp="$tree-$(git -C "$front" status --porcelain -- "${inputs[@]}" | sha1sum | cut -c1-8)-$api_port-${PHONE_FRAMES_DEFINES:-}"
+# The link a table's QR carries: one origin, never visited, so two films draw one QR
+# (the page's own origin has this run's free port in it).
+link=http://phone-frames.invalid
+stamp="$tree-$(git -C "$front" status --porcelain -- "${inputs[@]}" | sha1sum | cut -c1-8)-$api_port-$link-${PHONE_FRAMES_DEFINES:-}"
 if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
   echo "[phone-frames] building the web app (release, as tool/vercel_build.sh) for it"
   rm -rf "$web"
   (cd "$front" && flutter build web --release --dart-define=ENV=prod \
     --dart-define=API_ORIGIN="http://127.0.0.1:$api_port" --dart-define=BUILD_COMMIT= \
+    --dart-define=PUBLIC_ORIGIN="$link" \
     ${defines[@]+"${defines[@]}"} \
     --output "$web" > "$work/build.log" 2>&1) || { tail -30 "$work/build.log"; exit 2; }
   echo "$stamp" > "$web/.phone_frames"

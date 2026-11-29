@@ -271,6 +271,18 @@ class TheHandoverRunsThemToo(unittest.TestCase):
             len(lib_scans.whole_lib_tests(ROOT)),
         )
 
+    def test_every_test_file_the_change_reaches_runs_not_only_the_nearest(self):
+        # the screen sweeps draw the banner 3 imports away: `just piece-check` leaves
+        # them (nearest 1, cutoff 2), and READY would say a test that can fail ran
+        banner = ["frontend/lib/design_system/primitives/clock_banner.dart"]
+        far = "test/screen_cases/sweep_1of4_test.dart"
+
+        def tests(steps):
+            return [a for _, _, cmd in steps for a in cmd if a.endswith("_test.dart")]
+
+        self.assertNotIn(far, tests(self.piece.plan(banner)))
+        self.assertIn(far, tests(self.handover.steps_for(banner, self.piece)))
+
     def test_a_change_to_assets_runs_them_too(self):
         steps = self.names("frontend/assets/skins/x.png")
         # an asset can change any test: the whole suite runs, goldens and scans with it
