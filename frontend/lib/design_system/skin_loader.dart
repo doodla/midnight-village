@@ -9,9 +9,9 @@ import 'skin/skin.dart';
 /// Gets a skin ready to draw before anything is drawn in it: first the
 /// bytes of the picture the app opens on (`openingArt`: 01's village, which
 /// the opening wait shows too; 01 decodes it), then the art its secrets show
-/// (`secretArt`), decoded. The app does this at start, so the first screen's
-/// picture does not queue behind the secrets' and no hold shows an empty
-/// card.
+/// (`secretArt`) and every sigil (`sigilArt`), decoded. The app does this at
+/// start, so the first screen's picture does not queue behind the secrets',
+/// no hold shows an empty card and no sigil is first a plain disc.
 class SkinLoader {
   SkinLoader({AssetBundle? bundle, double Function()? devicePixelRatio})
     : _bundle = bundle ?? appAssets,
@@ -45,9 +45,10 @@ class SkinLoader {
       for (final image in openingArt(skin))
         _bundle.load(image.path).then((_) {}, onError: (Object _) {}),
     ]);
+    final ratio = _ratio();
     await precacheArt(
-      secretArt(skin, back: back, wolf: wolf),
-      devicePixelRatio: _ratio(),
+      [...secretArt(skin, back: back, wolf: wolf), ...sigilArt(skin, ratio)],
+      devicePixelRatio: ratio,
       bundle: _bundle,
     );
   }

@@ -331,17 +331,17 @@ class _Plan {
     }
 
     final comfortable = math.min(widest, parts.squarePortraitMany);
+    final widths = [
+      for (final p in DeckPile.portraitWidths(parts))
+        if (p <= widest) p,
+    ];
     for (final grid in grids) {
-      for (var p = widest; p >= comfortable; p -= parts.squarePortraitStep) {
+      for (final p in widths.where((p) => p >= comfortable)) {
         final plan = fitting(p, grid);
         if (plan != null) return plan;
       }
     }
-    for (
-      var p = widest;
-      p >= parts.squarePortraitLeast;
-      p -= parts.squarePortraitStep
-    ) {
+    for (final p in widths) {
       for (final grid in grids) {
         final plan = fitting(p, grid);
         if (plan != null) return plan;
