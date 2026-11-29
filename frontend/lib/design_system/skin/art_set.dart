@@ -226,7 +226,7 @@ class CandleCut {
 }
 
 /// The clock's candle, cut from the candle picture so the wax can burn down:
-/// a plain stick with its drips, and the flame. Positions are in pixels of
+/// the stick with its drips in its holder, and the flame. Positions are in pixels of
 /// one canvas.
 @immutable
 class CandleArt {
@@ -234,22 +234,24 @@ class CandleArt {
     required this.view,
     required this.wax,
     required this.flame,
+    required this.holder,
     required this.wick,
     required this.stickBottom,
     required this.stickTop,
   });
 
-  /// The part of the canvas the candle is drawn in: the wax's width, flame
-  /// to foot.
+  /// The part of the canvas the candle is drawn in: the holder's width,
+  /// the flame's tip to the holder's foot.
   final Rect view;
   final CandleCut wax;
   final CandleCut flame;
+  final CandleCut holder;
 
   /// Where the flame's foot rests, on the wick's tip.
   final Offset wick;
 
-  /// The row the stick stands on (its foot, cut square above the picture's
-  /// holder) and the row of its top at rest: the stick burns down between
+  /// The row the stick stands on (its foot, hidden in the holder's dish)
+  /// and the row of its top at rest: the stick burns down between
   /// them.
   final double stickBottom;
   final double stickTop;
@@ -362,11 +364,11 @@ class ArtSet {
 
   /// Files of the skin's folder no screen draws any more and nothing
   /// replaces, held in the bundle for the same reason as [retired] (the
-  /// night's whole candle picture, gone 28 November 2026, and its holder,
-  /// gone from the clock's candle 29 November 2026): each leaves with a dated line under
+  /// night's whole candle picture, gone 28 November 2026): each leaves with
+  /// a dated line under
   /// "removedOnPurpose" in `tool/release_assets.json` once no phone runs a
   /// build that draws it.
-  static const held = {'candle/holder.webp', 'scenes/candle.webp'};
+  static const held = {'scenes/candle.webp'};
 
   /// Every role portrait's size in pixels.
   final Size rolePixels;

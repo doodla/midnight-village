@@ -21,7 +21,8 @@ class PaperParts {
     this.bannerAngle = -0.012,
     this.bannerDepth = 4.5,
     this.bannerStep = 13,
-    this.clockCandle = 28,
+    this.clockCandle = 32,
+    this.clockCandleGap = 4,
     this.plaqueDepth = 3.4,
     this.plaqueStep = 7,
     this.markScale = 1.4,
@@ -124,11 +125,10 @@ class PaperParts {
   final double bannerDepth;
   final double bannerStep;
 
-  /// The clock banner's candle, flame to foot: between the number's cap
-  /// height and its line, as tall as its width (the wax's) still fits in the
-  /// banner's right padding inside the torn edge. Art: the same at every
-  /// text size.
+  /// The clock banner's candle: the width of its column on the night,
+  /// right of the paper, and the gap between the paper and the column.
   final double clockCandle;
+  final double clockCandleGap;
 
   /// The plaque (the primary button's amber paper): its torn edge.
   final double plaqueDepth;

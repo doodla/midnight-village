@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
@@ -5,19 +7,20 @@ import '../skin/art_set.dart';
 import '../skin/skin.dart';
 
 /// The parts of the candle, the keys tests find them by.
-enum ClockCandlePart { slot, wax, flame }
+enum ClockCandlePart { slot, wax, flame, holder }
 
-/// The time left, as a candle.
+/// The time left, as a candle in its holder.
 ///
-/// A plain stick of the candle picture's wax (`CandleArt`) and its flame.
-/// With [share] 1 it is whole; as the stage runs out the wax burns down and
-/// the flame shrinks, to a short stub with a small flame at 0 (it never goes
-/// out: the server says when the stage ends). A new level glides in over
-/// [Motion.settle] (at once with reduce motion), then the candle is still:
-/// the flame does not flicker, so a screen at rest draws nothing.
+/// The candle picture's wax (`CandleArt`) standing in its holder, and its
+/// flame. With [share] 1 it is whole; as the stage runs out the wax burns
+/// down into the holder and the flame shrinks, to a short stub with a small
+/// flame at 0 (it never goes out: the server says when the stage ends). The
+/// holder stays. A new level glides in over [Motion.settle] (at once with
+/// reduce motion), then the candle is still: the flame does not flicker, so
+/// a screen at rest draws nothing.
 ///
-/// It is art: its height is the skin's (`PaperParts.clockCandle`), the same
-/// at every text size.
+/// It is as large as the box it is given lets it be, its foot on the box's
+/// foot.
 class ClockCandle extends StatelessWidget {
   const ClockCandle({super.key, required this.share});
 
@@ -40,20 +43,18 @@ class ClockCandle extends StatelessWidget {
   static double flameScale(double share) =>
       lowFlame + (1 - lowFlame) * share.clamp(0.0, 1.0);
 
-  /// The candle's size: the skin's height, the wax's width.
-  static Size sizeOf(Skin skin) {
-    final height = skin.parts.clockCandle;
-    return Size(skin.art.candleCut.widthFor(height), height);
-  }
+  /// The scale the candle's canvas is drawn at in a box of [box].
+  static double scaleIn(CandleArt cut, Size box) =>
+      math.min(box.width / cut.view.width, box.height / cut.view.height);
 
-  /// Decodes the candle's cuts at the size the banner draws them, so the
+  /// Decodes the candle's cuts at the size its column draws them, so the
   /// first timed screen finds them. Not awaited.
   static void precache(BuildContext context) {
     final skin = context.skin;
     final cut = skin.art.candleCut;
-    final scale = skin.parts.clockCandle / cut.view.height;
+    final scale = skin.parts.clockCandle / cut.view.width;
     final ratio = MediaQuery.devicePixelRatioOf(context);
-    for (final c in [cut.wax, cut.flame]) {
+    for (final c in [cut.wax, cut.flame, cut.holder]) {
       precacheImage(
         skin.art.candleSprite(c).decodedFor(c.size * scale, ratio),
         context,
@@ -67,60 +68,79 @@ class ClockCandle extends StatelessWidget {
     tween: Tween(end: share.clamp(0.0, 1.0)),
     duration: Motion.within(context, Motion.settle),
     curve: Motion.curve,
-    builder: (context, share, _) => _Candle(share: share),
+    builder: (context, share, _) => LayoutBuilder(
+      builder: (context, box) => _Candle(
+        share: share,
+        scale: scaleIn(context.skin.art.candleCut, box.biggest),
+      ),
+    ),
   );
 }
 
-/// The candle at [share], its flame standing on the wick.
+/// The candle at [share] and [scale], its foot on the box's foot, its flame
+/// standing on the wick.
 class _Candle extends StatelessWidget {
-  const _Candle({required this.share});
+  const _Candle({required this.share, required this.scale});
 
   final double share;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
-    final cut = skin.art.candleCut;
-    final size = ClockCandle.sizeOf(skin);
-    final scale = size.height / cut.view.height;
+    final cut = context.skin.art.candleCut;
+    final size = cut.view.size * scale;
     final drop =
         (1 - ClockCandle.waxScale(share)) * (cut.stickBottom - cut.stickTop);
     Offset at(Offset canvas) => (canvas - cut.view.topLeft) * scale;
     final wax = at(cut.wax.at + Offset(0, drop));
+    final holder = at(cut.holder.at);
     final base = at(cut.wick + Offset(0, drop));
     final flameSize = cut.flame.size * scale;
     return ExcludeSemantics(
-      child: SizedBox.fromSize(
-        size: size,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: ClipRect(
-                clipper: _AboveRow(at(Offset(0, cut.stickBottom)).dy),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: wax.dx,
-                      top: wax.dy,
-                      child: _cut(
-                        context,
-                        cut.wax,
-                        scale,
-                        key: const ValueKey(ClockCandlePart.wax),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: SizedBox.fromSize(
+          size: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: ClipRect(
+                  clipper: _AboveRow(at(Offset(0, cut.stickBottom)).dy),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        left: wax.dx,
+                        top: wax.dy,
+                        child: _cut(
+                          context,
+                          cut.wax,
+                          scale,
+                          key: const ValueKey(ClockCandlePart.wax),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              left: base.dx - flameSize.width / 2,
-              top: base.dy - flameSize.height,
-              child: _Flame(share: share),
-            ),
-          ],
+              Positioned(
+                left: holder.dx,
+                top: holder.dy,
+                child: _cut(
+                  context,
+                  cut.holder,
+                  scale,
+                  key: const ValueKey(ClockCandlePart.holder),
+                ),
+              ),
+              Positioned(
+                left: base.dx - flameSize.width / 2,
+                top: base.dy - flameSize.height,
+                child: _Flame(share: share, scale: scale),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -129,15 +149,14 @@ class _Candle extends StatelessWidget {
 
 /// The flame, shrunk about its foot for [share].
 class _Flame extends StatelessWidget {
-  const _Flame({required this.share});
+  const _Flame({required this.share, required this.scale});
 
   final double share;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
-    final cut = skin.art.candleCut;
-    final scale = skin.parts.clockCandle / cut.view.height;
+    final cut = context.skin.art.candleCut;
     return Transform.scale(
       key: const ValueKey(ClockCandlePart.flame),
       scale: ClockCandle.flameScale(share),

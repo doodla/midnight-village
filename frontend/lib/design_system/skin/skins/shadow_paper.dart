@@ -233,12 +233,13 @@ final _type = SkinType(
 // The candle's cuts, on a canvas of 300 x 530 taken from the candle picture
 // at (270, 330).
 const _candle = CandleArt(
-  // The wax's drips side to side, the flame's glow to the stick's foot.
-  view: Rect.fromLTRB(72, 15, 179, 355),
+  // The holder's dish to its handle's loop, the flame's tip to its foot.
+  view: Rect.fromLTRB(39, 41, 268, 479),
   wax: CandleCut('wax', Offset(58, 107), Size(136, 284)),
   flame: CandleCut('flame', Offset(60, 15), Size(120, 106)),
+  holder: CandleCut('holder', Offset(36, 328), Size(235, 154)),
   wick: Offset(120, 121),
-  stickBottom: 355,
+  stickBottom: 385,
   stickTop: 122,
 );
 

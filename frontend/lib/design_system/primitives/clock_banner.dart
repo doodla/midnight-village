@@ -112,6 +112,17 @@ class ClockBanner extends StatelessWidget {
   Widget _banner(BuildContext context) {
     final dressed = context.dress.isPaper;
     final top = MediaQuery.paddingOf(context).top;
+    final parts = context.skin.parts;
+    final paper = PaperBanner(
+      id: #clock,
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.sm,
+        Space.lg,
+        Space.md,
+      ),
+      child: _line,
+    );
     return GroundScope(
       ground: GroundKind.night,
       fill: !dressed,
@@ -126,16 +137,35 @@ class ClockBanner extends StatelessWidget {
                 Space.gutter,
                 Space.md,
               ),
-        child: PaperBanner(
-          id: #clock,
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.sm,
-            Space.lg,
-            Space.md,
-          ),
-          child: _line,
-        ),
+        child: dressed
+            ? Stack(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      right: parts.clockCandle + parts.clockCandleGap,
+                    ),
+                    child: paper,
+                  ),
+                  Positioned(
+                    key: const ValueKey(ClockCandlePart.slot),
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    width: parts.clockCandle,
+                    child: ClockTick(
+                      countdown: countdown,
+                      builder: (context, reading) {
+                        final share = reading.share;
+                        if (reading.seconds == null || share == null) {
+                          return const SizedBox.expand();
+                        }
+                        return ClockCandle(share: share);
+                      },
+                    ),
+                  ),
+                ],
+              )
+            : paper,
       ),
     );
   }
@@ -147,7 +177,6 @@ class ClockBanner extends StatelessWidget {
     final ink = context.ground.text;
     final number = type.timer.copyWith(color: ink);
     final height = lineHeight(type, MediaQuery.textScalerOf(context));
-    final candle = ClockCandle.sizeOf(context.skin);
     return SizedBox(
       height: height,
       child: Stack(
@@ -195,24 +224,6 @@ class ClockBanner extends StatelessWidget {
               ),
             ],
           ),
-          if (context.dress.isPaper)
-            PositionedDirectional(
-              key: const ValueKey(ClockCandlePart.slot),
-              end: -(candleGap + candle.width),
-              top: baseline(number, height) - candle.height,
-              width: candle.width,
-              height: candle.height,
-              child: ClockTick(
-                countdown: countdown,
-                builder: (context, reading) {
-                  final share = reading.share;
-                  if (reading.seconds == null || share == null) {
-                    return const SizedBox.expand();
-                  }
-                  return ClockCandle(share: share);
-                },
-              ),
-            ),
         ],
       ),
     );
