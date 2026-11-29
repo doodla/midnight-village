@@ -9,6 +9,12 @@
                                          (what `just handover` runs)
     just prove-guards --runner backend,guardrails,cmd   only breaks of those kinds
                                          (GitHub: "Backend Checks"; flutter: "Analyze and Format")
+    just prove-guards --redundant [guard file]...   run EVERY killer of each break, not the
+                                         first, and list per guard file whether every break it
+                                         kills another guard kills too. It lists; it never
+                                         deletes. Naming guard files runs only the breaks they
+                                         kill (their verdict is whole); naming none runs all (80 breaks: 470 s on 2 jobs, 29 Nov 2026).
+                                         A model's verdict is never a killer.
 
 Each break (tool/breaks_server.py, breaks_tools.py, breaks_app.py) is a small realistic
 mistake, the CLAUDE.md promise it breaks, and the focused tests that must FAIL on it. Each
@@ -28,7 +34,7 @@ and the copy is put back. `just prove-guards` fails when:
 - the list grew where it may only shrink (tool/breaks_rules.py), or a break cannot run
   on GitHub (no Flutter where Flutter breaks are asked for).
 
-usage: tool/prove_guards.py [--list] [--reached] [--runner kinds] [--jobs n] [name...]
+usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] [--jobs n] [name...]
 """
 
 from __future__ import annotations
@@ -151,15 +157,24 @@ def python() -> str:
     return str(ROOT / "backend" / ".venv" / "bin" / "python")
 
 
-def commands(m: Break, copy: Path) -> list[tuple[Path, list[str], str]]:
-    """(folder, argv, the killer file it runs) for each command of the break."""
+def commands(
+    m: Break, copy: Path, every: bool = False
+) -> list[tuple[Path, list[str], str]]:
+    """(folder, argv, the killer file it runs) for each command of the break; `every`: a
+    backend break's files each get a command of their own, so one kill hides no other."""
     runner = m.runner()
     if runner == "cmd":
         return [(copy, list(m.command), m.command[0])]
     if runner == "backend":
-        ids = [t.removeprefix("backend/") for t in m.tests]
-        argv = [python(), "-m", "pytest", *PYTEST, f"--junitxml={JUNIT}", *ids]
-        return [(copy / "backend", argv, "")]
+        groups: dict[str, list[str]] = {}
+        for test in m.tests:
+            groups.setdefault(test.split("::")[0] if every else "", []).append(test)
+        out = []
+        for killer, tests in groups.items():
+            ids = [t.removeprefix("backend/") for t in tests]
+            argv = [python(), "-m", "pytest", *PYTEST, f"--junitxml={JUNIT}", *ids]
+            out.append((copy / "backend", argv, killer))
+        return out
     out = []
     for test in m.tests:
         path, _, only = test.partition("::")
@@ -192,9 +207,8 @@ def judge(m: Break, code: int, output: str, killer: str, folder: Path):
         report = folder / JUNIT
         junit = report.read_text() if report.is_file() else None
         report.unlink(missing_ok=True)
-        return verdicts.backend(
-            code, junit, [k for k in m.killers() if k.endswith(".py")], m.expect
-        )
+        killers = [killer] if killer else [k for k in m.killers() if k.endswith(".py")]
+        return verdicts.backend(code, junit, killers, m.expect)
     if runner == "guardrails":
         return verdicts.guardrails(code, output, killer)
     if runner == "flutter":
@@ -223,7 +237,7 @@ def resample(copy: Path, env: dict) -> str | None:
     return "re-recording the samples failed: " + (done.stdout + done.stderr)[-300:]
 
 
-def run_one(m: Break, copy: Path) -> dict:
+def run_one(m: Break, copy: Path, every: bool = False) -> dict:
     started = time.monotonic()
     saved: dict[Path, str] = {}
     result = {
@@ -259,7 +273,8 @@ def run_one(m: Break, copy: Path) -> dict:
         failed = resample(copy, env) if m.resample else None
         if failed:
             result.update(status="broken", why=failed)
-        for folder, argv, killer in [] if failed else commands(m, copy):
+        seen: set[str] = set()
+        for folder, argv, killer in [] if failed else commands(m, copy, every):
             try:
                 done = subprocess.run(
                     argv,
@@ -275,9 +290,13 @@ def run_one(m: Break, copy: Path) -> dict:
             output = done.stdout + done.stderr
             status, files, why = judge(m, done.returncode, output, killer, folder)
             result.update(tail=output)
+            seen |= files
             if status != "survived":
                 result.update(status=status, failed=files, why=why)
-                break
+                if not every:
+                    break
+        if every and seen:
+            result.update(status="killed", failed=seen, why="")
     finally:
         for path, text in saved.items():
             path.write_text(text)
@@ -347,7 +366,7 @@ def unproved(breaks, ran: set[str], seen: set[str], guards: set[str]) -> list[st
     return out
 
 
-def run_all(breaks, jobs: int) -> list[dict]:
+def run_all(breaks, jobs: int, every: bool = False) -> list[dict]:
     copies: Queue = Queue()
     scratch = Path(tempfile.mkdtemp(prefix="prove-guards-"))
     try:
@@ -359,7 +378,7 @@ def run_all(breaks, jobs: int) -> list[dict]:
         def work(m: Break) -> dict:
             folder = copies.get()
             try:
-                result = run_one(m, folder)
+                result = run_one(m, folder, every)
             finally:
                 copies.put(folder)
             problem = verdict(m, result)
@@ -381,6 +400,73 @@ def run_all(breaks, jobs: int) -> list[dict]:
             return list(pool.map(work, breaks))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+MODEL_VERDICTS = ("play-tester",)
+
+
+def redundancy(killed: dict[str, set[str]]) -> dict[str, tuple[str, dict[str, set[str]]]]:
+    """Per guard file: its verdict and, for each break it kills, the other guards that kill it.
+
+    `killed` maps a break to the guard files seen failing on it. A model's verdict (the
+    play-tester's report) is never a killer: it is not deterministic."""
+    by_guard: dict[str, dict[str, set[str]]] = {}
+    for name, killers in killed.items():
+        real = {k for k in killers if not k.startswith(MODEL_VERDICTS)}
+        for guard in real:
+            by_guard.setdefault(guard, {})[name] = real - {guard}
+    out = {}
+    for guard, rows in by_guard.items():
+        sole = sorted(name for name, others in rows.items() if not others)
+        shown = ", ".join(sole[:3]) + (f" and {len(sole) - 3} more" if len(sole) > 3 else "")
+        verdict = f"sole killer of {shown}" if sole else "redundant by breaks"
+        out[guard] = (verdict, rows)
+    return out
+
+
+def redundant_report(table: dict[str, tuple[str, dict[str, set[str]]]]) -> list[str]:
+    """The table: redundant guards first, each with its breaks and who else kills them."""
+    lines = []
+    for guard, (verdict, rows) in sorted(
+        table.items(), key=lambda kv: (kv[1][0] != "redundant by breaks", kv[0])
+    ):
+        lines.append(f"{verdict}  {guard}  ({len(rows)} break(s))")
+        if verdict == "redundant by breaks":
+            lines += [
+                f"    {name}: also {', '.join(sorted(others))}"
+                for name, others in sorted(rows.items())
+            ]
+    return lines
+
+
+def redundant(guards: list[str], runners: list[str], jobs: int) -> int:
+    """`--redundant`: every killer of the breaks (of `guards`, or all), then the table."""
+    biting = [m for m in BREAKS if not (m.survives or m.proves_nothing)]
+    unknown = [g for g in guards if not any(g in m.killers() for m in biting)]
+    if unknown:
+        print(f"prove-guards: no break names {', '.join(unknown)} as a killer")
+        return 1
+    chosen = [
+        m
+        for m in biting
+        if (not guards or set(guards) & set(m.killers())) and m.runner() in runners
+    ]
+    for m in [m for m in chosen if not can_run(m.runner())]:
+        print(f"prove-guards: {m.name} skipped: no {m.runner()} here, the table is partial")
+    chosen = [m for m in chosen if can_run(m.runner())]
+    started = time.monotonic()
+    print(f"prove-guards --redundant: {len(chosen)} break(s), every killer of each")
+    results = run_all(chosen, jobs, every=True)
+    table = redundancy({r["name"]: r["failed"] for r in results})
+    bad = [r["name"] for r in results if r["status"] != "killed"]
+    print("\n".join(["", *redundant_report(table)]))
+    print(
+        f"prove-guards --redundant: {len(table)} guard file(s), {time.monotonic() - started:.0f} s."
+        " Nothing was deleted. Guards that share a break are each redundant alone, not together."
+    )
+    if bad:
+        print(f"prove-guards: not killed, so the table is partial: {', '.join(bad)}")
+    return 1 if bad else 0
 
 
 def show_list(breaks) -> None:
@@ -425,6 +511,8 @@ def main(argv: list[str]) -> int:
     if "--list" in flags:
         show_list(BREAKS)
         return 1 if problems else 0
+    if "--redundant" in flags:
+        return redundant(names, runners, jobs)
     unknown = [n for n in names if n not in {m.name for m in BREAKS}]
     if unknown:
         print(
