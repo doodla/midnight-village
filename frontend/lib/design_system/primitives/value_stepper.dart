@@ -164,20 +164,30 @@ class LabelledStepper extends StatelessWidget {
     final words = FitWords(label, style: style);
     final hold = onLabelLongPress;
     // The hold answers on the words alone, never the room between them and
-    // the stepper (a thumb near the minus must not switch anything).
+    // the stepper (a thumb near the minus must not switch anything); the
+    // words dim under the finger as a text action's do.
     final name = hold == null
         ? words
         : Align(
             alignment: AlignmentDirectional.centerStart,
-            child: RawGestureDetector(
-              gestures: {
-                FingerTimedLongPress:
-                    GestureRecognizerFactoryWithHandlers<FingerTimedLongPress>(
-                      () => FingerTimedLongPress(duration: kLongPressTimeout),
-                      (recognizer) => recognizer.onLongPress = hold,
-                    ),
-              },
-              child: words,
+            child: Pressable(
+              builder: (context, press, child) => PressFade(
+                press: press,
+                to: context.skin.dimmed,
+                child: child,
+              ),
+              child: RawGestureDetector(
+                gestures: {
+                  FingerTimedLongPress:
+                      GestureRecognizerFactoryWithHandlers<
+                        FingerTimedLongPress
+                      >(
+                        () => FingerTimedLongPress(duration: kLongPressTimeout),
+                        (recognizer) => recognizer.onLongPress = hold,
+                      ),
+                },
+                child: words,
+              ),
             ),
           );
     final caption = this.caption;

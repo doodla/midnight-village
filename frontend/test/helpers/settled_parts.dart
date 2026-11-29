@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press.dart';
+import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 // Nothing that is on the screen moves unless it is the thing being touched
 // (the owner, 28 November 2026, on 01 in Chrome on a Pixel: "when I tap, the
@@ -13,7 +14,8 @@ import 'package:midnight_village/design_system/feel/press.dart';
 // (sweep_run.dart):
 // - [touchProblems]: a finger down anywhere presses at most one part, the one
 //   under it, never a text field, and moves no other part on the screen in
-//   the frames it is down. The browser's own move is played: a touch outside
+//   the frames it is down; and a finger on anything that takes a tap or a
+//   hold presses it (feel.md, principle 1), whatever the part is called. The browser's own move is played: a touch outside
 //   a focused field takes the focus away on the down (Flutter on the web).
 // - [openingProblems]: from the first frame a state draws to its settled
 //   one, as its data, pictures and focus arrive, no part already drawn is
@@ -165,7 +167,24 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
       if (middle(f) case final c?) (c, describePart(f)),
     (Offset(4, screen.height / 2), 'the bare edge of the screen'),
   ];
+  final takers = _takers(tester, screen);
+  final touched = {for (final (point, _) in points) ?_frontTaker(point)};
   final problems = <String>[];
+  for (final (point, what, taker) in takers) {
+    if (touched.contains(taker)) continue;
+    final before = _pressed(tester).toSet();
+    final gesture = await tester.startGesture(point);
+    await frames();
+    final pressed = _pressed(tester).where((p) => !before.contains(p));
+    if (pressed.isEmpty) {
+      problems.add(
+        'a touch on $what takes a tap or a hold and shows no press. Fix: '
+        'draw it through `Pressable` (lib/design_system/feel/press.dart)',
+      );
+    }
+    await gesture.cancel();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
   for (final (point, what) in points) {
     // What moves by itself in as many frames (a clock, a breath, a
     // cursor) is not the finger's doing.
@@ -220,6 +239,124 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
   }
   return problems.toSet().toList();
 }
+
+/// Whether [widget] takes a tap or a hold (a detector with such a gesture).
+bool _takes(Widget widget) =>
+    widget is RawGestureDetector &&
+    widget.gestures.keys.any(
+      (type) => '$type'.contains('Tap') || '$type'.contains('LongPress'),
+    );
+
+/// The detector a finger at [point] reaches first that takes a tap or a
+/// hold: the nearest one round the frontmost thing hit.
+Element? _frontTaker(Offset point) {
+  final result = HitTestResult();
+  RendererBinding.instance.hitTestInView(result, point, 0);
+  for (final entry in result.path) {
+    final target = entry.target;
+    if (target is! RenderObject) continue;
+    final creator = target.debugCreator;
+    if (creator is! DebugCreator) continue;
+    Element? found = _takes(creator.element.widget) ? creator.element : null;
+    if (found == null) {
+      creator.element.visitAncestorElements((e) {
+        if (_takes(e.widget)) found = e;
+        return found == null;
+      });
+    }
+    if (found != null) return found;
+  }
+  return null;
+}
+
+/// Where on a box a finger is tried: its middle, then nearer its edges.
+const _tries = [
+  (0.5, 0.5),
+  (0.5, 0.12),
+  (0.12, 0.5),
+  (0.88, 0.5),
+  (0.5, 0.88),
+  (0.12, 0.12),
+  (0.88, 0.12),
+  (0.12, 0.88),
+  (0.88, 0.88),
+];
+
+/// Every detector shown that takes a tap or a hold, at a point where it is
+/// the first a finger reaches, and its name. A text field and its handles
+/// never press (above), and a layer the kit marks as pressing nothing ([UntilTouched]:
+/// its touch only puts it away) is left out.
+List<(Offset, String, Element)> _takers(WidgetTester tester, Rect screen) {
+  final out = <(Offset, String, Element)>[];
+  void visit(Element e) {
+    if (e.widget is UntilTouched || e.widget is TextFieldTapRegion) return;
+    final box = e.renderObject;
+    if (_takes(e.widget) &&
+        box is RenderBox &&
+        box.hasSize &&
+        box.attached &&
+        !_holdsField(box)) {
+      final rect = _drawnRect(box);
+      for (final (x, y) in _tries) {
+        final point = Offset(
+          rect.left + rect.width * x,
+          rect.top + rect.height * y,
+        );
+        if (!screen.contains(point) || _frontTaker(point) != e) continue;
+        final at =
+            '(${point.dx.toStringAsFixed(0)}, '
+            '${point.dy.toStringAsFixed(0)})';
+        out.add((point, '${_named(e)} (${describePart(box)}) at $at', e));
+        break;
+      }
+    }
+    e.visitChildren(visit);
+  }
+
+  tester.binding.rootElement?.visitChildren(visit);
+  return out;
+}
+
+/// The part a detector belongs to: the nearest widgets round it that are
+/// not plumbing, innermost first.
+String _named(Element detector) {
+  final names = <String>[];
+  detector.visitAncestorElements((e) {
+    final type = '${e.widget.runtimeType}';
+    if (!type.startsWith('_') && !_plumbing.contains(type)) names.add(type);
+    return names.length < 3;
+  });
+  return names.isEmpty ? 'a detector' : names.join(' in ');
+}
+
+const _plumbing = {
+  'GestureDetector',
+  'RawGestureDetector',
+  'Listener',
+  'Semantics',
+  'ExcludeSemantics',
+  'MergeSemantics',
+  'RepaintBoundary',
+  'MouseRegion',
+  'Builder',
+  'LayoutBuilder',
+  'Align',
+  'Padding',
+  'SizedBox',
+  'Center',
+  'ConstrainedBox',
+  'Material',
+  'InkWell',
+  'InkResponse',
+  'Pressable',
+  'PressLayer',
+  'PressFade',
+  'PressSink',
+  'FocusableActionDetector',
+  'Focus',
+  'Actions',
+  'Shortcuts',
+};
 
 List<RenderPressLayer> _presses(WidgetTester tester) {
   final out = <RenderPressLayer>[];

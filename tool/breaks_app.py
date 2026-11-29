@@ -19,6 +19,14 @@ SETTLED_01_JOIN = (
     "frontend/test/screen_cases/settled_test.dart::"
     "01-join opens in place and a touch moves only its part"
 )
+SETTLED_04_CARD = (
+    "frontend/test/screen_cases/settled_test.dart::"
+    "04-your-card opens in place and a touch moves only its part"
+)
+SETTLED_06_BOARD = (
+    "frontend/test/screen_cases/settled_test.dart::"
+    "06-night-board opens in place and a touch moves only its part"
+)
 
 APP: tuple[Break, ...] = (
     Break(
@@ -458,5 +466,35 @@ APP: tuple[Break, ...] = (
             "frontend/test/design_system/feel/card_flight_test.dart",
             "frontend/test/features/game/presentation/card_flight_shell_test.dart",
         ),
+    ),
+    Break(
+        name="a_tap_part_with_no_press",
+        promise="screens-still",
+        why="the paper place round your own card on 06 takes a tap (it picks the card)"
+        " and shows nothing under the finger",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/night/night_board_pieces.dart",
+                "      cover: (teaching) => Pressable(\n",
+                "      cover: (teaching) => Pressable(\n        enabled: false,\n",
+            ),
+        ),
+        tests=(SETTLED_06_BOARD,),
+        guards=("frontend/test/helpers/settled_parts.dart",),
+    ),
+    Break(
+        name="a_card_pressed_twice",
+        promise="screens-still",
+        why="04's card draws its press in a layer of its own inside the hold's, so one"
+        " touch presses the card and the hold round it at once",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/face_down_card_press.dart",
+                "      child: child,\n",
+                "      child: PressLayer(press: press, child: child),\n",
+            ),
+        ),
+        tests=(SETTLED_04_CARD,),
+        guards=("frontend/test/helpers/settled_parts.dart",),
     ),
 )

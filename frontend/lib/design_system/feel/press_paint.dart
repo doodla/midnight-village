@@ -261,3 +261,23 @@ class PressSettle extends StatelessWidget {
     ),
   );
 }
+
+/// Round the parts a hold covers (`HoldToReveal`): [took] from the moment the hold has the finger and its
+/// face shows. Every press under it
+/// (`Pressable`, the hold's own included) is given back then, as a tap's is
+/// past its slop: the lift will not tap, and what the hold shows is the
+/// answer. A part that stays sunk while it is shown draws that as its own
+/// state, not as the finger's press (`SealedNote.shown`).
+class PressHandedOver extends InheritedWidget {
+  const PressHandedOver({super.key, required this.took, required super.child});
+
+  final bool took;
+
+  /// False outside one.
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PressHandedOver>()?.took ??
+      false;
+
+  @override
+  bool updateShouldNotify(PressHandedOver old) => old.took != took;
+}
