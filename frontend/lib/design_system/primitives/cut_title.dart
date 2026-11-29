@@ -272,7 +272,6 @@ class _RenderCutLetters extends RenderBox
   /// Whether the title is drawn (its parent's, [_RenderGiveWay]).
   bool shown = true;
 
-  /// Whether it keeps its full size in [constraints].
   bool fitsWhole(BoxConstraints constraints) {
     final full = _boxAt(fullSize);
     return full.width <= constraints.maxWidth &&

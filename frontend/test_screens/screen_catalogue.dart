@@ -11,6 +11,7 @@ import 'end_board_pages.dart';
 import 'end_night_pages.dart';
 import 'end_reveal_pages.dart';
 import 'end_fixtures.dart';
+import 'opened_fixtures.dart';
 import 'shell_fixtures.dart';
 import 'story_fixtures.dart';
 import 'table_fixtures.dart';
