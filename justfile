@@ -106,16 +106,16 @@ revert-release *args:
 
 # While building: the fast checks and only the tests this change can reach.
 # (tool/piece_check.py; `just piece-check --list` prints the plan). GitHub runs everything.
-# Its heavy steps wait their turn in `just heavy`'s queue.
+# Cheapest step first; it stops at the first failure. Heavy steps wait their turn in `just heavy`'s queue.
 piece-check *args:
     @tool/piece_check.py {{args}}
 
 # LAST, and the only way to hand a piece over. It refuses work
-# that is not committed and pushed, runs the checks the change reaches, draws every
-# screen state it reaches beside main, and writes the hand-over file (tool/handover.py).
-# `just handover <file> --plan` says what it would run and what that costs. It also runs the
-# golden tests and every test that scans all of lib/ when the app's code changed, and says
-# how many of GitHub's required checks ran here (READY (N of M ...): never "GitHub will pass").
+# that is not committed and pushed, runs the fast checks now (cheapest first, stopping at the
+# first failure), then starts the slow steps once per commit in the background (the reachable
+# tests, the breaks, the screens beside main on contact sheets) and returns; the hand-over file
+# fills in and says READY only when every step passed on the commit it names (tool/handover.py).
+# `--wait` blocks for the slow steps in pieces under 4.5 minutes; `--plan` says what it would run.
 handover *args:
     @tool/handover.py {{args}}
 

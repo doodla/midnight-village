@@ -308,6 +308,8 @@ class TheHandoverRunsThemToo(unittest.TestCase):
 
 class TheFile(unittest.TestCase):
     def write(self, results, rows, shots=None):
+        """The file as tool/handover_file.py writes it from a tip's state whose steps are
+        `results`, with the rows already judged."""
         handover = load_handover()
         shots = shots or {"changed": [], "new": [], "missing": [], "sheets": []}
         found = {
@@ -317,22 +319,24 @@ class TheFile(unittest.TestCase):
             "screen_code": [],
             "owner_feedback": False,
         }
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "h.md"
-            ready = handover.write(
-                path,
-                "piece",
-                "a" * 40,
-                0,
-                ["frontend/lib/x.dart"],
-                results,
-                shots,
-                [],
-                "",
-                found,
-                rows,
-            )
-            return ready, path.read_text()
+        steps = [
+            {**r, "status": "passed" if r["ok"] else "FAILED", "part": "slow"}
+            for r in results
+        ]
+        state = {
+            "branch": "piece",
+            "head": "a" * 40,
+            "behind": 0,
+            "changed": ["frontend/lib/x.dart"],
+            "states": [],
+            "why_all": "",
+            "pictures": shots,
+            "found": found,
+            "steps": steps,
+        }
+        files = handover.handover_file
+        text = files.render(state, rows)
+        return files.verdict(state) == "READY", text
 
     def done(self, ok=True):
         return {

@@ -367,8 +367,9 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
         )
 
     def test_the_recipes_the_helpers_run_most_use_it(self):
-        """piece-check and handover queue each heavy step themselves; the rest are recipes."""
-        for tool in ("piece_check.py", "handover.py"):
+        """piece-check and the hand-over's run (tool/handover_run.py) queue each heavy step
+        themselves; the rest are recipes."""
+        for tool in ("piece_check.py", "handover_run.py"):
             self.assertIn("heavy.wrap(", (ROOT / "tool" / tool).read_text(), tool)
         root = (ROOT / "justfile").read_text()
         self.assertRegex(root, r"(?m)^heavy \*args:\n    @tool/heavy\.py \{\{args\}\}")

@@ -15,5 +15,3 @@ You build one frontend piece for Midnight Village.
 4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Hand over with
    `just handover <file>`. Look at its contact sheets, not single pictures.
    Reply in the shape your brief ends with.
-
-Stop before about 150 tool calls: commit what passes and hand back what is left.
