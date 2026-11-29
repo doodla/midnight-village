@@ -56,8 +56,12 @@ RECORDER = r"""
     for (const m of R.want) {
       // "!words": the moment the words are gone.
       // "~": the moment the screen's words or boxes change at all.
+      // "=words": the words anywhere, plain text too ("3 of 6"): never an answer.
       const hit = m === '~' ? text !== R.base
-        : m[0] === '!' ? !text.includes(m.slice(1)) : text.includes(m);
+        : m[0] === '!' ? !text.includes(m.slice(1))
+        : m[0] === '=' ? (document.querySelector('flt-semantics-host') || {})
+            .textContent?.includes(m.slice(1)) || false
+        : text.includes(m);
       if (hit && !(m in R.seen)) R.seen[m] = t;
     }
   };
@@ -188,7 +192,11 @@ class Page:
         return await self.page.evaluate("performance.timeOrigin")
 
     async def text(self):
-        return await self.page.evaluate("window.__pf.sem()")
+        """The screen's semantics, then its plain words (what an "=words" marker reads)."""
+        return await self.page.evaluate(
+            "() => window.__pf.sem() + ' || words: ' +"
+            " (document.querySelector('flt-semantics-host') || {}).textContent"
+        )
 
     async def find(self, pattern, nth=0, timeout=20.0):
         end = time.monotonic() + timeout
@@ -242,6 +250,18 @@ class Page:
             "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
         )
         await asyncio.sleep(hold)
+        await self.cdp.send(
+            "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
+        )
+
+    async def press(self, x, y):
+        """A finger down that stays down (`lift` takes it away)."""
+        point = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+        await self.cdp.send(
+            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
+        )
+
+    async def lift(self):
         await self.cdp.send(
             "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
         )

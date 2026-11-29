@@ -194,6 +194,30 @@ TOOLS: tuple[Break, ...] = (
         "test_piece_check.py",
     ),
     _tool(
+        "an_edited_test_pulls_the_reach_in",
+        "the-wall",
+        "an edited test is a target at distance 0, so the cutoff drops tests 2 imports from the change",
+        Edit(
+            "tool/piece_check.py",
+            'if c.endswith(".dart") and not c.endswith("_test.dart")',
+            'if c.endswith(".dart")',
+            within="frontend_tests",
+        ),
+        "test_piece_check.py",
+    ),
+    _tool(
+        "the_handover_runs_only_the_nearest_tests",
+        "the-wall",
+        "READY is said while a test the change reaches 3 imports away never ran",
+        Edit(
+            "tool/handover.py",
+            "piece.plan(changed, everything=True, screens=True, both_widths=True)",
+            "piece.plan(changed, screens=True, both_widths=True)",
+            within="steps_for",
+        ),
+        "test_github_checks.py",
+    ),
+    _tool(
         "docs_change_ships_the_server",
         "the-wall",
         "a changed .md file moves what Vercel serves",
@@ -369,6 +393,29 @@ TOOLS: tuple[Break, ...] = (
             within="reminder",
         ),
         "test_lead_state.py",
+    ),
+    _tool(
+        "the_owners_chief_of_staff_words_improved",
+        "the-wall",
+        "a sentence of the owner's own chief-of-staff text is reworded in the skill",
+        Edit(
+            ".claude/skills/chief-of-staff/SKILL.md",
+            "Protect your context window.",
+            "Keep your context small.",
+        ),
+        "test_lead_skills.py",
+    ),
+    _tool(
+        "an_owner_started_skill_has_no_cap",
+        "the-wall",
+        "a skill only the owner starts is left out of the per-file cap along with the surface",
+        Edit(
+            "tool/context_budget.py",
+            'for path in skills.ours(DOCS.glob("*.md"))',
+            "for path in skills.ours(surface())",
+            within="skill_files",
+        ),
+        "test_context_budget.py",
     ),
     Break(
         name="a_guard_may_arrive_unproved",

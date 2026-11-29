@@ -2,8 +2,8 @@
 """The tests that read the whole app instead of one feature.
 
 A change to one file can fail a test far from it: a scan of all of `lib/` for a raw
-colour, a string in a widget, a haptic call outside its home. The "nearest test files"
-of `just piece-check` and `just handover` never reach those (nothing imports the file
+colour, a string in a widget, a haptic call outside its home. The test files picked
+by import for `just piece-check` and `just handover` miss those (nothing imports the file
 under change), and GitHub's "Widget Tests" does. So they are found by what they do,
 not kept in a list:
 

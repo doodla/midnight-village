@@ -235,7 +235,7 @@ class TheCommand(unittest.TestCase):
         err = io.StringIO()
         old, sys.stderr = sys.stderr, err
         try:
-            code = play_through.main(["--table", "owners"])
+            code = play_through.main(["--table", "nine"])
         finally:
             sys.stderr = old
         self.assertEqual(code, 2)

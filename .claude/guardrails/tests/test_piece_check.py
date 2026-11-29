@@ -30,14 +30,27 @@ class FrontendTests(unittest.TestCase):
         # lib: a leaf widget, a screen that uses it through a part, another screen
         self.put("frontend/lib/kit/band.dart", "class Band {}\n")
         self.put("frontend/lib/talk/talk.dart", "part 'talk_view.dart';\n")
-        self.put("frontend/lib/talk/talk_view.dart", "part of 'talk.dart';\nimport 'package:game/kit/band.dart';\n")
-        self.put("frontend/lib/vote/vote.dart", "import 'dart:async';\nimport 'package:flutter/widgets.dart';\n")
+        self.put(
+            "frontend/lib/talk/talk_view.dart",
+            "part of 'talk.dart';\nimport 'package:game/kit/band.dart';\n",
+        )
+        self.put(
+            "frontend/lib/vote/vote.dart",
+            "import 'dart:async';\nimport 'package:flutter/widgets.dart';\n",
+        )
         # tests
-        self.put("frontend/test/talk_test.dart", "import 'package:game/talk/talk.dart';\n")
-        self.put("frontend/test/vote_test.dart", "import 'package:game/vote/vote.dart';\nimport 'helpers/pump.dart';\n")
+        self.put(
+            "frontend/test/talk_test.dart", "import 'package:game/talk/talk.dart';\n"
+        )
+        self.put(
+            "frontend/test/vote_test.dart",
+            "import 'package:game/vote/vote.dart';\nimport 'helpers/pump.dart';\n",
+        )
         self.put("frontend/test/helpers/pump.dart", "// reads nothing\n")
         self.put("frontend/test/samples_test.dart", "import 'helpers/samples.dart';\n")
-        self.put("frontend/test/helpers/samples.dart", "const dir = '../contract_samples';\n")
+        self.put(
+            "frontend/test/helpers/samples.dart", "const dir = '../contract_samples';\n"
+        )
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -53,7 +66,9 @@ class FrontendTests(unittest.TestCase):
         return tests
 
     def test_a_leaf_reaches_the_tests_above_it_through_imports_and_parts(self):
-        self.assertEqual(self.picked("frontend/lib/kit/band.dart"), ["test/talk_test.dart"])
+        self.assertEqual(
+            self.picked("frontend/lib/kit/band.dart"), ["test/talk_test.dart"]
+        )
 
     def test_only_the_nearest_tests_and_one_step_further_are_run(self):
         # app -> a -> b -> c -> band: a test on `c` is 2 away, on `b` 3, on the app 5
@@ -61,7 +76,9 @@ class FrontendTests(unittest.TestCase):
         self.put("frontend/lib/b.dart", "import 'c.dart';\n")
         self.put("frontend/lib/a.dart", "import 'b.dart';\n")
         self.put("frontend/lib/app.dart", "import 'a.dart';\n")
-        self.put("frontend/test/band_test.dart", "import 'package:game/kit/band.dart';\n")
+        self.put(
+            "frontend/test/band_test.dart", "import 'package:game/kit/band.dart';\n"
+        )
         self.put("frontend/test/c_test.dart", "import 'package:game/c.dart';\n")
         self.put("frontend/test/b_test.dart", "import 'package:game/b.dart';\n")
         self.put("frontend/test/app_test.dart", "import 'package:game/app.dart';\n")
@@ -70,24 +87,71 @@ class FrontendTests(unittest.TestCase):
         far = self.picked("frontend/lib/kit/band.dart", everything=True)
         self.assertEqual(len(far), 5)
 
+    def test_edited_tests_run_but_do_not_pull_the_reach_in_to_themselves(self):
+        # band <- band_test (1) <- c <- c_test (2); talk_test and vote_test edited
+        self.put("frontend/lib/c.dart", "import 'kit/band.dart';\n")
+        self.put(
+            "frontend/test/band_test.dart", "import 'package:game/kit/band.dart';\n"
+        )
+        self.put("frontend/test/c_test.dart", "import 'package:game/c.dart';\n")
+        picked = self.picked(
+            "frontend/lib/kit/band.dart",
+            "frontend/test/vote_test.dart",
+            "frontend/test/talk_test.dart",
+        )
+        self.assertEqual(
+            picked,
+            [
+                "test/band_test.dart",
+                "test/c_test.dart",
+                "test/talk_test.dart",
+                "test/vote_test.dart",
+            ],
+        )
+
     def test_a_part_file_reaches_the_tests_of_its_library(self):
-        self.assertEqual(self.picked("frontend/lib/talk/talk_view.dart"), ["test/talk_test.dart"])
+        self.assertEqual(
+            self.picked("frontend/lib/talk/talk_view.dart"), ["test/talk_test.dart"]
+        )
 
     def test_a_test_helper_reaches_the_tests_that_use_it(self):
-        self.assertEqual(self.picked("frontend/test/helpers/pump.dart"), ["test/vote_test.dart"])
+        self.assertEqual(
+            self.picked("frontend/test/helpers/pump.dart"), ["test/vote_test.dart"]
+        )
 
     def test_a_changed_test_runs_itself(self):
-        self.assertEqual(self.picked("frontend/test/vote_test.dart"), ["test/vote_test.dart"])
+        self.assertEqual(
+            self.picked("frontend/test/vote_test.dart"), ["test/vote_test.dart"]
+        )
 
     def test_a_recorded_sample_reaches_the_tests_that_read_samples(self):
         self.assertEqual(
-            self.picked("contract_samples/http/game/me.json"), ["test/samples_test.dart"]
+            self.picked("contract_samples/http/game/me.json"),
+            ["test/samples_test.dart"],
         )
 
     def test_what_cannot_be_mapped_runs_everything_and_says_why(self):
         tests, why_all = self.check.frontend_tests(["frontend/pubspec.yaml"])
         self.assertEqual(tests, [])
         self.assertIn("pubspec.yaml", why_all)
+
+
+class OnTheAppsOwnImports(unittest.TestCase):
+    BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
+    SWEEP = "test/design_system/night/board_sweep_test.dart"
+
+    def test_the_banner_and_two_edited_tests_still_run_the_night_boards_sweep(self):
+        # 29 Nov, branch clock-candle: the sweep sees the banner in 2 imports and was
+        # dropped because the two edited tests set the cutoff to 1; it was failing
+        tests, _ = load(REPO).frontend_tests(
+            [
+                self.BANNER,
+                "frontend/test/design_system/primitives/fidelity_test.dart",
+                "frontend/test/design_system/skin/skin_contract_test.dart",
+            ]
+        )
+        self.assertIn(self.SWEEP, tests)
+        self.assertIn("test/design_system/skin/skin_contract_test.dart", tests)
 
 
 class Plan(unittest.TestCase):
@@ -107,7 +171,12 @@ class Plan(unittest.TestCase):
         self.assertEqual(len(self.names("docs/dev/status.md")), 1)
 
     def test_a_tooling_change_runs_the_guardrail_tests(self):
-        for path in ("tool/x.py", ".claude/hooks/x.sh", "justfile", ".github/workflows/x.yml"):
+        for path in (
+            "tool/x.py",
+            ".claude/hooks/x.sh",
+            "justfile",
+            ".github/workflows/x.yml",
+        ):
             self.assertIn("guardrail tests", self.names(path), path)
 
     def test_a_sample_reaches_both_sides(self):
@@ -220,7 +289,8 @@ class ScreensThatDrawAChange(unittest.TestCase):
     def test_a_widgets_file_reaches_the_states_that_draw_it_and_no_others(self):
         self.assertEqual(self.states("frontend/lib/join_view.dart"), ({"01-join"}, ""))
         self.assertEqual(
-            self.states("frontend/lib/kit/player_row.dart"), ({"02-table", "08-talk"}, "")
+            self.states("frontend/lib/kit/player_row.dart"),
+            ({"02-table", "08-talk"}, ""),
         )
 
     def test_it_does_not_climb_to_the_app_which_every_state_draws(self):
@@ -228,7 +298,9 @@ class ScreensThatDrawAChange(unittest.TestCase):
         self.assertNotIn("08-talk", states)
 
     def test_a_file_that_draws_nothing_is_followed_to_the_files_that_use_it(self):
-        self.assertEqual(self.states("frontend/lib/lobby_notifier.dart"), ({"02-table"}, ""))
+        self.assertEqual(
+            self.states("frontend/lib/lobby_notifier.dart"), ({"02-table"}, "")
+        )
         states, _ = self.states("frontend/lib/copy.dart")
         self.assertEqual(states, {"01-join", "02-table", "08-talk"})
 
@@ -271,9 +343,15 @@ class ScreensThatDrawAChange(unittest.TestCase):
         def steps(*changed):
             return [what for what, _, _ in load(REPO).plan(list(changed))]
 
-        self.assertTrue(any("screen states" in s for s in steps("frontend/lib/app.dart")))
-        self.assertFalse(any("screen states" in s for s in steps("frontend/test/a_test.dart")))
-        self.assertFalse(any("screen states" in s for s in steps("backend/apps/core/views.py")))
+        self.assertTrue(
+            any("screen states" in s for s in steps("frontend/lib/app.dart"))
+        )
+        self.assertFalse(
+            any("screen states" in s for s in steps("frontend/test/a_test.dart"))
+        )
+        self.assertFalse(
+            any("screen states" in s for s in steps("backend/apps/core/views.py"))
+        )
 
 
 class NeverSilent(unittest.TestCase):
@@ -299,8 +377,12 @@ class NeverSilent(unittest.TestCase):
 
     def test_a_selected_frontend_run_is_guessed_by_its_files(self):
         tool = load(REPO)
-        few = tool.guess("3 frontend test files nearest the change", ["a_test.dart"] * 3)
-        many = tool.guess("30 frontend test files nearest the change", ["a_test.dart"] * 30)
+        few = tool.guess(
+            "3 frontend test files nearest the change", ["a_test.dart"] * 3
+        )
+        many = tool.guess(
+            "30 frontend test files nearest the change", ["a_test.dart"] * 30
+        )
         self.assertGreater(many, few)
 
     def test_a_quiet_step_says_it_is_still_running(self):
@@ -315,7 +397,9 @@ class NeverSilent(unittest.TestCase):
         with contextlib.redirect_stdout(said):
             code = tool.run_aloud(
                 [sys.executable, "-c", "import time; time.sleep(0.7)"],
-                REPO, "a quiet step", time.monotonic(),
+                REPO,
+                "a quiet step",
+                time.monotonic(),
             )
         self.assertEqual(code, 0)
         self.assertIn("still running", said.getvalue())
@@ -326,6 +410,7 @@ class NeverSilent(unittest.TestCase):
         import time
 
         tool = load(REPO)
-        code = tool.run_aloud([sys.executable, "-c", "raise SystemExit(3)"], REPO, "x", time.monotonic())
+        code = tool.run_aloud(
+            [sys.executable, "-c", "raise SystemExit(3)"], REPO, "x", time.monotonic()
+        )
         self.assertEqual(code, 3)
-
