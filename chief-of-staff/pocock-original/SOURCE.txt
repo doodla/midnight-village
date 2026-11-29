@@ -1,0 +1,4 @@
+Source: https://github.com/mattpocock/skills/blob/bbadaa631c37af594e5a05c9cefacd9956136b18/skills/in-progress/chief-of-staff/SKILL.md
+Repo: https://github.com/mattpocock/skills  commit bbadaa631c37af594e5a05c9cefacd9956136b18 (2026-11-27T17:07:41Z)
+Last change to the skill: 742afa6 2026-11-24. First added: e47c149 2026-10-05.
+Licence: MIT, (c) 2026 Matt Pocock, see LICENSE.
