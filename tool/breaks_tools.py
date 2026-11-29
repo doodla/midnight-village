@@ -194,6 +194,30 @@ TOOLS: tuple[Break, ...] = (
         "test_piece_check.py",
     ),
     _tool(
+        "an_edited_test_pulls_the_reach_in",
+        "the-wall",
+        "an edited test is a target at distance 0, so the cutoff drops tests 2 imports from the change",
+        Edit(
+            "tool/piece_check.py",
+            'if c.endswith(".dart") and not c.endswith("_test.dart")',
+            'if c.endswith(".dart")',
+            within="frontend_tests",
+        ),
+        "test_piece_check.py",
+    ),
+    _tool(
+        "the_handover_runs_only_the_nearest_tests",
+        "the-wall",
+        "READY is said while a test the change reaches 3 imports away never ran",
+        Edit(
+            "tool/handover.py",
+            "piece.plan(changed, everything=True, screens=True, both_widths=True)",
+            "piece.plan(changed, screens=True, both_widths=True)",
+            within="steps_for",
+        ),
+        "test_github_checks.py",
+    ),
+    _tool(
         "docs_change_ships_the_server",
         "the-wall",
         "a changed .md file moves what Vercel serves",
