@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../design_system/primitives/deck_pile.dart';
+import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/sealed_note.dart';
@@ -39,10 +39,8 @@ abstract final class ArtAhead {
     _ => const [],
   };
 
-  /// The talk's square: each role of this game's deck in every window a
-  /// pile may be given (`DeckPile.portraitWidths`: the square picks the size
-  /// from the room left, and these round to one or two decodes), then each
-  /// seated player's sigil on their tag, and your seal on your tag and on
+  /// The talk's square: this game's deck ([deckArt]), then each seated
+  /// player's sigil on their tag, and your seal on your tag and on
   /// "My night".
   static List<(ArtImage, Size)> talk(
     GameMe me,
@@ -52,9 +50,7 @@ abstract final class ArtAhead {
     final art = skin.art;
     final seal = art.end.piece(EndPiece.seal);
     return [
-      for (final role in me.deck.keys)
-        for (final width in DeckPile.portraitWidths(skin.parts))
-          (art.role(role, wolf: wolf), DeckPile.window(width)),
+      ...deckArt(skin, me.deck.keys, wolf),
       for (final seat in me.seats)
         if (seat.token case final token?)
           if (seat.id != me.playerId)

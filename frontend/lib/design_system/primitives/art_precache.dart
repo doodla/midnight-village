@@ -12,6 +12,7 @@ import '../skin/art_set.dart';
 import '../skin/card_back.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
+import 'deck_pile.dart';
 import 'face_down_card.dart';
 import 'role_card.dart';
 
@@ -38,6 +39,20 @@ List<(ArtImage, Size)> secretArt(
   for (final size in FaceDownSize.values) (skin.art.cardBack(back), size.mock),
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),
+];
+
+/// The portraits of the deck in play ([roles], the Werewolf's [wolf]) in
+/// every window a pile of the talk's deck may be given
+/// (`DeckPile.portraitWidths`: the square picks one from the room left;
+/// they round to one or two decodes each).
+List<(ArtImage, Size)> deckArt(
+  Skin skin,
+  Iterable<RoleId> roles,
+  WerewolfPortrait wolf,
+) => [
+  for (final role in roles)
+    for (final width in DeckPile.portraitWidths(skin.parts))
+      (skin.art.role(role, wolf: wolf), DeckPile.window(width)),
 ];
 
 /// The picture the app opens on: 01's village (`TopArtLayout.fill`), which
