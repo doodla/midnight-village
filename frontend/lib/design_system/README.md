@@ -190,7 +190,8 @@ is every component's own code, kept exactly as it was (the owner has not asked f
 | Rule / SideRule | a hairline, or a line down a block's side | no line: the room it takes | `frontend/lib/design_system/primitives/rule.dart` |
 | PaperBanner | its words on the ground | torn bone paper with two pins | `frontend/lib/design_system/primitives/paper_banner.dart` |
 | TextBacking | nothing | a name plate: a cut-paper tag behind the words (paint only), the words in the tag's ink | `frontend/lib/design_system/primitives/text_backing.dart` |
-| ClockBanner | a strip of night: the screen's title, the time left in a slot of fixed width, a thin line in the title's ink along its foot (the share left; the rest faint) | the same on a torn paper banner, pinned, over the screen's own scene, the line inside the paper; every timed screen's one clock | `frontend/lib/design_system/primitives/clock_banner.dart` |
+| ClockBanner | a strip of night: the screen's title, the time left in a slot of fixed width | the same on a torn paper banner, pinned, over the screen's own scene, a candle at its right end; every timed screen's one clock | `frontend/lib/design_system/primitives/clock_banner.dart` |
+| ClockCandle | not drawn | the candle's cuts, the wax burnt down to the time left | `frontend/lib/design_system/primitives/clock_candle.dart` |
 | Countdown, ClockTick | what a clock counts (a stage's deadline by the server's clock, or held still for a picture); only the clock primitives read it, in a `ClockTick` that rebuilds them alone each second, in its own build scope (as a `LayoutBuilder` has: a tick never reaches the screen's layout builders, which would lay out and paint the screen again) and a room where layout and paint stop (`clock_users_test.dart`, the sweep's rest rule) | the same | `frontend/lib/design_system/primitives/countdown.dart` |
 | PaperMark | not drawn (a pick is a ring) | a drop of wax with a tick cut from paper laid on it (filled, with a shadow; no ring): the one mark for picked and done | `frontend/lib/design_system/primitives/paper_mark.dart` |
 | PaperSeal | a scalloped seal with a padlock | a disc of red wax with the padlock in bone, no ring | `frontend/lib/design_system/primitives/paper_seal.dart` |
@@ -400,8 +401,7 @@ The rebuilt screens follow `docs/specs/frontend/first-time-play.md` (teach once,
   text scale capped at 1.6, words out of semantics unless activated.
   Elsewhere in the screens branch: `PrimaryButton.checkMark` (a done tick), `ClockBanner.format`
   ("14 s" under a minute, "4:12" from a minute, `CommonCopy.seconds`; a bare number was not read as seconds), `ClockBanner` with a null `Countdown`
-  (a stage with no deadline shows no count), with no share
-  (a countdown with no share: the bar is unlit; nothing is drawn that the server did not say) and with the screen's `title`
+  (a stage with no deadline shows no count), with no share (no candle) and with the screen's `title`
   beside its number (under it where they do not fit side by side), the talk's sun kept clear of the rooftops (`_SunPainter.rise`), `PeekBox(large:)`,
   `FadingScroll` (a part of a `fitsHeight` body that scrolls only when it cannot fit) and a `fitsHeight` body under a `topSlot` given the height left under the
   band. Its content is read from `/me/` by `NightReport.fromMe` (`frontend/lib/design_system/faces/night_report.dart`):

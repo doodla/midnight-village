@@ -11,28 +11,32 @@ import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
 import 'fit_line.dart';
+import 'clock_candle.dart';
 import 'paper_banner.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
+export 'clock_candle.dart' show ClockCandle, ClockCandlePart;
 export 'countdown.dart' show Countdown, StageShare;
 
 /// The one clock of the game, across the top of every timed screen (put it
 /// in `ScreenFrame.topSlot`): the screen's [title] at the left, the time
-/// left at the right, and a thin line along its foot, inside it, lit in the
-/// title's ink for the share of the stage left (the owner, 28 November 2026:
-/// "The timers up top are all different styles and widths"). Dressed up it
-/// is a torn paper banner, pinned, over whatever the screen has behind it;
-/// plain, a strip of night.
+/// left at the right, and, dressed up, a small candle at the right end that
+/// burns down with the share of the stage left (the owner, 28 November 2026:
+/// "The timers up top are all different styles and widths"; 29 November:
+/// "Drop the underlines. Why is the candle gone?"). Dressed up it is a torn
+/// paper banner, pinned, over whatever the screen has behind it; plain, a
+/// strip of night with no candle.
 ///
 /// Only the words of [title] change from screen to screen. The banner is as
 /// wide as the screen and as high as two lines of a title at the text size
 /// (up to [maxScale]), whatever it shows: the number stands in a slot as
-/// wide as the widest it can ever read ("60:00"), so "10:00", "9:59", "14 s"
-/// and no number at all never move the title or the strip.
+/// wide as the widest it can ever read ("60:00") and the candle in a slot of
+/// its own fixed size ([candleSlot]), so "10:00", "4 s", no number, a whole
+/// candle and a stub never move the title, the number or the banner.
 ///
 /// Nothing is drawn that is not known: with no deadline (null [countdown],
-/// an untimed stage, a wait) there is no number and the bar is unlit; with
-/// no share of the stage the bar is unlit.
+/// an untimed stage, a wait) there is no number and no candle; with no share
+/// of the stage there is no candle.
 class ClockBanner extends StatelessWidget {
   const ClockBanner({
     super.key,
@@ -49,9 +53,6 @@ class ClockBanner extends StatelessWidget {
 
   /// Read out instead of the number.
   final String? semanticLabel;
-
-  /// The bar's thickness.
-  static const barHeight = 3.0;
 
   /// The title grows with the text size up to this: the banner is the same
   /// height on every screen at a text size, and never takes the room of
@@ -132,21 +133,7 @@ class ClockBanner extends StatelessWidget {
             Space.lg,
             Space.md,
           ),
-          child: (context) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            spacing: Space.xs,
-            children: [
-              _line(context),
-              ClockTick(
-                countdown: countdown,
-                builder: (context, reading) => _bar(
-                  context,
-                  reading.seconds == null ? null : reading.share,
-                ),
-              ),
-            ],
-          ),
+          child: _line,
         ),
       ),
     );
@@ -199,26 +186,38 @@ class ClockBanner extends StatelessWidget {
               },
             ),
           ),
+          if (context.dress.isPaper)
+            SizedBox.fromSize(
+              key: const ValueKey(ClockCandlePart.slot),
+              size: Size(candleSlot(context.skin).width, height),
+              child: ClockTick(
+                countdown: countdown,
+                builder: (context, reading) {
+                  final share = reading.share;
+                  if (reading.seconds == null || share == null) {
+                    return const SizedBox.expand();
+                  }
+                  return Align(
+                    alignment: AlignmentDirectional.bottomEnd,
+                    child: ClockCandle(share: share),
+                  );
+                },
+              ),
+            ),
         ],
       ),
     );
   }
 
-  /// The share of the stage left: a thin line along the foot, as wide as the
-  /// title's room, in the title's ink; the share spent in the same ink at
-  /// its faint tint (all faint when nothing is known).
-  Widget _bar(BuildContext context, double? lit) {
-    final ground = context.ground;
-    return SizedBox(
-      height: barHeight,
-      child: ColoredBox(
-        color: ground.hairline,
-        child: FractionallySizedBox(
-          alignment: AlignmentDirectional.centerStart,
-          widthFactor: lit == null ? 0 : lit.clamp(0, 1).toDouble(),
-          child: ColoredBox(color: ground.text),
-        ),
-      ),
+  /// The candle's slot: as high as the skin's candle, as wide as the
+  /// candle and its shadow, the same at every share and text size.
+  static Size candleSlot(Skin skin) {
+    final parts = skin.parts;
+    final height = parts.clockCandle;
+    return Size(
+      (skin.art.candleCut.widthFor(height) + parts.clockCandleShadow)
+          .ceilToDouble(),
+      height,
     );
   }
 }

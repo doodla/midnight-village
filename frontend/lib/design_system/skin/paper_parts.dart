@@ -21,6 +21,8 @@ class PaperParts {
     this.bannerAngle = -0.012,
     this.bannerDepth = 4.5,
     this.bannerStep = 13,
+    this.clockCandle = 40,
+    this.clockCandleShadow = 1.2,
     this.plaqueDepth = 3.4,
     this.plaqueStep = 7,
     this.markScale = 1.4,
@@ -122,6 +124,12 @@ class PaperParts {
   final double bannerAngle;
   final double bannerDepth;
   final double bannerStep;
+
+  /// The clock banner's candle: its height, flame to foot (it is art: the
+  /// same at every text size, inside the shortest banner with the pin
+  /// clear), and how far its hard shadow falls.
+  final double clockCandle;
+  final double clockCandleShadow;
 
   /// The plaque (the primary button's amber paper): its torn edge.
   final double plaqueDepth;

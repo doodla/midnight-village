@@ -72,7 +72,7 @@ pinned notice (two pins). The deck strip is a fan of small cards. Touch targets 
 
 **Headers on paper: `PaperBanner`.** The question and the timer sit on a ribbon of torn bone
 paper, a hair off square (-0.7 degrees), a pin at each end, set in the day's ink (`ground.text`
-inside it): the `ClockBanner` of every timed screen. The timer and the question keep their type roles (the timer styles, 24). The talk's
+inside it): the `ClockBanner` of every timed screen, its small candle burning down. The timer and the question keep their type roles (the timer styles, 24). The talk's
 sky window is torn off along a seeded line instead of fading to a straight edge.
 
 **One mark for picked and done.** `PaperMark` (`frontend/lib/design_system/primitives/paper_mark.dart`): a drop of wax in
