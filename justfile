@@ -54,11 +54,10 @@ _test *args:
     @{{ if args == "" { "just test-guardrails" } else { "true" } }}
 
 # Run the .claude/ hook tests: guardrails (python3 >= 3.11), the workflows' recipes and the commit gate's routing.
-# Without Flutter and Dart on PATH, as in GitHub's "Backend Checks" job (which runs this): a test that
-# needs them fails here, not only there (tool/path_without.py).
+# Side by side as the commit gate runs them, without Flutter and Dart as in GitHub's "Backend Checks"
+# (which runs this): a test that fails only beside another, or needs them, fails here (tool/guardrail_run.py).
 test-guardrails:
-    PATH="$(tool/path_without.py flutter dart)" python3 -m unittest discover -s .claude/guardrails/tests
-    PATH="$(tool/path_without.py flutter dart)" .claude/hooks/test_gate_routing.sh
+    python3 tool/guardrail_run.py
 
 # When the change has a migration: the previous build's own tests on a database built by
 # this change's migrations (the live server migrates while the previous build serves).

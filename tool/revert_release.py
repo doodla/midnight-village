@@ -45,9 +45,16 @@ def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     return done
 
 
+def is_number(what: str) -> bool:
+    """A PR number: `#N`, or bare digits shorter than a commit git abbreviates (7): a
+    commit whose short form is all digits stays a commit."""
+    bare = what.removeprefix("#")
+    return bare.isdigit() and (bare != what or len(bare) < 7)
+
+
 def find_change(what: str) -> tuple[str, str]:
     """(commit, label) of the change on origin/main."""
-    if what.lstrip("#").isdigit():
+    if is_number(what):
         number = what.lstrip("#")
         log = git(
             "log",
@@ -118,7 +125,7 @@ def next_steps(
     label: str, branch: str, sides: list[str], migrations: list[str], pushed: bool
 ) -> str:
     shown = (
-        f"#{label}" if label.isdigit() else label
+        f"#{label}" if is_number(label) else label
     )  # a bare number in commands: # starts a comment
     lines = [f"\nThe branch `{branch}` undoes {shown}, on top of origin/main."]
     if len(sides) == 2:

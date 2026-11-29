@@ -392,7 +392,7 @@ class TheCommand(unittest.TestCase):
                         capture_output=True,
                         text=True,
                     ).stdout
-                    if held.exists() and "waiting 1" in status:
+                    if "2 of 2 slots busy, 1 waiting" in status:
                         break
                     time.sleep(0.02)
                 # One slot of two was free: it holds that one and still waits, for all.

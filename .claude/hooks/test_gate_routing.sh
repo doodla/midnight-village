@@ -2,9 +2,9 @@
 # Tests the commit gate: routing (which checks a commit's paths run), renames,
 # the commit-subject check, the Bash guard, the "already passed on this content"
 # record, failing closed when the gate is broken, that the gate runs only the
-# fast checks (never a whole suite: only the guardrail tests a commit or merge
-# reaches) while `just gate-full` runs everything, and
-# the git hooks end to end in a throwaway repository. Run by `just test-guardrails`.
+# fast checks (no suite but the guardrail tests, side by side) while `just
+# gate-full` runs everything, and the git hooks end to end in a throwaway
+# repository. Run by `just test-guardrails`.
 set -uo pipefail
 # A hook (or a test run from one) inherits git's variables: never let them
 # point the throwaway repositories below at this one.
@@ -47,14 +47,6 @@ expect_route "guardrails"               docs/dev/main-ruleset.json
 expect_route "guardrails"               docs/dev/rulesets/spec-branches.json
 expect_route "frontend guardrails"      tool/change_base.py
 expect_route "backend frontend"         .gitignore
-# the guardrail block is given only its own paths
-got="$(printf 'tool/jobs.py\nbackend/x.py\ndocs/a.md\n.claude/hooks/lib/gate.sh\n' | gate_paths_for guardrails | tr '\n' ' ')"
-[ "$got" = "tool/jobs.py .claude/hooks/lib/gate.sh " ] || fail "gate_paths_for guardrails: got '$got'"
-# its record names those paths: the same content committed by other paths runs again
-mkdir -p "$TMP/k1" "$TMP/k2"; echo tool/a.py > "$TMP/k1/guardrails.paths"; echo tool/b.py > "$TMP/k2/guardrails.paths"
-[ "$(gate_fast_key guardrails H "$TMP/k1")" != "$(gate_fast_key guardrails H "$TMP/k2")" ] \
-  || fail "the guardrail record ignored which paths were committed"
-[ "$(gate_fast_key backend H "$TMP/k1")" = "backend-fast-H" ] || fail "the backend record took the guardrail paths"
 
 # ---- a throwaway repository with this repo's hooks ----
 R="$TMP/repo"
@@ -63,9 +55,8 @@ cp -r "$HOOKS" "$R/.claude/hooks"
 printf '#!/bin/sh\nexit 0\n' > "$R/tool/check_instruction_links.sh"; chmod +x "$R/tool/check_instruction_links.sh"
 cp "$REPO/tool/check_file_sizes.py" "$R/tool/check_file_sizes.py"
 cp "$REPO/tool/change_base.py" "$R/tool/change_base.py"
-# the guardrail tests a commit reaches: a stand-in that keeps the paths it was given
-printf 'import sys\nargs = sys.argv[1:]\nopen("%s/reach.paths", "a").write(open(args[args.index("--paths") + 1]).read())\n' \
-  "$TMP" > "$R/tool/guardrail_reach.py"
+# the guardrail runner: a stand-in that says how it was called
+printf 'import sys\nopen("%s/runner.log", "a").write(" ".join(sys.argv[1:]) + "\\n")\n' "$TMP" > "$R/tool/guardrail_run.py"
 echo a > "$R/backend/x.py"; echo b > "$R/frontend/lib/y.dart"; echo c > "$R/docs/z.md"
 (
   # the copied hooks hold a long file: it is in the first commit, so the size check (which
@@ -151,19 +142,12 @@ grep -qE ' (test|test-guardrails|gen-check|screens)' "$TMP/just.log" && fail "th
 echo i >> "$R/docs/z.md"; (cd "$R" && git add docs/z.md)
 commit_ok -m "docs: only" || fail "a docs-only commit was blocked"
 [ ! -s "$TMP/just.log" ] || fail "a docs-only commit ran checks: $(cat "$TMP/just.log")"
-# a tool change runs the guardrail tests it reaches, on its own paths, never the whole suite;
-# a merge runs them on what it brings in
-: > "$TMP/just.log"; rm -f "$TMP/reach.paths"
-echo 'echo hi' > "$R/tool/x.sh"; echo j >> "$R/backend/x.py"
-(cd "$R" && git add tool/x.sh backend/x.py)
+[ ! -s "$TMP/runner.log" ] || fail "a docs-only commit ran the guardrail tests"
+# a tool change runs every guardrail test side by side, stopped before the gate's own limit
+echo 'echo hi' > "$R/tool/x.sh"; (cd "$R" && git add tool/x.sh)
 commit_ok -m "fix: a tool" || fail "a tool commit whose checks pass was blocked"
-[ "$(cat "$TMP/reach.paths" 2>/dev/null)" = "tool/x.sh" ] || fail "the guardrail tests were not given the commit's paths: '$(cat "$TMP/reach.paths" 2>/dev/null)'"
-grep -q 'test-guardrails' "$TMP/just.log" && fail "a commit ran the whole guardrail suite"
-(cd "$R" && git checkout -q -b side && echo y > tool/y.sh && git add tool/y.sh) && commit_ok -m "fix: y"
-(cd "$R" && git checkout -q main && echo k >> docs/z.md && git add docs/z.md) && commit_ok -m "docs: k"
-rm -f "$TMP/reach.paths" && rm -rf "$R/$(cd "$R" && gate_stamp_dir)"   # side's pass would count
-(cd "$R" && PATH="$TMP/bin:$PATH" GATE_BLOCK_TIMEOUT=5 git merge -q --no-edit side >/dev/null 2>&1) || fail "a clean merge was blocked"
-[ "$(cat "$TMP/reach.paths" 2>/dev/null)" = "tool/y.sh" ] || fail "a merge did not run the guardrail tests on what it brings: '$(cat "$TMP/reach.paths" 2>/dev/null)'"
+[ "$(cat "$TMP/runner.log" 2>/dev/null)" = "--within 4" ] || fail "the gate did not run the guardrail runner within its limit: '$(cat "$TMP/runner.log" 2>/dev/null)'"
+grep -q 'test-guardrails' "$TMP/just.log" && fail "the commit gate ran the guardrail tests one file after another"
 # `just gate-full` runs the suites and the extras, records the pass, and fails when a suite fails
 : > "$TMP/just.log"
 (cd "$R" && PATH="$TMP/bin:$PATH" gate_full >/dev/null 2>&1) || fail "gate_full failed with every step passing"

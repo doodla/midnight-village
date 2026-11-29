@@ -2,8 +2,7 @@
 # Stop hook: an agent may not finish with uncommitted code that fails the fast checks.
 # What only this hook does: it looks at work that is NOT committed (staged,
 # unstaged or untracked code). It runs the fast checks of the blocks that work
-# touches (lint, format, types, analyze, the guardrail tests it reaches; routing
-# in lib/gate.sh), in parallel,
+# touches (lint, format, types, analyze; routing in lib/gate.sh), in parallel,
 # and skips a block that already passed on exactly this content (by the commit
 # gate, `just gate-full` or an earlier stop). The test suites are GitHub's job
 # (and `just gate-full`): this hook takes seconds.
@@ -33,16 +32,14 @@ CHANGED=$(git status --porcelain --no-renames --untracked-files=all 2>/dev/null 
 
 TO_RUN=()
 declare -A KEY
-OUT=$(mktemp -d)
-trap 'rm -rf "$OUT"' EXIT
-echo "$CHANGED" | gate_paths_for guardrails > "$OUT/guardrails.paths"
 for block in $(echo "$CHANGED" | gate_route); do
   hash=$(gate_hash "$block")
-  KEY[$block]=$(gate_fast_key "$block" "$hash" "$OUT")
-  gate_block_passed "$block" "$hash" "${KEY[$block]}" || TO_RUN+=("$block")
+  KEY[$block]="$block-fast-$hash"
+  gate_block_passed "$block" "$hash" || TO_RUN+=("$block")
 done
 [ ${#TO_RUN[@]} -eq 0 ] && exit 0
 
+OUT=$(mktemp -d)
 gate_run_blocks "$ROOT" "$OUT" fast "${TO_RUN[@]}"
 FAILED=0
 for block in "${TO_RUN[@]}"; do
@@ -55,6 +52,7 @@ for block in "${TO_RUN[@]}"; do
     FAILED=1
   fi
 done
+rm -rf "$OUT"
 
 [ $FAILED -ne 0 ] && exit 2
 exit 0

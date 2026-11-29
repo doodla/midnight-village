@@ -30,6 +30,8 @@ class Tip(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        # first in, so run last: after stop_any has stopped what still writes into it
+        self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name) / "work"
         self.root.mkdir()
         self.git("init", "-q", "-b", "piece")
@@ -47,9 +49,6 @@ class Tip(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.addCleanup(self.stop_any)
         self.target = Path(self.tmp.name) / "handover.md"
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def stop_any(self):
         running = handover_run.holder()
@@ -229,9 +228,10 @@ class Background(Tip):
         )
         subprocess.run([PY, "-c", starter], check=True, timeout=30)
         end = time.monotonic() + 20
-        while (
-            time.monotonic() < end
-            and handover_run.load(path)["steps"][1]["status"] != "running"
+        while time.monotonic() < end and not (
+            self.target.is_file()
+            and "| passed |" in self.target.read_text()
+            and "| running |" in self.target.read_text()
         ):
             time.sleep(0.05)
         text = self.target.read_text()
