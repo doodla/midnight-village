@@ -11,6 +11,8 @@ import '../skin/paper_parts.dart';
 import 'fit_line.dart';
 import 'paper_grain.dart';
 
+part 'cut_title_layout.dart';
+
 /// The game's name, cut from paper (01).
 ///
 /// Its letters stand in the scene (01 and the opening wait), with [below]
@@ -22,10 +24,13 @@ import 'paper_grain.dart';
 /// phone draws the same title, right in its first frame, never animated.
 ///
 /// It keeps its size whatever the phone's text size. Where the page has not
-/// the room for both (a short phone, large text, the keyboard), the title
-/// gives way: it is set smaller, down to `TitleParts.least`, so [below]
-/// keeps its place; it is never cut. A screen reader hears it once, as a
-/// heading. On a plain screen it is today's one line of the hero title.
+/// the room for both (a short phone, large text), the title gives way: it is
+/// set smaller, down to `TitleParts.least`, so [below] keeps its place; it is
+/// never cut. With the keyboard up and no room for its full size it is not
+/// drawn at all (the field and the buttons are what matter then), never
+/// shrunk frame by frame as the keyboard rises; it is back when the keyboard
+/// goes. A screen reader hears it once, as a heading. On a plain screen it is
+/// today's one line of the hero title.
 class CutTitle extends StatelessWidget {
   const CutTitle(this.text, {super.key, required this.below, this.gap = 0});
 
@@ -37,7 +42,7 @@ class CutTitle extends StatelessWidget {
   /// title's letters (the screen sweep's rule reads it); else null.
   @visibleForTesting
   static double? letterSizeOf(RenderObject? render) =>
-      render is _RenderCutLetters ? render.letterSize : null;
+      render is _RenderCutLetters && render.shown ? render.letterSize : null;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +61,7 @@ class CutTitle extends StatelessWidget {
     final ground = context.ground;
     return _GiveWay(
       room: BodyRoom.of(context),
+      keyboard: BodyRoom.keyboardOf(context),
       gap: gap,
       children: [
         Semantics(
@@ -79,18 +85,30 @@ class CutTitle extends StatelessWidget {
 /// The height a body has under a picture that fills (`TopArtLayout.fill`)
 /// before its page must scroll: the phone's height left above the keyboard,
 /// less the status bar and the foot. A part that can give way (the cut
-/// title) sets itself smaller to keep what stands under it on the page.
+/// title) sets itself smaller to keep what stands under it on the page, or,
+/// with the [keyboard] up, steps aside.
 class BodyRoom extends InheritedWidget {
-  const BodyRoom({super.key, required this.height, required super.child});
+  const BodyRoom({
+    super.key,
+    required this.height,
+    this.keyboard = false,
+    required super.child,
+  });
 
   final double height;
+  final bool keyboard;
 
   /// The room, or null where no frame says (a test, a preview).
   static double? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<BodyRoom>()?.height;
 
+  /// Whether the keyboard is up.
+  static bool keyboardOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BodyRoom>()?.keyboard ?? false;
+
   @override
-  bool updateShouldNotify(BodyRoom old) => height != old.height;
+  bool updateShouldNotify(BodyRoom old) =>
+      height != old.height || keyboard != old.keyboard;
 }
 
 /// The letters themselves (see [CutTitle]), drawn once into their own layer.
@@ -111,6 +129,9 @@ class _CutLetters extends LeafRenderObjectWidget {
   final Color edge;
   final Color ink;
 
+  static double _ratioOf(BuildContext context) =>
+      MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+
   @override
   _RenderCutLetters createRenderObject(BuildContext context) =>
       _RenderCutLetters(
@@ -121,6 +142,7 @@ class _CutLetters extends LeafRenderObjectWidget {
         edge: edge,
         ink: ink,
         direction: Directionality.of(context),
+        ratio: _ratioOf(context),
       );
 
   @override
@@ -135,6 +157,7 @@ class _CutLetters extends LeafRenderObjectWidget {
     edge: edge,
     ink: ink,
     direction: Directionality.of(context),
+    ratio: _ratioOf(context),
   );
 }
 
@@ -173,13 +196,15 @@ class _RenderCutLetters extends RenderBox
     required Color edge,
     required Color ink,
     required TextDirection direction,
+    required double ratio,
   }) : _lines = lines,
        _style = style,
        _parts = parts,
        _face = face,
        _edge = edge,
        _ink = ink,
-       _direction = direction;
+       _direction = direction,
+       _ratio = ratio;
 
   List<String> _lines;
   TextStyle _style;
@@ -188,6 +213,7 @@ class _RenderCutLetters extends RenderBox
   Color _edge;
   Color _ink;
   TextDirection _direction;
+  double _ratio;
 
   void set({
     required List<String> lines,
@@ -197,13 +223,15 @@ class _RenderCutLetters extends RenderBox
     required Color edge,
     required Color ink,
     required TextDirection direction,
+    required double ratio,
   }) {
     final shape =
         !listEquals(lines, _lines) ||
         style != _style ||
         parts != _parts ||
         direction != _direction;
-    final colour = face != _face || edge != _edge || ink != _ink;
+    final colour =
+        face != _face || edge != _edge || ink != _ink || ratio != _ratio;
     _lines = lines;
     _style = style;
     _parts = parts;
@@ -211,17 +239,22 @@ class _RenderCutLetters extends RenderBox
     _edge = edge;
     _ink = ink;
     _direction = direction;
+    _ratio = ratio;
     if (shape) {
       _forget();
       markNeedsLayout();
     } else if (colour) {
+      _drop();
       markNeedsPaint();
     }
   }
 
   _Block? _block;
   double? _letterSize;
-  ui.Picture? _mask;
+
+  /// The title drawn once, at the screen's pixels: every later frame paints
+  /// this one image, never the layers it was made of.
+  ui.Image? _image;
 
   /// The role's own size: the letters are laid out at it and drawn scaled.
   double get _roleSize => _style.fontSize ?? 0;
@@ -236,6 +269,16 @@ class _RenderCutLetters extends RenderBox
   @override
   bool get isRepaintBoundary => true;
 
+  /// Whether the title is drawn (its parent's, [_RenderGiveWay]).
+  bool shown = true;
+
+  /// Whether it keeps its full size in [constraints].
+  bool fitsWhole(BoxConstraints constraints) {
+    final full = _boxAt(fullSize);
+    return full.width <= constraints.maxWidth &&
+        full.height <= constraints.maxHeight;
+  }
+
   @override
   void systemFontsDidChange() {
     super.systemFontsDidChange();
@@ -246,8 +289,12 @@ class _RenderCutLetters extends RenderBox
     _block?.dispose();
     _block = null;
     _letterSize = null;
-    _mask?.dispose();
-    _mask = null;
+    _drop();
+  }
+
+  void _drop() {
+    _image?.dispose();
+    _image = null;
   }
 
   @override
@@ -375,12 +422,10 @@ class _RenderCutLetters extends RenderBox
   @override
   void performLayout() {
     final size = _sizeIn(constraints);
-    if (_letterSize != size) {
-      _letterSize = size;
-      _mask?.dispose();
-      _mask = null;
-    }
-    this.size = constraints.constrain(_boxAt(size));
+    final box = constraints.constrain(_boxAt(size));
+    if (_letterSize != size || !hasSize || this.size != box) _drop();
+    _letterSize = size;
+    this.size = box;
   }
 
   /// Every letter in black at [size], turned and nudged: the shape every
@@ -411,9 +456,23 @@ class _RenderCutLetters extends RenderBox
   void paint(PaintingContext context, Offset offset) {
     final letters = _letterSize;
     if (letters == null) return;
-    final mask = _mask ??= _record(letters);
-    final canvas = context.canvas;
-    final bounds = offset & size;
+    final image = _image ??= _draw(letters);
+    context.canvas.drawImageRect(
+      image,
+      Offset.zero & size * _ratio,
+      offset & size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  /// The letters at [letters]: the shadow's copies, the cut side, the face
+  /// and the grain on it, each a layer, drawn into one image in the same
+  /// frame (right from the first, never popping in).
+  ui.Image _draw(double letters) {
+    final mask = _record(letters);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(_ratio);
+    final bounds = Offset.zero & size;
     final share = letters / fullSize;
     final cut = _parts.edge * share;
 
@@ -425,7 +484,7 @@ class _RenderCutLetters extends RenderBox
       for (final o in at) {
         canvas
           ..save()
-          ..translate(offset.dx + o.dx, offset.dy + o.dy)
+          ..translate(o.dx, o.dy)
           ..drawPicture(mask)
           ..restore();
       }
@@ -441,10 +500,7 @@ class _RenderCutLetters extends RenderBox
     // The grain, on the letters' faces only.
     canvas
       ..saveLayer(bounds, Paint())
-      ..save()
-      ..translate(offset.dx, offset.dy)
       ..drawPicture(mask)
-      ..restore()
       ..drawRect(
         bounds,
         Paint()
@@ -462,132 +518,13 @@ class _RenderCutLetters extends RenderBox
           ),
       )
       ..restore();
-  }
-}
-
-/// Lays [children] out as a title over what stands under it: the second
-/// child at its own height, the first given the room the page has left
-/// ([room]) and no less than its least, [gap] between them, the title
-/// centred.
-class _GiveWay extends MultiChildRenderObjectWidget {
-  const _GiveWay({
-    required this.room,
-    required this.gap,
-    required super.children,
-  });
-
-  final double? room;
-  final double gap;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderGiveWay(room, gap);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderGiveWay renderObject) =>
-      renderObject
-        ..room = room
-        ..gap = gap;
-}
-
-class _GiveWayData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderGiveWay extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _GiveWayData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _GiveWayData> {
-  _RenderGiveWay(this._room, this._gap);
-
-  double? _room;
-  set room(double? value) {
-    if (value == _room) return;
-    _room = value;
-    markNeedsLayout();
-  }
-
-  double _gap;
-  set gap(double value) {
-    if (value == _gap) return;
-    _gap = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _GiveWayData) child.parentData = _GiveWayData();
-  }
-
-  RenderBox get _title => firstChild!;
-  RenderBox get _below => childAfter(firstChild!)!;
-
-  @override
-  double computeMinIntrinsicWidth(double height) => math.max(
-    _title.getMinIntrinsicWidth(double.infinity),
-    _below.getMinIntrinsicWidth(double.infinity),
-  );
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => math.max(
-    _title.getMaxIntrinsicWidth(double.infinity),
-    _below.getMaxIntrinsicWidth(double.infinity),
-  );
-
-  @override
-  double computeMinIntrinsicHeight(double width) =>
-      _title.getMinIntrinsicHeight(width) +
-      _gap +
-      _below.getMinIntrinsicHeight(width);
-
-  @override
-  double computeMaxIntrinsicHeight(double width) =>
-      _title.getMaxIntrinsicHeight(width) +
-      _gap +
-      _below.getMaxIntrinsicHeight(width);
-
-  /// The title's constraints over a [belowHeight] tall part.
-  BoxConstraints _titleRoom(BoxConstraints constraints, double belowHeight) {
-    final width = constraints.maxWidth;
-    final room = math.min(constraints.maxHeight, _room ?? double.infinity);
-    final least = _title.getMinIntrinsicHeight(width);
-    return BoxConstraints(
-      maxWidth: width,
-      maxHeight: math.max(least, room - belowHeight - _gap),
+    final picture = recorder.endRecording();
+    mask.dispose();
+    final image = picture.toImageSync(
+      math.max(1, (size.width * _ratio).ceil()),
+      math.max(1, (size.height * _ratio).ceil()),
     );
+    picture.dispose();
+    return image;
   }
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) {
-    final below = _below.getDryLayout(
-      BoxConstraints.tightFor(width: constraints.maxWidth),
-    );
-    final top = _title.getDryLayout(_titleRoom(constraints, below.height));
-    return constraints.constrain(
-      Size(constraints.maxWidth, top.height + _gap + below.height),
-    );
-  }
-
-  @override
-  void performLayout() {
-    final width = constraints.maxWidth;
-    _below.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-    _title.layout(
-      _titleRoom(constraints, _below.size.height),
-      parentUsesSize: true,
-    );
-    final top = _title.size.height + _gap;
-    (_title.parentData! as _GiveWayData).offset = Offset(
-      (width - _title.size.width) / 2,
-      0,
-    );
-    (_below.parentData! as _GiveWayData).offset = Offset(0, top);
-    size = constraints.constrain(Size(width, top + _below.size.height));
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }

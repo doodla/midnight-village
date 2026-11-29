@@ -105,6 +105,22 @@ class JoinView extends StatefulWidget {
   /// The server's table codes: six letters and digits.
   static const codeLength = 6;
 
+  /// The room 01's form takes under the title, at the phone's text size:
+  /// the name, then "Join a table" and "Start a table", or from a table's
+  /// [link] the amber "Join" alone. The opening keeps it, so its title
+  /// stands where 01's will.
+  static double formRoom(BuildContext context, {required bool link}) {
+    const size = ButtonSize.large;
+    final field = SkinField.paperHeightIn(context);
+    return link
+        ? field + Space.lgPlus + size.primaryHeight
+        : field +
+              Space.lgPlus +
+              size.secondaryHeight +
+              Space.lgPlus +
+              size.primaryHeight;
+  }
+
   /// The least width the code row has for the scan glyph beside the code: the
   /// code field keeps room for all six characters and the caret.
   static const scanBesideCodeFrom = 300.0;
@@ -411,7 +427,6 @@ class _JoinViewState extends State<JoinView> {
                   _JoinFoot(
                     online: widget.online,
                     lastWon: widget.lastWon,
-                    lastMayCome: widget.name.isNotEmpty,
                     link: link,
                     onGetApp: widget.onGetApp,
                   ),

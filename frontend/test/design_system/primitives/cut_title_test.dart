@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 import '../../helpers/cut_title_rules.dart';
 import '../../helpers/pump_skinned.dart';
+import '../../helpers/table_setup.dart';
 
 // The game's name cut from paper (`CutTitle`): the same picture every time it
 // is built, a heading heard once, and a title that keeps its size whatever the
@@ -20,14 +21,16 @@ import '../../helpers/pump_skinned.dart';
 
 const _form = SizedBox(height: 300, width: double.infinity);
 
-Widget _title({double? room, double width = 364}) {
+Widget _title({double? room, double width = 364, bool keyboard = false}) {
   final title = SizedBox(
     width: width,
     child: CutTitle(JoinCopy.title, gap: Space.lgPlus, below: _form),
   );
   return DressScope(
     dress: Dress.paper,
-    child: room == null ? title : BodyRoom(height: room, child: title),
+    child: room == null
+        ? title
+        : BodyRoom(height: room, keyboard: keyboard, child: title),
   );
 }
 
@@ -133,5 +136,33 @@ void main() {
     await pumpSkinned(tester, _title(width: 200));
     expect(_size(tester), lessThan(_full));
     expect(tester.getSize(_cut).width, lessThan(200));
+  });
+
+  testWidgets('with the keyboard up and no room for its full size the title '
+      'steps aside, whole, and is back when the keyboard goes', (tester) async {
+    await pumpSkinned(tester, _title(room: 400, keyboard: true));
+    expect(_cut, findsNothing);
+    expect(
+      tester.getRect(find.byWidget(_form)).top,
+      tester.getRect(find.byType(CutTitle)).top,
+    );
+    await pumpSkinned(tester, _title(room: 400));
+    expect(_size(tester), lessThan(_full));
+    await pumpSkinned(tester, _title(room: 800, keyboard: true));
+    expect(_size(tester), _full);
+  });
+
+  testWidgets('01 in landscape with the keyboard up: no shrunken title at the '
+      'top, the name field above the keyboard', (tester) async {
+    const screen = Size(784, 411.43);
+    const keyboard = 180.0;
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await TableSetup.pump(tester, keyboard: keyboard);
+    expect(_cut, findsNothing);
+    expect(cutTitleProblems(tester, screen), isEmpty);
+    final field = tester.getRect(find.byType(TextField).first);
+    expect(field.bottom, lessThanOrEqualTo(screen.height - keyboard));
   });
 }

@@ -186,168 +186,70 @@ class _RenderSlotThenRest extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// [TopArtLayout.fill]: the picture takes the height the [body] leaves of
-/// [minHeight], and the body sits at its foot, over the last of the fade:
-/// the scene's own overlap ([TopArtLayout.height] - [TopArtLayout.bodyTop])
-/// and its fade length. The picture is decoration and gives way first, by
-/// rule: a body that needs the room (a short phone, large text, the keyboard
-/// up) pushes it up and off the top, never the body down past the foot; only
-/// the status bar's height is kept, so the body never starts under it.
-class _FillTop extends StatelessWidget {
-  const _FillTop({
-    required this.minHeight,
+/// [TopArtLayout.fill]'s picture, placed by the page alone: the whole scene
+/// at [width] (never cropped), its foot [TopArtLayout.artFoot] above [foot],
+/// the body's foot on the page without the keyboard; never lower than its
+/// top at the page's top. The body's height and the keyboard never move it,
+/// so the opening wait and every state of 01 draw it in one place.
+class _FillArt extends StatelessWidget {
+  const _FillArt({
     required this.art,
+    required this.width,
+    required this.foot,
     required this.fadeTo,
-    required this.safeTop,
-    required this.body,
   });
 
-  final double minHeight;
   final ArtImage art;
+  final double width;
+  final double foot;
   final Color fadeTo;
-  final double safeTop;
-  final Widget body;
 
   @override
   Widget build(BuildContext context) {
     const layout = TopArtLayout.fill;
-    final fade = layout.height - layout.fadeFrom;
-    return _ArtOverBody(
-      // Always the picture's own shape at this width: the whole scene,
-      // side to side, never cropped to cover a taller box (what is left
-      // over is ground between its fade and the body), and on a short page
-      // pushed up off the top, its foot kept under the body's start (the
-      // owner's pick for 01's title, 29 November 2026: the title's feet in
-      // the grass).
-      artAspect: art.pixels.height / art.pixels.width,
-      minHeight: minHeight,
-      artTop: safeTop,
-      overlap: layout.height - layout.bodyTop,
-      children: [
-        LayoutBuilder(
-          builder: (context, box) => _TopArt(
-            picture: ArtPicture(art),
-            fadeTo: fadeTo,
-            fadeFrom: 1 - fade / box.maxHeight,
-          ),
+    final shape = width * art.pixels.height / art.pixels.width;
+    return Positioned(
+      top: math.min(0, foot - layout.artFoot - shape),
+      left: 0,
+      width: width,
+      height: shape,
+      child: IgnorePointer(
+        child: _TopArt(
+          picture: ArtPicture(art),
+          fadeTo: fadeTo,
+          fadeFrom: 1 - (layout.height - layout.fadeFrom) / shape,
         ),
-        body,
-      ],
+      ),
     );
   }
 }
 
-/// Lays out its second child (the body) at its natural height at the foot
-/// of a box at least [minHeight] tall, and its first child (the picture) in
-/// its own shape ([artAspect], height over width) at the box's width, from
-/// the top, or, where that would reach more than [overlap] below the body's
-/// start, raised until it does not (its top off the box). The body paints
-/// over the picture.
-class _ArtOverBody extends MultiChildRenderObjectWidget {
-  const _ArtOverBody({
-    required this.artAspect,
+/// [children] in a column at the foot of a box at least [minHeight] tall,
+/// [top] (the status bar) kept clear above them: a body that needs more
+/// room makes the page taller, to scroll, never starts under the bar.
+class _AtFoot extends StatelessWidget {
+  const _AtFoot({
     required this.minHeight,
-    required this.artTop,
-    required this.overlap,
-    required super.children,
+    required this.top,
+    required this.children,
   });
 
-  final double artAspect;
   final double minHeight;
-  final double artTop;
-  final double overlap;
+  final double top;
+  final List<Widget> children;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderArtOverBody(artAspect, minHeight, artTop, overlap);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderArtOverBody renderObject,
-  ) => renderObject
-    ..artAspect = artAspect
-    ..minHeight = minHeight
-    ..artTop = artTop
-    ..overlap = overlap;
-}
-
-class _ArtOverBodyData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderArtOverBody extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _ArtOverBodyData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _ArtOverBodyData> {
-  _RenderArtOverBody(
-    this._artAspect,
-    this._minHeight,
-    this._artTop,
-    this._overlap,
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: minHeight),
+    child: Padding(
+      padding: EdgeInsets.only(top: top),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
   );
-
-  double _artAspect;
-  set artAspect(double value) {
-    if (value == _artAspect) return;
-    _artAspect = value;
-    markNeedsLayout();
-  }
-
-  double _minHeight;
-  set minHeight(double value) {
-    if (value == _minHeight) return;
-    _minHeight = value;
-    markNeedsLayout();
-  }
-
-  double _artTop;
-  set artTop(double value) {
-    if (value == _artTop) return;
-    _artTop = value;
-    markNeedsLayout();
-  }
-
-  double _overlap;
-  set overlap(double value) {
-    if (value == _overlap) return;
-    _overlap = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _ArtOverBodyData) {
-      child.parentData = _ArtOverBodyData();
-    }
-  }
-
-  @override
-  void performLayout() {
-    final art = firstChild!;
-    final body = childAfter(art)!;
-    final width = constraints.maxWidth;
-    body.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-    final bodyHeight = body.size.height;
-    final height = constraints.constrainHeight(
-      math.max(_minHeight, _artTop + bodyHeight),
-    );
-    final bodyTop = height - bodyHeight;
-    final shape = width * _artAspect;
-    art.layout(BoxConstraints.tightFor(width: width, height: shape));
-    (art.parentData! as _ArtOverBodyData).offset = Offset(
-      0,
-      math.min(0, bodyTop + _overlap - shape),
-    );
-    (body.parentData! as _ArtOverBodyData).offset = Offset(0, bodyTop);
-    size = Size(width, height);
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }
 
 /// The top picture, its lower part fading into the ground.

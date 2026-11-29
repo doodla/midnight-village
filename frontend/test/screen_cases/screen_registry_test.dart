@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'not_yet_swept.dart';
 import 'settled_not_yet.dart';
+import 'settled_widened_not_yet.dart';
 import 'sweep_run.dart';
 
 // Every screen state `just screens` draws is swept (sweep_run.dart) unless it
@@ -15,8 +16,12 @@ import 'sweep_run.dart';
 
 const _list = 'test/screen_cases/not_yet_swept.dart';
 const _settledList = 'test/screen_cases/settled_not_yet.dart';
+const _widenedList = 'test/screen_cases/settled_widened_not_yet.dart';
 
 final _key = RegExp(r"^\s*'([^']+)':", multiLine: true);
+
+/// The id prefix of a widened to-do's key (`id@size`).
+String _idOf(String key) => key.split('@').first;
 
 /// The keys of a to-do list at origin/main, or null when git cannot say
 /// (no git, no origin/main, or main has no list yet).
@@ -105,4 +110,40 @@ void main() {
           'before it is handed over: fix what settled_test.dart says.',
     );
   });
+
+  test(
+    'the widened settled to-do names only swept states and only shrinks',
+    () {
+      final swept = [for (final e in sweptEntries()) e.id];
+      final stale = [
+        for (final key in settledWidenedNotYet.keys)
+          if (!swept.any((id) => id.startsWith(_idOf(key)))) key,
+      ];
+      expect(
+        stale,
+        isEmpty,
+        reason:
+            'No swept state starts with these: take them off $_widenedList.',
+      );
+      final onMain = _onMainsList(_widenedList);
+      if (onMain == null) {
+        markTestSkipped(
+          'no widened settled list at origin/main to compare with',
+        );
+        return;
+      }
+      final added = [
+        for (final key in settledWidenedNotYet.keys)
+          if (!onMain.any(key.startsWith)) key,
+      ];
+      expect(
+        added,
+        isEmpty,
+        reason:
+            'Something was put on $_widenedList. A state meets the settled '
+            'rules at every phone before it is handed over: fix what '
+            'settled_test.dart says.',
+      );
+    },
+  );
 }

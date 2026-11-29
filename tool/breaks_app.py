@@ -11,6 +11,7 @@ CARD_FLIGHT = "frontend/lib/design_system/feel/card_flight.dart"
 CARD_FLIGHT_BOXES = "frontend/lib/design_system/feel/card_flight_boxes.dart"
 SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
 CUT_TITLE = "frontend/lib/design_system/primitives/cut_title.dart"
+CUT_TITLE_LAYOUT = "frontend/lib/design_system/primitives/cut_title_layout.dart"
 CUT_TITLE_TEST = "frontend/test/design_system/primitives/cut_title_test.dart"
 # The sweep's run of 01 at every phone and text size (its cut title's rule among them).
 SWEEP_01_JOIN = "frontend/test/screen_cases/sweep_1of4_test.dart::01-join"
@@ -18,6 +19,11 @@ SWEEP_01_JOIN = "frontend/test/screen_cases/sweep_1of4_test.dart::01-join"
 SETTLED_01_JOIN = (
     "frontend/test/screen_cases/settled_test.dart::"
     "01-join opens in place and a touch moves only its part"
+)
+# The same judge on a player who opens the app: the opening, then 01 crossfading in.
+SETTLED_01_OPENED = (
+    "frontend/test/screen_cases/settled_test.dart::"
+    "01-join-returning-opened opens in place and a touch moves only its part"
 )
 
 APP: tuple[Break, ...] = (
@@ -354,6 +360,36 @@ APP: tuple[Break, ...] = (
         ),
     ),
     Break(
+        name="the_village_moves_with_the_body_under_it",
+        promise="screens-still",
+        why="01's picture is placed by the body under it (lower behind the opening's"
+        " short body than behind 01's form), so it jumps when 01 takes the opening's place",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/screen_frame.dart",
+                "                foot: box.maxHeight + keyboard - foot,\n",
+                "                foot: box.maxHeight + keyboard - foot + (body is CutTitle ? 88 : 0),\n",
+            ),
+        ),
+        tests=(SETTLED_01_OPENED,),
+        guards=("frontend/test/helpers/settled_parts.dart",),
+    ),
+    Break(
+        name="the_opening_title_stands_apart_from_01s",
+        promise="screens-still",
+        why="the opening keeps only part of 01's form's room under its title, so the title"
+        " jumps when 01 takes its place",
+        edits=(
+            Edit(
+                "frontend/lib/features/lobby/presentation/join_screen.dart",
+                "          height: Space.lgPlus + JoinView.formRoom(context, link: link),\n",
+                "          height: Space.lgPlus + JoinView.formRoom(context, link: link) / 2,\n",
+            ),
+        ),
+        tests=(SETTLED_01_OPENED,),
+        guards=("frontend/test/helpers/settled_parts.dart",),
+    ),
+    Break(
         name="cut_title_grows_with_the_text_size",
         promise="one-look",
         why="01's cut title is sized by the phone's text size, so at large text it"
@@ -393,7 +429,7 @@ APP: tuple[Break, ...] = (
         " down instead of being set smaller",
         edits=(
             Edit(
-                CUT_TITLE,
+                CUT_TITLE_LAYOUT,
                 "    final room = math.min(constraints.maxHeight, _room ?? double.infinity);\n",
                 "    final room = double.infinity;\n",
             ),

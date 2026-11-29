@@ -14,8 +14,8 @@ import 'truncated_text.dart';
 // phone and text size: wherever the title is drawn it is whole (inside the
 // screen), nothing of the kit and no words lie on it, and it is never drawn
 // larger than the skin's size (it does not grow with the phone's text; it
-// gives way, smaller). That it does not move after it opens is the settled
-// rule's (settled_test.dart).
+// gives way, smaller). A title stepped aside for the keyboard is not drawn
+// and not judged.
 
 const _here = 'frontend/test/helpers/cut_title_rules.dart';
 const _primitive = 'frontend/lib/design_system/primitives/cut_title.dart';
