@@ -60,6 +60,27 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lead_state.py; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" standing",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lead_state.py; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" state",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lead_state.py; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" remind",
+            "timeout": 10
           }
         ]
       }

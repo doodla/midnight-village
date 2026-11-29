@@ -14,7 +14,7 @@ All games published by Bezier Games in the One Night series. These are listed fo
 | Theme | Medieval werewolf village |
 | App required | No |
 
-The base game. Single night phase, 3 center cards, Doppelganger copies roles. See [overview.md](overview.md) and [roles.md](roles.md) for full specs.
+The base game. Single night phase, 3 center cards, Doppelganger copies roles. See [overview.md](../specs/onuw/overview.md) and [roles.md](../specs/onuw/roles.md) for full specs.
 
 ### One Night Ultimate Werewolf Daybreak (2015)
 

@@ -110,6 +110,19 @@ class WhatCountsAsToRead(unittest.TestCase):
         self.assertIn("`art.png`, which is not text", problems[0] + problems[1])
         self.assertIn("`build/out.md`, which is not tracked", problems[0] + problems[1])
 
+    def test_a_parked_idea_is_read_only_when_a_document_tells_its_reader_to(self):
+        later = f"{self.tool.PARKED}vampire.md"
+        self.in_a_repo(
+            {
+                "CLAUDE.md": b"Ideas for later games are in `docs/later/`.\n",
+                later: b"Vampires wake after the Werewolves.\n",
+                "docs/rules.md": b"The rules.\n",
+            }
+        )
+        self.assertEqual(sorted(self.tool.surface()), ["CLAUDE.md", "docs/rules.md"])
+        (self.tool.DOCS.root / "docs/rules.md").write_text(f"Read `{later}` first.\n")
+        self.assertIn(later, self.tool.surface())
+
     def test_the_real_tree_is_measured_for_every_role(self):
         found = self.tool.measure()
         for role in self.tool.ROLES:
