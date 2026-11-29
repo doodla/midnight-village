@@ -1,21 +1,39 @@
-"""The game phone-frames plays, moment by moment, and the names of its moments.
+"""The games phone-frames plays, moment by moment, at each table, and their names.
 
-Two legs. The join leg: a cold load of a table's link, the name, Join, 02 as a guest.
-The host leg: a cold load of 01, Start a table, 02, 03 set-up (a deck change, Done),
-bots joining, then up to three games, the phone's role set at the deal (a DEBUG
-backend's `forced_assignment`, added to the app's own Start request): the Drunk (pick a
-card), the Troublemaker (pick players), a Villager (nothing to do). Each game: the deal,
-04 (hold the card, Ready), the night, the talk (hold My night, Ready to vote), the vote
-(a pick, Lock in), the end board's reveal, Play again.
+A table (`TABLES`, `just play-through --table <name>`) is its seats, its deck, the
+phone's games as its host and its game as a guest. The bots are as many as the
+table has seats but the phone's.
+
+Three legs. The join leg: a cold load of a table's link, the name field, as a guest
+would open it. The host leg: a cold load of 01, Start a table, 02, 03 set-up (a deck
+change, Done), bots joining, then up to every game of the table, the phone's role set
+at the deal (a DEBUG backend's `forced_assignment`, added to the app's own Start
+request). The guest leg: a bot (Ada) makes the table, sets it up and deals through the
+API; the phone opens the link, types its name, joins, and plays as a guest: the host's
+name where a host's Start would be, the deck face up and not its to change, the deal
+coming to it, Leave and who deals next on the end board, the host's Play again
+bringing it back to 02. Each game: the deal, 04 (hold the card, Ready), the night (the
+phone's turn, whatever its role), the talk (hold My night, Ready to vote), the vote (a
+pick, Lock in), the end board's reveal, the next game.
+
+phone-frames (no film) plays the join and host legs of `four` as it always has. A film
+(`--film`) plays the host and guest legs and adds moments that only a reader of the
+frames needs: the first seconds of 01, the clock on each screen that has one, the card
+held while the night opens.
 
 The script only names moments (`run.tap`, `run.event`, `run.rest`, ...) and asks the
 table (`t`: the bots and the server, phone_frames.Table) for what the bots do. So the
 same script lists its own moments without a browser (`names()`: `--list`, `--moments`).
 """
 
+import argparse
 import asyncio
+from types import SimpleNamespace
+
+from tables import GUEST, HOST_BOT, NAMES, TABLES, WORDS, Table  # noqa: F401
 
 # The table's own lengths (its settings): long enough that no stage ends by its clock.
+# Window 1 at 0 closes like window 2, once the Doppelganger has chosen.
 LENGTHS = {
     "card_look_seconds": 60,
     "night_wave_seconds": 60,
@@ -24,35 +42,53 @@ LENGTHS = {
     "discussion_seconds": 180,
     "voting_seconds": 120,
 }
-DECK = {
-    "Werewolf": 2,
-    "Seer": 1,
-    "Troublemaker": 1,
-    "Drunk": 1,
-    "Villager": 1,
-    "Insomniac": 1,
+# The phone's turn at night, by its role: (the step, the control, what it shows after).
+# A role not here has nothing to choose: its night ends when the bots are done.
+TURNS = {
+    "Drunk": [
+        ("pick Left", "^Left", ["Swap with"]),
+        ("Swap", "^Swap with", ["Chosen"]),
+    ],
+    "Troublemaker": [
+        ("pick Bea", "^Bea", ["Choose 1 more"]),
+        ("pick Cal", "^Cal", ["Swap Bea", "Swap Cal"]),
+        ("Swap", "^Swap ", ["Chosen"]),
+    ],
+    "Seer": [
+        ("pick Bea", "^Bea", ["See Bea"]),
+        ("See", "^See ", ["Chosen", "Ready to vote"]),
+    ],
+    "Robber": [
+        ("pick Bea", "^Bea", ["Swap with Bea"]),
+        ("Swap", "^Swap with", ["Chosen", "Ready to vote"]),
+    ],
+    "Doppelganger": [
+        ("pick Bea", "^Bea", ["Copy Bea"]),
+        ("Copy", "^Copy ", ["You copied", "Chosen", "Ready to vote"]),
+    ],
 }
-# Per game: the phone's role, then Bea's, Cal's and Dan's, and the centre.
-GAMES = [
-    (
-        "Drunk",
-        ["Werewolf", "Seer", "Villager"],
-        ["Werewolf", "Troublemaker", "Insomniac"],
-    ),
-    (
-        "Troublemaker",
-        ["Seer", "Werewolf", "Drunk"],
-        ["Werewolf", "Villager", "Insomniac"],
-    ),
-    (
-        "Villager",
-        ["Werewolf", "Werewolf", "Insomniac"],
-        ["Seer", "Troublemaker", "Drunk"],
-    ),
+# What each night board shows first, whatever the role.
+NIGHT = [
+    "Choose a card",
+    "Choose",
+    "Nothing to do",
+    "sleeps",
+    "Look at cards",
+    "Swap with",
+    "Copy",
 ]
-BOTS = ["Bea", "Cal", "Dan"]
-# The tables a play-through can sit at (`just play-through --table <name>`).
-TABLES = {"four": "4 seats: the phone and three bots, 6 kinds of role"}
+
+
+def filming(run):
+    """Is this run a film's (both its passes)? Its extra moments are played then only."""
+    return bool(getattr(run.args, "film", ""))
+
+
+def legs(table, film):
+    """The legs a run plays when no moment is named."""
+    if not film:
+        return {"join", "host"}
+    return {"host", "guest"} if TABLES[table].guest else {"host"}
 
 
 async def join_leg(run, t):
@@ -62,12 +98,28 @@ async def join_leg(run, t):
     # No Join: the join screen's name field is focused as it opens, and on the headless
     # phone no touch then lets a name in (its input holds the letters, the app shows
     # none), so every Join here was a tap on a button that does nothing, timed as real
-    # (moments.type_name now says so). The host's name on 01 types; the guest's Join
-    # waits for that field to be checked on a real phone.
+    # (moments.type_name now says so). The guest leg types it (type_name, `fresh`).
 
 
-async def host_leg(run, t, games):
+async def joins(run, t, table, bots, first, leg=""):
+    """Each bot sitting down. At a counted table 02 counts them ("5 of 6"): words the
+    tool waits for at every join, the last one too (an "anything changed" marker
+    missed the sixth, and a guest's 02 has no control that changes). On the phone a
+    join is a name in half a row and the count: about 1% of the screen."""
+    for i, n in enumerate(bots):
+        name, sit = f"{leg}02 {n} joins (socket)", (lambda n=n: t.join(n))
+        if table.counted:
+            words = [f"={first + i} of {table.seats}"]
+            await run.event(name, sit, words, share=0.008)
+        else:
+            await run.event(name, sit, ["~"])
+
+
+async def host_leg(run, t, table, games):
+    film = filming(run)
     await run.cold("first screen 01 (cold)", "/", ["Start a table"])
+    if film:
+        await run.watch("01 its first seconds", 3)
     await run.rest("01 first screen")
     await run.type_name("Host")
     # Words, not the QR code: a step's answer is pictured, and each table's code differs.
@@ -78,12 +130,23 @@ async def host_leg(run, t, games):
         screen=True,
     )
     await run.rest("02 table, alone")
-    # Names are not in the semantics; the button says what the table needs.
-    # Dan is the fourth: "Start the game" already shows from the third on.
-    joined = {"Bea": "~", "Cal": "!Need 3 players", "Dan": "~"}
-    for n, button in joined.items():
-        await run.event(f"02 {n} joins (socket)", lambda n=n: t.join(n), [button])
-    await run.rest("02 table, four seated")
+    bots = table.bots()
+    if table.counted:
+        await run.event(
+            "02 the number of seats is set (socket)",
+            lambda: t.settings({"seats": table.seats}),
+            [f"=1 of {table.seats}"],
+        )
+        await joins(run, t, table, bots, 2)
+    else:
+        # Names are not in the semantics; the button says what the table needs.
+        # Dan is the fourth: "Start the game" already shows from the third on.
+        joined = {"Bea": "~", "Cal": "!Need 3 players", "Dan": "~"}
+        for n in bots:
+            await run.event(
+                f"02 {n} joins (socket)", lambda n=n: t.join(n), [joined.get(n, "~")]
+            )
+    await run.rest(f"02 table, {WORDS[table.seats]} seated")
     # The deck panel is one button; its "Edit" is at the top right.
     await run.tap(
         "Edit -> 03 set-up", "^Edit\\s", ["Classic"], at=(0.92, 0.15), screen=True
@@ -93,21 +156,56 @@ async def host_leg(run, t, games):
     await run.tap("03 take it out", "^Take one Minion out", ["!Take one Minion out"])
     await run.tap("Done -> 02", "^Done", ["Start the game", "Need"], screen=True)
     # The table's own lengths and deck, set once the set-up page is closed.
-    await t.settings({"deck": "custom", "roles": DECK, **LENGTHS})
-    for g, (mine, theirs, centre) in enumerate(GAMES[:games], 1):
-        t.force(mine, dict(zip(BOTS, theirs)), centre)
-        await game(run, t, g, mine)
+    await t.settings({"deck": "custom", "roles": table.deck, **LENGTHS})
+    for g, (mine, theirs, centre) in enumerate(table.games[:games], 1):
+        t.force(mine, dict(zip(bots, theirs)), centre)
+        await game(run, t, f"g{g} {mine}", mine, table)
 
 
-async def game(run, t, g, mine):
-    tag = f"g{g} {mine}"
-    await run.tap(
-        f"{tag}: Start the game -> deal -> 04",
-        "^Start the game",
-        ["Look first"],
-        screen=True,
+async def guest_leg(run, t, table):
+    """The phone as a guest from the link to the next game; Ada hosts."""
+    code = await t.new_table()
+    if table.counted:
+        await t.host_settings({"seats": table.seats})
+    await run.cold("guest: first screen by a link", f"/join/{code}", ["Join"])
+    await run.rest("guest: join screen")
+    await run.type_name(GUEST, fresh=True)
+    # The host's name heads a guest's 02 (not in the semantics); Leave is its one control.
+    await run.tap("guest: Join -> 02", "^Join$", ["Leave"], screen=True)
+    await run.rest("guest: 02 the host's name, no Start, no Edit")
+    bots = table.bots(guest=True)
+    await joins(run, t, table, bots[1:], 3, "guest: ")
+    await run.rest(f"guest: 02 table, {WORDS[table.seats]} seated")
+    # What the host's Done does to a guest's 02: the deck arrives, face up.
+    await run.event(
+        "guest: 02 the host sets the deck (socket)",
+        lambda: t.host_settings({"deck": "custom", "roles": table.deck, **LENGTHS}),
+        [f"=Talk {LENGTHS['discussion_seconds'] // 60} min"],
+        # Only the deck's panel changes: a small share of the screen.
+        share=0.005,
     )
+    await run.rest("guest: 02 the deck as the host set it")
+    mine, theirs, centre = table.guest
+    t.force(mine, dict(zip(bots, theirs)), centre)
+    await game(run, t, f"guest {mine}", mine, table, guest=True)
+
+
+async def game(run, t, tag, mine, table, guest=False):
+    film = filming(run)
+    if guest:
+        await run.event(
+            f"{tag}: the host deals -> 04", t.host_start, ["Look first"], most=12
+        )
+    else:
+        await run.tap(
+            f"{tag}: Start the game -> deal -> 04",
+            "^Start the game",
+            ["Look first"],
+            screen=True,
+        )
     await run.rest(f"{tag}: 04 your card")
+    if film:
+        await run.watch(f"{tag}: 04 its clock", 3)
     await run.tap(
         f"{tag}: 04 hold the card",
         "^Your card, hidden",
@@ -122,35 +220,43 @@ async def game(run, t, g, mine):
         tolerate=True,
     )
     await run.tap(
-        f"{tag}: 04 Ready", "^Ready$", ["Ready ✓", "of 4 ready"], tolerate=True
+        f"{tag}: 04 Ready",
+        "^Ready$",
+        ["Ready ✓", f"of {table.seats} ready"],
+        tolerate=True,
     )
     await run.event(
         f"{tag}: 04 -> night (others ready)",
         lambda: t.all_ready(look=True),
-        ["Choose a card", "Choose", "Nothing to do", "sleeps"],
+        NIGHT,
+        # A film holds the card face up while the night opens, as a player does.
+        held=f"{tag}: 04 hold the card" if film else None,
     )
     await run.rest(f"{tag}: night {mine}", 2.5)
+    if film and mine in TURNS:
+        # A phone with nothing to choose holds no window open: its night ends at the
+        # table's least window, too soon for a look at the clock first.
+        await run.watch(f"{tag}: night its clock", 3)
     night = t.night()
-    if mine == "Drunk":
-        await run.tap(f"{tag}: night pick Left", "^Left", ["Swap with"], tolerate=True)
-        await run.tap(f"{tag}: night Swap", "^Swap with", ["Chosen"], tolerate=True)
-    elif mine == "Troublemaker":
-        await run.tap(
-            f"{tag}: night pick Bea", "^Bea", ["Choose 1 more"], tolerate=True
-        )
-        await run.tap(
-            f"{tag}: night pick Cal", "^Cal", ["Swap Bea", "Swap Cal"], tolerate=True
-        )
-        await run.tap(f"{tag}: night Swap", "^Swap ", ["Chosen"], tolerate=True)
-    if mine == "Villager":
-        await run.event(
+    for step, control, shows in TURNS.get(mine, []):
+        await run.tap(f"{tag}: night {step}", control, shows, tolerate=True)
+    if mine in TURNS:
+        # The phone acts last: the talk comes with its own last tap (that tap's
+        # final), so there is nothing left to time here (it read "never showed").
+        await run.wait(f"{tag}: night -> talk", lambda: night, ["Ready to vote"])
+    elif film:
+        # Nothing holds the window open past the table's least window (6 s), and a
+        # film's still and held card take part of it: the talk may already be there.
+        await run.wait(
             f"{tag}: night -> talk (window closes)", lambda: night, ["Ready to vote"]
         )
     else:
-        # The phone acts last: the talk comes with its own Swap (that tap's final), so
-        # there is nothing left to time here (it read "never showed", 30 s lost).
-        await run.wait(f"{tag}: night -> talk", lambda: night, ["Ready to vote"])
+        await run.event(
+            f"{tag}: night -> talk (window closes)", lambda: night, ["Ready to vote"]
+        )
     await run.rest(f"{tag}: 08 talk", 4)
+    if film:
+        await run.watch(f"{tag}: 08 its clock", 3)
     await run.tap(
         f"{tag}: 08 hold My night",
         "My night",
@@ -167,13 +273,28 @@ async def game(run, t, g, mine):
         ["Who dies today?", "Pick a name"],
     )
     await run.rest(f"{tag}: 09 vote", 3)
+    if film:
+        await run.watch(f"{tag}: 09 its clock", 3)
     await run.tap(f"{tag}: 09 pick Bea", "^Bea", ["Lock in Bea"], tolerate=True)
     await run.tap(f"{tag}: 09 Lock in", "^Lock in", ["Locked"], tolerate=True)
-    await run.event(f"{tag}: 09 -> end board reveal", t.all_lock, ["Play again"])
+    # A guest's end board has Leave and who deals next where the host's Play again is
+    # (words only: its torn Leave is not where a screen reader's board puts it).
+    foot = [f"={HOST_BOT} deals next"] if guest else ["Play again"]
+    await run.event(f"{tag}: 09 -> end board reveal", t.all_lock, foot)
     await run.rest(f"{tag}: 12 end board", 3)
-    await run.tap(
-        f"{tag}: Play again -> 02", "^Play again", ["Start the game"], screen=True
-    )
+    if film:
+        await run.story(f"{tag}: 12 What happened, step by step", "^What happened")
+    if guest:
+        await run.event(
+            f"{tag}: the host plays again -> 02",
+            t.host_play_again,
+            ["Scan to join"],
+            most=12,
+        )
+    else:
+        await run.tap(
+            f"{tag}: Play again -> 02", "^Play again", ["Start the game"], screen=True
+        )
     await run.rest(f"{tag}: 02 table again", 2)
 
 
@@ -186,8 +307,9 @@ TIMED = ("tap", "event", "cold")
 class _Names:
     """A run that only notes each moment's name, kind and leg."""
 
-    def __init__(self, leg):
+    def __init__(self, leg, film=False):
         self.leg, self.found = leg, []
+        self.args = SimpleNamespace(film="film" if film else "")
 
     def _note(self, name, kind):
         self.found.append({"name": name, "kind": kind, "leg": self.leg})
@@ -197,6 +319,12 @@ class _Names:
 
     async def rest(self, name, *_a, **_k):
         self._note(name, "screen")
+
+    async def watch(self, name, *_a, **_k):
+        self._note(name, "watch")
+
+    async def story(self, name, *_a, **_k):
+        self._note(name, "watch")
 
     async def tap(self, name, *_a, **_k):
         self._note(name, "tap")
@@ -223,6 +351,15 @@ class _NoTable:
     async def settings(self, _settings):
         return None
 
+    async def host_settings(self, _settings):
+        return None
+
+    async def host_start(self):
+        return None
+
+    async def host_play_again(self):
+        return None
+
     def force(self, *_a):
         return None
 
@@ -236,23 +373,36 @@ class _NoTable:
         return None
 
 
-def names(games=3):
-    """Every moment of the script, in order: [{name, kind, leg}]."""
+def names(games=3, table="four", film=False, played=None):
+    """Every moment of the script at `table`, in order: [{name, kind, leg}]. `played`:
+    the legs (default: as `legs` says)."""
+    at = TABLES[table]
+    played = played or legs(table, film)
 
     async def walk():
-        join, host = _Names("join"), _Names("host")
-        await join_leg(join, _NoTable())
-        await host_leg(host, _NoTable(), games)
-        return join.found + host.found
+        found = []
+        if "join" in played:
+            run = _Names("join", film)
+            await join_leg(run, _NoTable())
+            found += run.found
+        if "host" in played:
+            run = _Names("host", film)
+            await host_leg(run, _NoTable(), at, games)
+            found += run.found
+        if "guest" in played and at.guest:
+            run = _Names("guest", film)
+            await guest_leg(run, _NoTable(), at)
+            found += run.found
+        return found
 
     return asyncio.run(walk())
 
 
-def pick(wanted, games):
+def pick(wanted, games, table="four", film=False):
     """The moments named by `wanted` (comma-separated, each a case-insensitive part of
     a name), and the fewest games that reach them all. A word that names nothing is a
     LookupError that lists the names."""
-    every = names(3)
+    every = names(max(len(TABLES[table].games), games), table, film)
     timed = [m for m in every if m["kind"] in TIMED]
     if not wanted:
         chosen = [m for m in timed if _game(m) <= games]
@@ -287,19 +437,22 @@ def listing(moments):
 
 
 # Each moment in the owner's words (`just speed-verdict`'s sentence), by its name
-# without the game ("g1 Drunk: ").
+# without the game ("g1 Drunk: ") or the leg ("guest: ").
 PLAIN = {
     "first screen by a link (join)": "opening a table's link",
+    "first screen by a link": "opening a table's link",
     "first screen 01 (cold)": "opening the app",
     "Start a table -> 02": "Start a table",
-    "02 Bea joins (socket)": "a friend joining",
-    "02 Cal joins (socket)": "a friend joining",
-    "02 Dan joins (socket)": "a friend joining",
+    "Join -> 02": "Join",
+    "02 the number of seats is set (socket)": "the number of seats arriving",
+    **{f"02 {n} joins (socket)": "a friend joining" for n in NAMES},
+    "02 the host sets the deck (socket)": "the host's deck arriving",
     "Edit -> 03 set-up": "opening the set-up",
     "03 add a Minion": "adding a role",
     "03 take it out": "taking a role out",
     "Done -> 02": "Done on the set-up",
     "Start the game -> deal -> 04": "Start the game",
+    "the host deals -> 04": "the deal arriving",
     "04 hold the card": "holding your card",
     "04 Ready": "Ready on your card",
     "04 -> night (others ready)": "the night arriving",
@@ -307,6 +460,8 @@ PLAIN = {
     "night pick Bea": "picking a player at night",
     "night pick Cal": "picking a player at night",
     "night Swap": "Swap at night",
+    "night See": "See at night",
+    "night Copy": "Copy at night",
     "night -> talk (window closes)": "the talk arriving",
     "08 hold My night": "holding My night",
     "08 Ready to vote": "Ready to vote",
@@ -315,6 +470,7 @@ PLAIN = {
     "09 Lock in": "Lock in",
     "09 -> end board reveal": "the end board arriving",
     "Play again -> 02": "Play again",
+    "the host plays again -> 02": "the next game arriving",
 }
 
 
@@ -323,13 +479,32 @@ def plain(name):
     return PLAIN.get(name.split(": ", 1)[-1], name)
 
 
-def describe():
-    return (
-        "The moments of the game, in order, as `--moments` names them (a part of a\n"
-        "name is enough: 'hold the card' is each game's hold; with `--moments`, only\n"
-        "the games they need are played):\n" + listing(names(3))
-    )
+def describe(table=None):
+    """Every table's moments (or one table's): what a film plays, every kind, and
+    which of them phone-frames (no film) leaves out."""
+    out = [
+        "The moments of each table, in order, as `--moments` names the timed ones (a"
+        "\npart of a name is enough: 'hold the card' is each game's hold; with"
+        "\n`--moments`, only the games they need are played). A film plays the host and"
+        "\nguest legs, without the moments marked (no film); phone-frames plays the"
+        "\njoin and host legs (`four`, games 1 to 3, by default), without those marked"
+        "\n(film)."
+    ]
+    for name in [table] if table else TABLES:
+        at = TABLES[name]
+        plain_run = {m["name"] for m in names(len(at.games), name, False)}
+        out.append(f"\n{name}: {at} (the phone: {', '.join(at.roles())})")
+        filmed = names(len(at.games), name, True)
+        shot = {m["name"] for m in filmed}
+        for m in names(0, name, False, {"join"}) + filmed:
+            mark = "" if m["name"] in plain_run else "  (film)"
+            mark = mark if m["name"] in shot else "  (no film)"
+            out.append(f"  {m['leg']:5} {m['kind']:6} {m['name']}{mark}")
+    return "\n".join(out)
 
 
 if __name__ == "__main__":
-    print(describe())
+    a = argparse.ArgumentParser(description="the moments of each table")
+    a.add_argument("--table", default="", choices=["", *TABLES])
+    known, _ = a.parse_known_args()
+    print(describe(known.table or None))

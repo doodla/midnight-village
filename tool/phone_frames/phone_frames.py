@@ -2,8 +2,9 @@
 
 One phone (headless Chrome: Android's user agent, touch, `--width` x 915 CSS px at
 2.625 device pixels, the release web build as Vercel builds it, CanvasKit) plays the game in
-`script.py` (a guest joining by a link; a host setting up, then up to three games)
-while bots fill the table over the API.
+`script.py` at one of its tables (`--table`: a guest opening a link; a host setting up,
+then its games; with a film, a guest's whole game with a bot hosting) while bots, as
+many as the table has seats, fill it over the API.
 
 The profile: CPU slowed `--cpu` times (4 by default: Chrome's "mid-tier mobile",
 the factor Lighthouse uses to make a desktop core stand for a mid-range Android;
@@ -165,20 +166,52 @@ async def phone(browser, args, measuring, film=None):
 
 
 class Table:
-    """What the bots and the server do for the script (script.py's `t`)."""
+    """What the bots and the server do for the script (script.py's `t`). `names`: the
+    bots at the table, the host bot first when it hosts."""
 
-    def __init__(self, bots, api, seen, me, tokens, forced):
-        self.bots, self.api = bots, api
+    def __init__(self, bots, api, seen, me, tokens, forced, names=()):
+        self.bots, self.api, self.names = bots, api, list(names)
         self.seen, self.me, self.tokens, self.forced = seen, me, tokens, forced
 
     async def new_table(self):
         r = await self.bots.call(
-            "POST", "/lobbies/", "Ada", json={"game_type": "onuw", "defaults": "v2"}
+            "POST",
+            "/lobbies/",
+            script.HOST_BOT,
+            json={"game_type": "onuw", "defaults": "v2"},
         )
-        return r.json()["code"]
+        self.seen["code"] = r.json()["code"]
+        return self.seen["code"]
+
+    async def _host(self, method, path, body):
+        r = await self.bots.call(method, path, script.HOST_BOT, json=body)
+        if r.status_code >= 400:
+            raise RuntimeError(
+                f"the host bot's {method} {path} was refused: {r.status_code}"
+                f" {r.text[:300]}"
+            )
+        return r.json()
+
+    async def host_settings(self, settings):
+        """The host bot's set-up (its Done on 03, as the server sees it)."""
+        await self._host(
+            "PATCH", f"/lobbies/{self.seen['code']}/", {"settings": settings}
+        )
+
+    async def host_start(self):
+        """The host bot deals, with the game's roles forced (a DEBUG backend)."""
+        body = {"debug": {"forced_assignment": self.forced}}
+        got = await self._host("POST", f"/onuw/lobbies/{self.seen['code']}/start/", body)
+        self.seen["game"] = got["game_id"]
+
+    async def host_play_again(self):
+        await self._host("POST", f"/onuw/lobbies/{self.seen['code']}/play-again/", {})
 
     async def join(self, name):
-        return await self.bots.call("POST", f"/lobbies/{self.seen['code']}/join/", name)
+        r = await self.bots.call("POST", f"/lobbies/{self.seen['code']}/join/", name)
+        if r.status_code >= 400:
+            raise RuntimeError(f"{name} could not sit down: {r.status_code} {r.text[:200]}")
+        return r
 
     async def settings(self, settings):
         r = await self.bots.c.patch(
@@ -200,17 +233,17 @@ class Table:
         self.forced["center"] = centre
 
     async def all_ready(self, phase=None, look=False):
-        for n in script.BOTS:
+        for n in self.names:
             await self.bots.staged(
                 self.seen["game"], n, "ready", {"ready": True}, phase, look
             )
 
     def night(self):
-        return asyncio.ensure_future(self.bots.night(self.seen["game"], script.BOTS))
+        return asyncio.ensure_future(self.bots.night(self.seen["game"], self.names))
 
     async def all_lock(self):
-        ids = {n: self.bots.players[n][0] for n in script.BOTS}
-        for n in script.BOTS:
+        ids = {n: self.bots.players[n][0] for n in self.names}
+        for n in self.names:
             target = ids["Cal"] if n == "Bea" else ids["Bea"]
             await self.bots.staged(
                 self.seen["game"],
@@ -247,10 +280,33 @@ async def leg(run, ctx, play_it):
     return more, lost
 
 
+def watched(page, me, seen, tokens):
+    """The phone's own account, table and game, and its token, as its requests go."""
+
+    async def seen_response(resp):
+        if resp.request.method != "POST" or resp.status != 201:
+            return
+        if resp.url.endswith("/auth/guest/"):
+            me.update((await resp.json())["user"])
+        elif resp.url.endswith("/api/lobbies/"):
+            seen["code"] = (await resp.json())["code"]
+        elif resp.url.endswith("/start/"):
+            seen["game"] = (await resp.json())["game_id"]
+
+    page.on("response", seen_response)
+    page.on(
+        "request",
+        lambda req: tokens.__setitem__("h", req.headers["authorization"])
+        if "authorization" in req.headers
+        else None,
+    )
+
+
 async def play(args, measuring, boxes, plan, legs, games, film=None):
     api = args.api.rstrip("/") + "/api"
     bots = Bots(api)
-    for n in ("Ada", "Bea", "Cal", "Dan"):
+    seats = script.TABLES[args.table]
+    for n in dict.fromkeys([script.HOST_BOT, *seats.bots(), *seats.bots(True)]):
         await bots.guest(n)
     runs, lost, more = [], None, True
     async with async_playwright() as p:
@@ -282,24 +338,7 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
             run = Run(args, P, bots, boxes, measuring, plan)
             runs.append(run)
             seen, me, tokens, forced = {}, {}, {}, {}
-
-            async def seen_response(resp):
-                if resp.request.method != "POST" or resp.status != 201:
-                    return
-                if resp.url.endswith("/auth/guest/"):
-                    me.update((await resp.json())["user"])
-                elif resp.url.endswith("/api/lobbies/"):
-                    seen["code"] = (await resp.json())["code"]
-                elif resp.url.endswith("/start/"):
-                    seen["game"] = (await resp.json())["game_id"]
-
-            P.page.on("response", seen_response)
-            P.page.on(
-                "request",
-                lambda req: tokens.__setitem__("h", req.headers["authorization"])
-                if "authorization" in req.headers
-                else None,
-            )
+            watched(P.page, me, seen, tokens)
 
             async def start_route(route):
                 if route.request.method != "POST":
@@ -312,12 +351,21 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 await route.continue_(post_data=json.dumps(body))
 
             await P.page.route("**/onuw/lobbies/*/start/", start_route)
-            table = Table(bots, api, seen, me, tokens, forced)
-
-            async def host():
-                await script.host_leg(run, table, games)
-
-            more, lost = await leg(run, ctx, host())
+            table = Table(bots, api, seen, me, tokens, forced, seats.bots())
+            play_it = script.host_leg(run, table, seats, games)
+            more, lost = await leg(run, ctx, play_it)
+        if "guest" in legs and more and seats.guest:
+            # Leg 3: a guest's whole game, a bot hosting. The bots of the host leg still
+            # sit at its table (nobody sits at two): new ones, of the same names.
+            for n in seats.bots(True):
+                await bots.guest(n)
+            ctx, P = await phone(browser, args, measuring, film)
+            run = Run(args, P, bots, boxes, measuring, plan)
+            runs.append(run)
+            seen, me, tokens, forced = {}, {}, {}, {}
+            watched(P.page, me, seen, tokens)
+            table = Table(bots, api, seen, me, tokens, forced, seats.bots(True))
+            more, lost = await leg(run, ctx, script.guest_leg(run, table, seats))
         await browser.close()
     return runs, gpu, lost
 
@@ -334,7 +382,15 @@ def options():
     a.add_argument("--dump", action="store_true", help="print each screen's words")
     a.add_argument("--map-only", action="store_true", help="only the map pass")
     a.add_argument("--boxes", default="", help="keep the map pass here, reuse it")
-    a.add_argument("--games", type=int, default=3, help="games to play (1 to 3)")
+    a.add_argument(
+        "--games", type=int, default=3, help="the table's games to play (from 1)"
+    )
+    a.add_argument(
+        "--table",
+        default="four",
+        choices=list(script.TABLES),
+        help="where the phone sits (script.TABLES)",
+    )
     a.add_argument(
         "--moments",
         default="",
@@ -374,9 +430,10 @@ def film_it(film, lost):
 
 def planned(args):
     """(the plan, the legs to play, the games to play) for `--moments` and `--games`."""
+    film = bool(args.film)
     if not args.moments:
-        return Plan(), {"join", "host"}, args.games
-    chosen, games = script.pick(args.moments, args.games)
+        return Plan(), script.legs(args.table, film), args.games
+    chosen, games = script.pick(args.moments, args.games, args.table, film)
     names = [m["name"] for m in chosen]
     return Plan(names, names[-1]), {m["leg"] for m in chosen}, games
 
@@ -385,7 +442,7 @@ def main():
     args = options().parse_args()
     args.width = phone_width(args.width, args.film)
     if args.list:
-        print(script.describe())
+        print(script.describe(args.table))
         sys.exit(0)
     try:
         plan, legs, games = planned(args)
