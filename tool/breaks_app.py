@@ -336,7 +336,7 @@ APP: tuple[Break, ...] = (
                 "              ),\n            ],\n          ),\n          if (context.dress.isPaper)\n",
                 "              ),\n"
                 "              if (context.dress.isPaper)\n"
-                "                SizedBox(width: candle.width + candleGap),\n"
+                "                SizedBox(width: candle.width + Space.md),\n"
                 "            ],\n          ),\n          if (context.dress.isPaper)\n",
             ),
         ),
