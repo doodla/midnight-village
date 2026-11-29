@@ -207,7 +207,9 @@ A new check: docs/claude-architecture.md, "Adding a check" says when one is acce
 
 # Said in every brief: helpers burned half their steps polling a queued job.
 WAITING = """\
-A command that may take more than two minutes (tests, a build, screens, phone-frames, handover):
+`just handover` runs its slow steps in the background (exit 3): hand back without waiting.
+To block: `just handover --wait <file>` with Bash timeout 300000.
+A command that may take more than two minutes (tests, a build, screens, phone-frames):
 start it once with run_in_background, end your turn, you are woken when it exits.
 Never poll with a sleep loop (a hook refuses it). Heavy recipes queue themselves (`just heavy`)
 and say where they stand."""

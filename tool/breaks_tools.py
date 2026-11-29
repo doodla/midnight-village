@@ -9,15 +9,7 @@ PROVE_GUARDS_TEST = f"{GUARDRAILS}/test_prove_guards.py"
 # the harness's own files, held by the tests of test_prove_guards.py, which imports each
 HARNESS = tuple(
     f"tool/{name}.py"
-    for name in (
-        "prove_guards",
-        "breaks_kit",
-        "breaks_rules",
-        "breaks_verdict",
-        "breaks_server",
-        "breaks_tools",
-        "breaks_app",
-    )
+    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app".split()
 )
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
 LEAD_STATE = ".claude/hooks/lead_state.py"
@@ -514,6 +506,18 @@ TOOLS: tuple[Break, ...] = (
             ),
         ),
         tests=(f"{GUARDRAILS}/test_prove_guards_runs.py",),
+    ),
+    _tool(
+        "the_handover_reads_a_file_its_tip_lacks",
+        "the-wall",
+        "READY on a tip while its steps read a file made during the run that the tip lacks",
+        Edit(
+            "tool/handover_run.py",
+            "--untracked-files=all",
+            "--untracked-files=no",
+            within="at_tip",
+        ),
+        "test_handover_run.py::TheTree",
     ),
     _tool(
         "a_ticket_is_compared_with_main_not_its_spec_branch",

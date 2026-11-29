@@ -1,68 +1,66 @@
 #!/usr/bin/env python3
-"""The last thing a builder runs, and the only way to hand a piece over.
+"""The last thing a builder runs, and the only way to hand a piece over. It answers on the
+fast checks within a minute or so, and runs the slow steps without the builder waiting.
 
-    just handover <file to write>
+    just handover <file>           the fast steps now, then the slow ones in the background
+    just handover --wait <file>    the same, then waits for the slow ones, in pieces
+    just handover --again <file>   also runs again a slow step that failed on this commit
+    just handover --plan <file>    what it would run and what that costs; runs nothing
 
-Reviews kept bouncing on things a tool can know: work left uncommitted or
-unpushed in a worktree, checks "still running" or never run, a screen nobody
-looked at at a phone's size, a guard line or a spec section forgotten. This
-finds those out itself and writes them down, so the reader starts from facts,
-not from a summary.
+Reviews kept bouncing on things a tool can know: work left uncommitted or unpushed, checks
+"still running" or never run, a screen nobody looked at at a phone's size, a guard line or
+a spec section forgotten. This finds those out and writes them down, so the reader starts
+from facts, not from a summary.
 
-1. Refuses unless everything is committed, the branch is pushed, and it merges
-   with main without a conflict (it says the command that fixes each).
-2. Runs the checks this change reaches (`just piece-check`'s plan at both
-   widths and with every test file the change can reach, not only the nearest,
-   plus the end-to-end harness when the app or the server changed) and
-   records each as passed or FAILED with its time. When the app's code or assets
-   changed it also runs the golden tests and every test that scans all of `lib/`
-   (tool/lib_scans.py), which no import reaches and GitHub's
-   "Golden Tests" and "Widget Tests" do. A heavy step waits its turn in the queue
-   (tool/heavy.py).
-   It says which of GitHub's required checks ran here (tool/github_checks.py reads
-   them from the workflows and the ruleset): "READY (N of M of GitHub's checks run
-   here)" is the first line, and READY is never "GitHub will pass".
+1. Refuses unless everything is committed, the branch is pushed, and it merges with main
+   without a conflict (it says the command that fixes each).
+2. Plans every step this change reaches, each once, cheapest first: `just piece-check`'s
+   plan at both widths with every test file the change can reach, the end-to-end harness
+   when the app or the server changed, the deliberate breaks it reaches, the golden tests
+   and every test that scans all of `lib/` (tool/lib_scans.py) when the app's code or
+   assets changed, and the reached screen states drawn beside main at 412x915 and 360x640
+   on contact sheets (tool/handover_pictures.py).
+3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
+   `is_fast`) now and stops at the first failure, naming the step, its first failing line
+   and how to run it alone. They hold the builder at most tool/foreground.py's bound.
+4. Starts the slow steps ONCE for this commit, in the background through the heavy queue
+   (tool/handover_run.py), and returns at once saying what still runs and where. The file
+   is rewritten as each step ends; its first line says READY only when every step passed
+   on the commit it names (tool/handover_file.py). A second `just handover` on the same
+   commit attaches to the run, or returns its result.
+5. The file also says which of GitHub's required checks ran here (tool/github_checks.py):
+   READY is never "GitHub will pass"; the "Guards changed" and "Words added" lines the pull
+   request needs; the words that changed; whether a spec or the owner's feedback file was
+   touched.
 
-It carries on where it stopped: a check that passed and a set of pictures drawn
-on this very commit are kept, each recorded the moment it finishes. A run that is
-killed part way (a shell that ends a command after ten minutes) loses only the
-step it was in: run the same command again.
-
-3. Draws every screen state the change reaches, main beside this change, at
-   412x915 and 360x640, and puts the ones whose pixels changed on contact
-   sheets (tool/handover_pictures.py, frontend/tool/handover_sheet.py).
-4. Works out the "Guards changed" lines the pull request needs, the words that
-   changed (before and after), and whether a spec or the owner's feedback file
-   was touched.
-5. Writes all of it to the file, in one fixed shape. Exit 0 only when every
-   check passed and every reached state could be drawn.
-
-`--plan` prints what it would run and what that costs, and runs nothing.
+Exit 0 only when READY, 1 when FAILED or STOPPED, 3 while the slow steps still run in the
+background (hand back; a reviewer starts from the file once it says READY, or from
+`just handover --wait <file>`, which answers within the bound: run it again on exit 3).
 """
 
 import importlib.util
-import json
-import os
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import heavy  # noqa: E402
+import foreground  # noqa: E402
+import handover_file  # noqa: E402
+import handover_run  # noqa: E402
 import pub_flag  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
+from handover_file import FAILED, RUNNING, SKIPPED, WAITING  # noqa: E402
+from handover_pictures import SIZES  # noqa: E402
 
-# What the harness and a drawn state cost, in seconds: said before anything runs.
-HARNESS_SECONDS, STATE_SECONDS, DRAW_START = 180, 2, 25
+# What the harness, a drawn state, the golden tests and the breaks cost, in seconds (the
+# medians of 37 hand-overs, 22-29 Nov 2026): said before anything runs, and the order.
+HARNESS_SECONDS, STATE_SECONDS, DRAW_START = 220, 2, 25
+GOLDEN_SECONDS, BREAKS_SECONDS = 120, 120
 HARNESS_FOR = ("frontend/lib/", "backend/apps/", "backend/config/", "contract_samples/")
 # A change under these can change a golden picture or fail a scan of all of lib/.
 APP_CODE = ("frontend/lib/", "frontend/assets/")
-GOLDEN_SECONDS = 120
-SPEC_FOR = ("frontend/lib/features/", "frontend/lib/design_system/copy/")
-OWNER_FEEDBACK = "docs/dev/owner-feedback.md"
 
 
 def tool(name: str):
@@ -122,9 +120,7 @@ def not_ready() -> list[str]:
             f"{ahead} (here: {head[:9]}, remote: {pushed[:9] or 'none'}).\n"
             f"    fix: `git push -u origin {branch}`. A reviewer can only read what is pushed."
         )
-    merged = git(
-        "merge-tree", "--write-tree", "--name-only", onto, "HEAD", check=False
-    )
+    merged = git("merge-tree", "--write-tree", "--name-only", onto, "HEAD", check=False)
     if merged.returncode == 1:
         files = [line for line in merged.stdout.splitlines()[1:] if line.strip()]
         files = files[: files.index("")] if "" in files else files
@@ -185,326 +181,136 @@ def guess(what: str, command: list[str], piece) -> int:
     if "tests that scan" in what:
         files = len(command) - 2 - len(SCAN_FLAGS)
         return piece.FRONTEND_START + piece.FRONTEND_FILE * files
+    if what == handover_file.PICTURES:
+        return (DRAW_START + STATE_SECONDS * (len(command) - 6)) * 2 * len(SIZES)
+    if "deliberate breaks" in what:
+        return BREAKS_SECONDS
     return GOLDEN_SECONDS if "golden" in what else piece.guess(what, command)
 
 
-def run_quietly(command, folder: Path, what: str, started: float, log: Path) -> bool:
-    """Runs a step with its output kept in `log` (the harness alone prints tens of
-    thousands of lines): a line every 30 s says it is alive, and a step that
-    fails shows its last lines and where the rest is. A heavy step waits its turn in
-    the queue (tool/heavy.py), which says where it stands here, not in the log."""
-    log.parent.mkdir(parents=True, exist_ok=True)
-    say = os.dup(2)
-    with log.open("w") as out:
-        process = subprocess.Popen(
-            heavy.wrap(command, what),
-            cwd=folder,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            pass_fds=(say,),
-            env={**os.environ, "HEAVY_SAY_FD": str(say)},
-        )
-        os.close(say)
-        while True:
-            try:
-                code = process.wait(timeout=30)
-                break
-            except subprocess.TimeoutExpired:
-                print(
-                    f"   ... still running after {time.monotonic() - started:.0f} s: {what}",
-                    flush=True,
-                )
-    if code != 0:
-        tail = log.read_text(errors="replace").splitlines()[-40:]
-        print("\n".join(f"   | {line[:200]}" for line in tail))
-        print(f"   (all of it: {log})")
-    return code == 0
+def every_step(changed, piece, states, base, head) -> list[tuple[str, str, list[str]]]:
+    """Every step the hand-over runs, each once, cheapest first; the pictures are a step."""
+    steps = steps_for(changed, piece)
+    if states:
+        shots = handover_run.state_path(head).parent / "pictures.json"
+        draw = [sys.executable, "tool/handover_pictures.py", "--json", str(shots)]
+        steps.append((handover_file.PICTURES, ".", [*draw, base, head, *states]))
+    once = {" ".join(c): (what, folder, c) for what, folder, c in steps}
+    return sorted(once.values(), key=lambda s: guess(s[0], s[2], piece))
 
 
-def run_checks(steps, head: str, piece, kept: Path) -> list[dict]:
-    """Each step's result on this commit; one that already passed on it is kept."""
-    before = json.loads(kept.read_text()) if kept.is_file() else {}
-    results = []
-    for number, (what, folder, command) in enumerate(steps, 1):
-        key = " ".join(command)
-        was = before.get(key)
-        if was and was["ok"]:
-            print(
-                f"== {number}/{len(steps)} {what}: passed on this commit already",
-                flush=True,
-            )
-            results.append(
-                {
-                    **was,
-                    "what": what,
-                    "again": False,
-                    "folder": folder,
-                    "command": command,
-                }
-            )
-            continue
-        print(f"\n== {number}/{len(steps)} {what}", flush=True)
-        started = time.monotonic()
-        log = (
-            kept.parent / "logs" / f"{number}-{what.split()[0]}-{what.split()[-1]}.log"
-        )
-        ok = run_quietly(command, ROOT / folder, what, started, log)
-        result = {
-            "ok": ok,
-            "seconds": round(time.monotonic() - started),
-            "what": what,
-            "again": True,
-            "log": "" if ok else str(log),
-            "folder": folder,
-            "command": command,
-        }
-        print(
-            f"== {'ok' if ok else 'FAILED'} in {result['seconds']} s: {what}",
-            flush=True,
-        )
-        results.append(result)
-        before[key] = {"ok": ok, "seconds": result["seconds"]}
-        kept.parent.mkdir(parents=True, exist_ok=True)
-        kept.write_text(json.dumps(before))
-    return results
+def plan_text(state: dict, steps, piece) -> list[str]:
+    fast = [s for s in steps if piece.is_fast(s[2])]
+    slow = [s for s in steps if not piece.is_fast(s[2])]
 
+    def cost(part) -> str:
+        return piece.minutes(sum(guess(w, c, piece) for w, _, c in part))
 
-# ---- 4. the facts ----------------------------------------------------------------
-
-
-def words_changed(base: str, copy) -> list[tuple[str, str, str]]:
-    """(key, words on main, words now) for each copy key added, removed or reworded."""
-
-    def keys(classes) -> dict[str, str]:
-        return {
-            f"{item['name']}.{member['name']}": (
-                " · ".join(member["words"])
-                or ("(put together in code)" if member["built"] else member["same_as"])
-            )
-            for item in classes
-            for member in item["members"]
-        }
-
-    now = keys(copy.all_copy())
-    folder = copy.COPY.relative_to(ROOT)
-    with tempfile.TemporaryDirectory() as scratch:
-        for name in git(
-            "ls-tree", "-r", "--name-only", base, "--", str(folder), check=False
-        ).stdout.split():
-            (Path(scratch) / Path(name).name).write_text(
-                git("show", f"{base}:{name}").stdout
-            )
-        was = keys(
-            [
-                {**item}
-                for path in sorted(Path(scratch).glob("*.dart"))
-                for item in copy.parse(path)
-                if item["members"]
-            ]
-        )
-    return [
-        (key, was.get(key, ""), now.get(key, ""))
-        for key in sorted(set(was) | set(now))
-        if was.get(key) != now.get(key)
-    ]
-
-
-def facts(changed: list[str], base: str) -> dict:
-    guards = [path for path, _, _ in tool("guard_edits").edited_guards(base)]
-    specs = [c for c in changed if c.startswith("docs/specs/")]
-    screen_code = [
-        c
-        for c in changed
-        if c.startswith(SPEC_FOR) and not c.endswith((".g.dart", ".freezed.dart"))
-    ]
-    return {
-        "guards": guards,
-        "more_words": [
-            (item["name"], item["added"])
-            for item in (lambda w: w.grown(w.copy_at(base), w.by_class(w.all_copy())))(
-                tool("words_added")
-            )
-        ],
-        "words": words_changed(base, tool("copy_page")),
-        "specs": specs,
-        "screen_code": screen_code,
-        "owner_feedback": OWNER_FEEDBACK in changed,
-    }
-
-
-# ---- 5. the file -----------------------------------------------------------------
-
-
-def write(
-    path: Path,
-    branch: str,
-    head: str,
-    behind: int,
-    changed,
-    results,
-    shots,
-    states,
-    why_all,
-    found,
-    rows=None,
-) -> bool:
-    failed = [r for r in results if not r["ok"]]
-    ready = not failed and not shots["missing"]
-    cell = lambda text: (text or "(none)").replace("|", "\\|").replace("\n", " ")  # noqa: E731
-    said = (
-        tool("github_checks").headline(rows, ready)
-        if rows
-        else "READY"
-        if ready
-        else "NOT READY"
-    )
     out = [
-        f"**{said}**: "
-        + (
-            "every check run here passed and every reached state was drawn. READY does not"
-            " say GitHub will pass: its other checks are in the table below."
-            if ready
-            else "see FAILED below."
-        ),
-        "",
-        f"# Hand-over: {branch} at {head[:9]}",
-        "",
+        f"handover: {state['branch']} at {state['head'][:9]}, {len(state['changed'])} changed"
+        f" files, {state['behind']} commits behind {state['onto']}.",
+        f"handover: {len(fast)} fast steps now (about {cost(fast)}), cheapest first, stopping at"
+        f" the first failure; then {len(slow)} slow steps in the background (about {cost(slow)}).",
     ]
-    if shots["sheets"]:
-        out += [
-            "",
-            "Look first (main | this change | changed pixels in red, at 412x915 and 360x640):",
-        ]
-        out += [f"- {sheet}" for sheet in shots["sheets"]]
-    if rows:
-        out += ["", "## GitHub's required checks, and how many ran here", ""]
-        out += tool("github_checks").table(rows)
-    out += [
-        "",
-        "## Ready",
-        "",
-        f"- Committed and pushed: `origin/{branch}` is {head[:9]}.",
-        f"- Merges with main without a conflict ({behind} commits behind it).",
-        "",
-        f"## Checks, run on {head[:9]}",
-        "",
-        "| Result | Time | Step |",
-        "|---|---|---|",
-    ]
-    for r in results:
-        note = "" if r["again"] else " (passed earlier on this same commit)"
-        out.append(
-            f"| {'passed' if r['ok'] else '**FAILED**'} | {r['seconds']} s | {r['what']}{note} |"
+    for number, (what, _, command) in enumerate(steps, 1):
+        where = "now" if piece.is_fast(command) else "background"
+        took = piece.minutes(guess(what, command, piece))
+        out.append(f"  {number}. {what}  ({where}, about {took})")
+    return out
+
+
+def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
+    """This tip's state: its steps, with what already passed on it kept (and a slow step
+    that failed on it, unless `--again`), and the facts the file says."""
+    screens, shots_of = tool("piece_screens"), tool("handover_pictures")
+    onto, base = base_ref(ROOT), change_base(ROOT) or "HEAD"
+    head = git("rev-parse", "HEAD").stdout.strip()
+    changed = piece.changed_files(base)
+    states, why_all = shots_of.reached_states(changed, screens)
+    steps = every_step(changed, piece, states, base, head)
+    path = handover_run.state_path(head)
+    state = {
+        "root": str(ROOT),
+        "branch": git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip(),
+        "head": head,
+        "onto": onto,
+        "behind": int(git("rev-list", "--count", f"HEAD..{onto}").stdout or 0),
+        "changed": changed,
+        "states": states,
+        "why_all": why_all,
+        "bound": foreground.FOREGROUND_SECONDS,
+        "foreground": [],
+        "pictures": None,
+    }
+    before, again = handover_run.load(path), "--again" in argv
+    state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again)
+    handover_run.drawn(state, path)
+    if "--plan" not in argv:
+        state["found"] = handover_file.facts(changed, base)
+    return state, path, steps
+
+
+def report(state: dict, path: Path, target: Path, said: str) -> int:
+    """What the builder reads: the verdict, what still runs and where the answer lands.
+    Exit 0 READY, 1 FAILED or STOPPED, 3 still running in the background."""
+    print(f"\nhandover: wrote {target}")
+    for sheet in (state.get("pictures") or {}).get("sheets") or []:
+        print(f"handover: look at {sheet}")
+    if said == "RUNNING":
+        left = [s["what"] for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+        print(
+            f"handover: NOT READY yet, {len(left)} steps still to run in the background:"
         )
-    out += [
-        f"- The output of `{r['what']}`: `{r['log']}`" for r in results if r.get("log")
-    ]
-    out += ["", "## Screens", ""]
-    if not states:
-        out.append("No app file that a screen draws changed: nothing to look at.")
-    else:
-        out.append(
-            f"{len(states)} catalogue states can be reached by this change"
-            + (f" ({why_all})" if why_all else "")
-            + "."
+        print("\n".join(f"  - {what}" for what in left))
+        print(
+            f"handover: {target} fills in as each ends and says READY only when all have"
+            f" passed on {state['head'][:9]}. The run's log: {path.parent / 'background.log'}."
+            f" To block: `just handover --wait {target}` (answers within"
+            f" {foreground.FOREGROUND_SECONDS} s, so give the Bash tool timeout 300000;"
+            " exit 3 means still running: run it again)."
         )
-        out.append(
-            f"- Pixels changed in {len(shots['changed'])}: "
-            + (", ".join(f"`{s}`" for s in shots["changed"]) or "none")
-        )
-        if shots["new"]:
-            out.append(
-                "- New (main has no such state): "
-                + ", ".join(f"`{s}`" for s in shots["new"])
-            )
-        if shots["missing"]:
-            out.append(
-                "- **FAILED to draw**: " + ", ".join(f"`{s}`" for s in shots["missing"])
-            )
-        same = [
-            s
-            for s in states
-            if s not in shots["changed"]
-            and s not in shots["new"]
-            and s not in shots["missing"]
-        ]
-        out.append(
-            f"- Identical to main at both sizes ({len(same)}): "
-            + (", ".join(f"`{s}`" for s in same) or "none")
-        )
-        out.append(
-            "- Each changed state alone, full size: `frontend/build/handover/<state>-<width>x<height>.png`"
-        )
-        for state, was, now in shots.get("wordier", []):
-            out.append(
-                f"- More words on screen at once: `{state}` shows {now}, main shows {was}."
-            )
-    out += ["", "## For the pull request", ""]
-    if found["guards"]:
-        out += [
-            "This change edits guard files. The description needs, under `Guards changed`:",
-            "",
-            "```",
-            "Guards changed",
-        ]
-        out += [f"- {Path(g).name}: <why, in a sentence>" for g in found["guards"]] + [
-            "```"
-        ]
-    else:
-        out.append("No guard file is edited: no `Guards changed` section needed.")
-    if found.get("more_words"):
-        out += [
-            "",
-            "This change adds words a player reads. The description needs, under `Words added`:",
-            "",
-            "```",
-            "Words added",
-        ]
-        out += [
-            f"- {name}: <why, in a sentence>   (+{added})"
-            for name, added in found["more_words"]
-        ]
-        out += ["```"]
-    out += ["", "## Words", ""]
-    if found["words"]:
-        out += ["| Key | On main | Now |", "|---|---|---|"]
-        out += [
-            f"| `{key}` | {cell(was)} | {cell(now)} |"
-            for key, was, now in found["words"]
-        ]
-    else:
-        out.append("No word a player reads changed.")
-    out += ["", "## Spec and the owner's feedback", ""]
-    if found["specs"]:
-        out.append("Spec files changed: " + ", ".join(f"`{s}`" for s in found["specs"]))
-    elif found["screen_code"]:
-        out.append(
-            f"**No spec file changed**, though {len(found['screen_code'])} screen or copy files did"
-            " (the first: `"
-            + found["screen_code"][0]
-            + "`). Either the spec already says this, or it is now out of date: say which."
-        )
-    else:
-        out.append("No screen or copy file changed, and no spec file.")
-    out.append(
-        f"`{OWNER_FEEDBACK}` "
-        + ("was changed." if found["owner_feedback"] else "was not changed.")
+        return 3
+    print(f"handover: {handover_file.first_line(state, None).split('**: ', 1)[-1]}")
+    return 0 if said == "READY" else 1
+
+
+def fast_failure(state: dict) -> None:
+    bad = next(s for s in state["steps"] if s["status"] == FAILED)
+    folder = "" if bad["folder"] == "." else f"cd {bad['folder']} && "
+    print(
+        f"\nhandover: stopped at the first failure, `{bad['what']}`:\n"
+        f"   {bad['first_failure']}\n   (all of it: {bad['log']})\n"
+        f"   Fix: run it alone (`{folder}{' '.join(bad['command'])}`), fix what it names,"
+        " commit, push, then `just handover` again. The slow steps did not start."
     )
-    out += ["", f"## Changed files ({len(changed)})", ""] + [
-        f"- `{name}`" for name in changed
-    ]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(out) + "\n")
-    return ready
+
+
+def run(state: dict, path: Path, checks, started: float) -> str | None:
+    """The fast steps now, then the slow ones in the background: the verdict when it is
+    known already, else None (the background run has started)."""
+    said = handover_file.verdict(state)
+    if said in ("READY", "FAILED"):
+        print(f"\nhandover: every step has its result on this commit already ({said}).")
+        for step in state["steps"]:
+            if step["status"] == WAITING:
+                step["status"] = SKIPPED
+        return handover_run.publish(state, path, checks)
+    handover_run.publish(state, path, checks)
+    fast = handover_run.fast_part(state, path, started, checks)
+    said = handover_run.publish(state, path, checks)
+    if fast == "failed":
+        fast_failure(state)
+    if said != "RUNNING":
+        return said
+    handover_run.start(path)
+    return None
 
 
 def main(argv: list[str]) -> int:
+    started = time.monotonic()
     names = [a for a in argv if not a.startswith("--")]
     if len(names) != 1:
-        print(
-            "usage: just handover <file to write>   (--plan: what it would run, and nothing else)",
-            file=sys.stderr,
-        )
+        print(USAGE, file=sys.stderr)
         return 2
     problems = not_ready()
     if problems:
@@ -512,36 +318,9 @@ def main(argv: list[str]) -> int:
         for number, problem in enumerate(problems, 1):
             print(f" {number}. {problem}\n", file=sys.stderr)
         return 1
-    piece, screens = tool("piece_check"), tool("piece_screens")
-    shots_of = tool("handover_pictures")
-    onto, base = base_ref(ROOT), change_base(ROOT) or "HEAD"
-    head = git("rev-parse", "HEAD").stdout.strip()
-    branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-    behind = int(git("rev-list", "--count", f"HEAD..{onto}").stdout or 0)
-    changed = piece.changed_files(base)
-    steps = steps_for(changed, piece)
-    states, why_all = shots_of.reached_states(changed, screens)
-    cost = sum(guess(what, command, piece) for what, _, command in steps)
-    drawing = (
-        (DRAW_START + STATE_SECONDS * len(states)) * 2 * len(shots_of.SIZES)
-        if states
-        else 0
-    )
-    print(
-        f"handover: {branch} at {head[:9]}, {len(changed)} changed files, {behind} commits behind {onto}."
-    )
-    print(
-        f"handover: {len(steps)} checks (about {piece.minutes(cost)}), then {len(states)} states drawn at two sizes from this change and from main (about {piece.minutes(drawing)})."
-    )
-    print(
-        "  It carries on where it stopped: a check that passed and a set of pictures"
-        " drawn on this commit are kept. If your shell ends a command after ten"
-        " minutes, run the same command again."
-    )
-    for number, (what, _, command) in enumerate(steps, 1):
-        print(
-            f"  {number}. {what}  (about {piece.minutes(guess(what, command, piece))})"
-        )
+    piece = tool("piece_check")
+    state, path, steps = tip_state(argv, piece)
+    print("\n".join(plan_text(state, steps, piece)))
     gh = tool("github_checks")
     checks = gh.required_checks(ROOT)
     if "--plan" in argv:
@@ -549,39 +328,40 @@ def main(argv: list[str]) -> int:
         print("\nhandover: if every step passes, of GitHub's required checks:")
         print("\n".join(gh.table(gh.judge(checks, would))))
         return 0
-    out = ROOT / "frontend" / "build" / "handover"
-    results = run_checks(steps, head, piece, out / f"checks-{head[:12]}.json")
-    shots = (
-        shots_of.pictures(states, base, out, head)
-        if states
-        else {"changed": [], "missing": [], "sheets": [], "new": []}
-    )
     target = Path(names[0]).resolve()
-    rows = gh.judge(checks, results)
-    ready = write(
-        target,
-        branch,
-        head,
-        behind,
-        changed,
-        results,
-        shots,
-        states,
-        why_all,
-        facts(changed, base),
-        rows,
-    )
-    print("\nGitHub's required checks:")
-    print("\n".join(gh.table(rows)))
-    print(f"\nhandover: wrote {target}")
-    for sheet in shots["sheets"]:
-        print(f"handover: look at {sheet}")
-    print(
-        f"handover: {gh.headline(rows, ready)}."
-        if ready
-        else "handover: NOT READY (the file says what failed)."
-    )
-    return 0 if ready else 1
+    handover_run.add_target(path, target)
+    running = handover_run.holder()
+    if running and running.get("head") == state["head"]:
+        print(
+            f"\nhandover: attached to the background run on this commit (pid {running['pid']})."
+        )
+        state = handover_run.load(path) or state
+        handover_file.write(state, [target], checks)
+    else:
+        if running:
+            print(
+                f"\nhandover: stopping the run of an older commit ({running['head'][:9]})."
+            )
+            handover_run.stop(running)
+        said = run(state, path, checks, started)
+        if said is not None:
+            return report(state, path, target, said)
+    if "--wait" in argv:
+        print(
+            f"\nhandover: waiting, at most {foreground.left(started):.0f} s more in this call:"
+        )
+        said = handover_run.wait(path, started, checks)
+        state = handover_run.load(path) or state
+        return report(state, path, target, said)
+    state = handover_run.load(path) or state
+    return report(state, path, target, handover_file.verdict(state))
+
+
+USAGE = f"""usage: just handover <file> [--wait] [--again] [--plan]
+  --wait   block until the slow steps end, answering within {foreground.FOREGROUND_SECONDS} s
+           (exit 3: still running, run it again)
+  --again  run again a slow step that failed on this commit
+  --plan   print what it would run and run nothing"""
 
 
 if __name__ == "__main__":

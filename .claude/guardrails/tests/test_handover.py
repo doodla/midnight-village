@@ -6,11 +6,10 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 import contextlib
 import importlib.util
 import io
-import os
+import json
 import subprocess
 import tempfile
 import unittest
-import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -134,41 +133,46 @@ class Refusals(unittest.TestCase):
         self.assertFalse((Path(self.tmp.name) / "handover.md").exists())
 
 
-class TheFile(unittest.TestCase):
-    """The hand-over file has one shape, and never says ready when it is not."""
-
-    def write(self, results, shots, found=None, states=("09-vote",)):
-        tool = load(REPO)
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "out" / "handover.md"
-            ready = tool.write(
-                path,
-                "piece",
-                "a" * 40,
-                2,
-                ["frontend/lib/x.dart"],
-                results,
-                shots,
-                list(states),
-                "",
-                found
-                or {
-                    "guards": [],
-                    "words": [],
-                    "specs": [],
-                    "screen_code": [],
-                    "owner_feedback": False,
-                },
-            )
-            return ready, path.read_text()
-
-    PASSED = {"ok": True, "seconds": 12, "what": "analyze", "again": True}
-    FAILED = {
-        "ok": False,
-        "seconds": 40,
-        "what": "the end-to-end harness",
-        "again": True,
+def tip(steps, pictures=None, found=None, states=("09-vote",), stopped=""):
+    return {
+        "root": str(REPO),
+        "branch": "piece",
+        "head": "a" * 40,
+        "behind": 2,
+        "changed": ["frontend/lib/x.dart"],
+        "states": list(states),
+        "why_all": "",
+        "bound": 270,
+        "pictures": pictures,
+        "run": {"stopped": stopped},
+        "found": found
+        or {
+            "guards": [],
+            "words": [],
+            "specs": [],
+            "screen_code": [],
+            "owner_feedback": False,
+        },
+        "steps": steps,
     }
+
+
+def done(what, status="passed", **more):
+    return {
+        "what": what,
+        "folder": ".",
+        "command": ["just", what],
+        "part": "slow",
+        "status": status,
+        "seconds": 12,
+        **more,
+    }
+
+
+class TheFile(unittest.TestCase):
+    """The hand-over file has one shape, and its first line says READY only when every step
+    passed on the tip it names."""
+
     DRAWN = {
         "changed": ["09-vote"],
         "new": [],
@@ -176,9 +180,16 @@ class TheFile(unittest.TestCase):
         "sheets": ["/x/sheet-1.png"],
     }
 
+    def write(self, state):
+        files = load(REPO).handover_file
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "out" / "handover.md"
+            said = files.write(state, [path])
+            return said, path.read_text()
+
     def test_every_section_is_there_in_order(self):
-        ready, text = self.write([self.PASSED], self.DRAWN)
-        self.assertTrue(ready)
+        said, text = self.write(tip([done("analyze")], self.DRAWN))
+        self.assertEqual(said, "READY")
         heads = [line for line in text.splitlines() if line.startswith("#")]
         self.assertEqual(
             [h.split(",")[0].split(" (")[0] for h in heads],
@@ -193,26 +204,54 @@ class TheFile(unittest.TestCase):
                 "## Changed files",
             ],
         )
-        self.assertIn("**READY**", text)
-        # the pictures come before anything else a reader could stop at
+        self.assertTrue(text.startswith("**READY**"))
         self.assertLess(text.index("/x/sheet-1.png"), text.index("## Ready"))
 
-    def test_a_failed_check_is_not_ready_and_is_named(self):
-        ready, text = self.write([self.PASSED, self.FAILED], self.DRAWN)
-        self.assertFalse(ready)
-        self.assertIn("**NOT READY**", text)
-        self.assertIn("| **FAILED** | 40 s | the end-to-end harness |", text)
-        self.assertNotIn("unknown", text.lower())
+    def test_a_failed_step_is_not_ready_and_its_first_failure_is_named(self):
+        bad = done(
+            "test-harness", "FAILED", first_failure="FAILED test_vote", log="/l.log"
+        )
+        said, text = self.write(tip([done("analyze"), bad], self.DRAWN))
+        self.assertEqual(said, "FAILED")
+        self.assertTrue(
+            text.startswith("**NOT READY**: `test-harness` FAILED"), text[:120]
+        )
+        self.assertIn("FAILED test_vote", text.splitlines()[0])
+        self.assertIn("`just handover --again <file>`", text.splitlines()[0])
+        self.assertIn("| **FAILED** | 12 s | test-harness (background) |", text)
+        self.assertIn("`/l.log`", text)
+
+    def test_running_and_not_started_can_never_be_read_as_ready(self):
+        steps = [
+            done("analyze"),
+            done("test-fast", "running", since=0, log="/r.log"),
+            done("test-harness", "not yet started"),
+        ]
+        said, text = self.write(tip(steps))
+        self.assertEqual(said, "RUNNING")
+        first = text.splitlines()[0]
+        self.assertTrue(first.startswith("**NOT READY**: STILL RUNNING"), first)
+        self.assertIn("2 of 3 steps", first)
+        self.assertNotIn("**READY", text)
+        self.assertIn("| running |", text)
+        self.assertIn("| not yet started | - |", text)
+        self.assertIn("Not drawn yet", text)
+
+    def test_a_stopped_run_says_why_and_is_not_ready(self):
+        steps = [done("analyze"), done("test-fast", "not yet started")]
+        said, text = self.write(tip(steps, stopped="the branch moved to bbbbbbbbb"))
+        self.assertEqual(said, "STOPPED")
+        self.assertIn("the branch moved to bbbbbbbbb", text.splitlines()[0])
+        self.assertNotIn("**READY", text)
 
     def test_a_state_that_could_not_be_drawn_is_not_ready(self):
         shots = {"changed": [], "new": [], "missing": ["09-vote"], "sheets": []}
-        ready, text = self.write([self.PASSED], shots)
-        self.assertFalse(ready)
+        said, text = self.write(tip([done("analyze")], shots))
+        self.assertEqual(said, "FAILED")
         self.assertIn("FAILED to draw", text)
 
-    def test_a_check_kept_from_an_earlier_run_says_so(self):
-        kept = {**self.PASSED, "again": False}
-        _, text = self.write([kept], self.DRAWN)
+    def test_a_step_kept_from_an_earlier_run_says_so(self):
+        _, text = self.write(tip([done("analyze", kept=True)], self.DRAWN))
         self.assertIn("passed earlier on this same commit", text)
 
     def test_guards_words_and_a_missing_spec_are_spelled_out(self):
@@ -223,44 +262,16 @@ class TheFile(unittest.TestCase):
             "screen_code": ["frontend/lib/features/game/vote.dart"],
             "owner_feedback": False,
         }
-        _, text = self.write([self.PASSED], self.DRAWN, found)
+        _, text = self.write(tip([done("analyze")], self.DRAWN, found))
         self.assertIn("- type_guard_test.dart: <why, in a sentence>", text)
         self.assertIn("| `VoteCopy.lock` | Lock | Lock my vote |", text)
         self.assertIn("**No spec file changed**", text)
         self.assertIn("owner-feedback.md` was not changed", text)
 
 
-class OnlyOnThisCommit(unittest.TestCase):
-    def setUp(self):
-        # The steps here run at once, not in the machine's heavy queue: a speed verdict
-        # holding every slot (or three suites) made these tests wait for it.
-        patch = unittest.mock.patch.dict(os.environ, {"HEAVY_SLOT": "1"})
-        patch.start()
-        self.addCleanup(patch.stop)
-
-    def test_a_run_killed_part_way_keeps_what_it_finished(self):
-        """The first check is recorded the moment it ends, before the second
-        starts: a kill during the second loses only the second."""
-        import sys
-
-        tool, piece = load(REPO), load(REPO).tool("piece_check")
-        with tempfile.TemporaryDirectory() as tmp:
-            kept = Path(tmp) / "checks.json"
-            seen = Path(tmp) / "seen"
-            first = ("first", ".", [sys.executable, "-c", "pass"])
-            # the second step reads what is on disk while it runs
-            second = (
-                "second",
-                ".",
-                [
-                    sys.executable,
-                    "-c",
-                    f"import shutil; shutil.copy({str(kept)!r}, {str(seen)!r})",
-                ],
-            )
-            with contextlib.redirect_stdout(io.StringIO()):
-                tool.run_checks([first, second], "a" * 40, piece, kept)
-            self.assertIn(" ".join(first[2]), seen.read_text())
+class Pictures(unittest.TestCase):
+    """The pictures belong to their step: kept with it, drawn again with it, and READY
+    never describes contact sheets that are not there."""
 
     def test_pictures_drawn_on_this_commit_are_not_drawn_again(self):
         pictures = load(REPO).tool("handover_pictures")
@@ -292,43 +303,94 @@ class OnlyOnThisCommit(unittest.TestCase):
                     pictures.pictures(["09-vote"], "base", out, "a" * 40)
                     self.assertEqual(first, 4)
                     self.assertEqual(len(drawn), 4, "the second run drew nothing again")
-                    # another commit, or other states, is drawn afresh
                     pictures.pictures(["09-vote", "08-talk"], "base", out, "a" * 40)
                     self.assertEqual(len(drawn), 8)
             finally:
                 pictures.subprocess.run = real_run
 
-    def test_a_step_that_passed_on_this_commit_is_not_run_again(self):
-        import sys
+    def kept(self, tmp: Path, again: bool, sheet_there: bool = True) -> dict:
+        """A tip whose pictures passed and whose harness failed, as `just handover
+        [--again]` builds it on the same commit."""
+        run, files = load(REPO).handover_run, load(REPO).handover_file
+        sheet = tmp / "sheet-1.png"
+        if sheet_there:
+            sheet.write_bytes(b"png")
+        path = tmp / "state.json"
+        shots = {
+            "changed": ["09-vote"],
+            "new": [],
+            "missing": [],
+            "sheets": [str(sheet)],
+        }
+        (tmp / "pictures.json").write_text(json.dumps(shots))
+        before = {
+            "steps": [
+                {**done(files.PICTURES), "command": ["draw"]},
+                done("harness", "FAILED", first_failure="flake", log="/l.log"),
+            ]
+        }
+        steps = [(files.PICTURES, ".", ["draw"]), ("harness", ".", ["just", "harness"])]
+        state = tip(run.steps_state(steps, lambda c: False, before, again))
+        run.drawn(state, path)
+        return state
 
-        tool, piece = load(REPO), load(REPO).tool("piece_check")
+    def test_again_keeps_the_pictures_of_the_pictures_step_it_keeps(self):
+        files = load(REPO).handover_file
         with tempfile.TemporaryDirectory() as tmp:
-            kept = Path(tmp) / "checks.json"
-            marker = Path(tmp) / "ran"
-            step = (
-                "a step",
-                ".",
-                [sys.executable, "-c", f"open({str(marker)!r}, 'a').write('x')"],
-            )
-            with contextlib.redirect_stdout(io.StringIO()):
-                first = tool.run_checks([step], "a" * 40, piece, kept)
-                second = tool.run_checks([step], "a" * 40, piece, kept)
-            self.assertTrue(first[0]["again"] and first[0]["ok"])
-            self.assertFalse(second[0]["again"])
-            self.assertEqual(marker.read_text(), "x")
+            state = self.kept(Path(tmp), again=True)
+            self.assertEqual(state["steps"][0]["status"], "passed")
+            self.assertEqual(state["steps"][1]["status"], "not yet started")
+            state["steps"][1].update(status="passed", seconds=9)
+            self.assertEqual(files.verdict(state), "READY")
+            self.assertIn(f"- {tmp}/sheet-1.png", files.render(state))
 
-    def test_a_step_that_failed_is_run_again(self):
-        import sys
-
-        tool, piece = load(REPO), load(REPO).tool("piece_check")
+    def test_a_kept_pictures_step_whose_sheets_are_gone_is_drawn_again(self):
         with tempfile.TemporaryDirectory() as tmp:
-            kept = Path(tmp) / "checks.json"
-            step = ("a step", ".", [sys.executable, "-c", "raise SystemExit(1)"])
-            with contextlib.redirect_stdout(io.StringIO()):
-                tool.run_checks([step], "a" * 40, piece, kept)
-                again = tool.run_checks([step], "a" * 40, piece, kept)
-            self.assertTrue(again[0]["again"])
-            self.assertFalse(again[0]["ok"])
+            state = self.kept(Path(tmp), again=False, sheet_there=False)
+            self.assertEqual(state["steps"][0]["status"], "not yet started")
+            self.assertIsNone(state["pictures"])
+
+    def test_a_passed_pictures_step_without_its_pictures_is_never_ready(self):
+        files = load(REPO).handover_file
+        state = tip([{**done(files.PICTURES)}, done("harness")], pictures=None)
+        self.assertNotEqual(files.verdict(state), "READY")
+        self.assertNotIn("**READY", files.render(state))
+
+
+class EveryStep(unittest.TestCase):
+    """Nothing the hand-over ran before is dropped: every step of the plan, and the
+    pictures, each once, cheapest first, the fast ones being those that only lint."""
+
+    def test_each_planned_step_runs_once_cheapest_first_with_the_pictures(self):
+        tool = load(REPO)
+        piece = tool.tool("piece_check")
+        changed = [
+            "frontend/lib/app.dart",
+            "backend/apps/core/views.py",
+            "contract_samples/http/x.json",
+            "tool/heavy.py",
+        ]
+        planned = {" ".join(c) for _, _, c in tool.steps_for(changed, piece)}
+        steps = tool.every_step(changed, piece, ["09-vote"], "b" * 40, "a" * 40)
+        commands = [" ".join(c) for _, _, c in steps]
+        self.assertEqual(len(commands), len(set(commands)), "each step once")
+        self.assertEqual(
+            set(commands) - planned,
+            {commands[[w for w, _, _ in steps].index(tool.handover_file.PICTURES)]},
+        )
+        self.assertLessEqual(planned, set(commands))
+        costs = [tool.guess(w, c, piece) for w, _, c in steps]
+        self.assertEqual(costs, sorted(costs))
+        fast = [w for w, _, c in steps if piece.is_fast(c)]
+        self.assertEqual(
+            sorted(fast),
+            sorted(
+                ["analyze", "format", "checks (lint, format, types, links, file sizes)"]
+            ),
+        )
+        self.assertEqual(
+            [w for w, _, _ in steps[: len(fast)]], fast, "the fast ones first"
+        )
 
 
 if __name__ == "__main__":
