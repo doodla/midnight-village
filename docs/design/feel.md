@@ -319,7 +319,7 @@ nothing is held back.
 |---|---|---|---|---|
 | Dawn (night to talk, all phones together) | 500 ms: the day breaks. The night sinks off the phone on its top edge over the first 425 ms (its lip's shadow thins as it goes); the talk, whole and live underneath, is uncovered with its clock banner, My night sealed (owner, 29 November 2026: "Hide it until I hold") and Ready still. Ready is uncovered at 285 ms (57% of the scene) and takes touches from frame one. No vibration | `scene` | Cut | exists |
 | The timer | The banner's digits tick each second and its line steps with them, a jump with no tween (as on 06 and 09). While `/me/` loads the banner has no number | 1 s | Same | exists |
-| My night not yet seen | Never opens by itself: the seal lifts and settles once as the talk opens | `SealedNote.stirTime` | None | exists |
+| My night, hold not yet learned | Never opens by itself: the seal lifts and settles once as the talk opens, for every role alike | `SealedNote.stirTime` | None | exists |
 | Hold "My night" | The face above the thumb; each hold shows the next page, dots inside | 120 ms | Same | exists |
 | "Ready to vote" tapped | "Ready ✓" at once, pips up; a light vibration on the tap | `press`, `light` | Cut | pass 4 |
 | Tapped again to take back | The button returns to outlined; a tick | `press`, `tick` | Cut | pass 4 |

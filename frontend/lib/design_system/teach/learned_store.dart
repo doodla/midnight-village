@@ -24,8 +24,8 @@ enum Cue {
 
   /// 08's sealed "My night": until it has been held once (a reveal that
   /// counts), its seal lifts and settles as the talk opens and after a tap
-  /// too short to open it. Taught by doing it, never in words. (A night not
-  /// yet seen stirs it as the talk opens too, learned or not.)
+  /// too short to open it. Taught by doing it, never in words; the same for
+  /// every role, whatever its night.
   myNight('my_night'),
 
   /// "Go on" on the end board's lower edge as What happened begins; learned

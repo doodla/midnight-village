@@ -9,10 +9,10 @@ final _pages08 = <ScreenEntry>[
     '-offline': pumpTalkOffline,
   }),
   ..._rebuilt('08-talk', '08-talk.png', {
-    '': pumpTalkOpen,
-    '-open-drunk': pumpTalkOpenDrunk,
-    '-open-x1.3': const _AtText(1.3, pumpTalkOpen),
-    '-put-away': pumpTalkPutAway,
+    '': pumpTalkSeer,
+    '-open-drunk': pumpTalkDrunk,
+    '-open-x1.3': const _AtText(1.3, pumpTalkSeer),
+    '-put-away': pumpTalkSeer,
     '-slept': pumpTalkSlept,
     '-held': pumpTalkHeld,
     '-held-doppelganger': pumpTalkDoppelgangerHeld,
@@ -23,7 +23,7 @@ final _pages08 = <ScreenEntry>[
     '-8-roles': pumpTalkEightRoles,
     '-9': pumpTalkNine,
     '-10-long': pumpTalkTenLong,
-    '-x1.3': const _AtText(1.3, pumpTalkPutAway),
+    '-x1.3': const _AtText(1.3, pumpTalkSeer),
   }),
   // My night held, every night's picture story (each a recorded talk:
   // story_samples.dart).

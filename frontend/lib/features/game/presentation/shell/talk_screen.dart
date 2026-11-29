@@ -112,9 +112,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
   var _held = false;
 
   /// How many times the seal has stirred: once as the talk opens while the
-  /// hold is not learned or the night is not yet seen, then (until learned)
-  /// on each tap too short to open it.
-  late var _stirs = !_learned || widget.me.hasUnseenResults ? 1 : 0;
+  /// hold is not learned, then (until learned) on each tap too short to open
+  /// it. Never the night: a role that woke and one that slept open alike.
+  late var _stirs = _learned ? 0 : 1;
 
   /// The held night's panel, kept while the night is the same: a new `/me/`
   /// rebuilds this screen, and the very same widget is not built again (nor

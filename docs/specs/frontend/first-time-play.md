@@ -608,8 +608,8 @@ she looks last.
   between them, and one sentence (`NightStoryCopy.copiedCenter`), the same on every phone.
   (the longest sentence is the Doppelganger's).
 - **Opening (owner, 29 November 2026: "Hide it until I hold"; replaces 21 November's "opens by itself"):**
-  every phone opens the talk with My night SEALED; it shows only while held (below). A night not yet acknowledged stirs the seal
-  once as the talk opens (its "not yet seen"; no words). No server change, no wait.
+  every phone opens the talk with My night SEALED; it shows only while held (below). Every role opens alike
+  (the stir is for the unlearned hold, never the night). No server change, no wait.
 - **My night is held, and shows on the board
   (owner, 23 November 2026: "The 'My night' thing seems like it floats: depending on where I tap it, it shows up in a different spot"; decided the same day, and sections 7 and 8 say the same):**
   press and hold the sealed note on the discussion screen, and the player's night shows on the board, from its top, in the same place wherever the note is held,
