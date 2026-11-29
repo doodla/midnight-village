@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/wakelock/wakelock_service.dart';
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/notice.dart';
@@ -200,20 +201,23 @@ class _TableShellState extends ConsumerState<TableShell>
     return Stack(
       children: [
         Positioned.fill(
-          child: SceneSwitcher<_Stage>(
+          child: CardFlight<_Stage>(
             stage: (key: key, screen: shown?.screen),
-            sceneBetween: _sceneBetween,
-            // Every card of the game, on every screen of it, has the game's one
-            // back; the screens that are not a game's (01 to 03) the fallback.
-            child: CardBackScope(
-              back: gameId == null
-                  ? null
-                  : ref.watch(gameCardBackProvider(gameId)),
-              child: WerewolfPortraitScope(
-                portrait: gameId == null
+            child: SceneSwitcher<_Stage>(
+              stage: (key: key, screen: shown?.screen),
+              sceneBetween: _sceneBetween,
+              // Every card of the game, on every screen of it, has the game's one
+              // back; the screens that are not a game's (01 to 03) the fallback.
+              child: CardBackScope(
+                back: gameId == null
                     ? null
-                    : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                child: screen,
+                    : ref.watch(gameCardBackProvider(gameId)),
+                child: WerewolfPortraitScope(
+                  portrait: gameId == null
+                      ? null
+                      : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                  child: screen,
+                ),
               ),
             ),
           ),

@@ -69,12 +69,18 @@ Future<void> precacheWerewolf(BuildContext context, WerewolfPortrait wolf) {
 /// late from the bundle).
 Future<void> precacheCardBack(BuildContext context, CardBack back) {
   final skin = context.skin;
+  final dpr = MediaQuery.devicePixelRatioOf(context);
   return precacheArt(
     [
       for (final size in FaceDownSize.values)
         (skin.art.cardBack(back), size.mock),
+      // Every step a back can be decoded at (`ArtImage.decodeWidth`): a card
+      // drawn at a size no mock has (the board's, a phone's) still has its
+      // picture on its first frame.
+      for (final box in skin.art.cardBack(back).decodeSteps(dpr))
+        (skin.art.cardBack(back), box),
     ],
-    devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+    devicePixelRatio: dpr,
     bundle: DefaultAssetBundle.of(context),
   );
 }
