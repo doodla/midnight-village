@@ -35,7 +35,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from change_base import change_base
+from change_base import base_ref, change_base
 from empty_comments import comment_text, normal, provably_empty
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +72,7 @@ class Change:
         if span:
             self.base, self.head = span.split("..", 1)
         else:
-            self.base, self.head = base or change_base(ROOT) or "origin/main", None
+            self.base, self.head = base or change_base(ROOT) or base_ref(ROOT), None
         ends = [self.base] + ([self.head] if self.head else [])
         only = ["--", *paths] if paths else []
         names = git("diff", "--name-only", "--diff-filter=AM", *ends, *only).split()

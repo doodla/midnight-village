@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from change_base import change_base  # noqa: E402
+from change_base import base_ref, change_base  # noqa: E402
 
 MARK = re.compile(r"^\s*(#|//)\s*Guard file\b", re.M)
 HEAD_LINES = 30
@@ -75,10 +75,10 @@ def explained(path: str, body: str) -> bool:
 
 
 def main(argv: list[str]) -> int:
-    wanted = argv[argv.index("--base") + 1] if "--base" in argv else "origin/main"
+    wanted = argv[argv.index("--base") + 1] if "--base" in argv else None
     base = change_base(ROOT, wanted)
     if base is None:
-        print(f"guard edits: no {wanted} to compare with; nothing checked.")
+        print(f"guard edits: no {wanted or base_ref(ROOT)} to compare with; nothing checked.")
         return 0
     guards = edited_guards(base)
     if not guards:

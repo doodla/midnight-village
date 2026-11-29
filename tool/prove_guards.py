@@ -504,7 +504,7 @@ def main(argv: list[str]) -> int:
     )
     flags = {a for a in args if a.startswith("--")}
     names = [a for a in args if not a.startswith("--")]
-    base = change_base(ROOT, "origin/main")
+    base = change_base(ROOT)
     problems = problems_before_running(base)
     for problem in problems:
         print(f"prove-guards: {problem}")
