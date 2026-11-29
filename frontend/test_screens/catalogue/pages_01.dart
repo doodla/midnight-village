@@ -36,6 +36,9 @@ final _pages01 = <ScreenEntry>[
   ..._rebuilt('01-join', '01-join.png', {
     '': pumpJoinFresh,
     '-returning': pumpJoinReturning,
+    // Opened: the opening first, then 01 in its place.
+    '-returning-opened': pumpJoinReturningOpened,
+    '-link-opened': pumpJoinLinkOpened,
     // The one plaque: Start a table until the code is whole, then Join.
     '-code-open': pumpJoinCodeOpen,
     '-code': pumpJoinCode,

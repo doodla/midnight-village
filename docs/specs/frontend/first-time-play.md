@@ -382,6 +382,7 @@ she looks last.
 - **States:**
   - Opened from a link: the name field and an amber `JoinCopy.join` (3 words).
   - The name is prefilled only from this device's own guest account.
+  - The opening draws the village and title where 01 does; a keyboard leaving no room hides the title.
   - The scan action (22 November 2026, issue 14):
     a glyph beside `JoinCopy.joinTable` (and beside the code field once it is open), an outlined square of the buttons' height, no word, `ScanCopy.scan` to a
     screen reader. It is not locked by an empty name (scanning is the natural first move for a guest told "scan to join"):

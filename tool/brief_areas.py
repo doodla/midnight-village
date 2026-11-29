@@ -196,7 +196,7 @@ COMMANDS = """\
   just piece-check          while building: fast checks + only the tests this change reaches
   just handover <file>      LAST, the only way to hand over
   just brief                every brief there is (screens and areas)
-  just heavy --status       who holds a slot of the heavy queue, since when, who waits
+  just heavy --status [job] the heavy queue, or one job: queued behind how many, running, done
 """
 
 # Said in every brief, once: the shape a builder hands back in (no narrative).
@@ -207,12 +207,10 @@ A new check: docs/claude-architecture.md, "Adding a check" says when one is acce
 
 # Said in every brief: helpers burned half their steps polling a queued job.
 WAITING = """\
-`just handover` runs its slow steps in the background (exit 3): hand back without waiting.
-To block: `just handover --wait <file>` with Bash timeout 300000.
-A command that may take more than two minutes (tests, a build, screens, phone-frames):
-start it once with run_in_background, end your turn, you are woken when it exits.
-Never poll with a sleep loop (a hook refuses it). Heavy recipes queue themselves (`just heavy`)
-and say where they stand."""
+A long check (whole test runs, screens, models, gate-full, piece-check's slow steps) is a job:
+it returns at once with its name. Carry on, then ask once at the end: `just heavy --ask <job>`
+answers under 4.5 minutes (exit 3: ask again). `just handover`: hand back on exit 3.
+Your own script: `just heavy --start`. Never poll (a hook refuses it)."""
 
 
 def files_of(globs: list[str]) -> list[str]:

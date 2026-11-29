@@ -9,6 +9,7 @@ import '../../../core/host/app_download.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
+import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/mood.dart';
@@ -138,39 +139,68 @@ class JoinScreen extends ConsumerWidget {
 /// and under them the one waiting body ([Waiting]): the lanterns, "Still
 /// on its way." when it is slow, "One moment" once a try got no
 /// answer (it is made again by itself; [onRetry] makes it now). No field
-/// and no button: nothing here can make a second account.
-class OpeningWait extends StatelessWidget {
-  const OpeningWait({super.key, this.unanswered = false, this.onRetry});
+/// and no button: nothing here can make a second account. It keeps 01's
+/// shape, unseen (the room of its form and of its quiet lines; from a
+/// table's [link], that 01's), so the title stands where 01 draws it and
+/// nothing moves when 01 takes its place.
+class OpeningWait extends ConsumerWidget {
+  const OpeningWait({
+    super.key,
+    this.unanswered = false,
+    this.onRetry,
+    this.link = false,
+  });
 
   final bool unanswered;
   final VoidCallback? onRetry;
+  final bool link;
 
   @override
-  Widget build(BuildContext context) => DressScope(
-    dress: JoinView.defaultDress,
-    child: Builder(builder: _build),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final download = ref.watch(appDownloadProvider);
+    return DressScope(
+      dress: JoinView.defaultDress,
+      child: Builder(builder: (context) => _build(context, download?.open)),
+    );
+  }
 
   // Dressed as 01 is, so the opening does not change look under the form.
-  Widget _build(BuildContext context) {
+  Widget _build(BuildContext context, VoidCallback? onGetApp) {
     final skin = context.skin;
+    final code = link ? '' : null;
     return ScreenFrame(
       ground: GroundKind.night,
       // Its one light is the lantern by the door in the picture.
       mood: MoodKind.lantern,
       topArt: skin.art.streetDoor,
       topArtLayout: TopArtLayout.fill,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: FitLine(JoinCopy.title, style: skin.typography.heroTitle),
+      actionsFollow: true,
+      body: CutTitle(
+        JoinCopy.title,
+        // The lanterns hang from the title, as from a sign.
+        below: SizedBox(
+          height: Space.lgPlus + JoinView.formRoom(context, link: link),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Waiting(failing: unanswered, onRetry: onRetry),
           ),
-          // The lanterns hang from the title, as from a sign.
-          Waiting(failing: unanswered, onRetry: onRetry),
-        ],
+        ),
       ),
+      actions: [
+        if (_JoinFoot.shows(link: code, onGetApp: onGetApp))
+          Visibility(
+            visible: false,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: _JoinFoot(
+              online: null,
+              lastWon: null,
+              link: code,
+              onGetApp: onGetApp,
+            ),
+          ),
+      ],
     );
   }
 }

@@ -16,7 +16,8 @@ import '../../domain/end_board_metrics.dart';
 /// cut pieces ([SliceArt.all], as `SlicedArt` draws them) and the uncut
 /// ones ([EndArt.pictures]). The vote (09) warms them while it is up
 /// ([warm]), so the board's first frame has its sky, banner, roof and
-/// lantern and nothing is first fetched when it opens.
+/// lantern and nothing is first fetched when it opens. It is the vote's
+/// entry of `ArtAhead`, the list of what each screen decodes ahead.
 /// `end_board_art_test.dart` holds every file the board paints at rest to it.
 abstract final class EndBoardArt {
   /// Every file, by path.

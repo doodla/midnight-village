@@ -6,6 +6,7 @@ import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../models/role.dart';
 import '../skin/dress.dart';
+import '../skin/paper_parts.dart';
 import '../skin/skin.dart';
 import '../skin/skin_tilt.dart';
 import 'board_pieces.dart';
@@ -56,6 +57,23 @@ class DeckPile extends StatelessWidget {
 
   /// The share of the strip that hangs below the portrait.
   static const stripBelow = 0.7;
+
+  /// Every width a portrait may be given (08's square picks one, the largest
+  /// that fits), widest first: from `squarePortraitFew` down to
+  /// `squarePortraitLeast` by `squarePortraitStep`. The art decoded ahead of
+  /// the talk is decoded for each ([window]), so no pile waits for its picture.
+  static List<double> portraitWidths(PaperParts parts) => [
+    for (
+      var p = parts.squarePortraitFew;
+      p >= parts.squarePortraitLeast;
+      p -= parts.squarePortraitStep
+    )
+      p,
+  ];
+
+  /// The 4:3 window a portrait [portraitWidth] wide is drawn in.
+  static Size window(double portraitWidth) =>
+      Size(portraitWidth, portraitWidth * 3 / 4);
 
   /// The front card's size for a portrait [portraitWidth] wide and words
   /// [labelWidth] wide on a strip [stripHeight] tall.

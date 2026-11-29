@@ -11,6 +11,9 @@ The half minute under five is for the helper's own step around the call.
 import time
 
 FOREGROUND_SECONDS = 270
+# The Bash timeout a foreground call may ask for: the bound and the helper's half minute.
+# A longer one is refused (.claude/hooks/poll_guard.py): a long command runs as a job.
+CALL_LIMIT_MS = (FOREGROUND_SECONDS + 30) * 1000
 
 
 def deadline(started: float) -> float:

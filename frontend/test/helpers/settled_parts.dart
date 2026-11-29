@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/cut_title.dart';
 
 // Nothing that is on the screen moves unless it is the thing being touched
 // (the owner, 28 November 2026, on 01 in Chrome on a Pixel: "when I tap, the
@@ -18,22 +20,55 @@ import 'package:midnight_village/design_system/feel/press.dart';
 // - [openingProblems]: from the first frame a state draws to its settled
 //   one, as its data, pictures and focus arrive, no part already drawn is
 //   laid out anywhere else or at another size. A part may appear late or
-//   fade in where it stands; it may not push what is there. (A motion drawn
-//   by a transform, a screen's own arrival, is not a layout and is not
-//   judged here; the card turn's own continuity test holds those.)
+//   fade in where it stands; it may not push what is there. A landmark (a
+//   scene picture as wide as the screen, the cut title) is matched by what it
+//   is, not by its render object, so a swap from one screen to the next (the
+//   opening wait to 01, by a cut or a crossfade) is judged too: it stays
+//   where it was first drawn.
+// What it cannot catch: a motion drawn by a transform (a screen's own
+// arrival is not a layout; the card turn's own continuity test holds those),
+// and a phone size outside `sweepSizes`.
 
-/// The parts a player sees: words, a field's text and every paper piece.
-bool _isPart(RenderObject r) =>
+/// The parts a player sees: words, a field's text, every paper piece and
+/// the landmarks ([_landmarks]).
+bool _isPart(RenderObject r, Map<RenderBox, String> landmarks) =>
     r is RenderParagraph ||
     r is RenderEditable ||
+    landmarks.containsKey(r) ||
     (r is RenderBox && r.debugCreator is DebugCreator && _paper(r));
+
+/// The parts matched by what they are, not by their render object: a scene
+/// picture as wide as the screen (by its file) and the cut title.
+Map<RenderBox, String> _landmarks(WidgetTester tester) {
+  final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+  final out = <RenderBox, String>{};
+  void visit(Element e) {
+    final w = e.widget;
+    final r = e.renderObject;
+    if (r is RenderBox && r.hasSize) {
+      if (w is ArtPicture && r.size.width >= width - 0.5) {
+        out[r] = _named[r] = 'the picture ${w.image.path}';
+      } else if (CutTitle.letterSizeOf(r) != null) {
+        out[r] = _named[r] = 'the cut title';
+      }
+    }
+    e.visitChildren(visit);
+  }
+
+  tester.binding.rootElement?.visitChildren(visit);
+  return out;
+}
 
 bool _paper(RenderBox r) =>
     (r.debugCreator! as DebugCreator).element.widget.runtimeType.toString() ==
     'TiltedPaper';
 
+/// The landmarks' names, by render object.
+final _named = Expando<String>('landmark');
+
 /// A part's words, to name it in a problem.
 String describePart(RenderObject r) {
+  if (_named[r] case final name?) return name;
   if (r is RenderParagraph) return 'the words "${r.text.toPlainText()}"';
   if (r is RenderEditable) {
     return 'the text field "${r.text?.toPlainText() ?? ''}"';
@@ -54,9 +89,10 @@ String describePart(RenderObject r) {
 /// it; else where it is drawn.
 Map<RenderBox, Rect> _parts(WidgetTester tester, {required bool layout}) {
   final screen = Offset.zero & tester.view.physicalSize;
+  final landmarks = _landmarks(tester);
   final out = <RenderBox, Rect>{};
   void visit(RenderObject r, bool shown) {
-    if (shown && r is RenderBox && r.hasSize && _isPart(r)) {
+    if (shown && r is RenderBox && r.hasSize && _isPart(r, landmarks)) {
       final rect = layout ? _layoutRect(r) : _drawnRect(r);
       if (rect.overlaps(screen) && !rect.isEmpty) out[r] = rect;
     }
@@ -234,14 +270,21 @@ List<RenderPressLayer> _presses(WidgetTester tester) {
 }
 
 /// The words of every text field on screen: they change when the player
-/// types.
-String _typed(Map<RenderBox, Rect> parts) => [
+/// types (a field that arrives with its words, 01's name, is not typing).
+Map<RenderEditable, String> _typed(Map<RenderBox, Rect> parts) => {
   for (final p in parts.keys.whereType<RenderEditable>())
-    p.text?.toPlainText() ?? '',
-].join('\n');
+    p: p.text?.toPlainText() ?? '',
+};
 
 String? _words(RenderBox part) =>
     part is RenderParagraph ? part.text.toPlainText() : null;
+
+const _placePicture =
+    'place it by the page alone, never by the body under it or the keyboard '
+    '(screen_frame_layout.dart, _FillArt)';
+const _keepShape =
+    'keep the shape under it the same on the screens that swap '
+    '(join_screen.dart, OpeningWait; JoinView.formRoom)';
 
 /// Records the layout of every part on every frame [open] draws (the state's
 /// build and its settling) until the player first does something (a finger
@@ -255,7 +298,7 @@ Future<List<String>> openingProblems(
   final problems = <String>[];
   Map<RenderBox, Rect>? last;
   Map<RenderBox, String?> words = {};
-  String? typed;
+  var typed = <RenderEditable, String>{};
   var frame = 0;
   var on = true;
   void touched(PointerEvent event) {
@@ -263,16 +306,47 @@ Future<List<String>> openingProblems(
   }
 
   GestureBinding.instance.pointerRouter.addGlobalRoute(touched);
+  // Where each landmark was first drawn, and those already reported.
+  final first = <String, List<Rect>>{};
+  final firstFrame = <String, int>{};
+  final told = <String>{};
   void watch(Duration _) {
     if (!on) return;
     frame++;
     final now = _parts(tester, layout: true);
-    typed ??= _typed(now);
-    if (typed != _typed(now)) {
+    final fields = _typed(now);
+    if (fields.entries.any((f) => (typed[f.key] ?? f.value) != f.value)) {
       on = false;
       return;
     }
+    typed = fields;
+    final seen = <String, List<Rect>>{};
     for (final MapEntry(key: part, value: rect) in now.entries) {
+      if (_named[part] case final name?) {
+        (seen[name] ??= []).add(rect);
+      }
+    }
+    for (final MapEntry(key: name, value: rects) in seen.entries) {
+      final at = first[name];
+      if (at == null) {
+        first[name] = rects;
+        firstFrame[name] = frame;
+        continue;
+      }
+      for (final rect in rects) {
+        if (told.contains(name) || at.any((a) => !_moved(a, rect))) continue;
+        told.add(name);
+        problems.add(
+          '$name, first drawn at ${_at(at.first)} in frame '
+          '${firstFrame[name]}, is drawn at ${_at(rect)} in frame $frame '
+          '(another screen\'s, or the same one laid out again): a landmark '
+          'stays where it was first drawn, across a cut or a crossfade. Fix: '
+          '${name.startsWith('the picture') ? _placePicture : _keepShape}',
+        );
+      }
+    }
+    for (final MapEntry(key: part, value: rect) in now.entries) {
+      if (_named[part] != null) continue;
       final was = last?[part];
       if (was == null || !_moved(was, rect)) continue;
       if (words[part] != _words(part)) continue;
