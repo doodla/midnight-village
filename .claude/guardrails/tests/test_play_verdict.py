@@ -3,7 +3,8 @@
 A report in the shape the play-tester's definition shows is accepted; a finding with no
 frame number, no quoted rule, a quote that is not in the folder's rules.md, or a frame
 not of its moment is refused with its line. The verdict: success for CLEAN or only unsure
-findings, failure for a sure one, "not played" for a lost moment. rules.md
+findings, failure for a sure one, "not played" for a lost moment, "unexplained" for a
+still that differs with no intent naming it, whatever the report says. rules.md
 (tool/phone_frames/play_rules.py) holds the two rules of every frame, the 08 exception, and
 the spec of each screen a changed moment shows; the read-me says what the change is
 meant to change.
@@ -50,9 +51,10 @@ def report(*faults):
     return f"FAULTS: {len(faults)}\n\n" + "\n".join(faults)
 
 
-def folder(lost=None, played=True, why="", timed=False):
+def folder(lost=None, played=True, why="", timed=False, still_differs=False, intent=""):
     """A play-through folder of four players: the reveal and the Seer's board; `timed`:
-    the reveal a burst whose frames carry their time into it."""
+    the reveal a burst whose frames carry their time into it; `still_differs`: the
+    Seer's board at rest differs from main's; `intent`: what the change says it meant."""
     out = Path(tempfile.mkdtemp())
     if not played:
         data = {"ref": "x", "played": False, "why": why}
@@ -73,6 +75,11 @@ def folder(lost=None, played=True, why="", timed=False):
             data["moments"][0].update(
                 kind="motion", ms=[2300, 3700, 4200], main_ms=[2100, 3400]
             )
+        if still_differs:
+            data["moments"][1].update(
+                kind="still", differs=True, share=0.004, pages=["strip-012.png"]
+            )
+        data["intent"] = intent
         (out / "change").mkdir()
         (out / "change" / "moments.json").write_text(
             json.dumps({"lost": {"at": lost, "why": "no answer"} if lost else None})
@@ -220,6 +227,18 @@ class InABurst(unittest.TestCase):
             play_verdict.verdict(report(later("#413")), folder(timed=True))
         self.assertIn("is not a frame of main's", said.exception.problems[0])
 
+    def test_main_later_takes_its_frame_first_then_any_words(self):
+        words = "#399 (+3400 ms, against the change's #412 at +2300 ms); #398 too"
+        said, _, _ = play_verdict.verdict(
+            report(later(words, change="#412, #413")), folder(timed=True)
+        )
+        self.assertEqual(said, "failure")
+
+    def test_main_later_with_words_before_its_frame_is_refused(self):
+        with self.assertRaises(play_verdict.Refused) as said:
+            play_verdict.verdict(report(later("main's #399")), folder(timed=True))
+        self.assertIn("Fix: main's frame first, as `#n`", said.exception.problems[0])
+
     def test_unsure_and_still_findings_need_no_later_frame(self):
         text = report(fault(sure="unsure"), fault(2, SEER, "#300", "#290"))
         said, _, _ = play_verdict.verdict(text, folder(timed=True))
@@ -258,6 +277,41 @@ class TheVerdict(unittest.TestCase):
         self.assertEqual(play_verdict.verdict("CLEAN\n", quiet)[0], "success")
         torn = folder(played=False, why="x does not merge with main")
         self.assertEqual(play_verdict.verdict("CLEAN\n", torn)[0], "not played")
+
+    def test_a_still_that_differs_with_nothing_stated_is_unexplained_by_its_page(self):
+        said, description, _ = play_verdict.verdict(
+            "CLEAN\n", folder(still_differs=True)
+        )
+        self.assertEqual(said, "unexplained")
+        self.assertIn(SEER, description)
+        self.assertIn("strip-012.png", description)
+
+    def test_an_intent_naming_the_still_clears_it(self):
+        meant = folder(still_differs=True, intent="The night Seer screen gets a plate.")
+        self.assertEqual(
+            play_verdict.verdict("CLEAN\n", meant)[:2], ("success", "CLEAN")
+        )
+        other = folder(still_differs=True, intent="The reveal's banner is taller.")
+        self.assertEqual(play_verdict.verdict("CLEAN\n", other)[0], "unexplained")
+
+    def test_a_sure_fault_at_the_differing_still_is_a_failure(self):
+        text = report(fault(1, SEER, "#300", "#290"))
+        self.assertEqual(
+            play_verdict.verdict(text, folder(still_differs=True))[0], "failure"
+        )
+
+    def test_unexplained_exits_4_and_names_its_still_page_and_the_fix(self):
+        where = folder(still_differs=True)
+        (where / "report.md").write_text("CLEAN\n")
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            code = play_verdict.main(
+                [str(where / "report.md"), "--folder", str(where), "--post", "261"]
+            )
+        self.assertEqual(code, 4)
+        self.assertIn(str(where / "strip-012.png"), printed.getvalue())
+        self.assertIn("--intent", printed.getvalue())
+        self.assertIn('"state": "pending"', printed.getvalue())
 
     def test_post_prints_the_status_on_the_commit_played_and_exits_by_the_verdict(self):
         where = folder()

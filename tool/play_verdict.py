@@ -11,15 +11,20 @@ Against the play-through folder (`--folder`, required: no verdict without the fo
 was checked against; one with no `changed.json`, or played with no `rules.md`, is
 refused), a quote must be one rule of its `rules.md` whole or RULE_WORDS words of one in a
 row, a moment one of its `changed.json`, and a frame one of that moment's. A sure fault in
-a burst names `main_later`: a frame of main's at the same time into the moment as the
-change's earliest named frame or later (both times in `changed.json`), drawing what this
-one lacks; one caught before is the camera's instant, not a fault. A vague worry cannot
-fail anyone.
+a burst names `main_later`: first a frame of main's at the same time into the moment as
+the change's earliest named frame or later (both times in `changed.json`), drawing what
+this one lacks, then any words; one caught before is the camera's instant, not a fault. A
+vague worry cannot fail anyone.
 
 The verdict, from the report and the folder's `changed.json` and `change/moments.json`:
 - success: `CLEAN`, only `unsure` faults (they go to the lead), or nothing a player sees
   changed (nothing was played);
 - failure: a `sure` fault, its moment and what a player sees as the description;
+- unexplained, from the folder alone: a still that differs from main's and that the
+  change's `--intent` does not name (its screen as the read-me writes it, `night Seer`).
+  Two plays of one commit never differ at rest, so it is this change's: its builder
+  names it in `--intent`, or it is a fault. A CLEAN report does not clear it; the still
+  and its strip page are named;
 - not played: a moment was lost (named), or the game could not be played. Never a failure:
   the lead plays it once more.
 
@@ -32,8 +37,8 @@ accounts are not touched. "Play-through" is not a required check: it is posted a
 for a trial of ten pull requests first.
 
 usage: tool/play_verdict.py <report> --folder <play-through folder> [--post <pr number>]
-exit:  0 success, 1 failure, 3 not played, 2 the report refused, or it or its folder
-       could not be read
+exit:  0 success, 1 failure, 4 unexplained (posted as pending), 3 not played, 2 the
+       report refused, or it or its folder could not be read
 """
 
 import argparse
@@ -77,7 +82,13 @@ QUOTE = re.compile(r"[\"“](.+?)[\"”]")
 DESCRIPTION = 140
 RULE_WORDS = 6
 ITEM = re.compile(r"^\s*(?:[-*] |\d+\. |\|)")
-STATES = {"success": "success", "failure": "failure", "not played": "error"}
+STATES = {
+    "success": "success",
+    "failure": "failure",
+    "unexplained": "pending",
+    "not played": "error",
+}
+EXITS = {"success": 0, "failure": 1, "not played": 3, "unexplained": 4}
 
 
 class Refused(Exception):
@@ -267,11 +278,17 @@ def later(fault, moment):
             ]
         return []
     n, value = fault[LATER]
-    named = [int(x) for x in FRAME.findall(value)]
-    own = moment.get("main_frames", [])
-    if not named or any(x not in own for x in named):
+    first = re.match(r"#(\d+)", value)
+    if not first:
         return [
-            f"line {n}: {LATER}: {value!r} is not a frame of main's {name!r}"
+            f"line {n}: {LATER}: {value!r} does not start with a frame. Fix: main's"
+            " frame first, as `#n`, then any words"
+        ]
+    named = [int(first.group(1))]
+    own = moment.get("main_frames", [])
+    if named[0] not in own:
+        return [
+            f"line {n}: {LATER}: #{named[0]} is not a frame of main's {name!r}"
             f" ({sorted(own)}). Fix: one number under main's frames, as `#n`"
         ]
     ms = dict(zip(moment.get("frames", []), moment.get("ms") or []))
@@ -313,6 +330,25 @@ def played(folder):
     return None
 
 
+def screen(moment):
+    """A moment's screen as the read-me writes it: its name without the game's player."""
+    return moment.rsplit(": ", 1)[-1]
+
+
+def unexplained(folder):
+    """[(moment, its pages)]: the stills that differ from main's that the change's
+    intent (changed.json's `intent`) does not name by their screen."""
+    data = json.loads((Path(folder) / "changed.json").read_text())
+    said = plain(data.get("intent") or "")
+    return [
+        (m["moment"], m.get("pages", []))
+        for m in data.get("moments", [])
+        if m.get("kind") == "still"
+        and m.get("differs")
+        and plain(screen(m["moment"])) not in said
+    ]
+
+
 def verdict(text, folder):
     """(verdict, description, faults) or Refused."""
     _, faults = parse(text)
@@ -328,6 +364,12 @@ def verdict(text, folder):
         said = f"{f['moment'][1]}: {f['sees'][1]}"
         more = f" (+{len(sure) - 1} more)" if len(sure) > 1 else ""
         return "failure", cut(said, DESCRIPTION - len(more)) + more, faults
+    stills = unexplained(folder)
+    if stills:
+        moment, pages = stills[0]
+        more = f" (+{len(stills) - 1} more)" if len(stills) > 1 else ""
+        said = f"{moment} differs at rest, nothing says it is meant ({', '.join(pages)})"
+        return "unexplained", cut(said, DESCRIPTION - len(more)) + more, faults
     if faults:
         return "success", f"{len(faults)} unsure finding(s), for the lead", faults
     return "success", "CLEAN", faults
@@ -417,9 +459,16 @@ def main(argv=None):
         print(f"  unsure, for the lead: {f['moment'][1]}: {f['sees'][1]}")
     for line in board(faults, folder):
         print(line)
+    if said == "unexplained":
+        for moment, pages in unexplained(folder):
+            shown = ", ".join(str(folder / p) for p in pages) or "(no page)"
+            print(
+                f"  unexplained: {moment}: {shown}. Fix: --intent naming"
+                f" `{screen(moment)}` if it is meant; else the change draws it as main"
+            )
     if args.post:
         print(status(said, description, args.post, folder))
-    return {"success": 0, "failure": 1, "not played": 3}[said]
+    return EXITS[said]
 
 
 if __name__ == "__main__":

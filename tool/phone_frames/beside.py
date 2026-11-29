@@ -1,10 +1,13 @@
 """A change's film beside main's: what differs, written for a reader and a program.
 
-`write(out, change, main, facts)` draws the strips (strip.py, main's film on the right
-half of every page) into `out`, then compares the two films moment by moment and writes
+`write(out, change, main, facts)` compares the two films moment by moment, draws the
+strips (strip.py, main's film on the right half of every page) into `out` and writes
 `READ-ME-FIRST.md`, `changed.json` and `rules.md` (play_rules.py: the rules a frame can
-break, for the changed moments' screens) beside them. One game is about 56 pages: the
-read-me is how a reader finds the few that matter. Its "Meant to change" quotes the
+break, for the changed moments' screens) beside them. One game is about 56 to 105 pages;
+the read-me sends a reader to the changed moments' pages alone ("Open these", once each),
+and a changed burst's pages draw only what differs (`drawn`): its frames drawn nowhere in
+the other film, each with its nearest there. A frame drawn alike on both sides is never
+drawn twice, so a burst within the noise is a page or two, not ten. Its "Meant to change" quotes the
 pull request's intent (`--intent`): a difference it names is judged against the
 screen's spec, every other one against main's. `changed.json` keeps the `--moments`
 words (`moments_asked`) and each frame's time into its moment (`ms`, `main_ms`): a sure
@@ -39,7 +42,6 @@ import strip
 
 SAME = film.SAME
 RULES = "rules.md"
-FIRST = 12  # pages listed by name under "Open these first"
 NOISE_LEVEL = 0.22  # the most a burst differed between two plays of one commit (NOISE)
 CLOCK_PAD = 2  # CSS px around the clock's box (its digits' edges, the JPEG's blur)
 CLOCK = (
@@ -244,10 +246,24 @@ def ranked(facts):
     return changed, counted, rest
 
 
+def drawn(judged):
+    """{moment: (change's frames, main's frames)} a changed burst's pages draw: each
+    frame drawn nowhere in the other film, and the nearest there of each."""
+    out = {}
+    for f in judged:
+        if f["kind"] != "motion" or not f["differs"]:
+            continue
+        new, missing = f["new"], f["missing"]
+        mine = {a for a, _, _ in new} | {b for _, b, _ in missing if b is not None}
+        theirs = {a for a, _, _ in missing} | {b for _, b, _ in new if b is not None}
+        out[f["moment"]] = (mine, theirs)
+    return out
+
+
 def pages_in_order(facts, pages):
-    changed, counted, rest = ranked(facts)
+    """The pages a reader opens: the changed moments', in the read-me's order."""
     out = []
-    for f in changed + counted + rest:
+    for f in ranked(facts)[0]:
         out += [p for p in pages.get(f["moment"], []) if p not in out]
     return out
 
@@ -345,10 +361,16 @@ def read_me(facts, judged, pages, sums):
     w(JUDGED)
     changed, counted, _ = ranked(judged)
     w(NOISE + "\n\n" + CLOCK + "\n\n")
-    w("## Open these first\n\n")
+    w("## Open these, once each\n\n")
     if not changed:
         w("No still and no burst differs from main's.\n\n")
-    for i, f in enumerate(changed[:FIRST]):
+    else:
+        w(
+            "Every changed moment, stills first; no other page is read. A burst's pages"
+            " draw only its frames drawn nowhere in the other film, each beside its"
+            " nearest there: a frame left out is drawn alike on both sides.\n\n"
+        )
+    for i, f in enumerate(changed):
         if within_noise(f) and (i == 0 or not within_noise(changed[i - 1])):
             w(
                 f"\nBursts within the noise of two plays ({percent(NOISE_LEVEL)} or"
@@ -356,8 +378,6 @@ def read_me(facts, judged, pages, sums):
             )
         files = ", ".join(pages.get(f["moment"], [])) or "no page"
         w(f"1. {files}: **{f['moment']}** ({f['kind']}): {what(f)}\n")
-    if len(changed) > FIRST:
-        w(f"\n{len(changed) - FIRST} more changed moments: in the list below.\n")
     w("\n## What differs from main's\n\n")
     w(
         f"- Stills: {len(sums['stills_differ'])} of {sums['stills']} differ"
@@ -384,18 +404,13 @@ def read_me(facts, judged, pages, sums):
         + ".\n\n"
     )
     w("## Every moment, in the order played\n\n")
-    w(
-        "| | moment | kind | frames here / main | differs | pages |\n|---|---|---|---|---|---|\n"
-    )
+    w("| | moment | kind | frames here / main | differs |\n|---|---|---|---|---|\n")
     for i, f in enumerate(judged, 1):
         mark = what(f) if f["differs"] or f["count_differs"] else ""
-        files = ", ".join(pages.get(f["moment"], []))
         w(
             f"| {i} | {f['moment']} | {f['kind']} | {len(f['frames'])} /"
-            f" {len(f['main_frames'])} | {mark} | {files} |\n"
+            f" {len(f['main_frames'])} | {mark} |\n"
         )
-    w("\n## Every page, changed ones first\n\n")
-    w(" ".join(sums["open"]) + "\n")
     w(REPORT)
     return t.getvalue()
 
@@ -430,8 +445,8 @@ def write(out, change, main, facts):
     for name in os.listdir(out):
         if name.startswith("strip-") and name.endswith(".png"):
             os.remove(os.path.join(out, name))
-    pages = strip.draw(change, beside=main, out=out)
     judged = compare(change, main)
+    pages = strip.draw(change, beside=main, out=out, shown=drawn(judged))
     return record(out, facts, judged, pages)
 
 

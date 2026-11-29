@@ -5,6 +5,7 @@ moment's row, its frames in the order they came (a rest's still; a moving moment
 burst), each with its number, the milliseconds since its moment began and how many
 near-identical frames it stands for. A frame shot on the slowed clock is framed in red
 and says so. A moment with more frames than a row holds goes on over the next pages.
+`shown` ({moment: (its frames, main's)}, beside.drawn) draws only those of a moment.
 
 Pages are at most LONG px on their long side (what a model reads without shrinking it)
 and each phone at least PHONE px wide (its 12-point words stay legible), so a page
@@ -203,7 +204,7 @@ def _font(size):
         return ImageFont.load_default()
 
 
-def draw(folder, beside=None, out=None):
+def draw(folder, beside=None, out=None, shown=None):
     """Write the pages; {moment name: [page file]}."""
     from PIL import Image, ImageDraw
 
@@ -222,6 +223,12 @@ def draw(folder, beside=None, out=None):
     folders = [folder, beside]
     pages, number = {}, 0
     for name, my_lines, their_lines in moments(mine, theirs):
+        cut = ""
+        if name in (shown or {}):
+            keep, total = shown[name], (len(my_lines), len(their_lines or []))
+            my_lines = [x for x in my_lines if x["n"] in keep[0]]
+            their_lines = [x for x in their_lines or [] if x["n"] in keep[1]]
+            cut = f"  {len(my_lines)} of {total[0]}, main {len(their_lines)} of {total[1]}"
         films = [my_lines, their_lines]
         layout = rows(len(my_lines), len(their_lines) if two else None)
         for p, cells in enumerate(layout, 1):
@@ -229,7 +236,7 @@ def draw(folder, beside=None, out=None):
             page = Image.new("RGB", (width, height), (24, 22, 30))
             d = ImageDraw.Draw(page)
             more = f"  ({p} of {len(layout)})" if len(layout) > 1 else ""
-            d.text((6, 5), name + more, fill=(255, 255, 255), font=head)
+            d.text((6, 5), name + more + cut, fill=(255, 255, 255), font=head)
             if two:
                 d.text(
                     (x_of(COLUMNS // 2, two) + 6, 5),
