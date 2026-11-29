@@ -143,3 +143,23 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
         print(made.stderr[-1500:], file=sys.stderr)
         return {"changed": [], "missing": states, "sheets": [], "new": []}
     return json.loads(made.stdout)
+
+
+def main(argv: list[str]) -> int:
+    """`--json <file> <base> <head> <state>...`: the pictures, their result in the file
+    (how tool/handover_run.py runs them, through the heavy queue); exit 1 when a state
+    could not be drawn."""
+    if len(argv) < 5 or argv[0] != "--json":
+        print(
+            "usage: tool/handover_pictures.py --json <file> <base> <head> <state>...",
+            file=sys.stderr,
+        )
+        return 2
+    out, base, head, states = Path(argv[1]), argv[2], argv[3], argv[4:]
+    shots = pictures(states, base, ROOT / "frontend" / "build" / "handover", head)
+    out.write_text(json.dumps(shots))
+    return 1 if shots["missing"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
