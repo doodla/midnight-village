@@ -10,16 +10,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/night/story_plan.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 
-import '../../../helpers/component_sheet.dart' show learnedOverrides;
+import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/story_samples.dart';
 
-/// A talk with its night shown, its clock and its `/me/` set from outside.
+/// A talk with its clock and its `/me/` set from outside (the test holds its
+/// night).
 class _Clock extends StatelessWidget {
   const _Clock(this.seconds, this.night);
 
@@ -38,7 +40,6 @@ class _Clock extends StatelessWidget {
           me: GameMe.fromJson(allNights[night]!()),
           clock: Countdown.held(left),
           onReady: () {},
-          openNight: true,
         ),
       ),
     ),
@@ -56,6 +57,7 @@ void main() {
     final night = ValueNotifier('doppelganger-troublemaker');
     await pumpSkinned(tester, _Clock(seconds, night));
     await tester.pump();
+    final finger = await holdDown(tester, find.byType(SealedNote));
 
     final laidOut = StoryPlan.layouts;
     final panel = tester.widget(find.byType(MyNightPanel));
@@ -91,5 +93,6 @@ void main() {
     seconds.value = 5;
     await tester.pump();
     expect(StoryPlan.layouts, scaled);
+    await finger.up();
   });
 }

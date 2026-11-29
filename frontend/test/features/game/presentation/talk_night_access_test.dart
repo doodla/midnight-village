@@ -3,8 +3,7 @@
 // activated again (HoldToReveal's own action, on the note and nowhere else).
 // Under the note there is exactly one tap target, named; the night is cleared
 // when the screen changes, another route covers it, or the app leaves the
-// foreground. The night that opens by itself is put away by its own named
-// "Close", by a touch and by Back (back_test.dart).
+// foreground.
 
 import 'dart:async';
 
@@ -28,7 +27,7 @@ import '../../../helpers/sheet/sheet_data.dart' as sheet;
 
 final _hidden = RegExp('^${RegExp.escape(TalkCopy.myNight)}, hidden');
 
-Future<void> _pump(WidgetTester tester, {bool openNight = false}) async {
+Future<void> _pump(WidgetTester tester) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -40,7 +39,6 @@ Future<void> _pump(WidgetTester tester, {bool openNight = false}) async {
         me: GameMe.fromJson(sheet.recordedMe('me_talk_results_seen')),
         clock: Countdown.held(192),
         onReady: () {},
-        openNight: openNight,
       ),
     ),
   );
@@ -161,19 +159,5 @@ void main() {
       expect(tester.takeException(), isNull);
       semantics.dispose();
     });
-  });
-
-  testWidgets('the night that opens by itself has one tap target, named '
-      '"Close", which puts it away', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await _pump(tester, openNight: true);
-    expect(find.byType(MyNightPanel), findsOneWidget);
-    final close = find.semantics.byLabel(RoleSheetCopy.close);
-    expect(close, findsOneWidget);
-    tester.semantics.tap(close);
-    await tester.pump();
-    expect(find.byType(MyNightPanel), findsNothing);
-    expect(find.semantics.byLabel(RoleSheetCopy.close), findsNothing);
-    semantics.dispose();
   });
 }

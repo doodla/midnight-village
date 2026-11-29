@@ -39,8 +39,8 @@ enum PackScreen {
   boardPicked,
   boardChosen,
 
-  /// 08 as it opens (My night open, where the night told something), then
-  /// put away, then My night held (every page of it at once).
+  /// 08 as it opens (My night sealed, its seal stirring where the night is
+  /// not yet seen), then later, then My night held (every page of it at once).
   talkOpen,
   talk,
   talkHeld,

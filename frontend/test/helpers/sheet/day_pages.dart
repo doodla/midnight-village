@@ -20,14 +20,9 @@ class TalkPage extends StatefulWidget {
     required this.viewer,
     this.me,
     this.secondsLeft = 252,
-    this.open = false,
   });
 
   final Viewer viewer;
-
-  /// As the talk opens: My night's sheet up where the night told this phone
-  /// something it has not acknowledged (Close puts it away).
-  final bool open;
 
   /// The phone's `/me/` in the talk: [viewer]'s recorded one when not given.
   final Map<String, dynamic>? me;
@@ -42,8 +37,6 @@ class TalkPage extends StatefulWidget {
 class _TalkPageState extends State<TalkPage> {
   late final _me = GameMe.fromJson(widget.me ?? widget.viewer.talkMe);
   var _ready = false;
-  late final _open =
-      widget.open && _me.hasUnseenResults && _me.report.tellsSomething;
 
   final _talk = GlobalKey();
 
@@ -55,12 +48,11 @@ class _TalkPageState extends State<TalkPage> {
         me: _me.withReady(_ready),
         clock: Countdown.held(widget.secondsLeft),
         onReady: () => setState(() => _ready = !_ready),
-        openNight: _open,
       ),
     );
-    // My night's sheet over it: what is under its scrim is not meant to be
-    // read ([BehindScrim]); the talk keeps its state (it opens the sheet
-    // once) whichever way it is wrapped.
+    // A role's sheet over it: what is under its scrim is not meant to be
+    // read ([BehindScrim]); the talk keeps its state whichever way it is
+    // wrapped.
     return ModalRoute.of(context)?.isCurrent == false
         ? BehindScrim(child: view)
         : view;

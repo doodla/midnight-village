@@ -7,7 +7,6 @@ import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
 import 'end_of_game.dart';
@@ -171,9 +170,7 @@ class Phone {
     Map<String, String> votes = const {},
   }) async {
     final alice = t.player(holder);
-    // My night is up by itself as the talk opens where the night told this
-    // phone something: a touch puts it away (nothing up, nothing to do).
-    await putAwayMyNight();
+    expect(myNightUp, isFalse, reason: 'My night is sealed at dawn');
     expect(button.label, TalkCopy.readyToVote);
     expect(button.phase, ButtonPhase.ready);
     for (final ready in [true, false, true]) {
@@ -290,8 +287,7 @@ class Phone {
     await tester.pump();
   }
 
-  /// My night's story is on the board (held, or up by itself as the talk
-  /// opens).
+  /// My night's story is on the board (held).
   bool get myNightUp => find.byType(NightStoryView).evaluate().isNotEmpty;
 
   /// What My night says now: the sentence under the picture as it is drawn,
@@ -301,19 +297,6 @@ class Phone {
       t.text.toPlainText(),
     tester.widget<NightStoryView>(find.byType(NightStoryView)).story.spoken,
   ];
-
-  /// The talk opens with My night up by itself where the night told this
-  /// phone something: [whileOpen] reads it, then the first touch anywhere
-  /// puts it away (and is only that). Nothing up: nothing to do.
-  Future<void> putAwayMyNight([Future<void> Function()? whileOpen]) async {
-    if (!myNightUp) return;
-    await ui.settle();
-    await whileOpen?.call();
-    await tester.tapAt(tester.getCenter(find.byType(TalkView)));
-    await tester.pump();
-    await ui.settle();
-    expect(myNightUp, isFalse, reason: 'My night is away');
-  }
 
   /// A hold on My night's note shows the night on the board while it is
   /// held: [whileOpen] reads it; letting go puts it away.

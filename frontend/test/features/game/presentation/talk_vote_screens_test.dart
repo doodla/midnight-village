@@ -55,17 +55,10 @@ DateTime _before(Map<String, dynamic> me, int seconds) => DateTime.parse(
 
 const _everything = {...Cue.values};
 
-/// The talk opens My night once and acknowledges the results as it does:
-/// that POST is answered from the start.
+/// The first hold of My night acknowledges the results: that POST is
+/// answered from the start.
 void _answerAck(ShellSetup s) =>
     s.answerPost('/night-results/seen/', 'game/night_results_seen');
-
-/// Puts My night away when it is up by itself as the talk opens: the first
-/// touch anywhere (it is only that touch).
-Future<void> _putAway(WidgetTester tester) async {
-  await pressAtLikeAFinger(tester, const Offset(4, 400));
-  await tester.pumpAndSettle();
-}
 
 /// Locked on [name]: that slip lifted and sealed, not dimmed; every other
 /// slip dimmed and not picked.
@@ -96,7 +89,6 @@ void main() {
       );
       await s.settle(tester);
       expect(find.byType(TalkScreen), findsOneWidget);
-      await _putAway(tester);
       final band = tester.widget<ClockBanner>(find.byType(ClockBanner));
       expect(band.countdown?.secondsNow, 14);
       expect(band.title, TalkCopy.headline);
@@ -145,7 +137,6 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      await _putAway(tester); // Ready is under the sheet it opened with
       final replies = s.http.hold(
         method: 'POST',
         path: '/onuw/games/${s.gameId}/ready/',
@@ -187,7 +178,6 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      await _putAway(tester); // Ready is under the sheet it opened with
       s.answerPost('/ready/', 'game/ready_talk');
       final fetched = s.meFetches;
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
@@ -212,7 +202,6 @@ void main() {
           before: _answerAck,
         );
         await s.settle(tester);
-        await _putAway(tester);
         s.answerPost('/ready/', 'game/ready_talk');
         s.answerMe(recordedMe('me_talk_ready'));
         final held = s.http.hold(
@@ -246,7 +235,6 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      await _putAway(tester); // Ready is under the sheet it opened with
       expect(_button(tester), CommonCopy.readyDone);
       expect(find.text('1 of 5 ready'), findsOneWidget);
       expect(s.posts('/ready/'), 0);
@@ -271,7 +259,6 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      await _putAway(tester); // Ready is under the sheet it opened with
       s.answerPost('/ready/', 'game/ready_wrong_stage', status: 409);
       final fetched = s.meFetches;
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
@@ -291,7 +278,6 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      await _putAway(tester); // Ready is under the sheet it opened with
       s.failPost('/ready/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
@@ -311,10 +297,9 @@ void main() {
     });
 
     testWidgets('a night that told something opens the talk with My night '
-        'up on the board, no touch; the ack goes as it shows; the first touch '
-        'puts it away; held, the note shows the same night again', (
-      tester,
-    ) async {
+        'sealed, nothing sent; the first hold shows it and acknowledges; let '
+        'go, it is gone; held again, the same night, no second ack (owner, 29 '
+        'November 2026: "Hide it until I hold")', (tester) async {
       final me = recordedMe('me_discussion_choose_seer');
       final s = await ShellSetup.pump(
         tester,
@@ -323,49 +308,39 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      expect(find.byType(MyNightPanel), findsOneWidget, reason: 'no touch');
-      expect(find.byType(NightStoryView), findsOneWidget);
-      expect(
-        find.text("Cleo's card was the Werewolf.", findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.byType(DeckPile), findsNothing, reason: "the deck's place");
-      expect(find.byType(SheetScaffold), findsNothing, reason: 'not a sheet');
-      expect(_bodies(s, '/night-results/seen/'), [
-        {'seen': (me['night_results'] as List).length},
-      ], reason: 'shown is seen');
-      expect(find.text(CommonCopy.hold), findsNothing, reason: 'taught on 04');
-
-      // The first touch only puts it away: Ready is not pressed by it.
-      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-      await tester.pumpAndSettle();
+      expect(find.byType(MyNightPanel), findsNothing);
       expect(find.byType(NightStoryView), findsNothing);
       expect(find.byType(DeckPile), findsWidgets);
-      expect(_button(tester), TalkCopy.readyToVote);
+      expect(find.byType(SealedNote), findsOneWidget);
+      expect(s.posts('/night-results/seen/'), 0, reason: 'not seen yet');
+      expect(find.text(CommonCopy.hold), findsNothing, reason: 'no words');
 
-      // Ready works at once with it away.
       s.answerPost('/ready/', 'game/ready_talk');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(_button(tester), CommonCopy.readyDone);
+      expect(_button(tester), CommonCopy.readyDone, reason: 'Ready at once');
 
-      // Held later: the same face, the result first, only while held; no
-      // second ack.
-      final finger = await holdDown(tester, find.byType(SealedNote));
-      expect(find.byType(NightStoryView), findsOneWidget);
-      expect(
-        find.text("Cleo's card was the Werewolf.", findRichText: true),
-        findsOneWidget,
-      );
-      await finger.up();
-      await tester.pump();
-      expect(
-        find.byType(NightStoryView),
-        findsNothing,
-        reason: 'only while held',
-      );
-      await s.settle(tester);
-      expect(s.posts('/night-results/seen/'), 1);
+      for (final time in ['first', 'again']) {
+        final finger = await holdDown(tester, find.byType(SealedNote));
+        expect(find.byType(NightStoryView), findsOneWidget, reason: time);
+        expect(
+          find.text("Cleo's card was the Werewolf.", findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.byType(DeckPile), findsNothing, reason: "the deck's place");
+        expect(find.byType(SheetScaffold), findsNothing, reason: 'not a sheet');
+        await finger.up();
+        await tester.pump();
+        expect(find.byType(NightStoryView), findsNothing, reason: 'let go');
+        await s.settle(tester);
+        expect(
+          _bodies(s, '/night-results/seen/'),
+          [
+            {'seen': (me['night_results'] as List).length},
+          ],
+          reason: 'the first hold is the ack, once',
+        );
+      }
       await s.close(tester);
     });
 
@@ -401,7 +376,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('it opens once: a restart after the ack opens nothing', (
+    testWidgets('a restart after the ack opens sealed and sends nothing', (
       tester,
     ) async {
       final s = await ShellSetup.pump(
@@ -416,7 +391,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('a night that told nothing ("You slept.") opens nothing; the '
+    testWidgets('a night that told nothing ("You slept.") opens sealed; the '
         'first hold of My night acknowledges, once', (tester) async {
       final s = await ShellSetup.pump(
         tester,
@@ -451,7 +426,6 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      await _putAway(tester);
       await tester.ensureVisible(find.byType(DeckPile).first);
       await tester.longPress(find.byType(DeckPile).first);
       await tester.pumpAndSettle();
@@ -656,7 +630,7 @@ void main() {
 
   group('the talk on a small phone', () {
     // The playtest: the deck's last chips ran under the fade (the
-    // Troublemaker read as not in play), and the open card's words fell
+    // Troublemaker read as not in play), and the held card's words fell
     // below the fold. Every chip and every word above the count, nothing
     // faded over them: game 7's deck at the gallery's phones, text x1 and
     // x1.3; a nine-role deck (ten at the table) at text x1. (Nine roles at
@@ -709,9 +683,10 @@ void main() {
           return fades.evaluate().any((e) => !inBand.contains(e));
         }
 
-        testWidgets('$label, $size: the open card\'s words are all above the '
-            'note, on the board', (tester) async {
+        testWidgets('$label, $size: held, the card\'s words are all above '
+            'the note, on the board', (tester) async {
           final s = await pump(tester);
+          final finger = await holdDown(tester, find.byType(SealedNote));
           final count = tester.getRect(find.byType(SealedNote)).top;
           final words = find.descendant(
             of: find.byType(NightStoryView),
@@ -725,6 +700,7 @@ void main() {
             expect(rect.bottom, lessThanOrEqualTo(count));
           }
           expect(faded(), isFalse);
+          await finger.up();
           await s.close(tester);
         });
 
@@ -733,7 +709,6 @@ void main() {
           tester,
         ) async {
           final s = await pump(tester);
-          await _putAway(tester);
           final count = tester.getRect(find.byType(SealedNote)).top;
           final chips = find.byWidgetPredicate(
             (w) => w is DeckPile || w is NameTag,

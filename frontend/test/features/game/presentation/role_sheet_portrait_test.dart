@@ -1,4 +1,6 @@
 import '../../../helpers/finger.dart';
+import '../../../helpers/component_sheet.dart' show holdDown;
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -54,11 +56,12 @@ void main() {
           .path;
       expect(WerewolfPortrait.forGame(s.gameId), wolf);
 
-      // My night comes up by itself: it holds the Werewolf's face.
+      // My night, held: it holds the Werewolf's face.
+      final finger = await holdDown(tester, find.byType(SealedNote));
       final night = find.byType(MyNightPanel);
       expect(night, findsOneWidget);
       expect(_wolvesIn(tester, night), {expected});
-      await pressAtLikeAFinger(tester, const Offset(4, 400));
+      await finger.up();
       await tester.pumpAndSettle();
 
       // The deck's Werewolf chip opens the card details.

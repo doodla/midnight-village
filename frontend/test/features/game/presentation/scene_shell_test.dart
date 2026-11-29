@@ -1,6 +1,7 @@
 import '../../../helpers/finger.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -204,6 +205,8 @@ void main() {
       await tester.pump();
       expect(find.byType(NightBoard), findsNothing);
       expect(find.byType(TalkScreen), findsOneWidget);
+      // The seal stirs as it opens (a night not yet seen), then all is still.
+      await tester.pump(SealedNote.stirTime);
       expect(tester.hasRunningAnimations, isFalse);
       await s.close(tester);
     });

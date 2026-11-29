@@ -18,9 +18,9 @@ import 'you_seal.dart';
 /// words at its foot. What is in it shows only while it is held (the screen's
 /// [HoldToReveal], drawn on the board), so the note itself never holds a
 /// secret. It presses the frame a finger lands (`Pressable`).
-/// [pressed]: while what it holds is shown (held, or open by itself as the
-/// talk begins) it lies sunk into its shadow; a hold takes over from the
-/// finger's press with no seam, and the note springs back as it is let go.
+/// [pressed]: while what it holds is shown (held) it lies sunk into its
+/// shadow; a hold takes over from the finger's press with no seam, and the
+/// note springs back as it is let go.
 /// [stir]: the seal lifts off the flap and settles,
 /// once each time the number goes up (and once as it is first built, when
 /// it is above 0): the gesture taught by doing it,
