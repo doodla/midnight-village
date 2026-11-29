@@ -23,8 +23,9 @@ final _key = RegExp(r"^\s*'([^']+)':", multiLine: true);
 /// The id prefix of a widened to-do's key (`id@size`).
 String _idOf(String key) => key.split('@').first;
 
-/// The keys of a to-do list at origin/main, or null when git cannot say
-/// (no git, no origin/main, or main has no list yet).
+/// The keys of a to-do list on the branch this one is built on (main, or its
+/// spec branch: tool/change_base.py), or null when git cannot say (no git, no
+/// origin/main, or that branch has no list yet).
 Set<String>? _onMainsList([String list = _list]) {
   final prefix = Process.runSync('git', ['rev-parse', '--show-prefix']);
   if (prefix.exitCode != 0) return null;
@@ -32,10 +33,9 @@ Set<String>? _onMainsList([String list = _list]) {
   // Where this branch left main, not main as it is now: the list on main
   // only shrinks, so a branch that is merely behind it would seem to have
   // added what main has since taken off.
-  final left = Process.runSync('git', ['merge-base', 'origin/main', 'HEAD']);
-  final base = left.exitCode == 0
-      ? (left.stdout as String).trim()
-      : 'origin/main';
+  final left = Process.runSync('python3', ['../tool/change_base.py']);
+  final base = left.exitCode == 0 ? (left.stdout as String).trim() : '';
+  if (base.isEmpty) return null;
   final shown = Process.runSync('git', ['show', '$base:$path']);
   if (shown.exitCode != 0) return null;
   return {for (final m in _key.allMatches(shown.stdout as String)) m.group(1)!};
