@@ -43,7 +43,8 @@ import sys
 import time
 from pathlib import Path
 
-# Measured on 27 Nov 2026, 15 GB and 4 cores (docs/dev/running-the-work.md, "Heavy work").
+# Measured on 27 Nov 2026, 15 GB and 4 cores: the largest job peaked at 3.2 GB, and five
+# Flutter builds at once restarted the machine. Re-measure when the machine changes.
 # The most any one job peaked at, in MB; a slot count is what fits after the headroom.
 JOB_PEAK_MB = 4000
 HEADROOM_MB = 3000
