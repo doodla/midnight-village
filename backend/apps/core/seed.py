@@ -3,8 +3,8 @@
 The play-through (`tool/phone_frames/`) films a bot game twice and lays the films side
 by side; a table's code is its QR and its players' badges (``tokens.token_order``), so
 a code drawn by chance differs on every screen. A DEBUG server reads ``debug.seed`` on
-the request that makes a table (and on the deal, ``apps.onuw.views.GameStartView``),
-as it reads ``debug.forced_assignment``; a real server never reads it.
+the request that makes a table (and the game's own start reads it on the deal, beside
+``debug.forced_assignment``); a real server never reads it.
 
 A seed names a sequence of codes; a table takes the first one no lobby holds. On a
 fresh database (the play-through's own, ``HARNESS_DB_NAME``) the same tables made in
