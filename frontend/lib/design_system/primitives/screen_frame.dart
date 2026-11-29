@@ -38,8 +38,10 @@ enum TopArtLayout {
   /// A scene that takes all the height the body leaves (S01 Join): at least
   /// [scene]'s, the body at its foot over the last of its fade, so a tall
   /// phone shows more of the village instead of an empty lower half. The
-  /// body still scrolls when it cannot fit.
-  fill(height: 330, bodyTop: 282, fadeFrom: 160),
+  /// body still scrolls when it cannot fit. Its foot reaches 100 under the
+  /// body's start, so the title there stands in its grass (the owner's pick,
+  /// 29 November 2026).
+  fill(height: 330, bodyTop: 230, fadeFrom: 160),
 
   /// A quiet strip behind a title (S06 the night board): 170 tall, the body
   /// from the top margin (where a screen with no picture starts it), the
