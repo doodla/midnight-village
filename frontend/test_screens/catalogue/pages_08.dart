@@ -10,9 +10,7 @@ final _pages08 = <ScreenEntry>[
   }),
   ..._rebuilt('08-talk', '08-talk.png', {
     '': pumpTalkSeer,
-    '-open-drunk': pumpTalkDrunk,
-    '-open-x1.3': const _AtText(1.3, pumpTalkSeer),
-    '-put-away': pumpTalkSeer,
+    '-drunk': pumpTalkDrunk,
     '-slept': pumpTalkSlept,
     '-held': pumpTalkHeld,
     '-held-doppelganger': pumpTalkDoppelgangerHeld,

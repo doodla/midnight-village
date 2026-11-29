@@ -189,7 +189,7 @@ Shared rules for every phone at night:
 |---|---|---|---|
 | Socket lost | A `BannerCopy.offline` banner | No change, no name. The server waits up to 25 s grace for this phone, whatever its role. | — |
 | Back inside the same window | The same screen. Picks are kept while the app stays open. After a cold start: re-hold `NightCopy.you` (any role). | — | `GET /me` |
-| Back after a close | 07 for any results past `night_results_seen`, then the current phase. In results phase it lands on the end board, settled (the reveal plays only for a phone in the game as the results came). | — | `GET /me` |
+| Back after a close | The current phase (on 08, My night sealed until held). In results phase it lands on the end board, settled (the reveal plays only for a phone in the game as the results came). | — | `GET /me` |
 | Missed the close event | 2 s after the local deadline it fetches, then follows the phase | — | `GET /me` |
 
 **How the server reads a `choose`.** It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
@@ -834,7 +834,7 @@ server). "My night" on 08 is the box that shows it (a hold, and since 23 Novembe
 one picture of the player's own night (your card, what you touched, a face-up card is one you saw, one sentence), the same shape on every phone, no pages
 (review, 20 November 2026; a picture since 23 November 2026).
 "Ready to vote"
-stays locked until it has been held once this game, as already specified. The results ack is
+is never locked (section 8). The results ack is
 sent the first time "My night" has been opened. Screen 07 and its copy ("What you
 saw", "Done") are removed; 05 is shown only while `/me/` loads.
 

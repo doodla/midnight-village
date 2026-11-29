@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/fit_line.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -40,16 +42,46 @@ void _expectSealed(String why) {
   expect(find.byType(MyNightPanel), findsNothing, reason: why);
 }
 
-/// What 08 draws in one frame that is not the table's own (its seats, its
-/// deck, its clock): every part's kind, the seal, every move and fade.
+/// Where the foot's count stood in a [_picture]: the table's own size, not
+/// the night.
+const _count = '<d of n>';
+
+/// What 08 draws and speaks in one frame that is not the table's own (its
+/// seats, its deck, its clock, how many are ready): every part's kind and
+/// size, its words, what a screen reader says, the seal, every move and fade.
 String _picture() {
   final talk = find.byType(TalkView).evaluate();
   if (talk.isEmpty) return 'no talk';
+  final detail = (talk.single.widget as TalkView).me.progress == null
+      ? null
+      : find
+            .descendant(
+              of: find.byType(TalkView),
+              matching: find.byType(PrimaryButton),
+            )
+            .evaluate()
+            .map((e) => (e.widget as PrimaryButton).detail)
+            .single;
+  String words(String? s) =>
+      detail == null || s == null ? '$s' : s.replaceAll(detail, _count);
   final out = StringBuffer();
   void walk(Element e) {
     final w = e.widget;
     out.write('${w.runtimeType};');
+    if (w is FitWords && w.text == detail) {
+      out.write('$_count;');
+      return;
+    }
+    final box = e is RenderObjectElement ? e.renderObject : null;
+    if (box is RenderBox && box.hasSize) out.write('${box.size};');
     if (w is SquareBoard || w is ClockBanner) return;
+    if (w is RichText) out.write('text ${words(w.text.toPlainText())};');
+    if (w is Semantics) {
+      out.write(
+        'says ${words(w.properties.label)} '
+        '${words(w.properties.value)} ${words(w.properties.hint)};',
+      );
+    }
     if (w is SealedNote) out.write('stir ${w.stir} pressed ${w.pressed};');
     if (w is Transform) out.write('${w.transform.storage};');
     if (w is Opacity) out.write('${w.opacity};');

@@ -29,9 +29,9 @@ from moments import Run
 from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
+from playwright.async_api import async_playwright
 from seeded import Seeded
 from tables import TABLES
-from playwright.async_api import async_playwright
 
 DECK = TABLES["four"].deck
 QUICK = (80, 150)
@@ -426,9 +426,6 @@ async def play(args):
         await run.quiet()
         if args.dump:
             print(f"--- 08 arrived: {await page.evaluate(NODES)}", flush=True)
-        # My night comes up by itself the first time: a touch at the edge puts it away.
-        await t.finger(4, 400, 60)
-        await run.quiet()
         if "08 My night" in by:
             await speeds(t, by["08 My night"], cpus)
         await browser.close()
