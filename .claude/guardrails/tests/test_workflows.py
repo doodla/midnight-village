@@ -271,16 +271,18 @@ class WorkflowShape(unittest.TestCase):
     def test_a_pull_request_into_a_spec_branch_runs_the_wall_and_nothing_else_runs_for_one(
         self,
     ):
-        """A ticket aimed at `spec/<name>` meets the ten checks on its own pull request;
-        what deploys, publishes or watches live stays main's alone."""
+        """A ticket aimed at `spec/<name>` meets the ten checks on its own pull request,
+        and the spec branch's own run after each merge sees two tickets that break each
+        other, as main's does; what deploys, publishes or watches stays main's alone."""
         for wf in ALL_WORKFLOWS:
             code = "\n".join(l.split("#", 1)[0] for l in wf.read_text().splitlines())
             if wf in WORKFLOWS:
-                self.assertRegex(
-                    code,
-                    r'(?m)^  pull_request:\s*\n    branches: \["main", "spec/\*\*"\]',
-                    f"{wf.name}: a pull request into a spec branch must run it",
-                )
+                for event in ("push", "pull_request"):
+                    self.assertRegex(
+                        code,
+                        rf'(?m)^  {event}:\s*\n    branches: \["main", "spec/\*\*"\]',
+                        f"{wf.name}: a {event} to a spec branch must run it",
+                    )
                 code = re.sub(r'(?m)^    branches: \["main", "spec/\*\*"\]', "", code)
             self.assertNotIn("spec/", code, f"{wf.name} runs for a spec branch")
 
@@ -583,7 +585,9 @@ class WorkflowMainIsRed(unittest.TestCase):
             text = wf.read_text()
             if wf.name in WATCHING or wf.name in PUBLISHING:
                 continue
-            if re.search(r'(?m)^  push:\s*\n    branches: \["main"\]', text):
+            if re.search(
+                r'(?m)^  push:\s*\n    branches: \["main"(, "spec/\*\*")?\]', text
+            ):
                 runs_on_main.append(re.search(r"(?m)^name:\s*(.+?)\s*$", text).group(1))
         self.assertEqual(sorted(watched), sorted(runs_on_main))
         self.assertEqual(sorted(self.tool.WATCHED), sorted(watched))

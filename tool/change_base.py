@@ -8,14 +8,15 @@ it: compared with today's main, everything main gained since looks like somethin
 this change removed (a guard another pull request edited looked edited here, and a
 check failed for a change that never touched it).
 
-- The branch it is built on (`base_ref`): on a pull request, its target (main or a spec
-  branch). Anywhere else, the spec branch it was cut from: among `origin/spec/*`, the
-  nearest one whose own commits (those main does not hold) it holds. A spec branch main
-  has taken in whole is main's now; none means main.
-- The commit (`change_base`): on a pull request GitHub checks out a merge of the branch
-  into its target. Its first parent is the target it was built on: that commit,
-  fetched if the checkout is shallow. Anywhere else: where the branch left that branch
-  (the merge base), or the branch itself when the history to work that out is not here.
+- The branch it is built on (`base_ref`): on GitHub's checkout of a pull request, its
+  target (main or a spec branch). Anywhere else, the spec branch it is a ticket of
+  (`cut_from`), else main.
+- The commit (`change_base`): on GitHub's checkout GitHub merged the branch into its
+  target; that merge's first parent, fetched if the checkout is shallow. A pull request
+  whose head is main itself carries main: nothing in it is its own. Anywhere else: where
+  the branch left that branch (the merge base). A shallow checkout is deepened, a
+  bounded number of commits, until the merge base is found; past that it stops with
+  what to do, never the branch's tip (everything the branch lacks would look removed).
 
 usage: tool/change_base.py [<ref> | --main]   prints the commit, or nothing
        tool/change_base.py --ref               prints the branch it is built on
@@ -29,6 +30,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "origin/main"
 SPECS = "refs/remotes/origin/spec/"
+DEEPEN = (64, 448, 3584)
+
+
+class NotHere(SystemExit):
+    """The history that says what a change is built on is not in this checkout."""
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -47,10 +53,17 @@ def _on_pull_request() -> bool:
     return os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
 
 
-def _target() -> str | None:
-    """The pull request's target as a ref, when GitHub says it."""
-    name = os.environ.get("GITHUB_BASE_REF")
-    return f"origin/{name}" if _on_pull_request() and name else None
+def _target(root: Path, head: str) -> str | None:
+    """The pull request's target as a ref, for the checkout GitHub made of it only (its
+    workspace, at HEAD): any other repository or commit is answered from git."""
+    name, workspace = (
+        os.environ.get("GITHUB_BASE_REF"),
+        os.environ.get("GITHUB_WORKSPACE"),
+    )
+    if not (_on_pull_request() and name and workspace and head == "HEAD"):
+        return None
+    github_made_it = Path(workspace).resolve() == Path(root).resolve()
+    return f"origin/{name}" if github_made_it else None
 
 
 def _built_on(root: Path) -> str | None:
@@ -105,41 +118,84 @@ def _merge_base(root: Path, a: str, b: str) -> str | None:
     )
 
 
+def _count(root: Path, *revs: str) -> int:
+    return int(_git(root, "rev-list", "--count", *revs).stdout.strip() or 0)
+
+
 def cut_from(root: Path = ROOT, head: str = "HEAD") -> str:
-    """The spec branch `head` was cut from, the nearest when several hold it, else MAIN.
-    A spec branch is never its own base: on it, it is compared with main."""
+    """The spec branch `head` is a ticket of, else MAIN.
+
+    `head` is a ticket of spec branch S when it has work of its own S lacks (a commit,
+    not a merge, that neither S nor main holds) and it left S on S's own line (where
+    they part is a commit S made since it left main, by first parents). Of several, the
+    one it left last, then the one that moved least since: a ticket of the outer of two
+    nested specs holds none of the inner's work. Two specs at one commit give the same
+    commit under either name. So S itself under any name, a branch S took in, the
+    branch S was cut from and S plus a merge of main (its release) are compared with
+    main."""
     named = _git(root, "rev-parse", "--abbrev-ref", head).stdout.strip()
-    in_main = _merge_base(root, MAIN, head)
-    nearest, distance = MAIN, None
+    nearest, rank = MAIN, None
     specs = _git(
         root, "for-each-ref", "--format=%(refname:short)", SPECS
     ).stdout.split()
     for spec in specs:
         if named in (spec, spec.removeprefix("origin/")):
             continue
-        at = _merge_base(root, spec, head)
+        held = [spec, MAIN] if _has(root, MAIN) else [spec]
+        own = _git(root, "rev-list", "--no-merges", "-n1", head, "--not", *held)
+        at = _merge_base(root, spec, head) if own.stdout.strip() else None
         if not at:
             continue
-        if (
-            in_main
-            and _git(root, "merge-base", "--is-ancestor", at, in_main).returncode == 0
-        ):
+        left_main = _merge_base(root, MAIN, spec)
+        line = _git(
+            root,
+            "rev-list",
+            "--first-parent",
+            spec,
+            *([f"^{left_main}"] if left_main else []),
+        ).stdout.split()
+        if at not in line:
             continue
-        far = int(
-            _git(root, "rev-list", "--count", f"{at}..{head}").stdout.strip() or 0
-        )
-        if distance is None or far < distance:
-            nearest, distance = spec, far
+        here = (_count(root, f"{at}..{head}"), _count(root, f"{at}..{spec}"))
+        if rank is None or here < rank:
+            nearest, rank = spec, here
     return nearest
 
 
 def base_ref(root: Path = ROOT, head: str = "HEAD") -> str:
     """The branch `head` is built on, as a remote ref (`origin/main`, `origin/spec/<name>`)."""
-    target = _target()
+    target = _target(root, head)
     if target:
         return target
     fetch(root, MAIN)
     return cut_from(root, head)
+
+
+def _deepened(root: Path, ref: str, head: str) -> str:
+    """The merge base of `ref` and `head` in a shallow checkout, fetching more of both."""
+    if _git(root, "rev-parse", "--is-shallow-repository").stdout.strip() != "true":
+        return ref
+    remote, branch = _branch(ref)
+    sha = _git(root, "rev-parse", head).stdout.strip()
+    for more in DEEPEN:
+        _git(
+            root,
+            "fetch",
+            "-q",
+            "--no-tags",
+            f"--deepen={more}",
+            remote,
+            f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}",
+            sha,
+        )
+        found = _merge_base(root, ref, head)
+        if found:
+            return found
+    raise NotHere(
+        f"tool/change_base.py: {ref} and {head} share no commit within {sum(DEEPEN)}"
+        " commits of each in this shallow checkout, so what this change is built on is"
+        " not known. Fix: `git fetch --unshallow origin`, then run it again."
+    )
 
 
 def change_base(
@@ -147,7 +203,10 @@ def change_base(
 ) -> str | None:
     """The commit of `ref` (by default the branch it is built on) that `head` was built
     on, or None when there is nothing to compare with."""
-    if _on_pull_request() and ref in (None, _target() or ref):
+    target = _target(root, head)
+    if target and ref in (None, target):
+        if os.environ.get("GITHUB_HEAD_REF") == _branch(MAIN)[1]:
+            return _git(root, "rev-parse", "HEAD").stdout.strip()
         built_on = _built_on(root)
         if built_on:
             return built_on
@@ -155,7 +214,7 @@ def change_base(
     fetch(root, ref)
     if not _has(root, ref):
         return None
-    return _merge_base(root, ref, head) or ref
+    return _merge_base(root, ref, head) or _deepened(root, ref, head)
 
 
 if __name__ == "__main__":

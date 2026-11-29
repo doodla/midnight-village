@@ -507,4 +507,56 @@ TOOLS: tuple[Break, ...] = (
         ),
         "test_change_base.py::MainOnlyThroughOneName",
     ),
+    _tool(
+        "a_pull_requests_target_answers_for_any_repository",
+        "the-wall",
+        "GitHub's pull-request variables answer for a repository it did not check out,"
+        " so every test that builds its own goes red on a pull request into a spec branch",
+        Edit(
+            "tool/change_base.py",
+            'return f"origin/{name}" if github_made_it else None',
+            'return f"origin/{name}"',
+            within="_target",
+        ),
+        "test_change_base.py::ChangeBase",
+    ),
+    _tool(
+        "a_branch_the_spec_holds_is_taken_for_its_ticket",
+        "the-wall",
+        "a branch whose commits a spec branch holds (the release, the spec under another"
+        " name) is compared with that spec, and shows nothing changed",
+        Edit(
+            "tool/change_base.py",
+            "at = _merge_base(root, spec, head) if own.stdout.strip() else None",
+            "at = _merge_base(root, spec, head)",
+            within="cut_from",
+        ),
+        "test_change_base.py::SpecBranch",
+    ),
+    _tool(
+        "a_branch_the_spec_took_in_is_taken_for_its_ticket",
+        "the-wall",
+        "a branch for main that a spec branch merged is compared with that spec, so its"
+        " guard edit needs no line",
+        Edit(
+            "tool/change_base.py",
+            "if at not in line:\n            continue",
+            "if not line:\n            continue",
+            within="cut_from",
+        ),
+        "test_change_base.py::SpecBranch",
+    ),
+    _tool(
+        "the_previous_build_of_a_spec_ticket_is_mains_tip",
+        "the-wall",
+        "in GitHub's shallow checkout of a spec ticket the previous build is main's tip,"
+        " so a migration main gained since looks like the ticket's",
+        Edit(
+            "tool/change_base.py",
+            "return _merge_base(root, ref, head) or _deepened(root, ref, head)",
+            "return _merge_base(root, ref, head) or ref",
+            within="change_base",
+        ),
+        "test_change_base.py::PreviousBuildOfASpecTicket",
+    ),
 )

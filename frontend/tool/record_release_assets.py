@@ -22,6 +22,9 @@ import sys
 here = pathlib.Path(__file__).resolve().parent
 frontend = here.parent
 target = here / "release_assets.json"
+sys.path.insert(0, str(frontend.parent / "tool"))
+from change_base import MAIN, change_base  # noqa: E402
+
 DATED = re.compile(r"^\d{4}-\d{2}-\d{2}: \S.*")
 
 
@@ -34,15 +37,12 @@ def bundle_files():
 
 
 def files_at_origin_main():
-    """The bundle's files at origin/main, or None when git cannot say."""
+    """The bundle's files at the main this branch left (tool/change_base.py: one merely
+    behind main has not removed what main added since), or None when git cannot say."""
+    main = change_base(frontend.parent, MAIN)
+    if main is None:
+        return None
     try:
-        # main as this branch left it: one merely behind main has not removed
-        # what main added since
-        left = subprocess.run(
-            ["git", "merge-base", "origin/main", "HEAD"],
-            cwd=frontend, capture_output=True, text=True, timeout=30,
-        )
-        main = left.stdout.strip() if left.returncode == 0 and left.stdout.strip() else "origin/main"
         out = subprocess.run(
             ["git", "ls-tree", "-r", "--name-only", main, "--", "assets"],
             cwd=frontend,

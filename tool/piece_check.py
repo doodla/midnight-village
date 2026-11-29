@@ -391,7 +391,7 @@ def main(argv: list[str]) -> int:
     base = argv[argv.index("--base") + 1] if "--base" in argv else None
     changed = changed_files(base)
     if not changed:
-        print("piece-check: nothing changed against main.")
+        print(f"piece-check: nothing changed against {base or base_ref(ROOT)}.")
         return 0
     steps = plan(
         changed,
@@ -400,16 +400,19 @@ def main(argv: list[str]) -> int:
         both_widths="--both-widths" in argv,
     )
     # The plan first, always: what was seen and what will run, before any of it.
-    print(f"piece-check: {len(changed)} changed files against main:")
+    print(
+        f"piece-check: {len(changed)} changed files against {base or base_ref(ROOT)}:"
+    )
     for name in changed[:SHOWN_CHANGES]:
         print(f"    {name}")
     if len(changed) > SHOWN_CHANGES:
         print(f"    ... and {len(changed) - SHOWN_CHANGES} more")
     if len(changed) > MANY_CHANGES:
+        onto = base_ref(ROOT)
         print(
-            f"  ({len(changed)} is a lot for one piece: if this branch just merged main,"
-            " run `git fetch origin main` and try again; this compares with where the"
-            " branch left main.)"
+            f"  ({len(changed)} is a lot for one piece: if this branch just merged {onto},"
+            f" run `git fetch origin {onto.split('/', 1)[1]}` and try again; this compares"
+            f" with where the branch left {onto}.)"
         )
     guesses = [guess(what, command) for what, _, command in steps]
     print(f"piece-check: {len(steps)} steps, about {minutes(sum(guesses))} in all:")
