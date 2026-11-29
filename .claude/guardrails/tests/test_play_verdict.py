@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 import beside  # noqa: E402
-import play_verdict  # noqa: E402
 import play_rules as rules  # noqa: E402
+import play_verdict  # noqa: E402
 
 AGENT = ROOT / ".claude" / "agents" / "play-tester.md"
 REVEAL = "g1 Drunk: 09 -> end board reveal"
@@ -131,7 +131,21 @@ class AgainstTheFolder(unittest.TestCase):
             play_verdict.verdict(
                 report(fault(rule='"The board is never bare"')), folder()
             )
-        self.assertIn("is not in rules.md", said.exception.problems[0])
+        self.assertIn("is not a rule of rules.md", said.exception.problems[0])
+
+    def test_a_quote_is_a_whole_rule_or_six_of_its_words_in_a_row_never_the(self):
+        for short in ('"the"', '"every card face down"', '"seat it keeps the"'):
+            with self.assertRaises(play_verdict.Refused, msg=short) as said:
+                play_verdict.verdict(report(fault(rule=short)), folder())
+            self.assertIn("is not a rule of rules.md", said.exception.problems[0])
+        six = '"every card face down in the"'
+        got = play_verdict.verdict(report(fault(rule=six)), folder())
+        self.assertEqual(got[0], "failure")
+        whole = folder()
+        (whole / "rules.md").write_text("# Rules\n\n- One light: the lantern.\n")
+        quote = '"One light: the lantern."'
+        got = play_verdict.verdict(report(fault(rule=quote)), whole)
+        self.assertEqual(got[0], "failure")
 
     def test_a_quote_is_matched_whatever_its_bold_marks_and_line_breaks(self):
         quote = '"**Names are 16 Gloock and   are never cut.**"'
@@ -185,7 +199,9 @@ class TheVerdict(unittest.TestCase):
         (where / "report.md").write_text(report(fault()))
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            code = play_verdict.main([str(where / "report.md"), "--post", "260"])
+            code = play_verdict.main(
+                [str(where / "report.md"), "--folder", str(where), "--post", "260"]
+            )
         self.assertEqual(code, 1)
         self.assertIn(f"/statuses/{'c' * 40}", printed.getvalue())
         self.assertIn('"context": "Play-through"', printed.getvalue())
@@ -200,7 +216,7 @@ class TheVerdict(unittest.TestCase):
         (where / "report.md").write_text(report(fault(), unsure))
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            play_verdict.main([str(where / "report.md")])
+            play_verdict.main([str(where / "report.md"), "--folder", str(where)])
         lines = [x for x in printed.getvalue().splitlines() if "owner's board" in x]
         self.assertEqual(len(lines), 1)
         self.assertIn(str(where / "strip-087.png"), lines[0])
@@ -211,9 +227,52 @@ class TheVerdict(unittest.TestCase):
         (where / "report.md").write_text(report(fault(change="early on")))
         printed = io.StringIO()
         with contextlib.redirect_stderr(printed):
-            code = play_verdict.main([str(where / "report.md")])
+            code = play_verdict.main([str(where / "report.md"), "--folder", str(where)])
         self.assertEqual(code, 2)
         self.assertIn("report.md:4: change:", printed.getvalue())
+
+
+class NoVerdictWithoutItsFolder(unittest.TestCase):
+    def run_it(self, *args):
+        printed = io.StringIO()
+        with (
+            contextlib.redirect_stderr(printed),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            try:
+                code = play_verdict.main([str(a) for a in args])
+            except SystemExit as stopped:
+                code = stopped.code
+        return code, printed.getvalue()
+
+    def test_a_missing_or_wrong_folder_is_refused_never_a_verdict(self):
+        where = folder()
+        (where / "report.md").write_text("CLEAN\n")
+        self.assertEqual(self.run_it(where / "report.md")[0], 2)
+        code, said = self.run_it(where / "report.md", "--folder", where / "typo")
+        self.assertEqual(code, 2)
+        self.assertIn("typo has no changed.json", said)
+        (where / "rules.md").unlink()
+        code, said = self.run_it(where / "report.md", "--folder", where)
+        self.assertEqual(code, 2)
+        self.assertIn("has no rules.md", said)
+
+    def test_a_folder_not_played_is_not_played_whichever_folder_the_report_is_in(self):
+        torn = folder(played=False, why="x does not merge with main")
+        report_elsewhere = folder() / "report.md"
+        report_elsewhere.write_text("CLEAN\n")
+        self.assertEqual(self.run_it(report_elsewhere, "--folder", torn)[0], 3)
+
+    def test_a_report_or_folder_that_cannot_be_read_exits_2_not_failure(self):
+        where = folder()
+        code, said = self.run_it(where / "nothing.md", "--folder", where)
+        self.assertEqual(code, 2)
+        self.assertIn("could not be read", said)
+        (where / "report.md").write_text(report(fault()))
+        (where / "changed.json").write_text("{broken")
+        self.assertEqual(self.run_it(where / "report.md", "--folder", where)[0], 2)
+        (where / "changed.json").write_text(json.dumps({"moments": [{"frames": []}]}))
+        self.assertEqual(self.run_it(where / "report.md", "--folder", where)[0], 2)
 
 
 class WhatItJudgesBy(unittest.TestCase):
@@ -222,7 +281,9 @@ class WhatItJudgesBy(unittest.TestCase):
         self.assertIn(
             "Nobody beside the player can read their role or their night", text
         )
-        self.assertIn("never truncated or covered", text)
+        self.assertIn("A player's name is never truncated (CLAUDE.md", text)
+        claude = (ROOT / "CLAUDE.md").read_text()
+        self.assertIn("A player's name is never truncated.", claude)
         self.assertIn("No moment differs from main's", text)
 
     def test_the_talks_opening_exception_is_quoted_when_the_talk_changed(self):

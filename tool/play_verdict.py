@@ -5,9 +5,11 @@ The play-tester (`.claude/agents/play-tester.md`) returns `CLEAN` or `FAULTS: <n
 block per fault: SHAPE, which the play-through's read-me shows it (beside.py). This
 refuses a report that is not in that shape, naming the line: a fault with no frame number of the change's or main's, no
 moment, nothing a player sees, no rule quoted in double quotes, or no `sure`/`unsure`.
-With the play-through folder beside it (the report's own folder, or `--folder`), a quote
-must be words of its `rules.md`, a moment one of its `changed.json`, and a frame one of
-that moment's. A vague worry cannot fail anyone.
+Against the play-through folder (`--folder`, required: no verdict without the folder it
+was checked against; one with no `changed.json`, or played with no `rules.md`, is
+refused), a quote must be one rule of its `rules.md` whole or RULE_WORDS words of one in a
+row, a moment one of its `changed.json`, and a frame one of that moment's. A vague worry
+cannot fail anyone.
 
 The verdict, from the report and the folder's `changed.json` and `change/moments.json`:
 - success: `CLEAN`, only `unsure` faults (they go to the lead), or nothing a player sees
@@ -24,8 +26,9 @@ commit the folder played): no tool a helper holds can set a status, and the owne
 accounts are not touched. "Play-through" is not a required check: it is posted and read
 for a trial of ten pull requests first.
 
-usage: tool/play_verdict.py <report> [--folder <play-through folder>] [--post <pr number>]
-exit:  0 success, 1 failure, 3 not played, 2 the report refused
+usage: tool/play_verdict.py <report> --folder <play-through folder> [--post <pr number>]
+exit:  0 success, 1 failure, 3 not played, 2 the report refused, or it or its folder
+       could not be read
 """
 
 import argparse
@@ -39,17 +42,18 @@ CONTEXT = "Play-through"
 SHAPE = """\
 FAULTS: 1
 
-1. moment: g1 Drunk: 09 -> end board reveal
-   change: #412, #413, #414
-   main: #398
-   sees: the board is bare sky, no banner, roof or lantern; main has them from its first frame
-   rule: "The board shows every card face down in the seat it keeps"
+1. moment: g1 Drunk: 09 pick Bea
+   change: #380, #381
+   main: #371
+   sees: Bea's row does not lift when picked; main's lifts with its paper mark
+   rule: "your own name is never listed; the pick lifts with the paper mark;"
    certainty: sure
 """
 FIELD_WORDS = (
     "`moment`: its name as the read-me writes it. `change` and `main`: the frame numbers"
     " (`#n`) where it shows, and main's nearest. `sees`: what a player sees, the missing"
-    " thing named. `rule`: words copied exactly from rules.md, in double quotes."
+    " thing named. `rule`: one rule of rules.md copied exactly, in double quotes: the whole rule, or six"
+    " of its words or more in a row."
     " `certainty`: `sure` when the frames show it plainly and main's beside shows it right;"
     " `unsure` when it could be the camera's instant or the frame is too small to read."
 )
@@ -57,6 +61,8 @@ FIELDS = ("moment", "change", "main", "sees", "rule", "certainty")
 FRAME = re.compile(r"#(\d+)")
 QUOTE = re.compile(r"[\"“](.+?)[\"”]")
 DESCRIPTION = 140
+RULE_WORDS = 6
+ITEM = re.compile(r"^\s*(?:[-*] |\d+\. |\|)")
 STATES = {"success": "success", "failure": "failure", "not played": "error"}
 
 
@@ -148,31 +154,65 @@ def shape(fault):
     return out
 
 
-def against(faults, folder):
-    """What the folder says is wrong with the faults: a quote not in its rules.md, a
-    moment not in its changed.json, a frame not of that moment."""
+def rules_of(text):
+    """rules.md's rules, each in plain words: a list item or table row with the lines
+    that carry it on, or a paragraph; never a heading."""
+    units = []
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            units.append(None)
+        elif ITEM.match(line) or not units or units[-1] is None:
+            units.append(ITEM.sub("", line))
+        else:
+            units[-1] += " " + line
+    return [plain(u).strip(" |") for u in units if u]
+
+
+def rule_of(quote, rules):
+    """The rule `quote` is from: the whole of one, or RULE_WORDS of its words or more in
+    a row; else None."""
+    said = plain(quote).strip(" |")
+    if said in rules:
+        return said
+    if len(said.split()) < RULE_WORDS:
+        return None
+    inside = re.compile(rf"(?<!\w){re.escape(said)}(?!\w)")
+    return next((r for r in rules if inside.search(r)), None)
+
+
+def unchecked(folder):
+    """Why `folder` cannot check a report: no changed.json, or played with no rules.md."""
     folder = Path(folder)
-    out = []
-    rules = folder / "rules.md"
     changed = folder / "changed.json"
-    words = plain(rules.read_text()) if rules.is_file() else None
-    moments = {}
-    if changed.is_file():
-        moments = {
-            plain(m["moment"]): m
-            for m in json.loads(changed.read_text()).get("moments", [])
-        }
+    fix = "Fix: --folder <the play-through folder this report is of>"
+    if not changed.is_file():
+        return [f"0: {folder} has no changed.json, so nothing was checked. {fix}"]
+    data = json.loads(changed.read_text())
+    if data.get("played") is not False and not (folder / "rules.md").is_file():
+        return [f"0: {folder} has no rules.md, so no quote was checked. {fix}"]
+    return []
+
+
+def against(faults, folder):
+    """What the folder says is wrong with the faults: a quote not a rule of its rules.md,
+    a moment not in its changed.json, a frame not of that moment."""
+    folder = Path(folder)
+    out = unchecked(folder)
+    if out:
+        return out
+    data = json.loads((folder / "changed.json").read_text())
+    if data.get("played") is False:
+        return out
+    rules = rules_of((folder / "rules.md").read_text())
+    moments = {plain(m["moment"]): m for m in data.get("moments", [])}
     for fault in faults:
-        if words is not None:
-            n, value = fault["rule"]
-            for quote in QUOTE.findall(value):
-                if plain(quote) not in words:
-                    out.append(
-                        f"line {n}: {quote!r} is not in rules.md. Fix: copy its words"
-                        " exactly"
-                    )
-        if not moments:
-            continue
+        n, value = fault["rule"]
+        for quote in QUOTE.findall(value):
+            if rule_of(quote, rules) is None:
+                out.append(
+                    f"line {n}: {quote!r} is not a rule of rules.md. Fix: copy one rule"
+                    f" whole, or {RULE_WORDS} of its words or more in a row, exactly"
+                )
         n, name = fault["moment"]
         moment = moments.get(plain(name))
         if moment is None:
@@ -197,8 +237,6 @@ def played(folder):
     """None when the game was played whole; else (verdict, description)."""
     folder = Path(folder)
     changed = folder / "changed.json"
-    if not changed.is_file():
-        return None
     data = json.loads(changed.read_text())
     if data.get("played") is False:
         why = data.get("why", "")
@@ -216,16 +254,15 @@ def played(folder):
     return None
 
 
-def verdict(text, folder=None):
+def verdict(text, folder):
     """(verdict, description, faults) or Refused."""
     _, faults = parse(text)
-    if folder is not None:
-        problems = against(faults, folder)
-        if problems:
-            raise Refused(problems)
-        stopped = played(folder)
-        if stopped:
-            return (*stopped, faults)
+    problems = against(faults, folder)
+    if problems:
+        raise Refused(problems)
+    stopped = played(folder)
+    if stopped:
+        return (*stopped, faults)
     sure = [f for f in faults if f["certainty"][1] == "sure"]
     if sure:
         f = sure[0]
@@ -291,7 +328,7 @@ def status(said, description, pr, folder):
 def options():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("report")
-    a.add_argument("--folder", help="the play-through folder (default: the report's)")
+    a.add_argument("--folder", required=True, help="the play-through folder")
     a.add_argument(
         "--post", metavar="PR", help="print the status for this pull request"
     )
@@ -301,12 +338,19 @@ def options():
 def main(argv=None):
     args = options().parse_args(argv)
     report = Path(args.report)
-    folder = Path(args.folder) if args.folder else report.parent
+    folder = Path(args.folder)
     try:
         said, description, faults = verdict(report.read_text(), folder)
     except Refused as refused:
         for problem in refused.problems:
             print(f"{report}:{problem.removeprefix('line ')}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, KeyError) as broken:
+        print(
+            f"{report}: could not be read with {folder}: {broken!r}. Fix: the report"
+            " and the folder it is of, as play-through wrote them",
+            file=sys.stderr,
+        )
         return 2
     print(f"{CONTEXT}: {said}: {description}")
     unsure = [f for f in faults if f["certainty"][1] == "unsure"]

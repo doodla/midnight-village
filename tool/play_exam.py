@@ -2,27 +2,33 @@
 """`just play-exam`: the play-tester's exam, kept and re-run whenever its definition, the
 read-me (beside.py), the strip or the rules it is given (play_rules.py) change.
 
-prepare: eleven play-through folders, `exam-01` to `exam-11`, and `key.json` beside them.
-  Five are a change with main's own tree played against main's film (CLEAN: the same game
-  played twice; its noise is the camera's). Six are three recorded mistakes of
+prepare: eleven play-through folders, `exam-01` to `exam-11`, in `--out`. Five are a
+  change with main's own tree played against main's film (CLEAN: the same game played
+  twice; its noise is the camera's). Six are three recorded mistakes of
   tool/breaks_app.py (PLANTED), each played twice: each is put into a commit of its own
   made from main's tree with breaks_kit.apply_edit, never in a branch or a checkout. Each
   play is `just play-through <commit> --always` through the heavy queue, its main pinned
   for the whole exam (PLAY_THROUGH_MAIN), so main's film is played once per table and
-  moments and reused. The folders are named in an order shuffled with SEED, and nothing
-  in one says what was planted: the key is outside them.
-refresh: rewrites each folder's READ-ME-FIRST.md and rules.md from its changed.json
-  (beside.record), and with --strips its strips from the films kept in `.films/`: a change
-  to the read-me, the rules or the strip is examined without playing again.
-score <reports>: reads the reports the lead saved as `<reports>/exam-NN.md`, or
-  `<reports>/<model>/exam-NN.md` per model, and prints per model: each planted mistake
-  caught or missed (caught: a `sure` fault in one of its moments), the false sure findings
-  on the clean folders, the unsure ones, and PASS when every planted mistake was caught
-  both times and no clean folder has a sure finding (issue #236).
+  moments and reused. The folders are named in an order shuffled with SEED.
+  The key (`key.json`) and main's films (`.films/`) go to `--key-dir`, never in or around
+  `--out`. Each folder is rebuilt (rebuild): no sha, no path, nothing but its pictures
+  differs between a clean folder and a planted one; then the play-through's own output
+  and its cached checkout of each commit are removed (forget).
+refresh: rebuilds each folder from its changed.json and the key, and with --strips its
+  strips from the kept films: a change to the read-me, the rules or the strip is examined
+  without playing again, and a folder of an older shape comes out in this one.
+score <reports> --transcripts <dir>: reads the reports the lead saved as
+  `<reports>/exam-NN.md`, or `<reports>/<model>/exam-NN.md` per model, and prints per
+  model: each planted mistake caught or missed (caught: a `sure` fault at one of its
+  moments whose rule is one the key names for it), the false sure findings on the clean
+  folders, the unsure ones, and PASS when every planted mistake was caught both times and
+  no clean folder has a sure finding (issue #236). A report whose reader read anything
+  outside its own folder is VOID and fails (play_transcripts.py): that check holds the
+  exam; the rebuilding and forgetting are hygiene.
 
-usage: tool/play_exam.py prepare [--out <dir>] [--only exam-03,...]
-       tool/play_exam.py refresh [--out <dir>] [--strips]
-       tool/play_exam.py score <reports> [--out <dir>]
+usage: tool/play_exam.py prepare --key-dir <dir> [--out <dir>] [--only exam-03,...]
+       tool/play_exam.py refresh --key-dir <dir> [--out <dir>] [--strips]
+       tool/play_exam.py score <reports> --key-dir <dir> --transcripts <dir> [--out <dir>]
 """
 
 import argparse
@@ -41,12 +47,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tool"))
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
+import base_film  # noqa: E402
+import play_transcripts  # noqa: E402
 import play_verdict  # noqa: E402
 from breaks_app import APP  # noqa: E402
 from breaks_kit import apply_edit  # noqa: E402
 from change_base import MAIN, fetch  # noqa: E402
 
 OUT = ROOT / "frontend" / "build" / "play-exam"
+BUILT = ROOT / "frontend" / "build" / "play-through"
 SEED = 236
 FIXED = {
     "GIT_AUTHOR_NAME": "play-through",
@@ -65,23 +74,38 @@ PLANTED = {
         "where": ["end board reveal"],
         "fault": "the end board opens on a bare sky; main has its banner, roof and"
         " lantern from the first frame",
+        "rules": [
+            "One light: the lantern",
+            "The board shows every card face down in the seat it keeps",
+            "Every control works from the first frame",
+        ],
     },
     "talk_deck_four_to_a_row_or_words_alone": {
         **TALK,
         "where": ["08 talk", "08 its clock", "08 hold My night", "night -> talk"],
         "fault": "the talk's deck is names alone, no portraits; main shows the pictures",
+        "rules": [
+            "Deck: in columns, sized to the room under My night",
+            "Holding a deck portrait opens 03b",
+            "a board holding the deck in play",
+        ],
     },
     "the_seers_or_on_a_name": {
         **SEER,
         "where": ["night Seer", "night its clock", "night pick Bea", "night See"],
         "fault": 'the paper of the Seer\'s "or" covers the foot of the name above it',
+        "rules": [
+            "A player's name is never truncated",
+            "A name is never cut, also in the middle of a motion",
+            "Reading floor: body and names 14 px",
+        ],
     },
 }
 CLEAN = [END, END, TALK, TALK, SEER]
 SAID = "[play-exam]"
 
 
-def git(*args, env=None, stdin=None, raw=False):
+def git(*args, env=None, stdin=None, raw=False, check=True):
     done = subprocess.run(
         ["git", *args],
         cwd=ROOT,
@@ -89,7 +113,7 @@ def git(*args, env=None, stdin=None, raw=False):
         capture_output=True,
         text=True,
         env={**os.environ, **(env or {})},
-        check=True,
+        check=check,
     )
     return done.stdout if raw else done.stdout.strip()
 
@@ -114,7 +138,9 @@ def planted_commit(main, name):
             git("read-tree", main, env=index)
             texts = {}
             for edit in brk.edits:
-                text = texts.get(edit.path) or git("show", f"{main}:{edit.path}", raw=True)
+                text = texts.get(edit.path) or git(
+                    "show", f"{main}:{edit.path}", raw=True
+                )
                 texts[edit.path] = apply_edit(text, edit)
             for path, text in texts.items():
                 blob = git("hash-object", "-w", "--stdin", stdin=text)
@@ -125,21 +151,57 @@ def planted_commit(main, name):
 
 def scrub(folder):
     """What a folder may not say: the files the change reached (an empty list is main's
-    own tree), and phone-frames' own numbers."""
+    own tree), phone-frames' own numbers, and the change film's own pages."""
     changed = folder / "changed.json"
     data = json.loads(changed.read_text())
     data.pop("reached", None)
     changed.write_text(json.dumps(data, indent=1))
-    for extra in (folder / "change").glob("pf*"):
+    change = folder / "change"
+    for extra in [*change.glob("pf*"), *change.glob("strip-*")]:
         extra.unlink()
 
 
-def keep_main_film(out, folder):
+def rebuild(folder, entry, keys, strips=False):
+    """The folder's read-me, rules.md and changed.json from its moments and its key entry
+    alone, so a clean and a planted folder of the same pictures are the same bytes."""
+    import beside
+    import strip
+
     data = json.loads((folder / "changed.json").read_text())
-    film = Path(data.get("main_film", ""))
-    kept = out / ".films" / film.name
+    pages = {m["moment"]: m["pages"] for m in data["moments"]}
+    if strips:
+        for old in folder.glob("strip-*.png"):
+            old.unlink()
+        film = keys / ".films" / entry["main_film"]
+        pages = strip.draw(str(folder / "change"), beside=str(film), out=str(folder))
+    judged = [{k: v for k, v in m.items() if k != "pages"} for m in data["moments"]]
+    facts = {"ref": folder.name, "table": entry["table"], "moments": entry["moments"]}
+    facts.update({k: data.get(k, "") for k in ("slow_at", "intent")})
+    facts.update(games=data.get("games", 1), lost=data.get("lost"))
+    beside.record(str(folder), facts, judged, pages)
+    scrub(folder)
+
+
+def keep_main_film(keys, folder):
+    """Main's film the folder was played against, kept in the key's folder: its name."""
+    film = Path(json.loads((folder / "changed.json").read_text()).get("main_film", ""))
+    kept = keys / ".films" / film.name
     if film.is_dir() and not kept.exists():
         shutil.copytree(film, kept, ignore=shutil.ignore_patterns("pf*"))
+    return film.name
+
+
+def forget(sha):
+    """What playing `sha` left on this machine: its play-through output and its cached
+    checkout (a worktree of the planted commit)."""
+    name = base_film.slug(sha)
+    shutil.rmtree(BUILT / name, ignore_errors=True)
+    place = base_film.cache_dir() / f"change-{name}"
+    if place.exists():
+        git("worktree", "remove", "--force", str(place), check=False)
+        shutil.rmtree(place, ignore_errors=True)
+    place.with_name(place.name + ".lock").unlink(missing_ok=True)
+    git("worktree", "prune", check=False)
 
 
 def play(sha, entry, main):
@@ -162,45 +224,63 @@ def play(sha, entry, main):
     return subprocess.call(cmd, cwd=ROOT, env=env)
 
 
-def prepare(out, only=()):
+def read_key(keys):
+    key_file = keys / "key.json"
+    return json.loads(key_file.read_text()) if key_file.is_file() else {}
+
+
+def write_key(keys, key):
+    keys.mkdir(parents=True, exist_ok=True)
+    key["made"] = datetime.datetime.now().isoformat(timespec="seconds")
+    (keys / "key.json").write_text(json.dumps(key, indent=1, sort_keys=True) + "\n")
+
+
+def filmed(made):
+    changed = made / "changed.json"
+    return changed.is_file() and "moments" in json.loads(changed.read_text())
+
+
+def prepare(out, keys, only=()):
     started = time.monotonic()
     fetch(ROOT, MAIN, fresh=True)
     main = git("rev-parse", MAIN)
     out.mkdir(parents=True, exist_ok=True)
-    key_file = out / "key.json"
-    key = json.loads(key_file.read_text()) if key_file.is_file() else {}
+    key = read_key(keys)
     if key.get("main") not in (None, main) and not only:
         print(f"{SAID} main moved since the last prepare: every folder is played again")
         key = {}
     key.update(main=main, seed=SEED, folders=key.get("folders", {}))
     plays = sorted(exam(), key=lambda p: (p[1]["table"], p[1]["moments"]))
     commits = {}
-    for folder, entry in plays:
-        if only and folder not in only:
-            continue
-        name = entry.get("break")
-        if name not in commits:
-            commits[name] = planted_commit(main, name)
-        sha = commits[name]
-        print(f"{SAID} {folder}: {entry['table']}, {entry['moments']}")
-        began = time.monotonic()
-        code = play(sha, entry, main)
-        made = ROOT / "frontend" / "build" / "play-through" / sha
-        target = out / folder
-        shutil.rmtree(target, ignore_errors=True)
-        if made.is_dir():
-            shutil.copytree(made, target)
-            scrub(target)
-            keep_main_film(out, target)
-        entry.update(
-            commit=sha,
-            exit=code,
-            minutes=round((time.monotonic() - began) / 60, 1),
-            expect="CLEAN" if entry["kind"] == "clean" else "FAULT",
-        )
-        key["folders"][folder] = entry
-        key["made"] = datetime.datetime.now().isoformat(timespec="seconds")
-        key_file.write_text(json.dumps(key, indent=1, sort_keys=True) + "\n")
+    try:
+        for folder, entry in plays:
+            if only and folder not in only:
+                continue
+            name = entry.get("break")
+            if name not in commits:
+                commits[name] = planted_commit(main, name)
+            sha = commits[name]
+            print(f"{SAID} {folder}: {entry['table']}, {entry['moments']}")
+            began = time.monotonic()
+            code = play(sha, entry, main)
+            made = BUILT / base_film.slug(sha)
+            target = out / folder
+            shutil.rmtree(target, ignore_errors=True)
+            if filmed(made):
+                shutil.copytree(made, target, ignore=shutil.ignore_patterns("pf*"))
+                entry["main_film"] = keep_main_film(keys, target)
+                rebuild(target, entry, keys)
+            entry.update(
+                commit=sha,
+                exit=code,
+                minutes=round((time.monotonic() - began) / 60, 1),
+                expect="CLEAN" if entry["kind"] == "clean" else "FAULT",
+            )
+            key["folders"][folder] = entry
+            write_key(keys, key)
+    finally:
+        for sha in commits.values():
+            forget(sha)
     minutes = round((time.monotonic() - started) / 60, 1)
     ready = [f for f, e in key["folders"].items() if e.get("exit") == 0]
     print(
@@ -209,30 +289,19 @@ def prepare(out, only=()):
     return 0 if len(ready) == len(exam()) else 3
 
 
-def refresh(out, strips=False):
-    import beside
-    import strip
-
-    key = json.loads((out / "key.json").read_text())["folders"]
-    for folder in sorted(out.glob("exam-*")):
-        data = json.loads((folder / "changed.json").read_text())
-        pages = {m["moment"]: m["pages"] for m in data["moments"]}
-        if strips:
-            film = out / ".films" / Path(data["main_film"]).name
-            for old in folder.glob("strip-*.png"):
-                old.unlink()
-            pages = strip.draw(
-                str(folder / "change"), beside=str(film), out=str(folder)
-            )
-        judged = [{k: v for k, v in m.items() if k != "pages"} for m in data["moments"]]
-        keys = ("ref", "sha", "merged", "main", "main_film", "main_reused", "lost")
-        facts = {k: data.get(k) for k in keys}
-        facts.update({k: data.get(k, "") for k in ("table", "slow_at", "intent")})
-        facts["moments"] = key.get(folder.name, {}).get("moments", "")
-        facts["games"] = data.get("games", 1)
-        beside.record(str(folder), facts, judged, pages)
-        scrub(folder)
-        print(f"{SAID} {folder.name}: read-me and rules rewritten")
+def refresh(out, keys, strips=False):
+    key = read_key(keys)
+    now = dict(exam())
+    for folder, entry in sorted(key.get("folders", {}).items()):
+        target = out / folder
+        if not (target / "changed.json").is_file():
+            continue
+        data = json.loads((target / "changed.json").read_text())
+        entry.setdefault("main_film", Path(data.get("main_film", "")).name)
+        entry.update(now[folder])
+        rebuild(target, entry, keys, strips)
+        print(f"{SAID} {folder}: rebuilt")
+    write_key(keys, key)
     return 0
 
 
@@ -245,44 +314,63 @@ def reports(where):
     return found
 
 
-def judge(entry, path, folder):
-    """One report against its key: {state, sure, unsure, caught, other, problem}."""
-    got = {"sure": [], "unsure": [], "caught": False, "problem": ""}
+def names_its_rule(fault, rules, named):
+    """The fault's quote is from a rule of rules.md that the key names for the plant."""
+    for quote in play_verdict.QUOTE.findall(fault["rule"][1]):
+        rule = play_verdict.rule_of(quote, rules)
+        if rule and any(n in rule for n in named):
+            return True
+    return False
+
+
+def judge(entry, path, folder, void=()):
+    """One report against its key: {sure, unsure, caught, elsewhere, problem}."""
+    got = {"sure": [], "unsure": [], "caught": False, "elsewhere": 0, "problem": ""}
     if path is None:
         got["problem"] = "no report"
         return got
+    if void:
+        got["problem"] = "VOID: " + "; ".join(void)
+        return got
     try:
         _, faults = play_verdict.parse(path.read_text())
-        problems = play_verdict.against(faults, folder) if folder.is_dir() else []
+        problems = play_verdict.against(faults, folder)
         if problems:
             raise play_verdict.Refused(problems)
     except play_verdict.Refused as refused:
         got["problem"] = "refused: " + refused.problems[0]
         return got
+    rules = play_verdict.rules_of((folder / "rules.md").read_text())
     where = [w.lower() for w in entry.get("where", [])]
+    named = [play_verdict.plain(r) for r in entry.get("rules", [])]
     for f in faults:
-        line = f"{f['moment'][1]}: {f['sees'][1]}"
-        got[f["certainty"][1]].append(line)
-        if f["certainty"][1] == "sure" and any(
-            w in f["moment"][1].lower() for w in where
-        ):
+        got[f["certainty"][1]].append(f"{f['moment'][1]}: {f['sees'][1]}")
+        if f["certainty"][1] != "sure":
+            continue
+        at = any(w in f["moment"][1].lower() for w in where)
+        if at and names_its_rule(f, rules, named):
             got["caught"] = True
+        else:
+            got["elsewhere"] += 1
     return got
 
 
-def score(where, out):
-    key = json.loads((out / "key.json").read_text())
+def score(where, out, keys, transcripts):
+    key = read_key(keys)
     every = reports(where)
-    if not every:
-        print(f"{SAID} no exam-NN.md under {where}")
+    if not every or not key:
+        print(f"{SAID} no exam-NN.md under {where}, or no key.json in {keys}")
         return 2
+    readers = play_transcripts.readers(transcripts)
     passed_all = True
     for model, found in every.items():
         print(f"\n## {model}\n")
         passed = True
         false_sure = unsure = 0
         for folder, entry in sorted(key["folders"].items()):
-            got = judge(entry, found.get(folder), out / folder)
+            path = found.get(folder)
+            void = play_transcripts.void(readers, model, out / folder) if path else []
+            got = judge(entry, path, out / folder, void)
             unsure += len(got["unsure"])
             if got["problem"]:
                 passed = False
@@ -295,13 +383,8 @@ def score(where, out):
             else:
                 passed &= got["caught"]
                 said = "caught" if got["caught"] else "MISSED"
-                other = [
-                    s
-                    for s in got["sure"]
-                    if not any(w.lower() in s.lower() for w in entry["where"])
-                ]
-                if other:
-                    said += f"; {len(other)} sure elsewhere, for the lead"
+                if got["elsewhere"]:
+                    said += f"; {got['elsewhere']} sure not naming it, for the lead"
             print(f"- {folder} ({entry.get('break') or 'clean'}): {said}")
             for line in got["sure"] + [f"(unsure) {u}" for u in got["unsure"]]:
                 print(f"    {line}")
@@ -313,11 +396,19 @@ def score(where, out):
     return 0 if passed_all else 1
 
 
+def apart(out, keys):
+    """The key's folder may not be the exam's, nor hold it, nor sit inside it."""
+    a, b = out.resolve(), keys.resolve()
+    return a != b and a not in b.parents and b not in a.parents
+
+
 def options():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("step", choices=["prepare", "refresh", "score"])
     a.add_argument("reports", nargs="?", help="score: the folder of reports")
     a.add_argument("--out", default=str(OUT), help="where the exam's folders are")
+    a.add_argument("--key-dir", required=True, help="the key and main's films")
+    a.add_argument("--transcripts", help="score: the readers' transcripts (*.jsonl)")
     a.add_argument("--only", default="", help="prepare: these folders (exam-03,...)")
     a.add_argument("--strips", action="store_true", help="refresh: redraw the strips")
     return a
@@ -325,16 +416,19 @@ def options():
 
 def main(argv=None):
     args = options().parse_args(argv)
-    out = Path(args.out)
+    out, keys = Path(args.out), Path(args.key_dir)
+    if not apart(out, keys):
+        print(f"{SAID} --key-dir {keys} is in or around --out {out}. Fix: apart")
+        return 2
     if args.step == "prepare":
         only = {x for x in re.split(r"[ ,]+", args.only) if x}
-        return prepare(out, only)
+        return prepare(out, keys, only)
     if args.step == "refresh":
-        return refresh(out, args.strips)
-    if not args.reports:
-        print(f"{SAID} score needs the folder of reports")
+        return refresh(out, keys, args.strips)
+    if not args.reports or not args.transcripts:
+        print(f"{SAID} score needs the folder of reports and --transcripts <dir>")
         return 2
-    return score(Path(args.reports), out)
+    return score(Path(args.reports), out, keys, Path(args.transcripts))
 
 
 if __name__ == "__main__":

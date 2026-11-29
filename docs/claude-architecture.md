@@ -7,8 +7,8 @@ What `.claude/` enforces, so agents do not have to remember it.
 The gate only catches the embarrassing things, in seconds; GitHub is the wall (next section). Enabled by `git config core.hooksPath .claude/hooks/git`
 (shared by every worktree of the clone), which `.claude/hooks/session-start.sh` sets at the start of every
 session (and `tool/setup_env.sh` calls). The Bash guard blocks a commit while it is not set and
-says to run that script. The hooks check what git is really about to commit, however the commit
-was typed (`-a`, pathspecs, `-C`, global options):
+says to run that script. The hooks check what git is really about to commit, however it
+was typed (`-a`, `-C`):
 
 - `pre-commit`: the instruction link check on the staged text (`--staged`), then the fast
   checks the commit's paths need (`git diff --cached --no-renames`, so a file moved out of code
@@ -155,7 +155,7 @@ from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned
 | `worker` | sonnet, medium | Read, Edit, Write, Grep, Glob, Bash |
 <!-- end generated -->
 
-Only these may be spawned. Each lists its tools, never `mcp__` or `Skill`: all tools brings the
+Only these may be spawned; a play-tester reading outside its folder voids its exam. Each lists its tools, never `mcp__` or `Skill`: all tools brings the
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing.
 How to use them: `docs/dev/running-the-work.md`, "Lean helpers".
 

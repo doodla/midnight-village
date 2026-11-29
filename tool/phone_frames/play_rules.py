@@ -32,8 +32,7 @@ EVERY_FRAME = (
     " rest (CLAUDE.md, hidden information). The one exception the spec states: the"
     " talk opens once with My night up, on the board, until the first touch"
     f' ({brief.SPEC}, 08, "Opening", quoted under 08 below when 08 is reached).',
-    'A player\'s name is never truncated or covered (CLAUDE.md, "How we work"; feel.md'
-    " principle 5).",
+    'A player\'s name is never truncated (CLAUDE.md, "How we work").',
 )
 FRAME_RULES = (
     "A screen's main action never sits silently disabled",

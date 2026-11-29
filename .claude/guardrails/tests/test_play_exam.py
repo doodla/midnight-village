@@ -1,10 +1,13 @@
 """The play-tester's exam (tool/play_exam.py): its folders and its score.
 
 Eleven folders, five of main's own tree and three recorded mistakes twice each, in an
-order its seed fixes, named so nothing says which is which; a planted mistake is made
-from main's tree with the recorded edit and never touches a branch. The score reads the
-lead's reports per model: a mistake is caught only as a sure finding in its moment; a
-sure finding on a clean folder fails it; an unsure one is counted and passes.
+order its seed fixes; a planted mistake is made from main's tree with the recorded edit
+and never touches a branch. Nothing but the pictures tells a clean folder from a planted
+one, the key and main's films live apart from the folders, and after prepare nothing
+outside the key names a planted commit or file. The score reads the lead's reports per
+model: a mistake is caught only as a sure finding in its moment quoting a rule the key
+names for it; a sure finding on a clean folder fails it; an unsure one is counted and
+passes; a report whose reader read outside its folder, or has no transcript, is void.
 
 Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
@@ -12,29 +15,97 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 import contextlib
 import io
 import json
+import os
+import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 import play_exam  # noqa: E402
 import play_rules as rules  # noqa: E402
+import play_verdict  # noqa: E402
 from breaks_app import APP  # noqa: E402
 
 REVEAL = "g1 Drunk: 09 -> end board reveal"
 TALK = "g1 Minion: 08 talk"
 SEER = "guest Seer: night Seer"
-RULE = "A player's name is never truncated or covered"
+QUOTES = {
+    "the_end_board_opens_without_its_art": (
+        REVEAL,
+        "The board shows every card face down in the seat it keeps",
+    ),
+    "talk_deck_four_to_a_row_or_words_alone": (
+        TALK,
+        "Deck: in columns, sized to the room under My night",
+    ),
+    "the_seers_or_on_a_name": (SEER, "A player's name is never truncated"),
+}
+ANOTHER = "Nobody beside the player can read their role or their night"
 
 
-def finding(moment, sure="sure"):
+def finding(moment, rule, sure="sure"):
     return (
         f"1. moment: {moment}\n   change: #10\n   main: #20\n   sees: something\n"
-        f'   rule: "{RULE}"\n   certainty: {sure}\n'
+        f'   rule: "{rule}"\n   certainty: {sure}\n'
     )
+
+
+def moment(name, differs=False):
+    return {
+        "moment": name,
+        "kind": "still",
+        "frames": [10],
+        "main_frames": [20],
+        "share": 0.01 if differs else 0.0,
+        "new": [],
+        "missing": [],
+        "only": None,
+        "differs": differs,
+        "count_differs": False,
+        "torn": [],
+        "pages": [f"strip-00{n}.png" for n in (1, 2)],
+    }
+
+
+def played(where, sha, film, reached):
+    """A play-through folder as `just play-through <sha>` writes it."""
+    where.mkdir(parents=True)
+    (where / "change" / "frames").mkdir(parents=True)
+    (where / "change" / "frames" / "00010.jpg").write_bytes(b"same picture")
+    (where / "change" / "pf.json").write_text(json.dumps({"sha": sha}))
+    (where / "change" / "strip-001.png").write_bytes(sha.encode())
+    for n in (1, 2):
+        (where / f"strip-00{n}.png").write_bytes(b"same page")
+    data = {
+        "ref": sha,
+        "sha": sha,
+        "merged": "m" + sha[1:],
+        "main": "a" * 40,
+        "main_film": str(film),
+        "main_reused": bool(reached),
+        "reached": reached,
+        "lost": {"change": False, "main": False},
+        "table": "four",
+        "slow_at": "",
+        "intent": "",
+        "games": 1,
+        "moments": [moment(REVEAL, differs=True), moment(SEER)],
+    }
+    (where / "changed.json").write_text(json.dumps(data))
+    (where / "READ-ME-FIRST.md").write_text(f"# Play-through: {sha} merged with main\n")
+
+
+def every_file(top):
+    return {
+        p.relative_to(top): p.read_bytes()
+        for p in sorted(top.rglob("*"))
+        if p.is_file()
+    }
 
 
 class TheExam(unittest.TestCase):
@@ -55,6 +126,15 @@ class TheExam(unittest.TestCase):
                 text = (ROOT / edit.path).read_text()
                 self.assertNotEqual(play_exam.apply_edit(text, edit), text)
 
+    def test_every_rule_a_catch_may_quote_is_a_rule_of_its_moments_rules_md(self):
+        for name, plant in play_exam.PLANTED.items():
+            said = rules.text([QUOTES[name][0]])
+            every = play_verdict.rules_of(said)
+            for rule in plant["rules"]:
+                self.assertTrue(
+                    any(play_verdict.plain(rule) in r for r in every), (name, rule)
+                )
+
     def test_a_planted_commit_is_main_with_the_edit_and_moves_no_branch(self):
         head = play_exam.git("rev-parse", "HEAD")
         branches = play_exam.git("for-each-ref", "refs/heads")
@@ -70,19 +150,93 @@ class TheExam(unittest.TestCase):
         self.assertEqual(play_exam.git("diff", "--name-only", head, same), "")
         self.assertEqual(play_exam.git("for-each-ref", "refs/heads"), branches)
 
-    def test_a_folder_does_not_say_what_its_change_reached(self):
-        folder = Path(tempfile.mkdtemp())
-        (folder / "change").mkdir()
-        (folder / "change" / "pf.json").write_text("{}")
-        (folder / "changed.json").write_text(json.dumps({"reached": ["frontend/x"]}))
-        play_exam.scrub(folder)
-        self.assertNotIn("reached", json.loads((folder / "changed.json").read_text()))
-        self.assertEqual(list((folder / "change").iterdir()), [])
+
+class NothingButThePictures(unittest.TestCase):
+    def test_a_clean_and_a_planted_folder_of_the_same_pictures_are_the_same_bytes(self):
+        top = Path(tempfile.mkdtemp())
+        keys = top / "key"
+        clean, planted = (
+            dict(e)
+            for e in (
+                play_exam.CLEAN[0],
+                play_exam.PLANTED["the_end_board_opens_without_its_art"],
+            )
+        )
+        clean.update(kind="clean", main_film="main-1")
+        planted.update(kind="planted", main_film="main-1")
+        built = []
+        for side, entry, sha, reached in (
+            ("a", clean, "c" * 40, []),
+            ("b", planted, "d" * 40, ["frontend/lib/x.dart"]),
+        ):
+            folder = top / side / "exam-04"
+            played(folder, sha, top / f"cache-{side}" / "main-1", reached)
+            play_exam.rebuild(folder, entry, keys)
+            built.append(every_file(folder))
+            for name, data in built[-1].items():
+                self.assertNotIn(sha.encode(), data, name)
+                self.assertNotIn(b"cache-", data, name)
+        self.assertEqual(sorted(built[0]), sorted(built[1]))
+        for name in built[0]:
+            self.assertEqual(built[0][name], built[1][name], name)
+        self.assertNotIn("reached", json.loads(built[0][Path("changed.json")]))
+
+    def test_after_prepare_nothing_outside_the_key_names_a_planted_commit_or_file(self):
+        top = Path(tempfile.mkdtemp())
+        out, keys, cache = top / "exam", top / "key", top / "cache"
+        film = cache / "main" / "frontend" / "build" / "play-through" / "main-1"
+        (film / "frames").mkdir(parents=True)
+        (film / "frames" / "00020.jpg").write_bytes(b"main")
+        planted = {e.path for b in APP if b.name in play_exam.PLANTED for e in b.edits}
+
+        def fake(sha, entry, main):
+            reached = [] if not entry.get("break") else sorted(planted)
+            shutil.rmtree(play_exam.BUILT / sha, ignore_errors=True)
+            played(play_exam.BUILT / sha, sha, film, reached)
+            checkout = cache / f"change-{sha}"
+            checkout.mkdir(exist_ok=True)
+            for path in reached:
+                (checkout / Path(path).name).write_text(path)
+            (cache / f"change-{sha}.lock").write_text("")
+            return 0
+
+        head = play_exam.git("rev-parse", "HEAD")
+        with (
+            mock.patch.object(play_exam, "BUILT", top / "built"),
+            mock.patch.object(play_exam, "play", fake),
+            mock.patch.object(play_exam, "fetch", lambda *a, **k: None),
+            mock.patch.object(play_exam, "MAIN", head),
+            mock.patch.dict(os.environ, {"PLAY_THROUGH_DIR": str(cache)}),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(play_exam.prepare(out, keys), 0)
+        key = json.loads((keys / "key.json").read_text())
+        shas = {e["commit"] for e in key["folders"].values()}
+        self.assertEqual(len(shas), 4)
+        self.assertTrue((keys / ".films" / "main-1").is_dir())
+        words = [s.encode() for s in shas]
+        words += [w.encode() for p in planted for w in (p, Path(p).name)]
+        for where in (out, top / "built", cache):
+            for name, data in every_file(where).items():
+                for word in words:
+                    self.assertNotIn(word, data, f"{where / name}: {word!r}")
+        self.assertEqual([p.name for p in cache.iterdir()], ["main"])
+
+    def test_a_key_dir_in_or_around_the_exam_is_refused(self):
+        top = Path(tempfile.mkdtemp())
+        for keys in (top / "exam" / "key", top, top / "exam"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = play_exam.main(
+                    ["refresh", "--out", str(top / "exam"), "--key-dir", str(keys)]
+                )
+            self.assertEqual(code, 2)
 
 
 class TheScore(unittest.TestCase):
     def setUp(self):
         self.out = Path(tempfile.mkdtemp())
+        self.keys = Path(tempfile.mkdtemp())
+        self.transcripts = Path(tempfile.mkdtemp())
         self.key = {"folders": {}}
         moments = [REVEAL, TALK, SEER]
         for folder, entry in play_exam.exam():
@@ -94,46 +248,90 @@ class TheScore(unittest.TestCase):
             (self.out / folder / "changed.json").write_text(
                 json.dumps({"moments": listed})
             )
-            (self.out / folder / "rules.md").write_text(rules.text([]))
-        (self.out / "key.json").write_text(json.dumps(self.key))
+            (self.out / folder / "rules.md").write_text(rules.text(moments))
+        (self.keys / "key.json").write_text(json.dumps(self.key))
         self.reports = Path(tempfile.mkdtemp())
 
-    def answer(self, model, choose):
+    def read(self, model, folder, *calls):
+        """The transcript of `model`'s reader of `folder`: its prompt, then its calls."""
+        where = self.out / folder
+        calls = calls or (("Read", {"file_path": str(where / "READ-ME-FIRST.md")}),)
+        lines = [{"type": "user", "message": {"content": f"Read {where}"}}]
+        for name, given in calls:
+            part = {"type": "tool_use", "name": name, "input": given}
+            message = {"model": f"claude-{model}-5", "content": [part]}
+            lines.append({"type": "assistant", "cwd": str(ROOT), "message": message})
+        path = self.transcripts / f"agent-{model}-{folder}.jsonl"
+        path.write_text("".join(json.dumps(x) + "\n" for x in lines))
+
+    def answer(self, model, choose, read=True):
         where = self.reports / model
         where.mkdir()
         for folder, entry in self.key["folders"].items():
             (where / f"{folder}.md").write_text(choose(entry))
+            if read:
+                self.read(model, folder)
 
     def score(self):
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            code = play_exam.score(self.reports, self.out)
+            code = play_exam.score(self.reports, self.out, self.keys, self.transcripts)
         return code, printed.getvalue()
 
     @staticmethod
     def right(entry):
         if entry["kind"] == "clean":
             return "CLEAN\n"
-        moment = {
-            "the_end_board_opens_without_its_art": REVEAL,
-            "talk_deck_four_to_a_row_or_words_alone": TALK,
-        }.get(entry["break"], SEER)
-        return "FAULTS: 1\n\n" + finding(moment)
+        return "FAULTS: 1\n\n" + finding(*QUOTES[entry["break"]])
 
     def test_every_mistake_caught_and_every_clean_folder_clean_passes(self):
         self.answer("opus", self.right)
         code, said = self.score()
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 0, said)
         self.assertIn(
             "opus: false sure findings on the clean folders: 0; unsure"
             " findings: 0; PASS",
             said,
         )
 
+    def test_a_sure_finding_at_its_moment_quoting_another_rule_is_missed(self):
+        def wrong_rule(entry):
+            if entry["kind"] == "clean":
+                return "CLEAN\n"
+            return "FAULTS: 1\n\n" + finding(QUOTES[entry["break"]][0], ANOTHER)
+
+        self.answer("opus", wrong_rule)
+        code, said = self.score()
+        self.assertEqual(code, 1)
+        self.assertEqual(said.count("MISSED"), 6)
+        self.assertIn("1 sure not naming it", said)
+
+    def test_a_reader_that_read_outside_its_folder_voids_its_report(self):
+        self.answer("opus", self.right, read=False)
+        folders = sorted(self.key["folders"])
+        for folder in folders:
+            self.read("opus", folder)
+        where = self.out / folders[0]
+        self.read("opus", folders[0], ("Read", {"file_path": f"{where}/../key.json"}))
+        self.read("opus", folders[1], ("Glob", {"pattern": "**/*.json"}))
+        self.read("opus", folders[2], ("Glob", {"pattern": "../*", "path": str(where)}))
+        self.read("opus", folders[3], ("Bash", {"command": "ls"}))
+        code, said = self.score()
+        self.assertEqual(code, 1)
+        self.assertEqual(said.count("VOID"), 4, said)
+        self.assertIn("key.json, outside", said)
+        self.assertIn("its reader used Bash", said)
+
+    def test_a_report_with_no_transcript_of_its_reader_is_void(self):
+        self.answer("opus", self.right, read=False)
+        code, said = self.score()
+        self.assertEqual(code, 1)
+        self.assertEqual(said.count("VOID: no transcript"), 11)
+
     def test_an_unsure_finding_on_a_clean_folder_is_counted_and_passes(self):
         def unsure(entry):
             if entry["kind"] == "clean":
-                return "FAULTS: 1\n\n" + finding(TALK, "unsure")
+                return "FAULTS: 1\n\n" + finding(TALK, ANOTHER, "unsure")
             return self.right(entry)
 
         self.answer("opus", unsure)
@@ -144,7 +342,7 @@ class TheScore(unittest.TestCase):
     def test_a_sure_finding_on_a_clean_folder_fails_and_is_reported(self):
         def alarm(entry):
             return (
-                "FAULTS: 1\n\n" + finding(REVEAL)
+                "FAULTS: 1\n\n" + finding(REVEAL, ANOTHER)
                 if entry["kind"] == "clean"
                 else self.right(entry)
             )
@@ -158,9 +356,9 @@ class TheScore(unittest.TestCase):
     def test_a_mistake_found_in_the_wrong_moment_or_only_unsure_is_missed(self):
         def wrong(entry):
             if entry.get("break") == "the_seers_or_on_a_name":
-                return "FAULTS: 1\n\n" + finding(REVEAL)
+                return "FAULTS: 1\n\n" + finding(REVEAL, QUOTES[entry["break"]][1])
             if entry.get("break") == "talk_deck_four_to_a_row_or_words_alone":
-                return "FAULTS: 1\n\n" + finding(TALK, "unsure")
+                return "FAULTS: 1\n\n" + finding(*QUOTES[entry["break"]], "unsure")
             return self.right(entry)
 
         self.answer("haiku", wrong)
@@ -179,6 +377,15 @@ class TheScore(unittest.TestCase):
         )
         self.assertIn("refused: line", said)
         self.assertIn("FAIL", said.split("## sonnet", 1)[1])
+
+    def test_score_without_transcripts_is_refused(self):
+        self.answer("opus", self.right)
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = play_exam.main(
+                ["score", str(self.reports), "--out", str(self.out)]
+                + ["--key-dir", str(self.keys)]
+            )
+        self.assertEqual(code, 2)
 
 
 if __name__ == "__main__":

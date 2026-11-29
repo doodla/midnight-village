@@ -59,10 +59,9 @@ NOISE = (
 JUDGED = (
     "## How it is judged\n\n"
     "Each frame of this change against main's nearest beside it, both ways: what main"
-    " shows that this lacks (art, a picture, a card, a control, a name whole, a face kept"
-    " hidden), and what this shows that main lacks. A difference is noise when the same"
+    " shows that this lacks, and what this shows that main lacks. A difference is noise when the same"
     " things are drawn, caught at another instant of their motion (the noise below);"
-    " meant when \"Meant to change\" names it, and then a fault only if it breaks its"
+    ' meant when "Meant to change" names it, and then a fault only if it breaks its'
     " screen's section of `rules.md`; else a fault when a line of `rules.md` says a"
     " player sees something wrong that main draws right. Something MISSING or WRONG in a"
     " frame is a fault even inside the noise. Not judged here: taste, wording,"
@@ -280,15 +279,20 @@ def read_me(facts, judged, pages, sums):
     w = t.write
     w(f"# Play-through: {facts['ref']} merged with main\n\n")
     w(f"- Played: {table_line(facts)}, at 411 points wide, on the slowed phone.\n")
-    w(
-        f"- This change: {facts['ref']} at {facts['sha'][:12]}, played merged with main"
-        f" as {facts['merged'][:12]}; its film: `change/`.\n"
-    )
-    reused = "kept from an earlier play" if facts.get("main_reused") else "played now"
-    w(
-        f"- Main: {facts.get('onto', 'main')} at {facts['main'][:12]}; its film ({reused}):"
-        f" `{facts['main_film']}`.\n"
-    )
+    if facts.get("sha"):
+        w(
+            f"- This change: {facts['ref']} at {facts['sha'][:12]}, played merged with"
+            f" main as {facts['merged'][:12]}; its film: `change/`.\n"
+        )
+        reused = (
+            "kept from an earlier play" if facts.get("main_reused") else "played now"
+        )
+        w(
+            f"- Main: {facts.get('onto', 'main')} at {facts['main'][:12]}; its film"
+            f" ({reused}): `{facts['main_film']}`.\n"
+        )
+    else:
+        w("- This change: its film is `change/`; main's is the right of every page.\n")
     for side, lost in (facts.get("lost") or {}).items():
         if lost:
             w(f"- {side}'s play lost a moment: its film stops there.\n")
@@ -296,7 +300,9 @@ def read_me(facts, judged, pages, sums):
         "- Every page: a moment, this change on the left, main on the right; `#n` is"
         " the frame's number in its own film.\n"
     )
-    w(f"- The rules to judge by: `{RULES}`, made from the app's rules and the spec.\n\n")
+    w(
+        f"- The rules to judge by: `{RULES}`, made from the app's rules and the spec.\n\n"
+    )
     w(meant(facts.get("intent")))
     w(JUDGED)
     changed, counted, _ = ranked(judged)

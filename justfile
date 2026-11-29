@@ -162,7 +162,7 @@ phone-frames *args:
 play-through *args:
     tool/heavy.py --name play-through -- python3 tool/phone_frames/play_through.py "$@"
 
-# The play-tester's exam (issue #236), re-run whenever .claude/agents/play-tester.md or what makes its folder (beside.py, strip.py, play_rules.py) changes. prepare: eleven play-through folders exam-01..11 and key.json beside them (five of main's own tree, three recorded mistakes twice each; about an hour through the heavy queue); refresh: their read-me and rules.md rewritten (--strips: the strips too) without playing; score: the lead's saved reports against the key, per model, PASS or FAIL. Usage: just play-exam prepare|refresh [--out <dir>] | just play-exam score <reports> [--out <dir>]
+# The play-tester's exam (issue #236; tool/play_exam.py): prepare plays eleven folders (about an hour), refresh rebuilds them unplayed, score judges the saved reports per model, a reader's read outside its folder voiding its report. Usage: just play-exam prepare|refresh --key-dir <dir> [--out <dir>] | just play-exam score <reports> --key-dir <dir> --transcripts <dir>
 [positional-arguments]
 play-exam *args:
     python3 tool/play_exam.py "$@"
