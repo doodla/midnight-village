@@ -423,11 +423,22 @@ class Wait(Tip):
             [("long", ".", [PY, "-c", "import time; time.sleep(30)"])]
         )
         handover_run.start(path)
-        started = time.monotonic()
-        with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 3):
-            with unittest.mock.patch.object(handover_run, "POLL", 0.2):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    said = handover_run.wait(path, started)
+        started, wrote = time.monotonic(), []
+        with (
+            unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 3),
+            unittest.mock.patch.object(handover_run, "POLL", 0.2),
+            unittest.mock.patch.object(
+                handover_run.handover_file, "write", lambda *a: wrote.append(a)
+            ),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            said = handover_run.wait(path, started)
+        self.assertEqual(
+            wrote,
+            [],
+            "handover_run.py wait: it wrote the hand-over file beside the live run, whose"
+            " own write it could take or undo. Fix: write only once the run let go",
+        )
         self.assertEqual(said, "RUNNING")
         self.assertLessEqual(time.monotonic() - started, 3)
         self.assertLessEqual(handover_run.stretches(path)[-1]["seconds"], 3)

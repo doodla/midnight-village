@@ -178,16 +178,11 @@ def run_step(
         try:
             while True:
                 limit = POLL if until is None else min(POLL, until - time.monotonic())
-                try:
-                    code = process.wait(timeout=max(0.05, limit))
+                if heavy.ended(process, max(0.05, limit)):
                     break
-                except subprocess.TimeoutExpired:
-                    pass
                 if on_output is not None:
                     on_output(reader.lines())
                 if until is not None and time.monotonic() >= until:
-                    heavy.stop_session(process.pid)
-                    process.wait()
                     return None
                 if aloud and time.monotonic() - last_beat >= HEARTBEAT:
                     last_beat = time.monotonic()
@@ -197,9 +192,10 @@ def run_step(
                     )
         finally:
             heavy.stop_session(process.pid)
+            process.wait()
     if on_output is not None:
         on_output(reader.lines())
-    return code == 0
+    return process.returncode == 0
 
 
 def ended(step: dict, ok: bool, took: float, log: Path) -> None:
