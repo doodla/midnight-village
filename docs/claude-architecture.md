@@ -69,7 +69,7 @@ unless its description has a line `- <file name>: <why>`; locally it only remind
 that swallows an error or imports a name another lacks (`tool/tool_imports.py`).
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
-its rules: the docstrings of `tool/prove_guards.py` and `tool/breaks_verdict.py`).
+rules: `tool/prove_guards.py`, `breaks_verdict.py`; also `breaks_app_still.py`).
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`.

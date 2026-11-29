@@ -10,9 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// a mocked HTTP client answering with whatever the test wrote, an adapter
 /// serving its own bodies, a mock answering with a literal map, a
 /// server-backed domain object built by constructor, a literal map parsed
-/// with `fromJson`. Each rule names the only files allowed to match it, and
-/// why. What it cannot see: a literal map put in a variable first and parsed
-/// later, or a mock of a class it does not list.
+/// with `fromJson`; a test that walks the widget tree itself while looping
+/// the recorded roles (a hand-built "same for every role" comparison: the
+/// first sealed-talk test's missed three leaks; `sameForEveryRole` in
+/// `test/helpers/same_for_every_role.dart` records it whole). Each rule names
+/// the only files allowed to match it, and why. What it cannot see: a
+/// literal map put in a variable first and parsed later, a mock of a class it
+/// does not list, or a per-role comparison made of `getRect` or `find.text`
+/// over a hand-written list of samples.
 void main() {
   final rules = <_Rule>[
     _Rule(
@@ -71,6 +76,27 @@ void main() {
         'test/design_system/examples/unit_test_example.dart',
       },
     ),
+    _Rule(
+      'its own walk of the widget tree over the recorded roles (compare '
+      'with sameForEveryRole)',
+      example:
+          "final talks = [for (final s in ContractSamples.index) if (s.name"
+          ".startsWith('http/game/me_discussion_')) s.name];\n"
+          'void walk(Element e) { out.write(e.widget); e.visitChildren(walk); }',
+      RegExp(
+        r'RoleId\.values|Viewer\.values|recordedRoles\(|'
+        r"startsWith\(\s*'[^']*me_(discussion|choose_prompt|voting|look|talk)_|"
+        r"\['phase'\]\s*==",
+      ),
+      within: RegExp(
+        r'\.visit(Children|ChildElements|AncestorElements)\(|'
+        r'byWidgetPredicate\(\s*\(_\)\s*=>\s*true|toStringDeep\(|debugDumpApp',
+      ),
+      allowed: const {
+        // The recorder itself.
+        'test/helpers/same_for_every_role.dart',
+      },
+    ),
   ];
 
   final files = [
@@ -86,7 +112,7 @@ void main() {
 
   for (final rule in rules) {
     test('the rule against ${rule.what} catches it', () {
-      expect(rule.pattern.hasMatch(rule.example), isTrue);
+      expect(rule.applies(rule.example), isTrue);
     });
 
     test('no test bypasses the guard with ${rule.what}', () {
@@ -95,6 +121,7 @@ void main() {
         final path = file.path.replaceAll(r'\', '/');
         if (rule.allowed.contains(path)) continue;
         final text = file.readAsStringSync();
+        if (!rule.applies(text)) continue;
         for (final match in rule.pattern.allMatches(text)) {
           final line = '\n'.allMatches(text.substring(0, match.start)).length;
           offenders.add('$path:${line + 1}: ${match.group(0)}');
@@ -106,7 +133,7 @@ void main() {
     test('every file allowed ${rule.what} still needs it', () {
       for (final path in rule.allowed) {
         expect(
-          rule.pattern.hasMatch(File(path).readAsStringSync()),
+          rule.applies(File(path).readAsStringSync()),
           isTrue,
           reason: '$path no longer matches: take it off the allowed list',
         );
@@ -121,6 +148,7 @@ class _Rule {
     this.pattern, {
     required this.example,
     required this.allowed,
+    this.within,
   });
 
   final String what;
@@ -131,4 +159,10 @@ class _Rule {
 
   /// Files (from the package root) allowed to match, each with its reason.
   final Set<String> allowed;
+
+  /// When set, the rule holds only in a file that also matches it.
+  final RegExp? within;
+
+  bool applies(String text) =>
+      pattern.hasMatch(text) && (within?.hasMatch(text) ?? true);
 }

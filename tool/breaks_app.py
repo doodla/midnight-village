@@ -2,6 +2,7 @@
 """The app's deliberate breaks (tool/prove_guards.py). They run where Flutter is: on GitHub in
 "Analyze and Format"; locally when `flutter` is on PATH."""
 
+from breaks_app_still import ROLE_ALIKE
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -417,7 +418,7 @@ APP: tuple[Break, ...] = (
             ),
         ),
         tests=("frontend/test/screen_cases/own_card_hidden_test.dart",),
-        guards=("frontend/test/helpers/own_card_hidden.dart",),
+        guards=("frontend/test/helpers/same_for_every_role.dart",),
     ),
     Break(
         name="card_flight_two_cards_at_once",
@@ -593,3 +594,4 @@ APP: tuple[Break, ...] = (
         ),
     ),
 )
+APP += ROLE_ALIKE
