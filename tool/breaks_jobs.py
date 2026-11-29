@@ -1,12 +1,16 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Deliberate breaks of the jobs, the heavy queue and the guardrail runner long checks run
-in (tool/jobs.py, job_run.py, heavy.py, heavy_uses.py, guardrail_run.py,
-.claude/hooks/poll_guard.py): part of breaks_tools.TOOLS (tool/prove_guards.py)."""
+in (tool/jobs.py, job_run.py, heavy.py, heavy_uses.py, guardrail_run.py, the hand-over's
+run in handover_run.py, .claude/hooks/poll_guard.py): part of breaks_tools.TOOLS
+(tool/prove_guards.py)."""
 
 from breaks_kit import Break, Edit
 
 GUARDRAILS = ".claude/guardrails/tests"
 JOINING = f"{GUARDRAILS}/test_jobs.py::Joining"
+ONE_WRITER = f"{GUARDRAILS}/test_jobs.py::OneWriter"
+LEFT = f"{GUARDRAILS}/test_guardrail_run.py::NothingLeftBehind"
+HANDOVER = f"{GUARDRAILS}/test_handover_run.py"
 JOINED = 'if state.get("files") == files and state.get("env") == env:'
 
 
@@ -58,7 +62,7 @@ JOBS: tuple[Break, ...] = (
             "tool/jobs.py",
             'if not run and time.time() - state["created"] < job_run.STARTING:',
             "if not run:",
-            within="settle",
+            within="look",
         ),
         f"{GUARDRAILS}/test_jobs.py::Asking.test_a_run_that_never_started_says_stopped",
     ),
@@ -100,6 +104,91 @@ JOBS: tuple[Break, ...] = (
         ),
         f"{GUARDRAILS}/test_heavy.py::KeptApart"
         ".test_what_a_job_uses_is_read_from_its_command_and_its_folder",
+    ),
+    _job(
+        "two_writers_share_a_part_file",
+        "`just heavy --status` writes a job's state as its run does; the look's rename"
+        " takes the run's part file, the run's own rename fails and the job nobody stopped"
+        " says STOPPED, killed outright",
+        Edit(
+            "tool/job_run.py",
+            'f".{path.name}.{os.getpid()}-{threading.get_ident()}.part"',
+            'f".{path.name}.part"',
+            within="whole",
+        ),
+        f"{ONE_WRITER}.test_two_writers_of_a_jobs_files_at_once_each_land_whole",
+    ),
+    _job(
+        "a_look_writes_a_live_job",
+        "`just heavy --status` saves the job's state beside its run, so a run it lands"
+        " on can lose its end or die",
+        Edit("tool/jobs.py", "placed(state)", "progress(state, path)", within="status"),
+        f"{ONE_WRITER}.test_a_look_at_a_live_job_writes_none_of_its_files",
+    ),
+    _job(
+        "a_look_reads_the_job_before_the_run",
+        "an ask as the job ends reads it running, then sees no run and writes STOPPED,"
+        " the run is gone, over its PASSED: exit 4 for a job that passed",
+        Edit(
+            "tool/jobs.py",
+            "live = alive(path)\n    state = load(path)",
+            "state = load(path)\n    live = alive(path)",
+            within="look",
+        ),
+        f"{ONE_WRITER}.test_a_look_the_run_ends_under_never_writes_over_its_end",
+    ),
+    _job(
+        "the_guardrail_runner_kills_a_stranger_given_a_tests_number",
+        "a guardrail run's end kills every process whose session has the number of a test"
+        " it ran; a busy machine gives those numbers again in minutes, so it kills another"
+        " builder's job or another run's test",
+        Edit(
+            "tool/guardrail_run.py",
+            "live = {p.pid for p, _ in self.running.values() if p.returncode is None}",
+            "live = {p.pid for p, _ in self.running.values()}",
+            within="Run.stop_all",
+        ),
+        f"{LEFT}.test_a_stranger_given_an_ended_tests_number_is_never_killed",
+    ),
+    _job(
+        "heavy_reaps_its_command_before_stopping_its_session",
+        "heavy stops what a command left by its session's number after reaping it, when"
+        " the number may be another builder's job",
+        Edit(
+            "tool/heavy.py",
+            "left = stop_session(group)\n    code = child.wait()",
+            "code = child.wait()\n    left = stop_session(group)",
+            within="run_command",
+        ),
+        f"{GUARDRAILS}/test_heavy.py::TheNumberIsItsOwn"
+        ".test_heavy_stops_its_commands_session_before_it_reaps_it",
+    ),
+    _job(
+        "a_guardrail_test_waits_in_the_machines_queue",
+        "a guardrail test's heavy commands wait in the machine's queue beside every"
+        " builder's work and another run's tests",
+        Edit(
+            "tool/guardrail_run.py",
+            'HEAVY_DIR=str(tmp / "heavy")',
+            "",
+            within="Run.start",
+        ),
+        f"{LEFT}.test_each_test_file_has_a_heavy_queue_of_its_own",
+    ),
+    _job(
+        "a_failed_slow_step_leaves_the_rest_not_run",
+        "one failed tool test in the hand-over's background marks the wide tests and the"
+        " contact sheets not run",
+        Edit("tool/handover_run.py", "go_on=True", "go_on=False", within="background"),
+        f"{HANDOVER}::Background"
+        ".test_a_failed_slow_step_leaves_the_others_to_run_and_say_their_results",
+    ),
+    _job(
+        "handover_wait_writes_beside_its_run",
+        "`just handover --wait` writes the hand-over file while its run does, and takes or"
+        " undoes the run's own write",
+        Edit("tool/handover_run.py", "if holder() is None:", "if True:", within="wait"),
+        f"{HANDOVER}::Wait.test_wait_answers_within_the_bound_while_the_run_goes_on",
     ),
     _job(
         "the_guardrail_runner_leaves_out_the_hook_tests",
