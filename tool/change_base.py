@@ -172,11 +172,15 @@ def base_ref(root: Path = ROOT, head: str = "HEAD") -> str:
 
 
 def _deepened(root: Path, ref: str, head: str) -> str:
-    """The merge base of `ref` and `head` in a shallow checkout, fetching more of both."""
+    """The merge base of `ref` and `head` in a shallow checkout, fetching more of both.
+
+    Both tips are asked for by commit: a ref already at the remote's tip is left out of
+    what fetch asks for, and since git 2.54 `--deepen` deepens only what was asked for,
+    so `ref` would stay one commit deep and never meet `head`."""
     if _git(root, "rev-parse", "--is-shallow-repository").stdout.strip() != "true":
         return ref
     remote, branch = _branch(ref)
-    sha = _git(root, "rev-parse", head).stdout.strip()
+    tips = [_git(root, "rev-parse", rev).stdout.strip() for rev in (ref, head)]
     for more in DEEPEN:
         _git(
             root,
@@ -186,7 +190,7 @@ def _deepened(root: Path, ref: str, head: str) -> str:
             f"--deepen={more}",
             remote,
             f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}",
-            sha,
+            *tips,
         )
         found = _merge_base(root, ref, head)
         if found:
