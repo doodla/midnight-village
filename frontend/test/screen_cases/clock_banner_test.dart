@@ -7,8 +7,14 @@
 // - no clock is drawn but the ClockBanner (every ClockTick is inside one);
 // - the banner runs edge to edge from the top of the screen, and is the same
 //   size on every state at a text size;
-// - its box and its title's box are the same with the number at its longest
-//   ("60:00"), "9:59", "4 s" and none;
+// - its box, its title's box and the rooms of its number and its candle are
+//   the same with the number at its longest ("60:00") and the candle whole,
+//   "9:59" and half, "4 s" and nearly out, and no number (and no candle);
+// - the rooms of the number and the candle are the same on every timed
+//   state at a text size;
+// - no line is drawn in it; dressed up, the candle stands inside the paper,
+//   clear of the torn edge and the pins, burns down with the share left,
+//   and is not drawn without a number: every sweep size and text size;
 // - no title the catalogue shows leaves one word alone on its last line
 //   where a width or a size could keep it company, nor one word alone on
 //   the first of two lines where more fit: every sweep size and text size,
@@ -18,11 +24,15 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart'
     show ClockTick;
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
+import 'package:midnight_village/design_system/primitives/paper_banner.dart';
+import 'package:midnight_village/design_system/primitives/paper_pin.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
+import 'package:midnight_village/design_system/skin/skin.dart';
 
 import '../helpers/pump_skinned.dart';
 import '../helpers/screen_sweep.dart';
@@ -39,8 +49,123 @@ final _checked = <String>{};
 const _fix =
     'Fix: the screen\'s clock is ClockBanner(title:, countdown:) in '
     'ScreenFrame.topSlot and nothing else draws one; its number stands in '
-    'ClockBanner.slotWidth, never its own width '
-    '(frontend/test/screen_cases/clock_banner_test.dart).';
+    'ClockBanner.slotWidth, never its own width; its candle stands in '
+    'ClockBanner.candleSlot, as high as PaperParts.clockCandle, never a line '
+    '(frontend/lib/design_system/primitives/clock_banner.dart).';
+
+/// The share of the stage left the banner is drawn at with [seconds]: the
+/// candle whole, half and nearly out.
+double? _shareAt(int? seconds) => switch (seconds) {
+  null => null,
+  >= 3600 => 1,
+  >= 60 => 0.5,
+  _ => 0.02,
+};
+
+/// What is wrong with the candle and the line of the banner on screen:
+/// a thin line anywhere in it; dressed up and timed, a candle missing,
+/// outside the paper's torn edge or under a pin; untimed, a candle.
+List<String> _candleFaults(WidgetTester tester, {required bool timed}) {
+  final problems = <String>[];
+  final banner = find.byType(ClockBanner);
+  final box = tester.getRect(banner);
+  for (final e
+      in find
+          .descendant(of: banner, matching: find.byType(SizedBox))
+          .evaluate()) {
+    final r = tester.getRect(find.byElementPredicate((x) => x == e));
+    if (r.height > 0 && r.height <= Space.xs && r.width > box.width / 2) {
+      problems.add(
+        'a line is drawn in the ClockBanner ($r). Fix: the time left is the '
+        'candle (ClockCandle), never a line',
+      );
+    }
+  }
+  final candle = find.descendant(
+    of: banner,
+    matching: find.byType(ClockCandle),
+  );
+  final dressed = DressScope.of(tester.element(banner)).isPaper;
+  if (!timed || !dressed) {
+    if (candle.evaluate().isNotEmpty) {
+      problems.add(
+        timed
+            ? 'the plain ClockBanner draws a candle. Fix: only the paper '
+                  'banner has one'
+            : 'the ClockBanner draws a candle with no number. Fix: no '
+                  'share, no candle (ClockBanner._line)',
+      );
+    }
+    return problems;
+  }
+  if (candle.evaluate().length != 1) {
+    return [
+      ...problems,
+      'the timed paper ClockBanner shows ${candle.evaluate().length} '
+          'candles. Fix: ClockCandle in ClockBanner.candleSlot',
+    ];
+  }
+  final skin = tester.element(banner).skin;
+  final parts = skin.parts;
+  final drawn = tester.getRect(candle);
+  final shown = Rect.fromLTRB(
+    drawn.left,
+    drawn.top,
+    drawn.right + parts.clockCandleShadow,
+    drawn.bottom + parts.clockCandleShadow,
+  );
+  final paper = tester.getRect(
+    find.descendant(of: banner, matching: find.byType(PaperBanner)),
+  );
+  final tilt = parts.bannerAngle.abs() * paper.width / 2;
+  final solid = paper.deflate(parts.bannerDepth + tilt);
+  if (!(solid.contains(shown.topLeft) && solid.contains(shown.bottomRight))) {
+    problems.add(
+      'the candle $shown is not inside the paper clear of its torn edge '
+      '$solid. Fix: PaperParts.clockCandle smaller, or the banner\'s '
+      'padding',
+    );
+  }
+  for (final pin
+      in find
+          .descendant(of: banner, matching: find.byType(PaperPin))
+          .evaluate()) {
+    final r = tester.getRect(find.byElementPredicate((x) => x == pin));
+    final cast = Rect.fromLTRB(
+      r.left,
+      r.top,
+      r.right + parts.pinDrop.dx,
+      r.bottom + parts.pinDrop.dy,
+    );
+    if (cast.overlaps(shown)) {
+      problems.add(
+        'the candle $shown is under a pin $cast. Fix: PaperParts.clockCandle '
+        'lower than the shortest banner\'s line less the pin',
+      );
+    }
+  }
+  if (drawn.height != parts.clockCandle) {
+    problems.add(
+      'the candle is ${drawn.height} high, not PaperParts.clockCandle '
+      '${parts.clockCandle}: it is art, the same at every text size',
+    );
+  }
+  return problems;
+}
+
+/// The top of the candle's wax, from the banner's corner.
+double _waxTop(WidgetTester tester) {
+  final banner = find.byType(ClockBanner);
+  return tester
+          .getRect(
+            find.descendant(
+              of: banner,
+              matching: find.byKey(const ValueKey(ClockCandlePart.wax)),
+            ),
+          )
+          .top -
+      tester.getTopLeft(banner).dy;
+}
 
 /// The banner's box and its title's box, from the screen's corner.
 (Rect, Rect) _boxes(WidgetTester tester, Finder banner) => (
@@ -50,7 +175,7 @@ const _fix =
   ),
 );
 
-/// The rooms the banner's clocks stand in (the number's and the bar's),
+/// The rooms the banner's clocks stand in (the number's and the candle's),
 /// from the banner's corner.
 List<Rect> _rooms(WidgetTester tester, Finder banner) {
   final corner = tester.getTopLeft(banner);
@@ -85,7 +210,7 @@ String _owner(Element e) {
 /// What is wrong with the banner (or its absence) on the state shown.
 Future<List<String>> _problems(
   WidgetTester tester,
-  void Function(Size) record,
+  void Function(Size, List<Rect>) record,
 ) async {
   final problems = <String>[];
   final banners = find.byType(ClockBanner);
@@ -116,7 +241,9 @@ Future<List<String>> _problems(
     return problems;
   }
   final (box, title) = _boxes(tester, banners);
-  record(box.size);
+  final rooms = _rooms(tester, banners);
+  record(box.size, rooms);
+  problems.addAll(_candleFaults(tester, timed: shownDeadline() != null));
   if (box.top.abs() > 0.5 || (box.width - _phone.width).abs() > 0.5) {
     problems.add(
       'the ClockBanner is not edge to edge from the top: $box on a '
@@ -130,7 +257,7 @@ Future<List<String>> _problems(
   final media = MediaQuery.of(element);
   final dress = DressScope.of(element);
   final relative = title.shift(-box.topLeft);
-  final rooms = _rooms(tester, banners);
+  final waxTops = <double>[];
   for (final seconds in <int?>[3600, 599, 4, null]) {
     await pumpSkinned(
       tester,
@@ -144,15 +271,25 @@ Future<List<String>> _problems(
               width: box.width,
               child: ClockBanner(
                 title: widget.title,
-                countdown: seconds == null ? null : Countdown.held(seconds),
+                countdown: seconds == null
+                    ? null
+                    : Countdown.held(seconds, share: _shareAt(seconds)),
               ),
             ),
           ),
         ),
       ),
     );
+    await tester.pump(Motion.settle);
     final (alone, aloneTitle) = _boxes(tester, find.byType(ClockBanner));
-    final label = seconds == null ? 'no number' : ClockBanner.format(seconds);
+    final label = seconds == null
+        ? 'no number'
+        : '${ClockBanner.format(seconds)} and the candle at ${_shareAt(seconds)}';
+    problems.addAll([
+      for (final fault in _candleFaults(tester, timed: seconds != null))
+        '$fault, with $label',
+    ]);
+    if (seconds != null && dress.isPaper) waxTops.add(_waxTop(tester));
     if (alone.size != box.size) {
       problems.add(
         'the ClockBanner is ${alone.size} with $label, ${box.size} as shown',
@@ -170,6 +307,16 @@ Future<List<String>> _problems(
         'the ClockBanner\'s title moves: ${aloneTitle.shift(-alone.topLeft)} '
         'with $label, $relative as shown',
       );
+    }
+  }
+  for (var i = 1; i < waxTops.length; i++) {
+    if (waxTops[i] <= waxTops[i - 1]) {
+      problems.add(
+        'the candle does not burn down as the share left falls: its wax '
+        'tops are $waxTops at the candle whole, half and nearly out. Fix: '
+        'ClockCandle.waxScale',
+      );
+      break;
     }
   }
   return problems;
@@ -253,8 +400,9 @@ String? _titleFault(WidgetTester tester) {
   return null;
 }
 
-/// Where [title] breaks badly on its banner: at every sweep size and text
-/// size, in both dresses.
+/// Where [title] breaks badly on its banner, and where its candle leaves the
+/// paper or a line is drawn: at every sweep size and text size, in both
+/// dresses, the number at its longest and the candle whole.
 Future<List<String>> _widows(WidgetTester tester, String title) async {
   final problems = <String>[];
   for (final size in sweepSizes) {
@@ -272,7 +420,10 @@ Future<List<String>> _widows(WidgetTester tester, String title) async {
               dress: dress,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: ClockBanner(title: title, countdown: null),
+                child: ClockBanner(
+                  title: title,
+                  countdown: Countdown.held(ClockBanner.widest, share: 1),
+                ),
               ),
             ),
           ),
@@ -285,6 +436,11 @@ Future<List<String>> _widows(WidgetTester tester, String title) async {
             'break (frontend/lib/design_system/primitives/fit_line.dart)',
           );
         }
+        problems.addAll([
+          for (final fault in _candleFaults(tester, timed: true))
+            '"$title" at ${sizeLabel(size)}, text x$scale, ${dress.name}: '
+                '$fault',
+        ]);
       }
     }
   }
@@ -294,6 +450,7 @@ Future<List<String>> _widows(WidgetTester tester, String title) async {
 void main() {
   for (final scale in _scales) {
     final sizes = <String, Size>{};
+    final roomsOf = <String, String>{};
     for (final entry in sweptEntries()) {
       testWidgets('${entry.id} (text x$scale): its clock is the one banner', (
         tester,
@@ -307,10 +464,10 @@ void main() {
         for (var i = 0; i < (entry.frames ?? 10); i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
-        final problems = await _problems(
-          tester,
-          (size) => sizes[entry.id] = size,
-        );
+        final problems = await _problems(tester, (size, rooms) {
+          sizes[entry.id] = size;
+          if (shownDeadline() != null) roomsOf[entry.id] = '$rooms';
+        });
         final banner = find.byType(ClockBanner);
         if (banner.evaluate().length == 1) {
           final title = tester.widget<ClockBanner>(banner).title;
@@ -330,6 +487,15 @@ void main() {
         reason:
             'ClockBanner sizes differ between screens: '
             '${[for (final MapEntry(:key, :value) in sizes.entries) '$key $value'].join(', ')}. '
+            '$_fix',
+      );
+      expect(
+        roomsOf.values.toSet(),
+        hasLength(1),
+        reason:
+            'the ClockBanner\'s number and candle stand in different rooms '
+            'on different screens: '
+            '${[for (final MapEntry(:key, :value) in roomsOf.entries) '$key $value'].join(', ')}. '
             '$_fix',
       );
     });
