@@ -572,7 +572,7 @@ The registry is `SkinId` (`skin_id.dart`), with the one entry `shadowPaper`.
   `ProgressPips`, `QrPicture` (a QR code in the ground's ink, 02's join link), `HoldToReveal`, `SheetScaffold`/`showSkinSheet`/`showSkinDialog`
   (a sheet closes by its button, the scrim or Back, never by a drag: the phone's back swipe reaches the page as a touch before the system takes it, and a draggable sheet was swept shut by it, so the Back after it did the screen's Back too),
   `FitLine` (one line, set smaller; `alignment` for a line in a wider box, a field's hint), `FitWords`
-  (wraps between words, never inside one; with `maxLines`, set smaller until it fits them, never an ellipsis; `noWidow` never leaves a word alone on the last line: narrower in the same lines, or smaller down to 0.8, else the line above gives its last word; the buttons, labels, chips, captions and names use it).
+  (wraps between words, never inside one; with `maxLines`, set smaller until it fits them, never an ellipsis; `noWidow` leaves no word alone on the last line where it can: narrower in the same lines, or smaller down to 0.8, else its natural break, more words above; the buttons, labels, chips, captions and names use it).
   Neither draws text under its `floor` (the label floor, 12, text scale included):
   a chip or tag is at its token, and a room too small for it wraps or overflows where the gallery and the sweeps fail it, rather than shrinking out of sight
   (`fit_floor_test.dart`), `ArtPicture`, `LayeredArt` (a `LayeredScene` drawn in its layers: 04's village and the dawn gallows; see below), `SceneSwitcher`

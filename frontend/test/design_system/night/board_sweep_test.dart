@@ -384,13 +384,9 @@ Future<void> _pump(WidgetTester tester, Widget page) async {
   final full = role.fontSize!;
   final paragraph = tester.renderObject<RenderParagraph>(
     find.byWidgetPredicate(
-      (w) =>
-          w is RichText && w.text.toPlainText().replaceAll('\n', ' ') == title,
+      (w) => w is RichText && w.text.toPlainText() == title,
     ),
   );
-  // What is drawn: the title, with a line break where the fit rule brought a
-  // word down to keep the last one company.
-  final shown = paragraph.text.toPlainText();
   final scaler = paragraph.textScaler;
   // Nominal size; what is drawn is that times the text scale, which is what
   // the 0.8 is held against (larger text is the player's own choice).
@@ -401,7 +397,7 @@ Future<void> _pump(WidgetTester tester, Widget page) async {
       .getSize(
         find
             .ancestor(
-              of: find.byElementPredicate((e) => e.renderObject == paragraph),
+              of: find.text(title),
               matching: find.byWidgetPredicate(
                 (w) => w is Semantics && w.properties.header == true,
               ),
@@ -449,14 +445,7 @@ Future<void> _pump(WidgetTester tester, Widget page) async {
   if (fitsAtFull() && size < full - 0.01) {
     findings.add('"$title" fits at $full but is drawn at $size');
   }
-  final drawn = TextPainter(
-    text: TextSpan(
-      text: shown,
-      style: role.copyWith(fontSize: size),
-    ),
-    textDirection: TextDirection.ltr,
-    textScaler: scaler,
-  )..layout(maxWidth: paragraph.size.width);
+  final drawn = painter(size, paragraph.size.width);
   final lines = drawn.computeLineMetrics();
   if (lines.length > 2) findings.add('"$title" is on ${lines.length} lines');
   if (lines.length > 1) {
@@ -464,7 +453,7 @@ Future<void> _pump(WidgetTester tester, Widget page) async {
     final at = drawn.getPositionForOffset(
       Offset(0, last.baseline - last.ascent / 2),
     );
-    final tail = shown.substring(at.offset).trim();
+    final tail = title.substring(at.offset).trim();
     if (noOrphan && !tail.contains(' ')) {
       findings.add('"$title" ends on "$tail" alone');
     }

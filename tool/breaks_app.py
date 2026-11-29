@@ -218,14 +218,13 @@ APP: tuple[Break, ...] = (
     Break(
         name="the_banner_title_ends_on_a_word_alone",
         promise="one-look",
-        why="no width or size keeps the last word of \"Who dies today?\" company at 360"
-        " wide with large text, and the line above keeps its last word: \"Who dies /"
-        " today?\"",
+        why="the title keeps its natural break even where a narrower width or a smaller"
+        " size keeps its last word company: \"Who dies / today?\" at 81% of its size",
         edits=(
             Edit(
                 "frontend/lib/design_system/primitives/fit_line.dart",
-                "            if (!settled && down != null) {\n",
-                "            if (!settled && down != null && down.isEmpty) {\n",
+                "          if (noWidow) {\n",
+                "          if (noWidow && text.isEmpty) {\n",
             ),
         ),
         tests=(
