@@ -1,0 +1,373 @@
+"""The hand-over file (tool/handover.py), written from one tip's state (tool/handover_run.py)
+each time a step starts or ends, in one fixed shape.
+
+Its first line is one of four, and only one says READY:
+- **READY (...)**: every step passed on exactly the files of the tip the file names (nothing
+  edited, nothing untracked but what .gitignore names), and every reached state was drawn.
+- **FAILED (...)**: a step failed; its name and first failing line follow.
+- **STILL RUNNING, NOT READY**: steps are running or have not started; it says which.
+- **STOPPED, NOT READY**: not every step ran on the tip's files (the worktree differed, or
+  the run ended first), and why.
+"""
+
+import importlib.util
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC_FOR = ("frontend/lib/features/", "frontend/lib/design_system/copy/")
+OWNER_FEEDBACK = "docs/dev/owner-feedback.md"
+
+PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
+    "passed",
+    "FAILED",
+    "running",
+    "not yet started",
+    "not run: an earlier step failed",
+)
+PICTURES = (
+    "the reached states drawn beside main at 412x915 and 360x640 (contact sheets)"
+)
+
+
+def tool(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.ROOT = ROOT
+    return module
+
+
+def git(*args: str) -> str:
+    import subprocess
+
+    return subprocess.run(
+        ["git", "-C", str(ROOT), *args],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    ).stdout
+
+
+def words_changed(base: str, copy) -> list[tuple[str, str, str]]:
+    """(key, words on main, words now) for each copy key added, removed or reworded."""
+
+    def keys(classes) -> dict[str, str]:
+        return {
+            f"{item['name']}.{member['name']}": (
+                " · ".join(member["words"])
+                or ("(put together in code)" if member["built"] else member["same_as"])
+            )
+            for item in classes
+            for member in item["members"]
+        }
+
+    now = keys(copy.all_copy())
+    folder = copy.COPY.relative_to(ROOT)
+    with tempfile.TemporaryDirectory() as scratch:
+        for name in git(
+            "ls-tree", "-r", "--name-only", base, "--", str(folder)
+        ).split():
+            (Path(scratch) / Path(name).name).write_text(git("show", f"{base}:{name}"))
+        was = keys(
+            [
+                {**item}
+                for path in sorted(Path(scratch).glob("*.dart"))
+                for item in copy.parse(path)
+                if item["members"]
+            ]
+        )
+    return [
+        (key, was.get(key, ""), now.get(key, ""))
+        for key in sorted(set(was) | set(now))
+        if was.get(key) != now.get(key)
+    ]
+
+
+def facts(changed: list[str], base: str) -> dict:
+    guards = [path for path, _, _ in tool("guard_edits").edited_guards(base)]
+    words = tool("words_added")
+    return {
+        "guards": guards,
+        "more_words": [
+            [item["name"], item["added"]]
+            for item in words.grown(
+                words.copy_at(base), words.by_class(words.all_copy())
+            )
+        ],
+        "words": [list(row) for row in words_changed(base, tool("copy_page"))],
+        "specs": [c for c in changed if c.startswith("docs/specs/")],
+        "screen_code": [
+            c
+            for c in changed
+            if c.startswith(SPEC_FOR) and not c.endswith((".g.dart", ".freezed.dart"))
+        ],
+        "owner_feedback": OWNER_FEEDBACK in changed,
+    }
+
+
+def verdict(state: dict) -> str:
+    """READY, FAILED, RUNNING or STOPPED: what the tip's steps add up to. READY needs the
+    last look at the worktree to have found the tip's files (tool/handover_run.py's `look`)
+    and a passed pictures step to have its pictures."""
+    shots = state.get("pictures")
+    statuses = [
+        WAITING
+        if s["what"] == PICTURES and s["status"] == PASSED and not shots
+        else s["status"]
+        for s in state["steps"]
+    ]
+    if FAILED in statuses or (shots or {}).get("missing"):
+        return "FAILED"
+    if state.get("tree"):
+        return "STOPPED"
+    if all(s == PASSED for s in statuses):
+        return "READY"
+    if state.get("run", {}).get("stopped"):
+        return "STOPPED"
+    return "RUNNING"
+
+
+def stopped_why(state: dict) -> str:
+    return state.get("tree") or state.get("run", {}).get("stopped") or "it was stopped"
+
+
+def finished(state: dict) -> bool:
+    return verdict(state) != "RUNNING"
+
+
+def results(state: dict) -> list[dict]:
+    """The steps that ended, as tool/github_checks.py's judge reads them."""
+    return [
+        {"ok": s["status"] == PASSED, "folder": s["folder"], "command": s["command"]}
+        for s in state["steps"]
+        if s["status"] in (PASSED, FAILED)
+    ]
+
+
+def first_line(state: dict, rows) -> str:
+    """Starts `**READY` only when every step passed on the tip; every other first line
+    starts `**NOT READY` and says why: FAILED, STILL RUNNING or STOPPED."""
+    said = verdict(state)
+    if rows:
+        word = tool("github_checks").headline(rows, said == "READY")
+    else:
+        word = "READY" if said == "READY" else "NOT READY"
+    head = state["head"][:9]
+    if said == "READY":
+        return (
+            f"**{word}**: every step passed on {head} and every reached state was drawn."
+            " READY does not say GitHub will pass: its other checks are in the table below."
+        )
+    if said == "FAILED":
+        bad = next((s for s in state["steps"] if s["status"] == FAILED), None)
+        if bad is None:
+            return f"**{word}**: FAILED to draw states on {head}: see Screens."
+        why = bad.get("first_failure") or "see its log"
+        again = (
+            " A failure on this commit is kept: `just handover --again <file>` runs it again."
+            if bad.get("part") == "slow"
+            else ""
+        )
+        return f"**{word}**: `{bad['what']}` FAILED on {head}: {why}{again}"
+    if said == "STOPPED":
+        return (
+            f"**{word}**: STOPPED: not every step ran on {head}'s files ({stopped_why(state)})."
+            + (" Commit or remove what differs, then" if state.get("tree") else " Run")
+            + " `just handover <file>` again."
+        )
+    left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+    now = next((s for s in left if s["status"] == RUNNING), None)
+    return (
+        f"**{word}**: STILL RUNNING: {len(left)} of {len(state['steps'])} steps on {head}"
+        " have not finished"
+        + (f" (now: {now['what']})" if now else "")
+        + ". This file is rewritten as each step ends; `just handover --wait <file>` waits."
+    )
+
+
+def cell(text: str) -> str:
+    return (text or "(none)").replace("|", "\\|").replace("\n", " ")
+
+
+def step_rows(state: dict) -> list[str]:
+    out = ["| Result | Time | Step |", "|---|---|---|"]
+    for s in state["steps"]:
+        if s["status"] == RUNNING:
+            took = f"{time.time() - s.get('since', time.time()):.0f} s so far"
+        elif s["status"] in (PASSED, FAILED):
+            took = f"{s['seconds']} s"
+        else:
+            took = "-"
+        shown = {PASSED: "passed", FAILED: "**FAILED**"}.get(s["status"], s["status"])
+        note = " (passed earlier on this same commit)" if s.get("kept") else ""
+        where = " (background)" if s.get("part") == "slow" else ""
+        out.append(f"| {shown} | {took} | {cell(s['what'])}{where}{note} |")
+    for s in state["steps"]:
+        if s["status"] == FAILED:
+            out.append(
+                f"- First failure of `{s['what']}`: `{cell(s.get('first_failure', ''))}`"
+            )
+        if s.get("log") and s["status"] in (FAILED, RUNNING):
+            out.append(f"- The output of `{s['what']}`: `{s['log']}`")
+    if state.get("log"):
+        out.append(f"- The background run's own log: `{state['log']}`")
+    for stretch in state.get("foreground", []):
+        out.append(
+            f"- Waited in the foreground: {stretch['seconds']} s ({stretch['what']};"
+            f" the bound is {state['bound']} s, tool/foreground.py)."
+        )
+    return out
+
+
+def screens(state: dict) -> list[str]:
+    states, shots = state.get("states") or [], state.get("pictures")
+    if not states:
+        return ["No app file that a screen draws changed: nothing to look at."]
+    why = state.get("why_all")
+    out = [
+        f"{len(states)} catalogue states can be reached by this change"
+        + (f" ({why})" if why else "")
+        + "."
+    ]
+    if not shots:
+        return out + [
+            "- Not drawn yet: the contact sheets appear here when that step ends."
+        ]
+    out.append(
+        f"- Pixels changed in {len(shots['changed'])}: "
+        + (", ".join(f"`{s}`" for s in shots["changed"]) or "none")
+    )
+    if shots["new"]:
+        out.append(
+            "- New (main has no such state): "
+            + ", ".join(f"`{s}`" for s in shots["new"])
+        )
+    if shots["missing"]:
+        out.append(
+            "- **FAILED to draw**: " + ", ".join(f"`{s}`" for s in shots["missing"])
+        )
+    gone = set(shots["changed"]) | set(shots["new"]) | set(shots["missing"])
+    same = [s for s in states if s not in gone]
+    out.append(
+        f"- Identical to main at both sizes ({len(same)}): "
+        + (", ".join(f"`{s}`" for s in same) or "none")
+    )
+    out.append(
+        "- Each changed state alone, full size: `frontend/build/handover/<state>-<width>x<height>.png`"
+    )
+    for state_name, was, now in shots.get("wordier", []):
+        out.append(
+            f"- More words on screen at once: `{state_name}` shows {now}, main shows {was}."
+        )
+    return out
+
+
+def for_the_pull_request(found: dict) -> list[str]:
+    out = []
+    if found["guards"]:
+        out += [
+            "This change edits guard files. The description needs, under `Guards changed`:",
+            "",
+            "```",
+            "Guards changed",
+            *[f"- {Path(g).name}: <why, in a sentence>" for g in found["guards"]],
+            "```",
+        ]
+    else:
+        out.append("No guard file is edited: no `Guards changed` section needed.")
+    if found.get("more_words"):
+        out += [
+            "",
+            "This change adds words a player reads. The description needs, under `Words added`:",
+            "",
+            "```",
+            "Words added",
+            *[
+                f"- {name}: <why, in a sentence>   (+{added})"
+                for name, added in found["more_words"]
+            ],
+            "```",
+        ]
+    return out
+
+
+def spec_lines(found: dict) -> list[str]:
+    if found["specs"]:
+        said = "Spec files changed: " + ", ".join(f"`{s}`" for s in found["specs"])
+    elif found["screen_code"]:
+        said = (
+            f"**No spec file changed**, though {len(found['screen_code'])} screen or copy files did"
+            f" (the first: `{found['screen_code'][0]}`). Either the spec already says this, or it"
+            " is now out of date: say which."
+        )
+    else:
+        said = "No screen or copy file changed, and no spec file."
+    changed = "was changed." if found["owner_feedback"] else "was not changed."
+    return [said, f"`{OWNER_FEEDBACK}` {changed}"]
+
+
+def render(state: dict, rows=None) -> str:
+    """The whole file, as text."""
+    found = state["found"]
+    head = state["head"][:9]
+    out = [first_line(state, rows), "", f"# Hand-over: {state['branch']} at {head}", ""]
+    sheets = (state.get("pictures") or {}).get("sheets") or []
+    if sheets:
+        out += [
+            "",
+            "Look first (main | this change | changed pixels in red, at 412x915 and 360x640):",
+        ]
+        out += [f"- {sheet}" for sheet in sheets]
+    if rows:
+        out += ["", "## GitHub's required checks, and how many ran here", ""]
+        out += tool("github_checks").table(rows)
+    out += [
+        "",
+        "## Ready",
+        "",
+        f"- Committed and pushed: `origin/{state['branch']}` is {head}.",
+        f"- Merges with main without a conflict ({state['behind']} commits behind it).",
+        "",
+        f"## Checks, run on {head}",
+        "",
+        *step_rows(state),
+        "",
+        "## Screens",
+        "",
+        *screens(state),
+        "",
+        "## For the pull request",
+        "",
+        *for_the_pull_request(found),
+        "",
+        "## Words",
+        "",
+    ]
+    if found["words"]:
+        out += ["| Key | On main | Now |", "|---|---|---|"]
+        out += [
+            f"| `{key}` | {cell(was)} | {cell(now)} |"
+            for key, was, now in found["words"]
+        ]
+    else:
+        out.append("No word a player reads changed.")
+    out += ["", "## Spec and the owner's feedback", "", *spec_lines(found)]
+    out += ["", f"## Changed files ({len(state['changed'])})", ""]
+    out += [f"- `{name}`" for name in state["changed"]]
+    return "\n".join(out) + "\n"
+
+
+def write(state: dict, paths: list[Path], checks=None) -> str:
+    """Writes the file to each of `paths` (whole, never half: a reader may open it at any
+    moment) and returns the verdict."""
+    gh = tool("github_checks")
+    rows = gh.judge(checks, results(state)) if checks else None
+    text = render(state, rows)
+    for path in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(f".{path.name}.part")
+        part.write_text(text)
+        part.replace(path)
+    return verdict(state)
