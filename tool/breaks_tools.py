@@ -9,7 +9,7 @@ PROVE_GUARDS_TEST = f"{GUARDRAILS}/test_prove_guards.py"
 # the harness's own files, held by the tests of test_prove_guards.py, which imports each
 HARNESS = tuple(
     f"tool/{name}.py"
-    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app".split()
+    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app breaks_app_still".split()
 )
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
 LEAD_STATE = ".claude/hooks/lead_state.py"

@@ -105,6 +105,22 @@ class JoinView extends StatefulWidget {
   /// The server's table codes: six letters and digits.
   static const codeLength = 6;
 
+  /// The room 01's form takes under the title, at the phone's text size:
+  /// the name, then "Join a table" and "Start a table", or from a table's
+  /// [link] the amber "Join" alone. The opening keeps it, so its title
+  /// stands where 01's will.
+  static double formRoom(BuildContext context, {required bool link}) {
+    const size = ButtonSize.large;
+    final field = SkinField.paperHeightIn(context);
+    return link
+        ? field + Space.lgPlus + size.primaryHeight
+        : field +
+              Space.lgPlus +
+              size.secondaryHeight +
+              Space.lgPlus +
+              size.primaryHeight;
+  }
+
   /// The least width the code row has for the scan glyph beside the code: the
   /// code field keeps room for all six characters and the caret.
   static const scanBesideCodeFrom = 300.0;
@@ -259,7 +275,6 @@ class _JoinViewState extends State<JoinView> {
 
   Widget _build(BuildContext context) {
     final skin = context.skin;
-    final type = skin.typography;
     final busy = widget.busy;
     final idle = busy == null;
     final link = widget.code;
@@ -304,106 +319,111 @@ class _JoinViewState extends State<JoinView> {
               // scrolling) rather than take the room its buttons need.
               actionsFollow: true,
               body: Builder(
-                builder: (context) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: Space.lgPlus,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: FitLine(JoinCopy.title, style: type.heroTitle),
-                    ),
-                    // The one light is the mood's lantern (the lit door in
-                    // the picture): no second pool round the name.
-                    Nudge(
-                      key: _nameNudge,
-                      child: SkinField.paper(
-                        controller: _name,
-                        focusNode: _nameFocus,
-                        hint: JoinCopy.nameHint,
-                        semanticLabel: JoinCopy.nameHint,
-                        autofocus: widget.name.isEmpty,
-                        maxLength: JoinView.nameLength,
-                        inputFormatters: [_NameFormatter()],
-                        textInputAction: TextInputAction.go,
-                        onSubmitted: (_) => _nameEntered(link),
+                builder: (context) => CutTitle(
+                  JoinCopy.title,
+                  gap: Space.lgPlus,
+                  // The title stands over the form as the opening keeps it:
+                  // a notice or "Go there" grows the form down, never the
+                  // title up.
+                  hold: JoinView.formRoom(context, link: link != null),
+                  below: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: Space.lgPlus,
+                    children: [
+                      // The one light is the mood's lantern (the lit door in
+                      // the picture): no second pool round the name.
+                      Nudge(
+                        key: _nameNudge,
+                        child: SkinField.paper(
+                          controller: _name,
+                          focusNode: _nameFocus,
+                          hint: JoinCopy.nameHint,
+                          semanticLabel: JoinCopy.nameHint,
+                          autofocus: widget.name.isEmpty,
+                          maxLength: JoinView.nameLength,
+                          inputFormatters: [_NameFormatter()],
+                          textInputAction: TextInputAction.go,
+                          onSubmitted: (_) => _nameEntered(link),
+                        ),
                       ),
-                    ),
-                    // A refusal stays where the eye is: between the name and
-                    // the code.
-                    if (banner != null)
-                      Notice(
-                        message: banner,
-                        action: widget.onBannerAction == null
-                            ? null
-                            : widget.bannerAction,
-                        onAction: widget.onBannerAction,
-                      ),
-                    if (link != null && widget.seated)
-                      const SizedBox.shrink()
-                    else if (link != null)
-                      _join(
-                        plaque: plaque,
-                        code: link,
-                        size: ButtonSize.large,
-                        busy: busy,
-                      )
-                    else ...[
-                      if (_codeOpen)
-                        LayoutBuilder(
-                          builder: (context, room) => Row(
+                      // A refusal stays where the eye is: between the name and
+                      // the code.
+                      if (banner != null)
+                        Notice(
+                          message: banner,
+                          action: widget.onBannerAction == null
+                              ? null
+                              : widget.bannerAction,
+                          onAction: widget.onBannerAction,
+                        ),
+                      if (link != null && widget.seated)
+                        const SizedBox.shrink()
+                      else if (link != null)
+                        _join(
+                          plaque: plaque,
+                          code: link,
+                          size: ButtonSize.large,
+                          busy: busy,
+                        )
+                      else ...[
+                        if (_codeOpen)
+                          LayoutBuilder(
+                            builder: (context, room) => Row(
+                              spacing: Space.smPlus,
+                              children: [
+                                Expanded(
+                                  child: SkinField.code(
+                                    controller: _code,
+                                    focusNode: _codeFocus,
+                                    hint: JoinCopy.codeHint,
+                                    semanticLabel: JoinCopy.codeHint,
+                                    autofocus: _named && !_scannedIn,
+                                    maxLength: JoinView.codeLength,
+                                    inputFormatters: [_CodeFormatter()],
+                                    textInputAction: TextInputAction.go,
+                                    onSubmitted: (_) {
+                                      if (_plaque == JoinPlaque.join &&
+                                          _named &&
+                                          widget.busy == null) {
+                                        widget.onJoin(_typedName, _code.text);
+                                      }
+                                    },
+                                  ),
+                                ),
+                                // Only where the code keeps its room (the
+                                // narrowest phones show the whole code, and
+                                // scan is one Back away).
+                                if (room.maxWidth >=
+                                    JoinView.scanBesideCodeFrom)
+                                  ?scan,
+                                _join(
+                                  plaque: plaque,
+                                  code: _coded ? _code.text : null,
+                                  size: ButtonSize.compact,
+                                  busy: busy,
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Row(
                             spacing: Space.smPlus,
                             children: [
                               Expanded(
-                                child: SkinField.code(
-                                  controller: _code,
-                                  focusNode: _codeFocus,
-                                  hint: JoinCopy.codeHint,
-                                  semanticLabel: JoinCopy.codeHint,
-                                  autofocus: _named && !_scannedIn,
-                                  maxLength: JoinView.codeLength,
-                                  inputFormatters: [_CodeFormatter()],
-                                  textInputAction: TextInputAction.go,
-                                  onSubmitted: (_) {
-                                    if (_plaque == JoinPlaque.join &&
-                                        _named &&
-                                        widget.busy == null) {
-                                      widget.onJoin(_typedName, _code.text);
-                                    }
-                                  },
+                                child: _scrap(
+                                  label: JoinCopy.joinTable,
+                                  busy: busy,
+                                  own: null,
+                                  act: () => _open(true),
                                 ),
                               ),
-                              // Only where the code keeps its room (the
-                              // narrowest phones show the whole code, and
-                              // scan is one Back away).
-                              if (room.maxWidth >= JoinView.scanBesideCodeFrom)
-                                ?scan,
-                              _join(
-                                plaque: plaque,
-                                code: _coded ? _code.text : null,
-                                size: ButtonSize.compact,
-                                busy: busy,
-                              ),
+                              ?scan,
                             ],
                           ),
-                        )
-                      else
-                        Row(
-                          spacing: Space.smPlus,
-                          children: [
-                            Expanded(
-                              child: _scrap(
-                                label: JoinCopy.joinTable,
-                                busy: busy,
-                                own: null,
-                                act: () => _open(true),
-                              ),
-                            ),
-                            ?scan,
-                          ],
-                        ),
-                      _start(plaque: plaque, busy: busy),
+                        _start(plaque: plaque, busy: busy),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               actions: [
@@ -411,7 +431,6 @@ class _JoinViewState extends State<JoinView> {
                   _JoinFoot(
                     online: widget.online,
                     lastWon: widget.lastWon,
-                    lastMayCome: widget.name.isNotEmpty,
                     link: link,
                     onGetApp: widget.onGetApp,
                   ),

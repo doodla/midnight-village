@@ -114,9 +114,14 @@ class HomeGate extends ConsumerWidget {
         OpeningWait(
           unanswered: unanswered,
           onRetry: () => ref.invalidate(authProvider),
+          link: link != null,
         ),
       ),
-      AuthLoading() => (BackRule.leavesApp, 'opening', const OpeningWait()),
+      AuthLoading() => (
+        BackRule.leavesApp,
+        'opening',
+        OpeningWait(link: link != null),
+      ),
       AuthAuthenticated() when link != null => switch (ref.watch(
         myTableProvider,
       )) {
@@ -143,6 +148,7 @@ class HomeGate extends ConsumerWidget {
           OpeningWait(
             unanswered: table.hasError,
             onRetry: () => ref.invalidate(myTableProvider),
+            link: true,
           ),
         ),
       },

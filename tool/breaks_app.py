@@ -2,6 +2,7 @@
 """The app's deliberate breaks (tool/prove_guards.py). They run where Flutter is: on GitHub in
 "Analyze and Format"; locally when `flutter` is on PATH."""
 
+from breaks_app_still import SETTLED_01_JOIN, STILL
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -14,20 +15,6 @@ CLOCK_BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
 CLOCK_TEST = "frontend/test/screen_cases/clock_banner_test.dart"
 CLOCK_08 = f"{CLOCK_TEST}::08-talk (text x1.0): its clock is the one banner"
 CLOCK_06_SWAP = f"{CLOCK_TEST}::06-night-board-troublemaker (text x1.0): its clock is the one banner"
-# The sweep's judge of what moves that nobody touched, on 01 (frontend/test/screen_cases/).
-SETTLED_01_JOIN = (
-    "frontend/test/screen_cases/settled_test.dart::"
-    "01-join opens in place and a touch moves only its part"
-)
-SETTLED_04_CARD = (
-    "frontend/test/screen_cases/settled_test.dart::"
-    "04-your-card opens in place and a touch moves only its part"
-)
-SETTLED_06_BOARD = (
-    "frontend/test/screen_cases/settled_test.dart::"
-    "06-night-board opens in place and a touch moves only its part"
-)
-
 APP: tuple[Break, ...] = (
     Break(
         name="F1_name_cut_in_the_string",
@@ -383,7 +370,7 @@ APP: tuple[Break, ...] = (
                 "    final ruleRoom = captionHeight + ruleSlack;\n",
             ),
         ),
-        tests=("frontend/test/screen_cases/sweep_1of4_test.dart::06-night-board-4",),
+        tests=("frontend/test/screen_cases/sweep_3of4_test.dart::06-night-board-4",),
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(
@@ -467,34 +454,6 @@ APP: tuple[Break, ...] = (
             "frontend/test/features/game/presentation/card_flight_shell_test.dart",
         ),
     ),
-    Break(
-        name="a_tap_part_with_no_press",
-        promise="screens-still",
-        why="the paper place round your own card on 06 takes a tap (it picks the card)"
-        " and shows nothing under the finger",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/night/night_board_pieces.dart",
-                "      cover: (teaching) => Pressable(\n",
-                "      cover: (teaching) => Pressable(\n        enabled: false,\n",
-            ),
-        ),
-        tests=(SETTLED_06_BOARD,),
-        guards=("frontend/test/helpers/settled_parts.dart",),
-    ),
-    Break(
-        name="a_card_pressed_twice",
-        promise="screens-still",
-        why="04's card draws its press in a layer of its own inside the hold's, so one"
-        " touch presses the card and the hold round it at once",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/primitives/face_down_card_press.dart",
-                "      child: child,\n",
-                "      child: PressLayer(press: press, child: child),\n",
-            ),
-        ),
-        tests=(SETTLED_04_CARD,),
-        guards=("frontend/test/helpers/settled_parts.dart",),
-    ),
 )
+
+APP += STILL
