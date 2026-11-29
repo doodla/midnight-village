@@ -29,6 +29,15 @@ SETTLED_01_OPENED = (
     "frontend/test/screen_cases/settled_test.dart::"
     "01-join-returning-opened opens in place and a touch moves only its part"
 )
+# Seated elsewhere: the opening from a link, then 01 with "Go there" in its Join's place.
+SETTLED_01_ELSEWHERE = (
+    "frontend/test/screen_cases/settled_test.dart::"
+    "01-join-link-elsewhere opens in place and a touch moves only its part"
+)
+# The widened settled to-do (exact keys) and the two rules that keep it shrinking.
+WIDENED = "frontend/test/screen_cases/settled_widened_not_yet.dart"
+WIDENED_FIRST = "const settledWidenedNotYet = {\n"
+REGISTRY = "frontend/test/screen_cases/screen_registry_test.dart"
 
 APP: tuple[Break, ...] = (
     Break(
@@ -545,5 +554,42 @@ APP: tuple[Break, ...] = (
             ),
         ),
         tests=(CUT_TITLE_TEST,),
+    ),
+    Break(
+        name="the_cut_title_stands_on_the_form",
+        promise="screens-still",
+        why="01's title is placed by the form under it, not by the page, so seated"
+        " elsewhere it jumps up when \"Go there\" takes the room of the opening's Join",
+        edits=(
+            Edit(
+                "frontend/lib/features/lobby/presentation/join_view.dart",
+                "                  hold: JoinView.formRoom(context, link: link != null),\n",
+                "",
+            ),
+        ),
+        tests=(SETTLED_01_ELSEWHERE,),
+        guards=("frontend/test/helpers/settled_parts.dart",),
+    ),
+    Break(
+        name="a_state_that_holds_is_parked",
+        promise="guards-hold",
+        why="a state the settled check holds is put on its to-do, so the check"
+        " quietly stops holding it",
+        edits=(Edit(WIDENED, WIDENED_FIRST, WIDENED_FIRST + "  '01-join@360x640': 'parked',\n"),),
+        tests=(
+            f"{REGISTRY}::the widened settled to-do only shrinks: nothing is added to it",
+            "frontend/test/screen_cases/settled_test.dart::"
+            "01-join@360x640 still moves, or it leaves the to-do",
+        ),
+    ),
+    Break(
+        name="a_prefix_parks_every_state_under_it",
+        promise="guards-hold",
+        why="a to-do key without its phone parks every state whose id starts with it,"
+        " a new one too, at every phone",
+        edits=(Edit(WIDENED, WIDENED_FIRST, WIDENED_FIRST + "  '01-join-closed': 'parked',\n"),),
+        tests=(
+            f"{REGISTRY}::the widened settled to-do names one swept state at one phone each",
+        ),
     ),
 )

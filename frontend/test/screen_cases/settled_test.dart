@@ -48,30 +48,38 @@ void main() {
       });
     }
   }
-  // The widened to-do only shrinks: an entry whose states hold now fails
-  // here until it is taken off, so the list cannot outlive its reason.
+  // The widened to-do only shrinks: an entry whose state holds now at its
+  // phone fails here until it is taken off, so the list cannot outlive its
+  // reason. One state, one phone, one build each.
+  final entries = {for (final e in sweptEntries()) e.id: e};
+  final phones = {for (final s in sweepSizes) sizeLabel(s): s};
   for (final key in settledWidenedNotYet.keys) {
     testWidgets('$key still moves, or it leaves the to-do', (tester) async {
-      final [prefix, ...at] = key.split('@');
-      final problems = <String>[];
-      for (final entry in sweptEntries()) {
-        if (!entry.id.startsWith(prefix)) continue;
-        for (final size in sweepSizes) {
-          if (at.isNotEmpty && at.single != sizeLabel(size)) continue;
-          problems.addAll(await _problemsOf(tester, entry, size));
-        }
-      }
+      final [id, ...at] = key.split('@');
+      final entry = entries[id];
+      final size = at.length == 1 ? phones[at.single] : null;
+      expect(
+        entry != null && size != null,
+        isTrue,
+        reason:
+            '$_widenedList: "$key" is not one swept state at one phone. Fix: '
+            'write it `<state id>@<size>`, the size one of '
+            '${phones.keys.join(', ')}.',
+      );
+      final problems = await _problemsOf(tester, entry!, size!);
       expect(
         problems,
         isNotEmpty,
         reason:
-            'frontend/test/screen_cases/settled_widened_not_yet.dart: '
-            '"$key" holds now, nothing on it moves. Fix: delete its entry '
-            'from the list, so the settled check holds it from here on.',
+            '$_widenedList: "$key" holds now, nothing on it moves. Fix: '
+            'delete its entry from the list, so the settled check holds it '
+            'from here on.',
       );
     });
   }
 }
+
+const _widenedList = 'frontend/test/screen_cases/settled_widened_not_yet.dart';
 
 /// What moved on [entry] at [size] that nobody touched, each line with its
 /// phone.
