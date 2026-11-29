@@ -27,6 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import promote_live  # noqa: E402  (what each side ships, and the floor)
+from change_base import MAIN  # noqa: E402  (main itself: what is released)
 
 MIGRATIONS = "/migrations/"
 
@@ -50,7 +51,7 @@ def find_change(what: str) -> tuple[str, str]:
         number = what.lstrip("#")
         log = git(
             "log",
-            "origin/main",
+            MAIN,
             "--format=%H %s",
             "--fixed-strings",
             f"--grep=(#{number})",
@@ -72,7 +73,7 @@ def find_change(what: str) -> tuple[str, str]:
         raise Refused(
             f"`{what}` is neither a PR number nor a commit here (fetched origin/main?)."
         )
-    if not promote_live.is_ancestor(commit, "origin/main"):
+    if not promote_live.is_ancestor(commit, MAIN):
         raise Refused(
             f"{commit[:10]} is not on main: only a merged change can be released, or reverted."
         )
@@ -172,7 +173,7 @@ def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
                 "the working tree has changes: commit or set them aside first."
             )
         if fetch:
-            git("fetch", "-q", "origin", "main")
+            git("fetch", "-q", "origin", MAIN.split("/", 1)[1])
         commit, label = find_change(what)
         if promote_live.is_ancestor(commit, promote_live.FLOOR):
             raise Refused(
@@ -189,7 +190,7 @@ def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
         ):
             raise Refused(f"the branch {branch} already exists: delete it or use it.")
         back_to = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-        git("switch", "-q", "-c", branch, "origin/main")
+        git("switch", "-q", "-c", branch, MAIN)
         undone = git("revert", "--no-commit", commit, check=False)
         if undone.returncode != 0:
             git("revert", "--abort", check=False)
@@ -201,7 +202,7 @@ def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
             )
         migrations = added_migrations(commit)
         if migrations:
-            git("checkout", "origin/main", "--", *migrations)
+            git("checkout", MAIN, "--", *migrations)
         git(
             "commit",
             "-q",

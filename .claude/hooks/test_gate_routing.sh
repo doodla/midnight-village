@@ -43,6 +43,8 @@ expect_route "guardrails"               .claude/hooks/git/pre-commit .claude/hoo
 expect_route "backend frontend guardrails" justfile
 expect_route "guardrails"               .github/workflows/flutter-tests.yml
 expect_route "guardrails"               docs/dev/main-ruleset.json
+expect_route "guardrails"               docs/dev/rulesets/spec-branches.json
+expect_route "frontend guardrails"      tool/change_base.py
 expect_route "backend frontend"         .gitignore
 
 # ---- a throwaway repository with this repo's hooks ----
@@ -80,6 +82,13 @@ echo n > "$R/backend/new.py"
 [ "$(hash_of backend)" != "$h1" ] || fail "backend hash ignored an untracked file"
 rm "$R/backend/new.py"
 [ "$(hash_of backend)" = "$h1" ] || fail "backend hash not back after the undo"
+f2=$(hash_of frontend); g1=$(hash_of guardrails)
+echo "# the Dart tests run it" >> "$R/tool/change_base.py"
+[ "$(hash_of frontend)" != "$f2" ] || fail "frontend hash ignored tool/change_base.py"
+(cd "$R" && git checkout -q -- tool/change_base.py)
+mkdir -p "$R/docs/dev/rulesets"; echo '{}' > "$R/docs/dev/rulesets/spec-branches.json"
+[ "$(hash_of guardrails)" != "$g1" ] || fail "guardrails hash ignored docs/dev/rulesets/"
+rm -rf "$R/docs/dev"
 echo "DB_NAME=x" > "$R/backend/.env"; printf 'backend/.env\n' > "$R/.gitignore"
 h2=$(hash_of backend)
 echo "DB_NAME=y" > "$R/backend/.env"

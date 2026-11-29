@@ -542,6 +542,7 @@ she looks last.
   - The host's "Don't wait": the 30 s backstop covers it.
 - **Clock:** the time left in the look stage, in every state (before Ready, the card held open, after Ready, a restart):
   the clock banner (`ClockBanner`, the server's `deadline`), `CardCopy.headline` its title; it never covers the card or the button.
+  Its candle burns down; no line.
   No words of its own. A table that sets no look length has no look stage
   (24 November 2026, owner: "there's no timer in some stages, even though there's one under the hood": a stage the server times is a stage the phone counts down; `frontend/test/helpers/stage_clock.dart`).
 - **States:** see the look stage table; a phone still unrevealed when the night opens goes to 06 with the others.

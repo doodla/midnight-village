@@ -21,8 +21,8 @@ import '../../helpers/spoken_strings.dart';
 // alignment's fraction (`Alignment(0.5, 0)` is not a size).
 //
 // It fails only on what a change ADDS: screen code is compared with itself at
-// the merge base with origin/main (where the branch left main, so main moving
-// on adds nothing here), all files together (a value moved within a file, to
+// the commit it was built on (tool/change_base.py: where the branch left main
+// or its spec branch, so that branch moving on adds nothing here), all files together (a value moved within a file, to
 // another file, or with a renamed file is not new), so the screens that hold
 // raw values today pass until someone adds one, and nobody keeps a number per
 // file. Without a merge base it fails on GitHub (which fetches main's history)
@@ -183,9 +183,13 @@ String? _git(List<String> args) {
   return r.exitCode == 0 ? (r.stdout as String).trim() : null;
 }
 
-/// Where this branch left main: the merge base of HEAD and origin/main, or
-/// null when git cannot say (no git, no origin/main, a shallow history).
-String? mergeBase() => _git(['merge-base', 'HEAD', 'origin/main']);
+/// Where this branch left the branch it is built on (tool/change_base.py), or
+/// null when git cannot say (no git, no origin/main).
+String? mergeBase() {
+  final r = Process.runSync('python3', ['../tool/change_base.py']);
+  final found = r.exitCode == 0 ? (r.stdout as String).trim() : '';
+  return found.isEmpty ? null : found;
+}
 
 /// Screen code as it was at [base]: every screen file there, and the file
 /// each screen file now was before it was moved or renamed into place (a

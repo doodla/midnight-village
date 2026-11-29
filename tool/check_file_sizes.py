@@ -10,8 +10,8 @@ collide. The rule has no list and no numbers to keep:
 - a file that is already over LIMIT on main may shrink or stay as it is, but
   may not GROW: move something out of it first (a split is cheap), then add.
 
-"On main" is origin/main as this checkout knows it (a renamed file is compared
-with its old path). So leaving a long file alone, or shrinking it, never needs
+"On main" is the branch this change was built on, main or its spec branch
+(tool/change_base.py; a renamed file is compared with its old path). So leaving a long file alone, or shrinking it, never needs
 an edit anywhere; only the change that adds to it fails.
 
 Checked: backend/apps (not migrations), frontend/lib (not generated code),
@@ -33,9 +33,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import change_base  # noqa: E402
 
-# What a change is compared with: the main it was built on (tool/change_base.py).
-# A repository with no such remote compares with its HEAD.
-BASE = "origin/main"
 
 
 def checked(path: str) -> bool:
@@ -70,7 +67,7 @@ def has(ref: str) -> bool:
 
 def base_ref() -> str | None:
     """The commit a change is measured against, or None in a repository with no commit."""
-    found = change_base(ROOT, os.environ.get("FILE_SIZE_BASE", BASE))
+    found = change_base(ROOT, os.environ.get("FILE_SIZE_BASE"))
     if found:
         return found
     return "HEAD" if has("HEAD") else None

@@ -273,8 +273,8 @@ void main() {
     expect(tester.getSize(find.byType(PresetChip)).height, 44);
   });
 
-  testWidgets('the clock banner runs under the status bar with a thin line '
-      'in the title\'s ink inside it and a 40 number', (tester) async {
+  testWidgets('the plain clock banner runs under the status bar with a 40 '
+      'number and no line', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 47);
@@ -306,46 +306,15 @@ void main() {
     final unit = (figure as TextSpan).children!.single as TextSpan;
     expect(unit.text, ' s');
     expect(unit.style!.fontSize, lessThan(40 / 2));
-    final bar = tester.getRect(
+    expect(
       find.descendant(
         of: find.byType(ClockBanner),
-        matching: find.descendant(
-          of: find.byType(FractionallySizedBox),
-          matching: find.byType(ColoredBox),
+        matching: find.byWidgetPredicate(
+          (w) => w is FractionallySizedBox || w is ClockCandle,
         ),
       ),
-    );
-    final track = tester.getRect(
-      find
-          .ancestor(
-            of: find.byType(FractionallySizedBox),
-            matching: find.byType(ColoredBox),
-          )
-          .first,
-    );
-    final lit = tester.widget<ColoredBox>(
-      find.descendant(
-        of: find.byType(FractionallySizedBox),
-        matching: find.byType(ColoredBox),
-      ),
-    );
-    expect(
-      lit.color,
-      tester.widget<Text>(find.text('Who dies today?')).style!.color,
-      reason:
-          'the share left is in the title\'s ink, never a colour of its own',
-    );
-    expect(bar.height, ClockBanner.barHeight);
-    expect(bar.width, closeTo(track.width * 0.3, 0.01));
-    expect(
-      track.left,
-      tester.getRect(find.text('Who dies today?')).left,
-      reason: 'the line is set in like the title',
-    );
-    expect(
-      track.bottom,
-      lessThan(band.bottom),
-      reason: 'the line is inside the banner, along its foot',
+      findsNothing,
+      reason: 'plain, the banner draws no line and no candle',
     );
     expect(tester.getRect(find.text('The board')).top, band.bottom + Space.lg);
   });

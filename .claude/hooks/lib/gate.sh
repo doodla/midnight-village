@@ -46,9 +46,10 @@ gate_route() {
       .claude/skills/*) ;;
       .claude/*) echo guardrails ;;
       justfile) echo backend; echo frontend; echo guardrails ;;
+      tool/change_base.py) echo guardrails; echo frontend ;;   # the Dart tests run it too
       tool/*) echo guardrails ;;           # the link check and its test
       .github/*) echo guardrails ;;        # the workflow test: recipes they call exist
-      docs/dev/main-ruleset.json) echo guardrails ;;   # the workflow test: its checks are the jobs
+      docs/dev/main-ruleset.json | docs/dev/rulesets/*.json) echo guardrails ;;   # the workflow test: their checks are the jobs
       *.md | docs/*) ;;
       *) echo backend; echo frontend ;;   # anything else: be safe, run both
     esac
@@ -67,8 +68,8 @@ gate_staged_paths() {
 gate_inputs() {
   case "$1" in
     backend) echo "backend contract_samples justfile $BACKEND_TEST_INPUTS" ;;
-    frontend) echo "frontend contract_samples justfile" ;;
-    guardrails) echo ".claude .github justfile tool docs/dev/main-ruleset.json" ;;
+    frontend) echo "frontend contract_samples justfile tool/change_base.py" ;;
+    guardrails) echo ".claude .github justfile tool docs/dev/main-ruleset.json docs/dev/rulesets" ;;
   esac
 }
 

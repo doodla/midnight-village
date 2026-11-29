@@ -10,6 +10,7 @@ pass. These files make GitHub hold that, not only our own code.
 | `live-branches-step1.json` | Nobody deletes or rewinds a live branch. No way through, not even for the release job. | The owner, already. |
 | `live-rehearsal.json` | Step 2, aimed at the scratch branch `live-rehearsal`. | The owner, step 5 below. |
 | `live-branches-step2.json` | Nobody but the release job's key moves a live branch at all. | The owner, step 7 below, after the rehearsal passed. |
+| `spec-branches.json` | A `spec/<name>` moves by green pull request. | The owner, as step 5. |
 
 The two steps are separate rulesets on purpose: the key may pass step 2, but step 1 has no way
 through, so even the key can only move a live branch forward.
@@ -34,7 +35,7 @@ request. Until the owner adds the key, the job pushes with its token as before.
 
 A missing, wrong or read-only key, or an environment that does not allow `main`, refuses the
 push: the run is red, `tool/promote_live.py` says so and points here, nothing moves, and players
-keep the last good build. The rehearsal finds this before it matters.
+keep the last good build.
 
 ## The rehearsal
 
@@ -44,4 +45,4 @@ commit main never had and for main's own commit. It also proves what GitHub's do
 that a personal repository accepts a deploy key as a bypass actor from an imported file, that a
 job on a branch the environment does not allow gets no secret, and that a ruleset refusal says
 `GH013`. It does not prove that the key moves only to a green main: that is
-`tool/promote_live.py`'s job (`.claude/guardrails/tests/test_promote_live.py`).
+`tool/promote_live.py`'s job.

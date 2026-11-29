@@ -286,7 +286,7 @@ def read_me(facts, judged, pages, sums):
     )
     reused = "kept from an earlier play" if facts.get("main_reused") else "played now"
     w(
-        f"- Main: origin/main at {facts['main'][:12]}; its film ({reused}):"
+        f"- Main: {facts.get('onto', 'main')} at {facts['main'][:12]}; its film ({reused}):"
         f" `{facts['main_film']}`.\n"
     )
     for side, lost in (facts.get("lost") or {}).items():

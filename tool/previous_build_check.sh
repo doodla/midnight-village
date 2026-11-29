@@ -5,7 +5,10 @@
 # A migration that would break the serving build fails here, before it merges.
 #
 # Does nothing when the change has no migration. The previous build is the main
-# this change was built on (tool/change_base.py), or the ref given.
+# this change holds (tool/change_base.py --main), or the ref given: on a spec
+# branch too, since main serves until the spec is released. In a shallow checkout
+# that is found by fetching more history, a bounded amount; past it this stops and
+# says what to do, never takes main's tip (its migrations would look like this change's).
 #
 # usage: tool/previous_build_check.sh [<previous ref>] [-- <pytest arguments>]
 set -euo pipefail
@@ -14,8 +17,8 @@ root="$(git rev-parse --show-toplevel)"
 previous=""
 if [ $# -gt 0 ] && [ "$1" != "--" ]; then previous="$1"; shift; fi
 [ "${1:-}" = "--" ] && shift
-# The build that is serving when this one goes live: the main this change was built on.
-[ -n "$previous" ] || previous="$("$root/tool/change_base.py")"
+# The build that is serving when this one goes live: main, even under a spec branch.
+if [ -z "$previous" ]; then previous="$("$root/tool/change_base.py" --main)" || exit 1; fi
 if [ -z "$previous" ]; then
   echo "previous-build check: no main to compare with; nothing checked."
   exit 0

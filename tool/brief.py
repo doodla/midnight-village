@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from brief_docs import DOCS, app_rules, capped
+from change_base import MAIN, base_ref  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = "docs/specs/frontend/first-time-play.md"
@@ -281,7 +282,7 @@ def others_in(files: set[str]) -> dict[str, list[str]]:
             "for-each-ref",
             "--format=%(refname:short)",
             "--no-merged",
-            "origin/main",
+            MAIN,
             "refs/remotes/origin",
         ],
         capture_output=True,
@@ -299,7 +300,7 @@ def others_in(files: set[str]) -> dict[str, list[str]]:
         ):
             continue
         changed = subprocess.run(
-            ["git", "-C", str(ROOT), "diff", "--name-only", f"origin/main...{ref}"],
+            ["git", "-C", str(ROOT), "diff", "--name-only", f"{base_ref(ROOT, ref)}...{ref}"],
             capture_output=True,
             text=True,
         ).stdout.split()

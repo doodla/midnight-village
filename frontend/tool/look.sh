@@ -41,8 +41,8 @@ draw() {  # draw <checkout's frontend folder> <where its pictures go>
 echo "look: drawing '$state' at ${width}x${height} from the working tree..."
 draw . "$PWD/$run/after"
 
-# Before: the commit this branch left main at.
-base="$(git merge-base origin/main HEAD 2>/dev/null || true)"
+# Before: the commit this branch left main (or its spec branch) at.
+base="$(../tool/change_base.py 2>/dev/null || true)"
 if [ -z "$base" ]; then
   echo "look: no origin/main here, so no 'before' picture."
 elif git diff --quiet "$base" -- . && [ -z "$(git ls-files --others --exclude-standard -- .)" ]; then

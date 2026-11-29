@@ -44,6 +44,7 @@ sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 import play_verdict  # noqa: E402
 from breaks_app import APP  # noqa: E402
 from breaks_kit import apply_edit  # noqa: E402
+from change_base import MAIN, fetch  # noqa: E402
 
 OUT = ROOT / "frontend" / "build" / "play-exam"
 SEED = 236
@@ -163,8 +164,8 @@ def play(sha, entry, main):
 
 def prepare(out, only=()):
     started = time.monotonic()
-    subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT)
-    main = git("rev-parse", "origin/main")
+    fetch(ROOT, MAIN, fresh=True)
+    main = git("rev-parse", MAIN)
     out.mkdir(parents=True, exist_ok=True)
     key_file = out / "key.json"
     key = json.loads(key_file.read_text()) if key_file.is_file() else {}

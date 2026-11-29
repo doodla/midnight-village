@@ -32,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from change_base import change_base  # noqa: E402
+from change_base import base_ref, change_base  # noqa: E402
 from copy_page import COPY, all_copy, parse  # noqa: E402
 
 MIN_REASON = 10
@@ -92,10 +92,10 @@ def explained(name: str, body: str) -> bool:
 
 
 def main(argv: list[str]) -> int:
-    wanted = argv[argv.index("--base") + 1] if "--base" in argv else "origin/main"
+    wanted = argv[argv.index("--base") + 1] if "--base" in argv else None
     base = change_base(ROOT, wanted)
     if base is None:
-        print(f"words added: no {wanted} to compare with; nothing checked.")
+        print(f"words added: no {wanted or base_ref(ROOT)} to compare with; nothing checked.")
         return 0
     more = grown(copy_at(base), by_class(all_copy()))
     if not more:
