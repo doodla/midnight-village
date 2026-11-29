@@ -174,6 +174,9 @@ def first_line(state: dict, rows) -> str:
             if bad.get("part") == "slow"
             else ""
         )
+        left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+        if left and not state.get("run", {}).get("stopped"):
+            again += f" {len(left)} more steps still run; this file is rewritten as each ends."
         return f"**{word}**: `{bad['what']}` FAILED on {head}: {why}{again}"
     if said == "STOPPED":
         return (

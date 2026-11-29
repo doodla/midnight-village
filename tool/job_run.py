@@ -338,10 +338,13 @@ def warden(path: Path, lock: Path, publish) -> int:
     return 0
 
 
-def run_steps(state: dict, path: Path, lock: Path, entry: Path, publish, progress):
-    """The background run: each step not yet passed, in order, until one fails or
-    `publish` (which saves the state and says why it must stop, or "") stops it.
-    `progress` saves what a running step printed (its first failing line at once)."""
+def run_steps(
+    state: dict, path: Path, lock: Path, entry: Path, publish, progress, go_on=False
+):
+    """The background run: each step not yet passed, in order, until one fails (with
+    `go_on` the rest still run, none needing another's, unless the failed one left the
+    files changed) or `publish` (which saves the state and says why it must stop, or "")
+    stops it. `progress` saves what a running step printed (its first failing line at once)."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
@@ -400,7 +403,7 @@ def run_steps(state: dict, path: Path, lock: Path, entry: Path, publish, progres
                 flush=True,
             )
             why = publish(state, path)
-            if step["status"] == FAILED:
+            if step["status"] == FAILED and (why or not go_on):
                 for later in state["steps"][number:]:
                     if later["status"] == WAITING:
                         later["status"] = SKIPPED

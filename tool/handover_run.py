@@ -7,7 +7,8 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
   Every change to it rewrites the hand-over file (tool/handover_file.py).
 - The fast part runs cheapest first and stops at the first failure. It never holds the
   builder past tool/foreground.py's bound: a step still running then is stopped and moves,
-  with the rest, to the background.
+  with the rest, to the background. There every step runs and says its result, a failure
+  or not: none needs another's (the file says FAILED at the first, and fills in).
 - One background run per worktree: it holds `frontend/build/handover/background.lock` for
   its life, so two runs never share the build folders. A second `just handover` on the same
   tip attaches to it, or returns its result; a new tip stops the old run first.
@@ -233,7 +234,13 @@ def background(path: Path) -> int:
         progress(state, path, checks)
 
     job_run.run_steps(
-        state, path, lock_path(), Path(__file__).resolve(), publish_, progress_
+        state,
+        path,
+        lock_path(),
+        Path(__file__).resolve(),
+        publish_,
+        progress_,
+        go_on=True,
     )
     said = handover_file.verdict(load(path) or state)
     print(f"handover: the background run ended: {said}", flush=True)

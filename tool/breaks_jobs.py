@@ -176,6 +176,14 @@ JOBS: tuple[Break, ...] = (
         f"{LEFT}.test_each_test_file_has_a_heavy_queue_of_its_own",
     ),
     _job(
+        "a_failed_slow_step_leaves_the_rest_not_run",
+        "one failed tool test in the hand-over's background marks the wide tests and the"
+        " contact sheets not run",
+        Edit("tool/handover_run.py", "go_on=True", "go_on=False", within="background"),
+        f"{HANDOVER}::Background"
+        ".test_a_failed_slow_step_leaves_the_others_to_run_and_say_their_results",
+    ),
+    _job(
         "handover_wait_writes_beside_its_run",
         "`just handover --wait` writes the hand-over file while its run does, and takes or"
         " undoes the run's own write",
