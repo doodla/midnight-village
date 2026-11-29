@@ -1,7 +1,6 @@
 ---
 name: to-tickets
-description: Tickets from a spec: vertical slices that name their blockers, filed as its sub-issues.
-disable-model-invocation: true
+description: When a spec issue has no sub-issues: its tickets, vertical slices that name their blockers, filed as its sub-issues. Give it the spec's issue number.
 ---
 
 # To tickets

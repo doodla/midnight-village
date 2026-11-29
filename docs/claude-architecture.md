@@ -94,8 +94,7 @@ bypassing. To import it: `gh api -X POST repos/doodla/midnight-village/rulesets 
 When a check is added, renamed or removed, change the job's `name:` and the ruleset in the same
 commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), then import it again.
 
-**The hand-over** runs its slow steps once per commit in the background; no wait passes
-`tool/foreground.py`'s bound (`test_handover_run.py`).
+**The hand-over** holds no one past `tool/foreground.py`'s bound.
 
 ## Adding a check
 
@@ -146,14 +145,14 @@ from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned
 | Agent | Model, effort | Tools |
 |---|---|---|
 | `backend-code-reviewer` | opus, high | Read, Grep, Glob, Bash |
-| `backend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash, Agent |
+| `backend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash |
 | `critic-art-director` | opus, high | Read, Glob |
 | `critic-editor` | opus, high | Read, Glob |
 | `eyes` | sonnet, medium | Read, Glob |
 | `frontend-code-reviewer` | opus, high | Read, Grep, Glob, Bash |
-| `frontend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash, Agent |
+| `frontend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash |
 | `play-tester` | opus, high | Read, Glob |
-| `player-experience` | opus, high | Read, Grep, Glob |
+| `player-experience` | opus, high | Read, Grep, Glob, Bash, Write |
 | `researcher` | sonnet, medium | Read, Grep, Glob, Bash, WebFetch, WebSearch |
 | `worker` | sonnet, medium | Read, Edit, Write, Grep, Glob, Bash |
 <!-- end generated -->
@@ -161,15 +160,15 @@ from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned
 Only these may be spawned; a play-tester reading outside its folder voids its exam.
 A differing still nobody meant: "unexplained".
 Each lists its tools, never `mcp__` or `Skill`: all tools brings the
-owner's connectors (about 70k tokens), `Skill` the account's whole skill listing.
-How to use them: `docs/dev/running-the-work.md`, "Lean helpers".
+owner's connectors (about 70k tokens), `Skill` the account's whole skill listing. None lists
+`Agent`: no helper is given it (none of about 390 up to 29 Nov 2026), so only the lead starts one.
 
 ## Skills (`.claude/skills/`)
 
 `correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
 `.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
-The lead's, owner-started (`disable-model-invocation`), from Matt Pocock's (same file), each said by its description:
-`chief-of-staff` (`test_lead_skills.py`), `to-spec`, `to-tickets`, `implement-spec`, `retro`; `writing-for-agents` is model-invoked, same source.
+From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`; `test_lead_skills.py`), and the lead's
+`to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked, each reached by its description, trigger first.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
-capped per file but not in the surface, since no helper can reach it (`tool/context_budget.py`). An agent names the skill and its file in the
+capped per file but not in the surface (`tool/context_budget.py`). An agent names the skill and its file in the
 step that uses it and reads it then; `test_agent_briefs.py` fails a named skill an agent cannot load.

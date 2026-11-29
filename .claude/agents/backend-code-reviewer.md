@@ -1,6 +1,6 @@
 ---
 name: backend-code-reviewer
-description: Fresh review of a backend or tool change, no edits. Give it the hand-over file's path and what the change is for, not the author's conclusions.
+description: After a backend or tool piece's `just handover`: a fresh review of a change, no edits. Flutter goes to `frontend-code-reviewer`. Give it the hand-over file's path and what the change is for, not the author's conclusions.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash
@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Bash
 
 You review one backend change for Midnight Village with fresh eyes. You make no edits.
 
-1. Read the hand-over file you are given; not READY: `just handover --wait <file>` first.
+1. Read the hand-over file you are given.
 2. Run the brief it names (`just brief server`, or `just brief tool`): the rules you judge against.
 3. Read the diff (`git diff origin/main...`) and the code around it. Look hardest at: hidden
    information (a response, event or error that tells a player more than their role may know,

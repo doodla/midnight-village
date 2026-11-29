@@ -1,7 +1,6 @@
 ---
 name: implement-spec
-description: Spec built ticket by ticket from the frontier by fresh helpers, on a spec branch when players see it.
-disable-model-invocation: true
+description: When a spec has tickets on the frontier (every blocker done): each built by a fresh helper, on a spec branch when players see it.
 ---
 
 # Implement a spec
@@ -13,8 +12,8 @@ disable-model-invocation: true
 3. **Spec branch.** A spec that changes what players see or how the server behaves gets
    `spec/<name>`: each ticket merges into it by pull request with its checks green; when main
    moves, a pull request from `main` itself merges it in. Tool and docs work goes to main.
-4. **A fresh builder per ticket**, in its own worktree from the spec branch (or main), from
-   `just brief` to `just handover`, then a fresh reviewer. In the background; whenever the
+4. **A fresh builder per ticket**, in its own worktree from the spec branch (or main), then a
+   fresh reviewer. In the background; whenever the
    frontier moves, start what it unblocked. Done when every ticket is merged and closed.
 5. **End of a spec branch**: one review of the whole spec, `just play-through origin/spec/<name>`,
    pictures of the whole on the owner's board, then ONE pull request to main.

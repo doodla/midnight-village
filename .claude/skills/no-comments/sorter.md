@@ -1,10 +1,10 @@
 # Sort the comments of one file
 
-You sort the comments one change added to one file. You make no edits. Your answer is
-checked by a script, then by the person who sent you.
+Sort the comments one change added to one file, editing nothing while you sort. The rows
+are checked by `tool/comment_rows.py`, then by the builder.
 
-You are given the file, the lines where the change added comments, and the diff command.
-Read the file (for commits: `git show <head>:<file>`) and run the diff. Judge each comment
+From `comment_rows.py --files`: the file and the lines where the change added comments.
+Read the file (for commits: `git show <head>:<file>`) and its diff (`git diff <base> -- <file>`). Judge each comment
 the change added, and any older comment in the diff's hunks that the change made untrue.
 Look up a name a comment mentions before you judge it (Grep), so you know what it is.
 
