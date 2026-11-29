@@ -234,6 +234,24 @@ APP: tuple[Break, ...] = (
         guards=("frontend/test/screen_cases/clock_banner_test.dart",),
     ),
     Break(
+        name="the_end_board_opens_without_its_art",
+        promise="one-look",
+        why="the vote no longer warms the end board's art, so the board opens on a bare"
+        " sky and its banner, roof and lantern arrive piece by piece",
+        edits=(
+            Edit(
+                "frontend/lib/features/game/presentation/shell/vote_screen.dart",
+                "      if (mounted) EndBoardArt.warm(context);\n",
+                "      if (!mounted) EndBoardArt.warm(context);\n",
+            ),
+        ),
+        tests=(
+            "frontend/test/screen_cases/end_board_art_test.dart::"
+            "12-end-village-one-hanged: its art was warmed by 09-vote",
+        ),
+        guards=("frontend/test/screen_cases/end_board_art_test.dart",),
+    ),
+    Break(
         name="the_seers_or_on_a_name",
         promise="names-in-full",
         why="the Seer's rule keeps only its words' room, so the paper of her \"or\""

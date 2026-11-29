@@ -852,7 +852,8 @@ Weight: the layers are `frontend/assets/skins/shadow_paper/layers/night_village`
 (7 files, 160 KB), each cut to the box it paints (a cloud is a cloud's pixels), 6 MB and 9 MB decoded.
 They replace the two flat pictures (134 KB, 6 MB decoded) and the unused dawn rooftops (44 KB):
 in the web build +110 KB of art and +8 KB of script net, 15 MB decoded instead of 6 MB once both are in use.
-`TableShell` decodes the night's when the shell first shows, before the deal brings it in (`SceneSwitcher.precacheHeader`, not awaited).
+`TableShell` decodes the night's when the shell first shows, before the deal brings it in (`SceneSwitcher.precacheHeader`, not awaited);
+the vote decodes the dawn with the rest of the end board's art (`EndBoardArt.warm`, `frontend/lib/features/game/README.md`).
 Frames of both in motion: `just scene-frames` (`frontend/test_screens/scene_frames_test.dart`);
 the browser check: `frontend/tool/scene_web_check.sh` (both in `frontend/test/README.md`).
 

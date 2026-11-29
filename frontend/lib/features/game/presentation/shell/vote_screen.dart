@@ -20,6 +20,7 @@ import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../data/stage_requests.dart';
 import '../../domain/game_me.dart';
+import '../end/end_board_art.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'vote_rows.dart';
@@ -154,6 +155,16 @@ class VoteView extends StatefulWidget {
 class _VoteViewState extends State<VoteView> {
   /// A tap on "Pick a name" nudges the slips again.
   final _replay = CueReplay();
+
+  @override
+  void initState() {
+    super.initState();
+    // The end board's art, read and decoded while the vote is up, so the
+    // board opens on its sky, banner, roof and lantern.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) EndBoardArt.warm(context);
+    });
+  }
 
   @override
   void dispose() {

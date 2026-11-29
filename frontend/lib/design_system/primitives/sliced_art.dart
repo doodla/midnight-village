@@ -25,11 +25,17 @@ class SlicedArt extends StatelessWidget {
   /// How big it is drawn; as big as its parent allows when null.
   final Size? size;
 
+  /// The picture [art] is drawn from, decoded once whatever its size (so
+  /// one decoded ahead, `EndBoardArt.warm`, is the one drawn).
+  static ImageProvider imageOf(Skin skin, SliceArt art) => ExactAssetImage(
+    skin.art.end.piece(art.piece).path,
+    scale: art.pixelsPerPoint,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final path = context.skin.art.end.piece(art.piece).path;
     return Image(
-      image: ExactAssetImage(path, scale: art.pixelsPerPoint),
+      image: imageOf(context.skin, art),
       // Flutter reads a slice in the picture's logical pixels (its pixels over
       // the scale), so the ends stay `pixelsPerPoint` pixels to the point.
       centerSlice: art.inPoints(slice),
