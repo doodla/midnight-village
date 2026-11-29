@@ -135,6 +135,38 @@ class TheExam(unittest.TestCase):
                     any(play_verdict.plain(rule) in r for r in every), (name, rule)
                 )
 
+    def test_every_true_rule_readers_quoted_for_a_plant_is_in_its_key(self):
+        quoted = {
+            "the_end_board_opens_without_its_art": [
+                "The banner is taken up off the roof and unrolls down, once",
+                "Every shadow falls away from it. Cards further from it are a little"
+                " darker.",
+                "The banner lies furled on the roof (`FurledScroll`)",
+                "the stamp lifts off and the ribbon is pinned on",
+                "One light: the lantern. Every shadow falls away from it.",
+            ],
+            "talk_deck_four_to_a_row_or_words_alone": [
+                "in columns, sized to the room under My night (two at the acting size,"
+                " then the caption size, then three; then the names alone)"
+            ],
+        }
+        unbroken = {
+            "the_end_board_opens_without_its_art": "Every control works from the"
+            " first frame",
+            "talk_deck_four_to_a_row_or_words_alone": "No marks on the tags and no"
+            " list of who is ready",
+        }
+        for name, quotes in quoted.items():
+            every = play_verdict.rules_of(rules.text([QUOTES[name][0]]))
+            named = [play_verdict.plain(r) for r in play_exam.PLANTED[name]["rules"]]
+            for quote in [*quotes, unbroken[name]]:
+                said = {"rule": (1, f'"{quote}"')}
+                self.assertEqual(
+                    play_exam.names_its_rule(said, every, named),
+                    quote != unbroken[name],
+                    (name, quote),
+                )
+
     def test_a_planted_commit_is_main_with_the_edit_and_moves_no_branch(self):
         head = play_exam.git("rev-parse", "HEAD")
         branches = play_exam.git("for-each-ref", "refs/heads")
