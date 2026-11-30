@@ -42,11 +42,6 @@ paints and prints the size and anchor to declare; `layered_scene_test.dart` draw
 `flat.jpg`. A layer that slides carries mirrored paper beyond the canvas (`*_bleedNN`). Nothing ships that nothing draws:
 a flat picture or a layer no skin uses is removed, with its master.
 
-## Status of each screen
-
-The mocks were accepted as close enough (19 November 2026); the app has moved on since, and the
-spec, not the mock, says what a screen is now.
-
 ## How the art was made
 
 Generated, then meant to be tidied by one illustrator later. Style prompt for portraits:

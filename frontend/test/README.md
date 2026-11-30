@@ -61,14 +61,8 @@ a deploy, a table's link, 404s and an open tab renewing itself.
 
 - `just screens [width] [report|strict]`: every catalogue state to `frontend/build/screens/`,
   each beside its mock, with a summary of overflows, cut text and text under the reading floor.
-- `just scene-frames`: the dusk and the dawn, eight frames each.
-- `just night-frames`: the night board's pick and clock.
-- `just vote-frames`, `just vote-pictures`: the vote's pick and lock; the vote at several sizes.
-- `just card-frames`: your card turning over.
-- `just end-pictures`, `just end-reveal-frames`, `just end-night-frames`, `just end-link-pictures`:
-  the end board, its reveal, "What happened" and its links.
-- `just loading-clips`: four waits as looping WebPs.
-- `just contact-sheet <folder>`: one sheet of a folder of PNGs.
+- The films of one moment (`just scene-frames`, `night-frames`, `vote-frames`, `card-frames`, `end-pictures`,
+  `end-reveal-frames`, `end-night-frames`, ...): `just --list` in `frontend/` says what each draws.
 
 The browser check of the scenes is `tool/scene_web_check.sh [outdir]`: it builds
 `frontend/test_screens/scene_demo_main.dart` and prints `requestAnimationFrame` deltas at 1x and
