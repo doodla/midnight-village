@@ -513,7 +513,7 @@ she looks last.
     once on, a `TableCopy.practice` stepper under Players (its name in the action face) sets how many sit, 0 to the most the server says may, and the row
     answers the hold at once. With none seated, holding `DeckCopy.players` again switches them off and the row goes;
     with some seated a hold does nothing (they are taken away one by one with the minus first), so a thumb resting on the word never removes everyone.
-    Nothing on any screen offers or names the gesture, and a tap on `DeckCopy.players` does nothing.
+    Nothing on any screen offers or names the gesture, and a tap on `DeckCopy.players` only dims it.
     The word `TableCopy.practice` is one more at a table set for a number:
     that state has its own allowance of 38, seen only by a host who held `DeckCopy.players`;
     every other state of 03 stays within 37.
