@@ -23,6 +23,7 @@ import 'package:midnight_village/features/game/presentation/shell/your_card_scre
 import '../../helpers/real_wait.dart';
 import '../../helpers/screen_sweep.dart' show sweepSizes;
 import '../../helpers/contract/sample_sets.dart';
+import '../../helpers/lib_scan.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/shell_setup.dart';
 
@@ -213,19 +214,19 @@ void main() {
         'its scope', () {
       // `art.cardBack(` is what picks a picture; it may be asked in the
       // places that already hold the game's one back and nowhere else.
-      const allowed = {
-        'lib/design_system/skin/art_set.dart',
-        'lib/design_system/skin/card_back_scope.dart',
-        'lib/design_system/primitives/art_precache.dart',
-      };
       final readers = [
-        for (final file in Directory('lib').listSync(recursive: true))
-          if (file is File &&
-              file.path.endsWith('.dart') &&
-              file.readAsStringSync().contains(RegExp(r'art\.cardBack\(')))
-            file.path,
+        for (final file in libFiles(
+          allowed: const {
+            'lib/design_system/skin/art_set.dart': 'the art set defines it',
+            'lib/design_system/skin/card_back_scope.dart':
+                'the scope that holds the game\'s one back',
+            'lib/design_system/primitives/art_precache.dart':
+                'the precache warms every back',
+          },
+        ))
+          if (file.text.contains(RegExp(r'art\.cardBack\('))) file.path,
       ];
-      expect(readers.toSet().difference(allowed), isEmpty);
+      expect(readers, isEmpty);
       // And no randomness near the choice.
       for (final path in [
         'lib/design_system/skin/card_back.dart',

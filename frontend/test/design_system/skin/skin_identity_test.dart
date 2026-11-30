@@ -1,23 +1,21 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+
+import '../../helpers/lib_scan.dart';
 
 // One layout, two skins: layout code reads the active skin's values and never
 // asks which skin is active. This scans lib/ for code that names a skin or
 // compares skins, outside the few files whose job that is.
 
-/// Files allowed to name skins: their definitions (every file in skins/),
-/// the registry, the theme that holds the one look, and `main`, which
-/// decodes its art at start.
-bool _allowed(String path) =>
-    path.startsWith('lib/design_system/skin/skins/') ||
-    const {
-      'lib/design_system/skin/skin_id.dart',
-      'lib/design_system/skin/skin_choice.dart',
-      'lib/design_system/skin/skin_choice.g.dart',
-      'lib/main.dart',
-    }.contains(path);
+const _allowed = {
+  'lib/design_system/skin/skins/': 'the skins\' own definitions',
+  'lib/design_system/skin/skin_id.dart': 'the registry of the skins',
+  'lib/design_system/skin/skin_choice.dart':
+      'the theme that holds the one look',
+  'lib/design_system/skin/skin_choice.g.dart':
+      'the theme\'s generated provider',
+  'lib/main.dart': 'main, which decodes the look\'s art at start',
+};
 
 /// Every skin's name in the registry, so a new skin is scanned for too.
 final _names = SkinId.values.map((id) => id.name).join('|');
@@ -34,19 +32,15 @@ final _identity = [
 
 List<String> findIdentityChecks(Map<String, String> files) => [
   for (final MapEntry(key: path, value: source) in files.entries)
-    if (!_allowed(path))
-      for (final (number, line) in source.split('\n').indexed)
-        if (!line.trimLeft().startsWith('//') &&
-            _identity.any((pattern) => pattern.hasMatch(line)))
-          '$path:${number + 1}: ${line.trim()}',
+    for (final (number, line) in withoutComments(source).split('\n').indexed)
+      if (_identity.any((pattern) => pattern.hasMatch(line)))
+        '$path:${number + 1}: ${line.trim()}',
 ];
 
 void main() {
   test('no layout code branches on which skin is active', () {
     final files = {
-      for (final file in Directory('lib').listSync(recursive: true))
-        if (file is File && file.path.endsWith('.dart'))
-          file.path.replaceAll(r'\', '/'): file.readAsStringSync(),
+      for (final file in libFiles(allowed: _allowed)) file.path: file.text,
     };
     expect(files, isNotEmpty);
     expect(findIdentityChecks(files), isEmpty);

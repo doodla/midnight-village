@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/mock_http_client.dart';
 
 /// The one door every request a player's tap makes goes through
@@ -64,13 +63,13 @@ void main() {
   });
 
   group('the code that waits on providers', () {
-    final lib = [
-      for (final file in Directory('lib').listSync(recursive: true))
-        if (file is File &&
-            file.path.endsWith('.dart') &&
-            !file.path.endsWith('.g.dart'))
-          file,
-    ];
+    final lib = libFiles(
+      generated: false,
+      allowed: const {
+        'lib/core/requests/player_request.dart':
+            'the door itself: it defines whileHeld and Door.forTest',
+      },
+    );
 
     test('a provider awaited by .future is held (whileHeld), never read '
         'bare: a read nobody holds is dropped mid-fetch when the screen '
@@ -78,8 +77,7 @@ void main() {
       final bare = <String>[];
       final read = RegExp(r'\.read\([^;]*\.future\s*\)', dotAll: true);
       for (final file in lib) {
-        if (file.path.endsWith('core/requests/player_request.dart')) continue;
-        final source = file.readAsStringSync();
+        final source = file.text;
         for (final match in read.allMatches(source)) {
           final before = source.substring(
             (match.start - 160).clamp(0, source.length),
@@ -96,9 +94,7 @@ void main() {
     test('nothing in lib makes a test door', () {
       final made = [
         for (final file in lib)
-          if (!file.path.endsWith('core/requests/player_request.dart') &&
-              file.readAsStringSync().contains('Door.forTest'))
-            file.path,
+          if (file.text.contains('Door.forTest')) file.path,
       ];
       expect(made, isEmpty);
     });

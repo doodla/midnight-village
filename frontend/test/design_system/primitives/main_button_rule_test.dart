@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 
 import '../../helpers/finger.dart';
+import '../../helpers/lib_scan.dart';
 import '../../helpers/pump_skinned.dart';
 
 /// A screen's main action never sits silently disabled (the owner, 23
@@ -48,19 +49,12 @@ void main() {
       return arguments.substring(at.end);
     }
 
-    final sources = [
-      for (final file in Directory('lib').listSync(recursive: true))
-        if (file is File &&
-            file.path.endsWith('.dart') &&
-            !file.path.endsWith('.g.dart') &&
-            !file.path.endsWith('.freezed.dart'))
-          file,
-    ];
+    final sources = libFiles(generated: false);
 
     test('lib/ is read: the scan sees buttons to check', () {
       var seen = 0;
       for (final file in sources) {
-        seen += calls.allMatches(file.readAsStringSync()).length;
+        seen += calls.allMatches(file.text).length;
       }
       expect(seen, greaterThan(20));
     });
@@ -68,13 +62,16 @@ void main() {
     test('no PrimaryButton or SecondaryButton is given an onPressed that is, '
         'or can be, null', () {
       final bare = <String>[];
-      for (final file in sources) {
-        final source = file.readAsStringSync();
-        // The two classes themselves declare the fields.
-        if (file.path.endsWith('primary_button.dart') ||
-            file.path.endsWith('secondary_button.dart')) {
-          continue;
-        }
+      for (final file in libFiles(
+        generated: false,
+        allowed: const {
+          'lib/design_system/primitives/primary_button.dart':
+              'the class itself declares the field',
+          'lib/design_system/primitives/secondary_button.dart':
+              'the class itself declares the field',
+        },
+      )) {
+        final source = file.text;
         for (final call in calls.allMatches(source)) {
           final arguments = argumentsFrom(source, call.end - 1);
           final given = onPressedOf(arguments);

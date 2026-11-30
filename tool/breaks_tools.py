@@ -10,7 +10,7 @@ PROVE_GUARDS_TEST = f"{GUARDRAILS}/test_prove_guards.py"
 # the harness's own files, held by the tests of test_prove_guards.py, which imports each
 HARNESS = tuple(
     f"tool/{name}.py"
-    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app breaks_jobs".split()
+    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app breaks_app_scans breaks_jobs".split()
 )
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
 LEAD_STATE = ".claude/hooks/lead_state.py"
@@ -26,7 +26,6 @@ NOT_YET_PROVED = frozenset(
         "frontend/test/design_system/skin/contrast_test.dart",
         "frontend/test/design_system/skin/raw_values_test.dart",
         "frontend/test/design_system/skin/skin_contract_test.dart",
-        "frontend/test/helpers/contract/fixture_sources_test.dart",
         "frontend/test/helpers/finger.dart",
         "frontend/test/helpers/screen_sweep.dart",
         "frontend/test/helpers/stage_clock.dart",

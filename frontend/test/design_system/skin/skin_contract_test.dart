@@ -1,6 +1,5 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -17,6 +16,7 @@ import 'package:midnight_village/design_system/skin/elevation.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/painted_text.dart';
 import '../../helpers/pump_skinned.dart';
 
@@ -378,14 +378,13 @@ void main() {
           );
         }
         // Nothing but the lookup builds a role path.
-        for (final file in Directory('lib').listSync(recursive: true)) {
-          if (file is! File ||
-              !file.path.endsWith('.dart') ||
-              file.path.endsWith('skin/art_set.dart')) {
-            continue;
-          }
+        for (final file in libFiles(
+          allowed: const {
+            'lib/design_system/skin/art_set.dart': 'the lookup itself',
+          },
+        )) {
           expect(
-            file.readAsStringSync().contains(RegExp(r'roles/[^\x27"]*\.webp')),
+            file.text.contains(RegExp(r'roles/[^\x27"]*\.webp')),
             isFalse,
             reason: '${file.path} builds a role picture path itself',
           );
