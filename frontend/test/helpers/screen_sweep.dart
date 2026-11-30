@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/primitives/secondary_button.dart'
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
+import '../screen_cases/reach_not_yet.dart';
 import 'finger.dart';
 import 'name_pieces.dart';
 import 'truncated_text.dart';
@@ -23,10 +24,12 @@ import 'truncated_text.dart';
 // - every player's name is whole and no piece of the kit lies on its words
 //   (name_pieces.dart: the pieces and names come from the kit, not a list);
 // - the screen's main action (its amber button) is there, on the screen
-//   without scrolling, not under another piece, labelled for a screen reader,
-//   48 to touch, and a finger's press reaches it (`pressLikeAFinger`); on the
-//   cobbles (08, 09) it lies in their middle. A state
-//   with no main action (a wait, a lock) says so, with why: the one opt-out;
+//   without scrolling, not under another piece, and a finger's press reaches
+//   it (`pressLikeAFinger`); on the cobbles (08, 09) it lies in their middle.
+//   A state with no main action (a wait, a lock) says so, with why: the one
+//   opt-out;
+// - everything that takes a tap or a hold, the main action with the rest, is
+//   48 to touch and labelled for a screen reader (`reachProblems`);
 // - the phone's text size takes effect in the tree;
 // - what the state says must be seen is drawn and on the screen; the pieces
 //   it says lie apart do not lie on each other; its own rules hold.
@@ -234,10 +237,66 @@ class SweepPlan {
   final List<ScreenRule> whenOpened;
 }
 
+/// What a finger or a screen reader cannot reach, one line each: Flutter's
+/// own guidelines, on the screen reader's tree as drawn. Everything that
+/// takes a tap or a hold is 48 to touch both ways (`androidTapTargetGuideline`;
+/// a kit piece on [reachNotYet] keeps its size until its pass) and has a label
+/// (`labeledTapTargetGuideline`). Not asked: iOS's 44 (under this 48), and
+/// `textContrastGuideline`: its 4.5:1 is under the reading floor's 7:1, which
+/// contrast_test.dart holds on the ink as painted, and it takes the two
+/// commonest colours in a word's box, so on the paper's grain it reads two
+/// shades of bone as ink and ground.
+List<String> reachProblems(WidgetTester tester) {
+  final makers = <int, Element>{};
+  void visit(RenderObject o) {
+    if (o.debugSemantics case final node?) {
+      if (o.debugCreator case final DebugCreator c) makers[node.id] = c.element;
+    }
+    o.visitChildren(visit);
+  }
+
+  for (final view in tester.binding.renderViews) {
+    visit(view);
+  }
+  final problems = <String>[];
+  for (final (guideline, sized) in [
+    (androidTapTargetGuideline, true),
+    (labeledTapTargetGuideline, false),
+  ]) {
+    final found = guideline.evaluate(tester) as Evaluation;
+    for (final line in (found.reason ?? '').split('\n')) {
+      final id = RegExp(r'^SemanticsNode#(\d+)').firstMatch(line)?.group(1);
+      if (id == null) continue;
+      final maker = makers[int.parse(id)];
+      final pieces = <String>[];
+      maker?.visitAncestorElements((e) {
+        final name = '${e.widget.runtimeType}';
+        if (!name.startsWith('_')) pieces.add(name);
+        return true;
+      });
+      final at = pieces.isEmpty ? '' : ' (in ${pieces.take(4).join(' in ')})';
+      if (!sized) {
+        problems.add('a tap with no label for a screen reader$at');
+        continue;
+      }
+      if (pieces.any(reachNotYet.containsKey)) continue;
+      final label = RegExp(r'label: "(.*?)"(, |\))').firstMatch(line)?.group(1);
+      final size = RegExp(r'found Size\(([\d.]+), ([\d.]+)\)').firstMatch(line);
+      String side(int i) => double.parse(size!.group(i)!).toStringAsFixed(0);
+      problems.add(
+        '${label == null ? 'a tap' : '"${label.replaceAll(r'\n', ' ')}"'} is '
+        '${size == null ? '?' : '${side(1)}x${side(2)}'}, under 48 to touch$at',
+      );
+    }
+  }
+  return problems;
+}
+
 /// What is wrong at one size and text size, one line each.
 List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
   final problems = [for (final cut in truncatedText(tester)) 'cut short: $cut'];
   problems.addAll(nameProblems(tester, screen));
+  problems.addAll(reachProblems(tester));
   problems.addAll(heldFaceProblems(screen));
   final buttons = actingMainButtons();
   if (plan.main.required && buttons.isEmpty) {
@@ -321,9 +380,9 @@ double? drawnTextScale() {
 }
 
 /// Sweeps the state [build] pumps through every phone in [sweepSizes] and
-/// text size in [sweepScales] on one pumped tree, then checks its main
-/// action for a screen reader and a finger. Returns every problem, each line
-/// saying at what size; empty when the state holds.
+/// text size in [sweepScales] on one pumped tree, then presses its main
+/// action like a finger. Returns every problem, each line saying at what
+/// size; empty when the state holds.
 Future<List<String>> sweepScreen(
   WidgetTester tester,
   Future<void> Function(WidgetTester tester) build,
@@ -339,6 +398,8 @@ Future<List<String>> sweepScreen(
   tester.view.physicalSize = sweepSizes.last;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  // A screen reader is on throughout: `reachProblems` reads its tree.
+  final semantics = tester.ensureSemantics();
   try {
     await build(tester);
     for (var i = 0; i < settleFrames; i++) {
@@ -378,7 +439,7 @@ Future<List<String>> sweepScreen(
       }
     }
     // The mocks' phone at the phone's own text size: the main action for a
-    // screen reader and a finger.
+    // finger.
     tester.view.physicalSize = sweepSizes.last;
     tester.platformDispatcher.textScaleFactorTestValue = 1;
     await tester.pump();
@@ -386,6 +447,7 @@ Future<List<String>> sweepScreen(
     problems.addAll(errors);
     problems.addAll(await _mainActionProblems(tester));
   } finally {
+    semantics.dispose();
     FlutterError.onError = report;
   }
   return problems;
@@ -414,16 +476,6 @@ Future<List<String>> _mainActionProblems(WidgetTester tester) async {
   if (buttons.isEmpty) return problems;
   final button = buttons.first;
   final finder = find.byElementPredicate((e) => identical(e, button));
-  final semantics = tester.ensureSemantics();
-  await tester.pump();
-  if (tester.getSemantics(finder).label.trim().isEmpty) {
-    problems.add('the main button has no label for a screen reader');
-  }
-  semantics.dispose();
-  final size = (button.renderObject! as RenderBox).size;
-  if (size.height < 48 || size.width < 48) {
-    problems.add('the main button is $size, under 48 to touch');
-  }
   // The finger is taken away, not lifted: what the press sets off (a request,
   // the next screen) is the screen's own tests' business; the sweep asks only
   // that the lift would reach what the finger went down on.

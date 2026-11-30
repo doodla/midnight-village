@@ -123,6 +123,9 @@ class SkinField extends StatelessWidget {
                 ),
           counterText: '',
           isDense: true,
+          // The line as the font sets it can fall a fraction short of [line]:
+          // the field itself, not only its paper, keeps the finger's height.
+          constraints: constraints,
           filled: false,
           // The line of text is padded out to the paper's height, so the whole
           // paper takes the finger, not only the line (and larger text grows

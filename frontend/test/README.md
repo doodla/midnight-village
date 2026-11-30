@@ -27,10 +27,10 @@ screen gallery, films and the cold-read pack). Server payloads in tests:
 ## The screen sweep
 
 Every state in `frontend/test_screens/screen_catalogue.dart` is reached through the server's own
-payloads and swept (`frontend/test/screen_cases`, `frontend/test/helpers/screen_sweep.dart`) at
-every phone and text size: nothing overflows, throws or is cut, every name is whole and
-uncovered, the main action is on screen, unscrolled, uncovered, labelled and 48 to touch. The
-one opt-out is `SweepPlan.noMainAction(why)`. Every state is also held to the stage clock
+payloads and swept (`frontend/test/helpers/screen_sweep.dart`) at every phone and text size:
+nothing overflows, throws or is cut, every name is whole and uncovered, the main action is on
+screen, unscrolled and uncovered, every tap labelled and 48 to touch. The one opt-out is
+`SweepPlan.noMainAction(why)`. Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest
 (`frontend/test/helpers/still_screen.dart`: no frame but from a source on `restSources`). A
 sweep renders in the screen's own dress (`sweep_dress_test.dart`). Every place the app waits

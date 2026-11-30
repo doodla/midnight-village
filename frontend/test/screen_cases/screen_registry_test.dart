@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/lib_scan.dart';
 import '../helpers/screen_sweep.dart';
 
 import 'not_yet_swept.dart';
+import 'reach_not_yet.dart';
 import 'settled_not_yet.dart';
 import 'settled_widened_not_yet.dart';
 import 'sweep_run.dart';
@@ -16,11 +18,13 @@ import 'sweep_run.dart';
 // to-do list only shrinks: what is on it is still a state of the catalogue,
 // and nothing is on it that main's list did not have. So with settled_test's
 // to-do (settled_not_yet.dart), whose keys are id prefixes, and its widened
-// to-do (settled_widened_not_yet.dart), whose keys are exact.
+// to-do (settled_widened_not_yet.dart), whose keys are exact, and the reach
+// rule's to-do (reach_not_yet.dart), whose keys are the kit's pieces.
 
 const _list = 'test/screen_cases/not_yet_swept.dart';
 const _settledList = 'test/screen_cases/settled_not_yet.dart';
 const _widenedList = 'test/screen_cases/settled_widened_not_yet.dart';
+const _reachList = 'test/screen_cases/reach_not_yet.dart';
 
 final _key = RegExp(r"^\s*'([^']+)':", multiLine: true);
 
@@ -172,6 +176,40 @@ void main() {
           'Fix the '
           'state, do not park it: settled_test.dart says what moves '
           '(test/helpers/settled_parts.dart, its rules).',
+    );
+  });
+
+  test('the reach to-do names only pieces the kit has', () {
+    final kit = [
+      for (final f in libFiles(under: const ['lib/design_system'])) f.code,
+    ].join('\n');
+    final stale = [
+      for (final piece in reachNotYet.keys)
+        if (!RegExp('class $piece\\b').hasMatch(kit)) piece,
+    ];
+    expect(
+      stale,
+      isEmpty,
+      reason: 'No class of lib/design_system: take them off $_reachList.',
+    );
+  });
+
+  test('the reach to-do only shrinks: nothing on it that main did not have', () {
+    final onMain = _onMainsList(_reachList);
+    if (onMain == null) {
+      markTestSkipped('no reach list at origin/main to compare with');
+      return;
+    }
+    final added = [
+      for (final piece in reachNotYet.keys)
+        if (!onMain.contains(piece)) piece,
+    ];
+    expect(
+      added,
+      isEmpty,
+      reason:
+          'A piece was put on $_reachList. What a finger takes is 48 to touch '
+          '(reachProblems, test/helpers/screen_sweep.dart): make it so.',
     );
   });
 }

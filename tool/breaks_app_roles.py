@@ -1,6 +1,7 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """More of the app's deliberate breaks (tool/prove_guards.py; breaks_app.py is at its line
-limit and ends with these): what a phone draws before a hold tells nothing of the night."""
+limit and ends with these): what a phone draws before a hold tells nothing of the night, and
+what a finger and a screen reader reach on every screen (the sweep's reach rule)."""
 
 from breaks_kit import Break, Edit
 
@@ -39,6 +40,10 @@ NOTE_GAP = (
 
 
 NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
+SWEEP_RUN = "frontend/test/screen_cases/sweep_run.dart"
+SWEEP_TABLE = "frontend/test/screen_cases/sweep_2of4_test.dart::02-table"
+SWEEP_DECK = "frontend/test/screen_cases/sweep_1of4_test.dart::03-deck"
+STEPPER = "frontend/lib/design_system/primitives/value_stepper.dart"
 NOTE_AT = "                  Center(child: _note(me, pressed: _held)),\n"
 
 
@@ -318,5 +323,31 @@ ROLES: tuple[Break, ...] = (
             ),
         ),
         tests=("frontend/test/helpers/contract/fixture_sources_test.dart",),
+    ),
+    Break(
+        name="a_quiet_word_40_to_touch",
+        promise="one-look",
+        why='the quiet word\'s target ("Leave", "Try again", "Close") shrinks to 40, under'
+        " the 48 a finger takes",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/text_action.dart",
+                "  static const minTap = 48.0;\n",
+                "  static const minTap = 40.0;\n",
+            ),
+        ),
+        tests=(SWEEP_TABLE,),
+        guards=(SWEEP_RUN,),
+    ),
+    Break(
+        name="a_steppers_sign_has_no_label",
+        promise="one-look",
+        why="03's minus and plus take a tap but say nothing to a screen reader",
+        edits=(
+            Edit(STEPPER, "        enabled: on,\n        label: label,\n", "        enabled: on,\n"),
+            Edit(STEPPER, "      enabled: on,\n      label: label,\n", "      enabled: on,\n"),
+        ),
+        tests=(SWEEP_DECK,),
+        guards=(SWEEP_RUN,),
     ),
 )
