@@ -21,7 +21,6 @@ class TextAction extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.busy = false,
-    this.roomy = false,
     this.quiet = false,
   });
 
@@ -31,18 +30,13 @@ class TextAction extends StatefulWidget {
   /// Tapped and on its way: the words keep their ink, a turning mark beside.
   final bool busy;
 
-  /// A link alone on a line (01's "Get the app"): [roomyTap] high to touch.
-  final bool roomy;
-
   /// Quieter still, to sit beside a line of text (01's "Get the app" beside
   /// "N at tables"): the lede's size and face, the ground's quiet ink.
   final bool quiet;
 
-  /// The smallest touch target, both ways.
-  static const minTap = 44.0;
-
-  /// The height of a [roomy] one.
-  static const roomyTap = 48.0;
+  /// The smallest touch target, both ways: the sweep's 48 for everything a
+  /// finger takes (`reachProblems`).
+  static const minTap = 48.0;
 
   @override
   State<TextAction> createState() => _TextActionState();
@@ -67,12 +61,14 @@ class _TextActionState extends State<TextAction> {
             decorationColor: enabled ? ground.quietText : null,
           );
     return Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       label: widget.label,
       value: busy ? SpokenCopy.working : null,
       // The words are this node's own, and so is the tap (the gesture's tap
-      // is left out with its words): a screen reader can press it.
+      // is left out with its words): a screen reader can press it, on a node
+      // of the word's own size, never folded into a line round it.
       onTap: busy ? null : widget.onPressed,
       excludeSemantics: true,
       child: Pressable(
@@ -83,7 +79,7 @@ class _TextActionState extends State<TextAction> {
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minWidth: TextAction.minTap,
-              minHeight: widget.roomy ? TextAction.roomyTap : TextAction.minTap,
+              minHeight: TextAction.minTap,
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.sm),

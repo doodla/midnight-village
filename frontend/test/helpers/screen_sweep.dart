@@ -10,7 +10,10 @@ import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 import 'finger.dart';
 import 'name_pieces.dart';
+import 'reach.dart';
 import 'truncated_text.dart';
+
+export 'reach.dart' show reachProblems;
 
 // The screen sweep: what every screen state in the gallery's catalogue
 // (test_screens/screen_catalogue.dart) is held to, from its one declaration.
@@ -23,10 +26,14 @@ import 'truncated_text.dart';
 // - every player's name is whole and no piece of the kit lies on its words
 //   (name_pieces.dart: the pieces and names come from the kit, not a list);
 // - the screen's main action (its amber button) is there, on the screen
-//   without scrolling, not under another piece, labelled for a screen reader,
-//   48 to touch, and a finger's press reaches it (`pressLikeAFinger`); on the
-//   cobbles (08, 09) it lies in their middle. A state
-//   with no main action (a wait, a lock) says so, with why: the one opt-out;
+//   without scrolling, not under another piece, and a finger's press reaches
+//   it (`pressLikeAFinger`); on the cobbles (08, 09) it lies in their middle.
+//   A state with no main action (a wait, a lock) says so, with why: the one
+//   opt-out;
+// - everything a finger can tap or hold, the main action with the rest, is
+//   48 to touch where the finger lands and a screen reader can say and press
+//   it (`reachProblems`, reach.dart: from the tree a finger hits, never the
+//   screen reader's);
 // - the phone's text size takes effect in the tree;
 // - what the state says must be seen is drawn and on the screen; the pieces
 //   it says lie apart do not lie on each other; its own rules hold.
@@ -238,6 +245,7 @@ class SweepPlan {
 List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
   final problems = [for (final cut in truncatedText(tester)) 'cut short: $cut'];
   problems.addAll(nameProblems(tester, screen));
+  problems.addAll(reachProblems(tester));
   problems.addAll(heldFaceProblems(screen));
   final buttons = actingMainButtons();
   if (plan.main.required && buttons.isEmpty) {
@@ -321,9 +329,9 @@ double? drawnTextScale() {
 }
 
 /// Sweeps the state [build] pumps through every phone in [sweepSizes] and
-/// text size in [sweepScales] on one pumped tree, then checks its main
-/// action for a screen reader and a finger. Returns every problem, each line
-/// saying at what size; empty when the state holds.
+/// text size in [sweepScales] on one pumped tree, then presses its main
+/// action like a finger. Returns every problem, each line saying at what
+/// size; empty when the state holds.
 Future<List<String>> sweepScreen(
   WidgetTester tester,
   Future<void> Function(WidgetTester tester) build,
@@ -339,6 +347,8 @@ Future<List<String>> sweepScreen(
   tester.view.physicalSize = sweepSizes.last;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  // A screen reader is on throughout: `reachProblems` asks it what it says.
+  final semantics = tester.ensureSemantics();
   try {
     await build(tester);
     for (var i = 0; i < settleFrames; i++) {
@@ -378,7 +388,7 @@ Future<List<String>> sweepScreen(
       }
     }
     // The mocks' phone at the phone's own text size: the main action for a
-    // screen reader and a finger.
+    // finger.
     tester.view.physicalSize = sweepSizes.last;
     tester.platformDispatcher.textScaleFactorTestValue = 1;
     await tester.pump();
@@ -386,6 +396,7 @@ Future<List<String>> sweepScreen(
     problems.addAll(errors);
     problems.addAll(await _mainActionProblems(tester));
   } finally {
+    semantics.dispose();
     FlutterError.onError = report;
   }
   return problems;
@@ -414,16 +425,6 @@ Future<List<String>> _mainActionProblems(WidgetTester tester) async {
   if (buttons.isEmpty) return problems;
   final button = buttons.first;
   final finder = find.byElementPredicate((e) => identical(e, button));
-  final semantics = tester.ensureSemantics();
-  await tester.pump();
-  if (tester.getSemantics(finder).label.trim().isEmpty) {
-    problems.add('the main button has no label for a screen reader');
-  }
-  semantics.dispose();
-  final size = (button.renderObject! as RenderBox).size;
-  if (size.height < 48 || size.width < 48) {
-    problems.add('the main button is $size, under 48 to touch');
-  }
   // The finger is taken away, not lifted: what the press sets off (a request,
   // the next screen) is the screen's own tests' business; the sweep asks only
   // that the lift would reach what the finger went down on.

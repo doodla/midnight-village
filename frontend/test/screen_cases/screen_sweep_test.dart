@@ -105,11 +105,20 @@ class _UpUntilTouchedState extends State<_UpUntilTouched> {
 
   @override
   Widget build(BuildContext context) {
-    final layer = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) {
-        if (widget.goes) setState(() => _up = false);
-      },
+    void touched() {
+      if (widget.goes) setState(() => _up = false);
+    }
+
+    // Labelled for a screen reader as the kit's layer is (night_board_pieces).
+    final layer = Semantics(
+      button: true,
+      label: 'Close',
+      onTap: touched,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTapDown: (_) => touched(),
+      ),
     );
     return Stack(
       children: [

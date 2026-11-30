@@ -87,6 +87,7 @@ GitHub draws every state strict at 360 and 390 wide (`just screens 360 strict`);
 <!-- end generated -->
 
 A screen state is declared once, as a `ScreenEntry` (`frontend/test_screens/catalogue/`): from
-it come its picture in `just screens` and its sweep in the tests (nothing cut, overflowing or
-overlapping, the main button reachable and 48 to touch). A test presses anything that takes a
-tap with `pressLikeAFinger` (`frontend/test/helpers/finger.dart`); a plain `tester.tap` fails.
+it come its picture in `just screens` and its sweep in the tests (nothing cut, overflows or
+overlaps; the main button reachable; every tap labelled, 48 to touch). A test presses a
+tap target with `pressLikeAFinger` (`frontend/test/helpers/finger.dart`); a plain `tester.tap`
+fails.

@@ -74,9 +74,9 @@ class ScreenEntry {
   /// What the screen sweep (test/screen_cases/) holds this state to beyond
   /// the rules every state keeps (nothing cut, overflowing or off the screen;
   /// every name whole and uncovered; the main action there, on the screen,
-  /// reachable, labelled, 48 to touch and pressed by a finger): what must be
-  /// seen, what lies apart, the state's own rules. A state with no main
-  /// action says why here (`SweepPlan.noMainAction`).
+  /// reachable and pressed by a finger; every tap 48 to touch and labelled):
+  /// what must be seen, what lies apart, the state's own rules. A state with
+  /// no main action says why here (`SweepPlan.noMainAction`).
   /// Declared here, once, beside the state: the page, the sweep and the
   /// finger's press all come from this entry.
   final SweepPlan sweep;

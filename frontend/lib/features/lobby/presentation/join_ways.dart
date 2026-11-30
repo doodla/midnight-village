@@ -164,7 +164,6 @@ class _JoinFoot extends StatelessWidget {
             child: TextAction(
               label: JoinCopy.getApp,
               onPressed: onGetApp,
-              roomy: true,
               quiet: true,
             ),
           );

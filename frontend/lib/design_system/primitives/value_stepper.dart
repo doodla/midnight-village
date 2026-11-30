@@ -170,23 +170,28 @@ class LabelledStepper extends StatelessWidget {
         ? words
         : Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Pressable(
-              builder: (context, press, child) => PressFade(
-                press: press,
-                to: context.skin.dimmed,
-                child: child,
-              ),
-              child: RawGestureDetector(
-                gestures: {
-                  FingerTimedLongPress:
-                      GestureRecognizerFactoryWithHandlers<
-                        FingerTimedLongPress
-                      >(
-                        () => FingerTimedLongPress(duration: kLongPressTimeout),
-                        (recognizer) => recognizer.onLongPress = hold,
-                      ),
-                },
-                child: words,
+            child: Semantics(
+              container: true,
+              onLongPress: hold,
+              child: Pressable(
+                builder: (context, press, child) => PressFade(
+                  press: press,
+                  to: context.skin.dimmed,
+                  child: child,
+                ),
+                child: RawGestureDetector(
+                  gestures: {
+                    FingerTimedLongPress:
+                        GestureRecognizerFactoryWithHandlers<
+                          FingerTimedLongPress
+                        >(
+                          () =>
+                              FingerTimedLongPress(duration: kLongPressTimeout),
+                          (recognizer) => recognizer.onLongPress = hold,
+                        ),
+                  },
+                  child: words,
+                ),
               ),
             ),
           );

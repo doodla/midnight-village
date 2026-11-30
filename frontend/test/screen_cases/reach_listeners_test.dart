@@ -1,0 +1,34 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/lib_scan.dart';
+
+// A raw Listener takes a finger without a recognizer, so the reach rule
+// (test/helpers/reach.dart) never finds it as a tap. lib/ has a Listener only
+// where it is no tap of its own; a new one is said here, or is a detector.
+void main() {
+  test('lib/ has a raw Listener only where it is no tap of its own', () {
+    final listener = RegExp(r'(?<![A-Za-z_])Listener\(');
+    final offenders = [
+      for (final file in libFiles(
+        allowed: const {
+          'lib/design_system/feel/press.dart':
+              'Pressable: the press look round a detector the rule measures',
+          'lib/design_system/primitives/hold_to_reveal.dart':
+              'the hold\'s finger times round its own long press detector',
+          'lib/design_system/feel/card_flight.dart':
+              'a touch anywhere lands a card in flight; the page, no part',
+          'lib/features/game/presentation/end/end_board_view.dart':
+              'a touch anywhere settles the end board\'s reveal; the page',
+        },
+      ))
+        if (listener.hasMatch(file.code)) file.path,
+    ];
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'A raw Listener the reach rule cannot see: take the tap with a '
+          'GestureDetector, or say here why it is none.',
+    );
+  });
+}
