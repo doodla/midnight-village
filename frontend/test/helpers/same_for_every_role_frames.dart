@@ -4,16 +4,27 @@ part of 'same_for_every_role.dart';
 // The recorder of [sameForEveryRole]: every frame drawn, from the pump's
 // first, as the tree's parts (kind, box, fade, words and their whole style,
 // paint, what a screen reader has: flags and actions too), every message the
-// app sends the platform in it (a buzz, a sound, an announcement), and its
-// pixels in tiles, until the screen is at rest by the rest rule.
+// app sends the platform in it (a buzz, a sound, an announcement), the system
+// bars' style, and its pixels in tiles, until the screen is at rest by the
+// rest rule, then once more a [restWindow] later.
 
 const _frameStep = Duration(milliseconds: 16);
+
+/// The step to rest: every other frame a phone draws (a motion is seen at
+/// 30 a second; a difference drawn for one 16 ms frame alone may fall
+/// between). The pump's first frame and the finger's are each recorded.
+const _restStep = Duration(milliseconds: 32);
+
+/// The step after an opening's time in one frame: what that set going
+/// (an entrance after an entrance) plays out in a few.
+const _catchUp = Duration(milliseconds: 250);
 
 /// How long the gestures' hold stays down: past a long press and a reveal.
 const _holdFor = Duration(seconds: 1);
 
-/// Pixels per logical pixel in the backstop.
-const _density = 0.5;
+/// Pixels per logical pixel in the backstop: a one-pixel dot, an 8% hairline
+/// and a 0.96 fade are all still seen at this.
+const _density = 0.25;
 
 /// Platform channels whose messages are not compared, each with why.
 const _unheard = {
@@ -21,6 +32,11 @@ const _unheard = {
       'the art loading, cached from one phone to the next (what it draws is '
       'compared)',
 };
+
+/// A platform message sent only when it changes what the last one in this
+/// test run set, so whether a phone sends it depends on the test before:
+/// what it sets is recorded on every frame instead.
+const _setsOnlyChanges = 'SystemChrome.setSystemUIOverlayStyle';
 
 /// A gesture of the standard set on the [at]th tappable part.
 class _Gesture {
@@ -33,15 +49,17 @@ class _Gesture {
   String get said => '${hold ? 'a hold' : 'a short tap'} on $name';
 }
 
-/// A tappable part: what takes the tap and where; [keptBy] the kind it
-/// stands in that keeps it from being held.
+/// A tappable part: the app's part that takes the tap ([kind]), as it is
+/// named and where; [keptBy] the kind it stands in that keeps it from being
+/// held; [holds] whether a hold on it is more than its tap.
 class _Target {
-  const _Target(this.name, this.centre, this.keptBy);
+  const _Target(this.name, this.kind, this.centre, this.keptBy, this.holds);
 
   final String name;
+  final String kind;
   final Offset centre;
   final Type? keptBy;
-  bool get kept => keptBy != null;
+  final bool holds;
 }
 
 /// One element of a frame, as recorded (words not yet written as names).
@@ -53,7 +71,8 @@ class _Line {
     this.what, {
     this.rect,
     this.parts = const {},
-    this.allowed,
+    this.ink,
+    this.shows = const {},
   });
 
   final int depth;
@@ -67,17 +86,20 @@ class _Line {
   /// Per Volatile, the words this part is drawn for.
   final Map<String, String> parts;
 
-  /// The allowance it is the part of, across tables.
-  final String? allowed;
+  /// The words or the picture's path it draws itself (a text, a picture).
+  final String? ink;
 
-  String get raw => '$depth|$kind|$box$what|${allowed ?? ''}|$parts';
+  /// The Volatiles whose [Volatile.shownBy] names it.
+  final Set<String> shows;
+
+  String get raw => '$depth|$kind|$box$what|$parts';
 }
 
 /// A frame's pixels, in tiles [size] of its pixels wide, each a hash.
 class _Tiles {
   _Tiles(this.columns, this.hashes);
 
-  static const size = 8;
+  static const size = 4;
   final int columns;
   final Int32List hashes;
 
@@ -122,21 +144,22 @@ class _Frame {
 }
 
 /// What one phone did: its frames, its tappable parts at rest (the opening's
-/// only), and what made its recording void.
+/// only), how many steps it took to come to rest, and what made its
+/// recording void.
 class _Run {
-  _Run(this.frames, this.targets, this.problems);
+  _Run(this.frames, this.targets, this.settled, this.problems);
 
   final List<_Frame> frames;
   final List<_Target> targets;
+  final int settled;
   final List<String> problems;
 }
 
 class _Recorder {
-  _Recorder(this.tester, this.same, {required this.across});
+  _Recorder(this.tester, this.same);
 
   final WidgetTester tester;
   final SameForEveryRole same;
-  final bool across;
 
   static _Recorder? _on;
   static var _hooked = false;
@@ -162,11 +185,12 @@ class _Recorder {
     _on = this;
     late final AllMessagesHandler hear;
     hear = (channel, handler, message) {
-      if (_recording && !_unheard.containsKey(channel)) {
+      final said = _said(message);
+      if (_recording &&
+          !_unheard.containsKey(channel) &&
+          !said.startsWith(_setsOnlyChanges)) {
         // A screen reader's node numbers count up from one pump to the next.
-        _calls.add(
-          '$channel ${_said(message)}'.replaceAll(RegExp(r'nodeId: \d+'), ''),
-        );
+        _calls.add('$channel $said'.replaceAll(RegExp(r'nodeId: \d+'), ''));
       }
       if (handler != null) return handler(message);
       _messenger.allMessagesHandler = null;
@@ -185,17 +209,20 @@ class _Recorder {
   }
 
   /// [role]'s state from its first frame to rest; with [gesture], from that
-  /// gesture on the state at rest to rest again. A run in which a picture
-  /// was still loading is run again once it has loaded: a phone that has its
-  /// pictures draws each in the frame it is built, not when a decode ends.
+  /// gesture on the state at rest to rest again (the state brought to rest
+  /// by the [settled] steps its opening took, unwatched). A run in which a
+  /// picture was still loading is run again once it has loaded: a phone that
+  /// has its pictures draws each in the frame it is built, not when a decode
+  /// ends.
   Future<_Run> run(
     String role,
     PumpRole pump, {
     void Function(Duration at)? everyFrame,
     _Gesture? gesture,
+    int? settled,
   }) async {
     for (var attempt = 1; ; attempt++) {
-      final run = await _once(role, pump, everyFrame, gesture);
+      final run = await _once(role, pump, everyFrame, gesture, settled);
       if (!_cold || attempt == 3) return run;
       await _loadPictures();
     }
@@ -209,6 +236,7 @@ class _Recorder {
     PumpRole pump,
     void Function(Duration at)? everyFrame,
     _Gesture? gesture,
+    int? settled,
   ) async {
     _frames = [];
     _calls.clear();
@@ -220,7 +248,9 @@ class _Recorder {
     _recording = gesture == null;
     final close = await pump(tester, role);
     _capture();
-    await _untilRest(everyFrame);
+    final steps = gesture != null && settled != null
+        ? await _plainSteps(settled, everyFrame)
+        : await _toRest(everyFrame);
     final targets = _targets();
     if (gesture != null) {
       _frames = [];
@@ -246,16 +276,34 @@ class _Recorder {
           everyFrame?.call(t);
         }
         await finger.up();
-        await _untilRest(everyFrame);
+        await _toRest(everyFrame);
       }
     }
     _recording = false;
     if (_frames.isNotEmpty) _frames.last.calls.addAll(_calls);
+    if (_cold) await _drainPictures();
     await close();
     await _develop(_frames);
-    return _Run(_merged(_frames), gesture == null ? targets : const [], [
+    return _Run(_merged(_frames), gesture == null ? targets : const [], steps, [
       ..._problems,
     ]);
+  }
+
+  /// Every picture the app is decoding, and those it decodes ahead one by
+  /// one after them (a frame each), in, the app still open: the next run
+  /// has them all, not one more each time.
+  Future<void> _drainPictures() async {
+    for (var i = 0, idle = 0; i < 400 && idle < 10; i++) {
+      idle = imageCache.pendingImageCount == 0 ? idle + 1 : 0;
+      await tester.runAsync(() async {
+        for (var j = 0; j < 200 && imageCache.pendingImageCount > 0; j++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        // What the next one waits on first (its key read from the bundle).
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      });
+      await tester.pump();
+    }
   }
 
   Future<void> _loadPictures() async {
@@ -270,32 +318,65 @@ class _Recorder {
   void _mark(String what) =>
       _frames.add(_Frame(Duration.zero, [_Line(0, what, '', '')], [], {}));
 
-  /// Steps of a frame until the screen has been at rest for [quietAtRest].
-  Future<void> _untilRest(void Function(Duration at)? everyFrame) async {
+  /// To rest, then a [restWindow] on in one step (whatever a timer does
+  /// later, a nudge after a while), and to rest again: the steps the first
+  /// rest took.
+  Future<int> _toRest(void Function(Duration at)? everyFrame) async {
+    final steps = await _untilRest(everyFrame);
+    final frames = _frames.length;
+    await _step(restWindow);
+    everyFrame?.call(restWindow);
+    if (_frames.length > frames || tester.binding.hasScheduledFrame) {
+      await _untilRest(everyFrame);
+    }
+    return steps;
+  }
+
+  /// The time [steps] took in the opening, in one frame, then the frames
+  /// what it set going asks for, nothing recorded: the opening's rest again
+  /// (its motion ended as it ended there), not watched a second time.
+  Future<int> _plainSteps(
+    int steps,
+    void Function(Duration at)? everyFrame,
+  ) async {
+    await tester.pump(_restStep * steps);
+    for (var i = 0; i < 4 && tester.binding.hasScheduledFrame; i++) {
+      await tester.pump(_catchUp);
+    }
+    everyFrame?.call(_restStep * steps);
+    return steps;
+  }
+
+  /// Steps of a frame until the screen has been at rest for [quietAtRest]:
+  /// how many.
+  Future<int> _untilRest(void Function(Duration at)? everyFrame) async {
     var quiet = Duration.zero;
-    for (var t = Duration.zero; quiet < quietAtRest; t += _frameStep) {
+    var steps = 0;
+    for (var t = Duration.zero; quiet < quietAtRest; t += _restStep) {
       if (t >= settleAtMost) {
         _problems.add(
           'it never came to rest in ${settleAtMost.inSeconds} s, so the '
           'comparison would stop at a length of its own',
         );
-        return;
+        return steps;
       }
-      final atRest = await _step();
+      final atRest = await _step(_restStep);
+      steps++;
       everyFrame?.call(t);
-      quiet = atRest ? quiet + _frameStep : Duration.zero;
+      quiet = atRest ? quiet + _restStep : Duration.zero;
     }
+    return steps;
   }
 
-  /// One step; its frame, if it changed anything or said anything to the
-  /// platform, recorded (a frame that changed nothing draws what the one
-  /// before it drew).
-  Future<bool> _step() async {
+  /// One step ([by], a frame's unless said); its frame, if it changed
+  /// anything or said anything to the platform, recorded (a frame that
+  /// changed nothing draws what the one before it drew).
+  Future<bool> _step([Duration by = _frameStep]) async {
     _inStep = true;
     _drawn = false;
     final ({bool atRest, bool painted, bool changed}) step;
     try {
-      step = await stepAtRest(tester, _frameStep);
+      step = await stepAtRest(tester, by);
     } finally {
       _inStep = false;
     }
@@ -334,7 +415,18 @@ class _Recorder {
       }
       words[key] = said;
     }
-    _frames.add(_Frame(_now.difference(_start), _lines(), [..._calls], words));
+    _frames.add(
+      _Frame(
+        _now.difference(_start),
+        [
+          ..._lines(),
+          // ignore: invalid_use_of_visible_for_testing_member
+          _Line(0, 'system bars', '', '${SystemChrome.latestStyle}'),
+        ],
+        [..._calls],
+        words,
+      ),
+    );
     _calls.clear();
   }
 
@@ -396,10 +488,15 @@ class _Recorder {
                   when words.isNotEmpty)
                 key: words,
           },
-          allowed: [
-            for (final MapEntry(:key, :value) in same.acrossTables.entries)
-              if (value.part == w.runtimeType) key,
-          ].firstOrNull,
+          ink: switch (w) {
+            RichText() => w.text.toPlainText(),
+            ArtPicture() => w.image.path,
+            _ => null,
+          },
+          shows: {
+            for (final MapEntry(:key, :value) in same.volatile.entries)
+              if (value.shownBy?.call(w) ?? false) key,
+          },
         ),
       );
       e.visitChildren((child) => walk(child, depth + 1));
@@ -412,24 +509,20 @@ class _Recorder {
   }
 
   /// The tappable parts at rest, front first at their centres: a gesture
-  /// detector that takes a tap or a long press and is reached there.
+  /// detector that takes a tap or a long press and is reached there, the
+  /// outermost of those at one place.
   List<_Target> _targets() {
     final roots = _roots;
     if (roots.isEmpty) return const [];
     final out = <_Target>[];
-    final names = <String>{};
-    void walk(Element e, bool excused, Type? kept) {
+    final places = <String>{};
+    void walk(Element e, Widget? parent, Type? kept) {
       final w = e.widget;
-      final here =
-          excused ||
-          (across &&
-              same.acrossTables.values.any((a) => a.part == w.runtimeType));
       final keptBy =
           kept ??
           (same.noHold.containsKey(w.runtimeType) ? w.runtimeType : null);
       final object = e.renderObject;
-      if (!here &&
-          w is RawGestureDetector &&
+      if (w is RawGestureDetector &&
           w.gestures.keys.any(
             (t) => '$t'.contains('Tap') || '$t'.contains('LongPress'),
           ) &&
@@ -439,26 +532,85 @@ class _Recorder {
         final centre = object.localToGlobal(object.size.center(Offset.zero));
         final hit = tester.hitTestOnBinding(centre);
         if (hit.path.any((entry) => entry.target == object)) {
-          final taker = tapTakerAt(centre) ?? w;
-          final name =
-              '${taker.runtimeType} at (${centre.dx.toStringAsFixed(0)}, '
+          final place =
+              '(${centre.dx.toStringAsFixed(0)}, '
               '${centre.dy.toStringAsFixed(0)})';
-          if (names.add(name)) out.add(_Target(name, centre, keptBy));
+          final (kind, label) = _partOf(e);
+          final name = '$kind${label == null ? '' : ' "$label"'} at $place';
+          if (places.add(place)) {
+            out.add(
+              _Target(
+                name,
+                kind,
+                centre,
+                keptBy,
+                keptBy == null && _holdIsMore(w, parent),
+              ),
+            );
+          }
         }
       }
-      e.visitChildren((child) => walk(child, here, keptBy));
+      e.visitChildren((child) => walk(child, w, keptBy));
     }
 
     for (final root in roots) {
-      walk(root, false, null);
+      walk(root, null, null);
     }
     return out;
   }
 
+  /// The app's own part [detector] stands in (the nearest of the app's
+  /// widgets but its feel's), and what a screen reader calls it.
+  (String, String?) _partOf(Element detector) {
+    String? kind;
+    String? label;
+    void look(Element e) {
+      final w = e.widget;
+      if (label == null &&
+          w is Semantics &&
+          (w.properties.label?.isNotEmpty ?? false)) {
+        label = w.properties.label;
+      }
+      if (kind == null && _appParts.contains('${w.runtimeType}')) {
+        kind = '${w.runtimeType}';
+      }
+    }
+
+    look(detector);
+    detector.visitAncestorElements((e) {
+      look(e);
+      return kind == null || label == null;
+    });
+    return (kind ?? '${detector.widget.runtimeType}', label);
+  }
+
+  /// Whether a hold on [detector] does more than its tap: a long press it
+  /// answers with anything but the tap's own callback.
+  static bool _holdIsMore(RawGestureDetector detector, Widget? parent) {
+    if (!detector.gestures.keys.any((t) => '$t'.contains('LongPress'))) {
+      return false;
+    }
+    if (parent is! GestureDetector) return true;
+    final others = [
+      parent.onLongPressDown,
+      parent.onLongPressCancel,
+      parent.onLongPressStart,
+      parent.onLongPressMoveUpdate,
+      parent.onLongPressUp,
+      parent.onLongPressEnd,
+    ];
+    return others.any((c) => c != null) ||
+        (parent.onLongPress != null && parent.onLongPress != parent.onTap);
+  }
+
   /// The whole screen's pixels, [_density] to a logical pixel, onto the
-  /// last frame (a narrowed comparison takes none).
+  /// last frame (a narrowed comparison's once what leaves is gone).
   void _capture() {
-    if (same.under != null || _frames.isEmpty) return;
+    if (_frames.isEmpty) return;
+    if (same.under case final n?
+        when find.byType(n.leaving).evaluate().isNotEmpty) {
+      return;
+    }
     final view = tester.binding.renderViews.first;
     final layer = view.debugLayer;
     if (layer is! OffsetLayer) return;
@@ -486,3 +638,19 @@ class _Recorder {
     );
   }
 }
+
+/// The names of the app's own widgets, but those of its feel (a press's
+/// plumbing): what a tapped part is named by.
+final _appParts = {
+  for (final f in libFiles(
+    allowed: const {
+      'lib/design_system/feel/':
+          'how a press feels, the plumbing around a part, not a part',
+    },
+  ))
+    for (final m in RegExp(
+      r'^(?:final |base |sealed |abstract )*class ([A-Z]\w*)',
+      multiLine: true,
+    ).allMatches(f.text))
+      m.group(1)!,
+};

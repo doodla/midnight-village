@@ -6,23 +6,24 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
-import 'package:midnight_village/design_system/primitives/clock_banner.dart';
-import 'package:midnight_village/design_system/primitives/fit_line.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/you_seal.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
-import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart'
+    show MyNightPanel;
 
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/game_events.dart';
 import '../../../helpers/same_for_every_role.dart';
+import '../../../helpers/screen_sweep.dart' show sweepSizes;
 import '../../../helpers/shell_setup.dart';
 
 /// Every recorded `/me/` of the talk as a night ends: one per role and
@@ -45,29 +46,16 @@ TalkView? _talkAt(Element? at) => at?.widget as TalkView?;
 
 Element? get _talk => find.byType(TalkView).evaluate().firstOrNull;
 
-/// 08 before a hold, under each recorded night against a role that slept
-/// (at its table; else the first recorded there): the same in every frame,
-/// and after a short tap or a hold on any part but the note (owner, 29
-/// November 2026: "Hide it until I hold").
+/// 08 before a hold, under each recorded night against another seat at its
+/// table (one that slept, when the table has one): the same in every frame,
+/// and after a short tap or a hold on any part (owner, 29 November 2026:
+/// "Hide it until I hold").
 final _sealed = SameForEveryRole(
   what: '08 before a hold',
-  baseline: _slept,
+  slept: (role) => (recordedMe(role)['night_results'] as List).isEmpty,
   fix:
       'the opening may read learned cues only, never the report or the ack '
       'count',
-  acrossTables: const {
-    'the square': Allowed(
-      SquareBoard,
-      'another table\'s seats and deck (most samples are each from a table '
-      'of their own); at one table the square is compared whole',
-    ),
-    'the clock': Allowed(
-      ClockBanner,
-      'another table\'s length: a table may set none (the acting host\'s '
-      'talk has no deadline); at one table the clock is compared whole, its '
-      'seconds alone a Volatile',
-    ),
-  },
   volatile: {
     'their sigil': Volatile(
       'the player\'s own token in the seal: whose phone it is, which the '
@@ -90,24 +78,7 @@ final _sealed = SameForEveryRole(
         return me?.seats.where((s) => s.id == me.playerId).firstOrNull?.name;
       },
       drawnFor: (w) => w is NameTag ? w.name : null,
-    ),
-    'd of n': Volatile(
-      'how many are ready (CommonCopy.progress): the table\'s size, not the '
-      'night',
-      read: () => switch (_talkAt(_talk)?.me.progress) {
-        final p? => CommonCopy.progress.fill({'d': p.done, 'n': p.needed}),
-        null => null,
-      },
-      drawnFor: (w) => w is FitWords ? w.text : null,
-    ),
-    'the clock': Volatile(
-      'the seconds to the table\'s deadline, the same on every phone at one '
-      'table',
-      read: () => switch (_talkAt(_talk)?.clock) {
-        final c? => ClockBanner.format(c.secondsNow),
-        null => null,
-      },
-      drawnFor: (w) => w is ClockFigure ? w.text : null,
+      shownBy: (w) => w is YouSeal,
     ),
   },
   noHold: const {
@@ -117,15 +88,29 @@ final _sealed = SameForEveryRole(
   },
 );
 
+/// The owner's phone (own_card_hidden_test.dart's), so the board's plan is
+/// the one a table sees.
+final _phone = sweepSizes.firstWhere((s) => s.width == 412);
+
+/// Puts [tester]'s view at [_phone]; what it returns puts it back.
+void Function() _onPhone(WidgetTester tester) {
+  tester.view.physicalSize = _phone * tester.view.devicePixelRatio;
+  return tester.view.resetPhysicalSize;
+}
+
 /// [name]'s talk on a phone that has [learned], from its first frame.
 PumpRole _talkOf(Set<Cue> learned) => (tester, name) async {
+  final back = _onPhone(tester);
   final s = await ShellSetup.pump(
     tester,
     recordedMe(name),
     learned: learned,
     before: _answerAck,
   );
-  return () => s.close(tester);
+  return () async {
+    await s.close(tester);
+    back();
+  };
 };
 
 /// Every frame from now until [length] has gone by, sealed.
@@ -183,10 +168,6 @@ void main() {
       label: ', the hold $cues',
       roles: _talks,
       pump: _talkOf(learned),
-      // Learned, a tap changes nothing, so any answer to one is a leak; each
-      // gesture builds the state again, so unlearned, only the opening is
-      // compared.
-      gestures: learned.contains(Cue.myNight),
       everyFrame: _sealedNow,
     );
   }
@@ -198,11 +179,13 @@ void main() {
         TalkScreen,
         'the night board leaving is 06\'s own, and differs by role by design '
         '(own_card_hidden_test.dart holds it)',
+        leaving: NightScreen,
       ),
     ),
     label: ', the dawn from the night board',
-    roles: const [seer],
+    roles: const [_slept, seer],
     pump: (tester, talk) async {
+      final back = _onPhone(tester);
       final s = await ShellSetup.pump(
         tester,
         recordedMe(
@@ -220,6 +203,7 @@ void main() {
         _expectSealed('at rest');
         expect(s.posts('/night-results/seen/'), 0);
         await s.close(tester);
+        back();
       };
     },
     everyFrame: _sealedNow,

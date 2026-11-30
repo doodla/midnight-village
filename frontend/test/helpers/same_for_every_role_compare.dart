@@ -174,14 +174,13 @@ Offset _corner(RenderObject? object, Offset p) => object is RenderBox
 extension on SameForEveryRole {
   /// Fails, naming the role, the frame and what differed, when [mine]
   /// (recorded under [role]) is not [base] (under [baseName]); or when a
-  /// recording is void, the comparison saw nothing, or an allowance or a
-  /// Volatile matches nothing.
+  /// recording is void, the comparison saw nothing, or a Volatile matches
+  /// nothing.
   void _expectSame(
     _Run mine,
     _Run base,
     String role,
     String baseName, {
-    required bool across,
     String after = '',
   }) {
     final state = after.isEmpty ? what : '$what, after $after';
@@ -195,16 +194,6 @@ extension on SameForEveryRole {
         '$state: no ${under?.part} in any frame of $baseName: nothing was '
         'compared',
       );
-    }
-    if (across) {
-      for (final key in acrossTables.keys) {
-        if (!base.frames.any((f) => f.lines.any((l) => l.allowed == key))) {
-          fail(
-            '$state: the allowance "$key" (${acrossTables[key]!.part}) is '
-            'drawn in no frame of $baseName: take it off',
-          );
-        }
-      }
     }
     for (final key in volatile.keys) {
       bool used(_Frame f) => switch (f.words[key]) {
@@ -226,10 +215,7 @@ extension on SameForEveryRole {
         (words[key] ??= {}).add(value);
       }
     }
-    final (a, b) = (
-      _seen(mine.frames, words, across: across),
-      _seen(base.frames, words, across: across),
-    );
+    final (a, b) = (_seen(mine.frames, words), _seen(base.frames, words));
     for (var i = 0; i < a.length && i < b.length; i++) {
       final at = 'frame $i (${b[i].at.inMilliseconds} ms)';
       if (!listEquals(a[i].lines, b[i].lines)) {
@@ -268,14 +254,10 @@ extension on SameForEveryRole {
 
   /// [frames] as compared ([_render]), each one that shows what the one
   /// before it showed left out: what was seen, and when it changed.
-  List<_Seen> _seen(
-    List<_Frame> frames,
-    Map<String, Set<String>> words, {
-    required bool across,
-  }) {
+  List<_Seen> _seen(List<_Frame> frames, Map<String, Set<String>> words) {
     final out = <_Seen>[];
     for (final f in frames) {
-      final (lines, masks) = _render(f, words, across: across);
+      final (lines, masks) = _render(f, words);
       final seen = _Seen(f, lines, masks);
       if (out case [..., final before]
           when listEquals(lines.sublist(1), before.lines.sublist(1)) &&
@@ -301,13 +283,10 @@ extension on SameForEveryRole {
 
   /// [f] as compared: each line `depth|kind|box; what` with every Volatile's
   /// [words] written as its name; a part drawn for them by kind alone, its
-  /// insides in a set at the end; an allowed part [across] tables by its box;
-  /// then the platform calls. With the pixels each of those parts covers.
-  (List<String>, List<Rect>) _render(
-    _Frame f,
-    Map<String, Set<String>> words, {
-    required bool across,
-  }) {
+  /// insides in a set at the end; then the platform calls. With the pixels
+  /// that draw a Volatile inside its part ([Volatile.shownBy], else a text
+  /// or picture holding its words), each with all it draws below it.
+  (List<String>, List<Rect>) _render(_Frame f, Map<String, Set<String>> words) {
     final swaps = [
       for (final MapEntry(:key, :value) in words.entries)
         for (final w in value) (w, '<$key>'),
@@ -320,34 +299,50 @@ extension on SameForEveryRole {
       return out.replaceAll(RegExp('#[0-9a-f]{5}'), '#');
     }
 
+    bool draws(_Line l, String key) => switch (volatile[key]!.shownBy) {
+      null => switch (l.ink) {
+        final ink? => words[key]?.any(ink.contains) ?? false,
+        null => false,
+      },
+      _ => l.shows.contains(key),
+    };
+
     final out = ['when|${f.at.inMilliseconds} ms'];
     final masks = <Rect>[];
     final set = <String>[];
     StringBuffer? part;
+    String? partKey;
     var below = -1;
+    var masked = -1;
+    void mask(_Line l, String key) {
+      if (masked >= 0 && l.depth <= masked) masked = -1;
+      if (masked < 0 && draws(l, key)) masked = l.depth;
+      if (masked >= 0) {
+        if (l.rect case final r?) masks.add(r);
+      }
+    }
+
     for (final l in f.lines) {
       if (below >= 0 && l.depth > below) {
         part?.write(' / ${l.depth - below}|${l.kind}|${plain(l.what)}');
+        mask(l, partKey!);
         continue;
       }
       if (part != null) set.add('$part');
       part = null;
+      partKey = null;
       below = -1;
-      if (across && l.allowed != null) {
-        out.add('${l.depth}|${l.kind}|${l.box}<${l.allowed}>');
-        if (l.rect case final r?) masks.add(r);
-        below = l.depth;
-        continue;
-      }
+      masked = -1;
       final key = [
         for (final MapEntry(:key, :value) in l.parts.entries)
           if (words[key]?.contains(value) ?? false) key,
       ].firstOrNull;
       if (key != null) {
         out.add('${l.depth}|${l.kind}|<$key>');
-        if (l.rect case final r?) masks.add(r);
         part = StringBuffer('<$key> ${l.kind}|${plain(l.what)}');
+        partKey = key;
         below = l.depth;
+        mask(l, key);
         continue;
       }
       out.add('${l.depth}|${l.kind}|${l.box}${plain(l.what)}');
@@ -392,8 +387,7 @@ extension on SameForEveryRole {
 
 double _area(Rect r) => r.width * r.height;
 
-/// A frame as compared: its lines and the pixels its Volatile and allowed
-/// parts cover.
+/// A frame as compared: its lines and the pixels that draw its Volatiles.
 class _Seen {
   const _Seen(this.frame, this.lines, this.masks);
 

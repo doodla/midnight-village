@@ -11,6 +11,22 @@ SEER_AS_VILLAGER = (
     f"{SEALED_TEST}::08 before a hold, the hold learned: me_discussion_choose_seer draws as"
     " me_discussion_choose_villager, every frame"
 )
+# The same, before the hold is learned: the seal stirs at a tap.
+SEER_UNTAUGHT = SEER_AS_VILLAGER.replace("the hold learned", "the hold not learned")
+# A Doppelganger who copied a sleeper, against a Villager who slept at her table.
+DOPPELGANGER_HUNTER = (
+    f"{SEALED_TEST}::08 before a hold, the hold learned: me_discussion_choose_doppelganger_hunter"
+    " draws as me_discussion_beside_doppelganger_hunter, every frame"
+)
+NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
+TAG_PAPER = (
+    "      child: paper\n"
+    "          ? PaperPiece(part: PaperPart.scrap, id: name, child: content)\n"
+    "          : content,\n"
+)
+HELD_FIELD = (
+    "  /// The note is held (or shown to a screen reader).\n  var _held = false;\n"
+)
 HELPER = (
     "frontend/test/helpers/same_for_every_role.dart",
     "frontend/test/helpers/same_for_every_role_compare.dart",
@@ -26,13 +42,15 @@ NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
 NOTE_AT = "                  Center(child: _note(me, pressed: _held)),\n"
 
 
-def _talk_leak(name: str, why: str, old: str, new: str, *more: Edit) -> Break:
+def _talk_leak(
+    name: str, why: str, old: str, new: str, *more: Edit, test: str = SEER_AS_VILLAGER
+) -> Break:
     return Break(
         name=name,
         promise="hidden-information",
         why=why,
         edits=(Edit(TALK, old, new), *more),
-        tests=(SEER_AS_VILLAGER,),
+        tests=(test,),
         guards=HELPER,
     )
 
@@ -161,6 +179,102 @@ ROLES: tuple[Break, ...] = (
             "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    ));\n",
         ),
     ),
+    # One per hole the second review found (four of the nine it planted).
+    _talk_leak(
+        "talk_board_for_a_copied_sleeper",
+        "the board leaves the seal off the own tag of a Doppelganger who copied a sleeper:"
+        " a role alone at its table, once compared only across tables",
+        "                            you: me.playerId,\n",
+        "                            you: me.dealt == RoleId.doppelganger &&\n"
+        "                                    me.nightResultCount == 1\n"
+        "                                ? -1\n"
+        "                                : me.playerId,\n",
+        Edit(
+            TALK,
+            "import '../../../../design_system/layout/space.dart';\n",
+            "import '../../../../design_system/layout/space.dart';\n"
+            "import '../../../../design_system/models/role.dart';\n",
+        ),
+        test=DOPPELGANGER_HUNTER,
+    ),
+    _talk_leak(
+        "talk_untaught_tap_by_night",
+        "before the hold is learned, a short tap stirs the seal only for a player whose night"
+        " told them nothing",
+        "          if (!_learned) setState(() => _stirs++);",
+        "          if (!_learned && !widget.me.hasUnseenResults) setState(() => _stirs++);",
+        test=SEER_UNTAUGHT,
+    ),
+    _talk_leak(
+        "talk_nudges_late_by_night",
+        "10 s into the talk the seal stirs again for a player whose night told them"
+        " something: after the screen has been still a while",
+        HELD_FIELD,
+        HELD_FIELD + "  Timer? _nudge;\n"
+        "  @override\n"
+        "  void initState() {\n"
+        "    super.initState();\n"
+        "    _nudge = Timer(const Duration(seconds: 10), () {\n"
+        "      if (mounted && widget.me.hasUnseenResults) setState(() => _stirs++);\n"
+        "    });\n"
+        "  }\n"
+        "  @override\n"
+        "  void dispose() {\n"
+        "    _nudge?.cancel();\n"
+        "    super.dispose();\n"
+        "  }\n",
+        test=SEER_UNTAUGHT,
+    ),
+    _talk_leak(
+        "talk_own_tag_rings_by_night",
+        "the player's own name tag gets a thin amber ring when their night told them"
+        " something: inside the part a Volatile names",
+        "    final me = widget.me;\n    return ScreenFrame(",
+        "    final me = widget.me;\n    NameTag.glow = me.hasUnseenResults;\n    return ScreenFrame(",
+        Edit(
+            TALK,
+            "import '../../../../design_system/primitives/notice.dart';\n",
+            "import '../../../../design_system/primitives/name_tag.dart';\n"
+            "import '../../../../design_system/primitives/notice.dart';\n",
+        ),
+        Edit(
+            NAME_TAG,
+            "  final bool you;\n",
+            "  final bool you;\n  static bool glow = false;\n",
+        ),
+        Edit(
+            NAME_TAG,
+            TAG_PAPER,
+            "      child: CustomPaint(\n"
+            "        foregroundPainter: _Glow(on: you && glow),\n"
+            "        child: paper\n"
+            "            ? PaperPiece(part: PaperPart.scrap, id: name, child: content)\n"
+            "            : content,\n"
+            "      ),\n",
+        ),
+        Edit(
+            NAME_TAG,
+            None,
+            "\nclass _Glow extends CustomPainter {\n"
+            "  const _Glow({required this.on});\n"
+            "  final bool on;\n"
+            "  @override\n"
+            "  void paint(Canvas canvas, Size size) {\n"
+            "    if (!on) return;\n"
+            "    canvas.drawRect(\n"
+            "      (Offset.zero & size).deflate(3),\n"
+            "      Paint()\n"
+            "        ..style = PaintingStyle.stroke\n"
+            "        ..strokeWidth = 2\n"
+            "        ..color = const Color(0xffffb000),\n"
+            "    );\n"
+            "  }\n"
+            "  @override\n"
+            "  bool shouldRepaint(_Glow old) => old.on != on;\n"
+            "}\n",
+        ),
+        test=SEER_UNTAUGHT,
+    ),
     Break(
         name="a_volatile_erases_the_role",
         promise="hidden-information",
@@ -169,17 +283,17 @@ ROLES: tuple[Break, ...] = (
         edits=(
             Edit(
                 SEALED_TEST,
-                "    'd of n': Volatile(\n",
+                "    'their seat': Volatile(\n",
                 "    'their card': Volatile(\n"
                 "      'the card they were dealt',\n"
                 "      read: () => _talkAt(_talk)?.me.dealt.displayName,\n"
                 "    ),\n"
-                "    'd of n': Volatile(\n",
+                "    'their seat': Volatile(\n",
             ),
             Edit(
                 SEALED_TEST,
-                "import 'package:midnight_village/design_system/copy/copy.dart';\n",
-                "import 'package:midnight_village/design_system/copy/copy.dart';\n"
+                "import 'package:midnight_village/design_system/layout/space.dart';\n",
+                "import 'package:midnight_village/design_system/layout/space.dart';\n"
                 "import 'package:midnight_village/design_system/models/role.dart';\n",
             ),
         ),

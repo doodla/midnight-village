@@ -22,6 +22,7 @@ import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
 import 'contract/contract_samples.dart';
 import 'finger.dart';
+import 'lib_scan.dart';
 import 'still_screen.dart';
 
 part 'same_for_every_role_compare.dart';
@@ -30,7 +31,7 @@ part 'same_for_every_role_frames.dart';
 // What a phone draws, says and does before a hold is the same for every role
 // (CLAUDE.md, hidden information): the frontend twin of the server's
 // two-deals test. [sameForEveryRole] records a state under each recorded
-// role's `/me/` and fails on any difference from a baseline at its table.
+// role's `/me/` and fails on any difference from another seat at its table.
 // [ownCardProblems] holds the night board's own card to its face down rule
 // (owner, 28 November 2026: "I remember saying the own role card should be
 // hidden as well").
@@ -43,38 +44,33 @@ List<String> recordedRoles(String prefix) => [
       s.name.substring('http/game/'.length),
 ];
 
-/// A part another table draws differently inside (its seats, its deck), and
-/// why. It is excused only between samples recorded at different tables: its
-/// own box is still compared, and at one table it is compared whole.
-class Allowed {
-  const Allowed(this.part, this.why);
-
-  final Type part;
-  final String why;
-}
-
-/// What changes with the table or the seat, not the role (a "d of n ready"
-/// count, the clock's seconds, the player's own sigil): [read] says what it
-/// is on this frame, from the state's data, never from what is drawn. Those
-/// words are written as the Volatile's name wherever they appear, on either
-/// phone. A part [drawnFor] says draws them (its words, or null) is recorded
-/// in place by kind alone, and its insides are compared as a set: a seat's
-/// part moves with the seat. Its words may never name a role.
+/// What changes with the seat, not the role (the player's own sigil, their
+/// own name tag): [read] says what it is on this frame, from the state's
+/// data, never from what is drawn. Those words are written as the
+/// Volatile's name wherever they appear, on either phone. A part [drawnFor]
+/// says draws them (its words, or null) is recorded in place by kind alone,
+/// and its insides are compared as a set: a seat's part moves with the seat.
+/// Its pixels are compared but for what draws the Volatile: the parts inside
+/// it [shownBy] names, else each text or picture holding its words. Its
+/// words may never name a role.
 class Volatile {
-  const Volatile(this.why, {required this.read, this.drawnFor});
+  const Volatile(this.why, {required this.read, this.drawnFor, this.shownBy});
 
   final String why;
   final String? Function() read;
   final String? Function(Widget widget)? drawnFor;
+  final bool Function(Widget widget)? shownBy;
 }
 
 /// The part a comparison is narrowed to, and why the rest of the screen is
-/// not compared. A narrowed comparison is of the tree alone, not pixels.
+/// not compared. The tree is that part's; the pixels are the whole screen's,
+/// from the frame [leaving] (what goes, different by design) is gone.
 class Narrowed {
-  const Narrowed(this.part, this.why);
+  const Narrowed(this.part, this.why, {required this.leaving});
 
   final Type part;
   final String why;
+  final Type leaving;
 }
 
 /// Builds [role]'s state; what it returns puts the state away again.
@@ -85,10 +81,9 @@ typedef PumpRole =
 class SameForEveryRole {
   const SameForEveryRole({
     required this.what,
-    required this.baseline,
+    required this.slept,
     required this.fix,
     this.under,
-    this.acrossTables = const {},
     this.volatile = const {},
     this.noHold = const {},
   });
@@ -96,16 +91,16 @@ class SameForEveryRole {
   /// The state, as the failure names it ("08 before a hold").
   final String what;
 
-  /// The role every other one is compared with, when it was recorded at
-  /// their table; at another table, the first recorded role there is.
-  final String baseline;
+  /// Whether [role]'s night told it nothing: at each table the first such
+  /// role is the one every other role there is compared with (else the
+  /// table's first).
+  final bool Function(String role) slept;
 
   /// What the failure tells the author to do.
   final String fix;
 
   /// The whole screen is compared unless this narrows it.
   final Narrowed? under;
-  final Map<String, Allowed> acrossTables;
   final Map<String, Volatile> volatile;
 
   /// Tappable parts the gestures do not hold, by the kind they stand in,
@@ -114,18 +109,15 @@ class SameForEveryRole {
 
   SameForEveryRole narrowed(Narrowed to) => SameForEveryRole(
     what: what,
-    baseline: baseline,
+    slept: slept,
     fix: fix,
     under: to,
-    acrossTables: acrossTables,
     volatile: volatile,
     noHold: noHold,
   );
 
-  /// Each allowance, Volatile, narrowing or kept hold without a reason.
+  /// Each Volatile, narrowing or kept hold without a reason.
   List<String> get _unexplained => [
-    for (final MapEntry(:key, :value) in acrossTables.entries)
-      if (value.why.trim().isEmpty) 'the allowance "$key" has no reason',
     for (final MapEntry(:key, :value) in volatile.entries)
       if (value.why.trim().isEmpty) 'the Volatile "$key" has no reason',
     if (under case final n? when n.why.trim().isEmpty)
@@ -133,20 +125,10 @@ class SameForEveryRole {
     for (final MapEntry(:key, :value) in noHold.entries)
       if (value.trim().isEmpty) 'the kept hold on $key has no reason',
   ];
-
-  /// The baseline [role] is compared with among [roles]: [baseline] at its
-  /// own table, else the first of [roles] recorded there (or, for that first
-  /// one, [baseline] across the tables).
-  String baselineFor(String role, List<String> roles) {
-    final table = _tableOf(role);
-    if (_tableOf(baseline) == table) return baseline;
-    final first = roles.firstWhere((r) => _tableOf(r) == table);
-    return first == role ? baseline : first;
-  }
 }
 
-/// The baselines' runs, by comparison, case, role, tables and gesture.
-final _baselines = <String?, _Run>{};
+/// The baselines' runs, by comparison, pump, case, role and gesture.
+final _baselines = <String, _Run>{};
 
 /// The game a recorded `/me/` is from (null: a sample of no game).
 String? _tableOf(String role) {
@@ -157,84 +139,106 @@ String? _tableOf(String role) {
   }
 }
 
-/// For each of [roles] but [SameForEveryRole.baseline], a test that builds
-/// the state of its baseline ([SameForEveryRole.baselineFor]) and then its
-/// own ([pump]), records every frame until the screen is at rest (the rest
-/// rule, `still_screen.dart`) and fails on any difference. With [gestures],
-/// it then does a short tap and a hold on each tappable part, each on the
-/// state built afresh, and compares again. [everyFrame] runs at each step;
-/// [label] names the case in the test's name.
+/// [roles] by the table each was recorded at, in their order.
+Map<String?, List<String>> _byTable(List<String> roles) {
+  final tables = <String?, List<String>>{};
+  for (final r in roles) {
+    (tables[_tableOf(r)] ??= []).add(r);
+  }
+  return tables;
+}
+
+/// For each of [roles], a test that builds the state of its table's
+/// baseline ([SameForEveryRole.slept]) and then its own ([pump]), records
+/// every frame until the screen is at rest (the rest rule,
+/// `still_screen.dart`) and a [restWindow] after, and fails on any
+/// difference. Then it does a short tap on one tappable part of each kind
+/// (every part, for the first pair whose baseline slept), and a hold where the hold is
+/// not the tap, each on the state built afresh, and compares again. A role
+/// alone at its table fails: its whole screen would go uncompared.
+/// [everyFrame] runs at each step; [label] names the case in the test's name.
 void sameForEveryRole(
   SameForEveryRole same, {
   required Iterable<String> roles,
   required PumpRole pump,
   String label = '',
-  bool gestures = false,
   void Function(Duration at)? everyFrame,
 }) {
-  final all = roles.toList();
-  final others = all.where((r) => r != same.baseline).toList();
-  if (others.isEmpty) {
+  final tables = _byTable(roles.toList());
+  if (tables.values.every((at) => at.length < 2)) {
     test('${same.what}$label: compares something', () {
       fail(
-        '${same.what}$label: no role but the baseline (${same.baseline}) to '
-        'compare: give it the recorded roles',
+        '${same.what}$label: no two roles recorded at one table to compare: '
+        'give it the recorded roles',
       );
     });
-    return;
   }
-  for (final role in others) {
-    final base = same.baselineFor(role, all);
-    testWidgets('${same.what}$label: $role draws as $base, '
-        'every frame', (tester) async {
-      if (same._unexplained case final why when why.isNotEmpty) {
-        fail('${same.what}: ${why.join('; ')}: say why or take it off');
-      }
-      final across = _tableOf(role) != _tableOf(base);
-      final semantics = tester.ensureSemantics();
-      final recorder = _Recorder(tester, same, across: across)..listen();
-      try {
-        // A baseline's runs are the same in every test that compares with
-        // it: recorded once.
-        Future<_Run> of(String r, [_Gesture? gesture]) async {
-          final key = r == base
-              ? '${identityHashCode(same)}$label|$r|$across|${gesture?.said}'
-              : null;
-          if (_baselines[key] case final known?) return known;
-          final run = await recorder.run(
-            r,
-            pump,
-            everyFrame: everyFrame,
-            gesture: gesture,
-          );
-          if (key != null) _baselines[key] = run;
-          return run;
+  var first = true;
+  for (final MapEntry(key: table, value: at) in tables.entries) {
+    if (at.length < 2) {
+      test('${same.what}$label: ${at.single} has a partner', () {
+        fail(
+          '${same.what}$label: ${at.single} has no other recorded /me/ at its '
+          'table (game $table): its board and clock would go uncompared. Fix: '
+          'record another seat at that game (the sample recorder), then '
+          '`just samples`',
+        );
+      });
+      continue;
+    }
+    final base = at.firstWhere(same.slept, orElse: () => at.first);
+    for (final role in at.where((r) => r != base)) {
+      // One pair, a role that woke against one that slept, taps every part.
+      final everyPart = first && same.slept(base);
+      if (everyPart) first = false;
+      testWidgets('${same.what}$label: $role draws as $base, '
+          'every frame', (tester) async {
+        if (same._unexplained case final why when why.isNotEmpty) {
+          fail('${same.what}: ${why.join('; ')}: say why or take it off');
         }
-
-        final opening = await of(base);
-        same._expectSame(await of(role), opening, role, base, across: across);
-        if (!gestures) return;
-        final targets = opening.targets;
-        same._expectHoldsKept(targets);
-        for (final (i, t) in targets.indexed) {
-          for (final hold in [false, if (!t.kept) true]) {
-            final g = _Gesture(i, t.name, hold: hold);
-            final b = await of(base, g);
-            same._expectSame(
-              await of(role, g),
-              b,
-              role,
-              base,
-              across: across,
-              after: g.said,
+        final semantics = tester.ensureSemantics();
+        final recorder = _Recorder(tester, same)..listen();
+        try {
+          // A baseline's runs are the same in every test that compares with
+          // it: recorded once.
+          final openings = <String, _Run>{};
+          Future<_Run> of(String r, [_Gesture? gesture]) async {
+            final key = r == base
+                ? '${identityHashCode(same)}|${identityHashCode(pump)}'
+                      '$label|$r|${gesture?.said}'
+                : null;
+            if (_baselines[key] case final known?) return known;
+            final run = await recorder.run(
+              r,
+              pump,
+              everyFrame: everyFrame,
+              gesture: gesture,
+              settled: openings[r]?.settled,
             );
+            if (key != null) _baselines[key] = run;
+            return run;
           }
+
+          final opening = openings[base] = await of(base);
+          final mine = openings[role] = await of(role);
+          same._expectSame(mine, opening, role, base);
+          final targets = opening.targets;
+          same._expectHoldsKept(targets);
+          final kinds = <String>{};
+          for (final (i, t) in targets.indexed) {
+            if (!kinds.add(t.kind) && !everyPart) continue;
+            for (final hold in [false, if (t.holds) true]) {
+              final g = _Gesture(i, t.name, hold: hold);
+              final b = await of(base, g);
+              same._expectSame(await of(role, g), b, role, base, after: g.said);
+            }
+          }
+        } finally {
+          recorder.stop();
+          semantics.dispose();
         }
-      } finally {
-        recorder.stop();
-        semantics.dispose();
-      }
-    });
+      });
+    }
   }
 }
 
