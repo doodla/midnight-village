@@ -82,7 +82,7 @@ machine too, not only on the pull request.
 requests separately and fail once both are merged, for a builder who did neither. So a rule
 compares a change with the branch it was built on (main or its spec), never as it is now (`tool/change_base.py`,
 `test_change_base.py`) and fails only for what that change did: file sizes, guard edits, root recipes,
-the to-do list of unswept states, raw values, removed assets. What cannot be made so (two
+the to-do list of unswept states, raw values, removed assets, the reading budget (`test_context_budget.py`). What cannot be made so (two
 changes that break each other's code or re-record the same samples) is caught by the branch's own
 run after each merge, and on main said: `.github/workflows/main-red.yml` (`tool/main_red.py`) opens
 one issue, "main is red", naming the check and the merge, adds to it while it is red, and
@@ -170,7 +170,8 @@ owner's connectors (about 70k tokens), `Skill` the account's whole skill listing
 `correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
 `.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
 From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`; `test_lead_skills.py`), and the lead's
-`to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked, each reached by its description, trigger first.
+`to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked
+(the owner, 29 Nov 2026: "To spec and to tickets have to be model invocable. I'm not gonna be running them."), each reached by its description, trigger first.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
 capped per file but not in the surface (`tool/context_budget.py`). An agent names the skill and its file in the
 step that uses it and reads it then; `test_agent_briefs.py` fails a named skill an agent cannot load.
