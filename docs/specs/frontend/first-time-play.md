@@ -467,7 +467,7 @@ she looks last.
     once on, a `TableCopy.practice` stepper under Players (its name in the action face) sets how many sit, 0 to the most the server says may, and the row
     answers the hold at once. With none seated, holding `DeckCopy.players` again switches them off and the row goes;
     with some seated a hold does nothing (they are taken away one by one with the minus first), so a thumb resting on the word never removes everyone.
-    Nothing on any screen offers or names the gesture, and a tap on `DeckCopy.players` does nothing.
+    Nothing on any screen offers or names the gesture, and a tap on `DeckCopy.players` only dims it.
     A practice change shares the settings' lane:
     it shows at once, Deal waits for it, and `BannerCopy.tryAgain` never undoes a newer change.
     What to tell the owner: "On the set-up page, press and hold the word Players."

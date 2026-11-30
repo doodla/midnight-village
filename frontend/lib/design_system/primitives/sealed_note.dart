@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../feel/press.dart';
+
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -15,7 +17,11 @@ import 'you_seal.dart';
 /// every phone, its flap sealed with this player's own wax ([YouSeal]) and its
 /// words at its foot. What is in it shows only while it is held (the screen's
 /// [HoldToReveal], drawn on the board), so the note itself never holds a
-/// secret. [pressed]: under the thumb it sinks into its shadow. [stir]: the seal lifts off the flap and settles,
+/// secret. It presses the frame a finger lands (`Pressable`).
+/// [pressed]: while what it holds is shown (held) it lies sunk into its
+/// shadow; a hold takes over from the finger's press with no seam, and the
+/// note springs back as it is let go.
+/// [stir]: the seal lifts off the flap and settles,
 /// once each time the number goes up (and once as it is first built, when
 /// it is above 0): the gesture taught by doing it,
 /// never in words (none under reduce motion). The flap is a fold of the same
@@ -72,11 +78,16 @@ class SealedNote extends StatefulWidget {
   State<SealedNote> createState() => _SealedNoteState();
 }
 
-class _SealedNoteState extends State<SealedNote>
-    with SingleTickerProviderStateMixin {
+class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
   late final _stir = AnimationController(
     vsync: this,
     duration: SealedNote.stirTime,
+  );
+
+  // Unbounded: the spring back dips just under rest.
+  late final _shown = AnimationController.unbounded(
+    vsync: this,
+    value: widget.pressed ? 1 : 0,
   );
 
   @override
@@ -91,6 +102,22 @@ class _SealedNoteState extends State<SealedNote>
   void didUpdateWidget(SealedNote old) {
     super.didUpdateWidget(old);
     if (widget.stir > old.stir) _play();
+    if (widget.pressed != old.pressed) _sink(widget.pressed);
+  }
+
+  /// Sunk while shown: from where the finger's press stands, so a hold that
+  /// takes over from it moves nothing.
+  void _sink(bool shown) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shown.value = shown ? 1 : 0;
+      return;
+    }
+    if (shown) {
+      _shown.value = math.max(_shown.value, _finger?.value ?? 0);
+      _shown.animateTo(1, duration: Motion.press, curve: Motion.curve);
+    } else {
+      _shown.animateTo(0, duration: Motion.quick, curve: Motion.land);
+    }
   }
 
   void _play() {
@@ -101,11 +128,22 @@ class _SealedNoteState extends State<SealedNote>
   @override
   void dispose() {
     _stir.dispose();
+    _shown.dispose();
     super.dispose();
   }
 
+  /// The finger's press, while the note is built under one.
+  Animation<double>? _finger;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Pressable(
+    builder: (context, press, _) {
+      _finger = press;
+      return _note(context, _Deeper(press, _shown));
+    },
+  );
+
+  Widget _note(BuildContext context, Animation<double> press) {
     final skin = context.skin;
     final paper = context.dress.isPaper;
     final style = skin.typography.buttonLabel.copyWith(
@@ -114,7 +152,9 @@ class _SealedNoteState extends State<SealedNote>
           : context.ground.text,
     );
     final words = FitLine(widget.label, style: style);
-    if (!paper) return words;
+    if (!paper) {
+      return PressFade(press: press, to: skin.dimmed, child: words);
+    }
     final height = SealedNote.heightOf(context, style);
     final flap = SealedNote.size.height * SealedNote.flapShare;
     final fill = PaperPiece.fillOf(context, PaperPart.scrap);
@@ -126,7 +166,7 @@ class _SealedNoteState extends State<SealedNote>
       child: PaperPiece(
         part: PaperPart.scrap,
         id: 'sealed_note',
-        pressed: widget.pressed,
+        press: press,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -172,6 +212,17 @@ class _SealedNoteState extends State<SealedNote>
       ),
     );
   }
+}
+
+/// Whichever of two presses is further from rest: the finger's, or the
+/// note's own while it is shown (each keeps its spring).
+class _Deeper extends CompoundAnimation<double> {
+  _Deeper(Animation<double> finger, Animation<double> shown)
+    : super(first: finger, next: shown);
+
+  @override
+  double get value =>
+      first.value.abs() >= next.value.abs() ? first.value : next.value;
 }
 
 /// The flap: a fold of the note's own paper from its top corners to its

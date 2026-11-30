@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'press_paint.dart';
 
 /// Draws a part's own answer to a finger: [press] runs from 0 (at rest) to 1
 /// (all the way down). Hand it to a paint-only layer ([PressSink],
@@ -37,6 +38,9 @@ typedef PressBuilder =
 /// part shows the state with no travel ([PressSink] moves nothing then). A
 /// tap down and up before a frame is drawn still gets its one pressed frame:
 /// the lift is kept until that frame is done (a frame, never a time).
+///
+/// Under a hold that has taken the finger ([PressHandedOver]) its press is
+/// given back: the hold's face is the answer (another finger still presses).
 ///
 /// A part that cannot act yet (a locked button) keeps [enabled]: its press
 /// still answers and its words say what is missing. Only a part that must
@@ -100,6 +104,7 @@ class _PressableState extends State<Pressable>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (PressHandedOver.of(context) && _pointer != null) _release();
     _reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _gestures = MediaQuery.maybeGestureSettingsOf(context);
     _rate = View.maybeOf(context)?.display.refreshRate ?? 0;
