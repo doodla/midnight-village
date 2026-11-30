@@ -443,4 +443,51 @@ ROLES: tuple[Break, ...] = (
         tests=("frontend/test/screen_cases/reach_not_yet_test.dart::PresetChip",),
         guards=(REACH,),
     ),
+    Break(
+        name="a_tap_cut_by_a_clip",
+        promise="one-look",
+        why="03's minus is cut to 30 by a clip round it, its own box and node still 48",
+        edits=(
+            Edit(
+                ROLE_CARD,
+                "          child: _Minus(onTap: remove, label: removeLabel),\n",
+                "          child: Align(\n"
+                "            alignment: Alignment.topLeft,\n"
+                "            child: SizedBox.square(dimension: 30, child: ClipRect(\n"
+                "              child: OverflowBox(\n"
+                "                alignment: Alignment.topLeft,\n"
+                "                minWidth: removeTarget, maxWidth: removeTarget,\n"
+                "                minHeight: removeTarget, maxHeight: removeTarget,\n"
+                "                child: _Minus(onTap: remove, label: removeLabel),\n"
+                "              ),\n"
+                "            )),\n"
+                "          ),\n",
+            ),
+        ),
+        tests=(SWEEP_DECK,),
+        guards=(SWEEP_RUN,),
+    ),
+    Break(
+        name="a_tap_covered_by_a_part_that_takes_the_pointer",
+        promise="one-look",
+        why="03's minus has a strip over its top 32 that takes the finger, its own box 48",
+        edits=(
+            Edit(
+                ROLE_CARD,
+                "          child: _Minus(onTap: remove, label: removeLabel),\n"
+                "        ),\n",
+                "          child: _Minus(onTap: remove, label: removeLabel),\n"
+                "        ),\n"
+                "        Positioned(\n"
+                "          left: 0,\n"
+                "          top: 0,\n"
+                "          width: removeTarget,\n"
+                "          height: 32,\n"
+                "          child: const AbsorbPointer(),\n"
+                "        ),\n",
+            ),
+        ),
+        tests=(SWEEP_DECK,),
+        guards=(SWEEP_RUN,),
+    ),
 )

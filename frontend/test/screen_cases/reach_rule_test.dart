@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
+import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 import '../helpers/pump_skinned.dart';
 import '../helpers/screen_sweep.dart';
@@ -31,6 +33,8 @@ Widget _tap(double side, {String? label = 'Small'}) => Semantics(
     ),
   ),
 );
+
+class _Poke extends TapGestureRecognizer {}
 
 Future<String> _swept(WidgetTester tester, Widget body) async {
   final problems = await sweepScreen(
@@ -228,5 +232,99 @@ void main() {
     final said = problems.join('\n');
     expect(said, contains('"Last" ('));
     expect(said, contains('takes a finger at 44x44'));
+  });
+
+  testWidgets('a tap cut by a clip round it takes what shows', (tester) async {
+    final said = await _swept(
+      tester,
+      SizedBox.square(
+        dimension: 30,
+        child: ClipRect(
+          child: OverflowBox(
+            minWidth: 48,
+            maxWidth: 48,
+            minHeight: 48,
+            maxHeight: 48,
+            child: _tap(48),
+          ),
+        ),
+      ),
+    );
+    expect(said, contains('"Small" ('));
+    expect(said, contains('takes a finger at 30x30'));
+  });
+
+  testWidgets('a tap covered by a part that takes the pointer takes what '
+      'is left', (tester) async {
+    final said = await _swept(
+      tester,
+      SizedBox.square(
+        dimension: 48,
+        child: Stack(
+          children: [
+            _tap(48),
+            const Positioned(
+              left: 0,
+              top: 0,
+              right: 0,
+              height: 32,
+              child: AbsorbPointer(child: ColoredBox(color: Colors.black)),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(said, contains('takes a finger at 48x16'));
+  });
+
+  testWidgets('a tap is found by what its recognizer does, not its name', (
+    tester,
+  ) async {
+    final said = await _swept(
+      tester,
+      Semantics(
+        button: true,
+        label: 'Poke',
+        onTap: () {},
+        excludeSemantics: true,
+        child: RawGestureDetector(
+          behavior: HitTestBehavior.opaque,
+          gestures: {
+            _Poke: GestureRecognizerFactoryWithHandlers<_Poke>(
+              _Poke.new,
+              (r) => r.onTap = () {},
+            ),
+          },
+          child: const SizedBox.square(dimension: 30),
+        ),
+      ),
+    );
+    expect(said, contains('"Poke" ('));
+    expect(said, contains('takes a finger at 30x30'));
+  });
+
+  testWidgets('a layer the first touch puts away is looked under', (
+    tester,
+  ) async {
+    final said = await _swept(
+      tester,
+      SizedBox.square(
+        dimension: 96,
+        child: Stack(
+          children: [
+            Center(child: _tap(48)),
+            Positioned.fill(
+              child: UntilTouched(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(said, isNot(contains('"Small"')));
   });
 }

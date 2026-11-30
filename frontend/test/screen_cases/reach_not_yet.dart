@@ -34,11 +34,13 @@ const reachNotYet = {
     '03\'s steppers\' minus and plus, and 02\'s seats, are 44 round '
         '(ValueStepper.glyph, Sizes.touch)',
   ),
-  'Fanned': NotYet(
+  '_DeckStrip': NotYet(
     '02-table-9-long',
-    Size(22, 29),
-    '02\'s deck strip fans the deck as thumbnails that fit the page; 48 '
-        'cards would take the strip to more lines',
+    Size(21, 25),
+    '02\'s deck strip fans the deck as thumbnails that fit the page, each '
+        'card tilted over the next one\'s edge; 48 cards would take the '
+        'strip to more lines (the strip, not the kit\'s Fanned: a fan '
+        'anywhere else is held to 48)',
   ),
   'DeckPile': NotYet(
     '08-talk-9',
@@ -55,10 +57,20 @@ const reachNotYet = {
 };
 
 /// The kit's pieces a finger takes and a screen reader does not, by the piece
-/// (as [reachNotYet]), each with why and where a screen reader has it instead.
+/// (as [reachNotYet]) and only on the piece's own detector (a part inside it
+/// is held to the rule), each with why and where a screen reader has it
+/// instead.
 const reachUnspoken = {
   'EndBoardWindow':
       'at night a tap anywhere on the end board is the next step (a swipe the '
       'one before or after); a screen reader has it on the banner, which says '
       'the step and taps on (end_board_sky.dart, _NightBanner)',
+};
+
+/// What the reach rule's finder (`tapTakers`, test/helpers/settled_parts.dart)
+/// leaves out on purpose, by the widget round it, with its size and where.
+const reachLeftOut = {
+  'TextFieldTapRegion':
+      '01-join\'s text field selection handle, 31x31: Flutter\'s own, it '
+      'moves the caret and presses nothing',
 };

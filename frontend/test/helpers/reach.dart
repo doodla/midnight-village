@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 import '../screen_cases/reach_not_yet.dart';
 import 'settled_parts.dart';
@@ -14,17 +15,21 @@ import 'settled_parts.dart';
 // press check's own list), never from the screen reader's: a tap hidden from
 // the screen reader still counts, and nothing is skipped for where it lies
 // (at the screen's edge, first in a scroll view, scrolled out of view, last
-// in a sheet). Each is sized by the area that takes the pointer, found by
-// hit-testing the detector itself: padding round a part that takes no hit is
+// in a sheet). Each is sized by the area that takes the pointer: each point
+// is hit-tested from the screen's root (or, in a scroll view, from what it
+// scrolls) and counts only when the hit reaches the detector, so padding that
+// takes no hit, a clip round it and a part over it that takes the pointer are
 // not counted. Its screen reader's node is found by where it lies: the node
 // that taps or holds and lies most on it, unless another detector lies more
-// on that node. A kit piece on [reachNotYet] keeps the size it is listed at
-// until its pass, never less; one on [reachUnspoken] says where a screen
-// reader has what it does instead.
+// on that node. A piece on [reachNotYet] keeps the size it is listed at until
+// its pass, never less; one on [reachUnspoken] says where a screen reader has
+// what it does instead.
 // What it cannot catch: a part drawn smaller than its hit area (it looks
 // small and touches big), a hit area of an odd shape, measured across the
-// point nearest its middle that takes the finger, and a node that lies on a
-// detector but does something else.
+// point nearest its middle that takes the finger, a gap under 4 px across it
+// (walked 4 px apart, its edges then found to a quarter pixel), and a node
+// that lies on a detector but does something else. A raw [Listener] is no
+// case: lib/ has only those reach_listeners_test.dart lets through.
 
 /// What a finger needs, both ways.
 const fingerSide = 48.0;
@@ -75,9 +80,13 @@ List<Reach> reaches(WidgetTester tester) {
       if (ModalRoute.of(e)?.isCurrent ?? true) e,
   ];
   final spoken = _spoken({for (final e in takers) e: _drawn(e)});
+  final away = [
+    for (final e in find.byType(UntilTouched).evaluate())
+      if (e.renderObject case final RenderBox box) box,
+  ];
   return [
     for (final e in takers)
-      _reach(e, spoken[e] ?? (_seen(tester, e) ? null : _round(e))),
+      _reach(e, spoken[e] ?? (_seen(tester, e) ? null : _round(e)), away),
   ];
 }
 
@@ -118,11 +127,11 @@ Rect _drawn(Element e) {
   );
 }
 
-Reach _reach(Element detector, SemanticsNode? node) {
+Reach _reach(Element detector, SemanticsNode? node, List<RenderBox> away) {
   final data = node?.getSemanticsData();
   return Reach(
     detector: detector,
-    hit: hitArea(detector.renderObject! as RenderBox),
+    hit: hitArea(detector.renderObject! as RenderBox, away: away),
     label: [
       data?.label ?? '',
       data?.tooltip ?? '',
@@ -130,13 +139,20 @@ Reach _reach(Element detector, SemanticsNode? node) {
     pressable: data != null,
     part: partOf(detector),
     listed: _nearest(detector, reachNotYet.keys),
-    unspoken: _nearest(detector, reachUnspoken.keys),
+    unspoken: _nearest(detector, reachUnspoken.keys, own: true),
   );
 }
 
-/// The nearest of [pieces] round [detector], itself first.
-String? _nearest(Element detector, Iterable<String> pieces) {
+/// The nearest of [pieces] round [detector], itself first. [own]: only when
+/// [detector] is the piece's own, no other detector between them (a part
+/// inside the piece is held to the rule).
+String? _nearest(
+  Element detector,
+  Iterable<String> pieces, {
+  bool own = false,
+}) {
   String? found;
+  var mine = true;
   void ask(Element e) {
     final name = '${e.widget.runtimeType}';
     if (pieces.contains(name)) found = name;
@@ -145,11 +161,15 @@ String? _nearest(Element detector, Iterable<String> pieces) {
   ask(detector);
   if (found == null) {
     detector.visitAncestorElements((e) {
+      if (own && takesTapOrHold(e.widget)) {
+        mine = false;
+        return false;
+      }
       ask(e);
       return found == null;
     });
   }
-  return found;
+  return mine ? found : null;
 }
 
 /// The screen reader's node that does what each detector does, by where they
@@ -193,16 +213,50 @@ Map<Element, SemanticsNode> _spoken(Map<Element, Rect> takers) {
 
 double _area(Rect r) => r.width <= 0 || r.height <= 0 ? 0 : r.width * r.height;
 
-/// How far apart, in half pixels, the hit area is walked.
-const _step = 0.5;
+/// How far apart the hit area is first walked, and how near its edge is
+/// then found, in screen pixels.
+const _stride = 4.0;
+const _edge = 0.25;
+
+/// The box a finger's hit on [box] is asked from: the screen's root, or the
+/// content of the nearest scroll view round it (a scroll brings a part into
+/// reach, so what lies over the scroll view is not counted).
+RenderBox _askedFrom(RenderBox box) {
+  var top = box;
+  for (var p = box.parent; p is RenderBox; p = p.parent) {
+    if (p is RenderAbstractViewport) break;
+    top = p;
+  }
+  return top;
+}
 
 /// The area of [box] that takes a finger, on the screen: across and down
 /// through the point nearest its middle that takes one (turned and scaled as
-/// drawn). Zero when no point of it does.
-Size hitArea(RenderBox box) {
+/// drawn). A point counts when a finger there, hit-tested from the screen's
+/// root ([_askedFrom]), reaches [box]: a clip round it or a part over it that
+/// takes the pointer is not counted; a layer on [away] (an [UntilTouched]: the
+/// first touch puts it away) is looked under. Zero when no point of it does.
+Size hitArea(RenderBox box, {List<RenderBox> away = const []}) {
   final size = box.size;
-  bool hits(Offset p) => box.hitTest(BoxHitTestResult(), position: p);
+  final top = _askedFrom(box);
+  final toTop = box.getTransformTo(top);
   final toScreen = box.getTransformTo(null);
+  bool reaches(HitTestResult result) =>
+      result.path.any((entry) => identical(entry.target, box));
+  bool hits(Offset p) {
+    final result = BoxHitTestResult();
+    top.hitTest(result, position: MatrixUtils.transformPoint(toTop, p));
+    if (reaches(result)) return true;
+    for (final layer in away) {
+      if (!result.path.any((entry) => identical(entry.target, layer))) {
+        continue;
+      }
+      final under = _under(layer, MatrixUtils.transformPoint(toScreen, p));
+      return under != null && reaches(under);
+    }
+    return false;
+  }
+
   double apart(Offset a, Offset b) =>
       (MatrixUtils.transformPoint(toScreen, a) -
               MatrixUtils.transformPoint(toScreen, b))
@@ -221,25 +275,44 @@ Size hitArea(RenderBox box) {
   for (final seed in seeds) {
     if (!hits(seed)) continue;
     double end(double dir, bool sideways, double limit, double scale) {
-      var v = sideways ? seed.dx : seed.dy;
-      final from = v;
-      while ((v - from).abs() * scale < fingerSide) {
-        final next = v + dir * _step;
-        if (next <= 0 || next >= limit) return dir < 0 ? 0 : limit;
-        final p = sideways ? Offset(next, seed.dy) : Offset(seed.dx, next);
-        if (!hits(p)) return v + dir * _step / 2;
-        v = next;
+      Offset at(double v) => sideways ? Offset(v, seed.dy) : Offset(seed.dx, v);
+      final from = sideways ? seed.dx : seed.dy;
+      final far = from + dir * fingerSide / scale;
+      final last = dir < 0 ? math.max(0.0, far) : math.min(limit, far);
+      final stride = _stride / scale;
+      var inside = from;
+      double? outside;
+      while (outside == null) {
+        final next = inside + dir * stride;
+        if ((next - last) * dir >= 0) {
+          final edge = last - dir * math.min(_edge / scale, stride) / 4;
+          if (hits(at(edge))) return last;
+          outside = edge;
+        } else if (hits(at(next))) {
+          inside = next;
+        } else {
+          outside = next;
+        }
       }
-      return v;
+      var out = outside;
+      while ((out - inside).abs() * scale > _edge) {
+        final mid = (inside + out) / 2;
+        if (hits(at(mid))) {
+          inside = mid;
+        } else {
+          out = mid;
+        }
+      }
+      return (inside + out) / 2;
     }
 
     final left = end(-1, true, size.width, across);
     final right = end(1, true, size.width, across);
-    final top = end(-1, false, size.height, down);
+    final topEdge = end(-1, false, size.height, down);
     final bottom = end(1, false, size.height, down);
     final found = Size(
       apart(Offset(left, seed.dy), Offset(right, seed.dy)),
-      apart(Offset(seed.dx, top), Offset(seed.dx, bottom)),
+      apart(Offset(seed.dx, topEdge), Offset(seed.dx, bottom)),
     );
     if (math.min(found.width, found.height) >
         math.min(best.width, best.height)) {
@@ -248,6 +321,33 @@ Size hitArea(RenderBox box) {
     if (++tried == 3 || _roomy(best)) break;
   }
   return best;
+}
+
+/// What a finger at [global] reaches with [layer] put away: the stack it
+/// lies in, asked without it.
+HitTestResult? _under(RenderBox layer, Offset global) {
+  RenderObject child = layer;
+  var stack = layer.parent;
+  while (stack != null && stack is! RenderStack) {
+    child = stack;
+    stack = stack.parent;
+  }
+  if (stack is! RenderStack) return null;
+  final local = stack.globalToLocal(global);
+  for (var c = stack.lastChild; c != null; c = stack.childBefore(c)) {
+    if (identical(c, child)) continue;
+    final at = c;
+    final result = BoxHitTestResult();
+    final offset = (c.parentData! as StackParentData).offset;
+    if (result.addWithPaintOffset(
+      offset: offset,
+      position: local,
+      hitTest: (r, p) => at.hitTest(r, position: p),
+    )) {
+      return result;
+    }
+  }
+  return null;
 }
 
 bool _roomy(Size s) =>

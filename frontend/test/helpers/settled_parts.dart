@@ -283,12 +283,26 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
   return problems.toSet().toList();
 }
 
-/// Whether [widget] takes a tap or a hold (a detector with such a gesture).
+/// Whether [widget] takes a tap or a hold: a detector with a recognizer that
+/// is one by what it is (its class, whatever its name).
 bool takesTapOrHold(Widget widget) =>
     widget is RawGestureDetector &&
-    widget.gestures.keys.any(
-      (type) => '$type'.contains('Tap') || '$type'.contains('LongPress'),
+    widget.gestures.entries.any(
+      (g) => _tapsOrHolds.putIfAbsent(g.key, () {
+        final recognizer = g.value.constructor();
+        final takes =
+            recognizer is BaseTapGestureRecognizer ||
+            recognizer is BaseTapAndDragGestureRecognizer ||
+            recognizer is LongPressGestureRecognizer ||
+            recognizer is DoubleTapGestureRecognizer ||
+            recognizer is MultiTapGestureRecognizer ||
+            recognizer is SerialTapGestureRecognizer;
+        recognizer.dispose();
+        return takes;
+      }),
     );
+
+final _tapsOrHolds = <Type, bool>{};
 
 /// The detector a finger at [point] reaches first that takes a tap or a
 /// hold: the nearest one round the frontmost thing hit.
@@ -354,7 +368,8 @@ List<(Offset, String, Element)> _takers(WidgetTester tester, Rect screen) {
 /// another part, at the screen's edge, scrolled out of view), in the tree's
 /// order: what the press check ([touchProblems]) and the sweep's reach rule
 /// (`reachProblems`, screen_sweep.dart) ask. Left out: a text field and its
-/// handles (they never press, and the field's height is `SkinField`'s), a
+/// handles (they never press, and the field's height is `SkinField`'s; named
+/// with its size in `reachLeftOut`, reach_not_yet.dart), a
 /// layer whose touch only puts something away (a sheet's [ModalBarrier], the
 /// kit's [UntilTouched]), what no finger can reach (not painted, or under an
 /// [IgnorePointer]), and the page itself: a detector as wide as the screen and

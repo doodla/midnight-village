@@ -179,10 +179,8 @@ void main() {
     );
   });
 
-  test('the reach to-do names only pieces the kit has', () {
-    final kit = [
-      for (final f in libFiles(under: const ['lib/design_system'])) f.code,
-    ].join('\n');
+  test('the reach to-do names only pieces the app has', () {
+    final kit = [for (final f in libFiles()) f.code].join('\n');
     final stale = [
       for (final piece in reachNotYet.keys)
         if (!RegExp('class $piece\\b').hasMatch(kit)) piece,
