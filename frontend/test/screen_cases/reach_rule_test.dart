@@ -83,6 +83,45 @@ void main() {
     expect(unpressed, contains('a screen reader cannot press'));
   });
 
+  testWidgets('a tap hidden on another part\'s node cannot be pressed', (
+    tester,
+  ) async {
+    final said = await _swept(
+      tester,
+      SizedBox(
+        width: 120,
+        height: 160,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Semantics(
+                label: 'Card',
+                onTap: () {},
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              top: 0,
+              child: GestureDetector(
+                excludeFromSemantics: true,
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: const SizedBox.square(dimension: 48),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(said, contains('a screen reader cannot press'));
+    expect(said, isNot(contains('"Card"')));
+  });
+
   testWidgets('a tap hidden from the screen reader is measured', (
     tester,
   ) async {
