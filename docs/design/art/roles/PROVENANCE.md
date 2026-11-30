@@ -50,9 +50,6 @@ the request header). Raw results: `raw/<id>.png`.
 4. Shadow: the model's own cut-paper cast shadows kept; no frame, so no lip shadow added.
 5. Saved as JPEG quality 92. The kept three are `werewolf_lunge|stare|snarl.jpg` here; the script is `finish_werewolf.py`.
 
-sheet.png: row 1 the current portrait and A to E at 288 x 384; row 2 each at 56 px wide on the indigo ground
-beside the Seer and Minion (tools/sheet.py).
-
 ### Prompts
 
 Each prompt is the idea followed by the shared style paragraph (the last paragraph of every prompt file in

@@ -183,8 +183,8 @@ with no motor, or with touch feedback off in the system; the browser on iPhone a
 
 ## 4. The micro-interactions
 
-One row per moment. "Today" says what the code does where it is not yet the target. Reduce
-motion: "cut" is the end state at once; "same" is unchanged.
+One row per moment ("Today": what the code does where it is not yet the target). Reduce motion:
+"cut" is the end state at once; "same" is unchanged.
 
 ### Join (01)
 

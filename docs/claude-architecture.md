@@ -170,7 +170,8 @@ owner's connectors (about 70k tokens), `Skill` the account's whole skill listing
 `correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
 `.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
 From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`; `test_lead_skills.py`), and the lead's
-`to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked, each reached by its description, trigger first.
+`to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked
+(the owner, 29 Nov 2026: "To spec and to tickets have to be model invocable. I'm not gonna be running them."), each reached by its description, trigger first.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
 capped per file but not in the surface (`tool/context_budget.py`). An agent names the skill and its file in the
 step that uses it and reads it then; `test_agent_briefs.py` fails a named skill an agent cannot load.
