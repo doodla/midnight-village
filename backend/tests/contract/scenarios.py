@@ -769,6 +769,15 @@ def doppelganger_table(run: Recording) -> Table:
         about="/me/ for the player standing in as host.",
     )
     t.record(
+        "game/me_discussion_beside_acting_host",
+        "GET",
+        "Cleo",
+        ME,
+        status=200,
+        about="/me/ in the same talk for a seat beside the stand-in host (the "
+        "Werewolf): a phone the stand-in's is compared with.",
+    )
+    t.record(
         "game/end_discussion_not_a_player",
         "POST",
         OUTSIDER,
@@ -2032,6 +2041,15 @@ def _six_results_table(run: Recording) -> None:
         status=200,
         about="/me/ in the talk: the Doppelganger-Minion's night results (her look, "
         "then the Werewolves she saw).",
+    )
+    t.record(
+        "game/me_discussion_beside_doppelganger_minion",
+        "GET",
+        "Fin",
+        ME,
+        status=200,
+        about="/me/ in the same talk for a Villager, who slept: a phone the "
+        "Doppelganger-Minion's is compared with.",
     )
 
 
