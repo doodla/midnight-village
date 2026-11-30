@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/models/role.dart';
@@ -13,6 +11,7 @@ import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/finger.dart';
 
@@ -86,21 +85,25 @@ void main() {
       r'\b(showModalBottomSheet|showDialog|showGeneralDialog|showCupertinoDialog|showCupertinoModalPopup|showMenu)\s*[<(]',
     );
     final artRole = RegExp(r'\bart\.role\(');
-    for (final file in Directory('lib').listSync(recursive: true)) {
-      if (file is! File || !file.path.endsWith('.dart')) continue;
-      if (file.path.endsWith('.g.dart')) continue;
-      final text = file.readAsStringSync();
-      // Only the art set itself and the precache name a role's picture
-      // without a game (`context.roleArt` is the way a screen draws one).
-      if (!file.path.endsWith('skin/werewolf_portrait.dart') &&
-          !file.path.endsWith('primitives/art_precache.dart')) {
-        expect(artRole.hasMatch(text), isFalse, reason: file.path);
-      }
-      if (!file.path.startsWith('lib/design_system/')) {
-        expect(direct.hasMatch(text), isFalse, reason: file.path);
-      } else if (!file.path.endsWith('primitives/sheet_scaffold.dart')) {
-        expect(direct.hasMatch(text), isFalse, reason: file.path);
-      }
+    for (final file in libFiles(
+      generated: false,
+      allowed: const {
+        'lib/design_system/skin/werewolf_portrait.dart':
+            'the game\'s portrait: a role\'s picture read for its game',
+        'lib/design_system/primitives/art_precache.dart':
+            'the precache names a role\'s picture without a game',
+      },
+    )) {
+      expect(artRole.hasMatch(file.text), isFalse, reason: file.path);
+    }
+    for (final file in libFiles(
+      generated: false,
+      allowed: const {
+        'lib/design_system/primitives/sheet_scaffold.dart':
+            'the one place a route is opened by hand',
+      },
+    )) {
+      expect(direct.hasMatch(file.text), isFalse, reason: file.path);
     }
   });
 }

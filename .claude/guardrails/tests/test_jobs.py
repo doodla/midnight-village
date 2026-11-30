@@ -11,15 +11,18 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
+import fcntl
 import io
 import json
 import os
+import queue
 import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import unittest.mock
@@ -29,6 +32,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground
+import heavy
 import job_run
 import jobs
 from job_run import FAILED
@@ -200,7 +204,15 @@ class Joining(Job):
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
     def git(self, *args):
-        base = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t"]
+        base = [
+            "git",
+            "-C",
+            str(self.root),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+        ]
         subprocess.run([*base, *args], check=True)
 
     def commit(self, name):
@@ -308,13 +320,17 @@ class Joining(Job):
                         [line] = [x for x in out.splitlines() if "older files" in x]
                         for name in names:
                             self.assertIn(name, line)
-                self.assertFalse(jobs.result_of(path).read_text().startswith("**PASSED**"))
+                self.assertFalse(
+                    jobs.result_of(path).read_text().startswith("**PASSED**")
+                )
                 (self.root / "f.txt").write_text("good\n")
                 (self.root / "new.txt").unlink(missing_ok=True)
                 said, out = self.ask(job)
                 self.assertEqual(said, 0, out)
                 self.assertIn("for the files", out)
-                self.assertTrue(jobs.result_of(path).read_text().startswith("**PASSED**"))
+                self.assertTrue(
+                    jobs.result_of(path).read_text().startswith("**PASSED**")
+                )
 
     def test_a_commit_of_the_files_a_job_ran_on_changes_nothing(self):
         (self.root / "other.txt").write_text("x")
@@ -450,9 +466,17 @@ class Standing(Job):
         go_a, wait_a = self.gate("a")
         go_b, wait_b = self.gate("b")
         with unittest.mock.patch.dict(os.environ, {"HEAVY_SLOTS": "1"}):
+            gate = self.slow_to_queue()
             first = self.start("first", [("first", self.root, self.py(wait_a))])
             until(
-                lambda: "slot" in self.status("first-1"),
+                lambda: "not waiting for the queue" in self.status("first-1"),
+                "the first's step runs, its queue command not yet in the queue",
+                self.running(first),
+            )
+            self.assertNotIn("in slot", self.status("first-1"))
+            os.close(gate)
+            until(
+                lambda: "in slot 1 of the heavy queue" in self.status("first-1"),
                 "the first holds the slot",
                 self.running(first),
             )
@@ -465,7 +489,11 @@ class Standing(Job):
                 "the second says it is queued",
                 self.running(second),
             )
-            self.assertTrue(jobs.result_of(second).read_text().startswith("**QUEUED**"))
+            until(
+                lambda: jobs.result_of(second).read_text().startswith("**QUEUED**"),
+                "the second's result says it is queued",
+                self.running(second),
+            )
             go_a.write_text("")
             self.ended(first)
             until(
@@ -476,6 +504,17 @@ class Standing(Job):
             go_b.write_text("")
             self.ended(second)
             self.assertIn("PASSED", self.status("second-1"))
+
+    def slow_to_queue(self) -> int:
+        """Holds the queue's gate, as a busy machine holds up a queue command on its way in:
+        until it is let go the step runs and holds no slot. A wait that took any line
+        naming slots for holding one ("0 of 1 slots busy") let the second job take the
+        only slot, so it was never queued (300 s, a hand-over's guardrail run)."""
+        root = heavy.state_dir()
+        root.mkdir(parents=True, exist_ok=True)
+        gate = heavy.open_lock(root / "gate.lock")
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        return gate
 
     def status(self, job: str) -> str:
         out = io.StringIO()
@@ -488,6 +527,132 @@ class Standing(Job):
         self.start("lister", [("lister", self.root, self.py(wait))])
         self.assertIn("job lister-1", "\n".join(jobs.listing()))
         go.write_text("")
+
+
+class OneWriter(Job):
+    """A hand-over's guardrail run: a job nobody stopped said STOPPED after 1 s, "the run was
+    killed outright". `just heavy --status` saved the job's state as its run did; both wrote
+    one part file, the look's rename took the run's and the run's own rename failed and
+    ended it. Only the run writes a job while it lives; a look writes only what it read
+    after the run let go; and no two writers share a part file."""
+
+    def lost(self) -> tuple[Path, dict]:
+        path = jobs.named("lost")
+        state = {
+            "job": path.parent.name, "what": "lost", "root": str(self.root),
+            "cwd": str(self.root), "key": "", "files": "", "created": time.time(),
+            "steps": [{"what": "lost", "folder": str(self.root), "command": ["true"],
+                       "status": job_run.PASSED, "seconds": 0}],
+        }  # fmt: skip
+        return path, state
+
+    def test_two_writers_of_a_jobs_files_at_once_each_land_whole(self):
+        path, state = self.lost()
+        first, second = {**state, "what": "first"}, {**state, "what": "second"}
+        reached, go_on, errors = queue.Queue(), queue.Queue(), []
+        real = os.replace
+
+        def paused(src, dst, *rest):
+            if threading.current_thread().name == "run":
+                reached.put(Path(dst).name)
+                go_on.get()
+            return real(src, dst, *rest)
+
+        def run():
+            try:
+                jobs.publish(first, path)
+            except OSError as error:
+                errors.append(repr(error))
+
+        writer = threading.Thread(target=run, name="run", daemon=True)
+        looks = {
+            "state.json": lambda: job_run.save(second, path),
+            "result.md": lambda: jobs.write_result(second, path),
+        }
+        with unittest.mock.patch.object(os, "replace", paused):
+            writer.start()
+            for _ in looks:
+                until(
+                    lambda: not reached.empty() or not writer.is_alive(),
+                    "the run's write waits for its rename",
+                )
+                if reached.empty():
+                    break
+                looks[reached.get()]()
+                go_on.put(None)
+            writer.join(BOUND)
+        self.assertEqual(
+            errors,
+            [],
+            "job_run.py whole(): a look's write took the run's part file and the run's"
+            " rename failed, which ends the run (STOPPED, killed outright). Fix: a part"
+            " file of the writer's own",
+        )
+        self.assertEqual(job_run.load(path)["what"], "first")
+        self.assertIn("`first`", jobs.result_of(path).read_text())
+        self.assertEqual([p.name for p in path.parent.glob(".*part")], [])
+
+    def ran(self, gate: str) -> tuple[Path, Path]:
+        go, wait = self.gate(gate)
+        path = self.start("end", [("end", self.root, self.py(wait))])
+        until(
+            lambda: (job_run.load(path) or {}).get("run")
+            and job_run.load(path)["steps"][0]["status"] == job_run.RUNNING,
+            "the step runs",
+            self.running(path),
+        )
+        return path, go
+
+    def test_a_look_at_a_live_job_writes_none_of_its_files(self):
+        path, go = self.ran("go")
+        wrote = []
+        with unittest.mock.patch.object(job_run, "whole", lambda p, t: wrote.append(p)):
+            self.assertIn("RUNNING", self.status(path))
+        self.assertEqual(
+            wrote,
+            [],
+            "jobs.py status: a look wrote a live job's files beside its run. Fix: only"
+            " the run writes a job while it lives; the look prints what it found",
+        )
+        go.write_text("")
+        self.ended(path)
+
+    def test_a_look_the_run_ends_under_never_writes_over_its_end(self):
+        """The look reads the job as it runs, the run ends and lets go, then the look sees no
+        run: it must not write its old copy (no end, so STOPPED) over the PASSED."""
+        for asked in ("status", "ask"):
+            with self.subTest(asked):
+                self.stop_running()
+                path, go = self.ran(f"go-{asked}")
+                real, looked = jobs.load, []
+
+                def load_as_it_ends(p):
+                    state = real(p)
+                    if not looked:
+                        looked.append(p)
+                        go.write_text("")
+                        until(lambda: not jobs.alive(path), "the run ended")
+                    return state
+
+                with unittest.mock.patch.object(jobs, "load", load_as_it_ends):
+                    if asked == "status":
+                        out = self.status(path)
+                    else:
+                        out = self.ask(path.parent.name)[1]
+                self.assertEqual(
+                    jobs.verdict(job_run.load(path)),
+                    "PASSED",
+                    f"jobs.py look: `just heavy --{asked}` read the job before its run"
+                    " ended and wrote that copy over its end. Fix: see the run first,"
+                    f" read the state after.\n{out}",
+                )
+                self.assertIn("PASSED", self.status(path))
+
+    def status(self, path: Path) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            jobs.status(path.parent.name)
+        return out.getvalue()
 
 
 class KilledOutright(Job):

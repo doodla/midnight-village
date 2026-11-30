@@ -18,8 +18,9 @@
 
 Each break (tool/breaks_server.py, breaks_tools.py, breaks_app.py) is a small realistic
 mistake, the CLAUDE.md promise it breaks, and the focused tests that must FAIL on it. Each
-is put into a throwaway copy of the tree (never this checkout), its tests are run there,
-and the copy is put back. `just prove-guards` fails when:
+is put into a throwaway copy of the tree (never this checkout; with its backend/.env, or the
+local login when it has none), its tests are run there, and the copy is put back. A broken
+run prints its first error lines, then its last. `just prove-guards` fails when:
 
 - a break survives (its tests pass with the mistake in);
 - a break no longer applies (the code it lands in moved: update it);
@@ -40,6 +41,7 @@ usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -125,15 +127,16 @@ def can_run(runner: str) -> bool:
 # ---- the copy and the run ----------------------------------------------------------
 
 
-def make_copy(dest: Path) -> None:
-    names = git(ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+def make_copy(dest: Path, root: Path = ROOT) -> None:
+    names = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     for name in [*filter(None, names.split("\0")), *EXTRAS]:
-        source = ROOT / name
+        source = root / name
         if source.is_file() and not source.is_symlink():
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
     quiet = {"capture_output": True, "check": True, "cwd": dest}
+    subprocess.run(["bash", "tool/ensure_env.sh"], **quiet)
     subprocess.run(["git", "init", "-q"], **quiet)
     subprocess.run(["git", "add", "-A"], **quiet)
     subprocess.run(
@@ -234,7 +237,20 @@ def resample(copy: Path, env: dict) -> str | None:
     )
     if done.returncode == 0:
         return None
-    return "re-recording the samples failed: " + (done.stdout + done.stderr)[-300:]
+    return "re-recording the samples failed: " + " / ".join(
+        first_errors(done.stdout + done.stderr)
+    )
+
+
+ERROR_LINE = re.compile(r"^(E {2,}\S|\w*(Error|Exception)\b|ERROR\b|error:|fatal:)")
+
+
+def first_errors(output: str, count: int = 4) -> list[str]:
+    """The first lines that say what went wrong (pytest's `E   `, an exception, `error:`),
+    or the first lines when none does: the last lines are a summary of the stop, not why."""
+    lines = [line.strip()[:200] for line in output.splitlines() if line.strip()]
+    said = [line for line in lines if ERROR_LINE.match(line)]
+    return (said or lines)[:count]
 
 
 def run_one(m: Break, copy: Path, every: bool = False) -> dict:
@@ -305,7 +321,10 @@ def run_one(m: Break, copy: Path, every: bool = False) -> dict:
                 ["git", "checkout", "-q", "--", "contract_samples"], cwd=copy
             )
             subprocess.run(["git", "clean", "-fdq", "--", "contract_samples"], cwd=copy)
-    tail = "\n".join(result["tail"].strip().splitlines()[-TAIL:])
+    tail = result["tail"].strip().splitlines()[-TAIL:]
+    if result["status"] == "broken" and tail:
+        tail = [*first_errors(result["tail"]), "...", *tail]
+    tail = "\n".join(tail)
     return {**result, "tail": tail, "seconds": round(time.monotonic() - started)}
 
 
@@ -405,7 +424,9 @@ def run_all(breaks, jobs: int, every: bool = False) -> list[dict]:
 MODEL_VERDICTS = ("play-tester",)
 
 
-def redundancy(killed: dict[str, set[str]]) -> dict[str, tuple[str, dict[str, set[str]]]]:
+def redundancy(
+    killed: dict[str, set[str]],
+) -> dict[str, tuple[str, dict[str, set[str]]]]:
     """Per guard file: its verdict and, for each break it kills, the other guards that kill it.
 
     `killed` maps a break to the guard files seen failing on it. A model's verdict (the
@@ -418,7 +439,9 @@ def redundancy(killed: dict[str, set[str]]) -> dict[str, tuple[str, dict[str, se
     out = {}
     for guard, rows in by_guard.items():
         sole = sorted(name for name, others in rows.items() if not others)
-        shown = ", ".join(sole[:3]) + (f" and {len(sole) - 3} more" if len(sole) > 3 else "")
+        shown = ", ".join(sole[:3]) + (
+            f" and {len(sole) - 3} more" if len(sole) > 3 else ""
+        )
         verdict = f"sole killer of {shown}" if sole else "redundant by breaks"
         out[guard] = (verdict, rows)
     return out
@@ -452,7 +475,9 @@ def redundant(guards: list[str], runners: list[str], jobs: int) -> int:
         if (not guards or set(guards) & set(m.killers())) and m.runner() in runners
     ]
     for m in [m for m in chosen if not can_run(m.runner())]:
-        print(f"prove-guards: {m.name} skipped: no {m.runner()} here, the table is partial")
+        print(
+            f"prove-guards: {m.name} skipped: no {m.runner()} here, the table is partial"
+        )
     chosen = [m for m in chosen if can_run(m.runner())]
     started = time.monotonic()
     print(f"prove-guards --redundant: {len(chosen)} break(s), every killer of each")

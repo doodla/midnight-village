@@ -13,11 +13,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// with `fromJson`; a test that walks the widget tree itself while looping
 /// the recorded roles (a hand-built "same for every role" comparison: the
 /// first sealed-talk test's missed three leaks; `sameForEveryRole` in
-/// `test/helpers/same_for_every_role.dart` records it whole). Each rule names
-/// the only files allowed to match it, and why. What it cannot see: a
-/// literal map put in a variable first and parsed later, a mock of a class it
-/// does not list, or a per-role comparison made of `getRect` or `find.text`
-/// over a hand-written list of samples.
+/// `test/helpers/same_for_every_role.dart` records it whole). And the way
+/// around the scans of the app: a test's own loop over `lib/` instead of
+/// `libFiles` (lib_scan.dart, held to all of it). Each rule names the only
+/// files allowed to match it, and why. What it cannot see: a literal map put
+/// in a variable first and parsed later, a mock of a class it does not list,
+/// a per-role comparison made of `getRect` or `find.text` over a hand-written
+/// list of samples, or a folder listed through a variable that holds a
+/// `Directory`.
 void main() {
   final rules = <_Rule>[
     _Rule(
@@ -97,6 +100,26 @@ void main() {
       allowed: const {
         // The recorder itself.
         'test/helpers/same_for_every_role.dart',
+      },
+    ),
+    _Rule(
+      'its own loop over lib/ (read it with libFiles, lib_scan.dart)',
+      example: "for (final f in Directory('lib').listSync(recursive: true)) {}",
+      RegExp(r'''Directory\(\s*r?['"]lib(/|['"])'''),
+      allowed: const {},
+    ),
+    _Rule(
+      'a listing of a folder it names by a variable (lib/ is read by libFiles)',
+      example: "Directory(root)\n    .listSync(recursive: true)",
+      RegExp(
+        r'''Directory\(\s*([A-Za-z_$]|r?['"][^'"]*\$)[^;]*?\)\s*\.\.?\s*'''
+        r'list(Sync)?\(',
+      ),
+      allowed: const {
+        // test/ and test_screens/, not the app.
+        'test/design_system/night/night_fixture_sources_test.dart',
+        // The Android launcher icons, not the app's code.
+        'test/platform/launcher_resources_test.dart',
       },
     ),
   ];

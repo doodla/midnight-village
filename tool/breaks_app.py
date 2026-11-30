@@ -2,6 +2,7 @@
 """The app's deliberate breaks (tool/prove_guards.py). They run where Flutter is: on GitHub in
 "Analyze and Format"; locally when `flutter` is on PATH."""
 
+from breaks_app_scans import SCANS
 from breaks_app_still import ROLE_ALIKE
 from breaks_kit import Break, Edit
 
@@ -595,3 +596,4 @@ APP: tuple[Break, ...] = (
     ),
 )
 APP += ROLE_ALIKE
+APP += SCANS

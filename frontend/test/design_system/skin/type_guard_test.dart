@@ -1,8 +1,8 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+
+import '../../helpers/lib_scan.dart';
 
 // The type scale is the owner's choice of 23 November 2026 ("Tight sizes, but
 // keep the serif names"; docs/design/type-audit.md). It has one home: the skin's
@@ -107,28 +107,18 @@ const _sites = [
   ),
 ];
 
-String _withoutComments(String source) => source
-    .split('\n')
-    .map((line) {
-      final at = line.indexOf('//');
-      return at < 0 ? line : line.substring(0, at);
-    })
-    .join('\n');
-
 /// Every hand-set style, scaling or text wrapper in lib/, as `path: line`.
 List<String> _hits() {
   final hits = <String>[];
-  for (final file in Directory('lib').listSync(recursive: true)) {
-    if (file is! File) continue;
+  for (final file in libFiles(
+    generated: false,
+    allowed: const {
+      'lib/$_tokens': 'the tokens: where the roles are set',
+      'lib/features/debug/': 'the developer toolbar, never a player screen',
+    },
+  )) {
     final path = file.path.substring('lib/'.length);
-    if (!path.endsWith('.dart') ||
-        path.endsWith('.g.dart') ||
-        path.endsWith('.freezed.dart') ||
-        path == _tokens ||
-        path.startsWith('features/debug/')) {
-      continue;
-    }
-    final source = _withoutComments(file.readAsStringSync());
+    final source = file.code;
     final lines = source.split('\n');
     for (final line in lines) {
       if (_setsStyle.hasMatch(line) || _scalesText.hasMatch(line)) {

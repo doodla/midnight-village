@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/skin/dress_inventory.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/parts_catalogue.dart';
 import '../../helpers/pump_skinned.dart';
 import 'paper_rules_test.dart' show paperScreens, paperSheets;
@@ -314,12 +315,13 @@ void main() {
 
   group('the inventory', () {
     final files = [
-      for (final f in Directory('lib/design_system/primitives').listSync())
+      for (final f in libFiles(
+        under: const ['lib/design_system/primitives'],
+        deep: false,
+      ))
         // A part file is its library's: the library's line covers it.
-        if (f is File &&
-            f.path.endsWith('.dart') &&
-            !f.readAsStringSync().startsWith('part of '))
-          'primitives/${f.uri.pathSegments.last}',
+        if (!f.text.startsWith('part of '))
+          f.path.replaceFirst('lib/design_system/', ''),
     ];
 
     test('every primitive file is a listed component or says why not', () {
@@ -459,17 +461,20 @@ void main() {
 
     List<String> scan(Map<String, String> sources) => [
       for (final MapEntry(key: path, value: source) in sources.entries)
-        if (!path.startsWith('lib/features/debug/'))
-          for (final (n, line) in source.split('\n').indexed)
-            if (!line.trimLeft().startsWith('//') && raw.hasMatch(line))
-              '$path:${n + 1}: ${line.trim()}',
+        for (final (n, line) in withoutComments(source).split('\n').indexed)
+          if (raw.hasMatch(line)) '$path:${n + 1}: ${line.trim()}',
     ];
 
     test('no screen draws its own button, chip, divider or border', () {
       final sources = {
-        for (final f in Directory('lib/features').listSync(recursive: true))
-          if (f is File && f.path.endsWith('.dart'))
-            f.path: f.readAsStringSync(),
+        for (final f in libFiles(
+          under: const ['lib/features'],
+          allowed: const {
+            'lib/features/debug/':
+                'the developer toolbar, never a player screen',
+          },
+        ))
+          f.path: f.text,
       };
       expect(sources, isNotEmpty);
       expect(

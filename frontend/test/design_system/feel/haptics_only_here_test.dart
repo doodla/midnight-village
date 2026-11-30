@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/lib_scan.dart';
+
 // Every vibration goes through `Haptics` (lib/design_system/feel/haptics.dart,
 // feel.md section 3): it is the one place that knows the night is silent and
 // that only three light names exist. A direct call to Flutter's own
@@ -9,12 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('nothing in lib/ calls HapticFeedback except Haptics', () {
     final offenders = [
-      for (final file in Directory('lib').listSync(recursive: true))
-        if (file is File &&
-            file.path.endsWith('.dart') &&
-            !file.path.endsWith('design_system/feel/haptics.dart') &&
-            file.readAsStringSync().contains('HapticFeedback'))
-          file.path,
+      for (final file in libFiles(
+        allowed: const {
+          'lib/design_system/feel/haptics.dart':
+              'Haptics, the one door to them',
+        },
+      ))
+        if (file.text.contains('HapticFeedback')) file.path,
     ];
     expect(offenders, isEmpty);
   });

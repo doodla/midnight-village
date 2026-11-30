@@ -1,5 +1,4 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -27,6 +26,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/hold_cue.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/pump_skinned.dart';
 import 'paper_components_test.dart' show paintCallsOf, paintCallsWithOwner;
 import 'paper_rules_test.dart'
@@ -114,15 +114,15 @@ void main() {
 
     test('every locked main button in lib/ is listed and says something', () {
       final found = <String>{};
-      for (final f in Directory('lib').listSync(recursive: true)) {
-        if (f is! File || !f.path.endsWith('.dart')) continue;
-        if (f.path.endsWith('primary_button.dart') ||
-            f.path.endsWith('secondary_button.dart')) {
-          continue;
-        }
-        if (RegExp(
-          r'(Primary|Secondary)Button\.locked\(',
-        ).hasMatch(f.readAsStringSync())) {
+      for (final f in libFiles(
+        allowed: const {
+          'lib/design_system/primitives/primary_button.dart':
+              'the class itself defines .locked',
+          'lib/design_system/primitives/secondary_button.dart':
+              'the class itself defines .locked',
+        },
+      )) {
+        if (RegExp(r'(Primary|Secondary)Button\.locked\(').hasMatch(f.text)) {
           found.add(f.path.replaceFirst('lib/', ''));
         }
       }

@@ -137,8 +137,8 @@ wall (GitHub is), and fails open.
 ## Guardrails (`.claude/guardrails/`)
 
 `runner.py` runs the rules in `config.toml` (deny or warn only; each, and adding one:
-`.claude/guardrails/README.md`). The lead keeps every connector (`test_no_connectors.py`). A test or check that scans repo files reads them
-from `tool/repo_files.py`, so a copy under `.claude/worktrees/` is never scanned.
+`.claude/guardrails/README.md`). The lead keeps every connector (`test_no_connectors.py`). A scan of repo files reads
+from `tool/repo_files.py` (no copy under `.claude/worktrees/`); app tests: `frontend/test/helpers/lib_scan.dart`.
 
 ## Agents (`.claude/agents/`, each pins model and effort)
 

@@ -147,10 +147,17 @@ class FastPart(Tip):
         self.assertFalse(marker.exists(), "nothing after the failure ran")
 
     def test_a_fast_step_still_running_at_the_bound_moves_to_the_background(self):
+        """At the bound the step still running is stopped and moves, with the rest, to the
+        background. What it held the builder is recorded: at least the bound, and the
+        stopping after it (seconds on a busy machine) is the bound's margin to the prompt
+        cache (test_no_recorded_foreground_stretch_of_this_tip_went_over_the_bound), so
+        no clock here: a run past the bound would have said "passed", not "moved"."""
+        pid = Path(self.tmp.name) / "slow-pid"
+        slow = f"import os, time; open({str(pid)!r}, 'w').write(str(os.getpid())); time.sleep(300)"
         state, path = self.state(
             [
                 ("fast quick", ".", [PY, "-c", "pass", "fast"]),
-                ("fast slow", ".", [PY, "-c", "import time; time.sleep(30)", "fast"]),
+                ("fast slow", ".", [PY, "-c", slow, "fast"]),
                 ("fast after", ".", [PY, "-c", "pass", "fast"]),
             ]
         )
@@ -158,13 +165,16 @@ class FastPart(Tip):
         with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 1.5):
             with contextlib.redirect_stdout(io.StringIO()):
                 said = handover_run.fast_part(state, path, started)
-        took = time.monotonic() - started
         self.assertEqual(said, "moved")
-        self.assertLess(took, 1.5 + 1.0, "the foreground ended at the bound")
         moved = [(s["status"], s["part"]) for s in state["steps"][1:]]
         self.assertEqual(moved, [(handover_file.WAITING, "slow")] * 2)
+        stat = Path(f"/proc/{pid.read_text() if pid.exists() else 0}/stat")
+        self.assertTrue(
+            not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z",
+            "the step still running at the bound was left running",
+        )
         [stretch] = handover_run.stretches(path)
-        self.assertLessEqual(stretch["seconds"], 1.5 + 0.5, "the recorded wait")
+        self.assertGreaterEqual(stretch["seconds"], 1.5, "the recorded wait")
         handover_run.publish(state, path)
         self.assertIn("Waited in the foreground: ", self.target.read_text())
 
@@ -322,6 +332,28 @@ class Background(Tip):
 
         until(gone, "the sleep a step left behind was stopped")
 
+    def test_a_failed_slow_step_leaves_the_others_to_run_and_say_their_results(self):
+        """One failed tool test cost the wide tests and the contact sheets: every step
+        after it said "not run". The slow steps need nothing of each other."""
+        marker = Path(self.tmp.name) / "after-ran"
+        state, path = self.state(
+            [
+                ("breaks", ".", [PY, "-c", "print('FAILED test_x'); raise SystemExit(1)"]),
+                ("after", ".", [PY, "-c", f"open({str(marker)!r}, 'w')"]),
+            ]
+        )
+        handover_run.start(path)
+        done = self.finish(path)
+        self.assertEqual(
+            [s["status"] for s in done["steps"]],
+            ["FAILED", "passed"],
+            "handover_run.py background: a failed slow step marked the rest not run."
+            " Fix: run_steps(..., go_on=True)",
+        )
+        self.assertTrue(marker.exists())
+        self.assertEqual(handover_file.verdict(done), "FAILED")
+        self.assertTrue(self.target.read_text().startswith("**NOT READY**: `breaks` FAILED"))
+
     def test_a_slow_failure_is_kept_for_the_tip_and_run_again_only_when_asked(self):
         state, path = self.state(
             [("breaks", ".", [PY, "-c", "print('FAILED test_x'); raise SystemExit(1)"])]
@@ -423,11 +455,22 @@ class Wait(Tip):
             [("long", ".", [PY, "-c", "import time; time.sleep(30)"])]
         )
         handover_run.start(path)
-        started = time.monotonic()
-        with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 3):
-            with unittest.mock.patch.object(handover_run, "POLL", 0.2):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    said = handover_run.wait(path, started)
+        started, wrote = time.monotonic(), []
+        with (
+            unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 3),
+            unittest.mock.patch.object(handover_run, "POLL", 0.2),
+            unittest.mock.patch.object(
+                handover_run.handover_file, "write", lambda *a: wrote.append(a)
+            ),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            said = handover_run.wait(path, started)
+        self.assertEqual(
+            wrote,
+            [],
+            "handover_run.py wait: it wrote the hand-over file beside the live run, whose"
+            " own write it could take or undo. Fix: write only once the run let go",
+        )
         self.assertEqual(said, "RUNNING")
         self.assertLessEqual(time.monotonic() - started, 3)
         self.assertLessEqual(handover_run.stretches(path)[-1]["seconds"], 3)

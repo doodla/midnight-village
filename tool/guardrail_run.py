@@ -7,9 +7,11 @@ tests .claude/hooks/test_*.sh, read from disk: a file deleted is not run, a new 
 They run a few at a time, the largest first, without Flutter or Dart on PATH (as GitHub's
 backend job has none), so a test that fails only beside another fails everywhere.
 
-Each test file gets a temporary folder of its own inside the runner's. Stopped (SIGTERM,
-SIGINT, SIGHUP) or done, every process a test started is killed, also one that left its
-session, and the folder is removed: nothing is left behind.
+Each test file gets a temporary folder and a heavy queue (`HEAVY_DIR`) of its own inside
+the runner's: no test waits in or fills the machine's queue, nor another run's. What a test
+left in its session is killed as it ends; stopped (SIGTERM, SIGINT, SIGHUP) or done, every
+process a test started is killed, also one that left its session, and the folder is
+removed: nothing is left behind, and nothing of another's is killed.
 
 With --within SECONDS (the commit gate), a run still going then stops and says it is too
 slow and which files, before the gate's own limit kills it with nothing said.
@@ -32,6 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import heavy
 from path_without import path_without
 
 PY_TESTS = ".claude/guardrails/tests"
@@ -105,7 +108,7 @@ class Run:
             process = subprocess.Popen(
                 command(test),
                 cwd=self.root,
-                env=dict(self.env, TMPDIR=str(tmp)),
+                env=dict(self.env, TMPDIR=str(tmp), HEAVY_DIR=str(tmp / "heavy")),
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
@@ -115,15 +118,27 @@ class Run:
     def log(self, test: str) -> Path:
         return self.scratch / f"{Path(test).name}.log"
 
-    def left(self) -> list[int]:
-        """Every live process this run started (Linux reads /proc; elsewhere the
-        sessions it started)."""
-        sessions = {p.pid for p, _ in self.running.values()}
+    def ended(self, test: str) -> bool:
+        """True once the test process ended. What its session left is stopped before it is
+        reaped: until then no other process can be given its number as a session's."""
+        process, _ = self.running[test]
+        if process.returncode is not None:
+            return True
+        if not heavy.ended(process, 0):
+            return False
+        self.kill({process.pid}, marked=False)
+        process.wait()
+        return True
+
+    def left(self, sessions: set[int], marked: bool = True) -> list[int]:
+        """Every live process in these sessions or carrying the run's mark (Linux reads
+        /proc; elsewhere the sessions). A session is only one of a test not yet reaped: a
+        reaped test's number may be a stranger's session by now (another builder's job)."""
         found = []
         proc = Path("/proc")
         if not proc.is_dir():
             return sorted(sessions)
-        marked = f"\0{self.mark}=1\0".encode()
+        mark = f"\0{self.mark}=1\0".encode()
         for entry in proc.iterdir():
             if not entry.name.isdigit() or int(entry.name) == os.getpid():
                 continue
@@ -134,13 +149,13 @@ class Run:
                 environ = b"\0" + (entry / "environ").read_bytes()
             except (OSError, IndexError):
                 continue
-            if int(stat[3]) in sessions or marked in environ:
+            if int(stat[3]) in sessions or (marked and mark in environ):
                 found.append(int(entry.name))
         return found
 
-    def stop_all(self) -> None:
+    def kill(self, sessions: set[int], marked: bool = True) -> None:
         for _ in range(50):
-            pids = self.left()
+            pids = self.left(sessions, marked)
             if not pids:
                 break
             for pid in pids:
@@ -149,13 +164,16 @@ class Run:
                         kill(pid, signal.SIGKILL)
                     except (ProcessLookupError, PermissionError):
                         pass
-            for process, _ in self.running.values():
-                if process.poll() is None:
-                    try:
-                        process.wait(timeout=0.1)
-                    except subprocess.TimeoutExpired:
-                        pass
             time.sleep(0.02)
+
+    def stop_all(self) -> None:
+        live = {p.pid for p, _ in self.running.values() if p.returncode is None}
+        self.kill(live)
+        for process, _ in self.running.values():
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
 
 
 def run(
@@ -189,7 +207,7 @@ def run_in(each: Run, tests: list[str], within: float | None, workers: int) -> i
             live.append(test)
         for test in live:
             process, started = each.running[test]
-            if process.poll() is not None:
+            if each.ended(test):
                 took[test] = time.monotonic() - started
                 ended.add(test)
                 if process.returncode != 0:
