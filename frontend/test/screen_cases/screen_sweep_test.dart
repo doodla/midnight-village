@@ -306,51 +306,6 @@ void main() {
     expect(unmarked.join('\n'), contains('main button under a piece'));
   });
 
-  testWidgets('a control under 48 to touch is reported, the main button aside, '
-      'at every phone', (tester) async {
-    final problems = await sweepScreen(
-      tester,
-      (t) => pumpSkinned(
-        t,
-        _page(
-          Semantics(
-            button: true,
-            label: 'Small',
-            onTap: () {},
-            child: const SizedBox.square(dimension: 40),
-          ),
-        ),
-      ),
-      const SweepPlan(),
-    );
-    final said = problems.join('\n');
-    expect(said, contains('"Small" is 40x40, under 48 to touch'));
-    expect(said, contains('360x640 text x1.6'));
-    expect(said, isNot(contains('"Go"')));
-  });
-
-  testWidgets('a tap with no label for a screen reader is reported', (
-    tester,
-  ) async {
-    final problems = await sweepScreen(
-      tester,
-      (t) => pumpSkinned(
-        t,
-        _page(
-          GestureDetector(
-            onTap: () {},
-            child: const SizedBox.square(dimension: 48),
-          ),
-        ),
-      ),
-      const SweepPlan(),
-    );
-    expect(
-      problems.join('\n'),
-      contains('a tap with no label for a screen reader'),
-    );
-  });
-
   testWidgets('a tree that keeps its own text size is reported', (
     tester,
   ) async {

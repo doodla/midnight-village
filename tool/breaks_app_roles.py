@@ -44,6 +44,11 @@ SWEEP_RUN = "frontend/test/screen_cases/sweep_run.dart"
 SWEEP_TABLE = "frontend/test/screen_cases/sweep_2of4_test.dart::02-table"
 SWEEP_DECK = "frontend/test/screen_cases/sweep_1of4_test.dart::03-deck"
 STEPPER = "frontend/lib/design_system/primitives/value_stepper.dart"
+ROLE_CARD = "frontend/lib/design_system/primitives/role_card.dart"
+CHIPS = "frontend/lib/design_system/primitives/chips.dart"
+SHEET = "frontend/lib/design_system/primitives/sheet_scaffold.dart"
+REACH = "frontend/test/helpers/reach.dart"
+SWEEP_ROLE_SHEET = "frontend/test/screen_cases/sweep_2of4_test.dart::03b-deck-role"
 NOTE_AT = "                  Center(child: _note(me, pressed: _held)),\n"
 
 
@@ -344,10 +349,98 @@ ROLES: tuple[Break, ...] = (
         promise="one-look",
         why="03's minus and plus take a tap but say nothing to a screen reader",
         edits=(
-            Edit(STEPPER, "        enabled: on,\n        label: label,\n", "        enabled: on,\n"),
-            Edit(STEPPER, "      enabled: on,\n      label: label,\n", "      enabled: on,\n"),
+            Edit(
+                STEPPER,
+                "        enabled: on,\n        label: label,\n",
+                "        enabled: on,\n",
+            ),
+            Edit(
+                STEPPER,
+                "      enabled: on,\n      label: label,\n",
+                "      enabled: on,\n",
+            ),
         ),
         tests=(SWEEP_DECK,),
         guards=(SWEEP_RUN,),
+    ),
+    Break(
+        name="a_tap_hidden_from_the_screen_reader",
+        promise="one-look",
+        why="03's minus on a role card takes a finger but the screen reader is told nothing of it",
+        edits=(
+            Edit(
+                ROLE_CARD,
+                "    return Semantics(\n      button: true,\n      label: label,\n"
+                "      excludeSemantics: true,\n      onTap: onTap,\n      child: Pressable(\n",
+                "    return ExcludeSemantics(\n      child: Pressable(\n",
+            ),
+        ),
+        tests=(SWEEP_DECK,),
+        guards=(SWEEP_RUN,),
+    ),
+    Break(
+        name="padding_fakes_a_taps_size",
+        promise="one-look",
+        why="03's minus takes the finger on its disc alone, while its box and the screen"
+        " reader's node stay 48",
+        edits=(
+            Edit(
+                ROLE_CARD,
+                "          onTap: onTap,\n          behavior: HitTestBehavior.opaque,\n",
+                "          onTap: onTap,\n          behavior: HitTestBehavior.deferToChild,\n",
+            ),
+        ),
+        tests=(SWEEP_DECK,),
+        guards=(SWEEP_RUN,),
+    ),
+    Break(
+        name="a_small_tap_at_the_end_of_a_sheet",
+        promise="one-look",
+        why="a sheet's actions scroll with its body, at its end, in a row 40 high",
+        edits=(
+            Edit(
+                SHEET,
+                "              Flexible(child: SingleChildScrollView(child: child)),\n",
+                "              Flexible(child: SingleChildScrollView(child: Column(\n"
+                "                crossAxisAlignment: CrossAxisAlignment.stretch,\n"
+                "                children: [child, SizedBox(height: 40, child: Row(children: actions))],\n"
+                "              ))),\n",
+            ),
+            Edit(
+                SHEET,
+                "              if (actions.isNotEmpty) ...[\n",
+                "              if (false) ...[\n",
+            ),
+        ),
+        tests=(SWEEP_ROLE_SHEET,),
+        guards=(SWEEP_RUN,),
+    ),
+    Break(
+        name="a_listed_piece_shrinks",
+        promise="one-look",
+        why="03's presets, listed at 44 high until their pass, shrink to 40",
+        edits=(
+            Edit(
+                CHIPS,
+                "  static const height = 44.0;\n",
+                "  static const height = 40.0;\n",
+            ),
+        ),
+        tests=(SWEEP_DECK,),
+        guards=(SWEEP_RUN,),
+    ),
+    Break(
+        name="a_listed_piece_reaches_48_and_stays_listed",
+        promise="one-look",
+        why="03's presets reach 48 high and the reach to-do still lets them off",
+        edits=(
+            Edit(
+                CHIPS,
+                "  static const height = 44.0;\n",
+                "  static const height = 48.0;\n",
+            ),
+        ),
+        tests=("frontend/test/screen_cases/reach_not_yet_test.dart::PresetChip",),
+        guards=(REACH,),
     ),
 )

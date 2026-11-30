@@ -8,10 +8,12 @@ import 'package:midnight_village/design_system/primitives/secondary_button.dart'
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
-import '../screen_cases/reach_not_yet.dart';
 import 'finger.dart';
 import 'name_pieces.dart';
+import 'reach.dart';
 import 'truncated_text.dart';
+
+export 'reach.dart' show reachProblems;
 
 // The screen sweep: what every screen state in the gallery's catalogue
 // (test_screens/screen_catalogue.dart) is held to, from its one declaration.
@@ -28,8 +30,10 @@ import 'truncated_text.dart';
 //   it (`pressLikeAFinger`); on the cobbles (08, 09) it lies in their middle.
 //   A state with no main action (a wait, a lock) says so, with why: the one
 //   opt-out;
-// - everything that takes a tap or a hold, the main action with the rest, is
-//   48 to touch and labelled for a screen reader (`reachProblems`);
+// - everything a finger can tap or hold, the main action with the rest, is
+//   48 to touch where the finger lands and a screen reader can say and press
+//   it (`reachProblems`, reach.dart: from the tree a finger hits, never the
+//   screen reader's);
 // - the phone's text size takes effect in the tree;
 // - what the state says must be seen is drawn and on the screen; the pieces
 //   it says lie apart do not lie on each other; its own rules hold.
@@ -237,61 +241,6 @@ class SweepPlan {
   final List<ScreenRule> whenOpened;
 }
 
-/// What a finger or a screen reader cannot reach, one line each: Flutter's
-/// own guidelines, on the screen reader's tree as drawn. Everything that
-/// takes a tap or a hold is 48 to touch both ways (`androidTapTargetGuideline`;
-/// a kit piece on [reachNotYet] keeps its size until its pass) and has a label
-/// (`labeledTapTargetGuideline`). Not asked: iOS's 44 (under this 48), and
-/// `textContrastGuideline`: its 4.5:1 is under the reading floor's 7:1, which
-/// contrast_test.dart holds on the ink as painted, and it takes the two
-/// commonest colours in a word's box, so on the paper's grain it reads two
-/// shades of bone as ink and ground.
-List<String> reachProblems(WidgetTester tester) {
-  final makers = <int, Element>{};
-  void visit(RenderObject o) {
-    if (o.debugSemantics case final node?) {
-      if (o.debugCreator case final DebugCreator c) makers[node.id] = c.element;
-    }
-    o.visitChildren(visit);
-  }
-
-  for (final view in tester.binding.renderViews) {
-    visit(view);
-  }
-  final problems = <String>[];
-  for (final (guideline, sized) in [
-    (androidTapTargetGuideline, true),
-    (labeledTapTargetGuideline, false),
-  ]) {
-    final found = guideline.evaluate(tester) as Evaluation;
-    for (final line in (found.reason ?? '').split('\n')) {
-      final id = RegExp(r'^SemanticsNode#(\d+)').firstMatch(line)?.group(1);
-      if (id == null) continue;
-      final maker = makers[int.parse(id)];
-      final pieces = <String>[];
-      maker?.visitAncestorElements((e) {
-        final name = '${e.widget.runtimeType}';
-        if (!name.startsWith('_')) pieces.add(name);
-        return true;
-      });
-      final at = pieces.isEmpty ? '' : ' (in ${pieces.take(4).join(' in ')})';
-      if (!sized) {
-        problems.add('a tap with no label for a screen reader$at');
-        continue;
-      }
-      if (pieces.any(reachNotYet.containsKey)) continue;
-      final label = RegExp(r'label: "(.*?)"(, |\))').firstMatch(line)?.group(1);
-      final size = RegExp(r'found Size\(([\d.]+), ([\d.]+)\)').firstMatch(line);
-      String side(int i) => double.parse(size!.group(i)!).toStringAsFixed(0);
-      problems.add(
-        '${label == null ? 'a tap' : '"${label.replaceAll(r'\n', ' ')}"'} is '
-        '${size == null ? '?' : '${side(1)}x${side(2)}'}, under 48 to touch$at',
-      );
-    }
-  }
-  return problems;
-}
-
 /// What is wrong at one size and text size, one line each.
 List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
   final problems = [for (final cut in truncatedText(tester)) 'cut short: $cut'];
@@ -398,7 +347,7 @@ Future<List<String>> sweepScreen(
   tester.view.physicalSize = sweepSizes.last;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  // A screen reader is on throughout: `reachProblems` reads its tree.
+  // A screen reader is on throughout: `reachProblems` asks it what it says.
   final semantics = tester.ensureSemantics();
   try {
     await build(tester);

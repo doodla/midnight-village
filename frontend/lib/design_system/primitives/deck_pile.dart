@@ -170,6 +170,7 @@ class DeckPile extends StatelessWidget {
       button: onOpen != null,
       label: label,
       excludeSemantics: true,
+      onTap: onOpen,
       child: Pressable(
         enabled: onOpen != null,
         builder: (context, press, child) =>

@@ -209,7 +209,7 @@ void main() {
       isEmpty,
       reason:
           'A piece was put on $_reachList. What a finger takes is 48 to touch '
-          '(reachProblems, test/helpers/screen_sweep.dart): make it so.',
+          '(reachProblems, test/helpers/reach.dart): make it so.',
     );
   });
 }

@@ -284,7 +284,7 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
 }
 
 /// Whether [widget] takes a tap or a hold (a detector with such a gesture).
-bool _takes(Widget widget) =>
+bool takesTapOrHold(Widget widget) =>
     widget is RawGestureDetector &&
     widget.gestures.keys.any(
       (type) => '$type'.contains('Tap') || '$type'.contains('LongPress'),
@@ -300,10 +300,12 @@ Element? _frontTaker(Offset point) {
     if (target is! RenderObject) continue;
     final creator = target.debugCreator;
     if (creator is! DebugCreator) continue;
-    Element? found = _takes(creator.element.widget) ? creator.element : null;
+    Element? found = takesTapOrHold(creator.element.widget)
+        ? creator.element
+        : null;
     if (found == null) {
       creator.element.visitAncestorElements((e) {
-        if (_takes(e.widget)) found = e;
+        if (takesTapOrHold(e.widget)) found = e;
         return found == null;
       });
     }
@@ -325,15 +327,42 @@ const _tries = [
   (0.88, 0.88),
 ];
 
-/// Every detector shown that takes a tap or a hold, at a point where it is
-/// the first a finger reaches, and its name. Left out: a text field and its
-/// handles (they never press, above), a layer whose touch only puts
-/// something away (a sheet's [ModalBarrier], the kit's [UntilTouched]), and
-/// the page itself: a detector as wide as the screen and over half its height
-/// (a tap anywhere on 10's board plays the night's next step) is no part, and
-/// pressing it would move the whole page; the parts inside it are asked.
+/// Every detector shown that takes a tap or a hold ([tapTakers]), at a point
+/// where it is the first a finger reaches, and its name.
 List<(Offset, String, Element)> _takers(WidgetTester tester, Rect screen) {
   final out = <(Offset, String, Element)>[];
+  for (final e in tapTakers(tester)) {
+    final box = e.renderObject! as RenderBox;
+    final rect = _drawnRect(box);
+    for (final (x, y) in _tries) {
+      final point = Offset(
+        rect.left + rect.width * x,
+        rect.top + rect.height * y,
+      );
+      if (!screen.contains(point) || _frontTaker(point) != e) continue;
+      final at =
+          '(${point.dx.toStringAsFixed(0)}, '
+          '${point.dy.toStringAsFixed(0)})';
+      out.add((point, '${partOf(e)} (${describePart(box)}) at $at', e));
+      break;
+    }
+  }
+  return out;
+}
+
+/// Every detector built that takes a tap or a hold, wherever it lies (under
+/// another part, at the screen's edge, scrolled out of view), in the tree's
+/// order: what the press check ([touchProblems]) and the sweep's reach rule
+/// (`reachProblems`, screen_sweep.dart) ask. Left out: a text field and its
+/// handles (they never press, and the field's height is `SkinField`'s), a
+/// layer whose touch only puts something away (a sheet's [ModalBarrier], the
+/// kit's [UntilTouched]), what no finger can reach (not painted, or under an
+/// [IgnorePointer]), and the page itself: a detector as wide as the screen and
+/// over half its height (a tap anywhere on 10's board plays the night's next
+/// step) is no part; the parts inside it are asked.
+List<Element> tapTakers(WidgetTester tester) {
+  final screen = Offset.zero & tester.view.physicalSize;
+  final out = <Element>[];
   void visit(Element e) {
     if (e.widget is UntilTouched ||
         e.widget is ModalBarrier ||
@@ -341,25 +370,14 @@ List<(Offset, String, Element)> _takers(WidgetTester tester, Rect screen) {
       return;
     }
     final box = e.renderObject;
-    if (_takes(e.widget) &&
+    if (takesTapOrHold(e.widget) &&
         box is RenderBox &&
         box.hasSize &&
         box.attached &&
+        _fingerReaches(box) &&
         !_holdsField(box) &&
         !_isPage(_drawnRect(box), screen)) {
-      final rect = _drawnRect(box);
-      for (final (x, y) in _tries) {
-        final point = Offset(
-          rect.left + rect.width * x,
-          rect.top + rect.height * y,
-        );
-        if (!screen.contains(point) || _frontTaker(point) != e) continue;
-        final at =
-            '(${point.dx.toStringAsFixed(0)}, '
-            '${point.dy.toStringAsFixed(0)})';
-        out.add((point, '${_partOf(e)} (${describePart(box)}) at $at', e));
-        break;
-      }
+      out.add(e);
     }
     e.visitChildren(visit);
   }
@@ -368,12 +386,25 @@ List<(Offset, String, Element)> _takers(WidgetTester tester, Rect screen) {
   return out;
 }
 
+/// Whether a finger can reach [box] at all: every box round it paints it and
+/// none ignores the pointer.
+bool _fingerReaches(RenderBox box) {
+  RenderObject child = box;
+  for (var parent = box.parent; parent != null; parent = parent.parent) {
+    if (!parent.paintsChild(child)) return false;
+    if (parent is RenderIgnorePointer && parent.ignoring) return false;
+    if (parent is RenderAbsorbPointer && parent.absorbing) return false;
+    child = parent;
+  }
+  return true;
+}
+
 bool _isPage(Rect rect, Rect screen) =>
     rect.width >= screen.width - 0.5 && rect.height > screen.height / 2;
 
 /// The part a detector belongs to: the nearest widgets round it that are
 /// not plumbing, innermost first.
-String _partOf(Element detector) {
+String partOf(Element detector) {
   final names = <String>[];
   detector.visitAncestorElements((e) {
     final type = '${e.widget.runtimeType}';

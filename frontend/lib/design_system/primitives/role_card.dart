@@ -85,8 +85,8 @@ class RoleCard extends StatelessWidget {
   /// broken, while the owner's taps lasted under 0.1 s.
   static const holdDelay = Duration(milliseconds: 300);
 
-  /// The minus's touch area (the reading floor's 44) and its disc.
-  static const removeTarget = Sizes.touch;
+  /// The minus's touch area (a finger's 48) and its disc.
+  static const removeTarget = Sizes.finger;
   static const _removeDisc = BadgeSize.large;
 
   /// Width over height of a portrait in the grid (the mocks' 76.5 x 100).
@@ -103,6 +103,8 @@ class RoleCard extends StatelessWidget {
       button: onTap != null,
       selected: size == RoleCardSize.small && onTap != null ? lit : null,
       excludeSemantics: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: Pressable(
         enabled: onTap != null || onLongPress != null,
         builder: (context, press, child) =>
@@ -138,7 +140,7 @@ class RoleCard extends StatelessWidget {
     return Stack(
       children: [
         card,
-        // Inside the card's corner, so the whole 44 is hit-testable.
+        // Inside the card's corner, so the whole 48 is hit-testable.
         Positioned(
           left: 0,
           top: 0,
@@ -331,6 +333,7 @@ class _Minus extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: Pressable(
         builder: (context, press, child) =>
             PressFade(press: press, to: IconAction.pressedInk, child: child),
