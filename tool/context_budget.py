@@ -22,9 +22,7 @@ can reach it. Its folder's files are shown on their own line of the report.
 The rule is the file-size rule (tool/check_file_sizes.py), with no list to keep:
 something under its limit on main may not pass it; something already over it on
 main may shrink or stay, but may not GROW. "On main" is the main the change was
-built on (tool/change_base.py), measured by this tool on main's documents. A grant
-(`SURFACE_ACCEPTED`) lets the surface grow to it only in the change that adds it: once
-main carries the grant, main's own figure is the ceiling again.
+built on (tool/change_base.py), measured by this tool on main's documents.
 
 A brief is measured from its documents alone (no widget trees, no Flutter): each
 list a brief makes from code is capped (`CODE_CAPS` in tool/brief.py and
@@ -53,10 +51,6 @@ CLAUDE_MD_LIMIT = 3_000
 BRIEF_LIMIT = 10_000
 ROLE_LIMIT = 15_000
 SURFACE_LIMIT = 150_000
-# The surface this change may grow to while over its limit, accepted on 29 Nov 2026 so that
-# to-spec, to-tickets, implement-spec and retro are model-invoked (+1,579 tokens; +64 for the lines its review restored). The owner:
-# "To spec and to tickets have to be model invocable. I'm not gonna be running them."
-SURFACE_ACCEPTED = 162_880
 # A skill is read whole, on top of a role's path, by the agent that calls it, and so are
 # its folder's other files (the sorter's rules). Each stays a small part of what
 # a cheap helper holds: pstack's originals are 600 to 850 tokens, ours under 750.
@@ -292,39 +286,21 @@ def measure(problems: list[str] | None = None) -> dict[str, tuple[int, int, str]
     return found
 
 
-def granted(base_tool: str | None) -> int | None:
-    """The surface grant, only while main's copy of this tool (`base_tool`) has none."""
-    return (
-        None
-        if base_tool is None or "SURFACE_ACCEPTED" in base_tool
-        else SURFACE_ACCEPTED
-    )
-
-
-def judge(now: dict, before: dict, grant: int | None = None) -> list[str]:
-    """Why the measures `now` fail against the same measures on main (`before`);
-    `grant` is what the surface may grow to in this change (`granted`)."""
+def judge(now: dict, before: dict) -> list[str]:
+    """Why the measures `now` fail against the same measures on main (`before`)."""
     problems = []
     for what, (count, limit, how) in now.items():
         if count <= limit:
             continue
         was = before.get(what, (None,))[0]
-        ceiling = was
-        if (
-            what == "the instruction surface"
-            and grant
-            and was is not None
-            and was > limit
-        ):
-            ceiling = max(was, grant)
         if was is None or was <= limit:
             problems.append(
                 f"{what} is {count} tokens, past its limit of {limit} ({how}):"
                 " cut, or point at the source instead of copying it."
             )
-        elif count > ceiling:
+        elif count > was:
             problems.append(
-                f"{what} is already over its limit of {limit} ({was} tokens on main, may reach {ceiling}) and this"
+                f"{what} is already over its limit of {limit} ({was} tokens on main) and this"
                 f" change grows it to {count} ({how}): take something out first, then add."
             )
     return problems
@@ -339,12 +315,10 @@ def main(argv: list[str]) -> int:
     now = measure(unreadable)
     base = base_ref()
     before: dict[str, tuple[int, int, str]] = {}
-    grant = None
     if base:
         DOCS.use(base)
         try:
             before = measure()
-            grant = granted(DOCS.read("tool/context_budget.py"))
         finally:
             DOCS.use(None)
     if "--report" in argv:
@@ -356,7 +330,7 @@ def main(argv: list[str]) -> int:
             print(
                 f"{what:<{width}}  {count:7d}  {limit:7d}  {was if was is not None else '-':>7}{mark}  ({how})"
             )
-    problems = sorted(set(unreadable)) + judge(now, before, grant)
+    problems = sorted(set(unreadable)) + judge(now, before)
     for problem in problems[:SHOWN]:
         print(problem, file=sys.stderr)
     if len(problems) > SHOWN:

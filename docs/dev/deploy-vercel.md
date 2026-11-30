@@ -107,16 +107,9 @@ of instances: good enough for its job, and no shared store is needed.
 * **The toolbar**: a build with no `ENV` is prod and has no `/debug` toolbar;
   dev is explicit (`--dart-define=ENV=dev`, which the just recipes, the harness and CI pass).
   `frontend/tool/vercel_build.sh` also runs `frontend/tool/check_release_has_no_debug.sh` on `frontend/build/web` and fails the deploy if the toolbar is in it.
-* **Removing or renaming a file the app draws**: an app left open keeps asking for it. A
-  picture a screen stops drawing stays as a copy of its successor (`ArtSet.retired`,
-  `frontend/lib/design_system/skin/art_set.dart`);
-  `frontend/test/design_system/asset_release_test.dart` fails when a file of the last release
-  (`frontend/tool/release_assets.json`, `just record-assets`) is gone without that or a dated
-  `removedOnPurpose` entry.
-* **A new build reaches an open tab** by `frontend/lib/core/update/`, at the moment
-  `frontend/lib/features/game/domain/reload_rule.dart` allows (owner: "Reload only when nobody
-  waits"). The installed Android app never reloads; it only talks to a newer server, which is
-  one more reason every server change is deploy-safe.
+* **Removing or renaming a file the app draws, and a new build reaching an open tab** (owner: "Reload only when nobody
+  waits"): `frontend/docs/app-rules.md`, "An app left open". The installed Android app never reloads; it only talks to
+  a newer server, which is one more reason every server change is deploy-safe.
 * **Upgrading Flutter**: from 3.41 Flutter drops the service worker (flutter/flutter#156910),
   so the page then needs long cache headers on hashed files (`--web-content-hash`). An engine
   change can start one open with the new bootstrap and the old cached `main.dart.js`: check it
@@ -196,17 +189,13 @@ does not prove the phone's side of an event, the game socket, queue timers or a 
 
 ## Seeing the live app (observability)
 
-Nobody copies a report by hand: the live app measures itself, and the numbers land where the owner can look.
-What Vercel offers was read from its docs on 27 November 2026 (both projects are on Hobby).
+Nobody copies a report by hand: the live app measures itself, and the numbers land where the owner can look
+(both projects are on Hobby).
 
-- **Speed Insights (Vercel, free on Hobby)**: the browser's own Core Web Vitals from real phones, INP among them
-  (tap to the next frame: a lab run on 27 November showed every tap on the CanvasKit canvas counted as an interaction).
+- **Speed Insights (Vercel, free on Hobby)**: the browser's own Core Web Vitals from real phones, INP among them.
   The app loads Vercel's `/_vercel/speed-insights/script.js` after its start, on a build with a commit only
-  (`frontend/lib/core/perf/vercel_insights_web.dart`). Where: the app project's **Speed Insights** tab.
-  The free tier shows the Real Experience Score (one score from LCP, CLS, INP, FCP) by route, 24 hours and 7 days,
-  10,000 events over a rolling 30 days for the whole team (then collection pauses 14 days or more; nothing is billed).
-  The INP, LCP and CLS numbers themselves need Speed Insights Plus (Pro only).
-  No dashboard toggle is needed for the free tier; `vercel project speed-insights enable` is the paid Plus upgrade.
+  (`frontend/lib/core/perf/vercel_insights_web.dart`). Where: the app project's **Speed Insights** tab: the Real
+  Experience Score by route (the separate INP, LCP and CLS numbers are the paid Plus).
 - **Web Analytics (Vercel, free on Hobby, 50,000 events a month)**: page views by route, device and country.
   The script loads beside Speed Insights; it counts nothing until the owner presses **Enable** on the app project's
   Analytics tab (no tool or project setting does it). Custom events are Pro only.
@@ -241,11 +230,8 @@ What Vercel offers was read from its docs on 27 November 2026 (both projects are
   `backend/apps/observe/README.md`.
   `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
   to anyone without an account.
-- **Not free, so not on** (each needs Pro, $20 a month with $20 of usage included):
-  Speed Insights Plus ($10 per project a month plus $0.65 per 10,000 events: the vitals' numbers, Poor entries, 30 days),
-  Observability Plus ($1.20 per million events: function latency by route, 30 days of runtime logs),
-  drains ($0.50 per GB), Web Analytics custom events ($0.03 per 1,000). On Hobby, Observability keeps 12 hours with no
-  latency figures and runtime logs keep 1 hour.
+- **Not free, so not on** (each needs Pro): Speed Insights Plus, Observability Plus, drains, Web Analytics custom
+  events. On Hobby, Observability keeps 12 hours with no latency figures and runtime logs keep 1 hour.
 
 ## Deploy-safe changes
 

@@ -82,7 +82,7 @@ machine too, not only on the pull request.
 requests separately and fail once both are merged, for a builder who did neither. So a rule
 compares a change with the branch it was built on (main or its spec), never as it is now (`tool/change_base.py`,
 `test_change_base.py`) and fails only for what that change did: file sizes, guard edits, root recipes,
-the to-do list of unswept states, raw values, removed assets. What cannot be made so (two
+the to-do list of unswept states, raw values, removed assets, the reading budget (no grant: `test_context_budget.py`). What cannot be made so (two
 changes that break each other's code or re-record the same samples) is caught by the branch's own
 run after each merge, and on main said: `.github/workflows/main-red.yml` (`tool/main_red.py`) opens
 one issue, "main is red", naming the check and the merge, adds to it while it is red, and

@@ -9,28 +9,27 @@ serif names."** The other scale, the old values and the render switch are delete
 
 ## The scale (one home: the skin's roles in `frontend/lib/design_system/skin/skins/shadow_paper.dart`)
 
-G = Gloock (display serif), F = Figtree (text face). Size / weight / line height. The "was" column
-is the shipped value before the choice (a mock's number is never copied: a role is converted at its cap).
+G = Gloock (display serif), F = Figtree (text face). A mock's number is never copied: a role is converted at its cap.
 
-| Role | Family | Size | Was | Used for |
-|---|---|---|---|---|
-| heroTitle | G | 36 | 46 (42 on Join) | "Midnight Village" |
-| heroCode | G | 28 | 46 | the table code |
-| heroVerdict / heroWinner | G | 32 | 44 / 40 | "Dev dies.", "The village wins" |
-| heroRole | G | **46** | 46 | the role on your own card (unchanged) |
-| display | G | 28 | 36 | the dead player's role, "My night" large |
-| screenTitle / headline | G | 24 | 34 / 32 | the screen's question, "Tonight's deck" |
-| title / heading | G | 20 | 26 / 24 | section lines, dialogs, stepper values |
-| **name** | G | **16** | 26, 24, 21, 18 | every player's name, in every row (the serif kept) |
-| nameSmall | G | 14 | 18 | a name under a card on the night board |
-| buttonLabel (large, regular, small) | F 700 | 15 | 21 / 20 / 19 (G) | primary button words |
-| timer | G | **40** | 40 | the one clock, on the `ClockBanner` of every timed screen (the talk's size, owner, 23 November 2026; one clock, 28 November 2026); `timerVote` and `timerSmall` are gone |
-| bodyLarge / bodyStrong | F 500 / 700 | 15 | 17 | a role's text, a count read across the table, a lead word |
-| lede, body, action | F | 14 | 16 | ordinary text, secondary buttons, chips |
-| code / cue | F 700 | 15 / 16 | 17 / 20 | the typed code, "Hold" |
-| caption, tag, badge | F | 12 | 14 | small labels |
+| Role | Family | Size | Used for |
+|---|---|---|---|
+| heroTitle | G | 36 | "Midnight Village" |
+| heroCode | G | 28 | the table code |
+| heroVerdict / heroWinner | G | 32 | "Dev dies.", "The village wins" |
+| heroRole | G | **46** | the role on your own card (unchanged) |
+| display | G | 28 | the dead player's role, "My night" large |
+| screenTitle / headline | G | 24 | the screen's question, "Tonight's deck" |
+| title / heading | G | 20 | section lines, dialogs, stepper values |
+| **name** | G | **16** | every player's name, in every row (the serif kept) |
+| nameSmall | G | 14 | a name under a card on the night board |
+| buttonLabel (large, regular, small) | F 700 | 15 | primary button words |
+| timer | G | **40** | the one clock, on the `ClockBanner` of every timed screen (the talk's size, owner, 23 November 2026; one clock, 28 November 2026); `timerVote` and `timerSmall` are gone |
+| bodyLarge / bodyStrong | F 500 / 700 | 15 | a role's text, a count read across the table, a lead word |
+| lede, body, action | F | 14 | ordinary text, secondary buttons, chips |
+| code / cue | F 700 | 15 / 16 | the typed code, "Hold" |
+| caption, tag, badge | F | 12 | small labels |
 
-Distinct sizes besides the timers and your role: 12, 14, 15, 16, 20, 24, 28, 32, 36 (nine, was 16).
+Distinct sizes besides the timers and your role: 12, 14, 15, 16, 20, 24, 28, 32, 36.
 
 The layout that follows the type (the plain value on its enum, no options): player rows 38 (table),
 48 (the vote's fallback), 52 (vote, count); tokens 26 (table), 32, 38 (vote), 34 (count); buttons
@@ -39,7 +38,7 @@ are not buttons). The room the smaller type freed is **not** used yet: a design 
 
 ## The rules that changed with it
 
-- Reading floor: body and names 14 (was 16), labels 12 (was 14): `ReadingFloor.act` and
+- Reading floor: body and names 14, labels 12: `ReadingFloor.act` and
   `.caption` in `frontend/lib/design_system/layout/space.dart`, `frontend/CLAUDE.md`, `first-time-play.md` copy rule 7, and the
   gallery's check (`frontend/test_screens/reading_floor.dart`, `just screens strict`). Nothing else was weakened:
   contrast (7:1), full ink for true words, no uppercase micro-labels, one amber fill and every name whole
@@ -47,14 +46,11 @@ are not buttons). The room the smaller type freed is **not** used yet: a design 
 - The night board's title is the role's 24 at any width and text size (never under 0.8 of it, on two
   lines at most), tested in `board_sweep_test.dart`; the old "no smaller than main drew it" table is gone.
 
-## What the audit found outside the roles, and what was done
+## Left on purpose
 
-Six sizes set by hand: Join's 42 (x2), the name field's 20, the lobby name's 18 and the corner seconds'
-27: all are roles now (`heroTitle`, `name`). Three weights: `bodyStrong` (the role sheet's
-lead word, the progress count) and `body` (the night's story line on the results). Left on purpose, each
-named in `type_guard_test.dart`: the fits (a role made smaller to fit its room: `FitLine`/`FitWords`, the
+Each named in `type_guard_test.dart`: the fits (a role made smaller to fit its room: `FitLine`/`FitWords`, the
 board's one name size, the table's two-up name size, the hold cue word, the timer's unit "s"). Debug only
-(`frontend/lib/features/debug`, not a player's screen; exempt): five styles in `debug_toolbar_screen.dart`.
+(`frontend/lib/features/debug`, not a player's screen) is exempt.
 
 ## The guard
 
