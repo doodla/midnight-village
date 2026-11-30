@@ -1,6 +1,7 @@
 """`just heavy --ask` with no job answers for every job of this worktree in one reply: one
 line per job (the newest of each name), and one exit code: failed wins, then stopped, then
-older files, then still running, then passed (tool/job_ask.py).
+still running, then passed; a job out of date is listed and not counted, and exit 5 means
+every job is out of date (tool/job_ask.py).
 
 Run with: python3 -m unittest discover -s .claude/guardrails/tests -p test_ask_all.py
 """
@@ -121,6 +122,44 @@ class AskingAll(Job):
         self.assertEqual(code, jobs.STOPPED_EXIT, out)
         self.assertRegex(out, r"(?m)^job lost-1: STOPPED")
         go.write_text("")
+
+    def test_failed_wins_over_stopped(self):
+        path = jobs.named("lost")
+        job_run.save({
+            "job": "lost-1", "what": "lost", "root": str(self.root), "cwd": str(self.root),
+            "key": "", "files": "", "created": time.time() - 3600,
+            "steps": [{"what": "lost", "folder": str(self.root), "command": ["true"],
+                       "status": job_run.WAITING}],
+        }, path)  # fmt: skip
+        self.finished("suite", "raise SystemExit(1)")
+        code, out = self.ask_all()
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^job lost-1: STOPPED")
+
+    def test_an_out_of_date_job_is_listed_but_does_not_set_the_code(self):
+        self.finished("screens", "pass")
+        (self.root / "edited.txt").write_text("changed after screens\n")
+        self.finished("lint", "pass")
+        code, out = self.ask_all()
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^job screens-1: .*older files")
+        self.assertIn("out of date, not counted in the answer: screens-1", out)
+        self.assertNotIn("start it again", out)
+
+    def test_an_out_of_date_job_does_not_hide_a_failure_or_a_wait(self):
+        self.finished("screens", "pass")
+        (self.root / "edited.txt").write_text("changed after screens\n")
+        self.finished("suite", "raise SystemExit(1)")
+        self.assertEqual(self.ask_all()[0], 1)
+
+    def test_exit_5_only_when_every_job_is_out_of_date(self):
+        self.finished("screens", "pass")
+        self.finished("lint", "pass")
+        (self.root / "edited.txt").write_text("changed after both\n")
+        code, out = self.ask_all()
+        self.assertEqual(code, jobs.OLDER_EXIT, out)
+        self.assertIn("start it again", out)
+        self.assertNotIn("not counted", out)
 
     def test_no_job_in_this_worktree_says_so(self):
         code, _ = self.ask_all()

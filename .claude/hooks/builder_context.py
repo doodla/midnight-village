@@ -27,6 +27,8 @@ from change_base import MAIN
 
 CAP = 150
 DIFF_LINES = 40
+NEW_FILES = 40
+LINE_CHARS = 200
 WHOLE_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".ico", ".pdf", ".ipynb",
 }  # fmt: skip
@@ -60,20 +62,35 @@ def git(cwd: str, *args: str) -> str:
 def compact(hook: dict) -> str:
     cwd = hook.get("cwd") or os.getcwd()
     branch = git(cwd, "branch", "--show-current") or "(no branch)"
-    left = git(cwd, "merge-base", MAIN, "HEAD") or MAIN
-    stat = git(cwd, "diff", "--stat", left).splitlines()
+    left = git(cwd, "merge-base", MAIN, "HEAD")
+    stat = git(cwd, "diff", "--stat", left).splitlines() if left else []
     if len(stat) > DIFF_LINES:
         stat = stat[: DIFF_LINES - 1] + [
             f" ... {len(stat) - DIFF_LINES} more",
             stat[-1],
         ]
+    stat = [line[:LINE_CHARS] for line in stat]
+    if not left:
+        stat = [f"({MAIN} not found, so no base to compare with)"]
+    elif not stat:
+        stat = [f"(no change from {MAIN})"]
+    porcelain = git(cwd, "status", "--porcelain", "--untracked-files=all")
+    new = [x[3:] for x in porcelain.splitlines() if x.startswith("?? ")]
+    if len(new) > NEW_FILES:
+        new = new[:NEW_FILES] + [f"... {len(new) - NEW_FILES} more"]
+    new = [line[:LINE_CHARS] for line in new]
     facts = [
         "",
         "Facts to carry over as they are:",
         f"- worktree: {git(cwd, 'rev-parse', '--show-toplevel') or cwd}",
         f"- branch: {branch}",
         f"- `git diff --stat` from where it left {MAIN}:",
-        *(f"    {line}" for line in stat or [f"(no change from {MAIN})"]),
+        *(f"    {line}" for line in stat),
+        *(
+            ["- new files, not committed yet:", *(f"    {n}" for n in new)]
+            if new
+            else []
+        ),
     ]
     return KEEP + "\n" + "\n".join(facts)
 

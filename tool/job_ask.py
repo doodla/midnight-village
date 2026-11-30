@@ -6,9 +6,11 @@ One job: what it has done and where it stands, waiting for its end at most the b
 
 No job: the newest job of each name started from this worktree, one line each (and a
 failure's first line under it), in one reply within the same bound. One exit code for all,
-the one that asks most of the asker: failed (1) wins over stopped (4), stopped over older
-files (5), older files over still running (3), still running over passed (0). A failure
-already known ends the wait at once.
+the one that asks most of the asker: failed (1) wins over stopped (4), stopped over still
+running (3), still running over passed (0). A job whose files changed since (5) is listed
+as out of date and does not count: it may be one the builder no longer needs, so it never
+hides the others' answer. Exit 5 only when every job is out of date (start the one you need
+again). A failure already known ends the wait at once.
 """
 
 import sys
@@ -20,7 +22,7 @@ import job_run
 import jobs
 from job_run import RUNNING, load
 
-WORST_FIRST = (1, jobs.STOPPED_EXIT, jobs.OLDER_EXIT, 3, 0)
+WORST_FIRST = (1, jobs.STOPPED_EXIT, 3, 0)
 
 
 def wait(path: Path, began: float, say=print) -> str:
@@ -127,7 +129,11 @@ def ask_all() -> int:
         for line in lines[1:]:
             if "first failure:" in line or "FAILING (it goes on)" in line:
                 print(line)
-    code = next(c for c in WORST_FIRST if c in (f[3] for f in found))
+    old = [f[0]["job"] for f in found if f[3] == jobs.OLDER_EXIT]
+    counted = {f[3] for f in found} - {jobs.OLDER_EXIT}
+    if old and counted:
+        print(f"heavy: out of date, not counted in the answer: {', '.join(old)}.")
+    code = next((c for c in WORST_FIRST if c in counted), jobs.OLDER_EXIT)
     first = next(f[0]["job"] for f in found if f[3] == code)
     if ending(code, first, "just heavy --ask"):
         print(ending(code, first, "just heavy --ask"))

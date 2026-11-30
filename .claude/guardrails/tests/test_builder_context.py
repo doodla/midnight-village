@@ -97,6 +97,21 @@ class Compaction(Builder):
         self.assertIn("tool.py", out)
         self.assertIn("1 file changed", out)
 
+    def test_new_files_not_committed_yet_are_listed_and_capped(self):
+        for i in range(60):
+            (self.project / f"new_{i}.py").write_text("x\n")
+        out = self.compact(agent_id="a1", agent_type="builder")
+        self.assertIn("new files, not committed yet", out)
+        self.assertIn("new_0.py", out)
+        self.assertIn("more", out)
+        self.assertLess(len(out), 6000)
+
+    def test_a_missing_origin_main_is_said_not_called_no_change(self):
+        git(self.project, "update-ref", "-d", "refs/remotes/origin/main")
+        out = self.compact(agent_id="a1", agent_type="builder")
+        self.assertIn("not found", out)
+        self.assertNotIn("no change from", out)
+
     def test_the_lead_and_other_agents_compact_as_before(self):
         self.assertEqual(self.compact(), "")
         self.assertEqual(self.compact(agent_id="a2", agent_type="reviewer"), "")
