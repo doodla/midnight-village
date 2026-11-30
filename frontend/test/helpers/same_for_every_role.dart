@@ -139,7 +139,6 @@ String? _tableOf(String role) {
   }
 }
 
-/// [roles] by the table each was recorded at, in their order.
 Map<String?, List<String>> _byTable(List<String> roles) {
   final tables = <String?, List<String>>{};
   for (final r in roles) {

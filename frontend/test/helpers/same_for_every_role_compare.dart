@@ -261,6 +261,7 @@ extension on SameForEveryRole {
       final seen = _Seen(f, lines, masks);
       if (out case [..., final before]
           when listEquals(lines.sublist(1), before.lines.sublist(1)) &&
+              (f.pixels == null) == (before.frame.pixels == null) &&
               _differing(seen, before) == null) {
         continue;
       }

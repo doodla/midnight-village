@@ -329,6 +329,12 @@ class _Recorder {
     if (_frames.length > frames || tester.binding.hasScheduledFrame) {
       await _untilRest(everyFrame);
     }
+    if (same.under != null && _recording) {
+      // Its last frame may have come with what leaves still up: the screen
+      // at rest without it.
+      _frameBody();
+      _capture();
+    }
     return steps;
   }
 
