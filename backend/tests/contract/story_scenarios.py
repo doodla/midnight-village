@@ -70,6 +70,19 @@ def _talk_me(t: Table, who: str, kind: str, about: str) -> None:
     )
 
 
+def _beside_me(t: Table, who: str, kind: str) -> None:
+    """A seat that slept, at the table of ``me_discussion_choose_{kind}``: a phone
+    the other is compared with (frontend/test/helpers/same_for_every_role.dart)."""
+    t.record(
+        f"game/me_discussion_beside_{kind}",
+        "GET",
+        who,
+        ME,
+        status=200,
+        about=f"/me/ in the talk: a Villager who slept, beside the {kind.replace('_', ' ')}.",
+    )
+
+
 def _window_2(t: Table, picks: dict[str, list[dict]], *, silent: str = "") -> None:
     """Window 2: the phones in ``picks`` choose them, every other phone with a
     choice chooses nothing, except ``silent``, who sends no choose at all; the
@@ -149,6 +162,7 @@ def _no_werewolf_night(t: Table) -> None:
         "seer_timed_out",
         "a Seer who sent no choose; her window ended on its timer.",
     )
+    _beside_me(t, "Cleo", "minion_no_werewolves")
     _finish(t, "Cleo")
     _record_results(
         t,
@@ -291,6 +305,7 @@ def _doppelganger_game(
     t.fire("{game_id}:wave:1")
     _window_2(t, {})
     _talk_me(t, "Ana", f"doppelganger_{kind}", about)
+    _beside_me(t, "Esme", f"doppelganger_{kind}")
     _finish(t, out)
     if results:
         _record_results(t, results, f"A game where {about}")

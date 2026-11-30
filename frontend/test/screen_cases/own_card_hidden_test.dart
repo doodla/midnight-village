@@ -1,12 +1,12 @@
 // Every night board state of the catalogue (test_screens/screen_catalogue.dart,
 // the states whose id is screen 06's) that draws the player's own card is held
-// to the own card rule (test/helpers/own_card_hidden.dart): at rest it names
+// to the own card rule (test/helpers/same_for_every_role.dart): at rest it names
 // and draws no role, held it shows the board's face, let go it hides it. At
 // the owner's phone's size.
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test_screens/screen_catalogue.dart';
-import '../helpers/own_card_hidden.dart';
+import '../helpers/same_for_every_role.dart';
 import '../helpers/screen_sweep.dart';
 
 void main() {

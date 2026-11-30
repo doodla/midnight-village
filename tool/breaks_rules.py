@@ -63,16 +63,26 @@ def imports(test_text: str, helper: str) -> bool:
     return bool(re.search(pattern, test_text, re.M))
 
 
+def library_of(root: Path, helper: str) -> str:
+    """The Dart library a `part of` file belongs to (the helper itself otherwise): a
+    test brings a part in by importing its library."""
+    path = root / helper
+    if path.suffix != ".dart" or not path.is_file():
+        return helper
+    found = re.search(r"^part of '([^']+)';", path.read_text(errors="replace"), re.M)
+    return (Path(helper).parent / found.group(1)).as_posix() if found else helper
+
+
 def reads(root: Path, test: str, helper: str) -> bool:
     """Whether a test file brings the helper in: its own imports, or those of a
     conftest.py above it (pytest runs a conftest's autouse fixtures for every test
-    below it)."""
+    below it); a Dart part, through its library."""
     path = root / test
     if not path.is_file():
         return False
     above = [d / "conftest.py" for d in path.parents if d.is_relative_to(root)]
     return any(
-        imports(f.read_text(errors="replace"), helper)
+        imports(f.read_text(errors="replace"), library_of(root, helper))
         for f in [path, *above]
         if f.is_file()
     )
