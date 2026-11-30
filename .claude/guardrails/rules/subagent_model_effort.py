@@ -15,6 +15,9 @@ words, case-insensitively. "haiku" is allowed only while listed (on trial; see c
   inline `model:` must be an allowed string literal; a variable or expression can't
   be checked and is a violation. Saved workflows run by `name` aren't checked (no
   script in the call).
+- A model named in the call may not be dearer than the one the definition names
+  (`ORDER`: haiku < sonnet < opus < fable, by family); a definition naming no model
+  is not restricted.
 """
 
 import os
@@ -34,6 +37,7 @@ MODEL_KEY = re.compile(r"(?<![\w$.])model\s*:")
 MODEL_LITERAL = re.compile(
     r"""\s*(?:'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`$\\]*)`)\s*(?=[,}\n)]|$)"""
 )
+ORDER = ("haiku", "sonnet", "opus", "fable")
 HINT = "See 'Who does what' in docs/dev/running-the-work.md for how to choose."
 
 
@@ -44,6 +48,25 @@ def allowed_models(opts):
 def is_allowed(model, opts):
     return isinstance(model, str) and any(
         a in model.lower() for a in allowed_models(opts)
+    )
+
+
+def rank(model):
+    """The model's place in ORDER by family, or None for one not in it."""
+    if not isinstance(model, str):
+        return None
+    return next((i for i, f in enumerate(ORDER) if f in model.lower()), None)
+
+
+def dearer_problem(where, asked, agent_type, named):
+    """A refusal when `asked` costs more than the `named` model of `agent_type`'s definition."""
+    a, n = rank(asked), rank(named)
+    if a is None or n is None or a <= n:
+        return None
+    return (
+        f"{where} asks for model {asked!r}, dearer than the definition of {agent_type!r}, "
+        f"which names {named!r}. Drop model from the call or ask for {named!r} or cheaper "
+        f"({' < '.join(ORDER)})."
     )
 
 
@@ -94,6 +117,12 @@ def check_agent(tool, tool_input, hook, opts):
             f"{tool} call would run on model {model!r} (from {source}), which is not allowed. "
             f"Set model to {allowed_text(opts)} in the call. {HINT}"
         )
+    if tool_input.get("model") and pins.get("model"):
+        dearer = dearer_problem(
+            f"{tool} call", tool_input["model"], agent_type, pins["model"]
+        )
+        if dearer:
+            problems.append(dearer)
     return problems
 
 
@@ -171,6 +200,11 @@ def check_workflow(tool_input, hook, opts):
                     problems.append(
                         f"line {line}: model {model!r} is not allowed (use {allowed_text(opts)})"
                     )
+                dearer = dearer_problem(
+                    f"line {line}", model, agent_type, covered.get("model")
+                )
+                if dearer:
+                    problems.append(dearer)
         elif covered.get("model") and not is_allowed(covered["model"], opts):
             problems.append(
                 f"line {line}: agent definition {agent_type!r} runs on model {covered['model']!r}, "

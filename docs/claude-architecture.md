@@ -129,6 +129,7 @@ wall (GitHub is), and fails open.
 |---|---|
 | PreToolUse Agent, Task, Workflow; `mcp__` tools | `.claude/guardrails/runner.py`: repo agents only, model and effort pinned; no connector for a subagent |
 | PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
+| PreToolUse Read; PreCompact | `.claude/hooks/builder_context.py`, builders only: a long file read whole gets 150 lines; compaction keeps the piece |
 | SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base |
 | SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on` (names `mods/lead-compact/`): its notes, how to keep them |
 | PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |

@@ -253,7 +253,7 @@ class ModelAllowListTests(IsolatedEnv):
                           "'haiku'", "agent definition of 'scout'")
 
     def test_call_model_overrides_bad_definition(self):
-        self.define_agent("scout", model="haiku", effort="low")
+        self.define_agent("scout", model="fable", effort="low")
         self.assertSilent(pre("Agent", {"prompt": "x", "subagent_type": "scout", "model": "sonnet"}))
 
     def test_call_model_haiku_blocked_even_if_definition_ok(self):
@@ -349,7 +349,7 @@ class WorkflowModelTests(IsolatedEnv):
         self.assertDenied(workflow("await agent('a', {agentType: 'scout'})"), "definition 'scout' runs on model 'haiku'")
 
     def test_inline_model_overrides_definition_model(self):
-        self.define_agent("scout", model="haiku", effort="low")
+        self.define_agent("scout", model="fable", effort="low")
         self.assertSilent(workflow("await agent('a', {agentType: 'scout', model: 'opus'})"))
 
     def test_allowed_definition_model_passes(self):
