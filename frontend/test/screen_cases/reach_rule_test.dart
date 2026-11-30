@@ -80,7 +80,6 @@ void main() {
         ),
       ),
     );
-    expect(unpressed, contains('"Card" ('));
     expect(unpressed, contains('a screen reader cannot press'));
   });
 

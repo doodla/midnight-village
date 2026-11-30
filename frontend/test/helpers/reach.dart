@@ -44,10 +44,11 @@ class Reach {
   /// The area that takes the finger, on the screen.
   final Size hit;
 
-  /// What a screen reader says for it (empty: nothing).
+  /// What a screen reader says for it, on the node that presses it (empty:
+  /// nothing).
   final String label;
 
-  /// A screen reader can tap or hold it.
+  /// A screen reader can tap or hold it: a node of its size does.
   final bool pressable;
 
   /// The widgets round it, to name it.
@@ -72,21 +73,18 @@ List<Reach> reaches(WidgetTester tester) => [
 
 Reach _reach(Element detector) {
   final box = detector.renderObject! as RenderBox;
-  final data = _spoken(box)?.getSemanticsData();
-  final listed = _nearest(detector, reachNotYet.keys);
+  final (hit, at) = _hit(box);
+  final data = at == null ? null : _spoken(box, at)?.getSemanticsData();
   return Reach(
     detector: detector,
-    hit: hitArea(box),
+    hit: hit,
     label: [
       data?.label ?? '',
       data?.tooltip ?? '',
     ].where((s) => s.trim().isNotEmpty).join(' ').replaceAll('\n', ' '),
-    pressable:
-        data != null &&
-        (data.hasAction(SemanticsAction.tap) ||
-            data.hasAction(SemanticsAction.longPress)),
+    pressable: data != null,
     part: partOf(detector),
-    listed: listed,
+    listed: _nearest(detector, reachNotYet.keys),
     unspoken: _nearest(detector, reachUnspoken.keys),
   );
 }
@@ -109,19 +107,42 @@ String? _nearest(Element detector, Iterable<String> pieces) {
   return found;
 }
 
-/// The screen reader's node that holds what [box]'s gestures do: the nearest
-/// round it, or the one it is merged into.
-SemanticsNode? _spoken(RenderObject box) {
-  for (RenderObject? o = box; o != null; o = o.parent) {
-    var node = o.debugSemantics;
-    if (node == null) continue;
-    while (node!.isMergedIntoParent && node.parent != null) {
-      node = node.parent;
+/// The screen reader's node that does what [box] does: the smallest that
+/// taps or holds at [at] (where a finger takes [box], on the screen), and no
+/// more than twice [box]'s size (a card's node is not its corner's minus).
+SemanticsNode? _spoken(RenderBox box, Offset at) {
+  final own = _area(
+    MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size),
+  );
+  SemanticsNode? best;
+  var bestArea = double.infinity;
+  void visit(SemanticsNode node, Matrix4 toScreen) {
+    final m = toScreen.clone();
+    if (node.transform case final t?) m.multiply(t);
+    final rect = MatrixUtils.transformRect(m, node.rect);
+    final data = node.getSemanticsData();
+    final acts =
+        data.hasAction(SemanticsAction.tap) ||
+        data.hasAction(SemanticsAction.longPress);
+    if (acts && rect.inflate(0.5).contains(at) && _area(rect) < bestArea) {
+      best = node;
+      bestArea = _area(rect);
     }
-    return node;
+    if (node.mergeAllDescendantsIntoThisNode) return;
+    node.visitChildren((child) {
+      visit(child, m);
+      return true;
+    });
   }
-  return null;
+
+  for (final view in RendererBinding.instance.renderViews) {
+    final root = view.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) visit(root, Matrix4.identity());
+  }
+  return bestArea <= 2 * own + 1 ? best : null;
 }
+
+double _area(Rect r) => r.width * r.height;
 
 /// How far apart, in half pixels, the hit area is walked.
 const _step = 0.5;
@@ -129,7 +150,10 @@ const _step = 0.5;
 /// The area of [box] that takes a finger, on the screen: across and down
 /// through the point nearest its middle that takes one (turned and scaled as
 /// drawn). Zero when no point of it does.
-Size hitArea(RenderBox box) {
+Size hitArea(RenderBox box) => _hit(box).$1;
+
+/// [hitArea], and the point on the screen it was measured through.
+(Size, Offset?) _hit(RenderBox box) {
   final size = box.size;
   bool hits(Offset p) => box.hitTest(BoxHitTestResult(), position: p);
   final toScreen = box.getTransformTo(null);
@@ -147,6 +171,7 @@ Size hitArea(RenderBox box) {
         Offset(size.width * i / 10, size.height * j / 10),
   ]..sort((a, b) => (a - middle).distance.compareTo((b - middle).distance));
   var best = Size.zero;
+  Offset? through;
   var tried = 0;
   for (final seed in seeds) {
     if (!hits(seed)) continue;
@@ -174,10 +199,11 @@ Size hitArea(RenderBox box) {
     if (math.min(found.width, found.height) >
         math.min(best.width, best.height)) {
       best = found;
+      through = MatrixUtils.transformPoint(toScreen, seed);
     }
     if (++tried == 3 || _roomy(best)) break;
   }
-  return best;
+  return (best, through);
 }
 
 bool _roomy(Size s) =>
@@ -203,13 +229,13 @@ List<String> reachProblems(WidgetTester tester) {
   final problems = <String>[];
   for (final r in reaches(tester)) {
     final spoken = r.unspoken == null;
-    if (spoken && r.label.trim().isEmpty) {
-      problems.add(
-        '${r.name} takes a tap or a hold a screen reader cannot say',
-      );
-    } else if (spoken && !r.pressable) {
+    if (spoken && !r.pressable) {
       problems.add(
         '${r.name} takes a tap or a hold a screen reader cannot press',
+      );
+    } else if (spoken && r.label.trim().isEmpty) {
+      problems.add(
+        '${r.name} takes a tap or a hold a screen reader cannot say',
       );
     }
     if (_roomy(r.hit)) continue;
