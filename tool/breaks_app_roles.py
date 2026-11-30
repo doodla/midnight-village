@@ -37,7 +37,7 @@ def _talk_leak(name: str, why: str, old: str, new: str, *more: Edit) -> Break:
     )
 
 
-ROLE_ALIKE: tuple[Break, ...] = (
+ROLES: tuple[Break, ...] = (
     _talk_leak(
         "talk_note_words_by_night",
         "the sealed note's words change for a player whose night told them something",

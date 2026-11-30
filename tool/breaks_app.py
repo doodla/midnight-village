@@ -3,7 +3,7 @@
 "Analyze and Format"; locally when `flutter` is on PATH."""
 
 from breaks_app_scans import SCANS
-from breaks_app_still import ROLE_ALIKE
+from breaks_app_roles import ROLES
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -595,5 +595,5 @@ APP: tuple[Break, ...] = (
         ),
     ),
 )
-APP += ROLE_ALIKE
+APP += ROLES
 APP += SCANS
