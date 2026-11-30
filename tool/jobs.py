@@ -6,7 +6,8 @@ helper never waits on it past its prompt cache and never writes a loop to poll i
     just heavy --ask [<job>]       what has finished and the first failure; waits for the
                                    end at most the bound (exit 0 passed, 1 failed or failing,
                                    3 still running: ask again; 4 stopped, 5 its files changed
-                                   since: start again). No job: this worktree's newest.
+                                   since: start again). No job: every job of this worktree,
+                                   one line each, one exit code (tool/job_ask.py).
     just heavy --status [<job>]    at once: queued behind how many, running which step, done
     just heavy --again <job>       runs a job's commands again, in the asker's environment
     tool/jobs.py front <name> [--queue] -- <command...>   a long recipe's one line (below)
@@ -421,56 +422,10 @@ def changes(state: dict) -> list[str]:
     return [] if verdict(state) == "STOPPED" else since(state)
 
 
-def wait(path: Path, began: float) -> str:
-    told = job_run.told_of(path)
-    print(
-        f"heavy: asking {path.parent.name}, at most {foreground.FOREGROUND_SECONDS} s:",
-        flush=True,
-    )
-    said = job_run.follow(
-        path,
-        began,
-        verdict,
-        lambda: alive(path),
-        lambda line: print(line, flush=True),
-        told,
-        failing_ends=True,
-    )
-    job_run.keep_told(path, told)
-    return said
-
-
 def ask(job: str | None) -> int:
-    began = time.monotonic()
-    path = find(job)
-    if path is None:
-        print(f"heavy: no job {job or 'started from this worktree'}.", file=sys.stderr)
-        return 2
-    state, live = look(path)
-    changed, said = changes(state), ""
-    if not changed:
-        said = wait(path, began)
-        state, live = look(path)
-        changed = changes(state)
-    if not live:
-        write_result(state, path, changed)
-    print("\n".join(describe(state, path, changed)))
-    said = said if said == "FAILING" else verdict(state)
-    again = (
-        f"start it again (its `just` command, or `just heavy --again {state['job']}`)"
-    )
-    if said == "STOPPED":
-        print(f"heavy: stopped, so no answer: {again}.")
-        return STOPPED_EXIT
-    if changed:
-        print(f"heavy: no answer for the files as they are now: {again}.")
-        return OLDER_EXIT
-    if said in ("RUNNING", "QUEUED"):
-        print(
-            f"heavy: still {said.lower()}: ask again (`just heavy --ask {state['job']}`)."
-        )
-        return 3
-    return 0 if said == "PASSED" else 1
+    import job_ask
+
+    return job_ask.ask(job)
 
 
 def status(job: str | None) -> int:

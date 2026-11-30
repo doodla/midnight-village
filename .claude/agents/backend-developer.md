@@ -4,6 +4,7 @@ description: When a backend, tool or hook piece is ready to build (Django, Chann
 model: opus
 effort: high
 tools: Read, Edit, Write, Grep, Glob, Bash
+autoCompactWindow: 200000
 ---
 
 You build one backend or tool piece for Midnight Village.
