@@ -17,8 +17,10 @@ import 'package:midnight_village/design_system/primitives/until_touched.dart';
 // - [touchProblems]: a finger down anywhere presses at most one part, the one
 //   under it, never a text field, and moves no other part on the screen in
 //   the frames it is down; and a finger on anything that takes a tap or a
-//   hold presses it (feel.md, principle 1), whatever the part is called. The browser's own move is played: a touch outside
-//   a focused field takes the focus away on the down (Flutter on the web).
+//   hold presses it, its own part and no other (feel.md, principle 1),
+//   whatever the part is called. The browser's own move is played: a touch
+//   outside a focused field takes the focus away on the down (Flutter on
+//   the web).
 // - [openingProblems]: from the first frame a state draws to its settled
 //   one, as its data, pictures and focus arrive, no part already drawn is
 //   laid out anywhere else or at another size. A part may appear late or
@@ -29,7 +31,8 @@ import 'package:midnight_village/design_system/primitives/until_touched.dart';
 //   where it was first drawn.
 // What it cannot catch: a motion drawn by a transform (a screen's own
 // arrival is not a layout; the card turn's own continuity test holds those),
-// and a phone size outside `sweepSizes`.
+// a phone size outside `sweepSizes`, and a `Pressable` whose press draws
+// nothing (a press is read from its layer, not from pixels).
 
 /// The parts a player sees: words, a field's text, every paper piece and
 /// the landmarks ([_landmarks]).
@@ -203,19 +206,23 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
       if (middle(f) case final c?) (c, describePart(f)),
     (Offset(4, screen.height / 2), 'the bare edge of the screen'),
   ];
-  final takers = _takers(tester, screen);
-  final touched = {for (final (point, _) in points) ?_frontTaker(point)};
   final problems = <String>[];
-  for (final (point, what, taker) in takers) {
-    if (touched.contains(taker)) continue;
+  for (final (point, what, taker) in _takers(tester, screen)) {
     final before = _pressed(tester).toSet();
     final gesture = await tester.startGesture(point);
     await frames();
     final pressed = _pressed(tester).where((p) => !before.contains(p));
-    if (pressed.isEmpty) {
+    // Its own part: a press drawn round the detector or inside it.
+    final box = taker.renderObject!;
+    final own = pressed.where((p) => _inside(p, box) || _inside(box, p));
+    if (own.isEmpty) {
+      final shows = pressed.isEmpty
+          ? 'shows no press'
+          : 'presses ${describePart(pressed.first)} instead';
       problems.add(
-        'a touch on $what takes a tap or a hold and shows no press. Fix: '
-        'draw it through `Pressable` (lib/design_system/feel/press.dart)',
+        'a touch on $what takes a tap or a hold and $shows. '
+        'Fix: draw it through its own `Pressable` '
+        '(lib/design_system/feel/press.dart)',
       );
     }
     await gesture.cancel();
@@ -319,19 +326,27 @@ const _tries = [
 ];
 
 /// Every detector shown that takes a tap or a hold, at a point where it is
-/// the first a finger reaches, and its name. A text field and its handles
-/// never press (above), and a layer the kit marks as pressing nothing ([UntilTouched]:
-/// its touch only puts it away) is left out.
+/// the first a finger reaches, and its name. Left out: a text field and its
+/// handles (they never press, above), a layer whose touch only puts
+/// something away (a sheet's [ModalBarrier], the kit's [UntilTouched]), and
+/// the page itself: a detector as wide as the screen and over half its height
+/// (a tap anywhere on 10's board plays the night's next step) is no part, and
+/// pressing it would move the whole page; the parts inside it are asked.
 List<(Offset, String, Element)> _takers(WidgetTester tester, Rect screen) {
   final out = <(Offset, String, Element)>[];
   void visit(Element e) {
-    if (e.widget is UntilTouched || e.widget is TextFieldTapRegion) return;
+    if (e.widget is UntilTouched ||
+        e.widget is ModalBarrier ||
+        e.widget is TextFieldTapRegion) {
+      return;
+    }
     final box = e.renderObject;
     if (_takes(e.widget) &&
         box is RenderBox &&
         box.hasSize &&
         box.attached &&
-        !_holdsField(box)) {
+        !_holdsField(box) &&
+        !_isPage(_drawnRect(box), screen)) {
       final rect = _drawnRect(box);
       for (final (x, y) in _tries) {
         final point = Offset(
@@ -352,6 +367,9 @@ List<(Offset, String, Element)> _takers(WidgetTester tester, Rect screen) {
   tester.binding.rootElement?.visitChildren(visit);
   return out;
 }
+
+bool _isPage(Rect rect, Rect screen) =>
+    rect.width >= screen.width - 0.5 && rect.height > screen.height / 2;
 
 /// The part a detector belongs to: the nearest widgets round it that are
 /// not plumbing, innermost first.

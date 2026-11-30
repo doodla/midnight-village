@@ -14,6 +14,10 @@ SETTLED_01_JOIN = (
     "frontend/test/screen_cases/settled_test.dart::"
     "01-join opens in place and a touch moves only its part"
 )
+SETTLED_03_DECK = (
+    "frontend/test/screen_cases/settled_test.dart::"
+    "03-deck opens in place and a touch moves only its part"
+)
 SETTLED_04_CARD = (
     "frontend/test/screen_cases/settled_test.dart::"
     "04-your-card opens in place and a touch moves only its part"
@@ -52,6 +56,21 @@ STILL: tuple[Break, ...] = (
             ),
         ),
         tests=(SETTLED_06_BOARD,),
+        guards=("frontend/test/helpers/settled_parts.dart",),
+    ),
+    Break(
+        name="a_stepper_name_takes_a_hold_and_shows_nothing",
+        promise="screens-still",
+        why="03's word Players takes a hold (practice players) and shows nothing under the"
+        " finger: a part among the first a sweep touches is still asked for its press",
+        edits=(
+            Edit(
+                "frontend/lib/design_system/primitives/value_stepper.dart",
+                "            child: Pressable(\n",
+                "            child: Pressable(\n              enabled: false,\n",
+            ),
+        ),
+        tests=(SETTLED_03_DECK,),
         guards=("frontend/test/helpers/settled_parts.dart",),
     ),
     Break(
