@@ -104,6 +104,7 @@ never move a card.
      least 14 pt of it showing, as the lip cuts one below. It shows whole the most of, in order: the hanged with all
      that hangs on them and your own card; the hanged with all that hangs on them; the hanged's cards; the vote's dead.
    - From 7 players it scrolls; a 360 x 640 phone, or larger text, sooner.
+   - Why: the owner found round three "too busy" and asked for calm; scrolling keeps every card, name and tag as at 6 players.
 
 ## 4. Copy
 
