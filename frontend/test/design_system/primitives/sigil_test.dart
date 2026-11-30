@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/sheet/sheet_data.dart';
 
 // A player's sigil (their token: the sprig, the spindle) is ONE function of
@@ -85,14 +86,14 @@ void main() {
     // chooses one from a name, an index or a hash.
     final chosen = RegExp(r'TokenId\.(values|people)\b|TokenId\.\w+\s*[,)]');
     final offenders = [
-      for (final f in Directory('lib').listSync(recursive: true))
-        if (f is File &&
-            f.path.endsWith('.dart') &&
-            !f.path.endsWith('skin/art_set.dart') &&
-            !f.path.contains('/features/debug/'))
-          for (final (n, line) in f.readAsStringSync().split('\n').indexed)
-            if (!line.trimLeft().startsWith('//') && chosen.hasMatch(line))
-              '${f.path}:${n + 1}: ${line.trim()}',
+      for (final f in libFiles(
+        allowed: const {
+          'lib/design_system/skin/art_set.dart': 'where the sigils are drawn',
+          'lib/features/debug/': 'the developer toolbar, never a player screen',
+        },
+      ))
+        for (final (n, line) in f.codeLines.indexed)
+          if (chosen.hasMatch(line)) '${f.path}:${n + 1}: ${line.trim()}',
     ];
     expect(offenders, isEmpty);
   });

@@ -6,6 +6,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/spoken_strings.dart';
 
 // Screen code (lib/features/**/presentation/) takes its sizes from the skin
@@ -265,10 +266,9 @@ void main() {
     // is not new.
     final before = [for (final text in _atBase(base)) ...rawValues(text)];
     final now = <(String, String)>[
-      for (final file in Directory(_screens).listSync(recursive: true))
-        if (file is File && _isScreenCode(file.path))
-          for (final value in rawValues(file.readAsStringSync()))
-            (file.path, value),
+      for (final file in libFiles(under: const [_screens]))
+        if (_isScreenCode(file.path))
+          for (final value in rawValues(file.text)) (file.path, value),
     ];
     final found = [
       for (final value in added([for (final (_, v) in now) v], before))

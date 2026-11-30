@@ -1,6 +1,4 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +36,7 @@ import '../../helpers/sheet/night_pages.dart';
 import '../../helpers/sheet/sheet_data.dart';
 import '../../helpers/sheet/table_pages.dart';
 import '../../helpers/finger.dart';
+import '../../helpers/lib_scan.dart';
 
 // The rules that keep paper one material, each over every paper screen and
 // every component in every state it has:
@@ -483,14 +482,15 @@ void main() {
       final call = RegExp(
         r'\b(showSkinSheet|showSkinDialog|showRoleSheet)\s*[(<]',
       );
-      for (final f in Directory('lib').listSync(recursive: true)) {
-        if (f is! File || !f.path.endsWith('.dart')) continue;
+      for (final f in libFiles(
+        allowed: const {
+          'lib/design_system/primitives/sheet_scaffold.dart':
+              'the openers themselves',
+        },
+      )) {
         final path = f.path.replaceFirst('lib/', '');
-        // The openers themselves.
-        if (path == 'design_system/primitives/sheet_scaffold.dart') continue;
-        for (final line in f.readAsLinesSync()) {
+        for (final line in f.codeLines) {
           final code = line.trimLeft();
-          if (code.startsWith('//')) continue;
           // A definition is not an opener.
           if (code.startsWith('Future<') && !code.contains('=>')) continue;
           if (call.hasMatch(line) &&

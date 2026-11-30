@@ -20,6 +20,7 @@ screen gallery, films and the cold-read pack). Server payloads in tests:
 - No sleeps: a fake clock, or a bounded wait on the condition.
 - Lists of what does not hold yet (`not_yet_swept.dart`, `restNotYet`, `settled_not_yet.dart`,
   `_notYetSwept`) only shrink.
+- Scans of `frontend/lib`: `frontend/test/helpers/lib_scan.dart`.
 - Goldens: one set in `frontend/test/design_system/goldens`, made on Linux and skipped
   elsewhere (`dart_test.yaml`); `just flutter-golden-update` on Linux or from CI.
 
@@ -41,7 +42,6 @@ and every request that can fail has a state in the catalogue.
   `frontend/lib/design_system/skin`; a new size is a role with a cap in `shadow_paper.dart`
   (`skin_contract_test.dart` holds the caps).
 - `raw_values_test.dart` compares screen code with the merge base: no new raw values.
-- `haptics_only_here_test.dart` fails any `HapticFeedback` outside `Haptics`.
 - `asset_release_test.dart` fails when a file of the last release is gone from the bundle
   without an `ArtSet.retired` copy or a dated `removedOnPurpose` entry.
 

@@ -7,10 +7,13 @@ first cases: each was counted as a kill, each is "broken" now.
 Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
 
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -274,7 +277,11 @@ class AGuardAnotherGuardAlsoKillsIsListed(unittest.TestCase):
             promise="atomicity",
             why="w",
             edits=(),
-            tests=("backend/tests/a.py::t1", "backend/tests/a.py::t2", "backend/tests/b.py"),
+            tests=(
+                "backend/tests/a.py::t1",
+                "backend/tests/a.py::t2",
+                "backend/tests/b.py",
+            ),
         )
         stop_at_first = pg.commands(two, Path("/c"))
         every = pg.commands(two, Path("/c"), every=True)
@@ -313,6 +320,91 @@ class AGuardAnotherGuardAlsoKillsIsListed(unittest.TestCase):
         self.assertEqual((first["status"], len(first["failed"])), ("killed", 1))
         self.assertEqual((every["status"], every["failed"]), ("killed", set(guards)))
         self.assertEqual(put_back, "VALUE = 1\n")
+
+
+def checkout(root: Path) -> Path:
+    """A git checkout with the files a copy needs to write its own backend/.env."""
+    (root / "tool").mkdir(parents=True)
+    (root / "backend").mkdir()
+    shutil.copy2(REPO / "tool" / "ensure_env.sh", root / "tool" / "ensure_env.sh")
+    shutil.copy2(REPO / "backend" / ".env.example", root / "backend" / ".env.example")
+    (root / ".gitignore").write_text("backend/.env\n")
+    quiet = {"cwd": root, "check": True, "capture_output": True}
+    subprocess.run(["git", "init", "-q"], **quiet)
+    subprocess.run(["git", "add", "-A"], **quiet)
+    return root
+
+
+class ACopyReachesTheDatabase(unittest.TestCase):
+    """A fresh worktree has no backend/.env; its copy still needs the local login, or every
+    break that re-records the samples is "broken" by `fe_sendauth: no password supplied`."""
+
+    def test_a_checkout_with_no_env_gives_its_copy_the_local_login(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = checkout(Path(folder) / "tree")
+            pg.make_copy(Path(folder) / "copy", root)
+            written = (Path(folder) / "copy" / "backend" / ".env").read_text()
+            self.assertFalse((root / "backend" / ".env").exists())
+        self.assertIn("DB_USER=postgres", written.splitlines())
+        self.assertIn("DB_PASSWORD=postgres", written.splitlines())
+
+    def test_a_checkouts_own_env_is_copied_as_it_is(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = checkout(Path(folder) / "tree")
+            (root / "backend" / ".env").write_text("DB_NAME=mine\nDB_USER=me\n")
+            pg.make_copy(Path(folder) / "copy", root)
+            copied = (Path(folder) / "copy" / "backend" / ".env").read_text()
+        self.assertEqual(copied, "DB_NAME=mine\nDB_USER=me\n")
+
+
+RECORDED = (
+    "E\nERROR tests/contract/test_contract_samples.py::test_x (in its setup)\n"
+    + "    @async_unsafe\n    def ensure_connection(self):\n" * 40
+    + "E               psycopg.OperationalError: connection failed: connection to server"
+    ' at "127.0.0.1", port 5432 failed: fe_sendauth: no password supplied\n'
+    + "/site-packages/django/db/backends/base/base.py:279: in connect\n"
+    * 60
+    + "=== warnings summary ===\n  -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n"
+    "ERROR tests/contract/test_contract_samples.py::test_x\n"
+    "!!! stopping after 1 failures !!!\n2 warnings, 1 error in 0.20s\n"
+)
+
+
+class ABrokenRunSaysItsFirstError(unittest.TestCase):
+    def test_the_first_error_is_shown_not_the_last_lines(self):
+        shown = "\n".join(pg.first_errors(RECORDED))
+        self.assertIn("fe_sendauth: no password supplied", shown)
+        self.assertNotIn("stopping after 1 failures", shown)
+
+    def test_output_with_no_error_line_shows_its_first_lines(self):
+        self.assertEqual(pg.first_errors("\nwhy\nit\nstopped\n", 2), ["why", "it"])
+
+    def test_a_failed_re_recording_names_its_first_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            fake = Path(folder) / "python"
+            (Path(folder) / "said.txt").write_text(RECORDED)
+            fake.write_text(f"#!/bin/sh\ncat '{folder}/said.txt'\nexit 1\n")
+            fake.chmod(0o755)
+            (Path(folder) / "backend").mkdir()
+            with mock.patch.object(pg, "python", return_value=str(fake)):
+                why = pg.resample(Path(folder), {})
+        self.assertIn("fe_sendauth: no password supplied", why)
+
+    def test_a_broken_command_shows_its_first_error_above_its_last_lines(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "t").mkdir()
+            (root / "t" / "test_a.py").write_text(
+                "import atexit\nimport sys\n"
+                "atexit.register(lambda: print('noise\\n' * 40, file=sys.stderr))\n"
+                "import module_that_is_not_there\n"
+            )
+            m = Break(
+                name="m", promise="atomicity", why="w", edits=(), tests=("t/test_a.py",)
+            )
+            result = pg.run_one(m, root)
+        self.assertEqual(result["status"], "broken")
+        self.assertIn("No module named 'module_that_is_not_there'", result["tail"])
 
 
 if __name__ == "__main__":

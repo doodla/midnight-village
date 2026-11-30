@@ -1,16 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/lib_scan.dart';
 
 // Every sound goes through `Sounds` (lib/design_system/feel/sounds.dart,
 // feel.md section 6), as every vibration goes through `Haptics`: it is the
 // one place that never throws, never waits and knows what is muted. Nothing
 // else in lib/ reaches the engine, its backends or the browser's audio.
 void main() {
-  bool allowed(String path) =>
-      path.contains('lib/core/audio/') ||
-      path.endsWith('lib/design_system/feel/sounds.dart');
-
   const reaches = [
     'core/audio/',
     'SoundEngine',
@@ -22,10 +18,14 @@ void main() {
 
   test('nothing in lib/ outside core/audio and Sounds touches the audio', () {
     final offenders = [
-      for (final file in Directory('lib').listSync(recursive: true))
-        if (file is File && file.path.endsWith('.dart') && !allowed(file.path))
-          for (final word in reaches)
-            if (file.readAsStringSync().contains(word)) '${file.path}: $word',
+      for (final file in libFiles(
+        allowed: const {
+          'lib/core/audio/': 'the engine and its backends',
+          'lib/design_system/feel/sounds.dart': 'Sounds, the one door to them',
+        },
+      ))
+        for (final word in reaches)
+          if (file.text.contains(word)) '${file.path}: $word',
     ];
     expect(offenders, isEmpty);
   });
@@ -33,11 +33,16 @@ void main() {
   test('the engine is pure Dart: no Flutter in core/audio but the '
       'settings', () {
     final flutter = [
-      for (final file in Directory('lib/core/audio').listSync())
-        if (file is File &&
-            !file.path.endsWith('sound_settings.dart') &&
-            file.readAsStringSync().contains('package:flutter'))
-          file.path,
+      for (final file in libFiles(
+        under: const ['lib/core/audio'],
+        deep: false,
+        suffixes: const {},
+        allowed: const {
+          'lib/core/audio/sound_settings.dart':
+              'the settings, which a widget reads',
+        },
+      ))
+        if (file.text.contains('package:flutter')) file.path,
     ];
     expect(flutter, isEmpty);
   });
