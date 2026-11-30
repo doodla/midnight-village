@@ -59,7 +59,6 @@ def rank(model):
 
 
 def dearer_problem(where, asked, agent_type, named):
-    """A refusal when `asked` costs more than the `named` model of `agent_type`'s definition."""
     a, n = rank(asked), rank(named)
     if a is None or n is None or a <= n:
         return None

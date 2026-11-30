@@ -96,7 +96,6 @@ def ask(job: str | None) -> int:
 
 
 def newest_each(root: str) -> list[Path]:
-    """The newest job of each name started from the worktree `root`."""
     newest = {}
     for path in jobs.jobs_dir().glob("*/state.json"):
         state = load(path) or {}
