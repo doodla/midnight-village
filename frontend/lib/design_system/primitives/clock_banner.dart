@@ -124,6 +124,7 @@ class ClockBanner extends StatelessWidget {
       name: ScreenPart.header,
       child: sunUp && dressed
           ? Stack(
+              clipBehavior: Clip.none,
               children: [
                 Positioned(
                   top: DawnSky.sunAtRest(0, top).top,
