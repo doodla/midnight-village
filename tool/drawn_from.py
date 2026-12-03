@@ -12,7 +12,8 @@ drawing itself, never from a folder's name:
 
 A change that touches none of these draws nothing. Main's side is kept under a key made of
 exactly these files at main's commit (their git ids), the look_test.dart this change draws
-it with, and the Flutter version: a merge to main that touched none of them keeps the key.
+it with, the command that draws it, and the Flutter version: a merge to main that touched
+none of them keeps the key.
 
     tool/drawn_from.py [<commit>]    the files, then the key
 """
@@ -43,6 +44,16 @@ TOOLS = (
     "tool/drawn_from.py",
     "frontend/tool/handover_sheet.py",
     "frontend/tool/look_compare.py",
+)
+# What players get: the app, its web page and how it is built. A changed one the drawing
+# never loads is named by the hand-over as seen by players but not drawable.
+SHIPPED = (
+    "frontend/lib/",
+    "frontend/web/",
+    "frontend/assets/",
+    "frontend/pubspec.yaml",
+    "frontend/pubspec.lock",
+    "frontend/tool/vercel_build.sh",
 )
 DIRECTIVE = re.compile(r"^\s*(?:import|export|part)\b([^;]*);", re.M)
 QUOTED = re.compile(r"""['"]([^'"]+)['"]""")
@@ -143,8 +154,9 @@ def flutter_version() -> str:
     return FLUTTER
 
 
-def main_key(root: Path, commit: str, look: str) -> str:
-    """Main's pictures at `commit`, drawn with `look` (this change's look_test.dart)."""
+def main_key(root: Path, commit: str, look: str, how: str = "") -> str:
+    """Main's pictures at `commit`, drawn with `look` (this change's look_test.dart) by
+    the command `how`."""
     files = tree(root, commit)
     dart = closure(root, commit)
     digest = hashlib.sha256()
@@ -152,6 +164,7 @@ def main_key(root: Path, commit: str, look: str) -> str:
         if path != LOOK and path not in TOOLS and is_drawn_from(path, dart):
             digest.update(f"{path} {files[path]}\n".encode())
     digest.update(look.encode())
+    digest.update(how.encode())
     digest.update(flutter_version().encode())
     return digest.hexdigest()[:16]
 

@@ -240,6 +240,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
         "changed": changed,
         "states": states,
         "why_all": why_all,
+        "not_drawable": shots_of.seen_not_drawn(changed, screens, base),
         "bound": foreground.FOREGROUND_SECONDS,
         "foreground": [],
         "pictures": None,

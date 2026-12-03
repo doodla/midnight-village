@@ -4,12 +4,16 @@ reaches, drawn from this change and from main at a phone's two sizes, and the
 contact sheets of the ones that changed (frontend/tool/handover_sheet.py).
 
 - Nothing is drawn when the change touched nothing the pictures are drawn from
-  (tool/drawn_from.py reads that from the drawing's own imports); the hand-over says so.
+  (tool/drawn_from.py reads that from the drawing's own imports); the hand-over says so,
+  and names the changed files players see that no state draws.
 - Main's side is kept on this machine, one folder per key (tool/drawn_from.py's
-  `main_key`), shared by every worktree: `MAIN_PICTURES_DIR`, default
-  ~/.cache/midnight-village/main-pictures. Only states not kept yet are drawn from main;
-  a state main has not is remembered as such. The newest KEEP keys stay (about 1.2 GB each
-  for every state at both sizes).
+  `main_key`, with the command that draws it), shared by every worktree:
+  `MAIN_PICTURES_DIR`, default ~/.cache/midnight-village/main-pictures. Only states not
+  kept yet are drawn from main; a state main has not is remembered as such, one that
+  failed to draw is not. A run holds its key (a shared lock on `<key>.lock`); the newest
+  KEEP keys stay (about 1.2 GB each for every state at both sizes) and prune skips a key
+  another run holds. A killed run's `.drawing-<pid>` folder goes on the next run.
+- A part of this change's side that failed is drawn again on the next run.
 - The drawing runs WORKERS Flutter processes at once, the states split between them
   (as tool/guardrail_run.py runs test files), within the heavy queue's memory per job.
 
@@ -18,6 +22,8 @@ state in about 1 s at 412x915 and 0.6 s at 360x640, after 12 s of starting; GitH
 machine draws the same pixels (tool/handover.py's estimate is made from these).
 """
 
+import contextlib
+import fcntl
 import json
 import math
 import os
@@ -57,10 +63,14 @@ def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     )
 
 
+def drawn_files(base: str) -> set[str]:
+    return drawn_from.closure(ROOT, "HEAD") | drawn_from.closure(ROOT, base)
+
+
 def reached_states(changed: list[str], screens, base: str) -> tuple[list[str], str]:
     """(every catalogue state this change can reach, why: when that is all of them or
     none)."""
-    files = drawn_from.closure(ROOT, "HEAD") | drawn_from.closure(ROOT, base)
+    files = drawn_files(base)
     drawn = [c for c in changed if drawn_from.is_drawn_from(c, files)]
     if not drawn:
         return [], (
@@ -75,7 +85,34 @@ def reached_states(changed: list[str], screens, base: str) -> tuple[list[str], s
     states, why_all = screens.states_for(
         drawn, widgets, screens.owners(), screens.importers()
     )
+    if states is not None and not states:
+        return [], (
+            f"{', '.join(drawn)} reach no catalogue state (tool/piece_screens.py follows"
+            " their importers to the widgets a state draws)"
+        )
     return (sorted(widgets) if states is None else sorted(states)), why_all
+
+
+def seen_not_drawn(changed: list[str], screens, base: str) -> list[str]:
+    """The changed files players get (tool/drawn_from.py's SHIPPED) that no catalogue
+    state draws: the app's shell, the web-only side of an import, the build."""
+    files = drawn_files(base)
+    widgets, owners, importers = (
+        screens.state_widgets(),
+        screens.owners(),
+        screens.importers(),
+    )
+    out = []
+    for path in changed:
+        if not path.startswith(drawn_from.SHIPPED):
+            continue
+        if not drawn_from.is_drawn_from(path, files):
+            out.append(path)
+        elif path.startswith("frontend/lib/"):
+            states, _ = screens.states_for([path], widgets, owners, importers)
+            if states is not None and not states:
+                out.append(path)
+    return sorted(out)
 
 
 def store() -> Path:
@@ -87,7 +124,50 @@ def store() -> Path:
 
 def main_key(base: str) -> str:
     look = (ROOT / drawn_from.LOOK).read_text()
-    return drawn_from.main_key(ROOT, base, look)
+    how = " ".join(command(["<states>"], 0, 0, Path("<out>")))
+    return drawn_from.main_key(ROOT, base, look, how)
+
+
+@contextlib.contextmanager
+def hold(key: Path):
+    """A shared lock on `key` while this run uses it: prune never removes a key held. A
+    lock taken on a file prune has just removed is taken again."""
+    lock = key.parent / f"{key.name}.lock"
+    while True:
+        key.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)
+        fcntl.flock(fd, fcntl.LOCK_SH)
+        try:
+            same = os.stat(lock).st_ino == os.fstat(fd).st_ino
+        except FileNotFoundError:
+            same = False
+        if same:
+            break
+        os.close(fd)
+    try:
+        key.mkdir(parents=True, exist_ok=True)
+        os.utime(key)
+        yield
+    finally:
+        os.close(fd)
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def clean_killed(folder: Path) -> None:
+    """A `.drawing-<pid>` folder whose run is gone (killed part way) is removed."""
+    for drawing in folder.glob(".drawing-*"):
+        pid = drawing.name.removeprefix(".drawing-")
+        if pid.isdigit() and int(pid) != os.getpid() and not alive(int(pid)):
+            shutil.rmtree(drawing, ignore_errors=True)
 
 
 def base_checkout(base: str) -> Path:
@@ -106,6 +186,22 @@ def base_checkout(base: str) -> Path:
     return held
 
 
+def command(states: list[str], width: int, height: int, out: Path) -> list[str]:
+    """How a state is drawn; main's key holds it, so another way of drawing is another key."""
+    return [
+        "flutter",
+        "test",
+        "test_screens/look_test.dart",
+        "--reporter",
+        "failures-only",
+        "--dart-define=ENV=dev",
+        f"--dart-define=LOOK_STATES={','.join(states)}",
+        f"--dart-define=LOOK_WIDTH={width}",
+        f"--dart-define=LOOK_HEIGHT={height}",
+        f"--dart-define=LOOK_OUT={out}",
+    ]
+
+
 def draw(
     checkout: Path, states: list[str], width: int, height: int, out: Path, what: str
 ) -> bool:
@@ -115,18 +211,7 @@ def draw(
     # full pipe nobody reads stops the run for good
     log = out.parent / f"{out.name}-{states[0]}.log"
     done = subprocess.Popen(
-        [
-            "flutter",
-            "test",
-            "test_screens/look_test.dart",
-            "--reporter",
-            "failures-only",
-            "--dart-define=ENV=dev",
-            f"--dart-define=LOOK_STATES={','.join(states)}",
-            f"--dart-define=LOOK_WIDTH={width}",
-            f"--dart-define=LOOK_HEIGHT={height}",
-            f"--dart-define=LOOK_OUT={out}",
-        ],
+        command(states, width, height, out),
         cwd=checkout / "frontend",
         stdout=log.open("w"),
         stderr=subprocess.STDOUT,
@@ -166,12 +251,17 @@ def draw_part(checkout, states, width, height, out, what, apart) -> bool:
     if apart:
         out.mkdir(parents=True, exist_ok=True)
         (out / "asked.txt").write_text(",".join(states))
-    return draw(checkout, states, width, height, out, what)
+    drawn = draw(checkout, states, width, height, out, what)
+    if apart and drawn:
+        (out / "drawn.ok").write_text("")
+    return drawn
 
 
-def draw_all(passes: list[tuple]) -> None:
+def draw_all(passes: list[tuple]) -> list[tuple[tuple, bool]]:
+    """(each part, whether it drew)."""
+    parts = shards(passes)
     with ThreadPoolExecutor(max_workers=max(1, WORKERS)) as pool:
-        list(pool.map(lambda s: draw_part(*s), shards(passes)))
+        return list(zip(parts, pool.map(lambda s: draw_part(*s), parts)))
 
 
 def kept(folder: Path, state: str) -> bool:
@@ -183,6 +273,8 @@ def keep_main(drawing: Path, folder: Path) -> None:
     (a part lists the states it has) is remembered as such; one that failed, or a part
     that never started, keeps nothing."""
     for part in sorted(drawing.glob("part-*")):
+        if not (part / "drawn.ok").is_file():
+            continue
         try:
             asked = (part / "asked.txt").read_text().split(",")
             has = set((part / "states.txt").read_text().split())
@@ -208,13 +300,26 @@ def link(source: Path, target: Path) -> None:
 
 
 def prune(keep: Path) -> None:
-    """The newest KEEP keys stay; `keep`, the one in use, always does."""
+    """The newest KEEP keys stay, by when a run last used them; `keep`, and any key another
+    hand-over holds (`hold`), always do."""
     keys = sorted(
         (p for p in store().iterdir() if p.is_dir() and p != keep),
         key=lambda p: -p.stat().st_mtime,
     )
     for old in keys[max(0, KEEP - 1) :]:
-        shutil.rmtree(old, ignore_errors=True)
+        lock = old.parent / f"{old.name}.lock"
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"   kept {old.name}: another hand-over is using it", flush=True)
+            os.close(fd)
+            continue
+        try:
+            shutil.rmtree(old, ignore_errors=True)
+            lock.unlink(missing_ok=True)
+        finally:
+            os.close(fd)
 
 
 def seconds(states: list[str], base: str) -> int:
@@ -238,13 +343,35 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
     """Draws `states` from this change, and from main those not kept yet, at each size;
     then the sheets. {"changed": [...], "missing": [...], "sheets": [...], "new": [...]}
 
-    This change's side is kept for this commit once drawn, so a run that is stopped part
-    way (a shell that ends a command after ten minutes) does not draw it again."""
+    This change's side is kept for this commit once every part of it drew, so a run that
+    is stopped part way (a shell that ends a command after ten minutes) does not draw it
+    again. Main's key is held while in use, so another hand-over's prune never takes it;
+    a state main has whose picture is not in the key is a failure, never "new"."""
     run = out / f"run-{head[:12] or 'now'}"
     for other in out.glob("run*"):
         if other != run:
             subprocess.run(["rm", "-rf", str(other)])
     key = store() / main_key(base)
+    with hold(key):
+        shots, lost = draw_beside_main(states, base, run, key)
+        prune(key)
+    for state, size in lost:
+        print(
+            f"{key / size / state}.png: main has {state} but its picture is not kept."
+            " Fix: run `just handover` again (it is drawn from main again)",
+            file=sys.stderr,
+        )
+    gone = [s for s, _ in lost]
+    shots["new"] = [s for s in shots["new"] if s not in gone]
+    shots["missing"] = list(dict.fromkeys([*shots["missing"], *gone]))
+    return shots
+
+
+def draw_beside_main(
+    states: list[str], base: str, run: Path, key: Path
+) -> tuple[dict, list[tuple[str, str]]]:
+    """The sheets, and (state, size) for each state main has but whose picture is not
+    in the key."""
     passes, mains, kept_count = [], [], 0
     for width, height in SIZES:
         size = f"{width}x{height}"
@@ -256,6 +383,7 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
             passes.append((ROOT, states, width, height, dest, what, False))
         folder = key / size
         folder.mkdir(parents=True, exist_ok=True)
+        clean_killed(folder)
         missing = [s for s in states if not kept(folder, s)]
         kept_count += len(states) - len(missing)
         if missing:
@@ -272,13 +400,15 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
     if mains:
         held = base_checkout(base)
         passes = [(p[0] or held, *p[1:]) for p in passes]
-    draw_all(passes)
+    drew = draw_all(passes)
     for drawing, folder in mains:
         keep_main(drawing, folder)
+    lost = []
     for width, height in SIZES:
         size = f"{width}x{height}"
         (run / size).mkdir(parents=True, exist_ok=True)
-        if any(p[0] == ROOT and p[2] == width for p in passes):
+        ours = [ok for part, ok in drew if part[0] == ROOT and part[2] == width]
+        if ours and all(ours):
             (run / size / "after.done").write_text(",".join(states))
         before = run / size / "before"
         shutil.rmtree(before, ignore_errors=True)
@@ -288,9 +418,9 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
                 source = key / size / f"{state}.{kind}"
                 if source.is_file():
                     link(source, before / source.name)
-    os.utime(key)
-    prune(key)
-    return sheets(run, out, states)
+            if not kept(key / size, state):
+                lost.append((state, size))
+    return sheets(run, run.parent, states), lost
 
 
 def sheets(run: Path, out: Path, states: list[str]) -> dict:

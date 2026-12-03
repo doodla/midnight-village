@@ -10,10 +10,13 @@ import importlib.util
 import io
 import os
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -216,6 +219,55 @@ class Reached(unittest.TestCase):
         )
         self.assertEqual((states, why), (["09-vote"], ""))
 
+    def test_a_drawn_from_file_that_reaches_no_state_says_so(self):
+        states, why = self.reached({"frontend/lib/leave_web.dart": "// changed\n"})
+        self.assertEqual(states, [])
+        self.assertIn("frontend/lib/leave_web.dart", why)
+        self.assertIn("reach no catalogue state", why)
+
+    def test_files_players_see_that_no_state_draws_are_named(self):
+        files = {
+            "frontend/lib/unused.dart": "// changed\n",
+            "frontend/lib/leave_web.dart": "// changed\n",
+            "frontend/lib/screen.dart": "// changed\n",
+            "frontend/tool/vercel_build.sh": "FLUTTER_VERSION=3.40.0\n",
+            "frontend/test/rule_test.dart": "// changed\n",
+            "backend/apps/x.py": "changed\n",
+        }
+        self.repo.commit(files)
+        screens = self.screens()
+        screens.states_for = staticmethod(
+            lambda changed, *a: (
+                {"09-vote"} if "frontend/lib/screen.dart" in changed else set(),
+                "",
+            )
+        )
+        unseen = self.pictures.seen_not_drawn(sorted(files), screens, self.base)
+        self.assertEqual(
+            unseen,
+            [
+                "frontend/lib/leave_web.dart",
+                "frontend/lib/unused.dart",
+                "frontend/tool/vercel_build.sh",
+            ],
+        )
+        said = load("handover_file", self.repo.root).screens(
+            {"states": [], "why_all": "w", "not_drawable": unseen}
+        )
+        self.assertIn("Seen by players, not drawable here", "\n".join(said))
+        self.assertIn("`frontend/tool/vercel_build.sh`", "\n".join(said))
+
+    def test_main_s_key_holds_how_main_is_drawn(self):
+        self.pictures.drawn_from.FLUTTER = "3.38.10"
+        key = self.pictures.main_key(self.base)
+        drawing = self.pictures.command
+        self.pictures.command = lambda *a: [*drawing(*a), "--dart-define=MORE=1"]
+        self.assertNotEqual(
+            self.pictures.main_key(self.base),
+            key,
+            "a branch that draws main with another flag must not reuse main's pictures",
+        )
+
 
 class FakeDraw:
     """Draws by writing a picture and a word count for every state the checkout has."""
@@ -307,7 +359,8 @@ class MainKept(unittest.TestCase):
             self.run_for(f"{number}" * 40, ["09-vote"], base)
             time.sleep(0.01)
         self.assertEqual(
-            sorted(p.name for p in self.store.iterdir()), ["key-b2", "key-b3"]
+            sorted(p.name for p in self.store.iterdir() if p.is_dir()),
+            ["key-b2", "key-b3"],
         )
 
     def test_several_are_drawn_at_once_and_every_state_once_a_pass(self):
@@ -340,6 +393,146 @@ class MainKept(unittest.TestCase):
         self.draw.calls.clear()
         self.run_for("c" * 40, ["09-vote"])
         self.assertEqual(len(self.main_calls()), 2)
+
+    def test_a_prune_from_another_hand_over_never_removes_the_key_in_use(self):
+        self.run_for("a" * 40, ["09-vote"], "old")
+        old = self.store / "key-old"
+        os.utime(old, (time.time() - 3600,) * 2)
+        fake, pruned = self.draw, []
+
+        def draw_while_another_prunes(checkout, states, width, height, out, what):
+            if str(checkout) == "/main" and not pruned:
+                pruned.append(True)
+                for other in ("key-c", "key-b"):
+                    (self.store / other / "412x915").mkdir(parents=True)
+                    time.sleep(0.02)
+                self.pictures.prune(self.store / "key-b")
+            return fake(checkout, states, width, height, out, what)
+
+        self.pictures.draw = draw_while_another_prunes
+        shots = self.run_for("c" * 40, ["08-talk", "09-vote"], "old")
+        self.assertTrue(pruned)
+        self.assertTrue(old.is_dir(), "prune removed key-old while a hand-over used it")
+        for width, height in self.pictures.SIZES:
+            before = Path(shots["run"]) / f"{width}x{height}" / "before"
+            self.assertEqual(
+                sorted(p.name for p in before.glob("*.png")),
+                ["08-talk.png", "09-vote.png"],
+            )
+
+    def test_a_key_not_in_use_is_pruned_by_when_it_was_used_not_by_its_name(self):
+        self.pictures.KEEP = 2
+        for name, age in (("key-b", 10), ("key-c", 20), ("key-a", 30), ("key-x", 0)):
+            (self.store / name).mkdir(parents=True)
+            os.utime(self.store / name, (time.time() - age,) * 2)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pictures.prune(self.store / "key-x")
+        self.assertEqual(
+            sorted(p.name for p in self.store.iterdir() if p.is_dir()),
+            ["key-b", "key-x"],
+        )
+
+    def test_main_s_picture_missing_is_a_failure_never_new(self):
+        def main_fails(checkout, states, width, height, out, what):
+            if str(checkout) == "/main":
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "states.txt").write_text("\n".join(states))
+                return False
+            return self.draw(checkout, states, width, height, out, what)
+
+        self.pictures.draw = main_fails
+        self.pictures.sheets = lambda run, out, states: {
+            "changed": [],
+            "new": [
+                s
+                for s in states
+                if not (run / "412x915" / "before" / f"{s}.png").is_file()
+            ],
+            "missing": [],
+            "sheets": [],
+        }
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            shots = self.run_for("a" * 40, ["09-vote"])
+        self.assertEqual(shots["new"], [], "main has 09-vote: it is never shown as new")
+        self.assertEqual(shots["missing"], ["09-vote"])
+        self.assertIn("09-vote", said.getvalue())
+
+    def test_a_state_main_has_but_did_not_draw_is_drawn_again_not_remembered_absent(
+        self,
+    ):
+        def main_skips_one(checkout, states, width, height, out, what):
+            if str(checkout) != "/main":
+                return self.draw(checkout, states, width, height, out, what)
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "states.txt").write_text("\n".join(states))
+            return True
+
+        self.pictures.draw = main_skips_one
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.run_for("a" * 40, ["09-vote"])
+        self.assertEqual(list(self.store.rglob("*.none")), [])
+        self.pictures.draw = self.draw
+        self.draw.calls.clear()
+        self.run_for("c" * 40, ["09-vote"])
+        self.assertEqual(len(self.main_calls()), 2, "main's 09-vote drawn again")
+
+    def test_a_main_part_that_failed_remembers_nothing_as_absent(self):
+        def main_crashes(checkout, states, width, height, out, what):
+            if str(checkout) != "/main":
+                return self.draw(checkout, states, width, height, out, what)
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "states.txt").write_text("")
+            return False
+
+        self.pictures.draw = main_crashes
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.run_for("a" * 40, ["09-vote"])
+        self.assertEqual(list(self.store.rglob("*.none")), [])
+
+    def test_a_part_of_this_change_that_failed_is_drawn_again_on_the_same_commit(self):
+        def small_fails(checkout, states, width, height, out, what):
+            self.draw(checkout, states, width, height, out, what)
+            return width != 360
+
+        self.pictures.draw = small_fails
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.run_for("a" * 40, ["09-vote"])
+        self.pictures.draw = self.draw
+        self.draw.calls.clear()
+        self.run_for("a" * 40, ["09-vote"])
+        self.assertEqual(
+            [c for c in self.draw.calls if c[0] != "/main"],
+            [(str(self.pictures.ROOT), ("09-vote",), 360, 640)],
+        )
+
+    def test_the_parts_are_drawn_at_the_same_time(self):
+        self.pictures.WORKERS, self.pictures.MIN_SHARD = 2, 1
+        together, alone = threading.Barrier(2, timeout=3), []
+
+        def meets_another(checkout, states, width, height, out, what):
+            try:
+                together.wait()
+            except threading.BrokenBarrierError:
+                alone.append(what)
+                together.reset()
+            return self.draw(checkout, states, width, height, out, what)
+
+        self.pictures.draw = meets_another
+        self.run_for("a" * 40, ["08-talk", "09-vote"])
+        self.assertEqual(alone, [], "a part was drawn with no other beside it")
+
+    def test_a_killed_run_s_drawing_folder_is_cleaned_and_a_live_one_kept(self):
+        gone = subprocess.Popen(["true"])
+        gone.wait()
+        living = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(living.wait)
+        self.addCleanup(living.kill)
+        folder = self.store / "key-b1" / "412x915"
+        for pid in (gone.pid, living.pid):
+            (folder / f".drawing-{pid}" / "part-0").mkdir(parents=True)
+        self.run_for("a" * 40, ["09-vote"])
+        self.assertFalse((folder / f".drawing-{gone.pid}").exists())
+        self.assertTrue((folder / f".drawing-{living.pid}").exists())
 
     def test_the_estimate_counts_only_what_is_left_to_draw(self):
         states = [f"s{n:03}" for n in range(300)]
@@ -374,6 +567,32 @@ class Sheets(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as said:
                 sheet.main(["", str(run.parent), str(Path(top) / "out"), "09-vote"])
         self.assertIn('"changed": []', said.getvalue())
+
+
+class SheetsDecide(unittest.TestCase):
+    """The sheet shows every pair whose bytes differ: a picture is skipped only when its
+    bytes are main's exactly (Pillow stood in for, so this runs on any machine)."""
+
+    def test_two_pictures_of_the_same_length_that_differ_are_compared(self):
+        row = mock.MagicMock(width=100, height=100)
+        row.resize.return_value = row
+        compare = mock.MagicMock(BG=(0, 0, 0), GAP=4)
+        compare.changed.return_value = (mock.MagicMock(), 7)
+        compare.labelled.return_value = row
+        pil = mock.MagicMock()
+        stand_ins = {"PIL": pil, "PIL.Image": pil.Image, "look_compare": compare}
+        with (
+            mock.patch.dict(sys.modules, stand_ins),
+            tempfile.TemporaryDirectory() as top,
+        ):
+            sheet = load_from(REPO / "frontend" / "tool" / "handover_sheet.py")
+            run = Path(top) / "run" / "412x915"
+            for side, text in (("after", b"picture A"), ("before", b"picture B")):
+                (run / side).mkdir(parents=True)
+                (run / side / "09-vote.png").write_bytes(text)
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                sheet.main(["", str(run.parent), str(Path(top) / "out"), "09-vote"])
+        self.assertIn('"changed": ["09-vote"]', said.getvalue())
 
 
 def load_from(path: Path):
