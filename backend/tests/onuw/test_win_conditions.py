@@ -390,4 +390,4 @@ class TestEvaluateWinner:
         result = evaluate_winner([], {1: "Seer", 2: "Villager"})
         assert isinstance(result, GameResult)
         with pytest.raises(AttributeError):
-            result.winning_teams = ["werewolf"]  # type: ignore[misc]
+            result.winning_teams = ["werewolf"]  # ty: ignore[invalid-assignment]  the assignment this test proves fails

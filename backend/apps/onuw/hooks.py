@@ -27,7 +27,6 @@ APP_DEFAULTS: dict[str, Any] = {
 
 
 def _newest_game(lobby) -> Game | None:
-    # pyrefly: ignore [missing-attribute]
     return lobby.games.order_by("-created_at", "-id").first()
 
 

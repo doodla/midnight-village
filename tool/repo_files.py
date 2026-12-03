@@ -4,7 +4,7 @@ has added yet, minus anything git ignores.
 Walking a folder (rglob, glob) also reads what git ignores, such as the copies of the repo
 that builders keep under .claude/worktrees/, and __pycache__. Ask git instead.
 Used by backend/tests (pytest's pythonpath includes tool/), .claude/guardrails/tests and
-the backend's pyrefly search path.
+the type checker (ty.toml names tool/ as a root).
 """
 
 from __future__ import annotations

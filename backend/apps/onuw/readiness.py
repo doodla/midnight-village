@@ -87,14 +87,13 @@ def _pr_connected(pr: PlayerRole) -> bool:
     annotated it (presence.annotate), else asks the database."""
     known = getattr(pr, "is_connected", None)
     if known is None:
-        known = presence.fresh_rows(game_id=pr.game_id, user_id=pr.user_id).exists()  # type: ignore[attr-defined]
-        pr.is_connected = known  # type: ignore[attr-defined]
+        known = presence.fresh_rows(game_id=pr.game_id, user_id=pr.user_id).exists()
+        pr.is_connected = known  # ty: ignore[missing-attribute]  what presence.annotate sets
     return bool(known)
 
 
 def _player_roles(game: Game) -> list[PlayerRole]:
     """The game's PlayerRoles with ``is_connected`` set (one extra query)."""
-    # pyrefly: ignore [missing-attribute]
     return presence.annotate(list(game.player_roles.all()), game.id)
 
 
@@ -221,7 +220,6 @@ def _schedule_grace_timers_after_commit(game: Game) -> None:
 
     Used when voting opens: a phone that dropped during the talk had no timer.
     """
-    # pyrefly: ignore [missing-attribute]
     prs = list(game.player_roles.filter(disconnected_at__isnull=False))
     for user_id, delay in _grace_timer_plan(game, prs, include_expired=False):
         basics._schedule_after_commit(

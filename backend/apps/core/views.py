@@ -2,6 +2,8 @@
 Core app views.
 """
 
+from typing import cast
+
 from django.db import transaction
 
 from asgiref.sync import async_to_sync
@@ -50,11 +52,12 @@ class LobbyCreateView(CreateAPIView):
         # person has practice players at one table at a time: a new table clears
         # theirs from the others (``practice.clear_elsewhere``). A DEBUG server's
         # ``debug.seed`` names the code (``apps.core.seed``).
+        user_id = cast(int, self.request.user.id)
         with transaction.atomic():
-            cleared = practice.clear_elsewhere(self.request.user.id)  # type: ignore[arg-type]
+            cleared = practice.clear_elsewhere(user_id)
             made = {} if seed is None else {"code": seeded_code(seed)}
             lobby = serializer.save(host=self.request.user, **made)
-            add_member(lobby, self.request.user.id)  # type: ignore[misc]
+            add_member(lobby, user_id)
             for other in cleared:
                 announce_lobby(other)
 
@@ -153,7 +156,7 @@ class LobbyDetailView(RetrieveAPIView):
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
-            if not lobby.is_host(request.user.id):  # type: ignore[misc]
+            if not lobby.is_host(request.user.id):
                 return Response(
                     {"detail": "Only the host can update lobby settings."},
                     status=status.HTTP_403_FORBIDDEN,
@@ -197,7 +200,7 @@ class LobbyDetailView(RetrieveAPIView):
 
             errors = games.hooks_for(lobby).validate_settings(
                 merged,
-                lobby.players.count(),  # type: ignore[attr-defined]
+                lobby.players.count(),
                 changed=set(given),
                 max_players=lobby.max_players,
             )
@@ -263,7 +266,7 @@ class LobbyJoinView(APIView):
             # One table at a time (tables that opt in): a member of another table
             # still waiting is pointed at it instead of getting a second seat.
             other = (
-                other_active_table(request.user.id, lobby.pk)  # type: ignore[misc]
+                other_active_table(request.user.id, lobby.pk)
                 if hooks_for(lobby).shows_table_extras(lobby)
                 else None
             )
@@ -279,12 +282,12 @@ class LobbyJoinView(APIView):
 
             try:
                 try:
-                    add_member(lobby, request.user.id)  # type: ignore[misc]
+                    add_member(lobby, request.user.id)
                 except LobbyFullError:
                     # A person takes a practice player's seat at a full table.
                     if not practice.make_room(lobby):
                         raise
-                    add_member(lobby, request.user.id)  # type: ignore[misc]
+                    add_member(lobby, request.user.id)
             except LobbyFullError:
                 return Response(
                     {"detail": "Lobby is full.", "code": "lobby_full"},
@@ -351,7 +354,7 @@ class LobbyLeaveView(APIView):
                         status=status.HTTP_409_CONFLICT,
                     )
                 username = request.user.username
-                if transfer_ownership(locked, request.user.id) is None:  # type: ignore[misc]
+                if transfer_ownership(locked, request.user.id) is None:
                     # Nobody else, or only practice players: the table closes.
                     practice.close_table(locked)
                     return Response(
@@ -374,10 +377,10 @@ class LobbyLeaveView(APIView):
             locked = Lobby.objects.select_for_update().get(pk=lobby.pk)
             membership.delete()
             touch(locked.pk)
-            if locked.acting_host_id == request.user.id:  # type: ignore[misc]
+            if locked.acting_host_id == request.user.id:
                 from apps.core.host import member_leaving
 
-                member_leaving(locked, request.user.id)  # type: ignore[misc]
+                member_leaving(locked, request.user.id)
             announce_lobby(locked)
 
         # Broadcast player left event (only for non-host)
@@ -446,13 +449,13 @@ class LobbyPracticeView(APIView):
         with transaction.atomic():
             # With the caller's other tables (pk order): switching on clears
             # theirs there (a person has practice players at one table at a time).
-            lobby = practice.lock_with_theirs(code, request.user.id)  # type: ignore[arg-type]
+            lobby = practice.lock_with_theirs(code, request.user.id)
             if lobby is None or not hooks_for(lobby).practice_seats(lobby):
                 return Response(
                     {"detail": "Lobby not found.", "code": "lobby_not_found"},
                     status=status.HTTP_404_NOT_FOUND,
                 )
-            if not lobby.is_host(request.user.id):  # type: ignore[misc]
+            if not lobby.is_host(request.user.id):
                 return Response(
                     {"detail": "Only the host can seat practice players."},
                     status=status.HTTP_403_FORBIDDEN,
@@ -471,7 +474,7 @@ class LobbyPracticeView(APIView):
             if newest is not None:
                 return ask.stale_response(newest)
             cleared = (
-                practice.clear_elsewhere(request.user.id, keep=lobby)  # type: ignore[arg-type]
+                practice.clear_elsewhere(request.user.id, keep=lobby)
                 if switching_on
                 else []
             )
@@ -482,7 +485,7 @@ class LobbyPracticeView(APIView):
                 return Response(
                     {"detail": exc.detail, "code": exc.code}, status=exc.status
                 )
-            practice.note_asked(lobby, request.user.id, asked)  # type: ignore[arg-type]
+            practice.note_asked(lobby, request.user.id, asked)
             data = announce_lobby(lobby)  # one bump: the answer and lobby_update
             for other in cleared:
                 announce_lobby(other)

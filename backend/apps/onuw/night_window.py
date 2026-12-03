@@ -44,7 +44,6 @@ def get_wave_actors(game: Game, wave: int) -> list[int]:
 
 def _doppelganger_in_deck(game: Game) -> bool:
     """True if the Doppelganger card is in the deck: dealt to a player or in the center."""
-    # pyrefly: ignore [missing-attribute]
     dealt = game.player_roles.filter(original_role="Doppelganger").exists()
     return dealt or "Doppelganger" in game.center_cards
 
@@ -246,7 +245,6 @@ def send_wave_prompts(game: Game, wave: int) -> None:
 
 def _doppelganger_player_role(game: Game) -> PlayerRole | None:
     """The PlayerRole of the player who was dealt the Doppelganger, if any."""
-    # pyrefly: ignore [missing-attribute]
     return game.player_roles.filter(original_role="Doppelganger").first()
 
 
@@ -299,7 +297,6 @@ def _collect_window_actions(game: Game, window: int) -> list[NightAction]:
     team views and the Insomniac's look still happen (they need no choice),
     anything with a choice is skipped.
     """
-    # pyrefly: ignore [missing-attribute]
     player_roles = {pr.user_id: pr for pr in game.player_roles.all()}
     actions: list[NightAction] = []
     for pid in get_wave_actors(game, window):
@@ -391,7 +388,7 @@ def _resolve_window_safely(
     # whose, loudly, rather than leave a log that contradicts a phone unexplained.
     shown = [
         pr.user_id
-        for pr in game.player_roles.all()  # pyrefly: ignore [missing-attribute]
+        for pr in game.player_roles.all()
         if turns.early_key(window) in pr.night_action_data
     ]
     if shown:
@@ -506,7 +503,6 @@ def transition_to_discussion(game: Game) -> None:
         )
 
         # Reset has_acted for voting phase later, and "ready to vote" for the talk.
-        # pyrefly: ignore [missing-attribute]
         game.player_roles.update(has_acted=False, phase_ready=False)
 
     if discussion_seconds > 0:

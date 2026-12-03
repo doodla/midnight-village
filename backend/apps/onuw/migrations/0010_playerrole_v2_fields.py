@@ -25,8 +25,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="game",
             name="dealt_center_cards",
-            # pyrefly: ignore [no-matching-overload]
-            field=models.JSONField(
+            field=models.JSONField(  # ty: ignore[no-matching-overload]
                 blank=True,
                 db_default=models.Value([], output_field=models.JSONField()),
                 default=list,

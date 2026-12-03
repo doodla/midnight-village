@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-LOCKED_TOOLS = ("ruff", "pyrefly")
+LOCKED_TOOLS = ("ruff", "ty")
 
 
 def tracked(*patterns: str) -> list[Path]:

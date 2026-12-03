@@ -68,6 +68,10 @@ unless its description has a line `- <file name>: <why>`; locally it only remind
 (`.claude/guardrails/tests/test_guard_edits.py`; a binary file is never read). `just lint-tools` fails a tool
 that swallows an error or imports a name another lacks (`tool/tool_imports.py`).
 
+**Python tools are Astral's.** uv runs every Python command; ruff lints and formats, ty checks
+types (`ty.toml`), each run as `uv run --group lint <tool>` so the version is the one in
+`backend/uv.lock` (`.claude/guardrails/tests/test_checkout_whole.py`).
+
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library).
 

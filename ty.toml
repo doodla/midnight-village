@@ -1,0 +1,17 @@
+[environment]
+python = "backend/.venv"
+python-version = "3.12"
+root = ["backend", "tool"]
+
+[src]
+include = ["backend"]
+
+[rules]
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"
+
+[analysis]
+respect-type-ignore-comments = false
+
+[terminal]
+error-on-warning = true

@@ -75,14 +75,14 @@ def _timed_connect(original: Callable[..., Any]) -> Callable[..., Any]:
         finally:
             note("connect", time.perf_counter() - began)
 
-    connect.timed_by_server_timing = True  # type: ignore[attr-defined]
+    connect.timed_by_server_timing = True  # ty: ignore[missing-attribute]  a mark on the patched function
     return connect
 
 
 def install() -> None:
     """Time every database connection where Django makes it (once per process)."""
     if not getattr(BaseDatabaseWrapper.connect, "timed_by_server_timing", False):
-        BaseDatabaseWrapper.connect = _timed_connect(BaseDatabaseWrapper.connect)
+        BaseDatabaseWrapper.connect = _timed_connect(BaseDatabaseWrapper.connect)  # ty: ignore[invalid-assignment]  Django's connect, patched
 
 
 def header(parts: dict[str, list[float]], total: float, *, detail: bool) -> str:

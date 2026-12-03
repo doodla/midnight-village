@@ -36,7 +36,7 @@ none.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -112,7 +112,7 @@ def _as_http(body: dict[str, Any]) -> dict[str, Any]:
 
 
 @contextmanager
-def _snapshot() -> Iterator[None]:
+def _snapshot() -> Generator[None]:
     """Every read inside sees one committed state of the database (a READ ONLY,
     REPEATABLE READ transaction), so no view mixes a game of one stage with rows
     of the next. Inside a caller's transaction (the tests run the after-commit
@@ -138,7 +138,6 @@ def stage_batch(game_id: Any, table: Messages) -> tuple[Messages, Messages]:
     its ``game.results`` at the end."""
     with _snapshot():
         game = Game.objects.select_related("lobby").get(id=game_id)
-        # pyrefly: ignore [missing-attribute]
         prs = list(game.player_roles.select_related("user").all())
         views = [_own_message(game.id, view) for view in views_for(game, prs)]
         results = (
