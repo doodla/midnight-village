@@ -76,7 +76,6 @@ Widget _app(
   ),
 );
 
-/// How [part] of [screen]'s band looks now.
 BandLook _look(WidgetTester tester, String screen, Object part) {
   final box = tester.renderObject<RenderBox>(find.byKey(Key('$screen-$part')));
   RenderObject? node = box;

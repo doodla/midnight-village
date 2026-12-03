@@ -77,7 +77,6 @@ Future<void> _buttonShownBy(
   );
 }
 
-/// How the band [found] stands on looks now.
 BandLook _look(WidgetTester tester, Finder found) {
   final (bands, rect) = _bandsOf(tester, found);
   return bands.lookAt(rect.top + 1);
@@ -89,7 +88,6 @@ double _inkOf(WidgetTester tester, Finder found) {
   return bands.inkOver(rect);
 }
 
-/// The talk's still sun, in its header.
 Finder _stillSun() => find.descendant(
   of: _talkBanner(),
   matching: find.byWidgetPredicate(

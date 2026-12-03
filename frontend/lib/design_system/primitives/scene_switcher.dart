@@ -170,7 +170,6 @@ class _Run<T> {
       return;
     }
     switch (change.scene) {
-      // Cut in bands, each screen moves its own parts (`ChangeBands`).
       case null when change.parted:
         break;
       case null:
@@ -407,7 +406,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         ...switch (scene) {
           // The night sheet is lowered over the table, which dims.
           SceneKind.dusk => [from, dim, ?sky, to],
-          // The parts fold away and stand up over the sky.
           null when change?.folds ?? false => [?sky, from, to],
           // The new screen fades in over the old, which stays whole.
           null => [from, ?sky, to],
