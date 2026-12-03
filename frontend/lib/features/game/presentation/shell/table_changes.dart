@@ -46,7 +46,7 @@ abstract final class TableChanges {
   /// 04 to the night board: the board fades in over 04 while 04's card, face
   /// down, is carried to "You".
   static const nightFalls = PhaseChange(
-    'nightFalls',
+    'night_falls',
     beats: [
       Beat.land(length: Motion.settle),
       Beat.carry(length: Motion.carry),
