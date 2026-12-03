@@ -495,6 +495,7 @@ class CutAnywhereTest(unittest.TestCase):
             x("GPUTask", 1_900_000, 300_000, pid=2, tid=9),
             x("GPUTask", 4_000_000, 300_000, pid=2, tid=9),
             x("GPUTask", 4_600_000, 200_000, pid=2, tid=9),
+            x("GPUTask", 4_820_000, 130_000, pid=2, tid=9),
             x("GPUTask", 6_000_000, 500_000, pid=2, tid=9),
         ]
         return events
@@ -543,7 +544,11 @@ class CutAnywhereTest(unittest.TestCase):
         self.assertEqual(len(whole_rows), 3)
         self.assertTrue(all("worst_frame" in r for r in whole_rows))
         self.assertTrue(all("ms" in o for o in whole_opens))
-        times = sorted({t for e in events for t in (e["ts"], self.end(e))})
+
+        def lag(e):
+            return self.GPU_LAG if e.get("pid") == 2 else 0
+
+        times = sorted({t + lag(e) for e in events for t in (e["ts"], self.end(e))})
         problems = []
         for at in times:
             rows, opens = self.read(self.cut(events, at), partial=True)
@@ -555,6 +560,7 @@ class CutAnywhereTest(unittest.TestCase):
             self.assertEqual(len(opens), len(whole_opens), f"cut at {at}")
             for w, c in zip(whole_opens, opens, strict=True):
                 if c != {"open": w["open"], "outside_trace": True}:
+                    self.assertEqual(set(c), set(w), f"cut at {at}: open {w['open']}")
                     problems += self.differences(w, c, f"cut at {at}: open {w['open']}")
         self.assertEqual(problems, [])
 
