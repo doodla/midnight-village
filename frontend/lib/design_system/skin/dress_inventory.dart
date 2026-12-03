@@ -321,11 +321,20 @@ const inventory = <PartEntry>[
   ),
   // ---- Waiting
   PartEntry(
-    'Pending / BusyGlow',
-    'primitives/pending.dart',
+    'BusyGlow',
+    'primitives/busy_glow.dart',
     plain:
         'the control sinks and is lit from inside, a warm light under its words',
     paper: 'the same, on the control\'s own paper',
+  ),
+  PartEntry(
+    'HangingLantern',
+    'primitives/hanging_lantern.dart',
+    built: ['PaperLantern'],
+    plain:
+        'a paper lantern on its cord from behind the edge above; lit, '
+        'it swings gently; out, one curl of smoke, then still',
+    paper: 'the same',
   ),
   PartEntry(
     'Waiting',
@@ -480,6 +489,9 @@ const inventory = <PartEntry>[
 /// Files in `primitives/` that are not a component a player sees as one: what
 /// they are, so a new file must say.
 const notAComponent = <String, String>{
+  'primitives/pending.dart':
+      'what a tapped control is doing (busy, done, its own words): the control '
+      'draws it with BusyGlow, it draws nothing of its own',
   'primitives/countdown.dart':
       'what a clock counts and its tick (Countdown and the tick that reads it): the clock '
       'primitives draw it, it draws nothing of its own',

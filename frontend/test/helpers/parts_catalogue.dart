@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/cut_title.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
 import 'package:midnight_village/design_system/primitives/fanned.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/icon_action.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/panels.dart';
@@ -491,9 +492,19 @@ final List<PartSample> partsCatalogue = [
   ),
   // ---- Waiting
   PartSample(
-    'Pending / BusyGlow',
+    'BusyGlow',
     PartState.rest,
     (c) => const SizedBox(width: 120, height: 48, child: BusyGlow()),
+  ),
+  PartSample(
+    'HangingLantern',
+    PartState.rest,
+    (c) => const HangingLantern(lit: true),
+  ),
+  PartSample(
+    'HangingLantern',
+    PartState.locked,
+    (c) => const HangingLantern(lit: false),
   ),
   PartSample('Waiting', PartState.rest, (c) => const Waiting()),
   PartSample(
