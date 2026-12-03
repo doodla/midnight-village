@@ -557,8 +557,8 @@ TEST_TOOLS: tuple[Break, ...] = (
         edits=(
             Edit(
                 "backend/tests/seeded_deals.py",
-                '    with patch("apps.onuw.views.secrets", drawn):',
-                '    with patch("apps.onuw.views.secrets", secrets):',
+                '    with patch("secrets.randbits", random.getrandbits):',
+                '    with patch("secrets.randbits", __import__("secrets").randbits):',
             ),
         ),
         tests=(
