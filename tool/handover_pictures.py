@@ -163,7 +163,6 @@ def alive(pid: int) -> bool:
 
 
 def clean_killed(folder: Path) -> None:
-    """A `.drawing-<pid>` folder whose run is gone (killed part way) is removed."""
     for drawing in folder.glob(".drawing-*"):
         pid = drawing.name.removeprefix(".drawing-")
         if pid.isdigit() and int(pid) != os.getpid() and not alive(int(pid)):
