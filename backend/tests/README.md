@@ -48,7 +48,7 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
   with what the caller cannot see.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what
   the viewer must not know tell it the same bytes. The viewers are the host and seat 1, each
-  holding every role, and one seat past them at ten seats; their cases
+  holding every role (and, in one case, a seat past them at ten seats); their cases
   (`backend/tests/privacy/cases.py`, made from the role registry) change every place each may
   not know, whether each card lies in the centre, each kind of werewolf-for-villager swap
   (seat with seat, seat with centre, centre with centre) and a vote onto the viewer; every

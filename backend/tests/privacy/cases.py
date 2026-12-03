@@ -2,10 +2,9 @@
 """The two-deal test's cases (test_two_deals.py), made from the engine's role table.
 
 A viewer is a seat and the role it holds: the host (seat 0, who deals and runs the night)
-and seat 1 (a phone like any other), each holding every role of ``ROLE_REGISTRY`` in turn,
-and one seat past them at the largest table (``FAR``). What a viewer may not know is every
-other seat's card and every centre card, but its kin's seats (plan.py says what each role
-learns). For each viewer, ``cover`` makes pairs of games that between them change, as far
+and seat 1 (a phone like any other), each holding every role of ``ROLE_REGISTRY`` in turn.
+What a viewer may not know is every other seat's card and every centre card, but its kin's
+seats (plan.py says what each role learns). For each viewer, ``cover`` makes pairs of games that between them change, as far
 as the rule lets (``due``): every one of those places; whether each card that wakes or is
 on the werewolf team lies in the centre, and whether some werewolf-team card and some
 village card does; and each kind of swap of a werewolf-team card with a village card
@@ -13,7 +12,8 @@ village card does; and each kind of swap of a werewolf-team card with a village 
 can, and the next takes what is still unchanged, from a deal one step from the viewer's
 when its own deal cannot. Anything left fails here, at collection, naming the viewer and
 what no case changes: so a new role or a new seat is never left out by a list nobody
-updated.
+updated. One more case, the first of its cover, has a seat past them look on at the
+largest table (``FAR``).
 
 Besides the cover, two kinds move the viewer's own night: ``hit`` (the seat whose pick
 lands on the viewer takes or moves its card in one game only) and ``blind-pick`` (the
@@ -55,7 +55,7 @@ KINDS = ("cover", "hit", "blind-pick")
 CROSSINGS = ("seat-seat", "seat-centre", "centre-centre")
 MATTERS = tuple(sorted((Team.WEREWOLF, Team.VILLAGE)))
 # A seat past the two viewers, at the largest table, holding the role the deleted
-# ten-seat check watched: one cover, so a leak tied to a seat's number or the table's
+# ten-seat check watched: one case, so a leak tied to a seat's number or the table's
 # size shows there too.
 FAR = (MAX_SEATS // 2, "Insomniac")
 # The table size each kind is played at. No kind depends on the size (each is about
@@ -387,17 +387,22 @@ def blind_roles() -> set[str]:
 @cache
 def covers() -> tuple[tuple[str, Plan, tuple[Plan, ...]], ...]:
     """Each viewer's deal and its cover: the host and seat 1 holding each role and as a
-    lone werewolf, and a seat past them at the largest table (``FAR``)."""
+    lone werewolf."""
     out = []
     for seat in VIEWERS.values():
         for turn, role in enumerate(sorted(ROLE_REGISTRY)):
             out.append(("", deal(role, SIZE["cover"], turn, seat), seat))
         out.append(("lone-", lone_werewolf(seat), seat))
-    out.append(("", deal(FAR[1], MAX_SEATS, 0, FAR[0]), FAR[0]))
     return tuple(
         (label, Plan(*table, seat), tuple(cover(*table, seat)))
         for label, table, seat in out
     )
+
+
+def far() -> Plan:
+    """The first case of the cover of a seat past the viewers at the largest table."""
+    seat, role = FAR
+    return cover(*deal(role, MAX_SEATS, 0, seat), seat)[0]
 
 
 def wavering(plan: Plan) -> Plan:
@@ -407,14 +412,15 @@ def wavering(plan: Plan) -> Plan:
 
 def cases() -> list[Any]:
     """For each viewer: its cover (``covers``; the first case also moves a vote onto
-    the viewer), and for the host and seat 1 holding each role a hit and a blind pick
-    where the deal allows one, and a Doppelganger copying each role whose pick reads
-    nothing."""
+    the viewer) and the far seat's one case (``far``), and for the host and seat 1
+    holding each role a hit and a blind pick where the deal allows one, and a
+    Doppelganger copying each role whose pick reads nothing."""
     out = []
     for label, _, plans in covers():
         for n, plan in enumerate(plans):
             plan = wavering(plan) if n == 0 else plan
             out.append(case("cover", plan, f"{label}{n}"))
+    out.append(case("cover", wavering(far()), "far"))
     for name, seat in VIEWERS.items():
         for turn, role in enumerate(sorted(ROLE_REGISTRY)):
             for kind in ("hit", "blind-pick"):

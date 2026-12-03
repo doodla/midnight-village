@@ -5,11 +5,12 @@ Principle 2, tested as the property (non-interference), not as words to look for
 same seeded game is played twice, seat for seat, and the second game changes hidden
 things. What can be hidden from a seat is every other seat's card, every centre card and
 every other seat's vote before the reveal. The viewers are the host and seat 1, each
-holding every role in turn, and one seat past them at ten seats; for each, the cases
-(cases.py) between them change every place it may not know, which cards lie in the
-centre and each kind of werewolf-for-villager swap, and the first also moves another
-seat's first vote onto the viewer in one game only; besides, cases move the viewer's own
-card (``hit``) and the card its pick that reads nothing lands on (``blind-pick``).
+holding every role in turn (and, in one case, a seat past them at ten seats); for each,
+the cases (cases.py) between them change every place it may not know, which cards lie
+in the centre and each kind of werewolf-for-villager swap, and the first also moves
+another seat's first vote onto the viewer in one game only; besides, cases move the
+viewer's own card (``hit``) and the card its pick that reads nothing lands on
+(``blind-pick``).
 
 Everything the viewer is told until the vote's last lock must be byte-identical (what it
 is told: two_deals.py; what it may rightly learn: plan.py); only that comparison failing says
