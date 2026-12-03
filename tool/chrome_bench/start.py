@@ -287,7 +287,7 @@ def summary(opens):
 
 
 async def measure(args):
-    cold, warm = [], []
+    cold, warm, labels = [], [], []
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             executable_path=chrome_path(args.chrome),
@@ -310,6 +310,7 @@ async def measure(args):
             )
             page, got = await Open(ctx, args).run()
             cold.append(got)
+            labels.append(f"cold {i + 1}")
             print(f"[start] cold {i + 1}: " + line(got), flush=True)
             if i == 0 and args.warm:
                 if not await worker_active(page):
@@ -319,44 +320,26 @@ async def measure(args):
                     for j in range(args.runs):
                         page, got = await Open(ctx, args).run()
                         warm.append(got)
+                        labels.append(f"warm {j + 1}")
                         print(f"[start] warm {j + 1}: " + line(got), flush=True)
                         await page.close()
             await ctx.close()
         if capture:
             await capture.stop()
         await browser.close()
-    return cold, warm
+    return cold, warm, labels
 
 
-def traced(args):
-    """What each traced open spent its main thread on, from the navigation to
-    Flutter's first frame (chrome_trace.py's kinds and parts), in the order opened."""
-    # The script's own folder is first on sys.path when it runs; ty's search paths (ty.toml) do not list it.
-    from chrome_trace import SourceMap, Trace, paired, wasm_symbols  # ty: ignore[import-not-found]
+def traced(args, labels):
+    """What each traced open spent its main thread on (chrome_trace.py's `traced_opens`)."""
+    from chrome_trace import SourceMap, Trace, traced_opens, wasm_symbols
 
     t = Trace(
         args.trace,
         SourceMap(args.map) if args.map else None,
         wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
     )
-    out = []
-    for a, b, pid, tid in paired(t.marks):
-        main = t.threads.get((pid, tid))
-        if main is None or not t.holds(a, b):
-            continue
-        kinds = t.kinds(main, a, b)
-        out.append(
-            {
-                "ms": round((b - a) / 1000),
-                "kinds_ms": {
-                    k: round(v / 1000)
-                    for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
-                },
-                "parts_ms": t.groups(pid, tid, a, b),
-                "functions_ms": t.functions(pid, tid, a, b, 12),
-            }
-        )
-    return out
+    return traced_opens(t, labels)
 
 
 def line(o):
@@ -387,7 +370,7 @@ def main():
     a.add_argument("--wasm-symbols", default="", help="canvaskit.js.symbols")
     args = a.parse_args()
     args.app = args.app.rstrip("/")
-    cold, warm = asyncio.run(measure(args))
+    cold, warm, labels = asyncio.run(measure(args))
     result = {
         "app": args.app,
         "cpu": args.cpu,
@@ -403,7 +386,7 @@ def main():
         )
     )
     if args.trace:
-        result["traced_opens"] = traced(args)
+        result["traced_opens"] = traced(args, labels)
         print(json.dumps(result["traced_opens"], indent=1))
     if args.out:
         with open(args.out, "w") as f:
