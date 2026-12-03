@@ -1,4 +1,4 @@
-"""tool/chrome_bench/trace.py: a trace's time is split by kind of work and by function.
+"""tool/chrome_bench/chrome_trace.py: a trace's time is split by kind of work and by function.
 
 Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 def load():
     spec = importlib.util.spec_from_file_location(
-        "chrome_trace", REPO / "tool" / "chrome_bench" / "trace.py"
+        "chrome_trace", REPO / "tool" / "chrome_bench" / "chrome_trace.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -192,6 +192,137 @@ class SymbolsTest(unittest.TestCase):
                 "7:SkPixmap::erase\\28SkRGBA4f<\\28SkAlphaType\\293>\\20const&\\29\n"
             )
             self.assertEqual(tool.wasm_symbols(str(path)), {"7": "SkPixmap::erase"})
+
+
+def load_tool(name):
+    import sys
+
+    folder = str(REPO / "tool" / "chrome_bench")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    spec = importlib.util.spec_from_file_location(name, REPO / "tool" / "chrome_bench" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class SplitterTest(unittest.TestCase):
+    def test_work_the_splitter_does_not_know_is_other_never_the_apps_code(self):
+        tool = load()
+        self.assertEqual(tool.kind_of("SomethingChromeAddedLater"), tool.OTHER)
+        self.assertEqual(tool.kind_of("RunTask"), tool.OTHER)
+        self.assertEqual(tool.kind_of("ThreadControllerImpl::RunTask"), tool.OTHER)
+
+    def test_sending_commands_is_processor_work_and_only_a_stop_is_blocked(self):
+        tool = load()
+        self.assertEqual(tool.kind_of("CommandBufferProxyImpl::WaitForGetOffset"), tool.GPU_WAIT)
+        self.assertEqual(tool.kind_of("CommandBufferHelper::Finish"), tool.GPU_WAIT)
+        for sent in ("CommandBufferProxyImpl::Flush", "CommandBufferHelper::Flush",
+                     "GLES2Implementation::TexImage2D", "GLES2::ReadPixels"):
+            self.assertEqual(tool.kind_of(sent), tool.GPU_SEND, sent)
+
+
+class MomentsTest(unittest.TestCase):
+    """causes.moment_rows: a moment of the page's clock, cut out of the trace."""
+
+    def rows(self, moments, events, partial=False):
+        causes = load_tool("causes")
+        tool = causes.sys.modules["chrome_trace"]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "t.json"
+            path.write_text(json.dumps({"traceEvents": events}))
+            if partial:
+                (Path(d) / "t.json.partial").write_text("cut")
+            trace = tool.Trace(str(path))
+        raw = {"runs": [{"rec": {"mark": "pf-clock-a", "markAt": 100.0, "frames": []},
+                         "moments": moments}]}
+        return causes.moment_rows(raw, trace, 5), trace
+
+    # The page's clock mark at 100 ms is at trace time 1 000 000 µs: page 0 is 900 000.
+    EVENTS = META + [
+        {"ph": "R", "cat": "blink.user_timing", "name": "pf-clock-a", "ts": 1_000_000,
+         "pid": 1, "tid": 1},
+        x("FunctionCall", 900_000, 100_000),          # page 0 to 100 ms
+        x("FunctionCall", 1_400_000, 300_000),        # page 500 to 800 ms
+        x("CommandBufferHelper::Finish", 1_500_000, 100_000),  # page 600 to 700 ms
+    ]
+
+    def test_a_moment_is_cut_where_the_pages_clock_says(self):
+        rows, _ = self.rows([{"name": "m", "kind": "screen", "t0": 500, "t1": 800}], self.EVENTS)
+        row = rows[0]
+        self.assertNotIn("outside_trace", row)
+        self.assertEqual(row["main_busy_ms"], 300)
+        self.assertEqual(row["blocked_ms"], 100)
+        self.assertEqual(row["processor_ms"], 200)
+        self.assertEqual(row["idle_ms"], 0)
+
+    def test_a_moment_past_the_traces_end_has_no_numbers_never_zeros(self):
+        rows, trace = self.rows(
+            [{"name": "late", "kind": "screen", "t0": 5000, "t1": 6000}], self.EVENTS, partial=True
+        )
+        self.assertTrue(trace.partial)
+        self.assertTrue(rows[0]["outside_trace"])
+        self.assertNotIn("main_busy_ms", rows[0])
+
+
+class OpensTest(unittest.TestCase):
+    def test_an_open_takes_the_first_frame_of_its_own_tab_only(self):
+        start = load_source("start")
+        marks = [
+            ("start-open", 0, 1, 1),            # never reaches a first frame
+            ("start-open", 100_000, 2, 1),
+            ("start-first-frame", 4_100_000, 2, 1),
+            ("start-open", 200_000, 3, 1),
+            ("start-first-frame", 3_200_000, 3, 1),
+        ]
+        self.assertEqual(
+            start.paired(marks),
+            [(100_000, 4_100_000, 2, 1), (200_000, 3_200_000, 3, 1)],
+        )
+
+
+def load_source(name):
+    """start.py's functions without its imports of playwright (not on the checks' machine)."""
+    import ast
+
+    path = REPO / "tool" / "chrome_bench" / f"{name}.py"
+    tree = ast.parse(path.read_text())
+    tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
+    module = type(importlib)("start_functions")
+    exec(compile(tree, str(path), "exec"), module.__dict__)  # noqa: S102
+    return module
+
+
+class CaptureTest(unittest.TestCase):
+    def test_a_trace_chrome_cut_short_is_marked_beside_the_file(self):
+        import asyncio
+
+        spec = importlib.util.spec_from_file_location(
+            "capture", REPO / "tool" / "phone_frames" / "capture.py"
+        )
+        capture = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(capture)
+
+        class Cdp:
+            def __init__(self, lost):
+                self.lost, self.done = lost, None
+
+            def once(self, _name, done):
+                self.done = done
+
+            async def send(self, method, _params=None):
+                if method == "Tracing.end":
+                    self.done({"stream": "s", "dataLossOccurred": self.lost})
+                if method == "IO.read":
+                    return {"data": "[]", "eof": True}
+                return {}
+
+        with tempfile.TemporaryDirectory() as d:
+            for lost in (True, False):
+                c = capture.Capture(None, str(Path(d) / "t.json"))
+                c.cdp = Cdp(lost)
+                self.assertEqual(asyncio.run(c.stop()), lost)
+                self.assertEqual((Path(d) / "t.json.partial").exists(), lost)
 
 
 if __name__ == "__main__":

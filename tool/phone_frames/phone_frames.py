@@ -36,6 +36,7 @@ import sys
 import httpx
 import script
 import strip
+from capture import Capture
 from film import Film
 from moments import Enough, Lost, Plan, Run
 from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
@@ -43,8 +44,6 @@ from playwright.async_api import async_playwright
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "chrome_bench"))
-from capture import Capture  # noqa: E402
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -151,6 +150,8 @@ async def phone(browser, args, measuring, film=None):
     )
     page = await ctx.new_page()
     await args.seeded.watch(page)
+    if measuring and args.trace:
+        await page.add_init_script("window.__pfMem = true;")
     await page.add_init_script(RECORDER)
     if measuring and args.slow_at:
         await page.add_init_script(SLOW)

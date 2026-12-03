@@ -99,10 +99,11 @@ RECORDER = r"""
   new PerformanceObserver(l => { for (const e of l.getEntries())
     R.lt.push([e.startTime, e.duration]); }).observe({type: 'longtask', buffered: true});
   window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
-  // Memory once a second: the script heap, and the drawing library's own (CanvasKit's
+  // With `--trace` only (the measured numbers' page runs no timer of the tool's):
+  // memory once a second: the script heap, and the drawing library's own (CanvasKit's
   // wasm memory, which only grows).
   R.mem = [];
-  setInterval(() => {
+  if (window.__pfMem) setInterval(() => {
     const ck = window.flutterCanvasKit;
     R.mem.push([performance.now(),
       performance.memory ? performance.memory.usedJSHeapSize : 0,

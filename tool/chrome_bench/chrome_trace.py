@@ -8,7 +8,8 @@ every task of every thread. This reads it without Chrome:
 - `kinds(thread, a, b)`: the thread's busy time between trace times `a` and `b` (µs),
   split by KIND of work from each slice's own time (the time not inside a child
   slice): running script, compiling script, garbage collection, style and layout,
-  paint and compositing, decoding pictures, waiting on the graphics process, other.
+  paint and compositing, decoding pictures, sending drawing commands, blocked waiting
+  on the graphics process, other.
 - `functions(pid, tid, a, b)`: where the script time went, from the profiler's
   samples: each sampled function's own time, named through the build's source map
   (`SourceMap`) when the build has one (a release build's names are shortened), and
@@ -17,24 +18,27 @@ every task of every thread. This reads it without Chrome:
   draws in software (SwiftShader), so the number says how much drawing was asked
   for, not what a phone's chip would take.
 
-`python3 trace.py <trace.json> [--map main.dart.js.map]` prints the threads and the
+`python3 chrome_trace.py <trace.json> [--map main.dart.js.map]` prints the threads and the
 renderer's totals: a first look at a trace.
 """
 
 import argparse
 import bisect
 import json
+import os
 import re
 import sys
 from collections import defaultdict
 
+PARTIAL = ".partial"  # beside a trace Chrome cut short
 SCRIPT = "running the app's code"
 COMPILE = "compiling code"
 GC = "garbage collection"
 LAYOUT = "browser style and layout"
 PAINT = "browser paint and compositing"
 DECODE = "decoding pictures"
-GPU_WAIT = "waiting on the graphics process"
+GPU_WAIT = "blocked waiting on the graphics process"
+GPU_SEND = "sending drawing commands to the graphics process"
 OTHER = "other browser work"
 
 _GC = ("MajorGC", "MinorGC", "V8.GC", "BlinkGC", "CppGC", "V8.GC_")
@@ -101,17 +105,27 @@ _DECODE = (
     "ImageDecoder",
     "Draw LazyPixelRef",
 )
+# Blocked: the page's main thread stopped until the graphics process caught up.
 _GPU_WAIT = (
     "CommandBufferProxyImpl::WaitFor",
     "CommandBufferHelper::WaitFor",
     "CommandBufferHelper::Finish",
-    "CommandBufferHelper::Flush",
-    "GpuChannelHost::Send",
+    "ImplementationBase::WaitFor",
+    "SyncChannel::Send",
+    "SyncToken::Wait",
+)
+# The page's own work of handing drawing commands over (it is processor time).
+_GPU_SEND = (
     "CommandBufferProxyImpl::Flush",
     "CommandBufferProxyImpl::OrderingBarrier",
-    "ImplementationBase::",
+    "CommandBufferHelper::Flush",
+    "CommandBuffer::",
+    "GpuChannelHost::",
     "GLES2Implementation::",
-    "SyncChannel::Send",
+    "GLES2::",
+    "ImplementationBase::",
+    "ClientSharedImage::",
+    "WebGL",
 )
 
 
@@ -121,6 +135,7 @@ def kind_of(name):
         (COMPILE, _COMPILE),
         (DECODE, _DECODE),
         (GPU_WAIT, _GPU_WAIT),
+        (GPU_SEND, _GPU_SEND),
         (SCRIPT, _SCRIPT),
         (LAYOUT, _LAYOUT),
         (PAINT, _PAINT),
@@ -320,6 +335,12 @@ class Trace:
             elif ph == "P" and e["name"] in ("Profile", "ProfileChunk"):
                 chunks[(e["pid"], e["id"])].append(e)
         self.procs = procs
+        # Chrome said its buffer filled (capture.py leaves this file beside the trace):
+        # the trace stops early, and nothing after its last event is known.
+        self.partial = os.path.exists(str(path) + PARTIAL)
+        ends = [e for items in slices.values() for _, e, _ in items]
+        starts = [a for items in slices.values() for a, _, _ in items]
+        self.span = (min(starts), max(ends)) if ends else (0, 0)
         self.threads = {}
         for key, items in slices.items():
             t = Thread(key[0], key[1], names.get(key, "?"))
@@ -368,6 +389,10 @@ class Trace:
             if where:
                 return where
         return f"{url.rsplit('/', 1)[-1]} {fn}"
+
+    def holds(self, a, b):
+        """Is [a, b) inside what the trace recorded?"""
+        return self.span[0] <= a and b <= self.span[1]
 
     def named(self, name, pid=None):
         return [

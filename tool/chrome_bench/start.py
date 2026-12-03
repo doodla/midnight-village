@@ -31,10 +31,13 @@ import io
 import json
 import statistics
 import sys
+import os
 import time
 
-from capture import Capture
 from playwright.async_api import async_playwright
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames"))
+from capture import Capture  # noqa: E402
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -314,24 +317,39 @@ async def measure(args):
     return cold, warm
 
 
+def paired(marks):
+    """(open µs, first frame µs, pid, tid) for each open that reached its first
+    frame: the first `start-first-frame` on the SAME thread after the open and
+    before that thread's next open. An open with none is left out, never matched
+    to another tab's frame."""
+    out = []
+    opens = sorted((ts, pid, tid) for n, ts, pid, tid in marks if n == "start-open")
+    for ts, pid, tid in opens:
+        later = [o for o in opens if o[1:] == (pid, tid) and o[0] > ts]
+        until = later[0][0] if later else float("inf")
+        firsts = sorted(
+            f for n, f, p, th in marks
+            if n == "start-first-frame" and (p, th) == (pid, tid) and ts < f < until
+        )
+        if firsts:
+            out.append((ts, firsts[0], pid, tid))
+    return out
+
+
 def traced(args):
     """What each traced open spent its main thread on, from the navigation to
-    Flutter's first frame (trace.py's kinds and parts), in the order opened."""
-    from trace import SourceMap, Trace, wasm_symbols
+    Flutter's first frame (chrome_trace.py's kinds and parts), in the order opened."""
+    from chrome_trace import SourceMap, Trace, wasm_symbols
 
     t = Trace(
         args.trace,
         SourceMap(args.map) if args.map else None,
         wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
     )
-    opens = sorted(m for m in t.marks if m[0] == "start-open")
-    firsts = sorted(m for m in t.marks if m[0] == "start-first-frame")
     out = []
-    for (_, a, pid, tid), (_, b, _, _) in zip(
-        [(n, ts, p, th) for n, ts, p, th in opens], firsts
-    ):
+    for a, b, pid, tid in paired(t.marks):
         main = t.threads.get((pid, tid))
-        if main is None or b <= a:
+        if main is None or not t.holds(a, b):
             continue
         kinds = t.kinds(main, a, b)
         out.append(
