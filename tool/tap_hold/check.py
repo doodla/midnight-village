@@ -29,11 +29,12 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "phone_frames"))
+from playwright.async_api import async_playwright
+
 from moments import Run
 from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
-from playwright.async_api import async_playwright
 from seeded import Seeded
 from tables import TABLES
 
@@ -141,7 +142,7 @@ def long_ms(part, hold, timings):
     gaps = sorted(
         b - a
         for t in timings
-        for a, b in zip(t["frames"], t["frames"][1:])
+        for a, b in zip(t["frames"], t["frames"][1:], strict=False)
         if b - a < 1500  # longer: the page was still, not drawing
     )
     # none drawn yet at this speed (a part checked alone): a long frame of a slow phone
@@ -241,7 +242,7 @@ class Toucher:
         if self.args.dump:
             print(f"--- {part.name} at {cpu}x, hold {hold} ms, box {box}", flush=True)
         for busy in (int(b) for b in self.args.busy.split(",")):
-            plan = [
+            plan: list[tuple[str, int | None]] = [
                 ("quick", q)
                 for q in QUICK
                 if q < hold
@@ -417,7 +418,9 @@ async def play(args):
             str(me["id"]): "Drunk",
             **{
                 str(bots.players[n][0]): role
-                for n, role in zip(names, ["Werewolf", "Seer", "Villager"])
+                for n, role in zip(
+                    names, ["Werewolf", "Seer", "Villager"], strict=False
+                )
             },
         }
         forced["center"] = ["Werewolf", "Troublemaker", "Insomniac"]

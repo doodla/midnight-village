@@ -96,7 +96,7 @@ class TestGuestCreateSerializer:
 
         serializer = GuestCreateSerializer(data={"display_name": "Alice"})
         assert serializer.is_valid()
-        assert serializer.validated_data["display_name"] == "Alice"  # type: ignore[index]
+        assert serializer.validated_data["display_name"] == "Alice"
 
     def test_empty_display_name_is_valid(self):
         """Empty display name is valid (will be generated)."""
@@ -119,7 +119,7 @@ class TestGuestCreateSerializer:
         serializer = GuestCreateSerializer(data={"display_name": "   "})
         assert serializer.is_valid()
         # Whitespace should be trimmed
-        assert serializer.validated_data["display_name"] == ""  # type: ignore[index]
+        assert serializer.validated_data["display_name"] == ""
 
     def test_display_name_trimmed(self):
         """Leading/trailing whitespace is stripped."""
@@ -127,7 +127,7 @@ class TestGuestCreateSerializer:
 
         serializer = GuestCreateSerializer(data={"display_name": "  Alice  "})
         assert serializer.is_valid()
-        assert serializer.validated_data["display_name"] == "Alice"  # type: ignore[index]
+        assert serializer.validated_data["display_name"] == "Alice"
 
     def test_display_name_max_length(self):
         """Names over 20 chars are rejected."""

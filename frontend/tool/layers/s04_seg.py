@@ -2,13 +2,14 @@
 
 import cv2
 import numpy as np
+
 from lib import *
 
 I = load(WORK + "night-village.jpg")
 H, W, _ = I.shape
 L = I.mean(2)
 L1 = gauss(L, 1.1)
-model = np.load(WORK + 'sky_model04.npy')
+model = np.load(WORK + "sky_model04.npy")
 Lm = model.mean(2)
 D = L1 - Lm
 BR = gauss(I[..., 2] - I[..., 0], 1.1)
@@ -31,7 +32,7 @@ def win(x0, y0, x1, y1):
 
 masks = {}
 # dark clouds: lilac/indigo paper lighter than sky
-for name, (x0, y0, x1, y1), thr in [
+for name, (x0, y0, x1, y1), _thr in [
     ("lc1", (0, 70, 250, 175), 52),
     ("lc2", (0, 172, 310, 250), 52),
 ]:
@@ -81,7 +82,7 @@ np.savez_compressed(WORK + "masks04.npz", **masks)
 
 # overlay for review
 vis = I.copy()
-for k, v in masks.items():
+for v in masks.values():
     c, _ = cv2.findContours(
         v.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE
     )
@@ -92,7 +93,7 @@ for k, v in masks.items():
         else vis
     )
 rgb = cv2.resize(vis[:380], None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
-for k, v in masks.items():
+for v in masks.values():
     c, _ = cv2.findContours(
         v[:380].astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE
     )

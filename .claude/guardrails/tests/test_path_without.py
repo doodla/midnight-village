@@ -3,7 +3,7 @@
 `just test-guardrails` runs without Flutter and Dart because GitHub's "Backend Checks" job has
 neither; a guardrail test that needs one passed on a builder's machine and failed only there.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import os
@@ -66,12 +66,16 @@ class TheTool(unittest.TestCase):
 
 
 class TheRecipe(unittest.TestCase):
-    def test_guardrail_tests_run_through_the_runner_that_takes_flutter_and_dart_away(self):
+    def test_guardrail_tests_run_through_the_runner_that_takes_flutter_and_dart_away(
+        self,
+    ):
         """test_guardrail_run.py holds the runner to it."""
         text = (ROOT / "justfile").read_text()
         recipe = text[text.index("\ntest-guardrails:") :].split("\n\n")[0]
         self.assertEqual(
-            recipe.splitlines()[2:], ["    python3 tool/guardrail_run.py"], recipe
+            recipe.splitlines()[2:],
+            ["    uv run --quiet tool/guardrail_run.py"],
+            recipe,
         )
 
 

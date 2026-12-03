@@ -133,8 +133,8 @@ JOBS: tuple[Break, ...] = (
         " the run is gone, over its PASSED: exit 4 for a job that passed",
         Edit(
             "tool/jobs.py",
-            "live = alive(path)\n    state = load(path)",
-            "state = load(path)\n    live = alive(path)",
+            "live = alive(path)\n    state = a_state(load(path), path)",
+            "state = a_state(load(path), path)\n    live = alive(path)",
             within="look",
         ),
         f"{ONE_WRITER}.test_a_look_the_run_ends_under_never_writes_over_its_end",

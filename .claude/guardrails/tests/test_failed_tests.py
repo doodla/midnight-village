@@ -1,24 +1,21 @@
 """tool/failed_tests.py: a red run's last lines name each failed test.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "failed_tests", REPO / "tool" / "failed_tests.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "failed_tests.py")
 
 
 def flutter_report(events: list[dict]) -> str:
@@ -49,13 +46,23 @@ class Flutter(unittest.TestCase):
                 self.start(1, "it passes"),
                 {"type": "testDone", "testID": 1, "result": "success"},
                 self.start(2, "one and one is three"),
-                {"type": "error", "testID": 2, "error": "Expected: <3>\n  Actual: <2>\n"},
+                {
+                    "type": "error",
+                    "testID": 2,
+                    "error": "Expected: <3>\n  Actual: <2>\n",
+                },
                 {"type": "testDone", "testID": 2, "result": "failure"},
             ]
         )
         self.assertEqual(
             found,
-            [("test/a_test.dart:7", "one and one is three", "Expected: <3>  Actual: <2>")],
+            [
+                (
+                    "test/a_test.dart:7",
+                    "one and one is three",
+                    "Expected: <3>  Actual: <2>",
+                )
+            ],
         )
 
     def test_what_a_widget_test_threw_is_read_from_what_it_printed(self):
@@ -91,7 +98,9 @@ class Flutter(unittest.TestCase):
                 {"type": "testDone", "testID": 4, "result": "failure"},
             ]
         )
-        self.assertIn("Which: has different length and has extra map key 'rev'", found[0][2])
+        self.assertIn(
+            "Which: has different length and has extra map key 'rev'", found[0][2]
+        )
 
     def test_a_green_run_says_nothing(self):
         tool = load()
@@ -103,7 +112,7 @@ class Junit(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "junit.xml"
             report.write_text(
-                '<testsuites><testsuite>'
+                "<testsuites><testsuite>"
                 '<testcase classname="tests.core.test_a" name="test_fine"/>'
                 '<testcase classname="tests.core.test_a" name="test_sum">'
                 '<failure message="AssertionError: sums are wrong">trace</failure>'
@@ -111,7 +120,8 @@ class Junit(unittest.TestCase):
             )
             found = load().junit(report)
         self.assertEqual(
-            found, [("tests/core/test_a.py", "test_sum", "AssertionError: sums are wrong")]
+            found,
+            [("tests/core/test_a.py", "test_sum", "AssertionError: sums are wrong")],
         )
 
 

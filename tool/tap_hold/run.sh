@@ -10,8 +10,8 @@
 # check must fail.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-free() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
-taken() { python3 -c 'import socket, sys; s = socket.socket(); sys.exit(s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0)' "$1"; }
+free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+taken() { uv run --quiet --no-project python -c 'import socket, sys; s = socket.socket(); sys.exit(s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0)' "$1"; }
 api_port=${TAP_HOLD_PORT:-18777}
 if [ -z "${TAP_HOLD_PORT:-}" ] && taken "$api_port"; then api_port=$(free); fi
 app_port=$(free)
@@ -51,7 +51,7 @@ echo "[tap-hold] the release web app (built once per change: web_build_cached.sh
 web=$(cd "$root/frontend" && tool/web_build_cached.sh --release "${defines[@]}" 2> "$work/build.log") ||
   { tail -30 "$work/build.log"; exit 2; }
 
-python3 -I -c '
+uv run --quiet --no-project python -I -c '
 import http.server, os, sys
 root, port = sys.argv[1], int(sys.argv[2])
 class H(http.server.SimpleHTTPRequestHandler):
@@ -74,6 +74,6 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
   [ -x "$c" ] && chrome=$c && break
 done
 cd "$root"
-uv run --no-project --with playwright --with httpx --with pillow python tool/tap_hold/check.py \
+uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/tap_hold/check.py \
   --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} ${parts[@]+"${parts[@]}"} "$@"

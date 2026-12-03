@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Check only what this change touches: seconds to a couple of minutes.
 
 While building a piece you do not need the whole suite on every round: GitHub
@@ -495,7 +499,9 @@ def main(argv: list[str]) -> int:
         )
     guesses = [guess(what, command) for what, _, command in steps]
     print(f"piece-check: {len(steps)} steps, about {minutes(sum(guesses))} in all:")
-    for number, ((what, _, _), seconds) in enumerate(zip(steps, guesses), 1):
+    for number, ((what, _, _), seconds) in enumerate(
+        zip(steps, guesses, strict=False), 1
+    ):
         print(f"  {number}. {what}  (about {minutes(seconds)})")
     if any("screen states" in what for what, _, _ in steps):
         print("  (--no-screens leaves the screens to GitHub.)")

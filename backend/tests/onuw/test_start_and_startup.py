@@ -11,6 +11,7 @@ Two start-up safety nets.
 import asyncio
 import threading
 from datetime import timedelta
+from typing import Any
 from unittest.mock import patch
 
 from django.core.exceptions import SynchronousOnlyOperation
@@ -59,7 +60,7 @@ class TestStartDealsOneGame:
         assert Game.objects.filter(lobby__code=table.code).count() == 2
 
     def test_the_status_check_runs_under_the_lobby_lock(self, table) -> None:
-        seen: dict[str, object] = {}
+        seen: dict[str, Any] = {}
         real_deal = GameStartView._deal
 
         def spy(self, request, lobby):
@@ -77,7 +78,7 @@ class TestStartDealsOneGame:
         assert seen["in_atomic"] is True
         locked = [
             sql
-            for sql in seen["queries_before_check"]  # type: ignore[union-attr]
+            for sql in seen["queries_before_check"]
             if 'FROM "core_lobby"' in sql and "FOR UPDATE" in sql
         ]
         assert locked, "the lobby row must be locked before its status is read"

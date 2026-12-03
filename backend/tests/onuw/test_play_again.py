@@ -215,7 +215,8 @@ class TestTwoGamesOnOneLobby:
         table.play_again()
         second = table.start(seed=8).data["game_id"]
 
-        assert str(services.latest_game(table.lobby()).id) == second
+        latest = services.latest_game(table.lobby())
+        assert latest is not None and str(latest.id) == second
         assert second != first
 
     def test_a_second_game_deals_a_fresh_hand(self, table) -> None:

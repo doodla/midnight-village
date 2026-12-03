@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """A pull request that edits a guard says so, and why.
 
 A guard is a test that holds a rule for everyone (sizes, words, contrast, what
@@ -45,7 +49,10 @@ def git(*args: str) -> str:
     # A changed file may be a picture: never fail on bytes that are not text.
     return subprocess.run(
         ["git", "-C", str(ROOT), *args],
-        capture_output=True, text=True, errors="replace", check=True,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=True,
     ).stdout
 
 
@@ -71,14 +78,18 @@ def edited_guards(base: str) -> list[tuple[str, int, int]]:
 
 def explained(path: str, body: str) -> bool:
     name = re.escape(Path(path).name)
-    return bool(re.search(rf"^\W*`?{name}`?\s*:\s*\S.{{{MIN_REASON - 1},}}", body, re.M))
+    return bool(
+        re.search(rf"^\W*`?{name}`?\s*:\s*\S.{{{MIN_REASON - 1},}}", body, re.M)
+    )
 
 
 def main(argv: list[str]) -> int:
     wanted = argv[argv.index("--base") + 1] if "--base" in argv else None
     base = change_base(ROOT, wanted)
     if base is None:
-        print(f"guard edits: no {wanted or base_ref(ROOT)} to compare with; nothing checked.")
+        print(
+            f"guard edits: no {wanted or base_ref(ROOT)} to compare with; nothing checked."
+        )
         return 0
     guards = edited_guards(base)
     if not guards:
@@ -88,13 +99,18 @@ def main(argv: list[str]) -> int:
     missing = []
     for path, added, removed in guards:
         said = body is not None and explained(path, body)
-        print(f"guard edited: {path} (+{added} -{removed}){'' if said else '  <- needs its line'}")
+        print(
+            f"guard edited: {path} (+{added} -{removed}){'' if said else '  <- needs its line'}"
+        )
         if not said:
             missing.append(path)
     if not missing:
         return 0
     if body is None:
-        print(NEEDS + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing))
+        print(
+            NEEDS
+            + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
+        )
         print("(not on GitHub: this is a reminder, not a failure)")
         return 0
     if os.environ.get("GITHUB_ACTIONS"):
@@ -107,12 +123,14 @@ def main(argv: list[str]) -> int:
             )
     # last, where a reader of a failed step looks
     print(
-        NEEDS + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
+        NEEDS
+        + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
         + "\nA guard holds a rule for the whole app: say why it moves. Editing the"
         " description runs this check again.",
         file=sys.stderr,
     )
     return 1
+
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

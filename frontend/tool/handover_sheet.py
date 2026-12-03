@@ -1,3 +1,9 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """The contact sheets of a hand-over (tool/handover.py): main | this change | changed.
 
     uv run --with pillow python tool/handover_sheet.py <run> <out> <state>...
@@ -19,8 +25,9 @@ import json
 import sys
 from pathlib import Path
 
-from look_compare import BG, GAP, changed, labelled
 from PIL import Image
+
+from look_compare import BG, GAP, changed, labelled
 
 # A page is read whole by a reviewer: rows to a page, and its width in pixels.
 ROWS_A_PAGE = 3

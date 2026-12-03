@@ -52,7 +52,6 @@ def lazy_repair(
     if practice.behind(game, all_player_roles):
         practice.drive(game.id)
         game.refresh_from_db()
-        # pyrefly: ignore [missing-attribute]
         reread = list(game.player_roles.select_related("user").all())
         all_player_roles = reread
     try:
@@ -73,7 +72,6 @@ def repair_on_beat(game_id: Any) -> None:
         game = Game.objects.select_related("lobby").filter(id=game_id).first()
         if game is None or game.phase == Phase.RESULTS:
             return
-        # pyrefly: ignore [missing-attribute]
         lazy_repair(game, list(game.player_roles.select_related("user").all()))
     except Exception:
         _failed(game_id)

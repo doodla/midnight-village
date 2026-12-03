@@ -214,10 +214,7 @@ def ensure_timers(game: Game, player_roles: list[PlayerRole] | None = None) -> N
 
     if game.phase in (Phase.NIGHT, Phase.VOTING):
         prs = (
-            player_roles
-            if player_roles is not None
-            # pyrefly: ignore [missing-attribute]
-            else readiness._player_roles(game)
+            player_roles if player_roles is not None else readiness._player_roles(game)
         )
         for user_id, delay in readiness._grace_timer_plan(
             game, prs, include_expired=True

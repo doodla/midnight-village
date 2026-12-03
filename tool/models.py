@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """`just models [model...]`: the TLA+ model checks of docs/dev/models/, each model's own
 run script in turn (night2 has none: its Night2.cfg is checked as its README says).
 

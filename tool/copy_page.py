@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Every word a player reads, on one page, made from the code; and a check that
 the spec only names copy that exists.
 
@@ -51,7 +55,7 @@ def parse(path: Path) -> list[dict]:
     """[{name, doc, members: [{name, doc, words, template, built}]}] for one file."""
     classes: list[dict] = []
     doc: list[str] = []
-    current = None
+    current: dict | None = None
     lines = path.read_text().splitlines()
     i = 0
     while i < len(lines):

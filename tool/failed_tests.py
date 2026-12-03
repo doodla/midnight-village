@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """What failed, in a few lines, as the LAST thing a red test run prints.
 
 A red job used to end in "4022 passed, 1 failed" with the test's name thousands
@@ -80,7 +84,11 @@ def expected(error: str) -> str:
     which is the one that names the difference."""
     said = first_line(error, lines=2)
     which = next(
-        (line.strip() for line in error.splitlines() if line.strip().startswith("Which:")),
+        (
+            line.strip()
+            for line in error.splitlines()
+            if line.strip().startswith("Which:")
+        ),
         "",
     )
     return f"{said}  {which}"[:300] if which and which not in said else said
@@ -99,7 +107,7 @@ def thrown(printed: str) -> str:
 def junit(report: Path) -> list[tuple[str, str, str]]:
     """[(file, test name, first error line)] from a junit xml report (pytest's)."""
     found = []
-    for case in ET.parse(report).getroot().iter("testcase"):
+    for case in ET.parse(report).getroot().iter("testcase"):  # noqa: S314 (our own test run's report)
         for problem in [*case.findall("failure"), *case.findall("error")]:
             where = case.get("classname", "").replace(".", "/")
             found.append(

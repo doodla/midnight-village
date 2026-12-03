@@ -21,6 +21,8 @@ def save_pair(arr, name, mode="RGBA"):
 # the sky plate: opaque
 plate8 = np.clip(plate_s + 0.5, 0, 255).astype(np.uint8)
 save_pair(plate8, "08_sky_plate", "RGB")
+
+
 def despeckle(a, min_area=12, thr=0.02):
     m = (a > thr).astype(np.uint8)
     k, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
@@ -29,7 +31,9 @@ def despeckle(a, min_area=12, thr=0.02):
     return np.where(kill[lab], 0, a).astype(np.float32)
 
 
-a_h, a_birds, a_gal, a_mid, a_near = [despeckle(x) for x in (a_h, a_birds, a_gal, a_mid, a_near)]
+a_h, a_birds, a_gal, a_mid, a_near = [
+    despeckle(x) for x in (a_h, a_birds, a_gal, a_mid, a_near)
+]
 
 
 def close_gaps(a, rgb, size=3, area=40):
@@ -37,7 +41,9 @@ def close_gaps(a, rgb, size=3, area=40):
     solid = (a > 0.5).astype(np.uint8)
     closed = cv2.morphologyEx(solid, cv2.MORPH_CLOSE, np.ones((size, size), np.uint8))
     new = (closed > 0) & (solid == 0)
-    k, lab, st, _ = cv2.connectedComponentsWithStats(new.astype(np.uint8), connectivity=8)
+    k, lab, st, _ = cv2.connectedComponentsWithStats(
+        new.astype(np.uint8), connectivity=8
+    )
     keep = np.zeros(k, bool)
     keep[1:] = st[1:, cv2.CC_STAT_AREA] <= area
     new = keep[lab] & new
@@ -51,7 +57,7 @@ _bad = (a_h > 0.02) & (_lum < 88) & dil(roof_full, 7)
 _good = (a_h > 0.5) & ~dil(_bad, 1) & ~dil(roof_full, 2)
 _fix = pushpull(rgb_h, _good, (2, 4, 8, 16))
 rgb_h = np.where(_bad[..., None], _fix, rgb_h)
-print('hills rim pixels recoloured:', int(_bad.sum()))
+print("hills rim pixels recoloured:", int(_bad.sum()))
 a_near, rgb_near = close_gaps(a_near, rgb_near)
 a_mid, rgb_mid = close_gaps(a_mid, rgb_mid)
 a_gal, rgb_gal = close_gaps(a_gal, rgb_gal)

@@ -3,25 +3,26 @@
 longer than can be read whole, and may not add to one that already is. There is no
 list to keep: the check compares with main.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "check_file_sizes.py"
 
 
 def load(root: Path):
     """The script as a module that looks at `root` instead of this repo."""
-    spec = importlib.util.spec_from_file_location("check_file_sizes", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "check_file_sizes")
     module.ROOT = root
     return module
 
@@ -42,7 +43,9 @@ class FileSizes(unittest.TestCase):
         self.tmp.cleanup()
 
     def git(self, *args: str) -> None:
-        subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), *args], check=True, capture_output=True
+        )
 
     def write(self, name: str, lines: int) -> None:
         path = self.root / name

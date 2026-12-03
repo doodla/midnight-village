@@ -35,8 +35,13 @@ jobs:
           fetch-depth: 2
           ssh-key: ${{ secrets.LIVE_DEPLOY_KEY }}
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5.4.2
+        with:
+          version: "0.11.32"
+
       - name: Push as the release job does, and as anything else would
         env:
           GH_TOKEN: ${{ github.token }}
           HAS_KEY: ${{ secrets.LIVE_DEPLOY_KEY != '' }}
-        run: python3 tool/rehearse_live_rule.py
+        run: uv run tool/rehearse_live_rule.py

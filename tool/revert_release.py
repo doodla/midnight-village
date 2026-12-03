@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """The way back from a bad release: a revert branch, and exactly what happens next.
 
     just revert-release <PR number or commit> [--push]
@@ -134,7 +138,9 @@ def next_steps(
             " server serves it: both redeploy."
         )
     elif sides:
-        lines.append(f"Once merged, the release job moves live-{sides[0]}: the {sides[0]} redeploys.")
+        lines.append(
+            f"Once merged, the release job moves live-{sides[0]}: the {sides[0]} redeploys."
+        )
     else:
         lines.append(
             "It changes nothing a side ships (tests, docs, tooling): nothing live redeploys."

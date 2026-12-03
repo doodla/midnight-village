@@ -47,6 +47,8 @@ def residue(a, b):
             )
             off = off.filter(ImageFilter.BoxBlur(radius))
             best = off if best is None else ImageChops.darker(best, off)
+    if best is None:
+        raise ValueError("REACH tries no move at all")
     return best.point(lambda v: 255 if v > LEVEL * 255 else 0)
 
 
