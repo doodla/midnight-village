@@ -3,23 +3,20 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "doc_lines", REPO / "tool" / "doc_lines.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "doc_lines.py")
 
 
 def words(text: str) -> str:
@@ -31,14 +28,14 @@ def words(text: str) -> str:
 
 # Run under a Python that has markdown-it: renders each note before and after.
 RENDER = """
-import importlib.util, re, sys
+import re, sys
 from pathlib import Path
 from markdown_it import MarkdownIt
 
 root = Path(sys.argv[1])
-spec = importlib.util.spec_from_file_location("doc_lines", root / "tool" / "doc_lines.py")
-tool = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(tool)
+sys.path.insert(0, str(root / "tool"))
+import by_path
+tool = by_path.load(root / "tool" / "doc_lines.py")
 page = MarkdownIt("commonmark").enable("table")
 same = lambda text: re.sub(r"\\s+", " ", page.render(text)).strip()
 checked = 0

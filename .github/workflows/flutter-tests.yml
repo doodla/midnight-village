@@ -64,6 +64,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -114,6 +116,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -163,6 +167,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -228,6 +234,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -285,6 +293,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -348,6 +358,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -457,6 +469,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
+          version: "0.11.32"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
@@ -515,6 +528,8 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

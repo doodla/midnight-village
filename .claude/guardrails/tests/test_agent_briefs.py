@@ -14,23 +14,21 @@ description ("Implements" or "review").
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import re
+import sys
 import unittest
 from pathlib import Path
 
 AGENTS = Path(__file__).resolve().parents[2] / "agents"
+sys.path.insert(0, str(AGENTS.parents[1] / "tool"))
+import by_path  # noqa: E402
+
 SKILLS = AGENTS.parent / "skills"
 NAMED_SKILL = re.compile(r"`([\w-]+)` skill")
 
 
 def load_skills():
-    spec = importlib.util.spec_from_file_location(
-        "skills", AGENTS.parents[1] / "tool" / "skills.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(AGENTS.parents[1] / "tool" / "skills.py")
 
 
 def skill_problems(definitions: dict[str, str], skills_dir: Path) -> list[str]:
@@ -99,8 +97,9 @@ def agents() -> dict[str, tuple[str, str]]:
     found = {}
     for path in sorted(AGENTS.glob("*.md")):
         text = path.read_text()
-        description = re.search(r"^description: (.*)$", text, re.M)[1]
-        found[path.name] = (description, text)
+        description = re.search(r"^description: (.*)$", text, re.M)
+        assert description, f"{path.name}: no description"
+        found[path.name] = (description[1], text)
     return found
 
 
@@ -130,8 +129,9 @@ class TheOneEntry(unittest.TestCase):
 
     def test_no_definition_lists_agent_since_no_helper_is_ever_given_it(self):
         for name, (_, text) in agents().items():
-            tools = re.search(r"^tools: (.*)$", text, re.M)[1]
-            self.assertNotIn("Agent", [t.strip() for t in tools.split(",")], name)
+            tools = re.search(r"^tools: (.*)$", text, re.M)
+            assert tools, f"{name}: no tools line"
+            self.assertNotIn("Agent", [t.strip() for t in tools[1].split(",")], name)
 
     def test_no_definition_types_what_the_code_holds_or_opens_every_picture(self):
         for name, (_, text) in agents().items():

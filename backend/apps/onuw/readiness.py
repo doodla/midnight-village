@@ -88,7 +88,8 @@ def _pr_connected(pr: PlayerRole) -> bool:
     known = getattr(pr, "is_connected", None)
     if known is None:
         known = presence.fresh_rows(game_id=pr.game_id, user_id=pr.user_id).exists()
-        pr.is_connected = known  # ty: ignore[missing-attribute]  what presence.annotate sets
+        # The attribute presence.annotate sets on a row.
+        pr.is_connected = known  # ty: ignore[missing-attribute]
     return bool(known)
 
 

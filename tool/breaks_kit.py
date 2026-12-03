@@ -180,7 +180,7 @@ class Break:
 def _python_region(text: str, within: str, path: str) -> tuple[int, int]:
     tree = ast.parse(text)
     parts = within.split(".")
-    found: list[ast.AST] = []
+    found: list[ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef] = []
 
     def walk(nodes, depth: int) -> None:
         for node in nodes:

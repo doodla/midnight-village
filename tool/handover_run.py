@@ -42,7 +42,7 @@ import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import job_run  # noqa: E402
 from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
-from job_run import first_failure, load  # noqa: E402,F401
+from job_run import first_failure, load, state_at  # noqa: E402,F401 (its tests read first_failure here)
 
 POLL = 2.0
 HEARTBEAT = job_run.HEARTBEAT
@@ -224,7 +224,7 @@ def checks_of() -> list | None:
 
 def background(path: Path) -> int:
     global ROOT
-    state = load(path)
+    state = state_at(path)
     ROOT = Path(state["root"])
     checks = checks_of()
     state["log"] = str(path.parent / "background.log")
@@ -309,7 +309,7 @@ def wait(path: Path, started: float, checks=None) -> str:
     said = waiting(path, started, checks)
     held(path, "`just handover --wait`", started)
     if holder() is None:
-        state = load(path)
+        state = state_at(path)
         handover_file.write(
             {**state, "foreground": stretches(path)}, targets(path), checks
         )
@@ -330,7 +330,7 @@ def waiting(path: Path, started: float, checks=None) -> str:
     job_run.keep_told(path, told)
     if said != "RUNNING" or holder():
         return said
-    state = load(path)
+    state = state_at(path)
     if handover_file.finished(state):
         return handover_file.verdict(state)
     state.setdefault("run", {})["stopped"] = "the background run is gone"

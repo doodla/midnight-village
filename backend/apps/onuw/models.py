@@ -76,7 +76,8 @@ class Game(models.Model):
         blank=True,
         help_text="3 center cards (role names)",
     )
-    dealt_center_cards: "models.JSONField[list[str]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]  django-types lacks JSONField db_default
+    # django-types has no db_default on JSONField; Django has.
+    dealt_center_cards: "models.JSONField[list[str]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=list,
         db_default=Value([], output_field=models.JSONField()),
         blank=True,
@@ -150,7 +151,8 @@ class PlayerRole(models.Model):
         db_default=0,
         help_text="How many of the player's night results they have acknowledged",
     )
-    asked: "models.JSONField[dict[str, Any]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]  django-types lacks JSONField db_default
+    # django-types has no db_default on JSONField; Django has.
+    asked: "models.JSONField[dict[str, Any]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=Value({}, output_field=models.JSONField()),
         blank=True,

@@ -7,21 +7,19 @@ what would break the deploy-safe rules: a change at or below the floor, one not 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load(root: Path, floor: str):
-    spec = importlib.util.spec_from_file_location(
-        "revert_release", REPO / "tool" / "revert_release.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(REPO / "tool" / "revert_release.py")
     module.ROOT = root
     module.promote_live.ROOT = root
     module.promote_live.FLOOR = floor

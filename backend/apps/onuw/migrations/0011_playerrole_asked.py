@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="playerrole",
             name="asked",
-            field=models.JSONField(  # ty: ignore[no-matching-overload]
+            field=models.JSONField(
                 blank=True,
                 db_default=models.Value({}, output_field=models.JSONField()),
                 default=dict,

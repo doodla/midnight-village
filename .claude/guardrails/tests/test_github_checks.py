@@ -7,7 +7,6 @@ list: a new job is read, a renamed one fails the ruleset test in test_workflows.
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import shutil
 import subprocess
 import sys
@@ -17,17 +16,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
 import github_checks as gh  # noqa: E402
 import lib_scans  # noqa: E402
 
 
 def load_handover():
-    spec = importlib.util.spec_from_file_location(
-        "handover", ROOT / "tool" / "handover.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(ROOT / "tool" / "handover.py")
 
 
 def passed(folder, *command):

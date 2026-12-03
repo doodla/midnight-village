@@ -54,7 +54,7 @@ import foreground
 import heavy
 import job_run
 from change_base import MAIN
-from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, load, save
+from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, a_state, load, save
 
 KEEP = 80
 STOPPED_EXIT, OLDER_EXIT = 4, 5
@@ -378,7 +378,7 @@ def create(
 
 
 def started_text(path: Path, how: str) -> str:
-    state = load(path)
+    state = a_state(load(path), path)
     job = state["job"]
     head = (
         f"job {job} {'is already running this' if how == 'running' else 'started'}:"
@@ -414,7 +414,7 @@ def look(path: Path) -> tuple[dict, bool]:
     but whose run is gone says STOPPED: one that ended without writing so, or one that
     never started (given job_run.start's time)."""
     live = alive(path)
-    state = load(path)
+    state = a_state(load(path), path)
     run = state.get("run") or {}
     if live or run.get("ended") or verdict(state) not in ("RUNNING", "QUEUED"):
         return state, live
@@ -499,7 +499,7 @@ def again(job: str) -> int:
     if path is None:
         print(f"heavy: no job {job}.", file=sys.stderr)
         return 2
-    state = load(path)
+    state = a_state(load(path), path)
     steps = [(s["what"], s["folder"], s["command"]) for s in state["steps"]]
     name = state["job"].rsplit("-", 1)[0]
     queue = state["steps"][0].get("queue", True)
@@ -509,7 +509,7 @@ def again(job: str) -> int:
 
 
 def run(path: Path) -> int:
-    state = load(path)
+    state = a_state(load(path), path)
     return job_run.run_steps(state, path, lock_of(path), ENTRY, publish, progress)
 
 

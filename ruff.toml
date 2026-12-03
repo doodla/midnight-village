@@ -40,7 +40,8 @@ ignore = [
 "{tool,frontend/tool,.claude/hooks,.claude/guardrails,docs/design}/**/*.py" = ["T201", "S101", "S310", "S311", "S603", "S606", "S607", "N818"]
 ".claude/guardrails/tests/*.py" = ["N802"]
 "tool/{phone_frames,tap_hold}/*.py" = ["N803", "N806"]
-"frontend/tool/layers/*.py" = ["F821", "F403", "F405", "S102", "N803", "N806", "N816", "E741", "E402"]
+"frontend/tool/layers/{s04_layers2,s04_export2,s08_c,s08_d,s08_export}.py" = ["F821", "S102", "E402"]
+"frontend/tool/layers/*.py" = ["F403", "F405", "N803", "N806", "N816", "E741"]
 
 [lint.isort]
 known-first-party = ["apps", "config"]

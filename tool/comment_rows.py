@@ -214,7 +214,7 @@ def one_verdict(rows: list[dict], change: Change) -> list[str]:
             groups.setdefault(text, []).append(row)
     notes = []
     for same in groups.values():
-        verdict = max((r["verdict"] for r in same), key=CAREFUL.get)
+        verdict = max((r["verdict"] for r in same), key=CAREFUL.__getitem__)
         for row in same:
             if row["verdict"] != verdict:
                 notes.append(

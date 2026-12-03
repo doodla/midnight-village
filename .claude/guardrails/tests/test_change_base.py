@@ -6,17 +6,20 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import ast
-import importlib.util
 import itertools
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 GITHUB = ("GITHUB_EVENT_NAME", "GITHUB_BASE_REF", "GITHUB_HEAD_REF", "GITHUB_WORKSPACE")
 GUARD = "// Guard file: a change here needs its line in the pull request.\nconst floor = 14;\n"
 
@@ -28,9 +31,7 @@ def where(text: str) -> int:
 
 
 def load(name: str, root: Path):
-    spec = importlib.util.spec_from_file_location(name, REPO / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(REPO / "tool" / f"{name}.py")
     module.ROOT = root
     return module
 

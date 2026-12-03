@@ -220,11 +220,12 @@ def draw(folder, beside=None, out=None, shown=None):
     width, height = page_size(size, two)
     tall = phone_height(size)
     head, foot = _font(18), _font(15)
-    folders = [folder, beside]
+    folders = [folder, beside] if beside else [folder]
+    shown = shown or {}
     pages, number = {}, 0
     for name, my_lines, their_lines in moments(mine, theirs):
         cut = ""
-        if name in (shown or {}):
+        if name in shown:
             keep, total = shown[name], (len(my_lines), len(their_lines or []))
             my_lines = [x for x in my_lines if x["n"] in keep[0]]
             their_lines = [x for x in their_lines or [] if x["n"] in keep[1]]

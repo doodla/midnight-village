@@ -453,10 +453,11 @@ class WhereTwoStillsDiffer(unittest.TestCase):
 
         change, main = tempfile.mkdtemp(), tempfile.mkdtemp()
         for folder in (change, main):
-            f = film.Film(folder, clock=Clock())
+            clock = Clock()
+            f = film.Film(folder, clock=clock)
             f.begin("g1 Drunk: 09 -> end board reveal", "motion")
             for i in range(3):
-                f.clock.now += 0.4
+                clock.now += 0.4
                 f.frame(screen(258 + i), 0, "motion")
             f.close()
         with mock.patch.object(strip, "label", label):
@@ -471,14 +472,15 @@ class WhereTwoStillsDiffer(unittest.TestCase):
         reveal, before = "g1 Drunk: 09 -> end board reveal", "g1 Drunk: 09 vote"
         change, main, out = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
         for folder, odd in ((change, 900), (main, 901)):
-            f = film.Film(folder, clock=Clock())
+            clock = Clock()
+            f = film.Film(folder, clock=clock)
             f.begin(before, "motion")
             for i in range(4):
-                f.clock.now += 0.4
+                clock.now += 0.4
                 f.frame(screen(100 + i), 0, "motion")
             f.begin(reveal, "motion")
             for i in range(8):
-                f.clock.now += 0.4
+                clock.now += 0.4
                 f.frame(screen(odd if i == 6 else 300 + i), 0, "motion")
             f.close()
         facts = {"ref": "seeded", "table": "four", "moments": "", "games": 1}

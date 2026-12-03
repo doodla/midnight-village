@@ -13,14 +13,17 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import json
 import re
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 GATE = REPO / ".claude/hooks/lib/gate.sh"
 # A recipe GitHub runs -> the full steps that run all of it here.
 SAME_AS = {
@@ -31,12 +34,7 @@ SAME_AS = {
 
 
 def github_checks():
-    spec = importlib.util.spec_from_file_location(
-        "github_checks", REPO / "tool/github_checks.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool/github_checks.py")
 
 
 def full_recipes() -> set[str]:
@@ -46,9 +44,9 @@ def full_recipes() -> set[str]:
 
 
 def skips() -> set[str]:
-    return set(
-        re.search(r'^GATE_FULL_SKIPS="([^"]*)"', GATE.read_text(), re.M)[1].split("|")
-    )
+    found = re.search(r'^GATE_FULL_SKIPS="([^"]*)"', GATE.read_text(), re.M)
+    assert found, f"{GATE}: no GATE_FULL_SKIPS"
+    return set(found[1].split("|"))
 
 
 def recipes(justfile: str) -> dict:
@@ -113,11 +111,7 @@ def fallback_justfiles() -> list[str]:
 
 def recipes_at_base(path: str) -> set[str] | None:
     """The recipe names `path` had on the main this change was built on (None: no base)."""
-    spec = importlib.util.spec_from_file_location(
-        "root_recipes", REPO / "tool/root_recipes.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(REPO / "tool/root_recipes.py")
     base = module.change_base(REPO)
     if base is None:
         return None
@@ -136,9 +130,7 @@ class OneNameOneMeaning(unittest.TestCase):
                     continue
                 seen += 1
                 new = re.search(r"renamed: just ([\w-]+)", json.dumps(recipe["body"]))
-                self.assertIsNotNone(
-                    new, f"{path}: renamed `{old}` does not say its new name"
-                )
+                assert new, f"{path}: renamed `{old}` does not say its new name"
                 self.assertIn(
                     new[1],
                     mine,

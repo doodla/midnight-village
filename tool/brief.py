@@ -25,7 +25,6 @@ Nothing here is kept by hand: files and parts come from walking each state's
 widget tree (tool/piece_screens.py), the rest from the files named above.
 """
 
-import importlib.util
 import re
 import subprocess
 import sys
@@ -33,6 +32,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path
 from brief_docs import DOCS, app_rules, capped
 from change_base import MAIN, base_ref
 
@@ -61,9 +61,7 @@ COMMANDS = """\
 
 
 def tool(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(ROOT / "tool" / f"{name}.py")
     module.ROOT = ROOT
     return module
 

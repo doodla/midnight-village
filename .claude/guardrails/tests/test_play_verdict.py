@@ -20,6 +20,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
@@ -36,7 +38,9 @@ RULE = "The board shows every card face down in the seat it keeps"
 
 def the_read_mes_example():
     text = beside.REPORT
-    return re.search(r"^```\n(.*?)^```", text, re.S | re.M).group(1)
+    found = re.search(r"^```\n(.*?)^```", text, re.S | re.M)
+    assert found, "the report shows no example"
+    return found.group(1)
 
 
 def fault(n=1, moment=REVEAL, change="#412, #413", main="#398", rule=None, sure="sure"):
@@ -56,30 +60,28 @@ def folder(lost=None, played=True, why="", timed=False, still_differs=False, int
     the reveal a burst whose frames carry their time into it; `still_differs`: the
     Seer's board at rest differs from main's; `intent`: what the change says it meant."""
     out = Path(tempfile.mkdtemp())
+    data: dict[str, Any]
     if not played:
         data = {"ref": "x", "played": False, "why": why}
     else:
+        reveal: dict[str, Any] = {
+            "moment": REVEAL,
+            "frames": [412, 413, 414],
+            "main_frames": [398, 399],
+        }
+        seer: dict[str, Any] = {"moment": SEER, "frames": [300], "main_frames": [290]}
+        if timed:
+            reveal.update(kind="motion", ms=[2300, 3700, 4200], main_ms=[2100, 3400])
+        if still_differs:
+            seer.update(
+                kind="still", differs=True, share=0.004, pages=["strip-012.png"]
+            )
         data = {
             "sha": "c" * 40,
             "lost": {"change": bool(lost), "main": False},
-            "moments": [
-                {
-                    "moment": REVEAL,
-                    "frames": [412, 413, 414],
-                    "main_frames": [398, 399],
-                },
-                {"moment": SEER, "frames": [300], "main_frames": [290]},
-            ],
+            "moments": [reveal, seer],
+            "intent": intent,
         }
-        if timed:
-            data["moments"][0].update(
-                kind="motion", ms=[2300, 3700, 4200], main_ms=[2100, 3400]
-            )
-        if still_differs:
-            data["moments"][1].update(
-                kind="still", differs=True, share=0.004, pages=["strip-012.png"]
-            )
-        data["intent"] = intent
         (out / "change").mkdir()
         (out / "change" / "moments.json").write_text(
             json.dumps({"lost": {"at": lost, "why": "no answer"} if lost else None})
@@ -523,16 +525,11 @@ class WhatItJudgesBy(unittest.TestCase):
         self.assertIn("**09 Vote**", text)
 
     def test_a_rule_gone_from_its_source_stops_with_the_line_to_fix(self):
-        kept = rules.FRAME_RULES
-        try:
-            rules.FRAME_RULES = (*kept, "A rule nobody wrote")
+        added = (*rules.FRAME_RULES, "A rule nobody wrote")
+        with mock.patch.object(rules, "FRAME_RULES", added):
             with self.assertRaises(rules.Missing) as said:
                 rules.frame_rules()
-            self.assertIn(
-                "FRAME_RULES names 'A rule nobody wrote'", str(said.exception)
-            )
-        finally:
-            rules.FRAME_RULES = kept
+        self.assertIn("FRAME_RULES names 'A rule nobody wrote'", str(said.exception))
 
     def test_the_read_me_says_what_the_change_is_meant_to_change(self):
         self.assertIn("every difference from main's is unexplained", beside.meant(""))

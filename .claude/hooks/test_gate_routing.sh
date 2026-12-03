@@ -40,12 +40,17 @@ expect_route "backend frontend"         contract_samples/index.json
 expect_route "backend frontend"         backend/apps/core/views.py frontend/lib/main.dart
 expect_route "guardrails"               .claude/settings.json
 expect_route "guardrails"               .claude/agents/frontend-code-reviewer.md
-expect_route "guardrails"               .claude/hooks/git/pre-commit .claude/hooks/git_guard.py
+expect_route "guardrails"               .claude/hooks/git/pre-commit
+# Python outside backend/ is linted, formatted and type-checked by `just check`, as GitHub does
+expect_route "backend guardrails"       .claude/hooks/git_guard.py .claude/guardrails/tests/test_heavy.py
+expect_route "backend guardrails"       tool/astral_only.py tool/phone_frames/film.py
+expect_route "backend frontend"         frontend/tool/layers/lib.py
+expect_route "backend"                  docs/design/art/tool.py
 expect_route "backend frontend guardrails" justfile
 expect_route "guardrails"               .github/workflows/flutter-tests.yml
 expect_route "guardrails"               docs/dev/main-ruleset.json
 expect_route "guardrails"               docs/dev/rulesets/spec-branches.json
-expect_route "frontend guardrails"      tool/change_base.py
+expect_route "backend frontend guardrails" tool/change_base.py
 expect_route "backend frontend"         .gitignore
 
 # ---- a throwaway repository with this repo's hooks ----
@@ -92,6 +97,13 @@ echo "# the Dart tests run it" >> "$R/tool/change_base.py"
 mkdir -p "$R/docs/dev/rulesets"; echo '{}' > "$R/docs/dev/rulesets/spec-branches.json"
 [ "$(hash_of guardrails)" != "$g1" ] || fail "guardrails hash ignored docs/dev/rulesets/"
 rm -rf "$R/docs/dev"
+h3=$(hash_of backend)
+echo "x = 1" > "$R/tool/new.py"
+[ "$(hash_of backend)" != "$h3" ] || fail "backend hash ignored a Python file in tool/"
+rm "$R/tool/new.py"
+echo "line-length = 88" > "$R/ruff.toml"
+[ "$(hash_of backend)" != "$h3" ] || fail "backend hash ignored ruff.toml"
+rm "$R/ruff.toml"
 echo "DB_NAME=x" > "$R/backend/.env"; printf 'backend/.env\n' > "$R/.gitignore"
 h2=$(hash_of backend)
 echo "DB_NAME=y" > "$R/backend/.env"
@@ -148,6 +160,12 @@ echo 'echo hi' > "$R/tool/x.sh"; (cd "$R" && git add tool/x.sh)
 commit_ok -m "fix: a tool" || fail "a tool commit whose checks pass was blocked"
 [ "$(cat "$TMP/runner.log" 2>/dev/null)" = "--within 4" ] || fail "the gate did not run the guardrail runner within its limit: '$(cat "$TMP/runner.log" 2>/dev/null)'"
 grep -q 'test-guardrails' "$TMP/just.log" && fail "the commit gate ran the guardrail tests one file after another"
+grep -qx "repo check" "$TMP/just.log" && fail "a shell tool change ran the Python checks"
+# a Python tool change runs ruff, ty and astral_only (the root check) too
+: > "$TMP/just.log"
+echo 'print("hi")' > "$R/tool/x.py"; (cd "$R" && git add tool/x.py)
+commit_ok -m "fix: a python tool" || fail "a Python tool commit whose checks pass was blocked"
+grep -qx "repo check" "$TMP/just.log" || fail "a Python tool change did not run the root check (ruff, ty, astral_only)"
 # `just gate-full` runs the suites and the extras, records the pass, and fails when a suite fails
 : > "$TMP/just.log"
 (cd "$R" && PATH="$TMP/bin:$PATH" gate_full >/dev/null 2>&1) || fail "gate_full failed with every step passing"

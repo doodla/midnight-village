@@ -70,7 +70,8 @@ class Lobby(models.Model):
     settings = models.JSONField(default=dict, blank=True)
     # The newest ``asked`` applied per settings key (and ``practice``):
     # key -> [user_id, asked] (``apps.core.asked``). Never in a response.
-    asked: "models.JSONField[dict[str, Any]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]  django-types lacks JSONField db_default
+    # django-types has no db_default on JSONField; Django has.
+    asked: "models.JSONField[dict[str, Any]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=models.Value({}, output_field=models.JSONField()),
         blank=True,

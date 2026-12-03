@@ -6,22 +6,23 @@ list to keep: the check compares with main.
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "check_file_sizes.py"
 
 
 def load(root: Path):
     """The script as a module that looks at `root` instead of this repo."""
-    spec = importlib.util.spec_from_file_location("check_file_sizes", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "check_file_sizes")
     module.ROOT = root
     return module
 

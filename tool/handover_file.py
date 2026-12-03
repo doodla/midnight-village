@@ -10,13 +10,13 @@ Its first line is one of four, and only one says READY:
   the run ended first), and why.
 """
 
-import importlib.util
 import sys
 import tempfile
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path
 from job_run import whole
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,9 +36,7 @@ PICTURES = (
 
 
 def tool(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(ROOT / "tool" / f"{name}.py")
     module.ROOT = ROOT
     return module
 

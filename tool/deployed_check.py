@@ -56,6 +56,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path
 
 GUEST_NAMES = ("Deploy check A", "Deploy check B")
 TIMEOUT = 30
@@ -357,14 +361,7 @@ _beside = {}
 def beside(name):
     """A tool from beside this file, loaded once (no install, no path)."""
     if name not in _beside:
-        import importlib.util
-        from pathlib import Path
-
-        spec = importlib.util.spec_from_file_location(
-            name, Path(__file__).resolve().parent / f"{name}.py"
-        )
-        _beside[name] = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(_beside[name])
+        _beside[name] = by_path.load(Path(__file__).resolve().parent / f"{name}.py")
     return _beside[name]
 
 
@@ -383,7 +380,7 @@ def deal_is_heard(api, origin=None, patience=90, say=print, timings=None):
     guests = []
     kept = beside("deployed_timing").KeptOpen(api) if timings is not None else None
 
-    def timed(what, method, path, body, token):
+    def timed(kept, timings, what, method, path, body, token):
         sent = {"Accept": "application/json", "User-Agent": AGENT}
         if body is not None:
             sent["Content-Type"] = "application/json"
@@ -406,8 +403,8 @@ def deal_is_heard(api, origin=None, patience=90, say=print, timings=None):
         return status, headers, raw
 
     def request(what, method, path, want, token=None, body=None):
-        if kept is not None:
-            status, headers, raw = timed(what, method, path, body, token)
+        if kept is not None and timings is not None:
+            status, headers, raw = timed(kept, timings, what, method, path, body, token)
         else:
             status, headers, raw = call(
                 method, f"{api}{path}", body=body, token=token, origin=origin

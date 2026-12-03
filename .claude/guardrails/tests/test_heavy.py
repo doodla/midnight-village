@@ -32,7 +32,9 @@ def runs(*processes):
     return lambda: all(p.poll() is None for p in processes)
 
 
-class Queue(unittest.TestCase):
+class Heavy(unittest.TestCase):
+    """A heavy of its own: its state folder, two slots, and what it says kept by name."""
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.env = {
@@ -96,6 +98,8 @@ class Queue(unittest.TestCase):
         )
         return done.stdout
 
+
+class Queue(Heavy):
     def test_only_as_many_run_at_once_as_there_are_slots(self):
         a, a_held, a_go = self.holder("a")
         b, b_held, b_go = self.holder("b")
@@ -372,14 +376,12 @@ class TheNumberIsItsOwn(unittest.TestCase):
         )
 
 
-class KeptApart(unittest.TestCase):
+class KeptApart(Heavy):
     """Two jobs that write one worktree's Flutter build folders never run at once; jobs of
     two worktrees do, and one kept waiting for that never holds back one behind it."""
 
-    tearDown, status = Queue.tearDown, Queue.status
-
     def setUp(self):
-        Queue.setUp(self)
+        super().setUp()
         self.env["HEAVY_SLOTS"] = "3"
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
@@ -499,21 +501,18 @@ class Looking(unittest.TestCase):
 
 class Counting(unittest.TestCase):
     def test_slots_follow_the_memory_the_machine_has(self):
-        heavy.memory_mb, saved = (lambda: 15000), heavy.memory_mb
-        try:
+        with unittest.mock.patch.object(heavy, "memory_mb", return_value=15000) as mb:
             os.environ.pop("HEAVY_SLOTS", None)
             self.assertEqual(
                 heavy.slot_count(),
                 min(heavy.MAX_SLOTS, (15000 - heavy.HEADROOM_MB) // heavy.JOB_PEAK_MB),
             )
-            heavy.memory_mb = lambda: 4000
+            mb.return_value = 4000
             self.assertEqual(
                 heavy.slot_count(), 1, "a small machine still runs one at a time"
             )
-            heavy.memory_mb = lambda: 64000
+            mb.return_value = 64000
             self.assertEqual(heavy.slot_count(), heavy.MAX_SLOTS)
-        finally:
-            heavy.memory_mb = saved
 
     def test_the_slot_count_can_be_set(self):
         os.environ["HEAVY_SLOTS"] = "5"

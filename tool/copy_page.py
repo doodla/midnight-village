@@ -55,7 +55,7 @@ def parse(path: Path) -> list[dict]:
     """[{name, doc, members: [{name, doc, words, template, built}]}] for one file."""
     classes: list[dict] = []
     doc: list[str] = []
-    current = None
+    current: dict | None = None
     lines = path.read_text().splitlines()
     i = 0
     while i < len(lines):

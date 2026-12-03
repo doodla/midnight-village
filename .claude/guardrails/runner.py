@@ -27,6 +27,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import TypeGuard
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -55,7 +56,7 @@ def applies(rule, event, tool):
     return not getattr(rule, "TOOLS", None) or tool in rule.TOOLS
 
 
-def lead_connector_call(hook):
+def lead_connector_call(hook) -> TypeGuard[dict]:
     """The lead's own MCP call: a crashed runner must not take its connectors away."""
     return (
         isinstance(hook, dict)

@@ -152,7 +152,8 @@ class RecentGamesView(APIView):
                 {
                     "game_id": str(pr.game_id),
                     "ended_at": wire_time(pr.game.updated_at),
-                    "player_count": pr.player_count,  # ty: ignore[missing-attribute]  from .annotate()
+                    # Set by .annotate() on the query.
+                    "player_count": pr.player_count,  # ty: ignore[missing-attribute]
                     "winning_teams": list(pr.game.results.get("winning_teams", [])),
                     "you_won": outcomes.get(str(request.user.id)) == "win",
                     "token": pr.token,

@@ -39,6 +39,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -291,7 +292,7 @@ def main(argv):
             ],
         )
         took = time.monotonic() - t0
-        run = {
+        run: dict[str, Any] = {
             "name": name,
             "code": code,
             "seconds": round(took),
@@ -309,9 +310,8 @@ def main(argv):
         said = "measured" if not (run["lost"] or run["failed"]) else "LOST"
         print(f"[speed-verdict] {name}: {said} in {took / 60:.1f} min", flush=True)
         if run["lost"] or run["failed"]:
-            why = (
-                run["failed"] or f"lost at {run['lost']['at']!r}: {run['lost']['why']}"
-            )
+            lost = run["lost"] or {}
+            why = run["failed"] or f"lost at {lost.get('at')!r}: {lost.get('why')}"
             print(f"  {why}\n  log: {log}", file=sys.stderr, flush=True)
             if spare[label]:
                 spare[label] -= 1

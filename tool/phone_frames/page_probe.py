@@ -320,6 +320,8 @@ class Page:
 
     async def still(self):
         """The film's picture of the screen at rest."""
+        if self.film is None:
+            return
         shot = await self.page.screenshot(type="jpeg", quality=60, scale="css")
         self.film.frame(shot, await self.now(), "still")
 

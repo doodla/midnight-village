@@ -4,20 +4,21 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "tidy.py"
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("tidy", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "tidy")
     module.ROOT = root
     return module
 

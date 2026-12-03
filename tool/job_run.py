@@ -73,7 +73,19 @@ def whole(path: Path, text: str) -> None:
         part.unlink(missing_ok=True)
 
 
-def save(state: dict, path: Path) -> None:
+def state_at(path: Path) -> dict:
+    """A run's state that must be there: a missing or broken file fails saying which."""
+    return a_state(load(path), path)
+
+
+def a_state(state: dict | list | None, path: Path) -> dict:
+    """`state`, read from `path`, as a run's state, or a failure that names the file."""
+    if not isinstance(state, dict):
+        raise FileNotFoundError(f"{path}: no run state to read")
+    return state
+
+
+def save(state: dict | list, path: Path) -> None:
     whole(path, json.dumps(state, indent=1))
 
 
@@ -505,7 +517,7 @@ def follow(
             if now
             else ""
         )
-        if here and f"{now['what']}: {here.split(' (')[0]}" != where:
+        if now and here and f"{now['what']}: {here.split(' (')[0]}" != where:
             where = f"{now['what']}: {here.split(' (')[0]}"
             say(f"   {now['what']}: {here}")
         if foreground.left(started) <= poll * 2:

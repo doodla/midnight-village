@@ -21,20 +21,19 @@ time. Never the owner's accounts: only the public API, as any phone uses it.
 """
 
 import argparse
-import importlib.util
 import json
 import statistics
+import sys
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import by_path  # noqa: E402
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, HERE.parent / f"{name}.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return by_path.load(HERE.parent / f"{name}.py")
 
 
 def main():

@@ -12,7 +12,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
@@ -139,8 +141,12 @@ class AKillIsThePromisesOwnAssertion(unittest.TestCase):
         x4 = next(m for m in pg.BREAKS if m.name.startswith("X4_"))
         self.assertTrue(x4.proves_nothing)
         self.assertIsNone(pg.verdict(x4, {"status": "broken"}))
-        self.assertIn("must come out broken", pg.verdict(x4, {"status": "killed"}))
-        self.assertIn("must come out broken", pg.verdict(x4, {"status": "survived"}))
+        self.assertIn(
+            "must come out broken", pg.verdict(x4, {"status": "killed"}) or ""
+        )
+        self.assertIn(
+            "must come out broken", pg.verdict(x4, {"status": "survived"}) or ""
+        )
         ran = [{"name": x4.name, "status": "killed", "failed": {KILLER}}]
         self.assertEqual(pg.proved([x4], ran), set())  # it proves no guard
 
@@ -159,8 +165,8 @@ class AKillIsThePromisesOwnAssertion(unittest.TestCase):
             found = breaks_rules.list_problems([loose], [], frozenset(), None, root)
             self.assertIn("names the failure that kills it", found[0])
             for named in (
-                Break(**{**vars(loose), "expect": "learns"}),
-                Break(**{**vars(loose), "tests": ("backend/tests/t.py::test_x",)}),
+                replace(loose, expect="learns"),
+                replace(loose, tests=("backend/tests/t.py::test_x",)),
             ):
                 self.assertEqual(
                     breaks_rules.list_problems([named], [], frozenset(), None, root), []
@@ -348,7 +354,7 @@ def checkout(root: Path) -> Path:
     shutil.copy2(REPO / "tool" / "ensure_env.sh", root / "tool" / "ensure_env.sh")
     shutil.copy2(REPO / "backend" / ".env.example", root / "backend" / ".env.example")
     (root / ".gitignore").write_text("backend/.env\n")
-    quiet = {"cwd": root, "check": True, "capture_output": True}
+    quiet: dict[str, Any] = {"cwd": root, "check": True, "capture_output": True}
     subprocess.run(["git", "init", "-q"], **quiet)
     subprocess.run(["git", "add", "-A"], **quiet)
     return root
@@ -407,7 +413,7 @@ class ABrokenRunSaysItsFirstError(unittest.TestCase):
             (Path(folder) / "backend").mkdir()
             with mock.patch.object(pg, "python", return_value=str(fake)):
                 why = pg.resample(Path(folder), {})
-        self.assertIn("fe_sendauth: no password supplied", why)
+        self.assertIn("fe_sendauth: no password supplied", why or "")
 
     def test_a_broken_command_shows_its_first_error_above_its_last_lines(self):
         with tempfile.TemporaryDirectory() as folder:

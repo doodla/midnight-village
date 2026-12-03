@@ -92,7 +92,7 @@ class Job(unittest.TestCase):
         self.assertEqual(how, "started")
         return path
 
-    def ask(self, job: str) -> tuple[int, str]:
+    def ask(self, job: str | None) -> tuple[int, str]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = jobs.ask(job)
@@ -100,7 +100,7 @@ class Job(unittest.TestCase):
 
     def ended(self, path: Path) -> dict:
         until(lambda: not jobs.alive(path), "the job ended")
-        return job_run.load(path)
+        return job_run.state_at(path)
 
     def running(self, path: Path):
         """True until the job's run is known gone: it began and no longer holds its lock."""
@@ -590,7 +590,7 @@ class OneWriter(Job):
             " rename failed, which ends the run (STOPPED, killed outright). Fix: a part"
             " file of the writer's own",
         )
-        self.assertEqual(job_run.load(path)["what"], "first")
+        self.assertEqual(job_run.state_at(path)["what"], "first")
         self.assertIn("`first`", jobs.result_of(path).read_text())
         self.assertEqual([p.name for p in path.parent.glob(".*part")], [])
 
@@ -599,8 +599,8 @@ class OneWriter(Job):
         path = self.start("end", [("end", self.root, self.py(wait))])
         until(
             lambda: (
-                (job_run.load(path) or {}).get("run")
-                and job_run.load(path)["steps"][0]["status"] == job_run.RUNNING
+                (state := job_run.load(path) or {}).get("run")
+                and state["steps"][0]["status"] == job_run.RUNNING
             ),
             "the step runs",
             self.running(path),
@@ -644,7 +644,7 @@ class OneWriter(Job):
                     else:
                         out = self.ask(path.parent.name)[1]
                 self.assertEqual(
-                    jobs.verdict(job_run.load(path)),
+                    jobs.verdict(job_run.state_at(path)),
                     "PASSED",
                     f"jobs.py look: `just heavy --{asked}` read the job before its run"
                     " ended and wrote that copy over its end. Fix: see the run first,"
@@ -668,7 +668,9 @@ class KilledOutright(Job):
         path = self.start("hard", [("hard", self.root, step)])
         until(pid_file.exists, "the step started its child", self.running(path))
         stray = int(pid_file.read_text())
-        os.kill(job_run.holder(jobs.lock_of(path))["pid"], signal.SIGKILL)
+        held = job_run.holder(jobs.lock_of(path))
+        assert held, "the run holds no lock"
+        os.kill(held["pid"], signal.SIGKILL)
         until(lambda: gone(stray), "the warden stopped the child the step left")
         state = self.ended(path)
         self.assertEqual(jobs.verdict(state), "STOPPED")

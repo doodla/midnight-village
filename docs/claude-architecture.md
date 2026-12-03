@@ -19,7 +19,8 @@ was typed (`-a`, `-C`):
 
 Which checks a path needs, what already passed, the 100 s stop: the comments of
 `.claude/hooks/lib/gate.sh`. Markdown runs only the link check; a guardrail path, all guardrail tests
-side by side (`tool/guardrail_run.py`). A broken or missing `gate.sh` blocks
+side by side (`tool/guardrail_run.py`); a Python file anywhere, the root `just check` (ruff, ty,
+`tool/astral_only.py`). A broken or missing `gate.sh` blocks
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
@@ -65,17 +66,25 @@ or shrink but not grow: move something out first, then add. Tests and generated 
 its top (no list: a new guard joins by carrying the line). `tool/guard_edits.py`
 (`just guard-edits`, a step of GitHub's "Backend Checks") fails a pull request that edits one
 unless its description has a line `- <file name>: <why>`; locally it only reminds
-(`.claude/guardrails/tests/test_guard_edits.py`; a binary file is never read). `just lint-tools` fails a tool
-that swallows an error or imports a name another lacks (`tool/tool_imports.py`).
+(`.claude/guardrails/tests/test_guard_edits.py`; a binary file is never read). `just lint` (ruff)
+fails a tool that swallows an error; `just lint-tools`, one that imports a name another lacks
+(`tool/tool_imports.py`).
 
 **Python tools are Astral's.** uv runs every Python command; ruff lints and formats, ty checks
 types (`ty.toml`), each run as `uv run --group lint <tool>` so the version is the one in
 `backend/uv.lock` (`.claude/guardrails/tests/test_checkout_whole.py`). One `ruff.toml` and one
-`ty.toml` at the root cover all the repo's Python; `ty-baseline.json` lists the type findings
-in tool and hook code not yet fixed (none in the backend), and ty skips `frontend/tool/layers`,
-whose art stages run chained by `exec`. A script outside the backend carries its own metadata
-(PEP 723) and runs by `uv run`. `tool/astral_only.py` (in `just check`) fails on any tool they
-replaced, named anywhere.
+`ty.toml` at the root cover all the repo's Python, with no baseline: every finding is fixed at
+its cause. A file loaded by its path goes through `tool/by_path.py`. One exemption: the five
+art stages in `frontend/tool/layers` that start by `exec`-ing the stage before them use names
+only that stage defines, so ruff lets them use undefined names and ty skips them; both configs
+name the five, so a new stage is checked in full. A script outside the backend carries its own
+metadata (PEP 723) and a `uv run` shebang, and is executable, so it runs by its path
+(`test_astral_only.py`). The hook commands in `.claude/settings.json` stay on the machine's
+`python3` on purpose: 0.03 s a call against 0.25 s through uv, and the settings are the owner's,
+not a change's; `test_guardrails.py` holds the hook code to Python 3.11's grammar. GitHub's
+setup-uv steps pin one exact uv; the root `uv.toml` sets only a floor, since Vercel's build runs
+Vercel's own uv. `tool/astral_only.py` (in `just check`) fails on any tool they replaced, named
+in a file the change touches (`--all`: the whole tree).
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library).

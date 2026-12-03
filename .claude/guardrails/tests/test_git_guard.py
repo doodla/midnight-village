@@ -402,7 +402,7 @@ class GitGuard(unittest.TestCase):
         self.assertEqual(git_guard.problems_with(both, self.repo), ([], True))
 
     def test_the_file_says_what_it_is_not(self):
-        doc = git_guard.__doc__
+        doc = git_guard.__doc__ or ""
         self.assertIn("It is not a wall", doc)
         self.assertIn("The wall is GitHub", doc)
 

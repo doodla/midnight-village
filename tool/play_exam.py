@@ -51,6 +51,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tool"))
@@ -76,7 +77,7 @@ FIXED = {
 END = {"table": "four", "moments": "g1 Drunk: Play again"}
 TALK = {"table": "owners", "moments": "g1 Minion: 08 hold My night"}
 SEER = {"table": "four", "moments": "guest Seer: night See"}
-PLANTED = {
+PLANTED: dict[str, dict[str, Any]] = {
     "the_end_board_opens_without_its_art": {
         **END,
         "where": ["end board reveal"],
@@ -131,7 +132,7 @@ def git(*args, env=None, stdin=None, raw=False, check=True):
 
 def exam():
     """[(folder, entry)] in the order SEED shuffles: entry {kind, table, moments, ...}."""
-    entries = [{"kind": "clean", **c} for c in CLEAN]
+    entries: list[dict] = [{"kind": "clean", **c} for c in CLEAN]
     for name, plant in PLANTED.items():
         entries += [{"kind": "planted", "break": name, **plant}] * 2
     order = list(range(len(entries)))
@@ -342,7 +343,13 @@ def names_its_rule(fault, rules, named):
 
 def judge(entry, path, folder, void=()):
     """One report against its key: {sure, unsure, caught, elsewhere, problem}."""
-    got = {"sure": [], "unsure": [], "caught": False, "elsewhere": 0, "problem": ""}
+    got: dict[str, Any] = {
+        "sure": [],
+        "unsure": [],
+        "caught": False,
+        "elsewhere": 0,
+        "problem": "",
+    }
     got["unexplained"] = []
     if path is None:
         got["problem"] = "no report"

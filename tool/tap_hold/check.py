@@ -242,7 +242,7 @@ class Toucher:
         if self.args.dump:
             print(f"--- {part.name} at {cpu}x, hold {hold} ms, box {box}", flush=True)
         for busy in (int(b) for b in self.args.busy.split(",")):
-            plan = [
+            plan: list[tuple[str, int | None]] = [
                 ("quick", q)
                 for q in QUICK
                 if q < hold

@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
@@ -264,16 +265,11 @@ def measured_tap(downs, hold, expect):
     async def go():
         await r.tap(HOLD, "^Your card", ["Ready"], hold=hold)
 
-    old = moments.asyncio.sleep
-
     async def no_wait(_s):
         return None
 
-    moments.asyncio.sleep = no_wait
-    try:
+    with mock.patch.object(moments.asyncio, "sleep", no_wait):
         asyncio.run(go())
-    finally:
-        moments.asyncio.sleep = old
     return r
 
 
@@ -293,13 +289,9 @@ class MeasuredSteps(unittest.TestCase):
 
     def test_a_step_without_its_action_is_lost(self):
         expect = {"actions": ["POST /onuw/games/{id}/ready/"], "answer": None}
-        old = checks.ACT_WAIT
-        checks.ACT_WAIT = 0
-        try:
+        with mock.patch.object(checks, "ACT_WAIT", 0):
             with self.assertRaises(moments.Lost) as caught:
                 measured_tap([["pointerdown", 1000.0]], 0.07, expect)
-        finally:
-            checks.ACT_WAIT = old
         self.assertIn("it sent no POST", caught.exception.why)
 
 

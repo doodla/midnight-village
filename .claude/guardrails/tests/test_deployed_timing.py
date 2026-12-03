@@ -1,17 +1,16 @@
 """tool/deployed_timing.py: the latency leg's arithmetic and its table. (The leg
 itself runs against a real server in backend/tests/core/test_deployed_sockets.py.)"""
 
-import importlib.util
 import json
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location(
-    "deployed_timing", ROOT / "tool" / "deployed_timing.py"
-)
-timing = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(timing)
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
+timing = by_path.load(ROOT / "tool" / "deployed_timing.py")
 
 
 class Header(unittest.TestCase):

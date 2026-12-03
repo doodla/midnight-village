@@ -13,9 +13,9 @@ REPO = Path(__file__).resolve().parents[3]
 TOOL = REPO / "tool" / "astral_only.py"
 
 
-def run(root: Path) -> subprocess.CompletedProcess:
+def run(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [str(TOOL), str(root)], capture_output=True, text=True, check=False
+        [str(TOOL), *args, str(root)], capture_output=True, text=True, check=False
     )
 
 
@@ -46,8 +46,25 @@ class AstralOnly(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout)
         (self.root / path).unlink()
 
+    def test_every_script_that_runs_by_uv_is_executable(self):
+        listed = subprocess.run(
+            ["git", "-C", str(REPO), "ls-files", "-s", "*.py"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+        stuck = []
+        for row in listed:
+            mode, _, rest = row.partition(" ")
+            path = rest.split("\t", 1)[1]
+            with (REPO / path).open("rb") as file:
+                first = file.readline()
+            if first.startswith(b"#!/usr/bin/env -S uv run") and mode != "100755":
+                stuck.append(path)
+        self.assertEqual(stuck, [], "chmod +x them: their usage runs them directly")
+
     def test_this_repo_passes(self):
-        done = run(REPO)
+        done = run(REPO, "--all")
         self.assertEqual(done.returncode, 0, done.stdout)
 
     def test_a_replaced_type_checker_or_linter_is_flagged_anywhere(self):
@@ -76,12 +93,55 @@ class AstralOnly(unittest.TestCase):
         self.assert_flags("tool/run.sh", "python3 -m pip install httpx\n")
         self.assert_passes("tool/run.sh", "uv pip install --system httpx\n")
 
+    def test_pipx_is_flagged_for_uv_tool(self):
+        self.assert_flags("docs/dev/environment.md", "pipx install black\n")
+        self.assert_flags("tool/run.sh", "pipx run ruff check .\n")
+        self.assert_passes("tool/run.sh", "uv tool install ruff\n")
+
     def test_a_replaced_tool_s_config_file_is_flagged(self):
         for name in (".flake8", "pyrightconfig.json"):
             done = self.given(name, "{}\n")
             self.assertEqual(done.returncode, 1, name)
             self.assertIn(f"{name}: a replaced tool's config file. Fix: ", done.stdout)
             (self.root / name).unlink()
+
+    def git(self, *args: str):
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(self.root),
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                *list(args),
+            ],
+            check=True,
+            capture_output=True,
+        )
+
+    def test_a_change_is_judged_by_what_it_touches_since_its_base(self):
+        (self.root / "old.md").write_text("Run mypy first.\n")
+        (self.root / "kept.md").write_text("Fine.\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("branch", "base")
+        (self.root / "new.md").write_text("Fine too.\n")
+        done = run(self.root, "--base", "base")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(run(self.root, "--all").returncode, 1)
+        (self.root / "kept.md").write_text("Fine.\nThen pyright.\n")
+        done = run(self.root, "--base", "base")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("kept.md:2: ", done.stdout)
+        self.assertNotIn("old.md", done.stdout)
+        (self.root / "kept.md").write_text("Fine.\n")
+        (self.root / "pyrightconfig.json").write_text("{}\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "change")
+        done = run(self.root, "--base", "base")
+        self.assertIn("pyrightconfig.json: a replaced tool's config file", done.stdout)
 
     def test_words_like_copyright_are_not_names(self):
         self.assert_passes("LICENSE", "Copyright 2026. AUTHORS OR COPYRIGHT HOLDERS\n")

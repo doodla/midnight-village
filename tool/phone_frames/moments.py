@@ -187,7 +187,8 @@ class Run:
         """Map pass: the actions the step sent at once and its answer's picture."""
         soon = checks.actions(self.P.sent, wall, wall + checks.ACT_SOON)
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
-        words = [m for m in sorted(seen, key=seen.get) if m[:1] not in ("!", "~", "=")]
+        order = sorted(seen, key=lambda m: seen[m])
+        words = [m for m in order if m[:1] not in ("!", "~", "=")]
         answer = None
         for word in words:
             box = await self.P.page.evaluate(_FIND_ANY, [re.escape(word), 0])

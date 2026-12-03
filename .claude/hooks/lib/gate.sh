@@ -42,14 +42,20 @@ gate_route() {
       contract_samples/*) echo backend; echo frontend ;;
       backend/*.md | frontend/*.md) ;;
       backend/*) echo backend ;;
+      frontend/tool/*.py) echo backend; echo frontend ;;
       frontend/*) echo frontend ;;
+      # Python outside backend/: `just check` lints, formats and type-checks it (ruff, ty,
+      # tool/astral_only.py), as GitHub's Backend Checks does
+      .claude/*.py) echo backend; echo guardrails ;;
       .claude/skills/*) ;;
       .claude/*) echo guardrails ;;
       justfile) echo backend; echo frontend; echo guardrails ;;
-      tool/change_base.py) echo guardrails; echo frontend ;;   # the Dart tests run it too
+      tool/change_base.py) echo backend; echo guardrails; echo frontend ;;   # the Dart tests run it too
+      tool/*.py) echo backend; echo guardrails ;;
       tool/*) echo guardrails ;;           # the link check and its test
       .github/*) echo guardrails ;;        # the workflow test: recipes they call exist
       docs/dev/main-ruleset.json | docs/dev/rulesets/*.json) echo guardrails ;;   # the workflow test: their checks are the jobs
+      docs/*.py) echo backend ;;
       *.md | docs/*) ;;
       *) echo backend; echo frontend ;;   # anything else: be safe, run both
     esac
@@ -67,7 +73,7 @@ gate_staged_paths() {
 # gate_inputs <block>: the tracked paths whose content decides a block's result.
 gate_inputs() {
   case "$1" in
-    backend) echo "backend contract_samples justfile $BACKEND_TEST_INPUTS" ;;
+    backend) echo "backend contract_samples justfile $BACKEND_TEST_INPUTS ruff.toml ty.toml tool .claude frontend/tool docs" ;;
     frontend) echo "frontend contract_samples justfile tool/change_base.py" ;;
     guardrails) echo ".claude .github justfile tool docs/dev/main-ruleset.json docs/dev/rulesets" ;;
   esac

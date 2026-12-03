@@ -10,18 +10,21 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "promote_live.py"
 RULESET = REPO / "docs" / "dev" / "main-ruleset.json"
 REQUIRED = [
@@ -33,9 +36,7 @@ REQUIRED = [
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("promote_live", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "promote_live")
     module.ROOT = root
     return module
 
@@ -46,7 +47,7 @@ class FakeGitHubAndServer:
     def __init__(self, test):
         self.test = test
         # name -> list of (id, status, conclusion, app slug); every required check green
-        self.runs = {
+        self.runs: dict[str, list[tuple[int, str, str | None, str]]] = {
             n: [(1, "completed", "success", "github-actions")] for n in REQUIRED
         }
         self.serving = None  # None: the server serves what live-server holds

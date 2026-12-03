@@ -4,12 +4,15 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "copy_page.py"
 
 COPY = """/// Words shared by several screens.
@@ -34,9 +37,7 @@ abstract final class TalkCopy {
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("copy_page", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "copy_page")
     module.ROOT = root
     module.COPY = root / "frontend" / "lib" / "design_system" / "copy"
     module.SPECS = root / "docs" / "specs" / "frontend"

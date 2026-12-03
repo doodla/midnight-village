@@ -94,6 +94,7 @@ COMMANDS = {
     ),
 }
 WIDE = 100
+SWEEP = "frontend/test/helpers/screen_sweep.dart"
 
 
 def recipes(justfile: str) -> dict:
@@ -179,27 +180,39 @@ def commands(which: str) -> str:
     )
 
 
+def found(pattern: str, text: str, where: str, flags: int = 0) -> re.Match[str]:
+    """The match a block is written from; a source that lost it fails by name."""
+    match = re.search(pattern, text, flags)
+    if match is None:
+        raise SystemExit(
+            f"{where}: no longer has {pattern!r}. Fix: tool/gen_docs.py, screens(), to read it as it is now"
+        )
+    return match
+
+
 def screens() -> str:
     table = (ROOT / "frontend/lib/features/game/domain/screen_table.dart").read_text()
     listed = ", ".join(
         f"{n} {t}" for _, n, t in re.findall(r"(\w+)\('(\d\d\w?)', '([^']+)'\)", table)
     )
-    sweep = (ROOT / "frontend/test/helpers/screen_sweep.dart").read_text()
-    sizes = re.search(r"const sweepSizes = \[(.*?)\];", sweep, re.S)[1]
+    sweep = (ROOT / SWEEP).read_text()
+    sizes = found(r"const sweepSizes = \[(.*?)\];", sweep, SWEEP, re.S)[1]
     sizes = ", ".join(
         f"{w}x{h}" for w, h in re.findall(r"Size\(([\d.]+), ([\d.]+)\)", sizes)
     )
-    scales = re.search(r"const sweepScales = \[([^\]]*)\]", sweep)[1]
+    scales = found(r"const sweepScales = \[([^\]]*)\]", sweep, SWEEP)[1]
     pictures = (ROOT / "tool/handover_pictures.py").read_text()
     drawn = ", ".join(
         f"{w}x{h}"
         for w, h in re.findall(
-            r"\((\d+), (\d+)\)", re.search(r"^SIZES = (.*)$", pictures, re.M)[1]
+            r"\((\d+), (\d+)\)",
+            found(r"^SIZES = (.*)$", pictures, "tool/handover_pictures.py", re.M)[1],
         )
     )
-    look = re.search(
+    look = found(
         r'^look state width="(\d+)" height="(\d+)"',
         (ROOT / "frontend/justfile").read_text(),
+        "frontend/justfile",
         re.M,
     )
     strict = sorted(

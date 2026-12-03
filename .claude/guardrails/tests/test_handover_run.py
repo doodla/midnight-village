@@ -107,12 +107,12 @@ class Tip(unittest.TestCase):
     def finish(self, path: Path) -> dict:
         until(
             lambda: (
-                handover_file.finished(handover_run.load(path))
+                handover_file.finished(handover_run.state_at(path))
                 and not handover_run.holder()
             ),
             "the background run ended",
         )
-        return handover_run.load(path)
+        return handover_run.state_at(path)
 
 
 class FastPart(Tip):
@@ -279,7 +279,9 @@ class Background(Tip):
             ]
         )
         handover_run.start(path)
-        self.assertEqual(handover_run.holder()["head"], self.head)
+        held = handover_run.holder()
+        assert held, "nothing holds the lock"
+        self.assertEqual(held["head"], self.head)
         handover_run.start(path)
         self.finish(path)
         self.assertEqual(ran.read_text(), "x")
@@ -401,7 +403,7 @@ class TheTree(Tip):
         state, path = self.state(steps, fast_words=("fast",))
         with contextlib.redirect_stdout(io.StringIO()):
             said = handover_run.fast_part(state, path, time.monotonic())
-        return said, handover_run.load(path), path
+        return said, handover_run.state_at(path), path
 
     def make(self, name: str, text: str = "x") -> list[str]:
         return [PY, "-c", f"open({str(self.root / name)!r}, 'w').write({text!r})"]
@@ -495,7 +497,7 @@ class Wait(Tip):
 class TheBound(unittest.TestCase):
     def test_the_bound_is_under_the_caches_five_minutes_and_says_why(self):
         self.assertLess(foreground.FOREGROUND_SECONDS, 300)
-        self.assertIn("five minutes", foreground.__doc__)
+        self.assertIn("five minutes", foreground.__doc__ or "")
 
     def test_no_recorded_foreground_stretch_of_this_tip_went_over_the_bound(self):
         """Every hand-over records how long it held its builder: one over the bound on the

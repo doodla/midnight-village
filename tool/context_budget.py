@@ -43,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brief_docs
+import by_path
 import skills
 from brief_docs import DOCS, tokens
 from change_base import change_base
@@ -93,12 +94,8 @@ BRIEF_WHOLE = re.compile(r"(\S+\.\w+) \(\d+ lines\)\. Read it whole")
 
 
 def load(name: str):
-    import importlib.util
 
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(ROOT / "tool" / f"{name}.py")
 
 
 def surface(problems: list[str] | None = None) -> list[str]:

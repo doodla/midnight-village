@@ -4,22 +4,23 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "guard_edits.py"
 GUARD = "// Guard file: a change here needs its line in the pull request.\nconst floor = 14;\n"
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("guard_edits", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "guard_edits")
     module.ROOT = root
     return module
 

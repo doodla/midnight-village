@@ -149,20 +149,21 @@ class EveryGuardHasABreak(unittest.TestCase):
 class TheVerdict(unittest.TestCase):
     def test_killed_passes_survived_fails(self):
         self.assertIsNone(pg.verdict(a_break(), {"status": "killed"}))
-        self.assertIn("SURVIVED", pg.verdict(a_break(), {"status": "survived"}))
+        self.assertIn("SURVIVED", pg.verdict(a_break(), {"status": "survived"}) or "")
 
     def test_a_known_survivor_that_is_killed_must_lose_its_mark(self):
         known = a_break(survives="later")
         self.assertIsNone(pg.verdict(known, {"status": "survived"}))
         self.assertIn(
-            "take its `survives` mark off", pg.verdict(known, {"status": "killed"})
+            "take its `survives` mark off",
+            pg.verdict(known, {"status": "killed"}) or "",
         )
 
     def test_a_broken_run_or_a_moved_anchor_is_a_failure(self):
-        self.assertIn("broken", pg.verdict(a_break(), {"status": "broken"}))
+        self.assertIn("broken", pg.verdict(a_break(), {"status": "broken"}) or "")
         self.assertIn(
             "no longer applies",
-            pg.verdict(a_break(), {"status": "no longer applies"}),
+            pg.verdict(a_break(), {"status": "no longer applies"}) or "",
         )
 
 

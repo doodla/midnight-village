@@ -683,6 +683,23 @@ class ConfigConsistencyTests(unittest.TestCase):
             if any("guardrails/runner.py" in h.get("command", "") for h in g["hooks"])
         ]
 
+    def test_every_hook_file_parses_as_python_3_11(self):
+        """settings.json runs the hooks on the machine's `python3`, not uv's (0.03 s a call
+        against 0.25 s), so their code is held to Python 3.11, which a machine may still have."""
+        import ast
+
+        claude = GUARDRAILS.parent
+        files = [
+            path
+            for folder in (claude / "hooks", GUARDRAILS)
+            for path in sorted(folder.rglob("*.py"))
+            if "tests" not in path.relative_to(claude).parts
+        ]
+        self.assertGreater(len(files), 10)
+        for path in files:
+            with self.subTest(path=path.relative_to(claude)):
+                ast.parse(path.read_text(), str(path), feature_version=(3, 11))
+
     def test_every_configured_rule_imports(self):
         import importlib
 

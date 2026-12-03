@@ -11,24 +11,24 @@
 Run with: uv run --no-project python .claude/guardrails/tests/test_release_workflows.py
 """
 
-import importlib.util
 import json
 import re
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
 RULESETS = ROOT / "docs" / "dev" / "rulesets"
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(ROOT / "tool" / f"{name}.py")
 
 
 def code_of(path):

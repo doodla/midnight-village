@@ -144,8 +144,7 @@ def required_checks(root: Path = ROOT) -> list[Check]:
             """(check name, recipes) for each value of the job's matrix, once if none."""
             text = jobs[job_id]
             matrix = matrix_of(text)
-            for value in matrix[1] if matrix else [None]:
-                values = {matrix[0]: value} if matrix else {}
+            for values in [{matrix[0]: v} for v in matrix[1]] if matrix else [{}]:
                 name = job_name(text)
                 for key, v in values.items():
                     name = re.sub(r"\$\{\{\s*matrix\." + key + r"\s*\}\}", v, name)

@@ -41,7 +41,10 @@ for _ in range(4000):
     n = (d < 1.5).sum()
     if n > best[0]:
         best = (n, c)
-cx, cy, r = best[1]
+circle = best[1]
+if circle is None:
+    raise SystemExit("no circle of radius 90 to 120 px fits the moon's edge")
+cx, cy, r = circle
 for _it in range(8):
     d = np.abs(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) - r)
     keep = d < 2.5

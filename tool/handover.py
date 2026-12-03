@@ -42,7 +42,6 @@ background (hand back; a reviewer starts from the file once it says READY, or fr
 `just handover --wait <file>`, which answers within the bound: run it again on exit 3).
 """
 
-import importlib.util
 import subprocess
 import sys
 import time
@@ -50,6 +49,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import handover_run  # noqa: E402
@@ -68,9 +68,7 @@ APP_CODE = ("frontend/lib/", "frontend/assets/")
 
 
 def tool(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(ROOT / "tool" / f"{name}.py")
     module.ROOT = ROOT
     return module
 

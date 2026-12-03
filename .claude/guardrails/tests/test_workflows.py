@@ -31,10 +31,14 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
 PUBLISHING = ["android-download.yml"]
 ALL_WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 # The merge wall's workflows: every pull request runs them, their jobs are the required checks.
@@ -126,9 +130,9 @@ def job_names():
             if not axis:
                 names.append(name)
                 continue
-            values = re.search(rf"^\s+{axis.group(1)}:\s*\[(.*?)\]", text, re.M).group(
-                1
-            )
+            listed = re.search(rf"^\s+{axis.group(1)}:\s*\[(.*?)\]", text, re.M)
+            assert listed, f"{wf}: matrix axis {axis.group(1)} lists no values"
+            values = listed.group(1)
             for v in (v.strip() for v in values.split(",")):
                 names.append(re.sub(r"\$\{\{\s*matrix\.\w+\s*\}\}", v, name))
     return names
@@ -571,19 +575,16 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.path = ROOT / ".github" / "workflows" / WATCHING[0]
         self.text = self.path.read_text()
         self.code = "\n".join(line.split("#", 1)[0] for line in self.text.splitlines())
-        spec = __import__("importlib.util").util.spec_from_file_location(
-            "main_red", ROOT / "tool" / "main_red.py"
-        )
-        self.tool = __import__("importlib.util").util.module_from_spec(spec)
-        spec.loader.exec_module(self.tool)
+        self.tool = by_path.load(ROOT / "tool" / "main_red.py")
 
     def test_exists_and_is_set_apart(self):
         self.assertIn(self.path, ALL_WORKFLOWS)
         self.assertNotIn(self.path, WORKFLOWS)
 
     def test_it_watches_every_workflow_that_runs_on_main_by_its_real_name(self):
-        named = re.search(r"workflows: \[(.*?)\]", self.code).group(1)
-        watched = re.findall(r'"([^"]+)"', named)
+        named = re.search(r"workflows: \[(.*?)\]", self.code)
+        assert named, "the watcher names no workflows"
+        watched = re.findall(r'"([^"]+)"', named.group(1))
         runs_on_main = []
         for wf in ALL_WORKFLOWS:
             text = wf.read_text()
@@ -592,7 +593,9 @@ class WorkflowMainIsRed(unittest.TestCase):
             if re.search(
                 r'(?m)^  push:\s*\n    branches: \["main"(, "spec/\*\*")?\]', text
             ):
-                runs_on_main.append(re.search(r"(?m)^name:\s*(.+?)\s*$", text).group(1))
+                name = re.search(r"(?m)^name:\s*(.+?)\s*$", text)
+                assert name, f"{wf}: no name"
+                runs_on_main.append(name.group(1))
         self.assertEqual(sorted(watched), sorted(runs_on_main))
         self.assertEqual(sorted(self.tool.WATCHED), sorted(watched))
 
@@ -626,6 +629,63 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertEqual(decide("success", True, False), "nothing")
         self.assertEqual(decide("success", False, True), "nothing")
         self.assertEqual(decide("cancelled", False, False), "nothing")
+
+
+def setup_uv_versions(text: str) -> list[str | None]:
+    """The `version:` each setup-uv step asks for, None for a step that asks for none."""
+    lines = text.splitlines()
+    found: list[str | None] = []
+    for i, line in enumerate(lines):
+        if "uses: astral-sh/setup-uv@" not in line:
+            continue
+        indent = len(line) - len(line.lstrip())
+        version = None
+        for later in lines[i + 1 :]:
+            if later.strip() and len(later) - len(later.lstrip()) < indent:
+                break
+            asked = re.match(r'\s+version:\s*"?([^"\s]+)"?\s*$', later)
+            if asked:
+                version = asked.group(1)
+        found.append(version)
+    return found
+
+
+class OneUv(unittest.TestCase):
+    """Every workflow installs the same exact uv, the one the repo's uv.toml allows."""
+
+    def test_every_setup_uv_step_pins_one_exact_version(self):
+        versions = {wf.name: setup_uv_versions(wf.read_text()) for wf in ALL_WORKFLOWS}
+        asked = [v for vs in versions.values() for v in vs]
+        self.assertGreaterEqual(len(asked), 9, versions)
+        self.assertNotIn(None, asked, f"a setup-uv step pins no version: {versions}")
+        self.assertEqual(len(set(asked)), 1, f"setup-uv versions differ: {versions}")
+        self.assertRegex(asked[0] or "", r"^\d+\.\d+\.\d+$")
+
+    def test_the_pinned_uv_meets_the_repo_s_required_version(self):
+        floor = re.search(
+            r'(?m)^required-version = ">=(\d+)\.(\d+)(?:\.(\d+))?"$',
+            (ROOT / "uv.toml").read_text(),
+        )
+        assert floor, "uv.toml: no required-version floor"
+        pinned = setup_uv_versions(
+            (ROOT / ".github/workflows/backend-tests.yml").read_text()
+        )[0]
+        assert pinned, "backend-tests.yml: setup-uv pins no version"
+        least = tuple(int(n or 0) for n in floor.groups())
+        self.assertGreaterEqual(tuple(int(n) for n in pinned.split(".")), least)
+
+    def test_a_step_without_a_version_is_seen(self):
+        text = (
+            "      - name: Install uv\n"
+            "        uses: astral-sh/setup-uv@v5\n"
+            "        with:\n"
+            "          enable-cache: true\n"
+            "      - name: Next\n"
+            "        uses: astral-sh/setup-uv@v5\n"
+            "        with:\n"
+            '          version: "0.11.32"\n'
+        )
+        self.assertEqual(setup_uv_versions(text), [None, "0.11.32"])
 
 
 if __name__ == "__main__":
