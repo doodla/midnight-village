@@ -40,6 +40,23 @@ abstract final class PaperGrain {
     opacity: opacity,
   );
 
+  /// The grain tiled over [rect] on [canvas], exactly as [image] paints it
+  /// in a decoration (a torn piece paints its own, in parts: `DeckleBorder`).
+  static void paintOver(Canvas canvas, Rect rect) {
+    final grain = image;
+    paintImage(
+      canvas: canvas,
+      rect: rect,
+      image: tileImage,
+      scale: grain.scale,
+      opacity: grain.opacity,
+      repeat: grain.repeat,
+      alignment: grain.alignment.resolve(null),
+      filterQuality: grain.filterQuality,
+      isAntiAlias: grain.isAntiAlias,
+    );
+  }
+
   static ui.Image _make() {
     final random = math.Random(_seed);
     final side = tile * density;

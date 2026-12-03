@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+
+import 'paper_grain.dart';
 
 /// The edge of a piece of paper that was torn, not cut: a rectangle whose four
 /// sides step in and out by a hair (a deckle), seeded so the same piece is
@@ -10,6 +13,15 @@ import 'package:flutter/widgets.dart';
 ///
 /// Only the paint changes: the layout box, the hit target and the text inside
 /// are the plain rectangle's (`dimensions` is zero).
+///
+/// It is painted in parts ([inParts]): the whole paper in its middle is a
+/// plain rectangle (a disc's, the square inside it), and only the thin bands
+/// round it are drawn along the torn edge, so the phone never rasterises a
+/// torn shape as big as the piece (on the web it did so for the fill, the
+/// [grain], the line and each shadow copy, on every frame). Wax and pieces
+/// too thin for a middle are drawn whole. The parts share no pixel and leave
+/// none out; the few that move against the whole shape are listed in
+/// `deckle_parts_test.dart`.
 class DeckleBorder extends ShapeBorder {
   const DeckleBorder({
     required this.seed,
@@ -19,6 +31,7 @@ class DeckleBorder extends ShapeBorder {
     this.side = BorderSide.none,
     this.round = false,
     this.blob = false,
+    this.grain = false,
   });
 
   final int seed;
@@ -32,8 +45,93 @@ class DeckleBorder extends ShapeBorder {
   final bool round;
   final bool blob;
 
+  /// The paper's grain ([PaperGrain]) over the fill, under the edge line: in
+  /// the shape, not a decoration's image, so it is painted in parts too.
+  final bool grain;
+
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  /// How far past the torn edge and its line a pixel may still be partly
+  /// covered: the anti-aliasing of one device pixel, at any device pixel
+  /// ratio of one or more and a piece drawn down to 0.7 of its size there.
+  static const smoothing = 1.0;
+
+  /// How far in from the rect the paper may be partly covered.
+  double get reach => depth + side.width / 2 + smoothing;
+
+  /// Where a piece cut at [rect] is whole paper, drawn as a plain rectangle
+  /// (a disc's is the square inside its whole paper); null for a piece too
+  /// thin to have a middle worth drawing apart, or wax (its rim is curves,
+  /// which a clip would bend), which is drawn whole.
+  Rect? plainMiddle(Rect rect) {
+    if (blob) return null;
+    final middle = round
+        ? Rect.fromCircle(
+            center: rect.center,
+            radius: (rect.shortestSide / 2 - reach) / math.sqrt2,
+          )
+        : rect.deflate(reach);
+    if (middle.width < reach || middle.height < reach) return null;
+    return middle;
+  }
+
+  /// Paints [draw] once for each part of a piece cut at [rect]: the plain
+  /// middle ([plainMiddle], `plain` true: whole paper, a rectangle will do)
+  /// and the four bands round it (`plain` false: draw along the edge). Each
+  /// part is clipped hard: three full-width rows, the middle one cut by
+  /// full-height columns, so every side two parts share is one whole line
+  /// (one ending part way along another leaves a crack once turned) and the
+  /// parts share no pixel and leave none out at any ratio or tilt. A piece
+  /// with no middle is one part. The canvas is saved round each, so [draw]
+  /// may clip.
+  void inParts(Canvas canvas, Rect rect, void Function(bool plain) draw) {
+    final middle = plainMiddle(rect);
+    if (middle == null) {
+      canvas.save();
+      draw(false);
+      canvas.restore();
+      return;
+    }
+    final outer = rect.inflate(reach);
+    final row = Rect.fromLTRB(
+      outer.left,
+      middle.top,
+      outer.right,
+      middle.bottom,
+    );
+    for (final (clips, plain) in [
+      ([Rect.fromLTRB(outer.left, outer.top, outer.right, middle.top)], false),
+      for (final (left, right) in [
+        (outer.left, middle.left),
+        (middle.left, middle.right),
+        (middle.right, outer.right),
+      ])
+        (
+          [row, Rect.fromLTRB(left, outer.top, right, outer.bottom)],
+          left == middle.left,
+        ),
+      (
+        [Rect.fromLTRB(outer.left, middle.bottom, outer.right, outer.bottom)],
+        false,
+      ),
+    ]) {
+      canvas.save();
+      for (final clip in clips) {
+        canvas.clipRect(clip, doAntiAlias: false);
+      }
+      draw(plain);
+      canvas.restore();
+    }
+  }
+
+  /// A paint whose blur spreads past its part is drawn whole (a soft shadow;
+  /// a blur of nothing is no blur).
+  static bool _soft(Paint paint) {
+    final blur = paint.maskFilter;
+    return blur != null &&
+        !BlurStyle.values.any((style) => blur == MaskFilter.blur(style, 0));
+  }
 
   /// A number from 0 to 1 from [seed], the edge [edge] and nibble [i]
   /// (deterministic, no randomness).
@@ -191,17 +289,51 @@ class DeckleBorder extends ShapeBorder {
   @override
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _cached(rect);
 
+  /// The fill and each shadow copy: in parts, the middle a rectangle.
+  @override
+  bool get preferPaintInterior => true;
+
+  @override
+  void paintInterior(
+    Canvas canvas,
+    Rect rect,
+    Paint paint, {
+    TextDirection? textDirection,
+  }) {
+    final path = _cached(rect);
+    if (_soft(paint)) {
+      canvas.drawPath(path, paint);
+      return;
+    }
+    inParts(
+      canvas,
+      rect,
+      (plain) =>
+          plain ? canvas.drawRect(rect, paint) : canvas.drawPath(path, paint),
+    );
+  }
+
+  /// The grain, then the edge line (which never reaches the middle).
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (side.style == BorderStyle.none || side.width <= 0) return;
-    canvas.drawPath(
-      _cached(rect),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = side.width
-        ..color = side.color,
-    );
+    final line = side.style != BorderStyle.none && side.width > 0;
+    if (!grain && !line) return;
+    final path = _cached(rect);
+    if (grain) {
+      inParts(canvas, rect, (plain) {
+        if (!plain) canvas.clipPath(path);
+        PaperGrain.paintOver(canvas, rect);
+      });
+    }
+    if (!line) return;
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = side.width
+      ..color = side.color;
+    inParts(canvas, rect, (plain) {
+      if (!plain) canvas.drawPath(path, stroke);
+    });
   }
 
   @override
@@ -216,10 +348,63 @@ class DeckleBorder extends ShapeBorder {
       other.torn == torn &&
       other.round == round &&
       other.blob == blob &&
+      other.grain == grain &&
       other.side == side;
 
   @override
-  int get hashCode => Object.hash(seed, depth, step, torn, side, round, blob);
+  int get hashCode =>
+      Object.hash(seed, depth, step, torn, side, round, blob, grain);
+}
+
+/// [child] cut out along a torn edge: what a `ClipPath` with a
+/// `ShapeBorderClipper` of the [shape] is, painted in parts as the paper is
+/// ([DeckleBorder.inParts]): the child is painted once in the plain middle,
+/// unclipped by the edge, and once in each band, clipped by it. A child that
+/// needs a layer of its own is clipped whole, as a `ClipPath` would.
+class DeckleClip extends SingleChildRenderObjectWidget {
+  const DeckleClip({super.key, required this.shape, super.child});
+
+  final DeckleBorder shape;
+
+  @override
+  RenderClipPath createRenderObject(BuildContext context) =>
+      _RenderDeckleClip(shape);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderClipPath renderObject) =>
+      (renderObject as _RenderDeckleClip).shape = shape;
+}
+
+class _RenderDeckleClip extends RenderClipPath {
+  _RenderDeckleClip(this._shape)
+    : super(
+        clipper: ShapeBorderClipper(shape: _shape),
+        clipBehavior: Clip.antiAlias,
+      );
+
+  DeckleBorder _shape;
+
+  set shape(DeckleBorder value) {
+    if (value == _shape) return;
+    _shape = value;
+    clipper = ShapeBorderClipper(shape: value);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null || needsCompositing) {
+      super.paint(context, offset);
+      return;
+    }
+    layer = null;
+    final rect = offset & size;
+    final path = _shape.getOuterPath(rect);
+    _shape.inParts(context.canvas, rect, (plain) {
+      if (!plain) context.canvas.clipPath(path);
+      context.paintChild(child, offset);
+    });
+  }
 }
 
 /// A seed from any id (djb2 over its text; the same on every platform).

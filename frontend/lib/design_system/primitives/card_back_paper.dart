@@ -95,8 +95,8 @@ class CardBackPaper extends StatelessWidget {
                   edgeLine: false,
                   side: BorderSide.none,
                 ),
-                child: ClipPath(
-                  clipper: ShapeBorderClipper(shape: top),
+                child: DeckleClip(
+                  shape: top,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
