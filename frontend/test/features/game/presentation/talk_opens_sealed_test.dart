@@ -88,8 +88,7 @@ final _sealed = SameForEveryRole(
   },
 );
 
-/// The owner's phone (own_card_hidden_test.dart's), so the board's plan is
-/// the one a table sees.
+/// The owner's phone, so the board's plan is the one a table sees.
 final _phone = sweepSizes.firstWhere((s) => s.width == 412);
 
 /// Puts [tester]'s view at [_phone]; what it returns puts it back.
@@ -178,7 +177,7 @@ void main() {
       const Narrowed(
         TalkScreen,
         'the night board leaving is 06\'s own, and differs by role by design '
-        '(own_card_hidden_test.dart holds it)',
+        '(the sweep\'s own card rule holds it, sweep_run.dart)',
         leaving: NightScreen,
       ),
     ),

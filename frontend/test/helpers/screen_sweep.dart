@@ -64,6 +64,10 @@ const sweepScales = [1.0, 1.3, 1.6];
 /// each (empty when it holds).
 typedef ScreenRule = List<String> Function(WidgetTester tester, Size screen);
 
+/// A rule a finger checks on the screen state (a hold, a press): what is
+/// wrong, one line each. It leaves the screen as it found it.
+typedef TouchRule = Future<List<String>> Function(WidgetTester tester);
+
 /// What a screen state's main action is.
 class MainAction {
   /// The state shows its main action, an acting [PrimaryButton], held to
@@ -222,6 +226,7 @@ class SweepPlan {
     this.apart = const [],
     this.rules = const [],
     this.whenOpened = const [],
+    this.touched = const [],
   });
 
   /// A state with no main action, saying [why]: every other rule holds.
@@ -239,6 +244,10 @@ class SweepPlan {
   /// in view): checked once, on the mocks' phone as it opened, before the
   /// phone is turned (a turned phone does not open the screen again).
   final List<ScreenRule> whenOpened;
+
+  /// Rules a finger checks, once, on the mocks' phone at the phone's own
+  /// text size, after the turns and before the main action is pressed.
+  final List<TouchRule> touched;
 }
 
 /// What is wrong at one size and text size, one line each.
@@ -393,6 +402,9 @@ Future<List<String>> sweepScreen(
     tester.platformDispatcher.textScaleFactorTestValue = 1;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    for (final rule in plan.touched) {
+      problems.addAll(await rule(tester));
+    }
     problems.addAll(errors);
     problems.addAll(await _mainActionProblems(tester));
   } finally {

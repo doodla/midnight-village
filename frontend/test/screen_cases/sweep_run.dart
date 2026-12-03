@@ -16,8 +16,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test_screens/screen_catalogue.dart';
+import '../helpers/amber_rule.dart';
 import '../helpers/cut_title_rules.dart';
+import '../helpers/fit_checks.dart';
 import '../helpers/night_board_rules.dart';
+import '../helpers/same_for_every_role.dart';
 import '../helpers/screen_sweep.dart';
 import '../helpers/stage_clock.dart';
 import '../helpers/still_screen.dart';
@@ -42,6 +45,14 @@ List<ScreenEntry> sweptEntries() => [
       entry,
 ];
 
+/// A night board state (screen 06) draws the player's own card, for
+/// `ownCardProblems` to hold.
+TouchRule _ownCardDrawn(String id) =>
+    (tester) async => [
+      if (id.startsWith('06-') && ownCard.evaluate().isEmpty)
+        '$id is a night board and draws no own card (OwnNightCard.boardKey)',
+    ];
+
 /// The `main` of part [shard] (1 to [sweepShards]).
 void runSweep(int shard) {
   final entries = sweptEntries();
@@ -57,7 +68,11 @@ void runSweep(int shard) {
         // Every state: a stage the server times shows its clock
         // (stage_clock.dart); a night board's labels lie on no card or name
         // (night_board_rules.dart); the cut title is whole, lies under
-        // nothing and keeps its size (cut_title_rules.dart).
+        // nothing and keeps its size (cut_title_rules.dart); no word is
+        // broken across two lines (fit_checks.dart); one amber plaque and
+        // no other amber (amber_rule.dart); a night board's own card is face
+        // down at rest, held shows the board's face, let go hides it
+        // (same_for_every_role.dart).
         SweepPlan(
           main: plan.main,
           mustSee: plan.mustSee,
@@ -67,8 +82,11 @@ void runSweep(int shard) {
             stageClockProblems,
             nightBoardProblems,
             cutTitleProblems,
+            brokenWordProblems,
+            amberProblems,
           ],
           whenOpened: plan.whenOpened,
+          touched: [_ownCardDrawn(entry.id), ownCardProblems],
         ),
         settleFrames: entry.frames ?? 10,
       );
