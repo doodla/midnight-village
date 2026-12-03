@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -84,11 +83,11 @@ Future<void> pumpHomeFirstFrame(WidgetTester tester) => TableSetup.pump(
   settle: false,
 );
 
-/// The opening after [Motion.slowAfter] with nothing failed: "The village is
-/// waking.".
+/// The opening after a long wait with nothing failed: the same lantern,
+/// swinging; nothing is added for a wait that lasts.
 Future<void> pumpHomeSlow(WidgetTester tester) async {
   await pumpHomeReading(tester);
-  await tester.pump(Motion.slowAfter);
+  await tester.pump(const Duration(seconds: 5));
 }
 
 /// The first `/me/table/` is slow (signed in; the player's seat is not known

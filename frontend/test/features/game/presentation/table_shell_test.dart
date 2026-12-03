@@ -25,6 +25,7 @@ import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
+import '../../../helpers/said.dart';
 
 /// The label on the screen's one primary button.
 String _button(WidgetTester tester) =>
@@ -241,21 +242,17 @@ void main() {
       await s.settle(tester);
       s.socket(connected: false);
       await s.settle(tester);
-      expect(
-        find.text(BannerCopy.offline),
-        findsNothing,
-        reason: 'fetches work',
-      );
+      expect(said(BannerCopy.offline), findsNothing, reason: 'fetches work');
 
       s.failMe();
       s.resume();
       await s.settle(tester);
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
 
       // Back: the next retry lands.
       s.answerMe(me);
       await s.settle(tester);
-      expect(find.text(BannerCopy.offline), findsNothing);
+      expect(said(BannerCopy.offline), findsNothing);
       await s.close(tester);
     });
   });
@@ -412,7 +409,7 @@ void main() {
       await gesture.up();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_button(tester), CommonCopy.readyDone, reason: 'still shown');
 
       s.answerPost('/ready/', 'game/ready_look');
@@ -421,7 +418,7 @@ void main() {
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
       expect(s.posts('/ready/'), 2);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
   });
@@ -541,7 +538,7 @@ void main() {
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
       expect(find.text(BannerCopy.tryAgain), findsNothing);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 
@@ -555,7 +552,7 @@ void main() {
       await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_button(tester), NightCopy.chosen);
       final first = s.lastBody('/action/');
 
@@ -564,7 +561,7 @@ void main() {
       await s.settle(tester);
       expect(s.posts('/action/'), 2);
       expect(s.lastBody('/action/'), first);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 

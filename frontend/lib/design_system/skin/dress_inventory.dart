@@ -321,24 +321,32 @@ const inventory = <PartEntry>[
   ),
   // ---- Waiting
   PartEntry(
-    'Pending / BusyMark',
+    'Pending / BusyGlow',
     'primitives/pending.dart',
-    plain: 'the control sinks with a small lantern in its padding',
+    plain:
+        'the control sinks and is lit from inside, a warm light under its words',
     paper: 'the same, on the control\'s own paper',
   ),
   PartEntry(
     'Waiting',
     'primitives/waiting_sign.dart',
-    built: ['PaperLantern'],
-    plain: 'three paper lanterns on cords, lit one after another',
+    built: ['HangingLantern'],
+    plain: 'one paper lantern let down on its cord, lit and swinging gently',
+    paper: 'the same; failing, it goes out beside a pinned "Try again" scrap',
+  ),
+  PartEntry(
+    'LostSign',
+    'primitives/notice.dart',
+    built: ['HangingLantern', 'PaperScrap'],
+    plain:
+        'the screen\'s lantern goes out; a "Try again" scrap where a retry is',
     paper: 'the same',
   ),
   PartEntry(
     'PaperLantern',
     'primitives/paper_lantern.dart',
     plain: 'a cut-paper lantern with a warm glow',
-    paper:
-        'cut from paper: a cord strip, filled ribs, no outline; the busy mark a punched lantern whose flame is a hole',
+    paper: 'cut from paper: a cord strip, filled ribs, no outline',
   ),
   // ---- Scanner
   PartEntry(

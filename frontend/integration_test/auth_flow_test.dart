@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 
@@ -69,14 +70,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(JoinCopy.startTable));
       // The guest account's tokens are stored (in the browser, not at once)
-      // before the table is asked for: wait for the banner the step ends on.
-      await tester.pumpUntilFound(find.text(BannerCopy.notSent));
+      // before the table is asked for: wait for the lost sign the step ends on.
+      await tester.pumpUntilFound(find.byType(LostSign));
 
       final guest = IntegrationTestSetup.mockHttp.requests.where(
         (r) => r.method == 'POST' && r.path == '/auth/guest/',
       );
       expect(guest.single.data, {'display_name': 'TestPlayer'});
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(find.byType(LostSign), findsOneWidget);
       expect(find.text(BannerCopy.tryAgain), findsOneWidget);
       tester.expectRoute('/');
     },

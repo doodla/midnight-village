@@ -9,13 +9,12 @@ abstract final class BannerCopy {
   static const goThere = Words._('Go there');
   static const tableClosed = Words._('This table has closed.');
   static const goHome = Words._('Go home');
-  static const notSent = Words._('Not sent.');
-  static const tryAgain = Words._('Try again');
-  static const offline = Words._('One moment');
 
-  /// A wait that has lasted (`Motion.slowAfter`) while nothing has failed:
-  /// the answer is slow, not lost.
-  static const slow = Words._('Still on its way.');
+  /// A tap not sent, the server out of reach: never on screen (the lantern
+  /// going out says it, `LostSign`); a screen reader hears them.
+  static const notSent = Words._('Not sent');
+  static const offline = Words._('Not connected');
+  static const tryAgain = Words._('Try again');
   static const leftGame = Words._('You left this game.');
 
   /// 02's Share copied the link (no share sheet on this device).

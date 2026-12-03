@@ -6,10 +6,10 @@ import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
+import 'busy_glow.dart';
 import 'fit_line.dart';
 import 'paper_pin.dart';
 import 'paper_piece.dart';
-import 'secondary_button.dart' show BusyMark;
 
 export '../copy/copy.dart' show Words;
 
@@ -39,14 +39,12 @@ class PaperScrap extends StatelessWidget {
   final Words label;
   final VoidCallback onTap;
 
-  /// Its tap sends a request, so it can be [busy]: its paper keeps the busy
-  /// mark's room at its end, as a button's padding does, so the mark never
-  /// lies on its words and the words never move.
+  /// Its tap sends a request, so it can be [busy].
   final bool sends;
 
   /// Its request is on its way: as on `PrimaryButton` and `SecondaryButton`,
-  /// the busy mark turns in the paper's own end room, the words stay in their
-  /// place in their full ink, and a tap does nothing.
+  /// the paper is pressed in and lit from inside ([BusyGlow]), the words stay
+  /// in their place in their full ink, and a tap does nothing.
   final bool busy;
 
   /// Seeds the tear and the tilt (the label when null).
@@ -65,19 +63,11 @@ class PaperScrap extends StatelessWidget {
   /// What a finger can hit: the paper and the invisible margin round it.
   static const touchHeight = 48.0;
 
-  /// The end room of a scrap that [sends]: the busy mark, [Space.sm] in from
-  /// the paper's end, and air between it and the words.
-  static const busyRoom = Space.sm + Space.xl + Space.xxs;
-
-  Widget _busy(BuildContext context, Widget scrap) =>
-      _busyOver(context, scrap, busy);
-
   @override
   Widget build(BuildContext context) {
-    final words = _Words(
-      label,
-      pinned: pinned && context.dress.isPaper,
-      endRoom: sends ? busyRoom : Space.md,
+    final words = _lit(
+      busy,
+      _Words(label, pinned: pinned && context.dress.isPaper),
     );
     final tap = busy ? null : onTap;
     return Semantics(
@@ -95,27 +85,25 @@ class PaperScrap extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               heightFactor: 1,
-              child: _busy(
-                context,
-                context.dress.isPaper
-                    ? SizedBox(
-                        width: width,
-                        child: PaperPiece(
-                          part: PaperPart.scrap,
-                          id: id ?? label,
-                          press: press,
-                          child: words,
-                        ),
-                      )
-                    : SizedBox(
-                        width: width,
-                        child: PressFade(
-                          press: press,
-                          to: context.skin.dimmed,
-                          child: words,
-                        ),
+              child: context.dress.isPaper
+                  ? SizedBox(
+                      width: width,
+                      child: PaperPiece(
+                        part: PaperPart.scrap,
+                        id: id ?? label,
+                        press: press,
+                        pressed: busy,
+                        child: words,
                       ),
-              ),
+                    )
+                  : SizedBox(
+                      width: width,
+                      child: PressFade(
+                        press: press,
+                        to: context.skin.dimmed,
+                        child: words,
+                      ),
+                    ),
             ),
           ),
         ),
@@ -124,26 +112,15 @@ class PaperScrap extends StatelessWidget {
   }
 }
 
-/// While busy: the busy mark turning in the scrap's own end room
-/// ([PaperScrap.busyRoom]), in its words' ink; the words keep their place and
-/// their ink, and nothing beside it moves (the form of `PrimaryButton`'s and
-/// `SecondaryButton`'s `Pending`).
-Widget _busyOver(BuildContext context, Widget scrap, bool busy) {
-  if (!busy) return scrap;
-  final ink = context.dress.isPaper
-      ? PaperPiece.inkOf(context, PaperPart.scrap)
-      : context.ground.text;
-  return Stack(
-    alignment: Alignment.center,
-    children: [
-      scrap,
-      PositionedDirectional(
-        end: Space.sm,
-        child: BusyMark(size: Space.xl, color: ink),
-      ),
-    ],
-  );
-}
+/// While busy: lit from inside, the light under its words.
+Widget _lit(bool busy, Widget words) => busy
+    ? Stack(
+        children: [
+          const Positioned.fill(child: BusyGlow()),
+          words,
+        ],
+      )
+    : words;
 
 /// A slip of bone paper that says something and is no control: the words of a
 /// step, "{host} deals next.", a number on a twine. Pinned when it is on a
@@ -193,19 +170,11 @@ class PaperSlip extends StatelessWidget {
 /// The words of a scrap or a slip, on its paper: padded, with the pin's room
 /// kept clear on the left when it is pinned.
 class _Words extends StatelessWidget {
-  const _Words(
-    this.label, {
-    required this.pinned,
-    this.maxLines,
-    this.endRoom = Space.md,
-  });
+  const _Words(this.label, {required this.pinned, this.maxLines});
 
   final String label;
   final bool pinned;
   final int? maxLines;
-
-  /// The padding at its end: more on a scrap that sends, for the busy mark.
-  final double endRoom;
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +197,7 @@ class _Words extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(
           pinned ? Space.md + pin : Space.md,
           Space.xxs,
-          endRoom,
+          Space.md,
           Space.xxs,
         ),
         child: Center(

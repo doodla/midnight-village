@@ -5,8 +5,8 @@ import '../feel/press.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
+import 'busy_glow.dart';
 import 'fit_line.dart';
-import 'secondary_button.dart' show BusyMark;
 
 /// A quiet action said in words: its label in the small button type and
 /// the ground's text colour, underlined, with no fill and no outline, so it
@@ -27,7 +27,8 @@ class TextAction extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// Tapped and on its way: the words keep their ink, a turning mark beside.
+  /// Tapped and on its way: the words keep their ink, lit from behind
+  /// ([BusyGlow]).
   final bool busy;
 
   /// Quieter still, to sit beside a line of text (01's "Get the app" beside
@@ -89,18 +90,19 @@ class _TextActionState extends State<TextAction> {
                   opacity: press.drive(
                     Tween(begin: 1, end: context.skin.dimmed),
                   ),
-                  // Busy: the lantern hangs off the end of the word, outside
-                  // its box, so the word does not move.
                   child: Stack(
                     clipBehavior: Clip.none,
                     alignment: Alignment.center,
                     children: [
-                      FitWords(widget.label, maxLines: 1, style: style),
                       if (busy)
-                        PositionedDirectional(
-                          end: -(Space.xl + Space.xs),
-                          child: BusyMark(size: Space.xl, color: style.color),
+                        const Positioned(
+                          left: -Space.sm,
+                          right: -Space.sm,
+                          top: -Space.sm,
+                          bottom: -Space.sm,
+                          child: BusyGlow(),
                         ),
+                      FitWords(widget.label, maxLines: 1, style: style),
                     ],
                   ),
                 ),

@@ -57,8 +57,8 @@ enum PendingPhase {
 /// One control's request: the state a tapped control shows.
 ///
 /// - The tap answers in the same frame: [run] sets busy and tells its
-///   listeners before it sends anything, so the control's `busy` look (the
-///   `BusyMark` beside its label) is on the next frame.
+///   listeners before it sends anything, so the control's `busy` look
+///   (pressed in, lit from inside: `BusyGlow`) is on the next frame.
 /// - A second tap while it is busy does nothing ([run] returns false and
 ///   sends nothing).
 /// - The request goes out through [playerRequest], the one door.

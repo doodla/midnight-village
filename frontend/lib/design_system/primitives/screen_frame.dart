@@ -13,6 +13,7 @@ import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'art_picture.dart';
 import 'cut_title.dart';
+import 'hanging_lantern.dart';
 import 'layered_art.dart';
 import 'mood.dart';
 import 'paper_light.dart';
@@ -295,7 +296,7 @@ class ScreenFrame extends StatelessWidget {
                           foot -
                           (follow ? _ScrollBody.fade : 0),
                       keyboard: keyboard > 0,
-                      child: Padding(padding: padded, child: body),
+                      child: Padding(padding: padded, child: _hung(0)),
                     ),
                     if (follow)
                       Padding(
@@ -346,14 +347,14 @@ class ScreenFrame extends StatelessWidget {
           if (slot == null)
             Padding(
               padding: padded.copyWith(top: layout.bodyTop + safeTop),
-              child: body,
+              child: _hung(layout.bodyTop),
             )
           else
             _slotThenBody(
               slot,
               Padding(
                 padding: padded.copyWith(top: under),
-                child: body,
+                child: _hung(under),
               ),
             ),
         ],
@@ -361,7 +362,7 @@ class ScreenFrame extends StatelessWidget {
     } else if (slot != null && fitsHeight && minBodyHeight != null) {
       final rest = Padding(
         padding: padded.copyWith(top: under),
-        child: body,
+        child: _hung(under),
       );
       return _frame(
         context,
@@ -386,13 +387,13 @@ class ScreenFrame extends StatelessWidget {
         slot,
         Padding(
           padding: padded.copyWith(top: under),
-          child: body,
+          child: _hung(under),
         ),
       );
     } else {
       top = Padding(
         padding: padded.copyWith(top: Space.screenTop + safeTop),
-        child: body,
+        child: _hung(Space.screenTop),
       );
     }
 
@@ -411,6 +412,14 @@ class ScreenFrame extends StatelessWidget {
             ),
     );
   }
+
+  /// The body under its lantern ([LanternHook]), which hangs from [reach]
+  /// above it: the band's foot, the top of the screen.
+  Widget _hung(double reach) => LanternHook(
+    reach: reach,
+    inset: bleed ? Space.gutter + Space.md : Space.md,
+    child: body,
+  );
 
   /// The [slot], and under it [rest]: a body that sizes itself to the
   /// height is given what is left under the slot.

@@ -16,7 +16,7 @@ design-system builders, so a rule that is not bold is not quoted.
   a door is shut when its request is done (a kept token throws in development and tests, is logged in release).
   `player_request_test.dart` scans for a bare `ref.read(p.future)` of a provider nobody holds
   (use `whileHeld`: a read that is dropped when the screen changes failed requests that had worked).
-- A control that waits for the next screen is freed when that read fails (`readAnswered`), and says "One moment" with "Try again".
+- A control that waits for the next screen is freed when that read fails (`readAnswered`), and the screen's lantern goes out beside "Try again".
 - A failure is the control's: never global state that can show up later on another screen.
 - Nothing here waits.
 - **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: "Every tap was delayed and took a second to respond"; measured,
@@ -31,10 +31,12 @@ design-system builders, so a rule that is not bold is not quoted.
 - **Every place the app waits is `Waiting`** (`frontend/lib/design_system/primitives/waiting_sign.dart`) in the frame of the screen it waits for
   (`OpeningWait`, `frontend/lib/features/game/presentation/shell/waits.dart`, `EndWaiting`):
   never a bare ground.
-- No sign for the first 300 ms (`Motion.signAfter`), then three paper lanterns hung from the header's edge and lit one after another (`PaperLantern`), "Still on
-  its way." after 5 s (`Motion.slowAfter`), and, while a fetch fails, "One moment" with "Try again" alone on one line (never lanterns and a failure together);
-  nothing is held back for it.
-- A failure is one quiet line on the control (`Notice`), never a box; a busy control sinks into its shadow with a small lantern (`BusyMark`) in its own padding, so its words never move.
+- No sign for the first 300 ms (`Motion.signAfter`), then one paper lantern let down on its cord from behind the header's edge, lit and swinging gently
+  (`HangingLantern`), with no words however long; while a fetch fails the same lantern goes out beside one pinned "Try again" scrap; nothing is held back for it.
+- Lost (a tap not sent, the server out of reach) is not said in words: `Notice` with `BannerCopy.notSent` or `BannerCopy.offline` is a `LostSign`; the
+  screen's lantern (`LanternHook`, which `ScreenFrame` hangs from the header's foot) goes out, and "Try again" is a pinned scrap where a retry exists.
+  A refusal is one quiet line of the server's reason (`Notice`), never a box.
+- A busy control presses in and is lit from inside (`BusyGlow`), so its words never move and nothing is added at its end.
 
 ## Main buttons: a screen's main action never sits silently disabled
 

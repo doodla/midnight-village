@@ -2,11 +2,12 @@ import '../../../helpers/finger.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // Leaving 02, every answer a recorded server payload. The owner's report
 // ("If I leave the game it says 'Not sent, try again.'"): a leave that
@@ -72,7 +73,7 @@ void main() {
     await _tap(tester, setup, find.text(JoinCopy.startTable));
     await setup.settle(tester);
     expect(find.text(TableCopy.scan), findsOneWidget);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
 
     setup.http.answer(
       'POST',
@@ -83,7 +84,7 @@ void main() {
 
     expect(setup.count('POST', '/lobbies/${created['code']}/leave/'), 1);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     await setup.close(tester);
   });
 
@@ -103,7 +104,7 @@ void main() {
     await _leave(tester, setup, leftFrom: 'R5ZD3H');
 
     expect(setup.count('POST', '/lobbies/R5ZD3H/leave/'), 1);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await setup.close(tester);
   });
@@ -124,7 +125,7 @@ void main() {
     await _leave(tester, setup, leftFrom: 'V9YC2J');
     expect(setup.count('POST', '/lobbies/V9YC2J/leave/'), 1);
 
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await setup.close(tester);
   });
@@ -144,7 +145,7 @@ void main() {
     await _leave(tester, setup, host: false, leftFrom: 'V9YC2J');
     expect(setup.count('POST', '/lobbies/V9YC2J/leave/'), 1);
 
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await setup.close(tester);
   });
@@ -166,8 +167,8 @@ void main() {
 
     await pressLikeAFinger(tester, find.text(CommonCopy.leave));
     await tester.pump();
-    // At once: the turning mark beside "Leave", and a second tap is inert.
-    expect(find.byType(BusyMark), findsOneWidget);
+    // At once: "Leave" lit from inside, and a second tap is inert.
+    expect(find.byType(BusyGlow), findsOneWidget);
     await pressLikeAFinger(tester, find.text(CommonCopy.leave));
     await tester.pump(const Duration(milliseconds: 100));
     expect(setup.count('POST', '/lobbies/V9YC2J/leave/'), 1);
@@ -177,12 +178,12 @@ void main() {
     _offTheTable(setup);
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(BannerCopy.notSent), findsNothing, reason: '${i}s');
+      expect(said(BannerCopy.notSent), findsNothing, reason: '${i}s');
     }
     await setup.settle(tester);
 
     expect(setup.count('GET', '/me/table/'), greaterThan(0));
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await setup.close(tester);
   });
@@ -204,7 +205,7 @@ void main() {
     await _leave(tester, setup, host: false, leftFrom: 'V9YC2J');
     expect(setup.count('POST', '/lobbies/V9YC2J/leave/'), 1);
 
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await setup.close(tester);
   });
@@ -225,7 +226,7 @@ void main() {
     await _leave(tester, setup, leftFrom: 'R5ZD3H');
     expect(setup.count('POST', '/lobbies/R5ZD3H/leave/'), 1);
 
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await setup.close(tester);
   });
@@ -247,7 +248,7 @@ void main() {
     await _leave(tester, setup);
 
     expect(find.text(BannerCopy.lobbyClosed), findsOneWidget);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     await setup.close(tester);
   });
 
@@ -266,7 +267,7 @@ void main() {
     );
 
     await _leave(tester, setup, host: false);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
 
     setup.http.answer(
       'POST',
@@ -298,7 +299,7 @@ void main() {
     await _leave(tester, setup, host: false, leftFrom: 'V9YC2J');
     expect(setup.count('POST', '/lobbies/V9YC2J/leave/'), 1);
 
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await setup.close(tester);
   });

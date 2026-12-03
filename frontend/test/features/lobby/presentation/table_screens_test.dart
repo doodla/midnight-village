@@ -21,6 +21,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/live_game_setup.dart' show recordedMe;
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // 01 Join, 02 Table, 03 Deck and 03b through the app's routes and providers,
 // every answer a recorded server payload (test/helpers/table_setup.dart).
@@ -312,7 +313,7 @@ void main() {
       await setup.settle(tester);
 
       expect(find.text(BannerCopy.alreadyInLobby), findsOneWidget);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
 
       await _tap(tester, setup, find.text(BannerCopy.goThere));
       await setup.settle(tester);
@@ -697,7 +698,7 @@ void main() {
       );
 
       await _tap(tester, setup, find.text(TableCopy.start));
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
 
       setup.http.answer(
         'POST',
@@ -709,7 +710,7 @@ void main() {
       await _tap(tester, setup, find.text(BannerCopy.tryAgain));
 
       expect(setup.count('POST', '/onuw/lobbies/V9YC2J/start/'), 2);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await setup.close(tester);
     });
 
@@ -881,7 +882,7 @@ void main() {
         // No reason worth saying: nothing extra, never a bare "Not sent.".
         expect(find.text(BannerCopy.cannotDeal), findsNothing);
         expect(find.byType(Notice), findsNothing);
-        expect(find.text(BannerCopy.notSent), findsNothing);
+        expect(said(BannerCopy.notSent), findsNothing);
         expect(find.text(BannerCopy.tryAgain), findsNothing);
         await setup.close(tester);
       },
@@ -897,7 +898,7 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 2));
       await setup.settle(tester);
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
 
       setup.serverAt(setup.lobby!);
       await tester.pump(const Duration(seconds: 3));

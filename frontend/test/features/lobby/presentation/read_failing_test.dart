@@ -14,6 +14,7 @@ import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // A tap that leads to another screen is freed when its write has been
 // answered and the read of the next screen is failing: the phone says "One
@@ -34,7 +35,7 @@ void main() {
       before: (s) => failTable(s),
     );
     await setup.settle(tester);
-    expect(find.text(BannerCopy.offline), findsOneWidget);
+    expect(said(BannerCopy.offline), findsOneWidget);
     expect(find.text(JoinCopy.startTable), findsNothing, reason: 'not 01');
     final reads = setup.count('GET', '/me/table/');
 
@@ -43,7 +44,7 @@ void main() {
     await setup.settle(tester);
     expect(setup.count('GET', '/me/table/'), greaterThan(reads));
     expect(find.text(JoinCopy.startTable), findsOneWidget, reason: '01');
-    expect(find.text(BannerCopy.offline), findsNothing);
+    expect(said(BannerCopy.offline), findsNothing);
     await setup.close(tester);
   });
 
@@ -82,7 +83,7 @@ void main() {
       await setup.settle(tester);
       await setup.settle(tester);
 
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
       expect(find.text(BannerCopy.tryAgain), findsOneWidget);
       expect(
         find.byType(JoinScreen),
@@ -126,7 +127,7 @@ void main() {
       isEmpty,
     );
     expect(find.text(TableCopy.start), findsNothing, reason: 'past 02');
-    expect(find.text(BannerCopy.offline), findsNothing);
+    expect(said(BannerCopy.offline), findsNothing);
     expect(setup.count('POST', '/onuw/lobbies/${setup.code}/start/'), 1);
     await setup.close(tester);
   });
@@ -166,7 +167,7 @@ void main() {
     reads.releaseAll();
     await setup.settle(tester);
     await setup.settle(tester);
-    expect(find.text(BannerCopy.offline), findsWidgets);
+    expect(said(BannerCopy.offline), findsWidgets);
     expect(find.text(BannerCopy.tryAgain), findsWidgets);
     expect(setup.count('POST', path), 1);
     await setup.close(tester);
@@ -228,7 +229,7 @@ void main() {
       await tester.pump(Duration.zero);
     }
     expect(s.screenOn(tester), AppScreen.table);
-    expect(find.text(BannerCopy.offline), findsNothing);
+    expect(said(BannerCopy.offline), findsNothing);
     expect(
       s.http.requests.where((r) => r.path == '/me/table/').length,
       reads,
