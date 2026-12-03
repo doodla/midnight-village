@@ -28,7 +28,7 @@ final class _Throwing implements PerfRecorder {
   @override
   void waitingGone() => throw StateError('w');
   @override
-  void moving(String? change) => throw StateError('moving');
+  void moving(Object who, String? change) => throw StateError('moving');
 }
 
 final class _ThrowingMark implements HttpMark {
@@ -87,8 +87,8 @@ void main() {
       ..screen('talk')
       ..waitingShown()
       ..waitingGone()
-      ..moving('dawn')
-      ..moving(null);
+      ..moving(r, 'dawn')
+      ..moving(r, null);
     final mark = r.httpQueued()!
       ..left(null)
       ..arrived(200, const {});

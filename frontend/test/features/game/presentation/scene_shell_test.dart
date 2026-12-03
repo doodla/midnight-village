@@ -16,6 +16,7 @@ import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
@@ -291,41 +292,45 @@ void main() {
       expect(tester.getRect(ready), rest, reason: 'a part stands in place');
       expect(_inkOf(tester, ready), 1, reason: 'standing, all ink');
       expect(find.byType(NightBoard), findsOneWidget, reason: 'mid-dawn');
-      await tester.pump(Motion.dawn);
+      s.answerPost('/ready/', 'game/ready_talk');
+      await pressAtLikeAFinger(tester, rest.center);
+      await tester.pump(_ms * 20);
+      expect(s.posts('/ready/'), 1, reason: 'stood: the first tap presses');
       await s.close(tester);
     });
 
     testWidgets(
-      'a tap in the first frames reaches the talk\'s own button (a night '
-      'that told nothing: no sheet comes up over it) and settles the dawn',
+      'a tap in the first frames settles the dawn and presses nothing (the '
+      'talk\'s button has not begun to stand); the next tap reaches it at once',
       (tester) async {
         final s = await _atNight(tester);
         s.answerMe(recordedMe('me_discussion_choose_villager'));
         s.resume();
         await _begun(tester, find.byType(TalkScreen));
-        await tester.pump(_ms * 60);
+        await tester.pump(Motion.footFirst - _ms * 10);
         expect(find.byType(NightBoard), findsOneWidget, reason: 'mid-dawn');
         s.answerPost('/ready/', 'game/ready_talk');
-        // The night board, still showing, has a button too: the talk's own.
         final ready = find.descendant(
           of: find.byType(TalkScreen),
           matching: find.byType(PrimaryButton),
         );
-        await pressAtLikeAFinger(tester, tester.getCenter(ready));
-        await tester.pump();
-        expect(
-          tester.widget<PrimaryButton>(ready).label,
-          CommonCopy.readyDone,
-          reason: 'on the tap, mid-dawn',
-        );
-        await tester.pump(_ms * 20);
-        expect(s.posts('/ready/'), 1, reason: 'sent mid-dawn');
+        final at = tester.getCenter(ready);
+        await pressAtLikeAFinger(tester, at);
         expect(
           find.byType(NightBoard),
           findsNothing,
           reason: 'the touch settled the dawn',
         );
         expect(find.byType(DawnSky), findsNothing);
+        expect(
+          s.posts('/ready/'),
+          0,
+          reason: 'its button had not begun to stand',
+        );
+        await pressAtLikeAFinger(tester, at);
+        expect(tester.widget<PrimaryButton>(ready).label, CommonCopy.readyDone);
+        await tester.pump(_ms * 20);
+        expect(s.posts('/ready/'), 1);
         await s.close(tester);
       },
     );
@@ -590,6 +595,29 @@ void main() {
       expect(_sceneArt, findsNothing);
       await s.close(tester);
     });
+  });
+
+  testWidgets('opened in an open night window, the board comes in where its '
+      'wait stood, with no fade', (tester) async {
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold},
+      holdMe: true,
+      before: (s) => s.answerNightResultsSeen(),
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(Motion.settle);
+    }
+    expect(find.byType(NightBoard), findsNothing, reason: 'its wait');
+    expect(find.byType(NightScreen), findsOneWidget, reason: 'its frame');
+    s.meReplies!.releaseAll();
+    for (var i = 0; i < 10 && find.byType(NightBoard).evaluate().isEmpty; i++) {
+      await tester.pump(_ms * 16);
+    }
+    expect(find.byType(NightBoard), findsOneWidget);
+    expect(find.byType(NightScreen), findsOneWidget, reason: 'no wait fading');
+    await s.close(tester);
   });
 
   group('every other change of screen is still a crossfade', () {

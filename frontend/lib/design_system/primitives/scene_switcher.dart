@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
@@ -29,23 +30,27 @@ part 'scene_switcher_edge.dart';
 /// parts fold. A change that names parts moves each screen in bands
 /// (`ChangeBands`).
 ///
-/// Nothing in here waits or blocks. The arriving screen is in the tree and
-/// takes touches from the first frame, where it will rest (its slide does not
-/// move what a touch lands on), even while the other still covers it; the
-/// leaving screen and the edge are for the eyes only (no touch, no
-/// semantics), and everything that moves is a slide or one fade of a layer
-/// already painted.
+/// Nothing in here waits or blocks. The arriving screen is in the tree from
+/// the first frame, where it will rest (its slide does not move what a touch
+/// lands on); the leaving screen and the edge are for the eyes only (no
+/// touch, no semantics), and everything that moves is a slide or one fade of
+/// a layer already painted.
 ///
 /// - [held]: the arriving screen's data is not there yet. Its frame is what
 ///   arrives; the change goes to its `holdAt` and finishes when [held] goes,
 ///   the data swapping in place (no second fade). The data naming another
-///   screen than the one held for, the change goes on and lands on that one.
+///   screen than the one held for, the change goes on and lands on that one
+///   when the change to it is the same; else it settles on the frame and
+///   plays the change from there to that screen. At rest, held, the data
+///   naming another screen comes in in place too.
 /// - The stage going back to the screen the change left (the server
 ///   refusing): the change runs back from where it is.
 /// - [late]: how far into this change the table already is; a phone that
 ///   comes late plays only the landing, or past its end shows the screen.
-/// - A touch on the arriving screen, or the next change, settles the change
-///   at once; the next one then plays from the settled screen.
+/// - A touch during the change, or the next change, settles it at once. A
+///   touch where the arriving screen has not landed yet presses nothing in
+///   it (what is there is not in sight); the next one does. The next change
+///   plays from the settled screen.
 /// - Reduce motion ([Motion.within]): one crossfade of the change's
 ///   `reduced` (none: a cut).
 class SceneSwitcher<T> extends StatefulWidget {
@@ -134,6 +139,22 @@ class _Run<T> {
   Animation<double> dim = kAlwaysDismissedAnimation;
 
   SceneKind? get scene => plain ? null : change.scene;
+
+  /// Whether the arriving screen has not landed at [at], in a switcher of
+  /// [size]: its sheet still on the way down (dusk), or before the first
+  /// land beat; a touch there presses nothing. A change in bands leaves it
+  /// to each band (`ChangeBands`: a part takes touches once it has stood).
+  bool unseen(Offset at, Size size) {
+    if (plain || back) return false;
+    return switch (change.scene) {
+      SceneKind.dusk => toSlide.value.dy.abs() * size.height > 0.5,
+      null when change.parted => false,
+      null =>
+        controller.value * change.length.inMicroseconds <
+            change.landsAt.inMicroseconds,
+    };
+  }
+
   T get shown => back ? from : to;
   T get other => back ? to : from;
 
@@ -204,8 +225,12 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   /// leaving, in whatever layer it is then in.
   var _key = GlobalKey();
 
+  /// This switcher's own record of its moves ([Perf.recorder]).
+  final _moves = Object();
+
   @override
   void dispose() {
+    if (_run != null) Perf.recorder.moving(_moves, null);
     _run?.dispose();
     super.dispose();
   }
@@ -216,7 +241,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     if (run == null) return _key;
     _run = null;
     _key = run.back ? run.fromKey : run.toKey;
-    Perf.recorder.moving(null);
+    Perf.recorder.moving(_moves, null);
     // Not from inside the controller's own notification.
     scheduleMicrotask(run.dispose);
     return _key;
@@ -260,11 +285,16 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         !run.plain &&
         !run.back &&
         old.held &&
-        old.stage == run.to) {
+        old.stage == run.to &&
+        widget.changeBetween(run.from, widget.stage).name == run.change.name) {
       run
         ..to = widget.stage
         ..toKey = GlobalKey()
         ..go(held: widget.held);
+      return;
+    }
+    if (run == null && old.held && !widget.held) {
+      _key = GlobalKey();
       return;
     }
     final leaving = _settle();
@@ -292,7 +322,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       plain: reduce,
     )..kept = old.child;
     _run = next;
-    Perf.recorder.moving(change.name);
+    Perf.recorder.moving(_moves, change.name);
     next.controller.addStatusListener((status) => _status(next, status));
     if (next.back) {
       next.controller.value = 1;
@@ -320,6 +350,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
             slide: const AlwaysStoppedAnimation(Offset.zero),
             arrival: null,
             onTouch: null,
+            unseen: null,
             child: widget.child,
           ),
         ],
@@ -336,6 +367,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.fromSlide,
       arrival: null,
       onTouch: run.back ? _touched : null,
+      unseen: null,
       child: run.back ? widget.child : run.kept!,
     );
     final to = _Layer(
@@ -348,6 +380,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.toSlide,
       arrival: run.arrival,
       onTouch: run.back ? null : _touched,
+      unseen: run.back ? null : run.unseen,
       child: run.back ? run.kept! : widget.child,
     );
     final dim = _Dim(
@@ -389,8 +422,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 /// keeps its state from arriving to leaving. The [live] one is the screen
 /// shown: never behind anything that stops a touch, its semantics in from
 /// the first frame, and what it slides does not move where a touch lands; a
-/// touch on it settles the change ([onTouch]). The other is for the eyes
-/// only.
+/// touch on it while it moves settles the change ([onTouch]), and reaches
+/// nothing in it where it is [unseen]. The other is for the eyes only.
 class _Layer extends StatelessWidget {
   const _Layer({
     super.key,
@@ -402,6 +435,7 @@ class _Layer extends StatelessWidget {
     required this.slide,
     required this.arrival,
     required this.onTouch,
+    required this.unseen,
     required this.child,
   });
 
@@ -413,6 +447,7 @@ class _Layer extends StatelessWidget {
   final Animation<Offset> slide;
   final Animation<double>? arrival;
   final VoidCallback? onTouch;
+  final bool Function(Offset at, Size size)? unseen;
   final Widget child;
 
   @override
@@ -424,22 +459,25 @@ class _Layer extends StatelessWidget {
         excluding: !live,
         child: Listener(
           onPointerDown: onTouch == null ? null : (_) => onTouch!(),
-          child: SlideTransition(
-            position: slide,
-            transformHitTests: !live,
-            child: FadeTransition(
-              opacity: ink,
-              alwaysIncludeSemantics: true,
-              child: RepaintBoundary(
-                child: ChangeBands(
-                  change: change,
-                  clock: clock,
-                  leaving: leaving,
-                  live: live,
-                  child: SceneArrival(
-                    progress: arrival,
-                    scene: arrival == null ? null : clock,
-                    child: child,
+          child: _Unseen(
+            unseen: unseen,
+            child: SlideTransition(
+              position: slide,
+              transformHitTests: !live,
+              child: FadeTransition(
+                opacity: ink,
+                alwaysIncludeSemantics: true,
+                child: RepaintBoundary(
+                  child: ChangeBands(
+                    change: change,
+                    clock: clock,
+                    leaving: leaving,
+                    live: live,
+                    child: SceneArrival(
+                      progress: arrival,
+                      scene: arrival == null ? null : clock,
+                      child: child,
+                    ),
                   ),
                 ),
               ),
@@ -449,4 +487,33 @@ class _Layer extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Takes a touch where [unseen] says the screen has not landed, and passes
+/// it to nothing under it.
+class _Unseen extends SingleChildRenderObjectWidget {
+  const _Unseen({required this.unseen, super.child});
+
+  final bool Function(Offset at, Size size)? unseen;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderUnseen(unseen);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderUnseen renderObject) {
+    renderObject.unseen = unseen;
+  }
+}
+
+class _RenderUnseen extends RenderProxyBox {
+  _RenderUnseen(this.unseen);
+
+  bool Function(Offset at, Size size)? unseen;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      (unseen?.call(position, size) ?? false)
+      ? size.contains(position)
+      : super.hitTest(result, position: position);
 }

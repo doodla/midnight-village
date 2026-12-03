@@ -55,9 +55,10 @@ abstract interface class PerfRecorder {
   void waitingShown();
   void waitingGone();
 
-  /// A change of screen started moving (its declared name), or settled
-  /// (null): the frames drawn meanwhile are also counted under its name.
-  void moving(String? change);
+  /// A change of screen started moving in [who] (its declared name), or
+  /// settled there (null): the frames drawn meanwhile are also counted under
+  /// its name. Each switcher is its own [who].
+  void moving(Object who, String? change);
 }
 
 /// One HTTP request on its way.
@@ -106,7 +107,7 @@ final class PerfOff implements PerfRecorder {
   void waitingGone() {}
 
   @override
-  void moving(String? change) {}
+  void moving(Object who, String? change) {}
 }
 
 /// Runs [hook]; if it throws, nothing happens (the recorder measures, it
@@ -160,7 +161,8 @@ final class GuardedRecorder implements PerfRecorder {
   void waitingGone() => quietly(inner.waitingGone);
 
   @override
-  void moving(String? change) => quietly(() => inner.moving(change));
+  void moving(Object who, String? change) =>
+      quietly(() => inner.moving(who, change));
 }
 
 final class _GuardedHttpMark implements HttpMark {

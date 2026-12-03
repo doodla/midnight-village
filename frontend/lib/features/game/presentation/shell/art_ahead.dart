@@ -23,9 +23,9 @@ import 'table_changes.dart';
 /// one's.
 ///
 /// - The night board (06): the dawn's stage (`DawnSky`), drawn first, then
-///   the talk (08).
+///   the talk (08) and the vote's sigils (09).
 /// - The talk (08): the same, for a phone that arrives at it (its header's
-///   still sun is the stage's), then the vote's sigils (09).
+///   still sun is the stage's).
 /// - The vote (09): its sigils; the end board the vote warms itself
 ///   (`EndBoardArt.warm`: its art is cut and layered pictures, not only
 ///   `ArtImage`s).

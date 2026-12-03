@@ -50,7 +50,9 @@ class RenderPartMark extends RenderProxyBox {
 /// of it moves: taken on the frame a band starts moving, drawn band by band
 /// with no layer and no filter, dropped on the frame none moves (a hold, the
 /// end). Between, the screen paints live, clipped to the bands that stand.
-/// Landing, a band takes touches from its start, where it will rest.
+/// Landing, a band takes touches from its start, where it will rest; a touch
+/// on one not yet landing is held here and presses nothing under it (the
+/// switcher settles the change on it), so the next touch presses.
 class ChangeBands extends StatefulWidget {
   const ChangeBands({
     super.key,
@@ -403,7 +405,7 @@ class RenderChangeBands extends RenderProxyBox {
     if (_active) {
       for (final band in _bands()) {
         if (position.dy >= band.top && position.dy < band.bottom) {
-          if (!band.live) return false;
+          if (!band.live) return size.contains(position);
           break;
         }
       }

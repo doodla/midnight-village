@@ -115,7 +115,7 @@ abstract final class TableChanges {
       dawn,
       from: {AppScreen.nightBoard},
       to: {AppScreen.talk},
-      ready: _dawnArt,
+      ready: _day,
     ),
     // 04 decodes first what a secret shows (`secretArt`): nothing more is
     // decoded under it.
@@ -128,12 +128,17 @@ abstract final class TableChanges {
     ),
   ];
 
-  /// The dawn's stage, then the talk it brings.
-  static List<(ArtImage, Size)> _dawnArt(
+  /// The day the dawn brings: its stage, the talk, then the vote's sigils,
+  /// all decoded under the night (a talk may be short).
+  static List<(ArtImage, Size)> _day(
     GameMe me,
     Skin skin,
     WerewolfPortrait wolf,
-  ) => [...DawnSky.art(skin), ...ArtAhead.talk(me, skin, wolf)];
+  ) => [
+    ...DawnSky.art(skin),
+    ...ArtAhead.talk(me, skin, wolf),
+    ...ArtAhead.voteSigils(me, skin),
+  ];
 
   static List<(ArtImage, Size)> _voteSigils(
     GameMe me,
@@ -159,18 +164,18 @@ abstract final class TableChanges {
     return PhaseChange.crossfade;
   }
 
-  /// What to decode while [screen] is up: what the changes into it bring
-  /// (a phone that lands on it mid-game), then what the changes out of it
-  /// will.
+  /// What to decode while [screen] is up, each picture once: what the
+  /// changes into it bring (a phone that lands on it mid-game), then what the
+  /// changes out of it will.
   static List<(ArtImage, Size)> ready(
     AppScreen screen,
     GameMe me,
     Skin skin,
     WerewolfPortrait wolf,
-  ) => [
+  ) => {
     for (final entry in all)
       if (entry.to.contains(screen)) ...?entry.ready?.call(me, skin, wolf),
     for (final entry in all)
       if (entry.from.contains(screen)) ...?entry.ready?.call(me, skin, wolf),
-  ];
+  }.toList();
 }
