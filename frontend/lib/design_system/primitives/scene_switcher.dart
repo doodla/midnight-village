@@ -45,10 +45,10 @@ part 'scene_switcher_edge.dart';
 ///   refusing): the change runs back from where it is.
 /// - [late]: how far into this change the table already is; a phone that
 ///   comes late plays only the landing, or past its end shows the screen.
-/// - A touch during the change, or the next change, settles it at once. A
-///   touch where the arriving screen has not landed yet presses nothing in
-///   it (what is there is not in sight); the next one does. The next change
-///   plays from the settled screen.
+/// - A touch during the change, or the next change, settles it at once. No
+///   one presses a control they have not seen: a touch where the screen
+///   shown is not drawn whole and at rest presses nothing in it; the next
+///   one does. The next change plays from the settled screen.
 /// - Reduce motion ([Motion.within]): one crossfade of the change's
 ///   `reduced` (none: a cut).
 class SceneSwitcher<T> extends StatefulWidget {
@@ -138,18 +138,41 @@ class _Run<T> {
 
   SceneKind? get scene => plain ? null : change.scene;
 
-  /// Whether the arriving screen has not landed at [at], in a switcher of
-  /// [size]: its sheet still on the way down (dusk), the night still over
-  /// that point (dawn), or before the first land beat; a touch there presses
-  /// nothing.
+  static const _inked = 254.5 / 255;
+
+  /// Whether the screen shown is not what is drawn, at rest, at [at] in a
+  /// switcher of [size]; a touch there presses nothing.
+  ///
+  /// - Dusk: the night sheet not yet at rest; back, the table moved or
+  ///   still under the sheet.
+  /// - Dawn: the night still over that point; back, the night not yet at
+  ///   rest.
+  /// - A crossfade: the arriving screen not at full ink (a land beat not
+  ///   done); back, the leaving screen not whole again (a beat begun). Full
+  ///   ink is within half a step of 255, as the eye and the no-added-wait
+  ///   measure see it. Reduce motion's one fade is the whole change.
   bool unseen(Offset at, Size size) {
-    if (plain || back) return false;
-    return switch (change.scene) {
-      SceneKind.dusk => toSlide.value.dy.abs() * size.height > 0.5,
-      SceneKind.dawn => at.dy >= fromSlide.value.dy * size.height,
-      null =>
-        controller.value * change.length.inMicroseconds <
-            change.landsAt.inMicroseconds,
+    if (plain) return true;
+    final height = size.height;
+    bool moved(Beat beat, bool Function(double done) test) => [
+      if (beat.parts.isEmpty) null else ...beat.parts,
+    ].any((part) => test(change.span(beat, part).transform(controller.value)));
+    return switch ((change.scene, back)) {
+      (SceneKind.dusk, false) => toSlide.value.dy.abs() * height > 0.5,
+      (SceneKind.dusk, true) =>
+        fromSlide.value.dy * height > 0.5 ||
+            at.dy < (1 + toSlide.value.dy) * height,
+      (SceneKind.dawn, false) => at.dy >= fromSlide.value.dy * height,
+      (SceneKind.dawn, true) => fromSlide.value.dy * height > 0.5,
+      (null, false) => change.beats.any(
+        (beat) =>
+            beat.kind == BeatKind.land && moved(beat, (done) => done < _inked),
+      ),
+      (null, true) => change.beats.any(
+        (beat) =>
+            beat.kind != BeatKind.carry &&
+            moved(beat, (done) => done > 1 - _inked),
+      ),
     };
   }
 
@@ -369,7 +392,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.fromSlide,
       arrival: null,
       onTouch: run.back ? _touched : null,
-      unseen: null,
+      unseen: run.back ? run.unseen : null,
       child: run.back ? widget.child : run.kept!,
     );
     final to = _Layer(

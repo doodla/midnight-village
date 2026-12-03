@@ -51,9 +51,10 @@ import 'your_card_screen.dart';
 ///   fade ([Motion.settle]) unless declared otherwise; two changes are a
 ///   scene the whole table shares ([Motion.scene], `SceneSwitcher`): the
 ///   deal to the night (dusk) and the night to the talk (dawn); 04 to the
-///   board carries the card. With reduce motion it is instant. The screen
-///   arriving takes touches from the first frame; nothing waits for any of
-///   it. A screen whose `/me/` is loading is the change's destination, held:
+///   board carries the card. With reduce motion it is instant. No one
+///   presses a control they have not seen: a touch before the screen
+///   arriving is drawn there settles the change and presses nothing; nothing
+///   waits for any of it. A screen whose `/me/` is loading is the change's destination, held:
 ///   its data swaps in in place.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`); "One

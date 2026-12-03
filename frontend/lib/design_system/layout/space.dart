@@ -127,7 +127,7 @@ abstract final class Motion {
 
   /// The dusk (the deal to the night) and the dawn (the night to the talk):
   /// the one scene change the whole table shares (`SceneSwitcher`). Nowhere
-  /// else; the screen it arrives on takes touches from its first frame.
+  /// else; the screen it arrives on takes touches where it has landed.
   static const scene = Duration(milliseconds: 500);
 
   /// A wait's sign of life (`WaitingSign`) comes in after this: an answer

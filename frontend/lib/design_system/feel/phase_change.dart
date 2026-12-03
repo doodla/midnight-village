@@ -231,8 +231,9 @@ class ChangeScope extends InheritedWidget {
 
 /// A named part of a screen ([name]: the header, the board, the foot), moved
 /// by the beat of a change that names it: it comes in or goes out on its own
-/// stretch of the change's clock. Landing, it takes touches from its beat's
-/// start, where it will rest. At rest, or named by no beat: [child] as it is.
+/// stretch of the change's clock, where it will rest; its screen takes
+/// touches once every part is at full ink. At rest, or named by no beat:
+/// [child] as it is.
 /// Always the same widgets around [child], moving or not, so a touch that
 /// settles the change still reaches what it went down on.
 class ChangePart extends StatelessWidget {
