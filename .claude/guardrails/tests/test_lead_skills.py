@@ -5,7 +5,7 @@ His text is kept beside this test (`owner_chief_of_staff.txt`). Every paragraph 
 stand in the skill, whole and in his order, a heading as a Markdown heading of the same words.
 Lines are added around his, never inside them.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import re
@@ -20,7 +20,7 @@ OWNER = Path(__file__).with_name("owner_chief_of_staff.txt")
 def paragraphs(text: str) -> list[tuple[int, str]]:
     """(first line number, text) of each blank-line-separated block, headings unmarked."""
     found, block, start = [], [], 0
-    for n, line in enumerate(text.splitlines() + [""], 1):
+    for n, line in enumerate([*text.splitlines(), ""], 1):
         if line.strip():
             block.append(re.sub(r"^#+ ", "", line.rstrip()))
             start = start or n

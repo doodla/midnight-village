@@ -3,7 +3,7 @@
 be used to regenerate the list over a removal: a file of the last release that is gone from
 the bundle and has no dated "removedOnPurpose" line stops it (the removed picture an app left
 open on the last release still asks for). Run with:
-python3 -m unittest discover -s .claude/guardrails/tests
+uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

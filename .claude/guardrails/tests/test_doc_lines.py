@@ -1,6 +1,6 @@
 """tool/doc_lines.py: long lines of the notes are reflowed without changing a word.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util
@@ -14,7 +14,9 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def load():
-    spec = importlib.util.spec_from_file_location("doc_lines", REPO / "tool" / "doc_lines.py")
+    spec = importlib.util.spec_from_file_location(
+        "doc_lines", REPO / "tool" / "doc_lines.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -69,7 +71,18 @@ class Reflow(unittest.TestCase):
         """The rendered HTML of each note, before and after the reflow, is the
         same (whitespace aside): what a reader sees does not change."""
         ran = subprocess.run(
-            ["uv", "run", "--quiet", "--no-project", "--with", "markdown-it-py", "python", "-c", RENDER, str(REPO)],
+            [
+                "uv",
+                "run",
+                "--quiet",
+                "--no-project",
+                "--with",
+                "markdown-it-py",
+                "python",
+                "-c",
+                RENDER,
+                str(REPO),
+            ],
             capture_output=True,
             text=True,
         )
@@ -87,7 +100,12 @@ class Reflow(unittest.TestCase):
         after = self.tool.reflowed("- **The night board**: " + LONG.strip())
         lines = after.split("\n")
         self.assertTrue(lines[0].startswith("- **The night board**: "))
-        self.assertTrue(all(line.startswith("  ") and not line.startswith("   ") for line in lines[1:]))
+        self.assertTrue(
+            all(
+                line.startswith("  ") and not line.startswith("   ")
+                for line in lines[1:]
+            )
+        )
 
     def test_a_quote_stays_a_quote_on_every_line(self):
         after = self.tool.reflowed("> " + LONG.strip())
@@ -109,13 +127,21 @@ class Reflow(unittest.TestCase):
     def test_a_break_never_falls_inside_a_code_span_a_link_or_brackets(self):
         span = "`" + "a b " * 30 + "`"
         link = "[" + "some words " * 12 + "](docs/a file.md)"
-        after = self.tool.reflowed(f"{LONG}{span} then {link} and ({'in brackets ' * 20}).")
+        after = self.tool.reflowed(
+            f"{LONG}{span} then {link} and ({'in brackets ' * 20})."
+        )
         self.assertIn(span, after)
         self.assertIn(link, after)
         self.assertIn("(" + "in brackets " * 20 + ")", after)
 
     def test_no_new_line_starts_a_list_a_heading_or_a_quote(self):
-        text = LONG + "then - not a list item. " + "1. not a numbered one either. " + "# not a heading. " + LONG
+        text = (
+            LONG
+            + "then - not a list item. "
+            + "1. not a numbered one either. "
+            + "# not a heading. "
+            + LONG
+        )
         after = self.tool.reflowed(text.strip())
         for line in after.split("\n")[1:]:
             self.assertIsNone(self.tool.STARTS.match(line), line)

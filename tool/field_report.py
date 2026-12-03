@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """What real phones measured in real play: `just field-report`.
 
 The live app's quiet recorder sends a summary at the end of each game, and one of the
@@ -62,7 +66,7 @@ def fetch(api: str, last: int, key: str) -> dict[str, Any]:
     request = urllib.request.Request(
         url, headers={"Accept": "application/json", KEY_HEADER: key}
     )
-    with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310
+    with urllib.request.urlopen(request, timeout=30) as answer:
         return json.load(answer)
 
 

@@ -383,7 +383,7 @@ def run_steps(
             print(f"== {number}/{len(state['steps'])} {step['what']}", flush=True)
             said = {"at": 0.0}
 
-            def on_output(lines, step=step):
+            def on_output(lines, step=step, said=said):
                 fresh = heard(step, lines)
                 if fresh or time.monotonic() - said["at"] >= 5:
                     said["at"] = time.monotonic()

@@ -62,6 +62,9 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v2
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -109,6 +112,9 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v2
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -154,6 +160,9 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -217,6 +226,9 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v2
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -236,7 +248,7 @@ jobs:
       - name: The copy page
         if: ${{ always() && matrix.width == 390 }}
         working-directory: .
-        run: python3 tool/copy_page.py --out copy.md
+        run: uv run tool/copy_page.py --out copy.md
 
       - name: Upload the copy page
         if: ${{ always() && matrix.width == 390 }}
@@ -270,6 +282,9 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -330,6 +345,9 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -494,6 +512,9 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

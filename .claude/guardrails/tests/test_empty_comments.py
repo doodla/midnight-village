@@ -4,7 +4,7 @@ nothing, and never when it carries a rule word.
 The three fixtures in ThreeRealRules are the comments haiku sorters marked "delete" on
 PR #208 that each carried a rule no name says: none of them may be provably empty.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

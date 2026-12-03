@@ -10,7 +10,7 @@
   as a stub in the folder's `renamed` group (the rename table), which fails saying the new name.
 - A part of the backend suite runs without the coverage floor it can never reach.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

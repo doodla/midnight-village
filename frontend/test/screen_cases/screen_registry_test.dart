@@ -59,7 +59,11 @@ Set<String>? _onMainsList([String list = _list]) {
   // Where this branch left main, not main as it is now: the list on main
   // only shrinks, so a branch that is merely behind it would seem to have
   // added what main has since taken off.
-  final left = Process.runSync('python3', ['../tool/change_base.py']);
+  final left = Process.runSync('uv', [
+    'run',
+    '--quiet',
+    '../tool/change_base.py',
+  ]);
   final base = left.exitCode == 0 ? (left.stdout as String).trim() : '';
   if (base.isEmpty) return null;
   final shown = Process.runSync('git', ['show', '$base:$path']);

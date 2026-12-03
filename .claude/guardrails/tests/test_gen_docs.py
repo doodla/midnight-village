@@ -1,7 +1,7 @@
 """tool/gen_docs.py: the design system's map of parts is made from the code, so it
 cannot say what the code does not.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

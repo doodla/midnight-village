@@ -20,7 +20,9 @@ ANSI_ESCAPES = {
     "e": "",
 }
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=")
-LIFTED = "lifted-7f3a"  # stands for a `$(...)` or backtick span whose body is read apart
+LIFTED = (
+    "lifted-7f3a"  # stands for a `$(...)` or backtick span whose body is read apart
+)
 NEWLINE = "<<line-end-7f3a>>"  # stands for an unquoted line end while lexing
 SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", ";;", "|&"}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
@@ -78,7 +80,11 @@ def strip_heredocs(command):
             stack[-1] = ch
         elif ch == ")" and len(stack) > 1:
             stack.pop()
-        elif command.startswith("<<", i) and not command.startswith("<<<", i) and command[i - 1 : i] != "<":
+        elif (
+            command.startswith("<<", i)
+            and not command.startswith("<<<", i)
+            and command[i - 1 : i] != "<"
+        ):
             m = re.compile(r"<<(-?)\s*(['\"\\]?)([A-Za-z_][\w.-]*)").match(command, i)
             if m:
                 if owner_of != cmd_start or not owner:
@@ -137,7 +143,9 @@ def expand_ansi_strings(text):
             while j < n and text[j] != "'":
                 if text[j] == "\\" and j + 1 < n:
                     j += 1
-                    m = re.match(r"x[0-9a-fA-F]{1,2}|[0-7]{1,3}|u[0-9a-fA-F]{1,4}", text[j:])
+                    m = re.match(
+                        r"x[0-9a-fA-F]{1,2}|[0-7]{1,3}|u[0-9a-fA-F]{1,4}", text[j:]
+                    )
                     if m:
                         digits = m.group(0)
                         base = 8 if digits[0].isdigit() else 16
@@ -262,7 +270,9 @@ def simple_commands(text):
         lex.commenters = ""
         tokens = list(lex)
     except ValueError:  # an open quote: read it roughly, never skip it
-        tokens = re.sub(r"([;&|()])", r" \1 ", text.replace("\n", f" {NEWLINE} ")).split()
+        tokens = re.sub(
+            r"([;&|()])", r" \1 ", text.replace("\n", f" {NEWLINE} ")
+        ).split()
     commands, current = [], []
     for tok in tokens:
         # `()` and the like arrive as one word of punctuation: a separator too

@@ -52,7 +52,7 @@ harness-serve:
     set -euo pipefail
     port="${HARNESS_PORT:-}"
     if [ -z "$port" ]; then
-      port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+      port=$(uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
     fi
     echo "[harness-serve] 127.0.0.1:$port"
     # A fresh checkout (a new worktree) has no .env, and nothing in the environment
@@ -168,32 +168,33 @@ test-contract: _env
 # by a plain `uv sync` has no ruff of its own and `uv run ruff` quietly takes whatever
 # ruff is on PATH: another version, with other findings than GitHub's.
 
-# Lint code with Ruff
+# Lint every Python file in the repo with Ruff, by the root's ruff.toml. Outside backend/
+# an error is never swallowed in silence (a bare except, `except: pass`, a blind
+# `except Exception`): a tool that fails says so.
 lint:
-    uv run --group lint ruff check .
+    uv run --group lint ruff check ..
 
-# The scripts and hooks outside backend/: an error there is never swallowed in silence
-# (a bare except, `except: pass`, a blind `except Exception`). A tool that fails says so.
-# And every import between them resolves (tool/tool_imports.py), run by its recipe or not.
+# Every import between the scripts and hooks outside backend/ resolves
+# (tool/tool_imports.py), run by its recipe or not.
 lint-tools:
-    uv run --group lint ruff check --no-cache --select E722,S110,S112,BLE001 ../tool ../.claude/hooks ../.claude/guardrails
-    python3 ../tool/tool_imports.py ..
+    uv run --quiet ../tool/tool_imports.py ..
 
 # Lint and fix auto-fixable issues
 lint-fix:
-    uv run --group lint ruff check . --fix
+    uv run --group lint ruff check .. --fix
 
-# Format code with Ruff
+# Format every Python file in the repo with Ruff
 format:
-    uv run --group lint ruff format .
+    uv run --group lint ruff format ..
 
 # Check formatting without making changes
 format-check:
-    uv run --group lint ruff format . --check
+    uv run --group lint ruff format .. --check
 
-# Type check with ty, by the repo root's ty.toml (what it covers and how strictly).
+# Type check all the repo's Python with ty, by the root's ty.toml. ty-baseline.json lists
+# the findings in tool and hook code not yet fixed; the backend has none.
 typecheck:
-    uv run --group lint ty check --project ..
+    uv run --group lint ty check --project .. --baseline ../ty-baseline.json
 
 # The settings module only avoids needing a .env: nothing is applied.
 

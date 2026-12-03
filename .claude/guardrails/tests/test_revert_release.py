@@ -4,7 +4,7 @@ repository: it makes a branch from main that undoes one merge, keeps the migrati
 live database has run, says which side redeploys, and pushes only when asked. It refuses
 what would break the deploy-safe rules: a change at or below the floor, one not on main.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

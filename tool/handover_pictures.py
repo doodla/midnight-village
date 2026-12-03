@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """The pictures of a hand-over (tool/handover.py): every screen state a change
 reaches, drawn from this change and from main at a phone's two sizes, and the
 contact sheets of the ones that changed (frontend/tool/handover_sheet.py).
@@ -127,9 +131,6 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
             "uv",
             "run",
             "--quiet",
-            "--with",
-            "pillow",
-            "python",
             "tool/handover_sheet.py",
             str(run),
             str(out),

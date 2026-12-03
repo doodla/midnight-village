@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+
 from lib import *
 
 I = load(WORK + "night-village.jpg")
@@ -32,7 +33,7 @@ for _ in range(4000):
     p = pts[rng.choice(len(pts), 3, replace=False)]
     try:
         c = fit(p)
-    except Exception:
+    except Exception:  # noqa: BLE001, S112 (three points that fit no circle are skipped)
         continue
     if not (90 < c[2] < 120):
         continue
@@ -41,7 +42,7 @@ for _ in range(4000):
     if n > best[0]:
         best = (n, c)
 cx, cy, r = best[1]
-for it in range(8):
+for _it in range(8):
     d = np.abs(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) - r)
     keep = d < 2.5
     cx, cy, r = fit(pts[keep])

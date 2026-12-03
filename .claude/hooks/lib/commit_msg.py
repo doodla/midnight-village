@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 TYPES = ("feat", "fix", "test", "refactor", "docs", "chore")
-SUBJECT = re.compile(r"^(%s)(\([^()\s][^()]*\))?: \S" % "|".join(TYPES))
+SUBJECT = re.compile(r"^({})(\([^()\s][^()]*\))?: \S".format("|".join(TYPES)))
 ALSO_OK = re.compile(r'^(Merge |Revert "|fixup! |squash! |amend! )')
 
 

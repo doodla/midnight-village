@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Single entry point for every guardrail hook.
 
 Reads the hook input on stdin, runs each enabled rule that applies to the

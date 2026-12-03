@@ -1,6 +1,6 @@
 """A pull request that adds words a player reads says so (tool/words_added.py).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util
@@ -11,7 +11,9 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def load():
-    spec = importlib.util.spec_from_file_location("words_added", REPO / "tool" / "words_added.py")
+    spec = importlib.util.spec_from_file_location(
+        "words_added", REPO / "tool" / "words_added.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -39,10 +41,25 @@ class WordsAdded(unittest.TestCase):
 
     def test_fewer_words_or_the_same_number_needs_nothing(self):
         was = {"TalkCopy": {"ready": "Ready to vote", "wait": "One moment"}}
-        self.assertEqual(self.tool.grown(was, {"TalkCopy": {"ready": "Ready", "wait": "One moment"}}), [])
+        self.assertEqual(
+            self.tool.grown(
+                was, {"TalkCopy": {"ready": "Ready", "wait": "One moment"}}
+            ),
+            [],
+        )
         # a line reworded to the same length, and words moved between two keys
-        self.assertEqual(self.tool.grown(was, {"TalkCopy": {"ready": "Vote when ready", "wait": "One moment"}}), [])
-        self.assertEqual(self.tool.grown(was, {"TalkCopy": {"ready": "Ready", "wait": "One moment to vote"}}), [])
+        self.assertEqual(
+            self.tool.grown(
+                was, {"TalkCopy": {"ready": "Vote when ready", "wait": "One moment"}}
+            ),
+            [],
+        )
+        self.assertEqual(
+            self.tool.grown(
+                was, {"TalkCopy": {"ready": "Ready", "wait": "One moment to vote"}}
+            ),
+            [],
+        )
 
     def test_a_new_class_and_a_new_key_count_as_added(self):
         (item,) = self.tool.grown({}, {"ScanCopy": {"close": "Close"}})
@@ -51,10 +68,22 @@ class WordsAdded(unittest.TestCase):
 
     def test_the_line_names_the_class_and_gives_a_reason(self):
         said = self.tool.explained
-        self.assertTrue(said("TalkCopy", "## Words added\n- TalkCopy: the button says what it does now\n"))
-        self.assertTrue(said("TalkCopy", "Words added\n- `TalkCopy`: the owner asked on 23 November\n"))
+        self.assertTrue(
+            said(
+                "TalkCopy",
+                "## Words added\n- TalkCopy: the button says what it does now\n",
+            )
+        )
+        self.assertTrue(
+            said(
+                "TalkCopy",
+                "Words added\n- `TalkCopy`: the owner asked on 23 November\n",
+            )
+        )
         self.assertFalse(said("TalkCopy", "Words added\n- TalkCopy: ok\n"))
-        self.assertFalse(said("TalkCopy", "Words added\n- VoteCopy: the lock says its name now\n"))
+        self.assertFalse(
+            said("TalkCopy", "Words added\n- VoteCopy: the lock says its name now\n")
+        )
 
     def test_the_copy_on_main_has_not_grown_against_itself(self):
         now = self.tool.by_class(self.tool.all_copy())

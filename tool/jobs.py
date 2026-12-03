@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Jobs: a command that can take longer than tool/foreground.py's bound runs as one, so a
 helper never waits on it past its prompt cache and never writes a loop to poll it.
 
@@ -92,7 +96,11 @@ def worktree(cwd: Path) -> Path:
 
 def content(path: Path) -> str:
     try:
-        return hashlib.sha1(path.read_bytes()).hexdigest() if path.is_file() else "gone"
+        return (
+            hashlib.sha1(path.read_bytes(), usedforsecurity=False).hexdigest()
+            if path.is_file()
+            else "gone"
+        )
     except OSError:
         return "gone"
 
@@ -110,7 +118,9 @@ def inputs(root: Path) -> dict:
 
 
 def fingerprint_of(seen: dict) -> str:
-    return hashlib.sha1(json.dumps(seen, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha1(
+        json.dumps(seen, sort_keys=True).encode(), usedforsecurity=False
+    ).hexdigest()
 
 
 def since(state: dict) -> list[str]:
@@ -142,12 +152,13 @@ def environment(env=None) -> str:
     `TAP_HOLD_BREAK`), so every one counts but those a shell sets for itself."""
     env = os.environ if env is None else env
     kept = sorted((k, v) for k, v in env.items() if k not in SHELL_OWN)
-    return hashlib.sha1(json.dumps(kept).encode()).hexdigest()
+    return hashlib.sha1(json.dumps(kept).encode(), usedforsecurity=False).hexdigest()
 
 
 def key_of(steps: list[dict]) -> str:
     return hashlib.sha1(
-        json.dumps([[s["folder"], s["command"]] for s in steps]).encode()
+        json.dumps([[s["folder"], s["command"]] for s in steps]).encode(),
+        usedforsecurity=False,
     ).hexdigest()
 
 

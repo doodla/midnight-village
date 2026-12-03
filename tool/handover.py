@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """The last thing a builder runs, and the only way to hand a piece over. It answers on the
 fast checks within a minute or so, and runs the slow steps without the builder waiting.
 

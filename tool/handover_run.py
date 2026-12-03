@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """The hand-over's steps, run once per tip: the fast ones while the builder waits, the slow
 ones in the background (tool/handover.py starts them; `just handover` is how).
 
@@ -36,7 +40,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
-import heavy  # noqa: E402
 import job_run  # noqa: E402
 from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
 from job_run import first_failure, load  # noqa: E402,F401

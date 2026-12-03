@@ -1,7 +1,7 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """`just prove-guards` (tool/prove_guards.py): a guard counts only if a recorded break proves it bites.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import sys
@@ -16,8 +16,9 @@ import breaks_app  # noqa: E402,F401  (each file of the harness is a guard this 
 import breaks_app_roles  # noqa: E402,F401
 import breaks_app_scans  # noqa: E402,F401
 import breaks_app_still  # noqa: E402,F401
+import breaks_checks  # noqa: E402,F401
 import breaks_jobs  # noqa: E402,F401
-import breaks_rules  # noqa: E402,F401
+import breaks_rules  # noqa: E402
 import breaks_server  # noqa: E402,F401
 import breaks_tools  # noqa: E402,F401
 import breaks_verdict  # noqa: E402,F401
@@ -100,7 +101,9 @@ class EveryGuardHasABreak(unittest.TestCase):
             }:
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text("")
-            return breaks_rules.list_problems(breaks, list(guards), debt, was_guard, root)
+            return breaks_rules.list_problems(
+                breaks, list(guards), debt, was_guard, root
+            )
 
     def test_a_guard_that_kills_a_break_passes(self):
         self.assertEqual(self.problems([a_break()], ["backend/tests/t.py"]), [])
@@ -108,27 +111,29 @@ class EveryGuardHasABreak(unittest.TestCase):
     def test_a_guard_with_no_break_fails_and_says_what_to_add(self):
         found = self.problems([a_break()], ["backend/tests/t.py", "backend/tests/g.py"])
         self.assertEqual(len(found), 1)
-        self.assertIn("backend/tests/g.py is a guard with no recorded break", (found or [''])[0])
-        self.assertIn("add a break", (found or [''])[0])
+        self.assertIn(
+            "backend/tests/g.py is a guard with no recorded break", (found or [""])[0]
+        )
+        self.assertIn("add a break", (found or [""])[0])
 
     def test_a_break_that_survives_proves_no_bite(self):
         found = self.problems([a_break(survives="later")], ["backend/tests/t.py"])
-        self.assertIn("no recorded break", (found or [''])[0])
+        self.assertIn("no recorded break", (found or [""])[0])
 
     def test_the_old_guards_are_listed_and_the_list_only_shrinks(self):
         guards = ["backend/tests/t.py", "backend/tests/old.py"]
         debt = frozenset({"backend/tests/old.py"})
         self.assertEqual(self.problems([a_break()], guards, debt, lambda p: True), [])
         found = self.problems([a_break()], guards, debt, lambda p: False)
-        self.assertIn("NOT_YET_PROVED only shrinks", (found or [''])[0])
+        self.assertIn("NOT_YET_PROVED only shrinks", (found or [""])[0])
         bitten = self.problems(
             [a_break()], ["backend/tests/t.py"], frozenset({"backend/tests/t.py"})
         )
-        self.assertIn("take it off NOT_YET_PROVED", (bitten or [''])[0])
+        self.assertIn("take it off NOT_YET_PROVED", (bitten or [""])[0])
 
     def test_a_break_naming_no_promise_fails(self):
         found = self.problems([a_break(promise="vibes")], ["backend/tests/t.py"])
-        self.assertIn("no promise named 'vibes'", (found or [''])[0])
+        self.assertIn("no promise named 'vibes'", (found or [""])[0])
 
     def test_the_real_list_has_no_problem(self):
         base = pg.change_base(pg.ROOT, "origin/main")

@@ -8,7 +8,7 @@ phones wide enough to read, a second film laid beside; the phone's width written
 takes one slot of the heavy queue; every table the tool makes is seeded, on a fresh
 database of the film's own (seeded.py, run.sh).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import ast
@@ -381,7 +381,8 @@ class WhereTwoStillsDiffer(unittest.TestCase):
 
     def test_the_box_holds_what_differs_and_a_margin_and_leaves_the_clock_out(self):
         a, b = self.stills()
-        ImageDraw = __import__("PIL.ImageDraw", fromlist=["Draw"])
+        from PIL import ImageDraw
+
         ImageDraw.Draw(b).rectangle([300, 20, 340, 40], fill=(255, 0, 0))
         clock = {"x": 300, "y": 20, "w": 40, "h": 20}
         box = strip.differing_box(a, b, [clock])

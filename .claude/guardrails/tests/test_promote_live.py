@@ -6,7 +6,7 @@ only forward, and never below the rollback floor.
 Each promise has a deliberate break here that it must catch. No network: git runs on a
 throwaway repository, and GitHub's check runs and the server's health are a fake.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib

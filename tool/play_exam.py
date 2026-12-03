@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """`just play-exam`: the play-tester's exam, kept and re-run whenever its definition, the
 read-me (beside.py), the strip or the rules it is given (play_rules.py) change.
 

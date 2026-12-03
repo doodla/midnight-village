@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Checks the answers of the no-comments sort (.claude/skills/no-comments/SKILL.md).
 
 The sort of each file (by sorter.md's rules) answers one JSON line per comment it judged:

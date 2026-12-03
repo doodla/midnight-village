@@ -2,7 +2,7 @@
 """`just piece-check` (tool/piece_check.py): which tests a change can reach, and in what
 order they run.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

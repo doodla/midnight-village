@@ -70,16 +70,19 @@ jobs:
           # pushes with the key once the owner has made it; until then with the job's token
           ssh-key: ${{ secrets.LIVE_DEPLOY_KEY }}
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5.4.2
+
       - name: Move the live branches when what they serve changed, once main is green
         id: live
         env:
           GH_TOKEN: ${{ github.token }}
           SKIP_WAITS: ${{ inputs.skip_waits && '--skip-waits' || '' }}
-        run: python3 tool/promote_live.py --api "$API_ORIGIN" $SKIP_WAITS
+        run: uv run tool/promote_live.py --api "$API_ORIGIN" $SKIP_WAITS
 
       - name: Wait for each side's build, then Start, Join and a deal heard on the live game
         run: >
-          python3 tool/deployed_check.py
+          uv run tool/deployed_check.py
           --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"
           --commit "${{ steps.live.outputs.server }}"
           --app-commit "${{ steps.live.outputs.app }}" --wait 900 --sockets --deep

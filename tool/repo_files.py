@@ -20,7 +20,7 @@ def checkout_files(folder: Path, *, suffixes: Iterable[str] = ()) -> list[Path]:
     Never a ``__pycache__`` file. A file git lists but that is gone from disk is skipped.
     Raises if ``folder`` is not inside a git checkout."""
     folder = Path(folder).resolve()
-    listed = subprocess.run(  # noqa: S603 (git, on the checkout given)
+    listed = subprocess.run(
         [
             "git",
             "-C",

@@ -7,7 +7,7 @@ pull request (#207); the owner's sentence; the moments named by the script itsel
 fake page: a hold that showed nothing, a tap the page never got, a step that sent
 nothing or ended elsewhere are lost (loud), never numbers.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import asyncio
@@ -372,10 +372,16 @@ class TheCommand(unittest.TestCase):
                 ],
                 env=env,
             )
-            until(held.exists, "the other job holds a slot", lambda: other.poll() is None)
+            until(
+                held.exists, "the other job holds a slot", lambda: other.poll() is None
+            )
             # A ref that does not exist: given every slot, it could only stop at once.
             verdict_run = subprocess.Popen(
-                [sys.executable, str(FRAMES / "speed_verdict.py"), "no-such-ref-for-a-test"],
+                [
+                    sys.executable,
+                    str(FRAMES / "speed_verdict.py"),
+                    "no-such-ref-for-a-test",
+                ],
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
@@ -414,7 +420,7 @@ class TheCommand(unittest.TestCase):
         better = [{"verdict": "better"}, {"verdict": "worse"}, {"verdict": "level"}]
         self.assertEqual(speed_verdict.exit_code(better), 0)
         self.assertEqual(
-            speed_verdict.exit_code(better + [{"verdict": "not measured"}]), 1
+            speed_verdict.exit_code([*better, {"verdict": "not measured"}]), 1
         )
 
 

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """A guard counts only if a recorded deliberate break proves it bites.
 

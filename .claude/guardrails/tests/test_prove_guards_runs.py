@@ -4,7 +4,7 @@ only shrinks against main; a guard is proved by a run that saw it fail.
 The three bogus breaks of the review of 28 November 2026 (scripts/fake_breaks.py) are the
 first cases: each was counted as a kill, each is "broken" now.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import shutil

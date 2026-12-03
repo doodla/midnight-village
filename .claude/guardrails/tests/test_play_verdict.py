@@ -9,7 +9,7 @@ still that differs with no intent naming it, whatever the report says. rules.md
 the spec of each screen a changed moment shows; the read-me says what the change is
 meant to change.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib

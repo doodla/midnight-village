@@ -5,7 +5,7 @@ Three things have each stopped builders: a shell script with a syntax error that
 nothing ran before it merged, a lint or type tool taken from PATH instead of
 uv.lock (another version, other findings), and a worktree with no backend/.env.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import re
@@ -20,9 +20,20 @@ LOCKED_TOOLS = ("ruff", "ty")
 
 def tracked(*patterns: str) -> list[Path]:
     out = subprocess.run(
-        ["git", "-C", str(REPO), "ls-files", "--cached", "--others",
-         "--exclude-standard", "--", *patterns],
-        capture_output=True, text=True, check=True,
+        [
+            "git",
+            "-C",
+            str(REPO),
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+            *patterns,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return [REPO / line for line in out.splitlines() if (REPO / line).is_file()]
 
@@ -46,8 +57,12 @@ class LockedTools(unittest.TestCase):
 
     def lines(self):
         files = [REPO / "justfile", REPO / "backend" / "justfile"]
-        files += tracked(".claude/hooks/*.sh", ".claude/hooks/lib/*.sh",
-                         ".claude/hooks/git/*", "tool/*.sh")
+        files += tracked(
+            ".claude/hooks/*.sh",
+            ".claude/hooks/lib/*.sh",
+            ".claude/hooks/git/*",
+            "tool/*.sh",
+        )
         for path in files:
             for number, line in enumerate(path.read_text().splitlines(), 1):
                 if line.lstrip().startswith("#"):
@@ -66,7 +81,9 @@ class LockedTools(unittest.TestCase):
                         f"{path}:{number}: write `uv run --group lint {tool}`",
                     )
                 elif re.match(rf"\s*{tool}\s", line):
-                    self.fail(f"{path}:{number}: `{tool}` from PATH; use `uv run --group lint {tool}`")
+                    self.fail(
+                        f"{path}:{number}: `{tool}` from PATH; use `uv run --group lint {tool}`"
+                    )
         self.assertGreaterEqual(seen, 5)
 
 
@@ -90,7 +107,8 @@ class EnsureEnv(unittest.TestCase):
     def run_it(self, *args):
         return subprocess.run(
             [str(self.root / "tool" / "ensure_env.sh"), *args],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
 
     def test_a_fresh_checkout_gets_an_env_named_after_its_folder(self):

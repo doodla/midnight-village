@@ -240,5 +240,5 @@ def apply_edit(text: str, edit: Edit) -> str:
         except SyntaxError as error:
             raise NoLongerApplies(
                 f"{edit.path}: the mutated file does not parse ({error})"
-            )
+            ) from error
     return result

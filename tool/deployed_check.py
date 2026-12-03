@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Proves the live server and the live app work together, from outside.
 
 Run by .github/workflows/deployed-check.yml after every merge to main, and by

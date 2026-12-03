@@ -10,7 +10,7 @@ once. Each night ends on the phone's last choice, after the bots', and that tap 
 until the talk has come; a phone with nothing to choose films the bots ending its night
 (one film caught the talk inside the Swap, another after it: 49% of the screen).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import collections

@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """The live server's round trips, as a phone's requests meet them (read-mostly).
 
 The local backend answers in milliseconds and hides what a phone at a real table
@@ -13,7 +17,7 @@ throwaway guests ("Perf check A", "B", "C"), as the check after each merge does
 Then everyone leaves (the last one out closes the table). No load: one request at a
 time. Never the owner's accounts: only the public API, as any phone uses it.
 
-    python3 tool/phone_frames/live_rtt.py [--api https://...] [--app https://...]
+    uv run tool/phone_frames/live_rtt.py [--api https://...] [--app https://...]
 """
 
 import argparse
@@ -141,8 +145,10 @@ def main():
         sockets.play_to_results(play_call, gid, tokens)
         heard_by_all(
             "play again -> others' table",
-            lambda e: e.get("type") == "lobby_update"
-            and (e.get("data") or {}).get("status") == "waiting",
+            lambda e: (
+                e.get("type") == "lobby_update"
+                and (e.get("data") or {}).get("status") == "waiting"
+            ),
             lambda: request(
                 "play again",
                 "POST",

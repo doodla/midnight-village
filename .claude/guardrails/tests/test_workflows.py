@@ -24,7 +24,7 @@ of the live branches, no secret but the key it pushes them with, and it runs too
 build uses.
 
 No YAML library: the workflows are plain enough to read by indentation.
-Run with: python3 .claude/guardrails/tests/test_workflows.py
+Run with: uv run --no-project python .claude/guardrails/tests/test_workflows.py
 """
 
 import json
@@ -193,7 +193,7 @@ class Gates(unittest.TestCase):
 
     def test_a_gate_always_runs_and_passes_only_on_success_of_every_part(self):
         for name, part, gate, jobs in self.gates():
-            body = "\n".join(l.split("#", 1)[0] for l in jobs[gate].splitlines())
+            body = "\n".join(line.split("#", 1)[0] for line in jobs[gate].splitlines())
             self.assertRegex(
                 body,
                 r"(?m)^    if:\s*\$\{\{\s*always\(\)\s*\}\}\s*$",
@@ -207,7 +207,7 @@ class Gates(unittest.TestCase):
             self.assertNotRegex(body, r"\|\|\s*true")
 
     def test_a_part_cannot_pass_by_being_allowed_to_fail(self):
-        for name, part, gate, jobs in self.gates():
+        for name, part, _gate, jobs in self.gates():
             self.assertNotIn("continue-on-error", jobs[part], f"{name}: {part}")
 
     def test_the_widget_tests_parts_cover_the_whole_suite(self):
@@ -229,7 +229,9 @@ class Gates(unittest.TestCase):
 class WorkflowShape(unittest.TestCase):
     def test_no_path_filters(self):
         for wf in WORKFLOWS:
-            text = "\n".join(l.split("#", 1)[0] for l in wf.read_text().splitlines())
+            text = "\n".join(
+                line.split("#", 1)[0] for line in wf.read_text().splitlines()
+            )
             self.assertIsNone(
                 re.search(r"^\s*paths(-ignore)?:", text, re.M),
                 f"{wf.name} filters on paths: a required check that does not start blocks the merge",
@@ -275,7 +277,9 @@ class WorkflowShape(unittest.TestCase):
         and the spec branch's own run after each merge sees two tickets that break each
         other, as main's does; what deploys, publishes or watches stays main's alone."""
         for wf in ALL_WORKFLOWS:
-            code = "\n".join(l.split("#", 1)[0] for l in wf.read_text().splitlines())
+            code = "\n".join(
+                line.split("#", 1)[0] for line in wf.read_text().splitlines()
+            )
             if wf in WORKFLOWS:
                 for event in ("push", "pull_request"):
                     self.assertRegex(
@@ -293,7 +297,7 @@ class WorkflowPublishing(unittest.TestCase):
     def setUp(self):
         self.path = ROOT / ".github" / "workflows" / PUBLISHING[0]
         self.text = self.path.read_text()
-        self.code = "\n".join(l.split("#", 1)[0] for l in self.text.splitlines())
+        self.code = "\n".join(line.split("#", 1)[0] for line in self.text.splitlines())
 
     def test_exists_and_is_set_apart(self):
         self.assertIn(self.path, ALL_WORKFLOWS)
@@ -389,7 +393,7 @@ class WorkflowAfterMerge(unittest.TestCase):
     def setUp(self):
         self.path = ROOT / ".github" / "workflows" / AFTER_MERGE[0]
         self.text = self.path.read_text()
-        self.code = "\n".join(l.split("#", 1)[0] for l in self.text.splitlines())
+        self.code = "\n".join(line.split("#", 1)[0] for line in self.text.splitlines())
 
     def test_exists_and_is_set_apart(self):
         self.assertIn(self.path, ALL_WORKFLOWS)
@@ -490,7 +494,7 @@ def write_token_problems(name, text):
     pinned by commit (a moved tag would run new code with that token), a pin without
     its version beside it, a checkout that keeps the token on disk in a job that never
     pushes with git."""
-    code = "\n".join(l.split("#", 1)[0] for l in text.splitlines())
+    code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
     everyone_writes = bool(re.search(r": write\b", code.split("\njobs:")[0]))
     problems = []
     raw_jobs = jobs_of(text)
@@ -566,7 +570,7 @@ class WorkflowMainIsRed(unittest.TestCase):
     def setUp(self):
         self.path = ROOT / ".github" / "workflows" / WATCHING[0]
         self.text = self.path.read_text()
-        self.code = "\n".join(l.split("#", 1)[0] for l in self.text.splitlines())
+        self.code = "\n".join(line.split("#", 1)[0] for line in self.text.splitlines())
         spec = __import__("importlib.util").util.spec_from_file_location(
             "main_red", ROOT / "tool" / "main_red.py"
         )

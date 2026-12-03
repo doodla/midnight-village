@@ -239,8 +239,9 @@ def screens(state: dict) -> list[str]:
         + "."
     ]
     if not shots:
-        return out + [
-            "- Not drawn yet: the contact sheets appear here when that step ends."
+        return [
+            *out,
+            "- Not drawn yet: the contact sheets appear here when that step ends.",
         ]
     out.append(
         f"- Pixels changed in {len(shots['changed'])}: "

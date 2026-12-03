@@ -2,6 +2,7 @@
 """Deliberate breaks of the tools that guard the work, and of the guards themselves
 (tool/prove_guards.py): one for each guard file, so each is proved to bite."""
 
+from breaks_checks import CHECKS
 from breaks_jobs import JOBS
 from breaks_kit import Break, Edit
 
@@ -10,7 +11,7 @@ PROVE_GUARDS_TEST = f"{GUARDRAILS}/test_prove_guards.py"
 # the harness's own files, held by the tests of test_prove_guards.py, which imports each
 HARNESS = tuple(
     f"tool/{name}.py"
-    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app breaks_app_roles breaks_app_scans breaks_app_still breaks_jobs".split()
+    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app breaks_app_roles breaks_app_scans breaks_app_still breaks_jobs breaks_checks".split()
 )
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
 LEAD_STATE = ".claude/hooks/lead_state.py"
@@ -46,7 +47,9 @@ def _tool(name, promise, why, edit, test) -> Break:
     )
 
 
-TOOLS: tuple[Break, ...] = JOBS + (
+TOOLS: tuple[Break, ...] = (
+    *JOBS,
+    *CHECKS,
     Break(
         name="sample_coverage_loses_the_unmade_choice",
         promise="fixtures-from-samples",
@@ -73,13 +76,6 @@ TOOLS: tuple[Break, ...] = JOBS + (
             within="shape",
         ),
         "test_play_verdict.py::TheShape.test_a_finding_with_no_frame_number_is_refused_naming_its_line",
-    ),
-    _tool(
-        "file_size_limit_raised",
-        "files-under-600",
-        "the size check allows 700 lines",
-        Edit("tool/check_file_sizes.py", "LIMIT = 600", "LIMIT = 700"),
-        "test_file_sizes.py",
     ),
     _tool(
         "a_tool_imports_a_name_that_moved",

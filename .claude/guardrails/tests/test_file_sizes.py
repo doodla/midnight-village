@@ -3,7 +3,7 @@
 longer than can be read whole, and may not add to one that already is. There is no
 list to keep: the check compares with main.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util
@@ -42,7 +42,9 @@ class FileSizes(unittest.TestCase):
         self.tmp.cleanup()
 
     def git(self, *args: str) -> None:
-        subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), *args], check=True, capture_output=True
+        )
 
     def write(self, name: str, lines: int) -> None:
         path = self.root / name

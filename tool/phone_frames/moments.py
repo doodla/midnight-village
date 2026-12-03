@@ -321,7 +321,9 @@ class Run:
             # Until the face is up and still: the slowed phone shows it seconds after
             # the touch, and the change must not come before it (#263).
             if not await P.hold_open(box, checks.HOLD_FACE, checks.HOLD_SHOWS_MOST):
-                raise Lost(name, "the held card never turned face up: no hold registered")
+                raise Lost(
+                    name, "the held card never turned face up: no hold registered"
+                )
         await trigger()
         came = await self._arrives(name, since, 30, share)
         if box:
@@ -448,7 +450,7 @@ class Run:
         # opens) was never typed on the headless phone, and its Join was timed as a tap
         # on a button that does nothing.
         touches = 0
-        for touches in range(1, 4):
+        for touches in range(1, 4):  # noqa: B007 (the count is said after the loop)
             await P.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
             end = time.monotonic() + 3
             while time.monotonic() < end and not await P.page.evaluate(_TYPING):

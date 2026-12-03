@@ -176,7 +176,7 @@ cp "$TMP/gate.sh" "$R/.claude/hooks/lib/gate.sh"
 # ---- commit subjects ----
 expect_msg() {  # expect_msg <0|1> <message>
   printf '%s\n' "$2" > "$TMP/msg"
-  python3 "$HOOKS/lib/commit_msg.py" "$TMP/msg" >/dev/null
+  uv run --quiet --no-project "$HOOKS/lib/commit_msg.py" "$TMP/msg" >/dev/null
   [ "$?" = "$1" ] || fail "subject [$2]: want exit $1"
 }
 expect_msg 0 "docs(dev): status only"
@@ -194,7 +194,7 @@ guard() {  # guard <0|2> <command> [timeout] [background]
   local want="$1" cmd="$2" t="${3:-600000}" bg="${4:-false}" got
   jq -n --arg c "$cmd" --arg d "$R" --argjson t "$t" --argjson b "$bg" \
     '{tool_input:{command:$c, timeout:$t, run_in_background:$b}, cwd:$d}' \
-    | python3 "$HOOKS/git_guard.py" 2>/dev/null
+    | uv run --quiet --no-project "$HOOKS/git_guard.py" 2>/dev/null
   got=$?
   [ "$got" = "$want" ] || fail "guard [$cmd timeout=$t bg=$bg]: want $want, got $got"
 }

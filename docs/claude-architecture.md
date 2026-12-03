@@ -70,7 +70,12 @@ that swallows an error or imports a name another lacks (`tool/tool_imports.py`).
 
 **Python tools are Astral's.** uv runs every Python command; ruff lints and formats, ty checks
 types (`ty.toml`), each run as `uv run --group lint <tool>` so the version is the one in
-`backend/uv.lock` (`.claude/guardrails/tests/test_checkout_whole.py`).
+`backend/uv.lock` (`.claude/guardrails/tests/test_checkout_whole.py`). One `ruff.toml` and one
+`ty.toml` at the root cover all the repo's Python; `ty-baseline.json` lists the type findings
+in tool and hook code not yet fixed (none in the backend), and ty skips `frontend/tool/layers`,
+whose art stages run chained by `exec`. A script outside the backend carries its own metadata
+(PEP 723) and runs by `uv run`. `tool/astral_only.py` (in `just check`) fails on any tool they
+replaced, named anywhere.
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library).

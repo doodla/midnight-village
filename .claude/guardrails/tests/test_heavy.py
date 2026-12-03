@@ -3,7 +3,7 @@
 Every test has its own state folder (`HEAVY_DIR`), so none touches the real queue.
 Waits are for a thing to happen (a file to appear, a process to be gone), never for time.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import json
@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 HEAVY = ROOT / "tool" / "heavy.py"
 sys.path.insert(0, str(ROOT / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import heavy
-from waits import BOUND, until
+import heavy  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 
 def runs(*processes):
@@ -61,8 +61,15 @@ class Queue(unittest.TestCase):
         self.saying[name] = self.tmp / f"{name}-{len(self.started)}.said"
         with open(self.saying[name], "w") as said:
             process = subprocess.Popen(
-                [sys.executable, str(HEAVY), *(["--alone"] if alone else [])]
-                + ["--name", name, "--", *command],
+                [
+                    sys.executable,
+                    str(HEAVY),
+                    *(["--alone"] if alone else []),
+                    "--name",
+                    name,
+                    "--",
+                    *command,
+                ],
                 env={**self.env, **(env or {})},
                 stdout=subprocess.PIPE,
                 stderr=said,
@@ -163,7 +170,9 @@ class Queue(unittest.TestCase):
         until(a_held.exists, "a holds a slot", runs(a))
         alone, alone_held, alone_go = self.holder_alone("speed")
         until(
-            lambda: "waiting for every slot (alone: it holds 1 of 2)" in self.said("speed"),
+            lambda: (
+                "waiting for every slot (alone: it holds 1 of 2)" in self.said("speed")
+            ),
             "the alone job says it waits for every slot",
             runs(alone),
         )
@@ -332,7 +341,9 @@ class TheNumberIsItsOwn(unittest.TestCase):
 
         def stop_session(session, grace=3.0):
             stat = Path(f"/proc/{session}/stat")
-            seen.append(stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] == "Z")
+            seen.append(
+                stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] == "Z"
+            )
             return 0
 
         with unittest.mock.patch.object(heavy, "stop_session", stop_session):
@@ -340,8 +351,12 @@ class TheNumberIsItsOwn(unittest.TestCase):
         return seen
 
     def test_heavy_stops_its_commands_session_before_it_reaps_it(self):
-        seen = self.stopped_while_its_own(lambda: heavy.run_command(["true"], dict(os.environ)))
-        self.assertEqual(seen, [True], "heavy.py run_command: it reaped first. Fix: heavy.ended")
+        seen = self.stopped_while_its_own(
+            lambda: heavy.run_command(["true"], dict(os.environ))
+        )
+        self.assertEqual(
+            seen, [True], "heavy.py run_command: it reaped first. Fix: heavy.ended"
+        )
 
     def test_a_job_step_is_stopped_before_it_is_reaped(self):
         import job_run
@@ -349,8 +364,12 @@ class TheNumberIsItsOwn(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             step = {"what": "t", "folder": tmp, "command": ["true"]}
             log = Path(tmp) / "log"
-            seen = self.stopped_while_its_own(lambda: job_run.run_step(step, log, queue=False))
-        self.assertEqual(seen, [True], "job_run.py run_step: it reaped first. Fix: heavy.ended")
+            seen = self.stopped_while_its_own(
+                lambda: job_run.run_step(step, log, queue=False)
+            )
+        self.assertEqual(
+            seen, [True], "job_run.py run_step: it reaped first. Fix: heavy.ended"
+        )
 
 
 class KeptApart(unittest.TestCase):
@@ -554,9 +573,7 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
                     part = part.strip().removeprefix("@")
                     if self.HEAVY_WORDS.search(" " + part) and "heavy.py" not in part:
                         # a command that only names the thing (an echo, a comment, a path to read)
-                        if part.startswith(
-                            ("echo", "#", "python3 tool/", "just ", "{")
-                        ):
+                        if part.startswith(("echo", "#", "uv run tool/", "just ", "{")):
                             continue
                         missing.append(f"{name}: {part[:90]}")
         self.assertEqual(
@@ -610,7 +627,9 @@ class NothingStartsABackendItDoesNotStop(unittest.TestCase):
 
     def test_no_script_starts_a_server_in_a_subshell_it_then_kills_by_pid(self):
         text = (ROOT / "frontend" / "tool" / "scene_web_check.sh").read_text()
-        self.assertNotIn('(cd "$WEB" && python3 -m http.server', text)
+        self.assertNotIn(
+            '(cd "$WEB" && uv run --quiet --no-project python -m http.server', text
+        )
 
 
 if __name__ == "__main__":

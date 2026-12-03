@@ -1,7 +1,7 @@
 """tool/check_instruction_links.py: a path is read where the document says, a section
 named after a path is one of its headings, and every instruction file is read.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

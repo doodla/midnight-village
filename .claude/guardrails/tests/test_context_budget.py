@@ -1,7 +1,7 @@
 """tool/context_budget.py: what an agent must read is measured and may not grow past
 its limit (under it on main: may not pass it; over it on main: may not grow).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

@@ -10,7 +10,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 rounds=${1:-3}
 shift || true
-free() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 # A fixed backend port by default, so the web build (which names it) is the
 # cached one on the next run (frontend/tool/web_build_cached.sh).
 api_port=${PHONE_TIMING_PORT:-18791}
@@ -56,7 +56,7 @@ else
     { tail -30 "$work/build.log"; exit 2; }
 fi
 
-python3 -I -c '
+uv run --quiet --no-project python -I -c '
 import http.server, os, sys
 root, port = sys.argv[1], int(sys.argv[2])
 class H(http.server.SimpleHTTPRequestHandler):
@@ -79,6 +79,6 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
   [ -x "$c" ] && chrome=$c && break
 done
 cd "$root"
-uv run --no-project --with playwright --with httpx python tool/phone_timing/phone_timing.py \
+uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 python tool/phone_timing/phone_timing.py \
   --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   --rounds "$rounds" ${chrome:+--chrome "$chrome"} "$@"

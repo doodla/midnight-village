@@ -63,7 +63,7 @@ else
   fi
 fi
 
-uv run --quiet --with pillow python tool/look_compare.py "$run" "$width" "$out"
+uv run --quiet tool/look_compare.py "$run" "$width" "$out"
 for side in after before; do
   [ -d "$run/$side" ] && cp "$run/$side"/*.png "$out/$side/" 2>/dev/null || true
 done

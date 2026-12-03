@@ -3,7 +3,7 @@ line per job (the newest of each name), and one exit code: failed wins, then sto
 still running, then passed; a job out of date is listed and not counted, and exit 5 means
 every job is out of date (tool/job_ask.py).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests -p test_ask_all.py
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests -p test_ask_all.py
 """
 
 import contextlib

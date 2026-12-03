@@ -1,3 +1,9 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """Make Shadow paper's phone-sized art from the originals in docs/design/art/.
 
     uv run --with pillow python tool/skin_art.py
@@ -87,7 +93,7 @@ def _layers() -> None:
             # The box the layer paints in (alpha above 0), nothing around it.
             box = im.getchannel("A").getbbox()
         else:
-            box = (0, 0) + im.size
+            box = (0, 0, *im.size)
         assert box is not None, f"{src} is empty"
         im = im.crop(box)
         path = OUT / "layers" / scene / f"{name}.webp"

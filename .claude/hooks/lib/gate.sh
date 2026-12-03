@@ -87,7 +87,7 @@ gate_extra() {
       cat "$flutter_root/bin/cache/flutter.version.json" 2>/dev/null
       cat "$flutter_root/bin/cache/dart-sdk/version" 2>/dev/null ;;
     guardrails)
-      python3 --version 2>/dev/null ;;
+      uv run --quiet --no-project python --version 2>/dev/null ;;
   esac
 }
 
@@ -156,7 +156,7 @@ gate_run_blocks() {
         frontend:fast) steps="just analyze && just flutter-format-check" ; dir=frontend ;;
         # every frontend job of GitHub's but those in GATE_FULL_SKIPS
         frontend:full) steps="just analyze && just flutter-format-check && just gen-check && just flutter-test && just check-release && just screens 360 strict && just screens 390 strict && just test-harness && just prove-guards --runner flutter" ; dir=frontend ;;
-        guardrails:fast) steps="python3 tool/guardrail_run.py --within $((limit * 9 / 10))" ; dir=. ;;
+        guardrails:fast) steps="uv run --quiet tool/guardrail_run.py --within $((limit * 9 / 10))" ; dir=. ;;
         guardrails:full) steps="just test-guardrails" ; dir=. ;;
         *) echo 1 > "$out/$block.status"; exit 0 ;;
       esac

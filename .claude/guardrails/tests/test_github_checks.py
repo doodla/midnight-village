@@ -4,7 +4,7 @@ tool/lib_scans.py, and the steps and the file of tool/handover.py).
 The checks are read from the workflow files and the ruleset, so nothing here pins the
 list: a new job is read, a renamed one fails the ruleset test in test_workflows.py.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util
@@ -227,7 +227,9 @@ class TheScansAreFoundByWhatTheyDo(unittest.TestCase):
             (test / "reads_test.dart").write_text(
                 "import '../helpers/lib_scan.dart';\nvoid main() { libFiles(); }\n"
             )
-            (test / "says_test.dart").write_text("// see lib_scan.dart\nvoid main() {}\n")
+            (test / "says_test.dart").write_text(
+                "// see lib_scan.dart\nvoid main() {}\n"
+            )
             (test / "one_folder_test.dart").write_text(
                 "void main() { Directory('lib/a').listSync(); }\n"
             )
@@ -311,7 +313,7 @@ class TheHandoverRunsThemToo(unittest.TestCase):
         self.assertFalse(any("golden" in s or "scan" in s for s in steps), steps)
 
     def test_each_has_a_time_to_plan_by(self):
-        for what, folder, command in self.handover.steps_for(
+        for what, _folder, command in self.handover.steps_for(
             ["frontend/lib/x.dart"], self.piece
         ):
             self.assertGreater(self.handover.guess(what, command, self.piece), 0, what)

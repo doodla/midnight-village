@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Writes the facts the instructions state about the code from the code itself.
 
 A fact typed into a note goes stale ("three phones" when the sweep had four,
@@ -21,9 +25,9 @@ workflows and the ruleset, tool/github_checks.py) and the agents (their front ma
 
 import json
 import re
-import textwrap
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -319,7 +323,7 @@ def main(argv: list[str]) -> int:
         path = ROOT / document
         text = path.read_text()
 
-        def fill(m: re.Match) -> str:
+        def fill(m: re.Match, document: str = document) -> str:
             name = m["name"]
             if name not in BLOCKS:
                 stale.append(

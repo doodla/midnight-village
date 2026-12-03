@@ -15,8 +15,8 @@ from pathlib import Path
 from django.apps import apps
 
 import pytest
-from repo_files import checkout_files
 
+from repo_files import checkout_files
 from tests.game_apps import game_apps
 
 pytestmark = pytest.mark.unit

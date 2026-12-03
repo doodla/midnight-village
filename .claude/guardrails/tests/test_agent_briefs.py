@@ -11,7 +11,7 @@ tokens measured 28 Nov 2026, against 560-720 for the one skill it uses).
 The agents are read from .claude/agents/ (no list here): a new one joins by its
 description ("Implements" or "review").
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

@@ -2,11 +2,12 @@
 (tool/change_base.py). Main moving under a running check must not be blamed on the
 change being checked.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import ast
 import importlib.util
+import itertools
 import os
 import re
 import shutil
@@ -499,7 +500,7 @@ def names_main(path: Path) -> list[str]:
             if isinstance(node, (ast.List, ast.Tuple))
             else []
         )
-        for a, b in zip(items, items[1:]):
+        for a, b in itertools.pairwise(items):
             if (
                 isinstance(a, ast.Constant)
                 and a.value == "origin"

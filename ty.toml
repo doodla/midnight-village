@@ -1,10 +1,12 @@
 [environment]
 python = "backend/.venv"
 python-version = "3.12"
-root = ["backend", "tool"]
+root = ["backend"]
+extra-paths = ["tool", "tool/phone_frames", "tool/tap_hold", "tool/phone_timing", ".claude/hooks", ".claude/hooks/lib", ".claude/guardrails", "frontend/tool"]
 
 [src]
-include = ["backend"]
+include = ["backend", "tool", ".claude", "frontend/tool", "docs"]
+exclude = ["frontend/tool/layers"]
 
 [rules]
 unused-ignore-comment = "error"
@@ -12,6 +14,7 @@ unused-type-ignore-comment = "error"
 
 [analysis]
 respect-type-ignore-comments = false
+allowed-unresolved-imports = ["PIL.**", "numpy.**", "cv2.**", "scipy.**", "playwright.**", "httpx.**", "matplotlib.**"]
 
 [terminal]
 error-on-warning = true

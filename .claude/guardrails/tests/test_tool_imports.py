@@ -4,7 +4,7 @@
 `just tap-hold` died on `from script import DECK` for weeks after the deck moved to
 tables.py: it ran only when a change reached a hold, and nothing else ran its imports.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import importlib.util

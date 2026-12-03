@@ -20,7 +20,7 @@ on both sides, at one scale up to ZOOM times the phone beside them, as many to a
 fit: a name a pixel covers is read there. When they are too many to enlarge, the one
 box where the two differ pixel by pixel (differing_box) is drawn instead.
 
-    python3 tool/phone_frames/strip.py <film folder> [<film beside it>]
+    uv run tool/phone_frames/strip.py <film folder> [<film beside it>]
 """
 
 import math
@@ -174,7 +174,7 @@ def enlarged(a, b, found, tall):
     columns = []
     for picture, side in ((a, 0), (b, 1)):
         column = Image.new("RGB", (PHONE, tall), (24, 22, 30))
-        for (x, y), boxes, (w, h) in zip(laid[0], found, sizes):
+        for (x, y), boxes, (w, h) in zip(laid[0], found, sizes, strict=False):
             part = picture.crop(boxes[side])
             column.paste(
                 part.resize((round(w * times * plain), round(h * times * plain))),

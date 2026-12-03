@@ -7,7 +7,7 @@ else (GitHub, a terminal, inside another job).
 Every test has its own queue folder (`HEAVY_DIR`) and worktree. Waits are for a thing to
 happen, never for a time.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
@@ -31,12 +31,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import foreground
-import heavy
-import job_run
-import jobs
-from job_run import FAILED
-from waits import BOUND, until
+import foreground  # noqa: E402
+import heavy  # noqa: E402
+import job_run  # noqa: E402
+import jobs  # noqa: E402
+from job_run import FAILED  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 PY = sys.executable
 HELPER = {"CLAUDECODE": "1", "HEAVY_REPORT": "0.2", "HEAVY_SAMPLE": "0.1"}
@@ -422,8 +422,10 @@ class Asking(Job):
             [("quick", self.root, self.py("pass")), ("long", self.root, self.py(wait))],
         )
         until(
-            lambda: (job_run.load(path) or {"steps": [{}]})["steps"][0].get("status")
-            == job_run.PASSED,
+            lambda: (
+                (job_run.load(path) or {"steps": [{}]})["steps"][0].get("status")
+                == job_run.PASSED
+            ),
             "the quick step passed",
             self.running(path),
         )
@@ -596,8 +598,10 @@ class OneWriter(Job):
         go, wait = self.gate(gate)
         path = self.start("end", [("end", self.root, self.py(wait))])
         until(
-            lambda: (job_run.load(path) or {}).get("run")
-            and job_run.load(path)["steps"][0]["status"] == job_run.RUNNING,
+            lambda: (
+                (job_run.load(path) or {}).get("run")
+                and job_run.load(path)["steps"][0]["status"] == job_run.RUNNING
+            ),
             "the step runs",
             self.running(path),
         )
@@ -626,7 +630,7 @@ class OneWriter(Job):
                 path, go = self.ran(f"go-{asked}")
                 real, looked = jobs.load, []
 
-                def load_as_it_ends(p):
+                def load_as_it_ends(p, real=real, looked=looked, go=go, path=path):
                     state = real(p)
                     if not looked:
                         looked.append(p)

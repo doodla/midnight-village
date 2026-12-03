@@ -1,6 +1,6 @@
 """`just handover` (tool/handover.py): what it refuses, and what its file says.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
@@ -276,8 +276,8 @@ class Pictures(unittest.TestCase):
     def test_pictures_drawn_on_this_commit_are_not_drawn_again(self):
         pictures = load(REPO).tool("handover_pictures")
         drawn = []
-        pictures.draw = (
-            lambda checkout, states, w, h, out, what: drawn.append(what) or True
+        pictures.draw = lambda checkout, states, w, h, out, what: (
+            drawn.append(what) or True
         )
         pictures.base_checkout = lambda base: Path("/nowhere")
         with tempfile.TemporaryDirectory() as tmp:
