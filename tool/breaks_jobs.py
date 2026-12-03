@@ -2,7 +2,9 @@
 """Deliberate breaks of the jobs, the heavy queue and the guardrail runner long checks run
 in (tool/jobs.py, job_run.py, heavy.py, heavy_uses.py, guardrail_run.py, the hand-over's
 run in handover_run.py and its pictures in handover_pictures.py and handover_sheet.py,
-.claude/hooks/poll_guard.py): part of breaks_tools.TOOLS (tool/prove_guards.py)."""
+.claude/hooks/poll_guard.py), and of the Chrome bench's trace reader
+(tool/chrome_bench/: a reader that splits time wrongly ranks the wrong cause first): part
+of breaks_tools.TOOLS (tool/prove_guards.py)."""
 
 from breaks_kit import Break, Edit
 
@@ -20,7 +22,45 @@ def _job(name, why, edit, test) -> Break:
     return Break(name=name, promise="the-wall", why=why, edits=(edit,), tests=(test,))
 
 
+BENCH_TESTS = ".claude/guardrails/tests/test_chrome_bench.py"
+BENCH_READER = "tool/chrome_bench/chrome_trace.py"
+
+BENCH: tuple[Break, ...] = (
+    Break(
+        name="work_the_trace_reader_does_not_know_counts_as_the_apps_code",
+        promise="the-wall",
+        why="Chrome's own tasks and any event added later are reported as the app's"
+        " script, so the app looks slow where the browser is",
+        edits=(
+            Edit(
+                BENCH_READER, "    return OTHER", "    return SCRIPT", within="kind_of"
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::SplitterTest.test_work_the_splitter_does_not_know_is_other_never_the_apps_code",
+        ),
+    ),
+    Break(
+        name="a_moment_is_cut_from_the_trace_at_the_wrong_time",
+        promise="the-wall",
+        why="the page's clock is tied to the trace's with its sign flipped, so every"
+        " moment reads another stretch of the game",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                'zero = ts - rec["markAt"] * 1000',
+                'zero = ts + rec["markAt"] * 1000',
+                within="moment_rows",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::MomentsTest.test_a_moment_is_cut_where_the_pages_clock_says",
+        ),
+    ),
+)
+
 JOBS: tuple[Break, ...] = (
+    *BENCH,
     _job(
         "a_job_on_changed_files_returns_its_old_result",
         "a start after a file changed joins the job still running on the old files, and"
