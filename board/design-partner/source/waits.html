@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Waiting sign mocks</title>
+<style>
+@font-face{font-family:Figtree;src:url(fonts/Figtree-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Figtree;src:url(fonts/Figtree-Regular.ttf);font-weight:400}
+@font-face{font-family:Gloock;src:url(fonts/Gloock-Regular.ttf)}
+html,body{margin:0;background:#0b0c1c;overflow:hidden}
+#film{width:780px;height:1800px;position:relative}
+#phone{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(2);transform-origin:0 0;overflow:hidden;background:#14172F}
+#bg{position:absolute;inset:0;background-size:390px 844px}
+#fx{position:absolute;inset:0}
+#fx *{position:absolute}
+#cap{position:absolute;left:0;top:1688px;width:780px;height:112px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;box-sizing:border-box;color:#E9E2D0}
+#cap b{font:400 44px Gloock}
+#cap span{font:600 30px Figtree;color:#E3A13A}
+.line{font:400 16px Figtree;color:#E9E2D0;white-space:nowrap}
+</style>
+<div id="film"><div id="phone"><div id="bg"></div><div id="fx"></div></div>
+<div id="cap"><b id="capL"></b><span id="capR"></span></div></div>
+<script>
+const q=new URLSearchParams(location.search);const DIR=q.get('d')||'A';
+const fx=document.getElementById('fx'),bg=document.getElementById('bg');
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const out3=x=>1-Math.pow(1-x,3);
+const NAME={A:'A One lantern, swinging',B:'B Moths at the lantern',C:'C A crow carries it'}[DIR];
+// the four places a player waits (stills are today's real screens; sign positions in 390 x 844)
+const SITS=[
+ {cap:'Loading',bg:'04-frame',len:5200,at:[200,372],dark:true,kind:'body'},
+ {cap:'A tap on its way',bg:'02-table',len:3200,at:[346,793],dark:false,kind:'tap'},
+ {cap:'Not sent',bg:'02-table-deal-not-sent',len:3200,at:[195,729],dark:true,kind:'fail'},
+ {cap:'Lost the server',bg:'08-talk-wait-failing',len:3000,at:[190,128],dark:true,kind:'fail'},
+];
+function lantern(x,y,w,cord,lit,angle,dark){
+  const h=w*1.45,cap=w*.18;
+  const glow=lit>0?`<div style="left:${-w*1.6}px;top:${cord+cap+h/2-w*2.1}px;width:${w*4.2}px;height:${w*4.2}px;border-radius:50%;background:radial-gradient(closest-side,rgba(227,161,58,${.42*lit}),rgba(227,161,58,0))"></div>`:'';
+  return `<div style="left:${x}px;top:${y}px;transform-origin:0 0;transform:rotate(${angle}deg)">
+   ${glow}
+   <div style="left:-.6px;top:0;width:1.2px;height:${cord}px;background:${dark?'#cfc6ae':'#2a1d2b'}"></div>
+   <div style="left:${-w/2+2}px;top:${cord+cap+3}px;width:${w}px;height:${h}px;border-radius:${w*.34}px;background:rgba(7,9,26,.55)"></div>
+   <div style="left:${-w*.3}px;top:${cord}px;width:${w*.6}px;height:${cap}px;background:#3b2e22"></div>
+   <div style="left:${-w/2}px;top:${cord+cap}px;width:${w}px;height:${h}px;border-radius:${w*.34}px;background:#E9E2D0;overflow:hidden">
+     <div style="inset:0;background:radial-gradient(circle at 50% 58%,rgba(255,214,130,${lit}) 0,rgba(227,161,58,${lit*.95}) 45%,rgba(227,161,58,${lit*.25}) 100%)"></div>
+     <div style="left:0;right:0;top:33%;height:1px;background:rgba(59,46,34,.45)"></div><div style="left:0;right:0;top:66%;height:1px;background:rgba(59,46,34,.45)"></div>
+   </div>
+   <div style="left:${-w*.3}px;top:${cord+cap+h}px;width:${w*.6}px;height:${cap}px;background:#3b2e22"></div></div>`;
+}
+function smoke(x,y,t){ // a curl of paper smoke that rises once and stays, faint
+  const u=out3(seg(t,0,1400));
+  return `<svg style="left:${x-12}px;top:${y-34-u*8}px;opacity:${.15+.5*u*(1-.5*seg(t,1400,2600))}" width="24" height="34" viewBox="0 0 24 34"><path d="M12 34c-6-6 6-9 1-15s5-8 0-13c-3-3 0-6 0-6" fill="none" stroke="#E9E2D0" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="${u*60} 60"/></svg>`;
+}
+function moth(x,y,size,flap,rot,op=1){ // wings beat by squeezing the cut paper sideways
+  return `<img src="art/moth.png" style="left:${x-size/2}px;top:${y-size*.27}px;width:${size}px;opacity:${op};transform:rotate(${rot}deg) scaleX(${flap});filter:drop-shadow(1.5px 2px 0 rgba(7,9,26,.6))">`;
+}
+function crow(x,y,size,frame,dark,flip,rot=0){
+  return `<img src="art/crow${frame}${dark?'b':''}.png" style="left:${x-size/2}px;top:${y-size/2}px;width:${size}px;transform:scaleX(${flip?-1:1}) rotate(${rot}deg);filter:drop-shadow(2px 3px 0 rgba(7,9,26,.5))">`;
+}
+const note=(x,y,rot)=>`<div style="left:${x-6}px;top:${y-4.5}px;width:12px;height:9px;background:#E9E2D0;transform:rotate(${rot}deg);box-shadow:1px 2px 0 rgba(7,9,26,.6)"><div style="left:4.5px;top:3px;width:3px;height:3px;border-radius:50%;background:#80241E"></div></div>`;
+const line=(x,y,txt,op,center)=>`<div class="line" style="left:${x}px;top:${y}px;opacity:${op};${center?'transform:translateX(-50%)':''}">${txt}</div>`;
+
+function draw(S,t){
+  const [x,y]=S.at;let h='';
+  const signIn=out3(seg(t,300,560)); // nothing before 300 ms, as today
+  if(S.kind==='body'){
+    const slow=out3(seg(t,3600,3860));
+    if(DIR==='A'){
+      const a=Math.sin((t-300)/1000*Math.PI*2/1.7)*15;
+      h+=`<div style="opacity:${signIn};inset:0">`+lantern(x,y,30,44,.7+.3*Math.sin(t/260),a,true)+'</div>';
+      h+=line(x,y+118,'Still on its way.',slow,true);
+    }else if(DIR==='B'){
+      h+=`<div style="opacity:${signIn};inset:0">`+lantern(x,y,30,30,1,0,true);
+      const n=t>3600?5:3;const cx=x,cy=y+58;
+      for(let i=0;i<n;i++){const born=i<3?300:3600+(i-3)*250;const k=out3(seg(t,born,born+700));
+        const ph=t/1000*(1.9+i*.37)+i*2.1;const R=22+i*7;
+        const mx=cx+Math.cos(ph)*R*(1+.25*Math.sin(ph*2.3))+(1-k)*(i%2?140:-140),my=cy+Math.sin(ph*1.31)*R*.75-(1-k)*40;
+        h+=moth(mx,my,17+(i%3)*3,.35+.65*Math.abs(Math.sin(t/1000*Math.PI*2*7+i)),Math.cos(ph)*40,k);}
+      h+='</div>'+line(x,y+124,'Still on its way.',slow,true);
+    }else{
+      // cut-paper stop motion: three poses, about nine a second
+      const cyc=1900,lt=(t-300)%cyc,u=lt/cyc;const fr=[2,1,2,3][Math.floor(t/110)%4];
+      const cxp=-40+u*470,cyp=y+52+Math.sin(u*Math.PI*2)*10+([0,-5,0,5][Math.floor(t/110)%4]);
+      if(t>300){h+=crow(cxp,cyp,54,fr,true,false);h+=note(cxp+6,cyp+24,-8);}
+      h+=line(x,y+118,'Still on its way.',slow,true);
+    }
+  }else if(S.kind==='tap'){
+    // the plaque pressed, as today; only the mark changes
+    h+=`<div style="left:94px;top:764px;width:272px;height:58px;background:rgba(40,20,0,.10)"></div>`;
+    if(DIR==='A'){h+=lantern(x,y-16,11,6,.7+.3*Math.sin(t/260),Math.sin(t/1000*Math.PI*2/1.1)*22,false);}
+    else if(DIR==='B'){const ph=t/1000*4.2;h+=lantern(x,y-14,10,4,1,0,false)+moth(x+Math.cos(ph)*11,y+Math.sin(ph*1.3)*8,13,.35+.65*Math.abs(Math.sin(t/1000*Math.PI*2*7)),Math.cos(ph)*40);}
+    else{const step=Math.floor(t/420)%4;h+=crow(x-2,y-2+(step==1?-3:0),30,4,false,false,[0,-6,0,5][step]);h+=note(x-22,y+9,-10);}
+  }else{
+    const retry=t>2100;const u=seg(t,2100,2700);
+    if(DIR==='A'){h+=lantern(x,y-40,22,10,retry?out3(u):0,retry?Math.sin((t-2100)/1000*Math.PI*2/1.7)*12*u:0,true);if(!retry)h+=smoke(x,y-32,t);}
+    else if(DIR==='B'){h+=lantern(x,y-40,22,10,retry?out3(u):0,0,true);
+      if(!retry){h+=moth(x-34,y+8,16,.25,-20)+moth(x+30,y+9,18,.25,14);}
+      else{const ph=(t-2100)/1000*3;h+=moth(x-34+u*30+Math.cos(ph)*14*u,y+8-u*34,16,.35+.65*Math.abs(Math.sin(t/1000*44)),-20)+moth(x+30-u*26,y+9-u*28+Math.sin(ph)*10*u,18,.35+.65*Math.abs(Math.sin(t/1000*44+1)),14);}}
+    else{if(!retry){const step=Math.floor(t/700)%3;h+=crow(x,y-12,40,4,true,false,[0,-5,0][step]);h+=note(x+32,y+5,12);}
+      else{const fr=[1,2,3,2][Math.floor(t/110)%4];h+=crow(x+u*u*260,y-12-u*70,44,fr,true,false);h+=note(x+u*u*260+5,y+8-u*70,-8);}}
+    if(retry&&t<2400)h+=`<div style="left:${S.bg[1]=='2'?342:336}px;top:${y-2}px;width:36px;height:36px;margin:-10px;border-radius:50%;border:2px solid rgba(233,226,208,${1-seg(t,2100,2400)});transform:scale(${.5+seg(t,2100,2400)})"></div>`;
+  }
+  fx.innerHTML=h;bg.style.backgroundImage=`url(stills/${S.bg}.png)`;
+}
+const FPS=30;let total=0;SITS.forEach(s=>{s.start=total;total+=s.len});
+window.TOTAL_FRAMES=Math.round(total/1000*FPS);
+window.setFrame=i=>{const ms=i*1000/FPS;let S=SITS[SITS.length-1];for(const s of SITS)if(ms<s.start+s.len){S=s;break}
+  draw(S,ms-S.start);document.getElementById('capL').textContent=S.cap;document.getElementById('capR').textContent=NAME};
+window.setFrame(+(q.get('f')||0));
+</script>

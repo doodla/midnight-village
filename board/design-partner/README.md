@@ -1,0 +1,22 @@
+# Design partner, round 1 (3 December 2026): rough moving mocks
+
+Everything here is ROUGH: real screens and the game's own art, moved by hand in a browser page
+(`source/`), filmed at phone size. No new art was generated. Nothing is built in the app.
+
+## Scenes between phases (spec #272): one family, the sky turns on a paper stage
+
+Each film plays the change three times: real speed (1 second), held (a slow server), slow motion.
+
+| Film | Night to day | The game starts |
+|---|---|---|
+| 1 Pop-up: the screen's pieces fold flat where they stand, the sky turns behind them, the next screen's pieces stand up | `scene-dawn-1.mp4` | `scene-dusk-1.mp4` |
+| 2 Houses close: a sky drops a short way from the top, two rows of roofs close from the sides, then open | `scene-dawn-2.mp4` | `scene-dusk-2.mp4` |
+| 3 The sky pulls across: the sun or moon crosses the top and a torn paper edge follows it across the screen | `scene-dawn-3.mp4` | `scene-dusk-3.mp4` |
+
+## Waiting signs
+
+`waits-today.png` and `waits-today.mp4`: every sign a player sees today.
+`waits-A.mp4` one lantern, swinging; `waits-B.mp4` moths at the lantern; `waits-C.mp4` a crow carries it.
+Each shows four places: loading, a tap on its way, not sent, the server lost.
+
+`source/` needs the stills from `just screens` and the art from `docs/design/art/` copied beside it.
