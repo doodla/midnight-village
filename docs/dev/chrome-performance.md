@@ -11,7 +11,7 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
 - **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
 - **What each moment was spent on**: add `--trace t.json`, then
   `python3 tool/chrome_bench/causes.py f.raw.json t.json --map <build>/main.dart.js.map --wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
-  It reads Chrome's own trace: the page's main thread by kind of work and by part of the app, the
+  It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
   functions by name, and the graphics process's time. A build has a map when made with `--source-maps`.
   A traced run is slower: take names and shares from it, times from an untraced run.
 - **Opening the app**: `uv run --no-project --with playwright --with pillow python tool/chrome_bench/start.py --app <origin> --cpu 4 --runs 5`
@@ -58,11 +58,15 @@ Six untraced whole games (4x three times; 1x, 2x and 6x once) and three traced.
 - **Which screens rest.** Table, set-up and the end board draw nothing at rest (0 frames in 3 s). The card,
   night, talk and vote screens do not: the countdown ticks once a second and each tick draws the whole
   screen 2 times (card, night) or 3 times (talk, vote). On the web any frame draws the whole screen again.
-- **What one frame costs** (card screen at rest, 4x, per frame, two traces): 457 and 424 ms. Of the 457:
-  273 waiting on the graphics process, 185 processor. Of the 185: 67 the drawing library cutting shapes
-  on the processor, 32 the rest of the drawing library, 16 its calls into the browser, 40 handing the
-  frame over, 16 the browser, 7 Flutter, under 1 the app's own code. Two frames a second at this cost
-  fill the second: the main thread is busy 100% of the time on these screens at 4x.
+- **What one frame costs** (card screen at rest, 4x, three traced games). The reader gives two measures
+  of the same frames, and prints both with what is left over. From the trace's tasks, which add up to the
+  frame: busy 424, 457 and 472 ms a frame = blocked waiting on the graphics process 255, 270, 302 +
+  processor 169, 187, 170 (of the processor, 31 to 37 is sending the drawing commands). From the
+  profiler's samples, which say where the processor time is but cannot see the blocking: the drawing
+  library cutting shapes 60, 67, 54; the rest of the drawing library 32; its calls into the browser 16;
+  the browser 16; Flutter 7; the app's own code under 1 (the second trace). Two frames a second at this
+  cost fill the second: the main thread is busy 100% of the time on these screens at 4x.
+  Run to run, the same screen's processor time differs by up to about 25% (night: 235 and 149).
 - **Screen changes cost more per frame**: 295 to 524 ms of processor per frame at 4x (table 295, set-up 443,
   deal 394, card to night 524), with Flutter's build and layout 49 to 96 and picture uploads up to 103.
 - **Small everywhere in a game**: garbage collection, compiling, picture decoding on the main thread
@@ -79,16 +83,16 @@ Six untraced whole games (4x three times; 1x, 2x and 6x once) and three traced.
 Main with one thing switched off by a build flag (measuring only, never shipped), one traced game each at
 4x. Card screen at rest, ms per frame:
 
-| build | whole frame | processor | of it cutting shapes | waiting on graphics |
+| build | busy a frame | processor | of it cutting shapes | blocked on graphics |
 |---|---|---|---|---|
-| main | 457 | 185 | 67 | 273 |
-| torn edges drawn as plain rectangles | 312 | 116 | 0 | 196 |
-| that, and no shadows | 199 | 83 | 0 | 116 |
+| main (three traces) | 424 to 472 | 169 to 187 | 54 to 67 | 255 to 302 |
+| torn edges drawn as plain rectangles | 312 | 117 | 0 | 195 |
+| that, and no shadows | 199 | 84 | 0 | 115 |
 | paper grain off | 344 | 123 | 28 | 221 |
 
-The same holds on the night screen (processor 231 to 105 with plain edges) and the card-to-night change
-(524 to 166 with plain edges and no shadows). These are single runs: read a difference under about 20% as
-none (main's two traces differ by 10% on this row). Shadows off alone could not be played past set-up.
+The same holds on the night screen (processor 149 to 235 on main, 105 with plain edges) and the card-to-night change
+(400 to 528 on main, 166 with plain edges and no shadows). The switched-off builds are single runs: read a
+difference under about 25% as none. Shadows off alone could not be played past set-up.
 
 Why: a torn edge (`DeckleBorder`) is a many-cornered path, its shadow is six more copies of it, and the web
 engine builds every path again on each frame (its lazy path class frees them when the frame ends), so the
@@ -97,10 +101,10 @@ drawing library cuts each one again on the processor every frame and sends the r
 ## Ranked causes
 
 1. **Torn edges and their shadows are cut again on every frame.** Over half of a frame on the card screen
-   (457 to 199 ms without them at 4x; processor 185 to 83). The processor part carries over to a phone.
+   (busy 424 to 472 ms a frame on main, 199 without them at 4x; processor 169 to 187, then 84). The processor part carries over to a phone.
 2. **The clock's tick draws the whole screen 2 or 3 times a second** on card, night, talk and vote: 2 times
-   457 ms fills every second at 4x. One draw a tick would halve it; this carries over.
-3. **The wait on the graphics process** is 273 of 457 ms in the lab. It falls with less drawing (116 with
+   about 450 ms fills every second at 4x. One draw a tick would halve it; this carries over.
+3. **Being blocked on the graphics process** is 255 to 302 of each frame in the lab. It falls with less drawing (115 with
    plain edges and no shadows). What it is on a real chip needs the owner's phone.
 4. **A repeat open is 3.4 s of processor work at 4x** (1.1 s not slowed); a first visit fetches 3.9 MB.
 5. **A screen change costs 300 to 520 ms of processor per frame at 4x**: Flutter building the new screen,
