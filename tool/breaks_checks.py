@@ -29,4 +29,18 @@ CHECKS: tuple[Break, ...] = (
         ),
         tests=(f"{GUARDRAILS}/test_astral_only.py",),
     ),
+    Break(
+        name="ty_skips_the_migrations",
+        promise="guards-hold",
+        why="ty.toml excludes backend/**/migrations: a hand-written data migration, which"
+        " runs against the live database, has no type check",
+        edits=(
+            Edit(
+                "ty.toml",
+                'exclude = ["frontend/tool/layers/s04_layers2.py"',
+                'exclude = ["backend/**/migrations", "frontend/tool/layers/s04_layers2.py"',
+            ),
+        ),
+        tests=(f"{GUARDRAILS}/test_checkout_whole.py",),
+    ),
 )

@@ -11,11 +11,16 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import re
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 LOCKED_TOOLS = ("ruff", "ty")
+ART_STAGES = {
+    f"frontend/tool/layers/{name}.py"
+    for name in ("s04_layers2", "s04_export2", "s08_c", "s08_d", "s08_export")
+}
 
 
 def tracked(*patterns: str) -> list[Path]:
@@ -85,6 +90,21 @@ class LockedTools(unittest.TestCase):
                         f"{path}:{number}: `{tool}` from PATH; use `uv run --group lint {tool}`"
                     )
         self.assertGreaterEqual(seen, 5)
+
+
+class TypeCheckExemptions(unittest.TestCase):
+    """ty skips only the five art stages that `exec` the stage before them. A skipped
+    folder (migrations run against the live database) has no type check at all."""
+
+    def test_ty_skips_nothing_but_the_five_art_stages(self):
+        config = tomllib.loads((REPO / "ty.toml").read_text())
+        for entry in config["src"].get("exclude", []):
+            self.assertIn(
+                entry,
+                ART_STAGES,
+                f"ty.toml excludes {entry}. Fix: check the code; an exemption is named"
+                " one file at a time with its reason in docs/claude-architecture.md",
+            )
 
 
 class EnsureEnv(unittest.TestCase):

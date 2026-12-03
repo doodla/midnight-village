@@ -84,7 +84,9 @@ metadata (PEP 723) and a `uv run` shebang, and is executable, so it runs by its 
 not a change's; `test_guardrails.py` holds the hook code to Python 3.11's grammar. GitHub's
 setup-uv steps pin one exact uv; the root `uv.toml` sets only a floor, since Vercel's build runs
 Vercel's own uv. `tool/astral_only.py` (in `just check`) fails on any tool they replaced, named
-in a file the change touches (`--all`: the whole tree).
+in a file the change touches; the guardrail test `test_this_repo_passes` runs it with `--all`
+over the whole tree on every guardrail run. `test_checkout_whole.py` fails on any `ty.toml`
+exclude beyond the five art stages (no folder, migrations included, goes unchecked).
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library).

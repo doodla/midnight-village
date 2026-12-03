@@ -9,9 +9,10 @@
 
 Read: every text file this change touched since the commit it was built on
 (tool/change_base.py, as tool/check_file_sizes.py does), new files included; `--all`, or
-a repository with no commit, reads every tracked or new file. So a mention that reaches
-main some other way fails the change that touches its file, not every change. Files in
-SKIPPED are never read. Flagged:
+a repository with no commit, reads every tracked or new file. The commit-time run judges
+only the change. The guardrail test `test_this_repo_passes` runs `--all` over the whole
+tree on every guardrail run (GitHub's Backend Checks too), so a mention that reaches main
+some other way turns later runs red until it is removed. Files in SKIPPED are never read. Flagged:
 - pyrefly, mypy, pyright and flake8, under any name: a command, a dependency, a config
   section, an ignore comment, a sentence in the notes;
 - isort, but ruff's own `lint.isort` settings;
