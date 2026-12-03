@@ -43,6 +43,11 @@ def main(argv: list[str]) -> int:
                 if state not in missing:
                     missing.append(state)
                 continue
+            if (
+                before_file.is_file()
+                and before_file.read_bytes() == after_file.read_bytes()
+            ):
+                continue
             after = Image.open(after_file).convert("RGB")
             if before_file.is_file():
                 before = Image.open(before_file).convert("RGB")
@@ -91,12 +96,24 @@ def main(argv: list[str]) -> int:
     # the states that show more words at once than main does (the first size drawn)
     wordier = []
     for state in states:
-        now, was = (run / sizes[0] / side / f"{state}.words" for side in ("after", "before"))
-        if now.is_file() and was.is_file() and int(now.read_text()) > int(was.read_text()):
+        now, was = (
+            run / sizes[0] / side / f"{state}.words" for side in ("after", "before")
+        )
+        if (
+            now.is_file()
+            and was.is_file()
+            and int(now.read_text()) > int(was.read_text())
+        ):
             wordier.append([state, int(was.read_text()), int(now.read_text())])
     print(
         json.dumps(
-            {"changed": moved, "new": new, "missing": missing, "sheets": sheets, "wordier": wordier}
+            {
+                "changed": moved,
+                "new": new,
+                "missing": missing,
+                "sheets": sheets,
+                "wordier": wordier,
+            }
         )
     )
     return 0
