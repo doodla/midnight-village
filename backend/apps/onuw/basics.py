@@ -156,7 +156,6 @@ def build_game_state(game: Game) -> GameState:
     Reads all PlayerRole rows for the game and constructs the immutable
     state snapshot the engine needs.
     """
-    # pyrefly: ignore [missing-attribute]
     return game_state_from(game, game.player_roles.all())
 
 

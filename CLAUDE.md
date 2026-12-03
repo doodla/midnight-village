@@ -46,7 +46,7 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 just brief [args]        # FIRST: everything a piece needs, copied from the sources (tool/brief.py).
 just piece-check [args]  # While building: the fast checks and only the tests this change can reach.
 just handover [args]     # LAST, and the only way to hand a piece over.
-just check               # Every fast check GitHub's Backend Checks runs first. Steps: check-backend, lint-tools, copy_page --check-spec, check_instruction_links, check_file_sizes, doc_lines, root_recipes, context_budget, gen_docs.
+just check               # Every fast check GitHub's Backend Checks runs first. Steps: check-backend, lint-tools, copy_page --check-spec, check_instruction_links, check_file_sizes, astral_only, doc_lines, root_recipes, context_budget, gen_docs.
 just test [args]         # Run backend tests, then the .claude/ guardrail tests.
 just flutter-test        # Run Flutter tests
 just samples             # Re-record contract_samples/ from the real server (see backend/tests/README.md)

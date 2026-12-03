@@ -5,7 +5,7 @@ Off unless the lead's own session switched it on; never for a subagent or anothe
 cut at its limits and saying so; a missing file made from its template; one reminder line
 when state.md is stale and work happened since; never blocks the session.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import json
@@ -282,7 +282,9 @@ class TheSwitch(unittest.TestCase):
         self.assertIn("on for this session", self.switch("status").stdout)
         self.assertIn("on for another session", self.switch("status", DESIGN).stdout)
 
-    def test_on_prints_the_install_line_of_the_compaction_mod_the_marketplace_lists(self):
+    def test_on_prints_the_install_line_of_the_compaction_mod_the_marketplace_lists(
+        self,
+    ):
         mod = json.loads(
             (ROOT / "mods/lead-compact/.claude-plugin/plugin.json").read_text()
         )["name"]

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Records the app's bundled files (everything under assets/) in release_assets.json:
 the fallback list `test/design_system/asset_release_test.dart` holds the bundle to
 when git cannot say what the last release held (the test normally compares with the

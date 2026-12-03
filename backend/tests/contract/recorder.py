@@ -32,7 +32,7 @@ group is a sample diff (and ``test_contract_privacy.py`` refuses it).
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -367,8 +367,8 @@ class Table:
 
     def pid(self, name: str) -> int:
         if name in self.practice:
-            return self.practice[name].id  # type: ignore[return-value]
-        return self.players[name].user.id  # type: ignore[return-value]
+            return self.practice[name].id
+        return self.players[name].user.id
 
     def seat_practice(self) -> list[str]:
         """Learn the practice players seated at the table now, by name (their
@@ -618,7 +618,7 @@ class Recording:
 
 
 @contextmanager
-def recording(capture_on_commit: Callable[..., Any]) -> Iterator[Recording]:
+def recording(capture_on_commit: Callable[..., Any]) -> Generator[Recording]:
     """Pin the clock, ids, lobby codes, channel layer and timers for a run.
 
     Timers keep their rows (``timers.schedule`` / ``cancel`` are the real

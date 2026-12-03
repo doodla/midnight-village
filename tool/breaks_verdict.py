@@ -44,7 +44,7 @@ def backend(code: int, junit: str | None, killers: list[str], expect: str = ""):
     if code != 1 or not junit:
         return "broken", set(), f"pytest ended with {code}: no test failed an assertion"
     failed: set[str] = set()
-    for case in ElementTree.fromstring(junit).iter("testcase"):
+    for case in ElementTree.fromstring(junit).iter("testcase"):  # noqa: S314 (our own test run's report)
         where = case.get("classname", "")
         for kind in ("error", "failure"):
             for node in case.iter(kind):

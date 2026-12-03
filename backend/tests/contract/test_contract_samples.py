@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
 from repo_files import checkout_files
 
 from .observe_scenarios import observe_samples

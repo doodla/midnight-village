@@ -5,19 +5,21 @@ the change added that no row judged is missing; a deletion of a line that is alw
 becomes a keep; generated files are never sorted; --apply deletes only whole-line comments.
 Each case runs in a throwaway repository with a base commit and a change on top.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
-import importlib.util
 import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 BASE = "def score(votes):\n    return len(votes)\n"
 HEAD = (
@@ -31,12 +33,7 @@ HEAD = (
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "comment_rows", REPO / "tool" / "comment_rows.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "comment_rows.py")
 
 
 def row(line, comment, code, verdict, end=None):
@@ -125,7 +122,7 @@ class Answers(unittest.TestCase):
         docs = {"file": "beat.dart", "line": 5, "end": 11, "comment": "/// line 0"}
         docs.update(code="int every = 2;", verdict="keep", why="why")
         code, out = self.run_tool(
-            "--base", self.base, self.answer(rows + [found, docs])
+            "--base", self.base, self.answer([*rows, found, docs])
         )
         self.assertEqual(code, 0, out)
         self.assertIn("applied 2, proposed 1, keep 3, review 1", out)
@@ -166,7 +163,7 @@ class Answers(unittest.TestCase):
         one = dict(same, line=1, verdict="delete", why="narration")
         two = dict(same, line=4, verdict="keep", why="why")
         code, out = self.run_tool(
-            "--base", self.base, self.answer(self.every_comment() + [one, two])
+            "--base", self.base, self.answer([*self.every_comment(), one, two])
         )
         self.assertEqual(code, 0, out)
         self.assertIn("one verdict: cards.dart:1: delete -> keep", out)

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """PreToolUse hook for Bash: no sleep loop whose purpose is waiting for another job, and no
 foreground call that asks to wait past tool/foreground.py's bound (`too_long`: a Bash
 timeout over `CALL_LIMIT_MS` without `run_in_background`; a long command is a job).
@@ -82,7 +86,7 @@ def inner_text(words: list[str]) -> list[str]:
     """What a `bash -c '...'` (or eval) runs: its string, to be read like any command."""
     name = name_of(words)
     if name == "eval":
-        return [w for w in words[words.index("eval") + 1 :]]
+        return list(words[words.index("eval") + 1 :])
     if name in SHELLS and "-c" in words:
         at = words.index("-c") + 1
         return [words[at]] if at < len(words) else []
@@ -96,7 +100,7 @@ def polls(command: str, depth: int = 0) -> bool:
     # each loop: from its keyword to the `done` that closes it (nested loops nest)
     stack: list[list[int]] = []
     found = False
-    for at, (words, name) in enumerate(zip(commands, names)):
+    for at, (words, name) in enumerate(zip(commands, names, strict=False)):
         first = words[0] if words else ""
         if first in LOOPS:
             stack.append([at])

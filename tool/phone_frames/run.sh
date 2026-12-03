@@ -16,10 +16,10 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 case " $* " in
   # The moments, from the script itself: nothing to build or serve.
-  *" --list "*) exec python3 "$root/tool/phone_frames/script.py" "$@" ;;
+  *" --list "*) exec uv run --quiet --no-project "$root/tool/phone_frames/script.py" "$@" ;;
 esac
 front=${PHONE_FRAMES_FRONTEND:-$root/frontend}
-free() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 # The backend's own port, a free one, so two runs never meet on one backend
 # (the build names its server: a new port is a new build unless pinned).
 api_port=${PHONE_FRAMES_PORT:-$(free)}
@@ -86,7 +86,7 @@ if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/n
   echo "$stamp" > "$web/.phone_frames"
 fi
 
-python3 -I -c '
+uv run --quiet --no-project python -I -c '
 import http.server, os, sys
 root, port = sys.argv[1], int(sys.argv[2])
 class H(http.server.SimpleHTTPRequestHandler):
@@ -109,6 +109,6 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
   [ -x "$c" ] && chrome=$c && break
 done
 cd "$root"
-uv run --no-project --with playwright --with httpx --with pillow python tool/phone_frames/phone_frames.py \
+uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/phone_frames/phone_frames.py \
   --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"

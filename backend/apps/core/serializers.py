@@ -105,7 +105,6 @@ class LobbySerializer(serializers.ModelSerializer):
         return without_usernames(data)
 
     def get_players(self, lobby: Lobby) -> list[dict]:
-        # pyrefly: ignore [missing-attribute]
         members = lobby.players.select_related("user")
         return list(LobbyMemberSerializer(members, many=True).data)
 

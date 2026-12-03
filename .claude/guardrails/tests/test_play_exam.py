@@ -9,7 +9,7 @@ model: a mistake is caught only as a sure finding in its moment quoting a rule t
 names for it; a sure finding on a clean folder fails it; an unsure one is counted and
 passes; a report whose reader read outside its folder, or has no transcript, is void.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
@@ -397,7 +397,7 @@ class TheScore(unittest.TestCase):
 
     def test_a_reader_that_hands_its_report_back_through_the_harness_is_not_void(self):
         self.answer("opus", self.right, read=False)
-        for folder, entry in self.key["folders"].items():
+        for folder, _entry in self.key["folders"].items():
             where = self.out / folder
             report = (self.reports / "opus" / f"{folder}.md").read_text()
             self.read(
@@ -470,8 +470,14 @@ class TheScore(unittest.TestCase):
         self.answer("opus", self.right)
         with contextlib.redirect_stdout(io.StringIO()):
             code = play_exam.main(
-                ["score", str(self.reports), "--out", str(self.out)]
-                + ["--key-dir", str(self.keys)]
+                [
+                    "score",
+                    str(self.reports),
+                    "--out",
+                    str(self.out),
+                    "--key-dir",
+                    str(self.keys),
+                ]
             )
         self.assertEqual(code, 2)
 

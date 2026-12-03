@@ -194,7 +194,7 @@ look state width="412" height="915":
 # One image of every screen `just screens` rendered (about 240 px wide each, name under it):
 # view this instead of opening screens one by one. Usage: just contact-sheet [folder] [out.png]
 contact-sheet folder="build/screens" out="build/screens/contact_sheet.png":
-    uv run --with pillow python tool/contact_sheet.py {{folder}} {{out}}
+    uv run --quiet tool/contact_sheet.py {{folder}} {{out}}
 
 # What a wait and a failed send look like in motion: a tap going busy then
 # done, a slow join, a failed send and its retry, a reconnect in a game; each a
@@ -204,7 +204,7 @@ loading-clips folder="build/loading_clips_webp":
     ../tool/heavy.py -- flutter test test_screens/loading_clips_test.dart \
       --dart-define=ENV=dev \
       --dart-define=CLIPS_DIR=build/loading_clips
-    python3 tool/loading_clips.py build/loading_clips {{folder}}
+    tool/loading_clips.py build/loading_clips {{folder}}
 
 # The dusk and the dawn in motion: eight frames of each and a strip, to
 # <folder>/dusk and <folder>/dawn (test/README.md). No backend.
@@ -288,24 +288,24 @@ playtest-pack width="390":
 # (ArtSet.retired, or a dated removedOnPurpose line in the file). The test
 # test/design_system/asset_release_test.dart holds the bundle to this list.
 record-assets:
-    python3 tool/record_release_assets.py
+    uv run --quiet tool/record_release_assets.py
 
 # Regenerate Shadow paper's art in assets/skins/ from docs/design/art/
 # (resized). Deterministic. Needs uv.
 skin-art:
-    uv run --with pillow python tool/skin_art.py
+    uv run --quiet tool/skin_art.py
 
 # Make the five card back masters (docs/design/art/card-backs/*.jpg) from the
 # raw generated pictures in card-backs/raw/ (grade, mirror, grain, lip shadow;
 # PROVENANCE.md there). Deterministic. Run `just skin-art` after. Needs uv.
 card-back-art:
-    uv run --with pillow --with numpy --with scipy python tool/card_back_art.py
+    uv run --quiet tool/card_back_art.py
 
 # Regenerate the app icon, the launch marks and the web icons from
 # docs/design/art/ (docs/design/app-icon.md). Deterministic. Needs uv.
 # Usage: just app-icon [preview-dir]   (a folder: also each candidate's layers)
 app-icon preview="":
-    uv run --with pillow python tool/app_icon.py {{ if preview == "" { "" } else { "--preview " + preview } }}
+    uv run --quiet tool/app_icon.py {{ if preview == "" { "" } else { "--preview " + preview } }}
 
 # Generate visual diff report from golden test failures
 flutter-golden-report *ARGS:

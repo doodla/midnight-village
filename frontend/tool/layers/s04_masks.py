@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+
 from lib import *
 
 I = load(WORK + "night-village.jpg")
@@ -32,7 +33,7 @@ for _ in range(4000):
     p = pts[rng.choice(len(pts), 3, replace=False)]
     try:
         c = fit(p)
-    except Exception:
+    except Exception:  # noqa: BLE001, S112 (three points that fit no circle are skipped)
         continue
     if not (90 < c[2] < 120):
         continue
@@ -40,8 +41,11 @@ for _ in range(4000):
     n = (d < 1.5).sum()
     if n > best[0]:
         best = (n, c)
-cx, cy, r = best[1]
-for it in range(8):
+circle = best[1]
+if circle is None:
+    raise SystemExit("no circle of radius 90 to 120 px fits the moon's edge")
+cx, cy, r = circle
+for _it in range(8):
     d = np.abs(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) - r)
     keep = d < 2.5
     cx, cy, r = fit(pts[keep])

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Fails when an instruction file names a path, a section or a recipe that is not there.
 
 Every tracked Markdown file is an instruction to someone (skills included), and so is
@@ -267,7 +271,7 @@ def recipe_names(staged: bool) -> set[str]:
         src = ROOT / j
         if staged:
             tmp = (
-                Path(os.environ.get("TMPDIR", "/tmp"))
+                Path(os.environ.get("TMPDIR", "/tmp"))  # noqa: S108 (the system temp folder)
                 / f"links_{os.getpid()}_{j.replace('/', '_')}"
             )
             tmp.write_text(git("show", f":{j}"))

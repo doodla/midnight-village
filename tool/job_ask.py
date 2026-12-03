@@ -120,10 +120,10 @@ def ask_all() -> int:
         flush=True,
     )
     found = [answer(p, began, waiting=False) for p in paths]
-    for i, (path, (_, _, _, code)) in enumerate(zip(paths, found)):
+    for i, (path, (_, _, _, code)) in enumerate(zip(paths, found, strict=False)):
         if code == 3 and 1 not in (f[3] for f in found):
             found[i] = answer(path, began, say=lambda _line: None)
-    for path, (state, changed, _, _) in zip(paths, found):
+    for path, (state, changed, _, _) in zip(paths, found, strict=False):
         lines = jobs.describe(state, path, changed)
         print(lines[0])
         for line in lines[1:]:

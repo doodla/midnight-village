@@ -22,7 +22,6 @@ import base64
 import io
 import re
 
-
 # The map pass counts an action as the step's own when it left this soon after the
 # finger (s); the measured pass, slowed, gets ACT_WAIT to send it.
 ACT_SOON = 1.0
@@ -96,7 +95,9 @@ def differs(a, b, threshold=24, blur=2, shift=2):
             there = (max(0, -dx), max(0, -dy), w + min(0, -dx), h + min(0, -dy))
             diff = ImageChops.difference(a.crop(here), b.crop(there))
             hist = diff.point(lambda v: 255 if v > threshold else 0).histogram()
-            best = min(best, hist[255] / max(1, (here[2] - here[0]) * (here[3] - here[1])))
+            best = min(
+                best, hist[255] / max(1, (here[2] - here[0]) * (here[3] - here[1]))
+            )
     return best
 
 

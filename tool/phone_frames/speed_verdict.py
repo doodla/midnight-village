@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Is a change faster or slower on a phone? One command, one verdict per moment.
 
     just speed-verdict <base> [<head>] [--moments a,b] [--runs N] [--cpu C] [--out dir]
@@ -35,6 +39,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -75,7 +80,9 @@ def commit(ref):
     try:
         return git("rev-parse", "--verify", f"{ref}^{{commit}}")
     except subprocess.CalledProcessError:
-        raise SystemExit(f"[speed-verdict] {ref!r} is not a commit here (git fetch?)")
+        raise SystemExit(
+            f"[speed-verdict] {ref!r} is not a commit here (git fetch?)"
+        ) from None
 
 
 def cache_dir():
@@ -104,7 +111,11 @@ def checkout(sha):
 def port_for(place):
     """A port that stays the same for a checkout (its build names the server's port,
     so a new port is a new build), or a free one when that is taken."""
-    preferred = 20000 + int(hashlib.sha1(str(place).encode()).hexdigest(), 16) % 9000
+    preferred = (
+        20000
+        + int(hashlib.sha1(str(place).encode(), usedforsecurity=False).hexdigest(), 16)
+        % 9000
+    )
     for port in (preferred, 0):
         s = socket.socket()
         try:
@@ -281,7 +292,7 @@ def main(argv):
             ],
         )
         took = time.monotonic() - t0
-        run = {
+        run: dict[str, Any] = {
             "name": name,
             "code": code,
             "seconds": round(took),
@@ -299,9 +310,8 @@ def main(argv):
         said = "measured" if not (run["lost"] or run["failed"]) else "LOST"
         print(f"[speed-verdict] {name}: {said} in {took / 60:.1f} min", flush=True)
         if run["lost"] or run["failed"]:
-            why = (
-                run["failed"] or f"lost at {run['lost']['at']!r}: {run['lost']['why']}"
-            )
+            lost = run["lost"] or {}
+            why = run["failed"] or f"lost at {lost.get('at')!r}: {lost.get('why')}"
             print(f"  {why}\n  log: {log}", file=sys.stderr, flush=True)
             if spare[label]:
                 spare[label] -= 1
