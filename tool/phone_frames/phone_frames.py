@@ -43,6 +43,9 @@ from playwright.async_api import async_playwright
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "chrome_bench"))
+from capture import Capture  # noqa: E402
+
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Mobile Safari/537.36"
@@ -322,6 +325,11 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 "--ignore-gpu-blocklist",
             ],
         )
+        # Chrome's own trace of the measured pass (`--trace`): what each frame was
+        # spent on (tool/chrome_bench/causes.py reads it beside the .raw.json).
+        capture = Capture(browser, args.trace) if measuring and args.trace else None
+        if capture:
+            await capture.start()
         ctx, P = await phone(browser, args, measuring, film)
         gpu = await P.page.evaluate(
             """() => { const g = document.createElement('canvas').getContext('webgl2');
@@ -360,6 +368,8 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 bots, api, seen, me, tokens, args.seeded.forced, seats.bots(True)
             )
             more, lost = await leg(run, ctx, script.guest_leg(run, table, seats))
+        if capture:
+            await capture.stop()
         await browser.close()
     return runs, gpu, lost
 
@@ -402,6 +412,12 @@ def options():
     )
     a.add_argument("--analyse", default="", help="report a saved .raw.json again")
     a.add_argument("--film", default="", help="keep every frame here, and its strips")
+    a.add_argument(
+        "--trace",
+        default="",
+        help="keep Chrome's trace of the measured pass here (large: use --moments;"
+        " the trace slows the phone, so its run's times are not numbers)",
+    )
     a.add_argument(
         "--width",
         type=int,

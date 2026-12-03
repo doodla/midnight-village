@@ -52,6 +52,9 @@ RECORDER = r"""
       .join(' / ');
   };
   R.sem = sem;
+  // One mark Chrome's trace also holds (`--trace`): it ties the page's clock to the trace's.
+  R.mark = 'pf-clock-' + Math.random().toString(36).slice(2);
+  R.markAt = performance.mark(R.mark).startTime;
   const scan = (t) => {
     if (!R.want) return;
     const text = sem();
@@ -96,6 +99,15 @@ RECORDER = r"""
   new PerformanceObserver(l => { for (const e of l.getEntries())
     R.lt.push([e.startTime, e.duration]); }).observe({type: 'longtask', buffered: true});
   window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
+  // Memory once a second: the script heap, and the drawing library's own (CanvasKit's
+  // wasm memory, which only grows).
+  R.mem = [];
+  setInterval(() => {
+    const ck = window.flutterCanvasKit;
+    R.mem.push([performance.now(),
+      performance.memory ? performance.memory.usedJSHeapSize : 0,
+      ck && ck.HEAPU8 ? ck.HEAPU8.length : 0]);
+  }, 1000);
   for (const k of ['pointerdown', 'pointerup'])
     window.addEventListener(k, e => R.touches.push([k, e.timeStamp]), true);
 })();
