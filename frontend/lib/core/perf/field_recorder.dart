@@ -69,6 +69,11 @@ class FieldRecorder implements PerfRecorder {
   final screens = <ScreenRecord>[];
   final frames = <String, FrameStats>{};
 
+  /// The frames drawn while a change of screen moved, per declared change
+  /// (`PhaseChange.name`): kept here for the speed report, not sent.
+  final moves = <String, FrameStats>{};
+  final _moving = <({String name, double from, double? to})>[];
+
   /// When the app's first frame was drawn (ms since the page opened).
   double? firstFrameAt;
 
@@ -126,6 +131,8 @@ class FieldRecorder implements PerfRecorder {
     sockets.clear();
     screens.clear();
     frames.clear();
+    moves.clear();
+    _moving.clear();
     _down.clear();
   }
 
@@ -394,6 +401,24 @@ class FieldRecorder implements PerfRecorder {
     screenChanged?.call(name);
   }
 
+  @override
+  void moving(String? change) {
+    final at = now();
+    if (_moving.lastOrNull case final last? when last.to == null) {
+      _moving.last = (name: last.name, from: last.from, to: at);
+    }
+    if (change != null) _keep(_moving, (name: change, from: at, to: null), 64);
+  }
+
+  String? _moveAt(double at) {
+    for (final move in _moving.reversed) {
+      if (move.from <= at) {
+        return move.to == null || at <= move.to! ? move.name : null;
+      }
+    }
+    return null;
+  }
+
   /// Told each new screen's name (the quiet mode's beacon: `FieldBeacon`).
   void Function(String screen)? screenChanged;
 
@@ -442,6 +467,16 @@ class FieldRecorder implements PerfRecorder {
             total,
             rest: rest,
           );
+      if (_moveAt(start) case final change?) {
+        moves
+            .putIfAbsent(change, FrameStats.new)
+            .add(
+              timing.buildDuration.inMicroseconds / 1000,
+              timing.rasterDuration.inMicroseconds / 1000,
+              total,
+              rest: false,
+            );
+      }
       _recent.addLast((start, end, total));
       if (_recent.length > 600) _recent.removeFirst();
       // A tap that finished before its last frames' timings came in.

@@ -48,10 +48,10 @@ class _DemoState extends State<_Demo> {
     });
   }
 
-  SceneKind? _between(int from, int to) => switch ((from, to)) {
-    (0, 1) => SceneKind.dusk,
-    (2, 3) => SceneKind.dawn,
-    _ => null,
+  PhaseChange _between(int from, int to) => switch ((from, to)) {
+    (0, 1) => const PhaseChange('deal', scene: SceneKind.dusk, beats: []),
+    (2, 3) => const PhaseChange('dawn', scene: SceneKind.dawn, beats: []),
+    _ => PhaseChange.crossfade,
   };
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
@@ -79,7 +79,7 @@ class _DemoState extends State<_Demo> {
       onKeyEvent: _key,
       child: SceneSwitcher<int>(
         stage: _stage,
-        sceneBetween: _between,
+        changeBetween: _between,
         child: switch (_stage) {
           0 => const _Table(),
           1 => const _Card(),

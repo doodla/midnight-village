@@ -161,6 +161,34 @@ void main() {
     expect(f.restPerMinute, closeTo(60 / 64, 0.001));
   });
 
+  test('the frames drawn while a change moves are also counted under its '
+      'name, long ones among them; none after it settles', () {
+    var t = 0.0;
+    final recorder = FieldRecorder(now: () => t, controlAt: (_, _) => null);
+    recorder.screen('talk');
+    FrameTiming frame(double startMs, double totalMs) => FrameTiming(
+      vsyncStart: (startMs * 1000).round(),
+      buildStart: (startMs * 1000).round(),
+      buildFinish: (startMs * 1000 + 2000).round(),
+      rasterStart: (startMs * 1000 + 2000).round(),
+      rasterFinish: ((startMs + totalMs) * 1000).round(),
+      rasterFinishWallTime: ((startMs + totalMs) * 1000).round(),
+    );
+    t = 100;
+    recorder.moving('dawn');
+    t = 400;
+    recorder.moving(null);
+    recorder.takeTimings([frame(50, 10), frame(150, 40), frame(300, 8)]);
+    recorder.takeTimings([frame(500, 60)]);
+    final dawn = recorder.moves['dawn']!;
+    expect(dawn.frames, 2);
+    expect([dawn.over16, dawn.over32, dawn.over50], [1, 1, 0]);
+    expect(dawn.worst, 40);
+    expect(recorder.frames['talk']!.frames, 4, reason: 'and per screen');
+    recorder.clear();
+    expect(recorder.moves, isEmpty);
+  });
+
   test('a path loses its ids, codes and query', () {
     expect(
       cleanPath('https://x.example/api/onuw/games/123/vote/?t=abc'),

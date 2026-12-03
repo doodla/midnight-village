@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'phase_change.dart';
 
 part 'card_flight_boxes.dart';
 
@@ -16,13 +17,21 @@ enum CardFlightTag {
 
 /// Where a change of screen can carry a card from one screen to the next
 /// (the table shell, around its `SceneSwitcher`): the [stage] is the screen
-/// shown, as the switcher has it. A card flies only from the screen shown
-/// just before the one it lands on ([CardFlightFrom] to [CardFlightTo]), so
-/// a screen between them (05) means no flight.
+/// shown, as the switcher has it, and [changeBetween] the change it plays.
+/// A card flies only where that change declares it ([Carry]: tags, from a
+/// [CardFlightFrom] to a [CardFlightTo]), in its carry beat, and only from
+/// the screen shown just before the one it lands on, so a screen between
+/// them (05) means no flight. The next change lands every card in flight.
 class CardFlight<T> extends StatefulWidget {
-  const CardFlight({super.key, required this.stage, required this.child});
+  const CardFlight({
+    super.key,
+    required this.stage,
+    required this.changeBetween,
+    required this.child,
+  });
 
   final T stage;
+  final PhaseChange Function(T from, T to) changeBetween;
   final Widget child;
 
   /// The flying card's picture, for a test to find it.
@@ -45,8 +54,12 @@ class _CardFlightState<T> extends State<CardFlight<T>> {
   void didUpdateWidget(CardFlight<T> old) {
     super.didUpdateWidget(old);
     if (old.stage == widget.stage) return;
+    for (final land in [..._sky.landings]) {
+      land();
+    }
     _sky.before = old.stage;
     _sky.stage = widget.stage;
+    _sky.change = widget.changeBetween(old.stage, widget.stage);
   }
 
   @override
@@ -58,7 +71,11 @@ class _CardFlightState<T> extends State<CardFlight<T>> {
 class _Sky {
   Object? stage;
   Object? before;
-  final from = <CardFlightTag, _Spot>{};
+  PhaseChange? change;
+  final from = <Object, _Spot>{};
+
+  /// The flights in the air: each lands at once when called.
+  final landings = <VoidCallback>{};
 }
 
 /// One end of a flight: the box its picture is drawn in, and whether it is
@@ -110,7 +127,8 @@ class _SpotScope extends InheritedWidget {
 class CardFlightFrom extends StatefulWidget {
   const CardFlightFrom({super.key, required this.tag, required this.child});
 
-  final CardFlightTag tag;
+  /// A [CardFlightTag], or any other tag a change's [Carry] names.
+  final Object tag;
   final Widget child;
 
   @override
@@ -153,8 +171,10 @@ class _CardFlightFromState extends State<CardFlightFrom> {
 }
 
 /// Where a card lands ([tag]): when the screen it is on comes straight after
-/// the one its card took off from, the card is carried from there to the
-/// [CardFlightPicture] inside [child] over [Motion.carry] on [Motion.curve],
+/// the one its card took off from, and the change declares the carry, the
+/// card is carried from there to the [CardFlightPicture] inside [child] in
+/// the change's carry beat on [Motion.curve] (several declared to one tag:
+/// each from its place, gathering here),
 /// drawn above both screens as [flying] (its picture at rest, laid out at the
 /// size it lands at); only the picture in [child] is hidden until it lands,
 /// and shown in the frame the flying one goes: the rest of [child] is drawn
@@ -170,7 +190,7 @@ class CardFlightTo extends StatefulWidget {
     required this.child,
   });
 
-  final CardFlightTag tag;
+  final Object tag;
   final WidgetBuilder? flying;
   final Widget child;
 
@@ -183,8 +203,13 @@ class _CardFlightToState extends State<CardFlightTo>
   final _spot = _Spot(null);
   final _portal = OverlayPortalController();
   AnimationController? _flight;
+  Animation<double>? _time;
   Rect? _from;
+
+  /// The other cards gathering here, each from where it was drawn.
+  var _also = <Rect>[];
   var _asked = false;
+  _Sky? _sky;
 
   @override
   void didChangeDependencies() {
@@ -194,29 +219,57 @@ class _CardFlightToState extends State<CardFlightTo>
     _takeOff();
   }
 
+  static Rect? _drawn(_Spot spot) {
+    final picture = spot.picture;
+    return picture != null && picture.attached && picture.hasSize
+        ? picture.drawnRect
+        : spot.lastRect;
+  }
+
   void _takeOff() {
     final sky = _SkyScope.of(context);
-    final from = sky?.from[widget.tag];
-    if (sky == null || from == null || from.stage != sky.before) return;
-    final duration = Motion.within(context, Motion.carry);
-    final picture = from.picture;
-    final rect = picture != null && picture.attached && picture.hasSize
-        ? picture.drawnRect
-        : from.lastRect;
-    if (widget.flying == null || duration == Duration.zero || rect == null) {
+    final change = sky?.change;
+    final beat = change?.beat(BeatKind.carry);
+    if (sky == null || change == null || beat == null) return;
+    final spots = [
+      for (final carry in change.carries)
+        if (carry.to == widget.tag)
+          if (sky.from[carry.from] case final spot?
+              when spot.stage == sky.before)
+            if (_drawn(spot) != null) spot,
+    ];
+    final duration = Motion.within(context, beat.at + beat.length);
+    if (widget.flying == null || duration == Duration.zero || spots.isEmpty) {
       return;
     }
-    sky.from.remove(widget.tag);
-    from.hidden.value = true;
+    final rect = _drawn(spots.first)!;
+    for (final from in spots) {
+      from.hidden.value = true;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        sky.from.removeWhere((_, spot) => spot == from);
+      });
+    }
     _spot.hidden.value = true;
     _from = rect;
-    _flight = AnimationController(vsync: this, duration: duration)
-      ..addStatusListener((status) {
-        // Drawn once more where it lands, then the card itself is.
-        if (status != AnimationStatus.completed) return;
-        SchedulerBinding.instance.scheduleFrameCallback((_) => _land());
-      });
-    _spot.flight = _flight;
+    _also = [for (final from in spots.skip(1)) _drawn(from)!];
+    final flight = _flight =
+        AnimationController(vsync: this, duration: duration)
+          ..addStatusListener((status) {
+            // Drawn once more where it lands, then the card itself is.
+            if (status != AnimationStatus.completed) return;
+            SchedulerBinding.instance.scheduleFrameCallback((_) => _land());
+          });
+    _time = beat.at == Duration.zero
+        ? flight
+        : CurvedAnimation(
+            parent: flight,
+            curve: Interval(
+              beat.at.inMicroseconds / duration.inMicroseconds,
+              1,
+            ),
+          );
+    _spot.flight = _time;
+    _sky = sky..landings.add(_land);
     // Its clock starts once the frame it takes off in is drawn: that frame
     // builds the whole board, and a slow one would eat the start of the move.
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -226,15 +279,18 @@ class _CardFlightToState extends State<CardFlightTo>
   }
 
   void _land() {
+    _sky?.landings.remove(_land);
     if (!mounted || _from == null) return;
     _from = null;
+    _also = [];
     _flight?.stop();
     _spot.hidden.value = false;
-    if (_portal.isShowing) _portal.hide();
+    if (_hideSoon(_portal)) setState(() {});
   }
 
   @override
   void dispose() {
+    _sky?.landings.remove(_land);
     _flight?.dispose();
     super.dispose();
   }
@@ -242,17 +298,32 @@ class _CardFlightToState extends State<CardFlightTo>
   @override
   Widget build(BuildContext context) => OverlayPortal(
     controller: _portal,
-    overlayChildBuilder: (context) => switch ((_from, _flight)) {
+    overlayChildBuilder: (context) => switch ((_from, _time)) {
       (final from?, final flight?) => IgnorePointer(
         child: ExcludeSemantics(
-          child: _Flying(
-            flight: flight,
-            from: from,
-            to: _spot,
-            child: KeyedSubtree(
-              key: CardFlight.flyingKey,
-              child: widget.flying!(context),
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              for (final (i, also) in _also.indexed)
+                _Flying(
+                  flight: flight,
+                  from: also,
+                  to: _spot,
+                  child: KeyedSubtree(
+                    key: ValueKey(('card-flight', i)),
+                    child: widget.flying!(context),
+                  ),
+                ),
+              _Flying(
+                flight: flight,
+                from: from,
+                to: _spot,
+                child: KeyedSubtree(
+                  key: CardFlight.flyingKey,
+                  child: widget.flying!(context),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -263,6 +334,22 @@ class _CardFlightToState extends State<CardFlightTo>
       child: _SpotScope(spot: _spot, child: widget.child),
     ),
   );
+}
+
+/// Hides [portal]; while the tree is being built (the next change landing a
+/// card in the air) a portal cannot be, so it goes after that frame, and true
+/// says its child must be drawn empty in this one.
+bool _hideSoon(OverlayPortalController portal) {
+  if (!portal.isShowing) return false;
+  final binding = SchedulerBinding.instance;
+  if (binding.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+    portal.hide();
+    return false;
+  }
+  binding.addPostFrameCallback((_) {
+    if (portal.isShowing) portal.hide();
+  });
+  return true;
 }
 
 /// A part of a landing card that lies over its picture (the owner's token on
@@ -302,7 +389,7 @@ class _CardFlightAboveState extends State<CardFlightAbove> {
     if (flying) {
       _portal.show();
     } else {
-      _portal.hide();
+      _hideSoon(_portal);
     }
   }
 

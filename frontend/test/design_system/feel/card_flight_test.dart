@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/card_flight.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/paper_flip.dart';
 
 import '../../helpers/finger.dart' show fingerFrame;
@@ -37,9 +39,20 @@ class _Stages extends StatelessWidget {
   /// How the take-off picture is drawn over its place (a turn, a scale).
   final Matrix4? drawn;
 
+  /// Into the landing screen the card is carried; every other change is a
+  /// crossfade.
+  static PhaseChange _between(int from, int to) => to == 2
+      ? const PhaseChange(
+          'carry',
+          beats: [Beat.carry(length: Motion.carry)],
+          carries: [Carry(CardFlightTag.own, CardFlightTag.own)],
+        )
+      : PhaseChange.crossfade;
+
   @override
   Widget build(BuildContext context) => CardFlight<int>(
     stage: stage,
+    changeBetween: _between,
     child: Stack(
       children: [
         Positioned(

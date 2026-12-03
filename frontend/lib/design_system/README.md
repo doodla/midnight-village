@@ -49,8 +49,21 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 - `Ambient.continuous` is only for something whose job is to show a wait (`WaitingSign`, `LanternMark`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.
 
-## Scene changes (the dusk and the dawn)
+## Changes of screen (`PhaseChange`, the dusk and the dawn)
 
+- A change of screen is declared once, as a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`):
+  what stays, what is carried, and the beats of what leaves and lands on one clock.
+  The shell plays it (`SceneSwitcher`, `CardFlight`);
+  a screen never times its own arrival. The game's are in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`);
+  a change not there is the crossfade.
+- Nothing in a change waits: the arriving screen takes touches from the first frame its part lands, and a touch on it, or the next change, settles the change at
+  once. A change into a screen still loading holds on that screen's frame and finishes there;
+  it is never a second fade. `frontend/test/features/game/presentation/act_time_test.dart` fails a declared change that makes a control usable later than main does.
+- A change moves only what is already painted:
+  a slide, a fold, one fade of a layer. No blur, no filter, no new full-screen layer.
+  Reduce motion: one crossfade of `reduced` (none: a cut) to the settled screen.
+- A carried card is face down in every frame (`CardFlight`); what a change brings is decoded while the screen before it is up (`TableChanges.ready`, `ArtAhead`).
+- A named part (`ChangePart`: the header, the board, the foot) and a sky between the screens (`ChangeSky`, on the change's one clock) are declared but no change uses them yet.
 - A full-screen tap that only finishes a motion (10, 11) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder
@@ -121,7 +134,7 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 - `frontend/lib/design_system/primitives/role_sheet_body.dart`: `RoleSheetBody`, `RoleHead`. The role sheet's words (03b, opened by holding any role card): the portrait and ...
 - `frontend/lib/design_system/primitives/rule.dart`: `Rule`, `SideRule`. A line that parts one thing from the next on a plain screen, and nothing at all ...
 - `frontend/lib/design_system/primitives/scene_arrival.dart`: `SceneArrival`, `ArrivalShift`. Told to the screen that is arriving in a scene (`SceneSwitcher`): how far the ...
-- `frontend/lib/design_system/primitives/scene_switcher.dart`: `SceneKind`, `SceneSwitcher`. Shows `child` and, when `stage` changes, takes the change over: a crossfade ...
+- `frontend/lib/design_system/primitives/scene_switcher.dart`: `SceneSwitcher`. Shows `child` and, when `stage` changes, plays the change `changeBetween` ...
 - `frontend/lib/design_system/primitives/scrap_label.dart`: `ScrapLabel`. The visible word of something that is tapped as a whole (the deck box's ...
 - `frontend/lib/design_system/primitives/screen_frame.dart`: `TopArtLayout`, `FrameMark`, `ScreenFrame`. A whole screen, laid out as a stack.
 - `frontend/lib/design_system/primitives/screen_frame_layout.dart`: `FadingScroll`. A part of a body that scrolls only when it cannot fit.
@@ -177,6 +190,8 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 - `frontend/lib/design_system/feel/card_flight.dart`: `CardFlightTag`, `CardFlight`, `CardFlightFrom`, `CardFlightTo`, `CardFlightAbove`, `CardFlightPicture`. Where a change of screen can carry a card
   from one screen to the next (the ...
 - `frontend/lib/design_system/feel/haptics.dart`: `Haptics`, `OpenDay`. The game's touch feedback (`docs/design/feel.md`, section 3): the only place ...
+- `frontend/lib/design_system/feel/phase_change.dart`: `SceneKind`, `PartMove`, `BeatKind`, `Beat`, `Carry`, `ChangeSky`, `PhaseChange`, `ChangeScope`, `ChangePart`. One change of phase, declared once
+  and played by the shell (`SceneSwitcher` and ...
 - `frontend/lib/design_system/feel/press.dart`: `PressBuilder`, `Pressable`, `PressLayer`, `RenderPressLayer`, `PressScope`, `PressFade`, `RenderPressFade`, `PressSink`, `RenderPressSink`. Draws a
   part's own answer to a finger: `press` runs from 0 (at rest) to 1 (all ...
 - `frontend/lib/design_system/feel/press_paint.dart`: `PressDecoration`, `RenderPressDecoration`, `PressSettle`, `PressHandedOver`. A part's paper under a finger, drawn by paint alone: `rest` at rest,

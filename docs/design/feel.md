@@ -108,11 +108,11 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `press` | 90 ms | A button going down and coming back; a quiet word dimming; your card turning back to its cover and dipping under a finger (04) |
 | `quick` | 160 ms | A pick: card, row or chip lifts (4 to 8 px) and its outline; a row or card dimming; your card turning to its face (04) |
 | `settle` | 260 ms | A part of a screen arriving: the shell's crossfade; a count row or night step landing |
-| `carry` | 450 ms | 04's card to "You" (`CardFlight`) |
+| `carry` | 450 ms | 04's card to "You" (`CardFlight`, the carry of `TableChanges.nightFalls`) |
 | `reveal` | 400 ms | The end board's held beats |
 | `stagger` | 150 ms | Between one row and the next turning (the end board) |
 | `beat` | 1200 ms | Nothing today |
-| `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else: one screen moves on a paper edge for the first 85% of it, the other stays; the destination's header travels further than its screen and its layers (the moon, the clouds; the roofs, the sun, the birds) each travel their own distance |
+| `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else (`TableChanges`): one screen moves on a paper edge for the first 85% of it, the other stays. The dusk: 04 comes down, its header picture further than the sheet, the clouds drift in and the moon comes last. The dawn: the night sinks away and the talk stays still; in its header the hills, the roofs and the gallows rise into place from below, the sun comes up its arc behind them and the birds drift in |
 | `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |
 | `slowAfter` | 5 s | A wait that has lasted this long is named once, plainly: "Still on its way." (issue 10) |
 | `waitLoop` | 1500 ms | One round of the sign of life: three paper lanterns lit one after another (issue 10) |
@@ -233,7 +233,7 @@ One row per moment ("Today": what the code does where it is not yet the target).
 | The card arrives (first game) | The `hold` ring breathes three times (1.4 s each), then stands still on the card: the same ring and word, nothing drawing. A touch ends a breath under way (the ring is still at once) | 3 × 1400 ms | Ring still, visible | exists |
 | A tap on "Ready" before holding | The ring breathes once more, then rests; on a phone that has learned it, "Ready" shows the ring for 3 s; the button does not move | 1400 ms; 3 s | Ring still, visible | exists |
 | "Ready" tapped | "Ready ✓", settled (no fill or outline), the pips count up on the tap, not on the answer. No vibration | `press` | Cut | exists |
-| Everyone ready, or the backstop | All phones go to the board together; night to night, so a plain crossfade, no wipe | `settle` | Cut | exists |
+| Everyone ready, or the backstop | All phones go to the board together (`TableChanges.nightFalls`): the board fades in over 04 while 04's card, face down, flies to "You" and shrinks to its size there; no wipe | `settle`; the card `carry` | Cut, the card in its place | exists |
 
 ### Night action (06)
 
@@ -273,7 +273,7 @@ nothing is held back.
 | 300 ms to 5 s | Three paper lanterns hung from the header's edge, coming in over `settle`, lit one after another over `waitLoop` | Burning steadily, in view |
 | 5 s on | The same, with "Still on its way." under them (its place kept from the first frame), fading in; nothing on the screen moves | Cut in |
 | A fetch failing (offline, a 5xx) | "One moment" with "Try again" (the fetch now instead of at its next turn: the opening, 04, 08 and 09 offer it), alone on one line where the lanterns hung; it is made again by itself with backoff | Same |
-| The answer | The screen's content crossfades in (`settle`) over the frame; one wait is one key, so the wait is never faded into itself | Cut |
+| The answer | 04, the board, 08 and 09: the content takes the frame's place where it stands, with no fade; a change that brought the frame waits on it (held) and finishes when the answer comes. The end board's results crossfade in (`settle`); one wait is one key, so the wait is never faded into itself | Cut |
 | Over a screen already shown, the phone loses the server | "One moment" settles in over the top; the screen and the seat stay | Cut in |
 | A tap's request in flight | The tapped control's busy mark in the frame of the tap, busy until the next screen is up; its flame breathes for as long as the request is on its way, with no rest: its job is to show the wait (`Ambient.continuous`) | Same |
 | A tap's request that failed | Words and "Try again" above the control, nothing else moves; or the server's reason with no button | Same |
@@ -313,7 +313,7 @@ nothing is held back.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Host taps "Play again" | The busy mark on that button only ("Edit deck" and "Leave" dim and take nothing), until 02 is up; every phone then takes the same dusk as the first deal | the dusk (the deal's first row) | Cut | exists |
+| Host taps "Play again" | The busy mark on that button only ("Edit deck" and "Leave" dim and take nothing), until 02 is up; every phone then crossfades to it, as every change not declared otherwise | `settle` | Cut | exists |
 | Guest waits | "{host} deals next." and a quiet "Leave" word that dims while pressed; no button | `press` | Same | exists |
 
 ### Everywhere

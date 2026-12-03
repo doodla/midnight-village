@@ -213,7 +213,7 @@ void main() {
 
     testWidgets(
       'a tap in the first frames reaches the talk\'s own button (a night '
-      'that told nothing: no sheet comes up over it)',
+      'that told nothing: no sheet comes up over it) and settles the dawn',
       (tester) async {
         final s = await _atNight(tester);
         s.answerMe(recordedMe('me_discussion_choose_villager'));
@@ -236,8 +236,11 @@ void main() {
         );
         await tester.pump(_ms * 20);
         expect(s.posts('/ready/'), 1, reason: 'sent mid-scene');
-        expect(find.byType(NightBoard), findsOneWidget, reason: 'still going');
-        await tester.pump(Motion.scene);
+        expect(
+          find.byType(NightBoard),
+          findsNothing,
+          reason: 'the touch settled the dawn',
+        );
         await s.close(tester);
       },
     );
@@ -555,14 +558,15 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('04 to the night board (night to night)', (tester) async {
+    testWidgets('04 to the night board (night to night): the board fades '
+        'in while the card is carried, no wipe', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_ready'));
       await s.settle(tester);
       s.answerMe(recordedMe('me_choose_prompt_seer'));
       s.resume();
       await _begun(tester, find.byType(NightBoard));
       expect(_sceneArt, findsNothing);
-      await tester.pump(Motion.settle + _ms * 3);
+      await tester.pump(Motion.carry + _ms * 3);
       await tester.pump();
       expect(find.byType(YourCardScreen), findsNothing);
       await s.close(tester);
