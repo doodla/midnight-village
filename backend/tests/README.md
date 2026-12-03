@@ -47,8 +47,12 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what
-  the viewer must not know tell it the same bytes. A no-leak test asks `seen_by(seat)`
-  (`backend/tests/privacy/two_deals.py`) for both games' every byte, never a word scan.
+  the viewer must not know tell it the same bytes. The viewers are the host and seat 1, each
+  holding every role; their cases (`backend/tests/privacy/cases.py`, made from the role
+  registry) change every place each may not know, and every route and socket frame reaches a
+  viewer or is listed with its reason. A no-leak test asks `seen_by(seat)`
+  (`backend/tests/privacy/two_deals.py`) for both games' every byte, never a word scan. The
+  leaks it must catch are recorded breaks (`tool/breaks_leaks.py`, `just prove-guards`).
 - `backend/tests/core/test_channel_layer.py` runs against a real Redis (`REDIS_TEST_URL`, else a
   `redis-server` from PATH, else skipped; on CI it fails instead).
 

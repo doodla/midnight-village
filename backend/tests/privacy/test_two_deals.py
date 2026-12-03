@@ -2,264 +2,63 @@
 """Two games that differ only in what one seat must not know tell that seat the same bytes.
 
 Principle 2, tested as the property (non-interference), not as words to look for: the
-same seeded game is played twice, seat for seat, and the second game changes one hidden
-thing. What can be hidden from a seat is every other seat's card, every centre card and
-every other seat's vote before the reveal, so the second game:
-
-- swaps two other seats' cards (a werewolf's seat moves);
-- swaps the cards of the seat whose pick lands on the viewer, so a Robber or a
-  Troublemaker takes or moves the viewer's card in one game only;
-- exchanges a seat's card with a centre card (the count at the table changes);
-- reorders the centre, for a viewer whose night picks from the centre;
-- changes the card a pick of the viewer's that reads nothing lands on (the two seats a
-  Troublemaker swaps, the centre card the Drunk takes, and either for a Doppelganger
-  copying one);
-- moves another seat's first vote onto the viewer, or off it.
+same seeded game is played twice, seat for seat, and the second game changes hidden
+things. What can be hidden from a seat is every other seat's card, every centre card and
+every other seat's vote before the reveal. The viewers are the host and seat 1, each
+holding every role in turn; for each, the cases (cases.py) between them change every
+place it may not know, and besides move its own card (``hit``) and the card its pick
+that reads nothing lands on (``blind-pick``); two more move another seat's first vote
+onto the viewer, or off it.
 
 Everything the viewer is told until the vote's last lock must be byte-identical (what it
 is told, and what it may rightly learn: two_deals.py); only that comparison failing says
 "learns". Each case also checks, from the database, that its two games really differed in
 exactly what it claims to change: a case whose games are the same proves nothing and fails
 as a ``ScriptError``, as does a scripted move the server refuses. The cases come from the
-engine's role table (each role a viewer, each role a changed card); the routes from the
-urlconf.
+engine's role table; the routes from the urlconf, the frames from the consumers, and a
+route or frame no game reaches is named with its reason (``NO_CARD``, ``AFTER_THE_END``).
 """
 
 from __future__ import annotations
 
-import re
+import inspect
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
-from apps.onuw.engine.choose import pick_shapes
-from apps.onuw.engine.roles import ROLE_REGISTRY, ActionType
+from apps.core.consumers import LobbyConsumer
+from apps.onuw.consumers import GameConsumer
+from apps.onuw.engine.roles import ROLE_REGISTRY
+from tests.privacy.cases import (
+    KINDS,
+    PAIRED,
+    VIEWERS,
+    blind_roles,
+    cases,
+    changed_cards,
+    deal,
+    unknown,
+)
 from tests.privacy.sockets import SOCKETS
 from tests.privacy.two_deals import (
-    CENTRE,
     Plan,
     Seat,
-    copies,
-    deck_pool,
     first_difference,
-    first_shape,
-    reads,
+    methods_of,
+    route_of,
+    routes,
     script_check,
+    told,
 )
 
 pytestmark = [pytest.mark.django_db, pytest.mark.uses_timers]
 
-VIEWER = 1  # never the host (seat 0), never the last to lock its vote
-PAIRED = ("Mason",)  # cards a deck holds two of or none (engine/validation.py)
-MOVES = {ActionType.SWAP_WITH_PLAYER, ActionType.SWAP_OTHERS}
-OWN_MOVES = {ActionType.SWAP_WITH_PLAYER, ActionType.SWAP_WITH_CENTER}
-KINDS = ("seat-swap", "hit", "seat-centre", "centre-reorder", "blind-pick")
-# The table size each kind is played at. No kind depends on the size (each is about
-# which card is where): seat-swap at the larger table, where two werewolves sit more
-# often, the rest at the smaller.
-SIZE = {"seat-swap": 9}
-
-
-def _deal(role: str, seats: int, turn: int) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """The viewer holds ``role``; the rest of the pool, turned by ``turn`` so each case
-    leaves different cards out, goes round the other seats and into the centre."""
-    pool = deck_pool()
-    pool.remove(role)
-    turn %= len(pool)
-    pool = pool[turn:] + pool[:turn]
-    others, centre = pool[: seats - 1], pool[seats - 1 : seats - 1 + CENTRE]
-    if "Werewolf" not in others:  # a werewolf among the others, so its seat can leak
-        wolf = pool.index("Werewolf")
-        others[-1], pool[wolf] = pool[wolf], others[-1]
-        centre = pool[seats - 1 : seats - 1 + CENTRE]
-    dealt = [*others[:VIEWER], role, *others[VIEWER:]]
-    used = dealt + list(centre)
-    spare = [c for c in pool if c not in PAIRED and c not in used]
-    for paired in PAIRED:
-        if (dealt + list(centre)).count(paired) == 1:
-            if role == paired:
-                seat = max(
-                    s for s, c in enumerate(dealt) if c != "Werewolf" and s != VIEWER
-                )
-                dealt[seat] = paired
-            else:
-                where = dealt if paired in dealt else centre
-                where[where.index(paired)] = spare.pop(0)
-    return tuple(dealt), tuple(centre)
-
-
-def _copying(role: str, turn: int) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """A deal whose Doppelganger viewer copies ``role``: its look lands on its left-hand
-    neighbour, who holds it."""
-    for step in range(len(deck_pool())):
-        dealt, centre = (list(x) for x in _deal("Doppelganger", 7, turn + step))
-        if role not in dealt + centre:
-            continue
-        where = dealt if role in dealt else centre
-        where[where.index(role)], dealt[VIEWER - 1] = dealt[VIEWER - 1], role
-        if "Werewolf" in dealt[VIEWER + 1 :] or "Werewolf" in dealt[: VIEWER - 1]:
-            return tuple(dealt), tuple(centre)
-    raise AssertionError(f"no deal seats a Doppelganger beside a {role}")
-
-
-def _lone_werewolf() -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """A werewolf viewer with no other at the table: it looks at a centre card."""
-    dealt, centre = (list(x) for x in _deal("Werewolf", 7, 0))
-    for seat, card in enumerate(dealt):
-        if card == "Werewolf" and seat != VIEWER:
-            spot = next(
-                i for i, c in enumerate(centre) if c != "Werewolf" and c not in PAIRED
-            )
-            dealt[seat], centre[spot] = centre[spot], card
-    return tuple(dealt), tuple(centre)
-
-
-def _moves(role: str) -> bool:
-    return bool(MOVES & set(ROLE_REGISTRY[role].action_types))
-
-
-def _hits_viewer(dealt, role: str) -> bool:
-    """A mover at the seat whose first pick is the viewer changes the viewer's card: a
-    taker takes it; a swapper swaps it with the viewer's other neighbour, if that differs.
-    Not for a viewer that moves its own card afterwards (it ends with what it takes)."""
-    if OWN_MOVES & set(ROLE_REGISTRY[dealt[VIEWER]].action_types):
-        return False
-    if ActionType.SWAP_WITH_PLAYER in ROLE_REGISTRY[role].action_types:
-        return True
-    return _moves(role) and dealt[VIEWER - 1] != dealt[VIEWER]
-
-
-def _pairs(kind: str, dealt, centre) -> list[Any]:
-    """The changes of one kind the deal allows, in the order they are tried."""
-    seats = [s for s in range(len(dealt)) if s != VIEWER]
-    centres = [f"c{i}" for i in range(CENTRE)]
-    plan = Plan(dealt, centre, VIEWER)
-    left = (VIEWER + 1) % len(dealt)  # the seat whose first pick is the viewer
-    if kind == "seat-swap":
-        return [
-            (a, b)
-            for a in seats
-            for b in seats
-            if dealt[a] == "Werewolf" and dealt[b] != "Werewolf"
-        ]
-    if kind == "hit":
-        return [
-            (m, left)
-            for m in seats
-            if _hits_viewer(dealt, dealt[m]) and m != left and not _moves(dealt[left])
-        ] + [
-            (left, b)
-            for b in seats
-            if _hits_viewer(dealt, dealt[left]) and not _moves(dealt[b])
-        ]
-    if kind == "seat-centre":
-        wolf = [
-            (a, c)
-            for a in seats
-            for c in centres
-            if "Werewolf" in (plan.card(a), plan.card(c))
-        ]
-        return [
-            (a, c)
-            for a, c in [*wolf, *((a, c) for a in seats for c in centres)]
-            if plan.card(a) != plan.card(c)
-        ]
-    if kind == "centre-reorder":  # only a viewer whose night picks from the centre
-        if not plan.looks_at_centre():
-            return []
-        return [
-            (one, two)
-            for one in centres
-            for two in centres
-            if one < two and plan.card(one) != plan.card(two)
-        ]
-    landed = plan.blind_landing()  # blind-pick
-    return [
-        (p, q)
-        for p in landed
-        for q in [*seats, *centres]
-        if q not in landed and plan.card(p) != plan.card(q)
-    ]
-
-
-def _variation(kind: str, dealt, centre) -> Plan | None:
-    """The first change of ``kind`` hidden from the viewer by the rule in two_deals.py."""
-    for swap in _pairs(kind, dealt, centre):
-        plan = Plan(dealt, centre, VIEWER, swap=swap)
-        if not plan.hidden_from_viewer() or (kind == "hit" and plan.protected()):
-            continue
-        if kind == "blind-pick" and not set(plan.blind_landing()) & plan.changed():
-            continue
-        return plan
-    return None
-
-
-def _changed_cards(plan: Plan) -> set[str]:
-    return {plan.card(p) for p in plan.changed()} | {
-        plan.other().card(p) for p in plan.changed()
-    }
-
-
-def _case(kind: str, plan: Plan, label: str = "") -> Any:
-    viewer = plan.dealt[VIEWER]
-    if viewer != plan.viewer_role():
-        viewer += f"-as-{plan.viewer_role()}"
-    tail = label or "-".join(sorted(_changed_cards(plan)))
-    return pytest.param(kind, plan, id=f"{viewer}-{len(plan.dealt)}-{kind}-{tail}")
-
-
-def _cases() -> list[Any]:
-    """Every kind the deal allows for every role as the viewer, each kind at its table
-    size. A role with no night action reads nothing of its own, so the sleepers take
-    the kinds in turn, one case each. Then a Doppelganger copying each role whose pick
-    reads nothing, and every role a changed card at least once."""
-    cases, sleepers, deals = [], 0, []
-    for turn, role in enumerate(sorted(ROLE_REGISTRY)):
-        sized = {size: _deal(role, size, turn) for size in (7, 9)}
-        deals += sized.values()
-        found = [
-            (kind, plan)
-            for kind in KINDS
-            if (plan := _variation(kind, *sized[SIZE.get(kind, 7)])) is not None
-        ]
-        if ROLE_REGISTRY[role].wave is None:
-            found, sleepers = [found[sleepers % len(found)]], sleepers + 1
-        cases += [_case(kind, plan) for kind, plan in found]
-    for turn, role in enumerate(sorted(ROLE_REGISTRY)):
-        kind = first_shape(role)[0]
-        if copies(role) or kind not in ("players", "center") or reads(role, kind):
-            continue
-        if Plan(*_copying(role, turn), VIEWER).blind_landing():
-            plan = _variation("blind-pick", *_copying(role, turn))
-            assert plan is not None, f"no blind-pick case for a Doppelganger as {role}"
-            cases.append(_case("blind-pick", plan))
-    lone = _variation("centre-reorder", *_lone_werewolf())
-    assert lone is not None, "no case for a look at the centre that reads"
-    cases.append(_case("centre-reorder", lone, label="lone"))
-    changed = {c for case in cases for c in _changed_cards(case.values[1])}
-    for role in sorted(set(ROLE_REGISTRY) - changed):
-        seat_swaps = (
-            Plan(dealt, centre, VIEWER, swap=(a, b))
-            for dealt, centre in deals
-            for a in range(len(dealt))
-            for b in range(len(dealt))
-            if VIEWER not in (a, b) and dealt[a] == role and dealt[b] != role
-        )
-        plan = next((p for p in seat_swaps if p.hidden_from_viewer()), None)
-        assert plan is not None, f"{role} is never a changed card"
-        cases.append(_case("seat-swap", plan, label=f"changes-{role}"))
-    return cases
-
-
-CASES = _cases()
+CASES = cases()
 VOTE_CASES = [
-    pytest.param(
-        Plan(*_deal("Villager", 7, 0), VIEWER, wavering=4), id="villager-at-7"
-    ),
-    pytest.param(
-        Plan(*_deal("Werewolf", 9, 5), VIEWER, wavering=5), id="werewolf-at-9"
-    ),
+    pytest.param(Plan(*deal("Villager", 7, 0, 1), 1, wavering=4), id="villager-at-7"),
+    pytest.param(Plan(*deal("Werewolf", 9, 5, 1), 1, wavering=5), id="werewolf-at-9"),
+    pytest.param(Plan(*deal("Seer", 7, 2, 0), 0, wavering=4), id="host-seer-at-7"),
 ]
 
 
@@ -270,11 +69,11 @@ def _places(facts: dict[str, Any]) -> dict[Any, str]:
     }
 
 
-def _landed(facts: dict[str, Any]) -> set[Any]:
+def _landed(facts: dict[str, Any], viewer: int) -> set[Any]:
     """The places the viewer's own night actions named, from the game's log."""
     out: set[Any] = set()
     for entry in facts["log"]:
-        if entry.get("player_id") == facts["ids"][VIEWER]:
+        if entry.get("player_id") == facts["ids"][viewer]:
             targets = entry.get("targets") or {}
             out |= {facts["ids"].index(i) for i in targets.get("player_ids", [])}
             if "center_index" in targets:
@@ -282,39 +81,47 @@ def _landed(facts: dict[str, Any]) -> set[Any]:
     return out
 
 
-def test_the_cases_cover_every_role_every_kind_and_every_pick_that_reads_nothing() -> (
-    None
-):
+def test_the_cases_change_every_place_each_viewer_may_not_know() -> None:
+    """The host and a seat that is not, each holding every role: between its cases,
+    every other seat and every centre card it may not know gets another card."""
     plans = [case.values[1] for case in CASES]
-    changed = {c for p in plans for c in _changed_cards(p)}
-    assert {p.dealt[VIEWER] for p in plans} == set(ROLE_REGISTRY)
-    assert changed == set(ROLE_REGISTRY), (
-        f"never a changed card: {set(ROLE_REGISTRY) - changed}"
+    assert sorted(VIEWERS.values()) == [0, 1], (
+        "the host (seat 0) and a seat that is not"
     )
+    held = {(p.viewer, p.dealt[p.viewer]) for p in plans}
+    for seat in VIEWERS.values():
+        for role in ROLE_REGISTRY:
+            assert (seat, role) in held, f"seat {seat} never looks on holding {role}"
+    tables: dict[Any, set[Any]] = {}
+    for kind, plan in (case.values for case in CASES):
+        if kind == "cover":
+            key = (plan.viewer, plan.dealt, plan.centre)
+            tables.setdefault(key, set()).update(plan.changed())
+    assert {(seat, dealt[seat]) for seat, dealt, _ in tables} == held
+    for (seat, dealt, centre), changed in tables.items():
+        missed = unknown(Plan(dealt, centre, seat)) - changed
+        assert not missed, f"seat {seat} holding {dealt[seat]}: {missed} never changes"
+    changed_roles = {c for p in plans for c in changed_cards(p)}
+    assert changed_roles == set(ROLE_REGISTRY), set(ROLE_REGISTRY) - changed_roles
     assert {case.values[0] for case in CASES} == set(KINDS)
     assert {len(p.dealt) for p in plans} == {7, 9}
-    blind = {
-        role
-        for role in ROLE_REGISTRY
-        for kind in ("players", "center")
-        if any(kind in shape for shape in pick_shapes(role)) and not reads(role, kind)
-    }
-    assert blind, "no role picks without reading: the rule reads every pick"
-    for role in blind:
+    assert blind_roles(), "no role picks without reading: the rule reads every pick"
+    for seat in VIEWERS.values():
         acting = {
-            (p.dealt[VIEWER], p.viewer_role())
+            (p.dealt[seat], p.viewer_role())
             for kind, p in (c.values for c in CASES)
-            if kind == "blind-pick"
+            if kind == "blind-pick" and p.viewer == seat
         }
-        assert (role, role) in acting, f"{role}'s blind pick is never a case"
-        assert ("Doppelganger", role) in acting, f"a Doppelganger as {role}: no case"
+        for role in blind_roles():
+            assert (role, role) in acting, f"seat {seat}: {role}'s blind pick, no case"
+            assert ("Doppelganger", role) in acting, f"seat {seat}: a copied {role}"
 
 
 @pytest.mark.parametrize("plan", VOTE_CASES)
 def test_another_seats_vote_before_the_reveal_never_changes_what_a_seat_is_told(
     plan: Plan, seen_by: Callable[[int], Seat]
 ) -> None:
-    seen = seen_by(VIEWER).games(plan.dealt, plan.centre, wavering=plan.wavering)
+    seen = seen_by(plan.viewer).games(plan.dealt, plan.centre, wavering=plan.wavering)
     off_facts, onto_facts = seen.first_facts, seen.second_facts
 
     votes = list(zip(off_facts["first_votes"], onto_facts["first_votes"], strict=True))
@@ -323,7 +130,7 @@ def test_another_seats_vote_before_the_reveal_never_changes_what_a_seat_is_told(
         differ == [plan.wavering],
         f"the votes did not differ as the case says: {differ}",
     )
-    viewer = off_facts["ids"][VIEWER]
+    viewer = off_facts["ids"][plan.viewer]
     script_check(
         onto_facts["first_votes"][plan.wavering] == viewer,
         "the vote never landed on the viewer",
@@ -331,7 +138,7 @@ def test_another_seats_vote_before_the_reveal_never_changes_what_a_seat_is_told(
     script_check(off_facts["first_votes"][plan.wavering] != viewer, "it always did")
     difference = seen.difference
     assert difference is None, (
-        f"seat {VIEWER} learns seat {plan.wavering}'s vote: {difference}"
+        f"seat {plan.viewer} learns seat {plan.wavering}'s vote: {difference}"
     )
 
 
@@ -339,7 +146,8 @@ def test_another_seats_vote_before_the_reveal_never_changes_what_a_seat_is_told(
 def test_a_hidden_card_never_changes_what_a_seat_is_told(
     kind: str, plan: Plan, seen_by: Callable[[int], Seat]
 ) -> None:
-    seen = seen_by(VIEWER).games(plan.dealt, plan.centre, swap=plan.swap)
+    viewer = plan.viewer
+    seen = seen_by(viewer).games(plan.dealt, plan.centre, cycles=plan.cycles)
     first, first_facts, second_facts = seen.first, seen.first_facts, seen.second_facts
 
     one, two = _places(first_facts), _places(second_facts)
@@ -349,60 +157,116 @@ def test_a_hidden_card_never_changes_what_a_seat_is_told(
     )
     if kind == "hit":
         script_check(
-            first_facts["now"][VIEWER] != second_facts["now"][VIEWER],
+            first_facts["now"][viewer] != second_facts["now"][viewer],
             "the viewer's card was not moved in one game only: the case proves nothing",
         )
     if kind == "blind-pick":
         for facts in (first_facts, second_facts):
             script_check(
-                _landed(facts) & plan.changed(),
-                f"the viewer's pick {_landed(facts)} missed the changed card",
+                _landed(facts, viewer) & plan.changed(),
+                f"the viewer's pick {_landed(facts, viewer)} missed the changed card",
             )
     beats = {item[1] for item in first if item[0] == "ws" and item[2]["type"] == "beat"}
     script_check(beats == set(SOCKETS), f"only these sockets beat: {beats}")
     difference = seen.difference
     assert difference is None, (
-        f"seat {VIEWER} learns the {kind} of {plan.changed()}: {difference}"
+        f"seat {viewer} learns the {kind} of {plan.changed()}: {difference}"
     )
 
 
+@pytest.mark.parametrize("seat", sorted(VIEWERS.values()))
 def test_the_comparison_sees_what_the_viewer_may_know(
-    seen_by: Callable[[int], Seat],
+    seat: int, seen_by: Callable[[int], Seat]
 ) -> None:
     """Not blind: the viewer's own card, which it may know, shows."""
-    plan = next(c.values[1] for c in CASES if len(c.values[1].dealt) == 7)
+    plan = next(
+        c.values[1]
+        for c in CASES
+        if len(c.values[1].dealt) == 7 and c.values[1].viewer == seat
+    )
     mine = list(plan.dealt)
     taken = mine + list(plan.centre) + list(PAIRED)
-    mine[VIEWER] = next(r for r in ROLE_REGISTRY if r not in taken)
-    seat = seen_by(VIEWER)
+    mine[seat] = next(r for r in ROLE_REGISTRY if r not in taken)
+    looking = seen_by(seat)
     assert first_difference(
-        seat.told(plan.dealt, plan.centre), seat.told(tuple(mine), plan.centre)
+        looking.told(plan.dealt, plan.centre), looking.told(tuple(mine), plan.centre)
     )
 
 
-# The routes a phone asks at night, in the talk and in the vote: each must be in what the
-# viewer is told, so a leak on any of them shows.
-SCANNED = {
-    "where am I": re.compile(r"^/me/table/$"),
-    "night results seen": re.compile(r"^/onuw/games/[^/]+/night-results/seen/$"),
-    "players list": re.compile(r"^/onuw/games/[^/]+/players/$"),
-    "lobby": re.compile(r"^/lobbies/[^/]+/$"),
-    "own page": re.compile(r"^/onuw/games/[^/]+/me/$"),
+# The routes and writes no viewer is answered in a game before the last lock, and why
+# none can carry a card: each is the one reason it is never compared.
+NO_CARD = {
+    "POST api/auth/guest/": "mints a new account: blind to any game",
+    "POST api/auth/token/": "mints a token from a password: blind to any game",
+    "POST api/auth/token/refresh/": "mints a token from a token: blind to any game",
+    "POST api/auth/logout/": "ends the caller's own session: blind to any game",
+    "GET api/onuw/internal/sweep-timers/": "the scheduler's call, behind a secret",
+    "POST api/onuw/internal/sweep-timers/": "the scheduler's call, behind a secret",
+    "GET api/observe/report/": "the owner's report, behind a key: counts, no ids",
+    "POST api/observe/summary/": "takes the app's own field summary, answers nothing",
+    "GET api/onuw/games/<str:game_id>/debug-state/": "DEBUG only: 403 on the live server",
+    "POST api/onuw/games/<str:game_id>/debug-fire-timer/": "DEBUG only: 403 live",
+    "POST api/lobbies/<str:code>/practice/": "refused once dealt; before, no card is",
+    # sent when the host's phone drops, which no game here plays (core/host._announce)
+    "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
+    "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
 }
+# Answered or sent only at the reveal or after, when every card is public: the games
+# stop before the vote's last lock.
+AFTER_THE_END = {
+    "POST api/onuw/games/<str:game_id>/reveal-votes/": "the host's reveal itself",
+    "GET api/onuw/games/<str:game_id>/results/": "the results",
+    "POST api/lobbies/<str:code>/play-again/": "the table's next game",
+    "POST api/onuw/lobbies/<str:code>/play-again/": "the table's next game",
+    "game.vote_reveal": "the votes, at the reveal",
+    "game.game_results": "the results",
+    "game.play_again": "the table's next game",
+}
+CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
+NOT_FRAMES = {"connect", "disconnect", "receive_json", "dispatch", "websocket_connect"}
 
 
-def test_every_route_the_word_scans_asked_is_answered_at_every_stage_before_the_end(
+def _frames() -> set[str]:
+    """Every channel message a viewer's consumer has a handler for (its public
+    coroutines: the layer calls one by the message's type)."""
+    return {
+        f"{kind}.{name}"
+        for kind, cls in CONSUMERS.items()
+        for name, fn in vars(cls).items()
+        if inspect.iscoroutinefunction(fn)
+        and not name.startswith("_")
+        and name not in NOT_FRAMES
+    }
+
+
+def _routes() -> set[str]:
+    """Every route of the urlconf with each method its view takes."""
+    paths = routes("K7QX4M", "00000000-0000-0000-0000-000000000000", [1])
+    return {f"{m} {route_of(path)}" for path in paths for m in methods_of(path)}
+
+
+def test_every_route_and_frame_reaches_a_viewer_or_says_why_it_carries_no_card(
     seen_by: Callable[[int], Seat],
 ) -> None:
-    plan = next(c.values[1] for c in CASES if c.values[0] == "seat-swap")
-    phase, answered = "lobby", set()
-    for item in seen_by(VIEWER).told(plan.dealt, plan.centre):
-        if item[0] != "http" or item[3] >= 300:
-            continue
-        path, body = item[2], item[5]
-        if SCANNED["own page"].match(path):
-            phase = body["phase"]
-        answered |= {(name, phase) for name, rx in SCANNED.items() if rx.match(path)}
-    for name in SCANNED:
-        for stage in ("night", "discussion", "voting"):
-            assert (name, stage) in answered, f"{name} is never answered in {stage}"
+    """Each route of the urlconf, with each method its view takes, answers a viewer
+    with success in a game, and each message the consumers handle reaches one, or it is
+    listed above with its reason. A new route or frame fails here until a game reaches
+    it (two_deals.ViewerTable.sweep) or it is listed."""
+    reached: set[str] = set()
+    for seat in sorted(VIEWERS.values()):
+        plan = next(c.values[1] for c in CASES if c.values[1].viewer == seat)
+        items, facts = told(seen_by(seat).capture, plan)
+        reached |= facts["heard"]
+        reached |= {
+            f"{item[1]} {route_of(item[2])}"
+            for item in items
+            if item[0] == "http" and item[3] < 300
+        }
+    listed = {**NO_CARD, **AFTER_THE_END}
+    every = _routes() | _frames()
+    missed = sorted(every - reached - set(listed))
+    assert not missed, f"no viewer is answered these, and none is listed: {missed}"
+    stale = sorted(set(listed) & reached)
+    assert not stale, f"listed as never reaching a viewer, but they do: {stale}"
+    gone = sorted(set(listed) - every)
+    assert not gone, f"listed, but no such route or frame: {gone}"

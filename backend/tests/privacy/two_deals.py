@@ -28,8 +28,9 @@ every frame its lobby and game sockets send. Those are the viewer's REAL consume
 sends at once, the first beat), every group message the layer carries to a group they
 joined, through their own handlers, and one heartbeat at each stage. They run in the
 test's own thread and database connection (``ViewerSocket``), so they see the test's
-transaction. At each stage, an answer from every route of the urlconf (GET; while voting
-also POST, PATCH and DELETE, each in a savepoint undone after).
+transaction. At each stage, an answer from every route of the urlconf: GET, and each write
+its view takes (while voting, every write), each in a savepoint undone after; so the
+host's own routes (advance the wave) answer the host where they work.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ from typing import Any
 
 from django.db import transaction
 from django.test import override_settings
-from django.urls import URLPattern, URLResolver, get_resolver
+from django.urls import URLPattern, URLResolver, get_resolver, resolve
 
 import pytest
 
@@ -74,6 +75,10 @@ REFUSED = (
 # Routes that mint accounts and tokens, random by design and blind to any game: asked
 # with GET only.
 MINTS = ("/auth/",)
+WRITES = ("POST", "PATCH", "DELETE")
+# The host's one write whose answer is the end: from the reveal every card is public,
+# so the comparison stops before it (the vote's last lock, likewise).
+ENDS = "/reveal-votes/"
 SETTINGS = Path(__file__).resolve().parents[2] / "config" / "settings"
 
 
@@ -165,13 +170,14 @@ Place = int | str  # a seat, or "c0".."c2" for a centre card
 @dataclass(frozen=True)
 class Plan:
     """One table: the cards by seat, the centre, the viewer's seat, and what the second
-    game changes: two places' cards (``swap``), or one seat's first vote (``wavering``,
-    onto the viewer in one game and elsewhere in the other)."""
+    game changes: the cards of places, each cycle turned by one (``cycles``; a cycle of
+    two is a swap), or one seat's first vote (``wavering``, onto the viewer in one game
+    and elsewhere in the other)."""
 
     dealt: tuple[str, ...]
     centre: tuple[str, ...]
     viewer: int
-    swap: tuple[Place, Place] | None = None
+    cycles: tuple[tuple[Place, ...], ...] = ()
     wavering: int | None = None
     second: bool = False  # this is the second game of the pair
 
@@ -187,10 +193,9 @@ class Plan:
     def other(self) -> Plan:
         """The second game."""
         dealt, centre = list(self.dealt), list(self.centre)
-        if self.swap:
-            one, two = self.swap
-            a, b = self.card(one), self.card(two)
-            for place, card in ((one, b), (two, a)):
+        for cycle in self.cycles:
+            cards = [self.card(p) for p in cycle]
+            for place, card in zip(cycle, cards[1:] + cards[:1], strict=True):
                 if isinstance(place, str):
                     centre[int(place[1])] = card
                 else:
@@ -201,7 +206,7 @@ class Plan:
         return replace(self, second=False)
 
     def changed(self) -> set[Place]:
-        return set(self.swap or ())
+        return {place for cycle in self.cycles for place in cycle}
 
     def viewer_role(self) -> str:
         """The role the viewer acts as: a Doppelganger is the card its own pick copies."""
@@ -278,6 +283,35 @@ class Plan:
             return False
         return self.effective(self.viewer) == two.effective(self.viewer)
 
+    def playable(self) -> bool:
+        """Every pick the viewer's prompts ask for finds its places: one that reads,
+        past the changed places (``seat_picks``, ``centre_picks``)."""
+        lone = not self.kin_seats()
+        for role in dict.fromkeys((self.dealt[self.viewer], self.viewer_role())):
+            kind, want = first_shape(role, lone=lone)
+            reading = reads(role, kind)
+            if kind == "players":
+                got = self.seat_picks(self.viewer, want, reading=reading)
+            elif kind == "center":
+                got = self.centre_picks(self.viewer, want, reading=reading)
+            else:
+                continue
+            if len(got) < want:
+                return False
+        return True
+
+
+def route_of(path: str) -> str:
+    """The urlconf's pattern that answers an app path (``api/lobbies/<str:code>/``)."""
+    return resolve("/api" + path).route
+
+
+def methods_of(path: str) -> list[str]:
+    """The methods a route's view has a handler for (any other is a bare 405)."""
+    view = resolve("/api" + path).func
+    cls = getattr(view, "view_class", None) or getattr(view, "cls", None)
+    return [m for m in ("GET", *WRITES) if hasattr(cls, m.lower())]
+
 
 def routes(code: str, game_id: str, player_ids: list[int]) -> list[str]:
     """Every route of the urlconf, its parameters filled for this table (a player id with
@@ -321,6 +355,7 @@ class ViewerTable(Table):
     told: list[Any]
     seen_messages: int
     sockets: list[ViewerSocket]
+    heard: set[str]  # the channel messages the viewer's consumers handled
 
     def request(self, method: str, who: str, path: str, *args: Any, **kw: Any):
         status, body = super().request(method, who, path, *args, **kw)
@@ -364,7 +399,9 @@ class ViewerTable(Table):
             group, message = self.layer.sent[index]
             self.seen_messages += 1
             for socket in self.sockets:
-                socket.deliver(index, group, message)
+                if socket.deliver(index, group, message):
+                    handler = message["type"].replace(".", "_")
+                    self.heard.add(f"{socket.kind}.{handler}")
 
     def beat(self) -> None:
         for socket in self.sockets:
@@ -381,20 +418,31 @@ class ViewerTable(Table):
             pass
 
     def sweep(self, *, every_method: bool = False) -> None:
-        """A beat of each of the viewer's sockets, then the viewer asks every route; a
-        write is undone after it is answered. At every stage the viewer also marks its
-        night results seen, the one write a phone sends at any stage."""
+        """A beat of each of the viewer's sockets, then the viewer asks every route,
+        and sends it each write its view takes (``every_method``: every write); a write
+        is undone after it is answered. So the host's own routes (advance the wave, end
+        the talk) answer the host at the stage they work in. At every stage the viewer
+        also marks its night results seen, the one write a phone sends at any stage."""
         self.beat()
         ids = [self.pid(n) for n in self.players]
+        host = self.viewer == next(iter(self.players))
         for path in routes(self.code, self.game_id, [self.pid(self.viewer), *ids]):
             self.request("GET", self.viewer, path)
-            writes = every_method and not path.startswith(MINTS)
-            for method in ("POST", "PATCH", "DELETE") if writes else ():
+            if path.startswith(MINTS) or (host and path.endswith(ENDS)):
+                continue
+            takes = [m for m in methods_of(path) if m != "GET"]
+            for method in WRITES if every_method else takes:
                 self.undone(method, path, {})
-        if self.game_id:  # and is refused, which must not depend on anyone's card
+        if self.game_id:
             self.undone("POST", SEEN, {"seen": 1})
-            for path, body in REFUSED:
-                self.request("POST", self.viewer, path, body)
+            self.refused()
+
+    def refused(self) -> None:
+        """The viewer's requests of the wrong type, refused: what a refusal says must
+        not depend on anyone's card. Also sent at night while the viewer's own choice
+        is still open, so a choose is refused by its own checks, not the stage's."""
+        for path, body in REFUSED:
+            self.request("POST", self.viewer, path, body)
 
 
 def _picks(t: ViewerTable, plan: Plan, seat: int, prompt: dict[str, Any]) -> list[dict]:
@@ -455,14 +503,15 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
         next(run.codes),
     )
     t.viewer, t.told, t.seen_messages = plan.names[plan.viewer], [], 0
-    t.sockets = []
+    t.sockets, t.heard = [], set()
     names, count = plan.names, len(plan.dealt)
     for name in names:
         t.guest(name)
     t.call("POST", names[0], "/lobbies/", {"game_type": "onuw", "defaults": "v2"})
-    for name in names[1:]:
-        t.clock.advance(30)
-        t.call("POST", name, "/lobbies/{code}/join/")
+    for name in names:
+        if name != names[0]:
+            t.clock.advance(30)
+            t.call("POST", name, "/lobbies/{code}/join/")
         if name == t.viewer:
             t.connect_lobby(name)
     deck: dict[str, int] = {}
@@ -486,6 +535,8 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
             break
         wave = game.current_wave
         for seat in range(count):
+            if seat == plan.viewer:
+                t.refused()
             _act(t, plan, seat)
         t.sweep()
         game.refresh_from_db()
@@ -513,6 +564,7 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
         target = t.pid(names[(seat + 1) % count])
         t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
     t.sweep()
+    facts["heard"] = t.heard
     return t.recorder._apply(t.told), facts
 
 
@@ -569,11 +621,11 @@ class Seat:
         dealt: tuple[str, ...],
         centre: tuple[str, ...],
         *,
-        swap: tuple[Place, Place] | None = None,
+        cycles: tuple[tuple[Place, ...], ...] = (),
         wavering: int | None = None,
     ) -> Plan:
         return Plan(
-            tuple(dealt), tuple(centre), self.seat, swap=swap, wavering=wavering
+            tuple(dealt), tuple(centre), self.seat, cycles=cycles, wavering=wavering
         )
 
     def told(self, dealt: tuple[str, ...], centre: tuple[str, ...]) -> list[Any]:
@@ -585,12 +637,12 @@ class Seat:
         dealt: tuple[str, ...],
         centre: tuple[str, ...],
         *,
-        swap: tuple[Place, Place] | None = None,
+        cycles: tuple[tuple[Place, ...], ...] = (),
         wavering: int | None = None,
     ) -> Seen:
-        """The deal played twice, the second game with ``swap``'s two cards exchanged
-        or ``wavering``'s first vote moved onto the seat."""
-        plan = self.plan(dealt, centre, swap=swap, wavering=wavering)
+        """The deal played twice, the second game with each of ``cycles``' cards moved
+        on by one place, or ``wavering``'s first vote moved onto the seat."""
+        plan = self.plan(dealt, centre, cycles=cycles, wavering=wavering)
         first, first_facts = told(self.capture, plan.first())
         second, second_facts = told(self.capture, plan.other())
         return Seen(first, second, first_facts, second_facts)
@@ -598,7 +650,7 @@ class Seat:
 
 @pytest.fixture
 def seen_by(django_capture_on_commit_callbacks: Any) -> Callable[[int], Seat]:
-    """``seen_by(seat).games(dealt, centre, swap=...)``: what one seat is told in two
+    """``seen_by(seat).games(dealt, centre, cycles=...)``: what one seat is told in two
     games that differ only in what it must not know (``.difference`` is None when the
     bytes match). Every route of the urlconf at every stage, and every frame of its
     real sockets (the module's docstring)."""

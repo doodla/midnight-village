@@ -17,6 +17,7 @@ import breaks_app_roles  # noqa: E402,F401
 import breaks_app_scans  # noqa: E402,F401
 import breaks_app_still  # noqa: E402,F401
 import breaks_jobs  # noqa: E402,F401
+import breaks_leaks  # noqa: E402,F401
 import breaks_rules  # noqa: E402,F401
 import breaks_server  # noqa: E402,F401
 import breaks_tools  # noqa: E402,F401
