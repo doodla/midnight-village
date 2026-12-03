@@ -91,11 +91,14 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           ),
           for (final (i, row) in rows.indexed) ...[
             if (i > 0) SizedBox(height: BoardLayout.rowGap + share),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: BoardLayout.columnGap,
-              children: [for (final s in row) seat(s)],
+            ChangePart(
+              name: ScreenPart.row(i),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: BoardLayout.columnGap,
+                children: [for (final s in row) seat(s)],
+              ),
             ),
           ],
           SizedBox(height: share / 2),
@@ -106,7 +109,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             child: widget.prompt.kind.seats == null ? null : _rule(context),
           ),
           SizedBox(height: share / 2),
-          _band(context, me, layout, wave),
+          ChangePart(
+            name: ScreenPart.row(rows.length),
+            child: _band(context, me, layout, wave),
+          ),
           SizedBox(height: share),
         ],
       ),

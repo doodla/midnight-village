@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -462,19 +463,22 @@ class ScreenFrame extends StatelessWidget {
                 Expanded(child: main),
                 if (actions.isNotEmpty &&
                     !(actionsFollow && topArtLayout == TopArtLayout.fill))
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.gutter,
-                        Space.xs,
-                        Space.gutter,
-                        Space.screenBottom,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: actionGap,
-                        children: actions,
+                  ChangePart(
+                    name: ScreenPart.foot,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.gutter,
+                          Space.xs,
+                          Space.gutter,
+                          Space.screenBottom,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: actionGap,
+                          children: actions,
+                        ),
                       ),
                     ),
                   ),
