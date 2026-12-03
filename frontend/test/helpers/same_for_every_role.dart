@@ -17,6 +17,7 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
@@ -346,34 +347,68 @@ List<String> _withFix(List<String> problems) => [
 ];
 
 /// The own card at rest, with no finger: a screen rule, so the sweep holds
-/// it at every phone and text size. The board draws one own card, and it is
-/// its back; a face is drawn only by a hold or a result (`HoldToReveal`);
-/// nothing else names or draws a role, nor (with no face up) says one to a
-/// screen reader. A state with no own card holds.
+/// it at every phone and text size. Judged by what is drawn, not by what it
+/// sits in: the board draws one own card, and it is its back; no face is
+/// drawn but a result up by itself (an open `HoldToReveal`'s, over the
+/// screen, while the layer that puts it away is up: `UntilTouched`); nothing
+/// else names or draws a role, nor (with no result up) says one to a screen
+/// reader. A state with no own card holds here ([ownCardProblems] fails a
+/// night board with none).
 List<String> ownCardAtRestProblems(WidgetTester tester, Size screen) {
   final cards = ownCard.evaluate().length;
   if (cards == 0) return const [];
+  final result = find.byType(UntilTouched).evaluate().isNotEmpty;
   final faces = find.byType(HeldFace).evaluate().toList();
+  final up = [
+    for (final face in faces)
+      if (!result || !_openedResult(face)) face,
+  ];
+  final results = faces.length - up.length;
   return _withFix([
     if (cards > 1) 'the board draws $cards own cards, not one',
     ..._roleShown(tester, of: ownCard),
-    for (final face in faces)
-      if (face.findAncestorWidgetOfExactType<HoldToReveal>() == null)
-        'at rest a face is drawn that no hold shows (a HeldFace outside '
-            'HoldToReveal)',
+    for (final face in up) 'at rest a face is up: ${_drawnWhere(face)}',
     ...{
-      ..._roleShown(tester, outsideFaces: true),
-      if (faces.isEmpty) ..._roleSpoken(tester),
+      ..._roleShown(tester, outsideFaces: results > 0),
+      if (results == 0) ..._roleSpoken(tester),
     }.map((p) => 'at rest $p'),
   ]);
 }
 
-/// The own card under a finger, on the state just built: empty when it
-/// holds, else one line each, each naming the part and the fix. A state with
-/// no own card holds. It lifts the catalogue's held finger and puts away an
-/// opened result: a touch rule (`TouchRule`), run on its own fresh pump.
+/// Whether [face] is a result up by itself: drawn over the screen by an open
+/// [HoldToReveal], not in the card's own place (under its [HoldPress]).
+bool _openedResult(Element face) {
+  var opened = false;
+  face.visitAncestorElements((e) {
+    if (e.widget is HoldPress) return false;
+    if (e.widget case final HoldToReveal hold) {
+      opened = hold.open;
+      return false;
+    }
+    return true;
+  });
+  return opened;
+}
+
+String _drawnWhere(Element face) {
+  if (face.findAncestorWidgetOfExactType<HoldToReveal>() == null) {
+    return 'a HeldFace no HoldToReveal draws';
+  }
+  final where = face.findAncestorWidgetOfExactType<HoldPress>() != null
+      ? 'in the card\'s own place'
+      : 'over the screen';
+  return 'a HeldFace drawn $where with no finger down and no result up';
+}
+
+/// The own card under a finger, on the night board state just built: empty
+/// when it holds, else one line each, each naming the part and the fix. A
+/// board with no own card fails. It lifts the catalogue's held finger and
+/// puts away an opened result: a touch rule (`TouchRule`), run on its own
+/// fresh pump.
 Future<List<String>> ownCardProblems(WidgetTester tester) async {
-  if (ownCard.evaluate().isEmpty) return const [];
+  if (ownCard.evaluate().isEmpty) {
+    return _withFix(['the night board draws no own card to hold']);
+  }
   final semantics = tester.ensureSemantics();
   try {
     final problems = [

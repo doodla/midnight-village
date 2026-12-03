@@ -55,7 +55,7 @@ ScreenRule _ownCardDrawn(String id) =>
 
 /// The catalogue's night board states (screen 06), each at its own text
 /// size: a finger holds the own card on each (`ownCardProblems`), on a
-/// fresh pump.
+/// fresh pump at every phone size.
 List<ScreenEntry> touchedEntries() => [
   for (final entry in screenCatalogue)
     if (entry.build != null && entry.id.startsWith('06-')) entry,
@@ -148,22 +148,27 @@ void runSweep(int shard) {
     final entry = touched[i];
     if (notYetSwept.containsKey(entry.id) && !_all) continue;
     // Held, the own card shows the board's face; let go, it hides it; an
-    // opened result goes at the first touch (same_for_every_role.dart).
-    testWidgets('${entry.id} held', (tester) async {
-      final problems = await touchScreen(
-        tester,
-        entry.build!,
-        ownCardProblems,
-        textScale: entry.textScale,
-        settleFrames: entry.frames ?? 10,
-      );
-      expect(
-        problems,
-        isEmpty,
-        reason:
-            '${entry.id}: the own card under a finger, at text '
-            'x${entry.textScale}',
-      );
-    });
+    // opened result goes at the first touch (same_for_every_role.dart). On
+    // every phone, each opened fresh at its size: a hold is a finger on
+    // glass, and a small phone's is the one a builder does not try.
+    for (final size in sweepSizes) {
+      testWidgets('${entry.id} held ${sizeLabel(size)}', (tester) async {
+        final problems = await touchScreen(
+          tester,
+          entry.build!,
+          ownCardProblems,
+          size: size,
+          textScale: entry.textScale,
+          settleFrames: entry.frames ?? 10,
+        );
+        expect(
+          problems,
+          isEmpty,
+          reason:
+              '${entry.id}: the own card under a finger, on '
+              '${sizeLabel(size)} at text x${entry.textScale}',
+        );
+      });
+    }
   }
 }

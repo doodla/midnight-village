@@ -11,7 +11,7 @@ A file's time is from its loading starting to its last test ending: its compile 
 (the "load" column) and its tests. Files run side by side, so the files' times add up to more
 than the run's wall time; both are printed. A file that failed to load or has a failing test
 is listed first, FAILED, whatever its time, and the exit code is 1: a time is never read off
-a red run. `just flutter-test-times` runs the suite and this.
+a red run; a run in which no test ran exits 1 too. `just flutter-test-times` runs the suite and this.
 """
 
 import json
@@ -58,7 +58,10 @@ def times(report: Path) -> tuple[dict[str, FileTime], float]:
             test = event["test"]
             suite = test["suiteID"]
             suite_of[test["id"]] = suite
-            loading[test["id"]] = test["name"].startswith("loading ")
+            # flutter's own load step: no url, named "loading <the file's path>"
+            loading[test["id"]] = test.get("url") is None and test["name"] == (
+                f"loading {paths.get(suite, '')}"
+            )
             began[test["id"]] = at
             start[suite] = min(start.get(suite, at), at)
         elif kind == "testDone":
@@ -107,7 +110,15 @@ def main(argv: list[str]) -> int:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     report = Path(argv[0])
-    top = int(argv[argv.index("--top") + 1]) if "--top" in argv else 40
+    top = 40
+    if "--top" in argv:
+        value = argv[argv.index("--top") + 1 :][:1]
+        if not value or not value[0].isdigit():
+            print(
+                "test_times: --top takes a number of files (--top 10)", file=sys.stderr
+            )
+            return 2
+        top = int(value[0])
     if not report.is_file():
         print(f"test_times: no report at {report}", file=sys.stderr)
         return 1
@@ -130,6 +141,9 @@ def main(argv: list[str]) -> int:
     )
     if red:
         print(f"test_times: {len(red)} files FAILED: these times are of a red run")
+        return 1
+    if not count:
+        print(f"test_times: no test ran in {report}: there is no time to read")
         return 1
     return 0
 

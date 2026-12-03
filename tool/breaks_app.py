@@ -5,7 +5,7 @@
 from breaks_app_roles import ROLES
 from breaks_app_scans import SCANS
 from breaks_app_still import SETTLED_01_JOIN, STILL
-from breaks_app_sweep import SWEEP_RULES, sweep_states
+from breaks_app_sweep import AT_REST, SWEEP_RULES, sweep_states
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -396,6 +396,7 @@ APP: tuple[Break, ...] = (
             ),
         ),
         tests=sweep_states("06-night-board"),
+        expect=AT_REST,
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(

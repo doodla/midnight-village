@@ -103,13 +103,19 @@ def guardrails(code: int, output: str, killer: str):
     return "killed", {killer}, ""
 
 
-def flutter(code: int, output: str, killer: str):
+def flutter(code: int, output: str, killer: str, expect: str = ""):
     if code == 0:
         return "survived", set(), ""
     if any(mark in output for mark in FLUTTER_UNBUILT):
         return "broken", set(), "the test file did not build"
     if not any(mark in output for mark in FLUTTER_JUDGED):
         return "broken", set(), "no expectation failed"
+    if expect and expect not in output:
+        return (
+            "broken",
+            set(),
+            f"a test failed, but not as the break names ({expect!r})",
+        )
     return "killed", {killer}, ""
 
 

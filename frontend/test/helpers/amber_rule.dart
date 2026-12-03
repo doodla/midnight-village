@@ -13,8 +13,9 @@ import 'package:midnight_village/design_system/skin/skin_id.dart';
 // (art aside). Seen by what is painted, not by what paints it: the screen is
 // painted once more onto a canvas that looks at every call, and any paint in
 // a skin's amber over a visible area (a fill, a stroke, a shadow, a run of
-// text) that is not a primary button's is a line. Pictures are art and are
-// left out. Held by the screen sweep on every catalogue state
+// text, a box's gradient) that is not a ready primary button's is a line.
+// Pictures are art and are left out; so is a shader that is not a box's
+// gradient (its colours cannot be read). Held by the screen sweep on every catalogue state
 // ([amberProblems], sweep_run.dart) and by the fit sweep on every page of the
 // component sheet (fit_sweep_test.dart).
 
@@ -37,7 +38,14 @@ List<AmberPaint> amberPainted(Set<Color> amber) {
   late final _LookingContext context;
   final canvas = _LookingCanvas(
     onPaint: (paint, area) {
-      if (paint.shader != null || !isAmber(paint.color)) return;
+      if (paint.shader != null) {
+        // A shader's colours cannot be read; a gradient's, before it is one.
+        if (_gradientOf(context.current)?.colors.any(isAmber) ?? false) {
+          found.add((by: context.current, how: 'a gradient'));
+        }
+        return;
+      }
+      if (!isAmber(paint.color)) return;
       final stroke = paint.style == PaintingStyle.stroke;
       // Nothing is seen of a fill with no area, or a line with no length.
       if (area != null &&
@@ -79,17 +87,29 @@ List<AmberPaint> amberPainted(Set<Color> amber) {
   return found;
 }
 
+/// The gradient [o] paints its box with, or null.
+Gradient? _gradientOf(RenderObject o) => switch (o) {
+  RenderDecoratedBox(decoration: BoxDecoration(:final gradient?)) => gradient,
+  RenderDecoratedBox(decoration: ShapeDecoration(:final gradient?)) => gradient,
+  _ => null,
+};
+
 /// The widget that made [o], or null.
 Element? _element(RenderObject o) => switch (o.debugCreator) {
   final DebugCreator c => c.element,
   _ => null,
 };
 
-bool inPrimaryButton(Element element) {
+/// Whether [element] is inside the amber plaque: a ready [PrimaryButton]
+/// (a quiet, locked, waiting, done or on one is never amber).
+bool inAmberPlaque(Element element) {
   var inside = false;
   element.visitAncestorElements((ancestor) {
-    inside = ancestor.widget is PrimaryButton;
-    return !inside;
+    if (ancestor.widget case final PrimaryButton b) {
+      inside = b.phase == ButtonPhase.ready;
+      return false;
+    }
+    return true;
   });
   return inside;
 }
@@ -105,18 +125,16 @@ List<String> amberPlaques() => [
 ];
 
 /// What breaks the amber rule on the screen as drawn, one line each: at most
-/// one amber plaque, and no amber painted but a primary button's. What is
-/// under an open sheet is its own page's. [onePlaque] false: a page that is
-/// not one screen (a sheet of parts) may show several buttons.
+/// one amber plaque, and no amber painted but a ready primary button's. A
+/// page under a sheet shows through its scrim, so its paint is looked at too
+/// (its plaque is counted with its own page). [onePlaque] false: a page that
+/// is not one screen (a sheet of parts) may show several buttons.
 List<String> amberProblemsOf({bool onePlaque = true}) {
   final plaques = amberPlaques();
   final lines = <String>{};
   for (final (:by, :how) in amberPainted(skinAmbers)) {
     final element = _element(by);
-    if (element != null) {
-      if (inPrimaryButton(element)) continue;
-      if (!(ModalRoute.of(element)?.isCurrent ?? true)) continue;
-    }
+    if (element != null && inAmberPlaque(element)) continue;
     final who = element?.widget.runtimeType ?? by.runtimeType;
     lines.add(
       how == 'a fill'

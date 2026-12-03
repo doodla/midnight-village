@@ -102,6 +102,12 @@ class ACatchIsAFailedAssertion(unittest.TestCase):
         self.assertEqual(v.flutter(1, "Some tests failed.", "f")[0], "broken")
         self.assertEqual(v.flutter(1, "Expected: <1>\n Actual: <2>", "f")[0], "killed")
 
+    def test_a_flutter_break_that_names_its_line_dies_only_on_it(self):
+        said = "Expected: empty\n Actual: ['at rest a face is up: ...']"
+        self.assertEqual(v.flutter(1, said, "f", "at rest a face is up")[0], "killed")
+        other = "Expected: empty\n Actual: ['takes a finger at 58x19']"
+        self.assertEqual(v.flutter(1, other, "f", "at rest a face is up")[0], "broken")
+
     def test_a_pass_is_a_survivor(self):
         self.assertEqual(v.backend(0, None, [KILLER])[0], "survived")
 

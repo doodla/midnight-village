@@ -448,14 +448,16 @@ Future<List<String>> _mainActionProblems(WidgetTester tester) async {
   return problems;
 }
 
-/// Pumps the state [build] draws, fresh, on the mocks' phone at text size
-/// [textScale], and runs the finger's [rule] on it. Returns every problem,
+/// Pumps the state [build] draws, fresh, on a phone of [size] (the mocks'
+/// one unless said) at text size [textScale], and runs the finger's [rule]
+/// on it. Returns every problem,
 /// with what the frames threw; empty when it holds. One test per rule: what
 /// the finger changes, no other rule sees.
 Future<List<String>> touchScreen(
   WidgetTester tester,
   Future<void> Function(WidgetTester tester) build,
   TouchRule rule, {
+  Size? size,
   double textScale = 1,
   int settleFrames = 10,
 }) async {
@@ -464,7 +466,7 @@ Future<List<String>> touchScreen(
   FlutterError.onError = (d) =>
       errors.add(d.exceptionAsString().split('\n').first);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = sweepSizes.last;
+  tester.view.physicalSize = size ?? sweepSizes.last;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
