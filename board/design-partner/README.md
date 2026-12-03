@@ -13,6 +13,9 @@ Each film plays the change three times: real speed (1 second), held (a slow serv
 | 2 Houses close: a sky drops a short way from the top, two rows of roofs close from the sides, then open | `scene-dawn-2.mp4` | `scene-dusk-2.mp4` |
 | 3 The sky pulls across: the sun or moon crosses the top and a torn paper edge follows it across the screen | `scene-dawn-3.mp4` | `scene-dusk-3.mp4` |
 
+The pop-up direction on the other three hard changes: `scene-vote-1.mp4` (the vote opens: day to day, the sun steps on, no new sky),
+`scene-end-1.mp4` (the vote ends: the sun goes down, the sky reddens), `scene-again-1.mp4` (Play again: the red sky gives way to night, the moon comes round).
+
 ## Waiting signs
 
 `waits-today.png` and `waits-today.mp4`: every sign a player sees today.

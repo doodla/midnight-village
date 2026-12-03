@@ -45,7 +45,19 @@ const CH={
   dusk:{title:'The game starts',before:'02-table',after:'04-your-card',frame:'04-frame',
     bandsB:[[0,218],[218,360],[360,480],[480,750],[750,844]],
     bandsA:[[0,92],[92,722],[722,844]],
-    from:'E',to:'N'}
+    from:'E',to:'N'},
+  vote:{title:'The vote opens',before:'08-talk-slept',after:'09-vote',frame:'09-vote',
+    bandsB:[[0,92],[92,400],[400,580],[580,740],[740,844]],
+    bandsA:[[0,92],[92,300],[300,540],[540,745],[745,844]],
+    from:'D',to:'D',sunFrom:[150,200],sunIn:'step'},
+  end:{title:'The vote ends',before:'09-vote',after:'end-start',frame:'end-start',
+    bandsB:[[0,92],[92,300],[300,540],[540,745],[745,844]],
+    bandsA:[[0,170],[170,470],[470,690],[690,844]],
+    from:'D',to:'R',sunFrom:[300,128],sunIn:'low'},
+  again:{title:'Play again',before:'end-settled',after:'02-table-guest',frame:'02-table-guest',
+    bandsB:[[0,170],[170,470],[470,690],[690,844]],
+    bandsA:[[0,60],[60,255],[255,390],[390,510],[510,844]],
+    from:'R',to:'N',sunFrom:[330,400]}
 }[CHANGE];
 const MIXNAME={1:'1 Pop-up',2:'2 Houses close',3:'3 The sky pulls across'}[MIX];
 
@@ -68,10 +80,11 @@ function stage(kind,parent){
     o.clouds=[nImg(s,'clouds_dark_bleed16',16),nImg(s,'clouds_cream_bleed16',16)];
     if(kind==='E'){o.body.style.display='none';o.rod.style.display='none'}
   }else{
-    dImg(s,'sky_plate').style.height='768px';
+    o.isDay=true;dImg(s,'sky_plate').style.height='768px';
     o.bodyWrap=E('div','position:absolute;left:0;top:0;width:390px;height:844px;transform-origin:0 900px',s);
     o.rod=E('div','left:-1.5px;top:0;background:#cfc6ae',o.bodyWrap);o.rod.className='rod';
     o.body=E('img','left:-82px;top:-82px;width:165px',o.bodyWrap);o.body.src='art/dawn-gallows-sun.webp';
+    if(kind==='R')E('div','position:absolute;inset:0;background:linear-gradient(180deg,rgba(120,40,70,.55) 0%,rgba(226,120,90,.55) 38%,rgba(240,170,120,.35) 50%,rgba(0,0,0,0) 60%);mix-blend-mode:multiply',s);
     dImg(s,'hills_far');o.birds=dImg(s,'birds');dImg(s,'roofs_mid_bleed12',12);dImg(s,'gallows');dImg(s,'roofs_near_bleed12',12);
     o.rest=null;
   }
@@ -146,9 +159,12 @@ function skyTurn(t,real,holdEnv,o={}){
   // the one leaving
   if(CH.from==='N'){const u=inCubic(seg(t,80,520));F.bodyWrap.style.transform=`translate(${u*210}px,${u*150}px) rotate(${u*10}deg)`;
     F.clouds.forEach((c,i)=>c.style.marginLeft=(u*(i?26:-26))+'px')}
+  if(F.isDay){const a=CH.sunFrom||[300,128];const u=inCubic(seg(t,60,520));const same=CH.from===CH.to;
+    F.bodyWrap.style.transform=same?'translate(-999px,0)':`translate(${a[0]+u*40}px,${a[1]+u*(480-a[1])}px)`}
+  if(CH.from===CH.to){GWrap.style.clipPath='none';seamEdge.style.display=seamShadow.style.display='none'}
   // the one arriving
   const v=outCubic(seg(t,o.c??230,o.d??1000));
-  if(CH.to==='D'){const p=bez([-70,470],[40,60],[300,128],v);
+  if(G.isDay){const a=CH.sunFrom||[0,0];const p=CH.sunIn==='step'?bez(a,[220,60],[300,128],inOut(seg(t,120,900))):CH.sunIn==='low'?[330,400]:bez([-70,470],[40,60],[300,128],v);
     G.bodyWrap.style.transformOrigin=`${p[0]}px 900px`;
     G.bodyWrap.style.transform=`translate(${p[0]}px,${p[1]}px) rotate(${sway*1.6}deg)`;
     G.rod.style.transform='';G.birds.style.marginLeft=(-18+v*18+sway*3)+'px';G.birds.style.marginTop=(sway*-2)+'px';
