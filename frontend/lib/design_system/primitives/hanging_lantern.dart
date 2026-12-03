@@ -204,7 +204,8 @@ class _BelowEdge extends CustomClipper<Rect> {
 }
 
 /// One curl of smoke from the lantern's cap: small puffs of paper, one after
-/// another up the curl, the whole rising a little as [rise] runs once.
+/// another up the curl, the whole rising a little and thinning away as
+/// [rise] runs once, so the lantern then hangs still and out.
 class _Smoke extends CustomPainter {
   _Smoke({required this.rise, required this.colour}) : super(repaint: rise);
 
@@ -218,20 +219,27 @@ class _Smoke extends CustomPainter {
     (Offset(0.4, -0.44), 0.17),
   ];
 
+  /// The share of the rise in which the curl is drawn; it thins away after.
+  static const _curled = 0.6;
+
   @override
   void paint(Canvas canvas, Size size) {
     final t = rise.value;
-    if (t == 0) return;
+    if (t == 0 || t == 1) return;
     final w = size.width;
     final cap = Offset(w / 2, Sizes.hangCord - Space.xxs - Space.sm * t);
+    final curl = (t / _curled).clamp(0.0, 1.0);
+    final left = ((1 - t) / (1 - _curled)).clamp(0.0, 1.0);
     for (final (i, (at, r)) in _puffs.indexed) {
-      final shown = (t * _puffs.length - i).clamp(0.0, 1.0);
+      final shown = (curl * _puffs.length - i).clamp(0.0, 1.0);
       if (shown == 0) continue;
       canvas.drawCircle(
         cap + at * w,
         r * w * (0.6 + 0.4 * shown),
         Paint()
-          ..color = colour.withValues(alpha: 0.55 * shown * (1 - i * 0.15)),
+          ..color = colour.withValues(
+            alpha: 0.55 * shown * left * (1 - i * 0.15),
+          ),
       );
     }
   }

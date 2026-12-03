@@ -30,7 +30,7 @@ const _dir = String.fromEnvironment(
 const _step = Duration(milliseconds: 34);
 
 const _width = 390.0;
-const _height = 360.0;
+const _height = 440.0;
 const _ratio = 2.0;
 
 class _Stage {
