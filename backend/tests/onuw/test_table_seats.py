@@ -256,7 +256,7 @@ class TestValidation:
 
     def test_a_patch_checks_the_number_against_who_is_here(self) -> None:
         settings = {"seats": 3}
-        only = {"changed": {"seats"}, "check_deck": False}
+        only: dict[str, Any] = {"changed": {"seats"}, "check_deck": False}
         assert validate_onuw_settings(settings, 3, **only) == []
         assert validate_onuw_settings(settings, 4, **only) == [
             "4 players are at the table already."
@@ -389,6 +389,7 @@ class TestTheDealtDeckDuringAGame:
     def test_in_a_game_the_body_shows_the_deck_dealt(self, table) -> None:
         t = table({**V2, "deck_chip": "chaos"}, players=5)
         dealt = auto_deck(5, "chaos")
+        assert dealt is not None
         assert t.deal(seed=4).status_code == status.HTTP_201_CREATED
         t.join("late")  # refused (playing), the deck must not follow anyone
         body = t.body()

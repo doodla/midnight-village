@@ -126,7 +126,7 @@ class _Presence:
     def next_connected(self, exclude: set[int]) -> int | None:
         """First connected member in join order, skipping ``exclude``."""
         for member in self.members:
-            user_id: int = member.user_id  # type: ignore[attr-defined]
+            user_id: int = member.user_id
             if user_id not in exclude and self.connected(user_id):
                 return user_id
         return None
@@ -535,7 +535,7 @@ def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:
     others = [m.user_id for m in presence.members if m.user_id != leaver_id]
     if not others:
         return None
-    new_owner: int = presence.next_connected({leaver_id}) or others[0]  # type: ignore[assignment]
+    new_owner: int = presence.next_connected({leaver_id}) or others[0]
 
     LobbyMember.objects.filter(lobby=lobby, user_id=leaver_id).delete()
     LobbySocket.objects.filter(lobby=lobby, user_id=leaver_id).delete()

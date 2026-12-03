@@ -1,24 +1,21 @@
 """tool/check_instruction_links.py: a path is read where the document says, a section
 named after a path is one of its headings, and every instruction file is read.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "links", REPO / "tool/check_instruction_links.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool/check_instruction_links.py", "links")
 
 
 class WhereTheDocumentSays(unittest.TestCase):

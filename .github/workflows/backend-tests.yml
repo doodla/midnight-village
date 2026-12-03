@@ -5,7 +5,7 @@
 # this job runs the whole backend side, against a real PostgreSQL (the tests require
 # it for parity with production), by calling the root recipes (the checks are
 # defined once, in the justfiles):
-#   just check   (ruff lint + format check + pyrefly + makemigrations --check, then
+#   just check   (ruff lint + format check + ty + makemigrations --check, then
 #                 the instruction-link check)
 #   just test    (pytest with the coverage floor of 80%, which includes the contract
 #                 samples being up to date, then the migration tests against the
@@ -92,6 +92,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
+          version: "0.11.32"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 

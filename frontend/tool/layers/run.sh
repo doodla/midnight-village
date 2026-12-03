@@ -16,7 +16,7 @@ mkdir -p "$work/out"
 cp "$art/night-village/flat.jpg" "$work/night-village.jpg"
 cp "$art/dawn-gallows/flat.jpg" "$work/dawn-gallows.jpg"
 export LAYERS_WORK="$work"
-run() { (cd "$here" && uv run --quiet --with numpy --with opencv-python-headless --with pillow --with scipy python "$@"); }
+run() { (cd "$here" && uv run --quiet --with numpy==2.5.3 --with opencv-python-headless==5.1.0.95 --with pillow==12.3.0 --with scipy==1.18.1 python "$@"); }
 # 04: the moon's circle, the sky model, the cuts, the layers (the plate, the moon, the clouds and their shadows).
 run s04_masks.py
 run s04_sky.py

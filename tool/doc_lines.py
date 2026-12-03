@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """No giant lines in the notes: two branches that add a word to one line clash.
 
 A paragraph or a list item written as ONE line of thousands of characters makes

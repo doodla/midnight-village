@@ -2,7 +2,7 @@
 
 It must stop `until pgrep ...; do sleep; done` and its cousins, and nothing that is real work.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import json

@@ -6,6 +6,8 @@ NO Django imports allowed in this module. This is pure game logic.
 
 from __future__ import annotations
 
+from typing import TypeGuard
+
 from .decks import DECK_CHIPS, MAX_AUTO_PLAYERS, MIN_AUTO_PLAYERS
 from .roles import ROLE_REGISTRY
 
@@ -40,7 +42,9 @@ def max_seconds_for(key: str) -> int:
     return TIMER_SETTING_MAX_SECONDS.get(key, MAX_TIMER_SECONDS)
 
 
-def is_valid_timer_value(value: object, maximum: int = MAX_TIMER_SECONDS) -> bool:
+def is_valid_timer_value(
+    value: object, maximum: int = MAX_TIMER_SECONDS
+) -> TypeGuard[int]:
     """True if value is an integer number of seconds in [0, maximum]."""
     return (
         isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= maximum
@@ -176,7 +180,7 @@ def declared_lengths(settings: object) -> dict[str, int]:
     for key in TIMER_SETTING_KEYS:
         value = stored.get(key)
         if is_valid_timer_value(value, max_seconds_for(key)):
-            out[key] = value  # type: ignore[assignment]
+            out[key] = value
         elif key in LENGTH_DEFAULTS:
             out[key] = LENGTH_DEFAULTS[key]
     return out
@@ -293,7 +297,7 @@ def _changed_keys(settings: dict, changed: set[str] | frozenset[str]) -> dict:
 
 
 def validate_onuw_settings(
-    settings: dict,
+    settings: object,
     player_count: int,
     *,
     check_deck: bool = True,

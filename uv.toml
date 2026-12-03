@@ -1,0 +1,5 @@
+# uv's settings for every Python command in the repo (backend/, tool/, .claude/, docs/).
+# GitHub's setup-uv steps pin one exact uv (test_workflows.py, OneUv); this floor only
+# refuses an older uv. It is a floor, not that exact version, because Vercel's build may
+# read this file and runs whatever uv Vercel ships, which this repo cannot see or set.
+required-version = ">=0.8"

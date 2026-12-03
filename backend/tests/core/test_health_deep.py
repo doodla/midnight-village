@@ -10,9 +10,9 @@ import time
 from django.test import override_settings
 from django.urls import reverse
 
-import deployed_check
 import pytest
 
+import deployed_check
 from apps.core import health
 
 pytestmark = pytest.mark.integration

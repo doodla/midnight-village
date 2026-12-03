@@ -14,7 +14,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
@@ -115,7 +115,7 @@ class PracticeTable:
     # -- requests -----------------------------------------------------------
 
     @contextmanager
-    def committed(self) -> Iterator[None]:
+    def committed(self) -> Generator[None]:
         """Run the block as a request whose transaction commits: the on-commit
         callbacks run (socket sends recorded, the practice players' drive)."""
         layer = type("Layer", (), {"group_send": self.recorder.group_send})()

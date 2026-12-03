@@ -19,7 +19,7 @@ import contextlib
 import contextvars
 import re
 import traceback
-from collections.abc import Iterator
+from collections.abc import Generator
 
 _RECEIVING: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "received_frame", default=None
@@ -46,7 +46,7 @@ class WriteFromAFrameError(RuntimeError):
 
 
 @contextlib.contextmanager
-def received(consumer: str) -> Iterator[None]:
+def received(consumer: str) -> Generator[None]:
     """Mark the handling of one frame a phone sent to ``consumer``."""
     token = _RECEIVING.set(consumer)
     try:

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Says when main is red, in one place, and takes it back when main is green.
 
 Every merge is checked again on main itself (the checks, the deployed check).
@@ -35,34 +39,74 @@ def decide(conclusion: str, issue_open: bool, others_green: bool) -> str:
 
 
 def gh(*args: str) -> str:
-    return subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(
+        ["gh", *args], capture_output=True, text=True, check=True
+    ).stdout
 
 
 def open_issue() -> int | None:
-    found = json.loads(gh("issue", "list", "--state", "open", "--search", f'"{TITLE}" in:title', "--json", "number,title"))
+    found = json.loads(
+        gh(
+            "issue",
+            "list",
+            "--state",
+            "open",
+            "--search",
+            f'"{TITLE}" in:title',
+            "--json",
+            "number,title",
+        )
+    )
     return next((i["number"] for i in found if i["title"].startswith(TITLE)), None)
 
 
 def newest_passed(workflow: str) -> bool:
-    runs = json.loads(gh("run", "list", "--branch", "main", "--event", "push", "--workflow", workflow, "--limit", "1", "--json", "conclusion,status"))
-    return bool(runs) and runs[0]["status"] == "completed" and runs[0]["conclusion"] == "success"
+    runs = json.loads(
+        gh(
+            "run",
+            "list",
+            "--branch",
+            "main",
+            "--event",
+            "push",
+            "--workflow",
+            workflow,
+            "--limit",
+            "1",
+            "--json",
+            "conclusion,status",
+        )
+    )
+    return (
+        bool(runs)
+        and runs[0]["status"] == "completed"
+        and runs[0]["conclusion"] == "success"
+    )
 
 
 def main() -> int:
     conclusion = os.environ["RUN_CONCLUSION"]
     workflow, url = os.environ["RUN_WORKFLOW"], os.environ["RUN_URL"]
-    sha, title = os.environ["RUN_SHA"][:9], os.environ.get("RUN_COMMIT", "").splitlines()[0:1]
+    sha, title = (
+        os.environ["RUN_SHA"][:9],
+        os.environ.get("RUN_COMMIT", "").splitlines()[0:1],
+    )
     merge = f"{sha} ({title[0]})" if title else sha
     number = open_issue()
     action = decide(
         conclusion,
         number is not None,
-        number is not None and conclusion == "success" and all(newest_passed(w) for w in WATCHED),
+        number is not None
+        and conclusion == "success"
+        and all(newest_passed(w) for w in WATCHED),
     )
     line = f"**{workflow}** failed on main at {merge}: {url}"
     if action == "open":
         gh(
-            "issue", "create", "--title", f"{TITLE}: {workflow}",
+            "issue",
+            "create",
+            "--title",
+            f"{TITLE}: {workflow}",
             "--body",
             f"{line}\n\nThis is the first failing run on main: the merge named above, or it"
             " together with the one before it, broke it. Pull requests opened or re-run"
@@ -74,7 +118,13 @@ def main() -> int:
         gh("issue", "comment", str(number), "--body", line)
         print(f"main is red: added {workflow} at {merge} to #{number}")
     elif action == "close":
-        gh("issue", "close", str(number), "--comment", f"main is green again at {merge}: {url}")
+        gh(
+            "issue",
+            "close",
+            str(number),
+            "--comment",
+            f"main is green again at {merge}: {url}",
+        )
         print(f"main is green: closed #{number}")
     else:
         print(f"main: {workflow} {conclusion} at {merge}; nothing to say")

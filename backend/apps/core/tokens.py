@@ -49,5 +49,5 @@ def assign_token(lobby: Lobby) -> str | None:
 
     Call with the Lobby row locked.
     """
-    taken = set(lobby.players.values_list("token", flat=True))  # type: ignore[attr-defined]
+    taken = set(lobby.players.values_list("token", flat=True))
     return first_free_token(lobby.code, taken)

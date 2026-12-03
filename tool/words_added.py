@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """A pull request that adds words a player reads says so, and why.
 
 The game teaches by doing and says little. Each screen used to have a pinned
@@ -40,7 +44,9 @@ GAP = re.compile(r"\{\w+\}")
 
 
 def count(text: str) -> int:
-    return sum(1 for piece in GAP.sub(" ", text).split() if re.search(r"[^\W\d_]", piece))
+    return sum(
+        1 for piece in GAP.sub(" ", text).split() if re.search(r"[^\W\d_]", piece)
+    )
 
 
 def by_class(classes: list[dict]) -> dict[str, dict[str, str]]:
@@ -56,17 +62,25 @@ def copy_at(base: str) -> dict[str, dict[str, str]]:
     folder = str(COPY.relative_to(ROOT))
     names = subprocess.run(
         ["git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", base, "--", folder],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     ).stdout.split()
     with tempfile.TemporaryDirectory() as scratch:
         for name in names:
             shown = subprocess.run(
                 ["git", "-C", str(ROOT), "show", f"{base}:{name}"],
-                capture_output=True, text=True, errors="replace",
+                capture_output=True,
+                text=True,
+                errors="replace",
             ).stdout
             (Path(scratch) / Path(name).name).write_text(shown)
         return by_class(
-            [item for path in sorted(Path(scratch).glob("*.dart")) for item in parse(path) if item["members"]]
+            [
+                item
+                for path in sorted(Path(scratch).glob("*.dart"))
+                for item in parse(path)
+                if item["members"]
+            ]
         )
 
 
@@ -75,7 +89,9 @@ def grown(was: dict[str, dict[str, str]], now: dict[str, dict[str, str]]) -> lis
     found = []
     for name, keys in sorted(now.items()):
         before = was.get(name, {})
-        added = sum(count(t) for t in keys.values()) - sum(count(t) for t in before.values())
+        added = sum(count(t) for t in keys.values()) - sum(
+            count(t) for t in before.values()
+        )
         if added <= 0:
             continue
         changed = [
@@ -88,14 +104,20 @@ def grown(was: dict[str, dict[str, str]], now: dict[str, dict[str, str]]) -> lis
 
 
 def explained(name: str, body: str) -> bool:
-    return bool(re.search(rf"^\W*`?{re.escape(name)}`?\s*:\s*\S.{{{MIN_REASON - 1},}}", body, re.M))
+    return bool(
+        re.search(
+            rf"^\W*`?{re.escape(name)}`?\s*:\s*\S.{{{MIN_REASON - 1},}}", body, re.M
+        )
+    )
 
 
 def main(argv: list[str]) -> int:
     wanted = argv[argv.index("--base") + 1] if "--base" in argv else None
     base = change_base(ROOT, wanted)
     if base is None:
-        print(f"words added: no {wanted or base_ref(ROOT)} to compare with; nothing checked.")
+        print(
+            f"words added: no {wanted or base_ref(ROOT)} to compare with; nothing checked."
+        )
         return 0
     more = grown(copy_at(base), by_class(all_copy()))
     if not more:
@@ -105,24 +127,37 @@ def main(argv: list[str]) -> int:
     missing = []
     for item in more:
         said = body is not None and explained(item["name"], body)
-        print(f"words added: {item['name']} +{item['added']}{'' if said else '  <- needs its line'}")
+        print(
+            f"words added: {item['name']} +{item['added']}{'' if said else '  <- needs its line'}"
+        )
         for key, before, after in item["keys"]:
-            print(f'    {key}: "{before}" -> "{after}"' if before else f'    {key} (new): "{after}"')
+            print(
+                f'    {key}: "{before}" -> "{after}"'
+                if before
+                else f'    {key} (new): "{after}"'
+            )
         if not said:
             missing.append(item["name"])
     if not missing:
         return 0
     needs = (
         "\nThe pull request's description needs a line per copy class, saying why it"
-        " says more:\n\nWords added\n" + "".join(f"- {name}: <why, in a sentence>\n" for name in missing)
+        " says more:\n\nWords added\n"
+        + "".join(f"- {name}: <why, in a sentence>\n" for name in missing)
     )
     if body is None:
         print(needs + "(not on GitHub: this is a reminder, not a failure)")
         return 0
     if os.environ.get("GITHUB_ACTIONS"):
         for name in missing:
-            print(f"::error title=Words added without a line::Add under 'Words added' in the pull request's description: - {name}: <why, in a sentence>")
-    print(needs + "\nThe game says little: say why this screen says more. Editing the description runs this check again.", file=sys.stderr)
+            print(
+                f"::error title=Words added without a line::Add under 'Words added' in the pull request's description: - {name}: <why, in a sentence>"
+            )
+    print(
+        needs
+        + "\nThe game says little: say why this screen says more. Editing the description runs this check again.",
+        file=sys.stderr,
+    )
     return 1
 
 

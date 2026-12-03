@@ -187,7 +187,8 @@ class Run:
         """Map pass: the actions the step sent at once and its answer's picture."""
         soon = checks.actions(self.P.sent, wall, wall + checks.ACT_SOON)
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
-        words = [m for m in sorted(seen, key=seen.get) if m[:1] not in ("!", "~", "=")]
+        order = sorted(seen, key=lambda m: seen[m])
+        words = [m for m in order if m[:1] not in ("!", "~", "=")]
         answer = None
         for word in words:
             box = await self.P.page.evaluate(_FIND_ANY, [re.escape(word), 0])
@@ -321,7 +322,9 @@ class Run:
             # Until the face is up and still: the slowed phone shows it seconds after
             # the touch, and the change must not come before it (#263).
             if not await P.hold_open(box, checks.HOLD_FACE, checks.HOLD_SHOWS_MOST):
-                raise Lost(name, "the held card never turned face up: no hold registered")
+                raise Lost(
+                    name, "the held card never turned face up: no hold registered"
+                )
         await trigger()
         came = await self._arrives(name, since, 30, share)
         if box:
@@ -448,7 +451,7 @@ class Run:
         # opens) was never typed on the headless phone, and its Join was timed as a tap
         # on a button that does nothing.
         touches = 0
-        for touches in range(1, 4):
+        for touches in range(1, 4):  # noqa: B007 (the count is said after the loop)
             await P.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
             end = time.monotonic() + 3
             while time.monotonic() < end and not await P.page.evaluate(_TYPING):
@@ -525,7 +528,8 @@ class Run:
 
     async def collect(self):
         self.rec = await self.P.page.evaluate(
-            "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt}; }"
+            "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt,"
+            " mark: R.mark, markAt: R.markAt, mem: R.mem}; }"
         )
 
 

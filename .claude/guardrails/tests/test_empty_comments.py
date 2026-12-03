@@ -4,23 +4,20 @@ nothing, and never when it carries a rule word.
 The three fixtures in ThreeRealRules are the comments haiku sorters marked "delete" on
 PR #208 that each carried a rule no name says: none of them may be provably empty.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "empty_comments", REPO / "tool" / "empty_comments.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "empty_comments.py")
 
 
 TOOL = load()

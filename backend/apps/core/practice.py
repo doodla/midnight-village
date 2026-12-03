@@ -201,7 +201,7 @@ def _delete_accounts(ids: set[int]) -> None:
 def _unseat(lobby: Lobby, member: LobbyMember) -> None:
     """Take a practice player off the table; its account goes too unless it played
     a game here (whose results keep it until the table goes)."""
-    user_id: int = member.user_id  # type: ignore[attr-defined]
+    user_id: int = member.user_id
     member.delete()
     if user_id not in games.hooks_for(lobby).played_user_ids(lobby, USERNAME_PREFIX):
         _delete_accounts({user_id})
@@ -221,7 +221,7 @@ def set_practice(lobby: Lobby, *, on: bool | None, count: int | None) -> None:
         count = 0
     seated = members(lobby)
     if count is not None:
-        present = lobby.players.count()  # type: ignore[attr-defined]
+        present = lobby.players.count()
         if count > most(lobby, present, len(seated)):
             raise PracticeError(400, "Lobby is full.", "lobby_full")
         taken = {m.user.display_name for m in seated}
