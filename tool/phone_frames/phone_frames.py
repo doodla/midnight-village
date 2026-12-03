@@ -38,6 +38,7 @@ from playwright.async_api import async_playwright
 
 import script
 import strip
+from capture import Capture
 from film import Film
 from moments import Enough, Lost, Plan, Run
 from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
@@ -149,6 +150,8 @@ async def phone(browser, args, measuring, film=None):
     )
     page = await ctx.new_page()
     await args.seeded.watch(page)
+    if measuring and args.trace:
+        await page.add_init_script("window.__pfMem = true;")
     await page.add_init_script(RECORDER)
     if measuring and args.slow_at:
         await page.add_init_script(SLOW)
@@ -327,6 +330,11 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 "--ignore-gpu-blocklist",
             ],
         )
+        # Chrome's own trace of the measured pass (`--trace`): what each frame was
+        # spent on (tool/chrome_bench/causes.py reads it beside the .raw.json).
+        capture = Capture(browser, args.trace) if measuring and args.trace else None
+        if capture:
+            await capture.start()
         ctx, P = await phone(browser, args, measuring, film)
         gpu = await P.page.evaluate(
             """() => { const g = document.createElement('canvas').getContext('webgl2');
@@ -365,6 +373,8 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 bots, api, seen, me, tokens, args.seeded.forced, seats.bots(True)
             )
             more, lost = await leg(run, ctx, script.guest_leg(run, table, seats))
+        if capture:
+            await capture.stop()
         await browser.close()
     return runs, gpu, lost
 
@@ -407,6 +417,12 @@ def options():
     )
     a.add_argument("--analyse", default="", help="report a saved .raw.json again")
     a.add_argument("--film", default="", help="keep every frame here, and its strips")
+    a.add_argument(
+        "--trace",
+        default="",
+        help="keep Chrome's trace of the measured pass here (large: use --moments;"
+        " the trace slows the phone, so its run's times are not numbers)",
+    )
     a.add_argument(
         "--width",
         type=int,
