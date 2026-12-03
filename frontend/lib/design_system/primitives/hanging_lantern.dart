@@ -86,7 +86,12 @@ class _HangingLanternState extends State<HangingLantern>
   }
 
   void _dropped(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed) widget.onUp?.call();
+    if (status != AnimationStatus.dismissed) return;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted && _drop.isDismissed) widget.onUp?.call();
+      })
+      ..ensureVisualUpdate();
   }
 
   @override

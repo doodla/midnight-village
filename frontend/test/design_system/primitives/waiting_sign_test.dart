@@ -225,6 +225,31 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('with reduce motion the server back takes it up at once', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpSkinned(
+        tester,
+        hooked(const Notice(message: BannerCopy.offline)),
+      );
+      await tester.pump();
+      await tester.pump(Motion.settle);
+      await tester.pump(Motion.settle);
+      expect(lit(tester), 0);
+      await pumpSkinned(tester, hooked(const SizedBox()));
+      await tester.pump();
+      await tester.pump(Motion.settle);
+      await tester.pump(Motion.settle);
+      expect(tester.takeException(), isNull);
+      expect(lantern(), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('a lost sign with no hook above is shown by every hook', (
       tester,
     ) async {
