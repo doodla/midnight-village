@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
@@ -40,7 +41,7 @@ List<AmberPaint> amberPainted(Set<Color> amber) {
     onPaint: (paint, area) {
       if (paint.shader != null) {
         // A shader's colours cannot be read; a gradient's, before it is one.
-        if (_gradientOf(context.current)?.colors.any(isAmber) ?? false) {
+        if (_gradientsOf(context.current).any((g) => g.colors.any(isAmber))) {
           found.add((by: context.current, how: 'a gradient'));
         }
         return;
@@ -87,9 +88,23 @@ List<AmberPaint> amberPainted(Set<Color> amber) {
   return found;
 }
 
-Gradient? _gradientOf(RenderObject o) => switch (o) {
-  RenderDecoratedBox(decoration: BoxDecoration(:final gradient?)) => gradient,
-  RenderDecoratedBox(decoration: ShapeDecoration(:final gradient?)) => gradient,
+Iterable<Gradient> _gradientsOf(RenderObject o) {
+  final press = _element(o)?.findAncestorWidgetOfExactType<PressDecoration>();
+  final painted = switch (o) {
+    RenderDecoratedBox(:final decoration) => [decoration],
+    // A press box blends its two papers: the pressed one under a finger.
+    RenderPressDecoration(:final drawsPressed) when press != null => [
+      press.rest,
+      if (drawsPressed) press.down,
+    ],
+    _ => const <Decoration>[],
+  };
+  return painted.map(_gradient).nonNulls;
+}
+
+Gradient? _gradient(Decoration decoration) => switch (decoration) {
+  BoxDecoration(:final gradient) => gradient,
+  ShapeDecoration(:final gradient) => gradient,
   _ => null,
 };
 

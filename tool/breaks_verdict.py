@@ -110,13 +110,19 @@ def flutter(code: int, output: str, killer: str, expect: str = ""):
         return "broken", set(), "the test file did not build"
     if not any(mark in output for mark in FLUTTER_JUDGED):
         return "broken", set(), "no expectation failed"
-    if expect and expect not in output:
+    if expect and _words(expect) not in _words(output):
         return (
             "broken",
             set(),
             f"a test failed, but not as the break names ({expect!r})",
         )
     return "killed", {killer}, ""
+
+
+def _words(text: str) -> str:
+    """[text] with every run of spaces and line ends one space: flutter wraps a failure
+    at about 100 columns, anywhere in the line a break names."""
+    return " ".join(text.split())
 
 
 def command(code: int, output: str, expect: str, killer: str):

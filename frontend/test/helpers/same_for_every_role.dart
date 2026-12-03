@@ -349,11 +349,11 @@ List<String> _withFix(List<String> problems) => [
 /// The own card at rest, with no finger: a screen rule, so the sweep holds
 /// it at every phone and text size. Judged by what is drawn, not by what it
 /// sits in: the board draws one own card, and it is its back; no face is
-/// drawn but a result up by itself (an open `HoldToReveal`'s, over the
-/// screen, while the layer that puts it away is up: `UntilTouched`); nothing
-/// else names or draws a role, nor (with no result up) says one to a screen
-/// reader. A state with no own card holds here ([ownCardProblems] fails a
-/// night board with none).
+/// drawn but over the screen by a `HoldToReveal` a finger holds, or by an
+/// open one while the layer that puts a result away is up (`UntilTouched`);
+/// nothing else names or draws a role, nor (with no face up) says one to a
+/// screen reader. A state with no own card holds here ([ownCardProblems]
+/// fails a night board with none).
 List<String> ownCardAtRestProblems(WidgetTester tester, Size screen) {
   final cards = ownCard.evaluate().length;
   if (cards == 0) return const [];
@@ -361,7 +361,7 @@ List<String> ownCardAtRestProblems(WidgetTester tester, Size screen) {
   final faces = find.byType(HeldFace).evaluate().toList();
   final up = [
     for (final face in faces)
-      if (!result || !_openedResult(face)) face,
+      if (!_shownByHold(face, result: result)) face,
   ];
   final results = faces.length - up.length;
   return _withFix([
@@ -375,19 +375,34 @@ List<String> ownCardAtRestProblems(WidgetTester tester, Size screen) {
   ]);
 }
 
-/// Whether [face] is a result up by itself: drawn over the screen by an open
-/// [HoldToReveal], not in the card's own place (under its [HoldPress]).
-bool _openedResult(Element face) {
-  var opened = false;
+/// Whether [face] is drawn over the screen by a [HoldToReveal] (not in the
+/// card's own place, under its [HoldPress]) that a finger holds, or that is
+/// open while a [result] is up.
+bool _shownByHold(Element face, {required bool result}) {
+  var shown = false;
   face.visitAncestorElements((e) {
     if (e.widget is HoldPress) return false;
     if (e.widget case final HoldToReveal hold) {
-      opened = hold.open;
+      shown = (hold.open && result) || _held(e);
       return false;
     }
     return true;
   });
-  return opened;
+  return shown;
+}
+
+bool _held(Element hold) {
+  var held = false;
+  void visit(Element e) {
+    if (e.widget case final HoldPress press) {
+      held = held || press.held;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  hold.visitChildren(visit);
+  return held;
 }
 
 String _drawnWhere(Element face) {
