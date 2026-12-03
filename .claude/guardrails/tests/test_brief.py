@@ -1,14 +1,16 @@
 """`just brief <screen>` (tool/brief.py): the facts come from the sources, word for word.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import re
+import sys
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 SPEC = """\
 ## 3. Screens
@@ -46,10 +48,7 @@ FEEDBACK = """\
 
 
 def load():
-    spec = importlib.util.spec_from_file_location("brief", REPO / "tool" / "brief.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "brief.py")
 
 
 class FromTheSources(unittest.TestCase):
@@ -271,13 +270,17 @@ class Areas(unittest.TestCase):
                 self.assertTrue((REPO / area["model"]).is_dir(), name)
 
     def test_a_bullet_is_printed_whole_and_a_section_stops_at_the_next(self):
-        line, bullet = self.areas.rule_text("frontend/CLAUDE.md", "bullet", "No waits.")
+        _line, bullet = self.areas.rule_text(
+            "frontend/CLAUDE.md", "bullet", "No waits."
+        )
         self.assertIn("never", bullet)
         self.assertEqual(bullet.count("- **"), 1)
         _, section = self.areas.rule_text(
             "backend/CLAUDE.md", "section", "Deploy-safe changes"
         )
-        self.assertEqual(sum(l.startswith("## ") for l in section.splitlines()), 1)
+        self.assertEqual(
+            sum(line.startswith("## ") for line in section.splitlines()), 1
+        )
 
     def test_a_brief_names_files_tests_and_who_else(self):
         text = self.areas.brief("copy", lambda files: {"someone": sorted(files)[:1]})

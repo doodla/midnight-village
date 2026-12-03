@@ -33,11 +33,13 @@ WIDTH = 412
 FILM_WIDTH = 411
 HEIGHT = 915
 SLOWER = 24  # how many times slower the app's clock runs in a slowed moment
+_ACKS: set[asyncio.Future] = set()  # a sent ack is held until it is done
 
 
 def phone_width(asked, film):
     """The phone's width: as asked, else the owner's for a film, else the speed one."""
     return asked or (FILM_WIDTH if film else WIDTH)
+
 
 RECORDER = r"""
 (() => {
@@ -196,9 +198,11 @@ class Page:
         self.shots.append((at, jpeg))
         if self.film:
             self.film.frame(jpeg, at * 1000 - self.origin_ms, "motion")
-        asyncio.ensure_future(
+        ack = asyncio.ensure_future(
             self.cdp.send("Page.screencastFrameAck", {"sessionId": f["sessionId"]})
         )
+        _ACKS.add(ack)
+        ack.add_done_callback(_ACKS.discard)
 
     async def now(self):
         return await self.page.evaluate("performance.now()")
@@ -287,10 +291,16 @@ class Page:
         await self.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
         end, last = time.monotonic() + most, None
         while base is not None and time.monotonic() < end:
-            after = sorted((s for s in self.shots if s[0] > pressed), key=lambda s: s[0])
+            after = sorted(
+                (s for s in self.shots if s[0] > pressed), key=lambda s: s[0]
+            )
             now = self._box(after[-1][1], box) if after else base
             up = checks.differs(base, now) >= face
-            if up and last is not None and checks.differs(last, now) <= checks.ANSWER_DIFF:
+            if (
+                up
+                and last is not None
+                and checks.differs(last, now) <= checks.ANSWER_DIFF
+            ):
                 return True
             last = now if up else None
             await asyncio.sleep(0.25)
@@ -323,6 +333,8 @@ class Page:
 
     async def still(self):
         """The film's picture of the screen at rest."""
+        if self.film is None:
+            return
         shot = await self.page.screenshot(type="jpeg", quality=60, scale="css")
         self.film.frame(shot, await self.now(), "still")
 

@@ -1,25 +1,22 @@
 """tool/context_budget.py: what an agent must read is measured and may not grow past
 its limit (under it on main: may not pass it; over it on main: may not grow).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "context_budget", REPO / "tool" / "context_budget.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "context_budget.py")
 
 
 class TheRule(unittest.TestCase):

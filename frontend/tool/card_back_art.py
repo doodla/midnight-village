@@ -1,3 +1,11 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "numpy==2.5.3",
+#     "pillow==12.3.0",
+#     "scipy==1.18.1",
+# ]
+# ///
 """Make the five card back masters from the raw generated pictures.
 
     uv run --with pillow --with numpy --with scipy python tool/card_back_art.py

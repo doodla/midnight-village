@@ -2,7 +2,7 @@
 from what they are drawn from, main's side kept on this machine and reused, several drawn
 at once.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
@@ -21,12 +21,12 @@ from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+from by_path import load as load_from  # noqa: E402
 
 
 def load(name: str, root: Path):
-    spec = importlib.util.spec_from_file_location(name, REPO / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = load_from(REPO / "tool" / f"{name}.py")
     module.ROOT = root
     return module
 
@@ -67,8 +67,16 @@ class Repo:
 
     def git(self, *args: str) -> str:
         return subprocess.run(
-            ["git", "-C", str(self.root), "-c", "user.email=t@t", "-c", "user.name=t"]
-            + list(args),
+            [
+                "git",
+                "-C",
+                str(self.root),
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "user.name=t",
+                *args,
+            ],
             check=True,
             capture_output=True,
             text=True,
@@ -403,7 +411,7 @@ class MainKept(unittest.TestCase):
     def test_a_prune_from_another_hand_over_never_removes_the_key_in_use(self):
         self.run_for("a" * 40, ["09-vote"], "old")
         old = self.store / "key-old"
-        os.utime(old, (time.time() - 3600,) * 2)
+        os.utime(old, (time.time() - 3600, time.time() - 3600))
         fake, pruned = self.draw, []
 
         def draw_while_another_prunes(checkout, states, width, height, out, what):
@@ -430,7 +438,7 @@ class MainKept(unittest.TestCase):
         self.pictures.KEEP = 2
         for name, age in (("key-b", 10), ("key-c", 20), ("key-a", 30), ("key-x", 0)):
             (self.store / name).mkdir(parents=True)
-            os.utime(self.store / name, (time.time() - age,) * 2)
+            os.utime(self.store / name, (time.time() - age, time.time() - age))
         with contextlib.redirect_stdout(io.StringIO()):
             self.pictures.prune(self.store / "key-x")
         self.assertEqual(
@@ -653,13 +661,6 @@ class SheetsDecide(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as said:
                 sheet.main(["", str(run.parent), str(Path(top) / "out"), "09-vote"])
         self.assertIn('"changed": ["09-vote"]', said.getvalue())
-
-
-def load_from(path: Path):
-    spec = importlib.util.spec_from_file_location(path.stem, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 if __name__ == "__main__":

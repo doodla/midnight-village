@@ -5,24 +5,40 @@ Three things have each stopped builders: a shell script with a syntax error that
 nothing ran before it merged, a lint or type tool taken from PATH instead of
 uv.lock (another version, other findings), and a worktree with no backend/.env.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import re
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-LOCKED_TOOLS = ("ruff", "pyrefly")
+LOCKED_TOOLS = ("ruff", "ty")
+ART_STAGES = {
+    f"frontend/tool/layers/{name}.py"
+    for name in ("s04_layers2", "s04_export2", "s08_c", "s08_d", "s08_export")
+}
 
 
 def tracked(*patterns: str) -> list[Path]:
     out = subprocess.run(
-        ["git", "-C", str(REPO), "ls-files", "--cached", "--others",
-         "--exclude-standard", "--", *patterns],
-        capture_output=True, text=True, check=True,
+        [
+            "git",
+            "-C",
+            str(REPO),
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+            *patterns,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return [REPO / line for line in out.splitlines() if (REPO / line).is_file()]
 
@@ -46,8 +62,12 @@ class LockedTools(unittest.TestCase):
 
     def lines(self):
         files = [REPO / "justfile", REPO / "backend" / "justfile"]
-        files += tracked(".claude/hooks/*.sh", ".claude/hooks/lib/*.sh",
-                         ".claude/hooks/git/*", "tool/*.sh")
+        files += tracked(
+            ".claude/hooks/*.sh",
+            ".claude/hooks/lib/*.sh",
+            ".claude/hooks/git/*",
+            "tool/*.sh",
+        )
         for path in files:
             for number, line in enumerate(path.read_text().splitlines(), 1):
                 if line.lstrip().startswith("#"):
@@ -66,8 +86,25 @@ class LockedTools(unittest.TestCase):
                         f"{path}:{number}: write `uv run --group lint {tool}`",
                     )
                 elif re.match(rf"\s*{tool}\s", line):
-                    self.fail(f"{path}:{number}: `{tool}` from PATH; use `uv run --group lint {tool}`")
+                    self.fail(
+                        f"{path}:{number}: `{tool}` from PATH; use `uv run --group lint {tool}`"
+                    )
         self.assertGreaterEqual(seen, 5)
+
+
+class TypeCheckExemptions(unittest.TestCase):
+    """ty skips only the five art stages that `exec` the stage before them. A skipped
+    folder (migrations run against the live database) has no type check at all."""
+
+    def test_ty_skips_nothing_but_the_five_art_stages(self):
+        config = tomllib.loads((REPO / "ty.toml").read_text())
+        for entry in config["src"].get("exclude", []):
+            self.assertIn(
+                entry,
+                ART_STAGES,
+                f"ty.toml excludes {entry}. Fix: check the code; an exemption is named"
+                " one file at a time with its reason in docs/claude-architecture.md",
+            )
 
 
 class EnsureEnv(unittest.TestCase):
@@ -90,7 +127,8 @@ class EnsureEnv(unittest.TestCase):
     def run_it(self, *args):
         return subprocess.run(
             [str(self.root / "tool" / "ensure_env.sh"), *args],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
 
     def test_a_fresh_checkout_gets_an_env_named_after_its_folder(self):

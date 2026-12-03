@@ -203,6 +203,7 @@ def engine_night(dealt, center, choices, ids=None):
     from apps.onuw.engine.behaviors import is_effective_werewolf
 
     ids = list(range(len(dealt))) if ids is None else list(ids)
+    seats = ids
     roles = {ids[seat]: role for seat, role in enumerate(dealt)}  # seat order
     state = GameState(
         player_roles=dict(roles),
@@ -224,7 +225,10 @@ def engine_night(dealt, center, choices, ids=None):
             return NightAction(uid, "Robber", "swap_with_player", {"player_id": ids[c]})
         if role == "Troublemaker":
             return NightAction(
-                uid, "Troublemaker", "swap_others", {"player_ids": [ids[x] for x in c]}
+                uid,
+                "Troublemaker",
+                "swap_others",
+                {"player_ids": [seats[x] for x in c]},
             )
         return NightAction(uid, "Drunk", "swap_with_center", {"center_index": c})
 

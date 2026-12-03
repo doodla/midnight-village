@@ -78,7 +78,6 @@ def transition_to_voting(game: Game) -> None:
         )
 
         # Reset has_acted for all players (tracks vote submission)
-        # pyrefly: ignore [missing-attribute]
         game.player_roles.update(has_acted=False, vote_target=None)
 
     if voting_seconds > 0:
@@ -186,7 +185,6 @@ def submit_vote(
             # The SAME lock again is a resend whose answer was lost: the answer the
             # original got, and nothing stored or sent. Any other pick or lock after
             # locking in is refused.
-            # pyrefly: ignore [missing-attribute]
             if lock and voter_pr.vote_target_id == target_player_id:
                 if told is not None:  # the same answer: the lock and the count
                     told["progress"] = readiness.vote_progress(game)
@@ -196,16 +194,12 @@ def submit_vote(
         # No self-votes per spec
         if voter_id == target_player_id:
             return [VOTE_SELF]
-
-        # pyrefly: ignore [missing-attribute]
         game_player_ids = set(game.player_roles.values_list("user_id", flat=True))
         if target_player_id not in game_player_ids:
             return [VOTE_BAD_TARGET]
         newest = ask.newer(voter_pr.asked, "vote", stage, asked)
         if newest is not None:
             raise ask.StaleRequestError(newest)
-
-        # pyrefly: ignore [missing-attribute]
         voter_pr.vote_target_id = target_player_id
         voter_pr.asked = ask.noted(voter_pr.asked, ["vote"], stage, asked)
         noted = [] if asked is None else ["asked"]
@@ -353,7 +347,6 @@ def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:
     basics._cancel_after_commit(f"{game.id}:voting")
 
     # Collect vote data (``prs``: every row, read by the caller under the lock).
-    # pyrefly: ignore [missing-attribute]
     player_roles_qs = prs if prs is not None else game.player_roles.all()
     votes_broadcast: dict[str, int | None] = {}
     votes_dict: dict[int, int | None] = {}
@@ -361,9 +354,7 @@ def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:
     doppelganger_copied: dict[int, str] = {}
 
     for pr in player_roles_qs:
-        # pyrefly: ignore [missing-attribute]
         votes_broadcast[str(pr.user_id)] = pr.vote_target_id
-        # pyrefly: ignore [missing-attribute]
         votes_dict[pr.user_id] = pr.vote_target_id
         current_roles[pr.user_id] = pr.current_role
         if pr.original_role == "Doppelganger" and pr.night_action_data.get(

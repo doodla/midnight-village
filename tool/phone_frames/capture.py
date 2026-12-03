@@ -9,6 +9,7 @@ one gives the numbers.
 
 import base64
 import os
+from typing import Any
 
 PARTIAL = ".partial"  # chrome_trace.PARTIAL: beside a trace Chrome cut short
 
@@ -28,7 +29,7 @@ CATEGORIES = [
 class Capture:
     def __init__(self, browser, path):
         self.browser, self.path = browser, path
-        self.cdp = None
+        self.cdp: Any = None
 
     async def start(self):
         self.cdp = await self.browser.new_browser_cdp_session()
@@ -54,9 +55,15 @@ class Capture:
         stream = ended["stream"]
         with open(self.path, "wb") as f:
             while True:
-                part = await self.cdp.send("IO.read", {"handle": stream, "size": 1 << 20})
+                part = await self.cdp.send(
+                    "IO.read", {"handle": stream, "size": 1 << 20}
+                )
                 data = part["data"]
-                f.write(base64.b64decode(data) if part.get("base64Encoded") else data.encode())
+                f.write(
+                    base64.b64decode(data)
+                    if part.get("base64Encoded")
+                    else data.encode()
+                )
                 if part.get("eof"):
                     break
         await self.cdp.send("IO.close", {"handle": stream})

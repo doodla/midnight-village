@@ -1,24 +1,21 @@
 """tool/gen_docs.py: the design system's map of parts is made from the code, so it
 cannot say what the code does not.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "gen_docs", REPO / "tool" / "gen_docs.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "gen_docs.py")
 
 
 class TheKitsMap(unittest.TestCase):

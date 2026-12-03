@@ -1,10 +1,14 @@
 """ONUW game models."""
 
 import uuid
+from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django.db import models
 from django.db.models import Value
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
 
 
 class Phase(models.TextChoices):
@@ -72,8 +76,8 @@ class Game(models.Model):
         blank=True,
         help_text="3 center cards (role names)",
     )
-    # pyrefly: ignore [no-matching-overload]  (the stubs lack JSONField db_default)
-    dealt_center_cards = models.JSONField(
+    # django-types has no db_default on JSONField; Django has.
+    dealt_center_cards: "models.JSONField[list[str]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=list,
         db_default=Value([], output_field=models.JSONField()),
         blank=True,
@@ -86,6 +90,7 @@ class Game(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    player_roles: "RelatedManager[PlayerRole]"
 
     class Meta:
         ordering = ("-created_at",)
@@ -146,8 +151,8 @@ class PlayerRole(models.Model):
         db_default=0,
         help_text="How many of the player's night results they have acknowledged",
     )
-    # pyrefly: ignore [no-matching-overload]  (the stubs lack JSONField db_default)
-    asked = models.JSONField(
+    # django-types has no db_default on JSONField; Django has.
+    asked: "models.JSONField[dict[str, Any]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=Value({}, output_field=models.JSONField()),
         blank=True,

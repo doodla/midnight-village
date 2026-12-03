@@ -323,7 +323,7 @@ class TestQueueBackend:
             sent.append((topic, payload, delay))
 
         fake = types.ModuleType("vercel.queue")
-        fake.send = send  # type: ignore[attr-defined]
+        monkeypatch.setattr(fake, "send", send, raising=False)
         monkeypatch.setitem(sys.modules, "vercel", types.ModuleType("vercel"))
         monkeypatch.setitem(sys.modules, "vercel.queue", fake)
         settings.ONUW_TIMER_BACKEND = "vercel_queue"

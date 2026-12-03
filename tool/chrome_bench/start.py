@@ -1,6 +1,11 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["playwright==1.65.3", "pillow==12.3.0"]
+# ///
 """How long the app takes to open in Chrome on a phone, and what it fetches to do so.
 
-`start.py --app <origin> [--cpu 4] [--runs 5] [--net phone|none] [--out f.json]`
+`tool/chrome_bench/start.py --app <origin> [--cpu 4] [--runs 5] [--net phone|none] [--out f.json]`
 
 One headless Chrome phone (Android's user agent, touch, 411x915 at 2.625 device
 pixels; CPU slowed `--cpu` times; the network of `just phone-frames`: 150 ms added
@@ -28,16 +33,19 @@ import asyncio
 import base64
 import glob
 import io
+import itertools
 import json
+import os
 import statistics
 import sys
-import os
 import time
 
 from playwright.async_api import async_playwright
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames"))
-from capture import Capture  # noqa: E402
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames")
+)
+from capture import Capture
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -100,12 +108,15 @@ class Open:
         self.ctx, self.args = ctx, args
         self.shots = []
         self.files = {}
+        self.acks = set()
 
     def _frame(self, cdp, f):
         self.shots.append((f["metadata"]["timestamp"], base64.b64decode(f["data"])))
-        asyncio.ensure_future(
+        ack = asyncio.ensure_future(
             cdp.send("Page.screencastFrameAck", {"sessionId": f["sessionId"]})
         )
+        self.acks.add(ack)
+        ack.add_done_callback(self.acks.discard)
 
     def _response(self, e):
         r = e["response"]
@@ -187,7 +198,7 @@ class Open:
         await cdp.send("Page.stopScreencast")
         mono = await cdp.send("Runtime.evaluate", {"expression": "0"})  # flush events
         del mono
-        files = [f for f in self.files.values()]
+        files = list(self.files.values())
         main = [f for f in files if f["url"].endswith("main.dart.js") and f["end"]]
         out = {
             "ttfb": got["ttfb"],
@@ -223,7 +234,7 @@ class Open:
     def _last_change(self):
         shots = sorted(self.shots, key=lambda s: s[0])
         last = shots[0][0]
-        for before, after in zip(shots, shots[1:]):
+        for before, after in itertools.pairwise(shots):
             if share_changed(before[1], after[1]) > CHANGE:
                 last = after[0]
         return last
@@ -317,29 +328,11 @@ async def measure(args):
     return cold, warm
 
 
-def paired(marks):
-    """(open µs, first frame µs, pid, tid) for each open that reached its first
-    frame: the first `start-first-frame` on the SAME thread after the open and
-    before that thread's next open. An open with none is left out, never matched
-    to another tab's frame."""
-    out = []
-    opens = sorted((ts, pid, tid) for n, ts, pid, tid in marks if n == "start-open")
-    for ts, pid, tid in opens:
-        later = [o for o in opens if o[1:] == (pid, tid) and o[0] > ts]
-        until = later[0][0] if later else float("inf")
-        firsts = sorted(
-            f for n, f, p, th in marks
-            if n == "start-first-frame" and (p, th) == (pid, tid) and ts < f < until
-        )
-        if firsts:
-            out.append((ts, firsts[0], pid, tid))
-    return out
-
-
 def traced(args):
     """What each traced open spent its main thread on, from the navigation to
     Flutter's first frame (chrome_trace.py's kinds and parts), in the order opened."""
-    from chrome_trace import SourceMap, Trace, wasm_symbols
+    # The script's own folder is first on sys.path when it runs; ty's search paths (ty.toml) do not list it.
+    from chrome_trace import SourceMap, Trace, paired, wasm_symbols  # ty: ignore[import-not-found]
 
     t = Trace(
         args.trace,
@@ -356,7 +349,8 @@ def traced(args):
             {
                 "ms": round((b - a) / 1000),
                 "kinds_ms": {
-                    k: round(v / 1000) for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
+                    k: round(v / 1000)
+                    for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
                 },
                 "parts_ms": t.groups(pid, tid, a, b),
                 "functions_ms": t.functions(pid, tid, a, b, 12),

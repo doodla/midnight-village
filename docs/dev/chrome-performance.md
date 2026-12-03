@@ -10,11 +10,11 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
 
 - **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
 - **What each moment was spent on**: add `--trace t.json`, then
-  `python3 tool/chrome_bench/causes.py f.raw.json t.json --map <build>/main.dart.js.map --wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
+  `tool/chrome_bench/causes.py f.raw.json t.json --map <build>/main.dart.js.map --wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
   It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
   functions by name, and the graphics process's time. A build has a map when made with `--source-maps`.
   A traced run is slower: take names and shares from it, times from an untraced run.
-- **Opening the app**: `uv run --no-project --with playwright --with pillow python tool/chrome_bench/start.py --app <origin> --cpu 4 --runs 5`
+- **Opening the app**: `tool/chrome_bench/start.py --app <origin> --cpu 4 --runs 5`
   (first visits and repeat visits, the files and bytes fetched; `--trace` says what the open was spent on).
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
 

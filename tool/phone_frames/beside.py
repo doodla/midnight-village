@@ -307,7 +307,7 @@ def what(f):
 def summary(facts, pages):
     stills = [f for f in facts if f["kind"] == "still"]
     bursts = [f for f in facts if f["kind"] == "motion"]
-    changed, counted, _ = ranked(facts)
+    changed, _counted, _ = ranked(facts)
     return {
         "stills": len(stills),
         "stills_differ": [f["moment"] for f in stills if f["differs"]],
@@ -359,7 +359,7 @@ def read_me(facts, judged, pages, sums):
     )
     w(meant(facts.get("intent")))
     w(JUDGED)
-    changed, counted, _ = ranked(judged)
+    changed, _counted, _ = ranked(judged)
     w(NOISE + "\n\n" + CLOCK + "\n\n")
     w("## Open these, once each\n\n")
     if not changed:

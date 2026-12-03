@@ -1,4 +1,9 @@
-"""What each moment of a traced game was spent on: `causes.py <raw.json> <trace.json>`.
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
+"""What each moment of a traced game was spent on: `tool/chrome_bench/causes.py <raw.json> <trace.json>`.
 
 `just phone-frames --trace t.json --out o.json` keeps Chrome's trace beside the
 run's numbers (`o.raw.json`). For each measured moment this prints, from the trace:
@@ -14,7 +19,36 @@ import argparse
 import json
 import sys
 
-from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols
+# The script's own folder is first on sys.path when it runs; ty's search paths (ty.toml) do not list it.
+from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols  # ty: ignore[import-not-found]
+
+
+def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
+    a, b = zero + a_ms * 1000, zero + b_ms * 1000
+    if not trace.holds(a, b):
+        # Past what the trace recorded: never read as a moment of no work.
+        return {"ms": round(b_ms - a_ms), "outside_trace": True}
+    kinds = trace.kinds(main, a, b)
+    busy = sum(kinds.values()) / 1000
+    blocked = kinds.get(GPU_WAIT, 0) / 1000
+    parts = trace.groups(pid, tid, a, b)
+    return {
+        "ms": round(b_ms - a_ms),
+        # From the trace's slices: the thread was in a task.
+        "main_busy_ms": round(busy),
+        "blocked_ms": round(blocked),
+        "processor_ms": round(busy - blocked),
+        "idle_ms": round(b_ms - a_ms - busy),
+        "kinds_ms": {
+            k: round(v / 1000) for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
+        },
+        "gpu_busy_ms": round(trace.gpu_busy(a, b) / 1000),
+        # From the profiler's samples, a second measure of the same time: it
+        # cannot tell blocked from working inside the hand-over.
+        "groups_ms": parts,
+        "sampled_ms": sum(parts.values()),
+        "functions_ms": trace.functions(pid, tid, a, b, top),
+    }
 
 
 def moment_rows(raw, trace, top):
@@ -30,41 +64,26 @@ def moment_rows(raw, trace, top):
         if main is None:
             continue
 
-        def cut(a_ms, b_ms):
-            a, b = zero + a_ms * 1000, zero + b_ms * 1000
-            if not trace.holds(a, b):
-                # Past what the trace recorded: never read as a moment of no work.
-                return {"ms": round(b_ms - a_ms), "outside_trace": True}
-            kinds = trace.kinds(main, a, b)
-            busy = sum(kinds.values()) / 1000
-            blocked = kinds.get(GPU_WAIT, 0) / 1000
-            parts = trace.groups(pid, tid, a, b)
-            return {
-                "ms": round(b_ms - a_ms),
-                # From the trace's slices: the thread was in a task.
-                "main_busy_ms": round(busy),
-                "blocked_ms": round(blocked),
-                "processor_ms": round(busy - blocked),
-                "idle_ms": round(b_ms - a_ms - busy),
-                "kinds_ms": {
-                    k: round(v / 1000)
-                    for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
-                },
-                "gpu_busy_ms": round(trace.gpu_busy(a, b) / 1000),
-                # From the profiler's samples, a second measure of the same time: it
-                # cannot tell blocked from working inside the hand-over.
-                "groups_ms": parts,
-                "sampled_ms": sum(parts.values()),
-                "functions_ms": trace.functions(pid, tid, a, b, top),
-            }
-
         for m in run["moments"]:
-            row = {"name": m["name"], "kind": m["kind"], **cut(m["t0"], m["t1"])}
+            row = {
+                "name": m["name"],
+                "kind": m["kind"],
+                **cut(trace, top, zero, main, pid, tid, m["t0"], m["t1"]),
+            }
             frames = [f for f in rec["frames"] if m["t0"] <= f[0] < m["t1"]]
             row["frames"] = len(frames)
             if frames and not row.get("outside_trace"):
                 worst = max(frames, key=lambda f: max(f[1], f[2]))
-                row["worst_frame"] = cut(worst[0], worst[0] + max(worst[1], worst[2]))
+                row["worst_frame"] = cut(
+                    trace,
+                    top,
+                    zero,
+                    main,
+                    pid,
+                    tid,
+                    worst[0],
+                    worst[0] + max(worst[1], worst[2]),
+                )
             rows.append(row)
     return rows
 
@@ -75,7 +94,10 @@ def show(rows):
         if r.get("outside_trace"):
             print("  NOT IN THE TRACE (it ends before this moment): no numbers")
             continue
-        for label, part in (("all of it", r), ("its worst frame", r.get("worst_frame"))):
+        for label, part in (
+            ("all of it", r),
+            ("its worst frame", r.get("worst_frame")),
+        ):
             if not part or part.get("outside_trace"):
                 continue
             print(
@@ -83,11 +105,15 @@ def show(rows):
                 f" + blocked on graphics {part['blocked_ms']} + idle {part['idle_ms']};"
                 f" graphics process busy {part['gpu_busy_ms']} ms"
             )
-            print("    by kind: " + "; ".join(f"{k} {v}" for k, v in part["kinds_ms"].items()))
+            print(
+                "    by kind: "
+                + "; ".join(f"{k} {v}" for k, v in part["kinds_ms"].items())
+            )
             print(
                 f"    by part (samples, {part['sampled_ms']} ms against"
                 f" {part['main_busy_ms']} busy: {part['main_busy_ms'] - part['sampled_ms']}"
-                " apart): " + "; ".join(f"{k} {v}" for k, v in part["groups_ms"].items())
+                " apart): "
+                + "; ".join(f"{k} {v}" for k, v in part["groups_ms"].items())
             )
             for fn, ms in part["functions_ms"]:
                 print(f"      {ms:8.1f} ms  {fn}")
@@ -114,7 +140,9 @@ def main():
         print("[causes] the trace holds none of the run's clock marks", file=sys.stderr)
         sys.exit(2)
     if trace.partial:
-        print("[causes] Chrome cut this trace short (its buffer filled): moments past its end have no numbers")
+        print(
+            "[causes] Chrome cut this trace short (its buffer filled): moments past its end have no numbers"
+        )
     show(rows)
     if args.out:
         with open(args.out, "w") as f:

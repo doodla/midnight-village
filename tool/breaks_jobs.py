@@ -31,7 +31,11 @@ BENCH: tuple[Break, ...] = (
         promise="the-wall",
         why="Chrome's own tasks and any event added later are reported as the app's"
         " script, so the app looks slow where the browser is",
-        edits=(Edit(BENCH_READER, "    return OTHER", "    return SCRIPT", within="kind_of"),),
+        edits=(
+            Edit(
+                BENCH_READER, "    return OTHER", "    return SCRIPT", within="kind_of"
+            ),
+        ),
         tests=(
             f"{BENCH_TESTS}::SplitterTest.test_work_the_splitter_does_not_know_is_other_never_the_apps_code",
         ),
@@ -49,11 +53,14 @@ BENCH: tuple[Break, ...] = (
                 within="moment_rows",
             ),
         ),
-        tests=(f"{BENCH_TESTS}::MomentsTest.test_a_moment_is_cut_where_the_pages_clock_says",),
+        tests=(
+            f"{BENCH_TESTS}::MomentsTest.test_a_moment_is_cut_where_the_pages_clock_says",
+        ),
     ),
 )
 
-JOBS: tuple[Break, ...] = BENCH + (
+JOBS: tuple[Break, ...] = (
+    *BENCH,
     _job(
         "a_job_on_changed_files_returns_its_old_result",
         "a start after a file changed joins the job still running on the old files, and"
@@ -166,8 +173,8 @@ JOBS: tuple[Break, ...] = BENCH + (
         " the run is gone, over its PASSED: exit 4 for a job that passed",
         Edit(
             "tool/jobs.py",
-            "live = alive(path)\n    state = load(path)",
-            "state = load(path)\n    live = alive(path)",
+            "live = alive(path)\n    state = a_state(load(path), path)",
+            "state = a_state(load(path), path)\n    live = alive(path)",
             within="look",
         ),
         f"{ONE_WRITER}.test_a_look_the_run_ends_under_never_writes_over_its_end",

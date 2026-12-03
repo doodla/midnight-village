@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """What a stretch of Chrome's own trace was spent on, by kind of work and by function.
 
 A trace (`Tracing.start` over the whole browser, with V8's sampling profiler) holds
@@ -18,7 +23,7 @@ every task of every thread. This reads it without Chrome:
   draws in software (SwiftShader), so the number says how much drawing was asked
   for, not what a phone's chip would take.
 
-`python3 chrome_trace.py <trace.json> [--map main.dart.js.map]` prints the threads and the
+`chrome_trace.py <trace.json> [--map main.dart.js.map]` prints the threads and the
 renderer's totals: a first look at a trace.
 """
 
@@ -227,11 +232,30 @@ def _short(path):
 # What a sampled function is part of, from its label (`Trace._label`), first match.
 SHAPES = "drawing library: cutting shapes on the processor"
 GROUPS = (
-    (SHAPES, ("Blitter", "blit_", "SkPixmap::erase", "aaa_", "SkAnalyticEdge",
-              "SkEdge", "skcpu::", "SkScan", "SkA8_", "SkLineClipper", "SkRasterClip",
-              "SkAAClip", "SkMask", "SkBlitter")),
+    (
+        SHAPES,
+        (
+            "Blitter",
+            "blit_",
+            "SkPixmap::erase",
+            "aaa_",
+            "SkAnalyticEdge",
+            "SkEdge",
+            "skcpu::",
+            "SkScan",
+            "SkA8_",
+            "SkLineClipper",
+            "SkRasterClip",
+            "SkAAClip",
+            "SkMask",
+            "SkBlitter",
+        ),
+    ),
     ("drawing library: the rest", ("CanvasKit: ",)),
-    ("drawing library: its calls into the browser (WebGL)", ("canvaskit.js", "(wasm-to-js)", "(js-to-wasm)")),
+    (
+        "drawing library: its calls into the browser (WebGL)",
+        ("canvaskit.js", "(wasm-to-js)", "(js-to-wasm)"),
+    ),
     ("the frame's hand-over to the graphics process", ("canvaskit/surface.dart",)),
     ("the app's own code", ("midnight_village/",)),
     ("Flutter's widgets, layout and paint", ("flutter/",)),
@@ -367,7 +391,7 @@ class Trace:
                 deltas = data.get("timeDeltas", [])
                 if now is None:
                     now = e["ts"]
-                for node, dt in zip(ids, deltas):
+                for node, dt in zip(ids, deltas, strict=False):
                     now += dt
                     self.samples[(pid, tid)].append((now, nodes.get(node, "?")))
         for v in self.samples.values():
@@ -414,7 +438,9 @@ class Trace:
         while i < len(s) - 1 and s[i][0] < b:
             out[s[i][1]] += min(s[i + 1][0], b) - s[i][0]
             i += 1
-        ranked = [kv for kv in sorted(out.items(), key=lambda kv: -kv[1]) if kv[0] != "(idle)"]
+        ranked = [
+            kv for kv in sorted(out.items(), key=lambda kv: -kv[1]) if kv[0] != "(idle)"
+        ]
         return [(k, round(v / 1000, 1)) for k, v in ranked[:top]]
 
     def groups(self, pid, tid, a, b):
@@ -426,6 +452,26 @@ class Trace:
 
     def gpu_busy(self, a, b):
         return sum(t.busy(a, b) for t in self.named("CrGpuMain"))
+
+
+def paired(marks):
+    """(open µs, first frame µs, pid, tid) for each open that reached its first
+    frame: the first `start-first-frame` on the SAME thread after the open and
+    before that thread's next open. An open with none is left out, never matched
+    to another tab's frame."""
+    out = []
+    opens = sorted((ts, pid, tid) for n, ts, pid, tid in marks if n == "start-open")
+    for ts, pid, tid in opens:
+        later = [o for o in opens if o[1:] == (pid, tid) and o[0] > ts]
+        until = later[0][0] if later else float("inf")
+        firsts = sorted(
+            f
+            for n, f, p, th in marks
+            if n == "start-first-frame" and (p, th) == (pid, tid) and ts < f < until
+        )
+        if firsts:
+            out.append((ts, firsts[0], pid, tid))
+    return out
 
 
 def main():

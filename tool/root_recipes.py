@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Every recipe of frontend/ and backend/ runs from the repo root under its name.
 
 A recipe added in a folder needs one forward in the root justfile (the block
@@ -31,17 +35,22 @@ def recipes(justfile: Path) -> dict[str, dict]:
     """{name: recipe} of a justfile's public recipes; {} when it cannot be read."""
     done = subprocess.run(
         ["just", "--justfile", str(justfile), "--dump", "--dump-format", "json"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if done.returncode != 0:
         return {}
-    return {n: r for n, r in json.loads(done.stdout)["recipes"].items() if not r["private"]}
+    return {
+        n: r for n, r in json.loads(done.stdout)["recipes"].items() if not r["private"]
+    }
 
 
 def recipes_at(base: str, path: str) -> set[str]:
     """The names a justfile had at `base` (empty when it was not there)."""
     shown = subprocess.run(
-        ["git", "-C", str(ROOT), "show", f"{base}:{path}"], capture_output=True, text=True
+        ["git", "-C", str(ROOT), "show", f"{base}:{path}"],
+        capture_output=True,
+        text=True,
     )
     if shown.returncode != 0:
         return set()
@@ -90,7 +99,10 @@ def main(argv: list[str]) -> int:
     if "--fix" in argv:
         text = (ROOT / "justfile").read_text()
         if BLOCK not in text:
-            print(f"root recipes: the root justfile has no '{BLOCK}' block to add to.", file=sys.stderr)
+            print(
+                f"root recipes: the root justfile has no '{BLOCK}' block to add to.",
+                file=sys.stderr,
+            )
             return 1
         text = text.rstrip("\n") + "\n"
         for folder, names in holes.items():
@@ -102,9 +114,15 @@ def main(argv: list[str]) -> int:
     mine = added_here(holes)
     for folder, names in holes.items():
         for name in names:
-            whose = "added by this change" if f"{folder}/{name}" in mine else "not this change's"
+            whose = (
+                "added by this change"
+                if f"{folder}/{name}" in mine
+                else "not this change's"
+            )
             print(f"root recipes: `just {name}` exists only in {folder}/ ({whose}).")
-    print("  Fill them in: tool/root_recipes.py --fix   (it writes the forwards into the root justfile)")
+    print(
+        "  Fill them in: tool/root_recipes.py --fix   (it writes the forwards into the root justfile)"
+    )
     if mine:
         print("A recipe this change adds must run from the root too.", file=sys.stderr)
         return 1

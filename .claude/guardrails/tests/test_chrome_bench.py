@@ -1,24 +1,25 @@
 """tool/chrome_bench/chrome_trace.py: a trace's time is split by kind of work and by function.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
+import asyncio
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[3]
+BENCH = REPO / "tool" / "chrome_bench"
+sys.path.insert(0, str(REPO / "tool"))
+sys.path.insert(0, str(BENCH))
+import by_path  # noqa: E402
 
 
 def load():
-    spec = importlib.util.spec_from_file_location(
-        "chrome_trace", REPO / "tool" / "chrome_bench" / "chrome_trace.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(BENCH / "chrome_trace.py")
 
 
 def x(name, ts, dur, pid=1, tid=1):
@@ -55,8 +56,8 @@ class KindsTest(unittest.TestCase):
         tool = load()
         t = trace_of(
             tool,
-            META
-            + [
+            [
+                *META,
                 # A frame of 1000: script 1000, inside it a wait of 600, inside
                 # that nothing; then a collection of 100 after it.
                 x("FunctionCall", 0, 1000),
@@ -76,8 +77,11 @@ class KindsTest(unittest.TestCase):
         tool = load()
         t = trace_of(
             tool,
-            META
-            + [x("FunctionCall", 0, 1000), x("CommandBufferHelper::Finish", 200, 600)],
+            [
+                *META,
+                x("FunctionCall", 0, 1000),
+                x("CommandBufferHelper::Finish", 200, 600),
+            ],
         )
         main = t.named("CrRendererMain")[0]
         kinds = t.kinds(main, 100, 500)
@@ -88,8 +92,8 @@ class KindsTest(unittest.TestCase):
         tool = load()
         t = trace_of(
             tool,
-            META
-            + [
+            [
+                *META,
                 {"ph": "B", "name": "Layout", "ts": 10, "pid": 1, "tid": 1},
                 {"ph": "E", "ts": 60, "pid": 1, "tid": 1},
             ],
@@ -194,18 +198,6 @@ class SymbolsTest(unittest.TestCase):
             self.assertEqual(tool.wasm_symbols(str(path)), {"7": "SkPixmap::erase"})
 
 
-def load_tool(name):
-    import sys
-
-    folder = str(REPO / "tool" / "chrome_bench")
-    if folder not in sys.path:
-        sys.path.insert(0, folder)
-    spec = importlib.util.spec_from_file_location(name, REPO / "tool" / "chrome_bench" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 class SplitterTest(unittest.TestCase):
     def test_work_the_splitter_does_not_know_is_other_never_the_apps_code(self):
         tool = load()
@@ -215,10 +207,16 @@ class SplitterTest(unittest.TestCase):
 
     def test_sending_commands_is_processor_work_and_only_a_stop_is_blocked(self):
         tool = load()
-        self.assertEqual(tool.kind_of("CommandBufferProxyImpl::WaitForGetOffset"), tool.GPU_WAIT)
+        self.assertEqual(
+            tool.kind_of("CommandBufferProxyImpl::WaitForGetOffset"), tool.GPU_WAIT
+        )
         self.assertEqual(tool.kind_of("CommandBufferHelper::Finish"), tool.GPU_WAIT)
-        for sent in ("CommandBufferProxyImpl::Flush", "CommandBufferHelper::Flush",
-                     "GLES2Implementation::TexImage2D", "GLES2::ReadPixels"):
+        for sent in (
+            "CommandBufferProxyImpl::Flush",
+            "CommandBufferHelper::Flush",
+            "GLES2Implementation::TexImage2D",
+            "GLES2::ReadPixels",
+        ):
             self.assertEqual(tool.kind_of(sent), tool.GPU_SEND, sent)
 
 
@@ -226,29 +224,44 @@ class MomentsTest(unittest.TestCase):
     """causes.moment_rows: a moment of the page's clock, cut out of the trace."""
 
     def rows(self, moments, events, partial=False):
-        causes = load_tool("causes")
-        tool = causes.sys.modules["chrome_trace"]
+        causes = by_path.load(BENCH / "causes.py")
+        tool = sys.modules["chrome_trace"]
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "t.json"
             path.write_text(json.dumps({"traceEvents": events}))
             if partial:
                 (Path(d) / "t.json.partial").write_text("cut")
             trace = tool.Trace(str(path))
-        raw = {"runs": [{"rec": {"mark": "pf-clock-a", "markAt": 100.0, "frames": []},
-                         "moments": moments}]}
+        raw = {
+            "runs": [
+                {
+                    "rec": {"mark": "pf-clock-a", "markAt": 100.0, "frames": []},
+                    "moments": moments,
+                }
+            ]
+        }
         return causes.moment_rows(raw, trace, 5), trace
 
     # The page's clock mark at 100 ms is at trace time 1 000 000 µs: page 0 is 900 000.
-    EVENTS = META + [
-        {"ph": "R", "cat": "blink.user_timing", "name": "pf-clock-a", "ts": 1_000_000,
-         "pid": 1, "tid": 1},
-        x("FunctionCall", 900_000, 100_000),          # page 0 to 100 ms
-        x("FunctionCall", 1_400_000, 300_000),        # page 500 to 800 ms
+    EVENTS = [
+        *META,
+        {
+            "ph": "R",
+            "cat": "blink.user_timing",
+            "name": "pf-clock-a",
+            "ts": 1_000_000,
+            "pid": 1,
+            "tid": 1,
+        },
+        x("FunctionCall", 900_000, 100_000),  # page 0 to 100 ms
+        x("FunctionCall", 1_400_000, 300_000),  # page 500 to 800 ms
         x("CommandBufferHelper::Finish", 1_500_000, 100_000),  # page 600 to 700 ms
     ]
 
     def test_a_moment_is_cut_where_the_pages_clock_says(self):
-        rows, _ = self.rows([{"name": "m", "kind": "screen", "t0": 500, "t1": 800}], self.EVENTS)
+        rows, _ = self.rows(
+            [{"name": "m", "kind": "screen", "t0": 500, "t1": 800}], self.EVENTS
+        )
         row = rows[0]
         self.assertNotIn("outside_trace", row)
         self.assertEqual(row["main_busy_ms"], 300)
@@ -258,7 +271,9 @@ class MomentsTest(unittest.TestCase):
 
     def test_a_moment_past_the_traces_end_has_no_numbers_never_zeros(self):
         rows, trace = self.rows(
-            [{"name": "late", "kind": "screen", "t0": 5000, "t1": 6000}], self.EVENTS, partial=True
+            [{"name": "late", "kind": "screen", "t0": 5000, "t1": 6000}],
+            self.EVENTS,
+            partial=True,
         )
         self.assertTrue(trace.partial)
         self.assertTrue(rows[0]["outside_trace"])
@@ -267,45 +282,28 @@ class MomentsTest(unittest.TestCase):
 
 class OpensTest(unittest.TestCase):
     def test_an_open_takes_the_first_frame_of_its_own_tab_only(self):
-        start = load_source("start")
+        tool = load()
         marks = [
-            ("start-open", 0, 1, 1),            # never reaches a first frame
+            ("start-open", 0, 1, 1),  # never reaches a first frame
             ("start-open", 100_000, 2, 1),
             ("start-first-frame", 4_100_000, 2, 1),
             ("start-open", 200_000, 3, 1),
             ("start-first-frame", 3_200_000, 3, 1),
         ]
         self.assertEqual(
-            start.paired(marks),
+            tool.paired(marks),
             [(100_000, 4_100_000, 2, 1), (200_000, 3_200_000, 3, 1)],
         )
 
 
-def load_source(name):
-    """start.py's functions without its imports of playwright (not on the checks' machine)."""
-    import ast
-
-    path = REPO / "tool" / "chrome_bench" / f"{name}.py"
-    tree = ast.parse(path.read_text())
-    tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
-    module = type(importlib)("start_functions")
-    exec(compile(tree, str(path), "exec"), module.__dict__)  # noqa: S102
-    return module
-
-
 class CaptureTest(unittest.TestCase):
     def test_a_trace_chrome_cut_short_is_marked_beside_the_file(self):
-        import asyncio
-
-        spec = importlib.util.spec_from_file_location(
-            "capture", REPO / "tool" / "phone_frames" / "capture.py"
-        )
-        capture = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(capture)
+        capture = by_path.load(REPO / "tool" / "phone_frames" / "capture.py")
 
         class Cdp:
             def __init__(self, lost):
-                self.lost, self.done = lost, None
+                self.lost = lost
+                self.done: Any = None
 
             def once(self, _name, done):
                 self.done = done
