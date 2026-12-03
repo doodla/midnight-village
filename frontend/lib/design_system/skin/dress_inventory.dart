@@ -484,6 +484,8 @@ const notAComponent = <String, String>{
   'primitives/card_back_paper.dart':
       'part of the FaceDownCard row: the card back and a role face on layered paper',
   'primitives/cut_paper.dart': 'the plain decoration helpers',
+  'primitives/dawn_sky.dart':
+      'the dawn\'s stage: pictures of the art set under a scene change',
   'primitives/deckle.dart': 'the torn-edge shape',
   'primitives/deckled_paper.dart':
       'the paper decoration helper `PaperPiece` uses',
