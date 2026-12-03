@@ -115,7 +115,7 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `beat` | 1200 ms | Nothing today |
 | `scene` | 500 ms | The dusk (deal to night), nothing else (`TableChanges`): one screen moves on a paper edge for the first 85% of it, the other stays. 04 comes down, its header picture further than the sheet, the clouds drift in and the moon comes last |
 | `dawn`, `dawnHold` | 1000 ms, 0.56 | The dawn (night to talk) on its own stage (`DawnSky`): the moon sinks behind the roofs over 0 to 400 ms, the day's sky shows through over 210 to 500 ms, the sun climbs its arc from 330 ms and settles small in the talk's header. Held for the talk's data at 0.56: moon gone, sky turned, sun mid-arc, nothing standing |
-| `fold`, `foldStagger` | 240 ms, 36 ms | A leaving part folding flat where it stands (`fall`), top down, its plain paper back showing within the first third |
+| `fold`, `foldStagger` | 240 ms, 36 ms | A leaving part folding flat where it stands (`fall`), top down, its plain paper back darkening it as it turns, to three quarters |
 | `standUp`, `standWithin` | 270 ms, 140 ms | An arriving part standing up where it will sit (`stand`: the turn overshoots a little, never the size), the parts standing together within 140 ms |
 | `footFirst`, `dawnStand` | 30 ms, 580 ms | The talk's button stands first, live where it rests by 300 ms; its other parts stand from 580 ms, bottom first |
 | `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |

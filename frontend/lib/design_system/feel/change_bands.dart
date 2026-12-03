@@ -41,8 +41,8 @@ class RenderPartMark extends RenderProxyBox {
 
 /// One screen in a change, cut in bands at the parts it marks and moved by
 /// the change's beats ([PhaseChange.runs]): a band folds down flat where it
-/// stands (about its bottom edge, in perspective; leaving, it shows its
-/// plain paper back within the first third of its fold), stands up where it
+/// stands (about its bottom edge, in perspective; leaving, its plain paper
+/// back darkens it as it turns, to three quarters), stands up where it
 /// will sit, or fades. At rest, and in a change that names no parts, the
 /// screen is painted as it is.
 ///
@@ -314,7 +314,7 @@ class RenderChangeBands extends RenderProxyBox {
         PartMove.fold => BandLook(
           shown: 1 - e,
           turn: e,
-          shade: math.min(1, 3 * p),
+          shade: 0.75 * e,
           moving: true,
         ),
         _ => BandLook(shown: 1 - e, alpha: 1 - e, moving: true),
