@@ -109,6 +109,58 @@ BENCH: tuple[Break, ...] = (
         ),
     ),
     Break(
+        name="an_open_running_at_the_cut_is_said_to_have_no_first_frame",
+        promise="the-wall",
+        why="in a trace Chrome cut short, an open whose first frame was lost is listed as"
+        " one that never reached a first frame, though the run printed one",
+        edits=(
+            Edit(
+                BENCH_READER,
+                '                if t.partial\n                else {"open": n, "first_frame": False}',
+                '                if False\n                else {"open": n, "first_frame": False}',
+                within="traced_opens",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CutAnywhereTest.test_a_cut_trace_says_what_the_whole_one_says_or_that_it_does_not_know",
+        ),
+    ),
+    Break(
+        name="graphics_busy_is_judged_from_the_moments_start",
+        promise="the-wall",
+        why="a moment that crosses the graphics thread's last event gets the busy time of"
+        " only the part before it, a number too small and said as fact",
+        edits=(
+            Edit(
+                BENCH_READER,
+                "any(b > t.last_end() for t in gpus)",
+                "any(a > t.last_end() for t in gpus)",
+                within="Trace.gpu_busy",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CutAnywhereTest.test_a_cut_trace_says_what_the_whole_one_says_or_that_it_does_not_know",
+            f"{BENCH_TESTS}::MomentsTest.test_graphics_busy_is_none_for_a_moment_crossing_the_graphics_end",
+        ),
+    ),
+    Break(
+        name="graphics_not_in_the_trace_is_printed_as_zero",
+        promise="the-wall",
+        why="a graphics time that is not known is printed as 0 ms, as if the graphics"
+        " process did nothing",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                '"NOT IN THE TRACE" if ms is None else f"{ms} ms"',
+                'f"{ms or 0} ms"',
+                within="gpu_said",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CausesMainTest.test_the_graphics_line_says_the_number_or_that_it_is_not_in_the_trace",
+        ),
+    ),
+    Break(
         name="an_open_outside_the_trace_gets_numbers",
         promise="the-wall",
         why="an open whose first frame is past the trace's end is read as a real"

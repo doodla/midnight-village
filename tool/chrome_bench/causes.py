@@ -88,10 +88,14 @@ def moment_rows(raw, trace, top):
     return rows
 
 
-def gpu_said(ms):
-    return (
-        "NOT IN THE TRACE (its thread's part ends first)" if ms is None else f"{ms} ms"
+def is_outside(row):
+    return bool(
+        row.get("outside_trace") or (row.get("worst_frame") or {}).get("outside_trace")
     )
+
+
+def gpu_said(ms):
+    return "NOT IN THE TRACE" if ms is None else f"{ms} ms"
 
 
 def show(rows):
@@ -104,7 +108,10 @@ def show(rows):
             ("all of it", r),
             ("its worst frame", r.get("worst_frame")),
         ):
-            if not part or part.get("outside_trace"):
+            if part and part.get("outside_trace"):
+                print(f"  {label}: NOT IN THE TRACE")
+                continue
+            if not part:
                 continue
             print(
                 f"  {label}: {part['ms']} ms = processor {part['processor_ms']}"
@@ -154,7 +161,7 @@ def main():
         with open(args.out, "w") as f:
             json.dump(rows, f, indent=1)
     # 3: some moment asked for is not in the trace (said above, never a zero).
-    sys.exit(3 if any(r.get("outside_trace") for r in rows) else 0)
+    sys.exit(3 if any(is_outside(r) for r in rows) else 0)
 
 
 if __name__ == "__main__":

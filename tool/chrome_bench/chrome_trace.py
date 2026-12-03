@@ -459,10 +459,11 @@ class Trace:
         return {k: round(v) for k, v in sorted(out.items(), key=lambda kv: -kv[1])}
 
     def gpu_busy(self, a, b):
-        """The graphics threads' busy µs in [a, b); None when the trace is partial and
-        a graphics thread's own last event ends before b (not recorded, not 0)."""
+        """The graphics threads' busy µs in [a, b); None (not recorded, never 0) when
+        there is no graphics thread, or the trace is partial and one's own last event
+        ends before b."""
         gpus = self.named("CrGpuMain")
-        if self.partial and any(b > t.last_end() for t in gpus):
+        if not gpus or (self.partial and any(b > t.last_end() for t in gpus)):
             return None
         return sum(t.busy(a, b) for t in gpus)
 
@@ -490,15 +491,23 @@ def paired(marks):
     return [o for o in opens_of(marks) if o[1] is not None]
 
 
-def traced_opens(t):
-    """One entry per open, numbered from 1 in the order opened: what its page's main
-    thread spent from the navigation to Flutter's first frame (kinds, parts,
-    functions); or `first_frame: false` (it never reached one) or `outside_trace: true`
-    (the trace, or its thread's part of it, ends before the first frame)."""
+def traced_opens(t, labels=None):
+    """One entry per open, in the order opened, named by `labels` (as the run printed
+    them; 1, 2, ... by default): what its page's main thread spent from the navigation
+    to Flutter's first frame (kinds, parts, functions); `first_frame: false` (a whole
+    trace shows it never reached one); or `outside_trace: true` (the trace, or its
+    thread's part of it, ends before the first frame; when the trace is partial an open
+    without a first frame is this too; so is a label past the trace's last open)."""
     out: list[dict[str, Any]] = []
-    for n, (a, b, pid, tid) in enumerate(opens_of(t.marks), 1):
+    opens = opens_of(t.marks)
+    names = list(labels) if labels is not None else list(range(1, len(opens) + 1))
+    for n, (a, b, pid, tid) in zip(names, opens, strict=False):
         if b is None:
-            out.append({"open": n, "first_frame": False})
+            out.append(
+                {"open": n, "outside_trace": True}
+                if t.partial
+                else {"open": n, "first_frame": False}
+            )
             continue
         main = t.threads.get((pid, tid))
         if main is None or not t.holds(a, b, main):
@@ -517,6 +526,7 @@ def traced_opens(t):
                 "functions_ms": t.functions(pid, tid, a, b, 12),
             }
         )
+    out += [{"open": n, "outside_trace": True} for n in names[len(opens) :]]
     return out
 
 
