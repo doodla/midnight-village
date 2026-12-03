@@ -200,6 +200,11 @@ def _short(path):
     ):
         if cut in path:
             return lead + path.split(cut, 1)[1]
+    if path.startswith("../") and "/lib/" in path:
+        # The app's own files, as the build names them from its output folder.
+        return "midnight_village/" + path.split("/lib/", 1)[1]
+    if path.startswith("lib/_engine/") or path.startswith("lib/ui/"):
+        return "engine/" + path[len("lib/") :]
     parts = path.split("/")
     return "/".join(parts[-4:])
 

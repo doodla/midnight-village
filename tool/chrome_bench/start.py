@@ -33,6 +33,7 @@ import statistics
 import sys
 import time
 
+from capture import Capture
 from playwright.async_api import async_playwright
 
 UA = (
@@ -50,7 +51,9 @@ CHANGE = 0.01
 PROBE = r"""
 (() => {
   const R = window.__start = {first: null, fcp: null, lt: []};
-  window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
+  performance.mark('start-open');
+  window.addEventListener('flutter-first-frame', () => {
+    R.first = performance.now(); performance.mark('start-first-frame'); });
   new PerformanceObserver(l => { for (const e of l.getEntries())
     if (e.name === 'first-contentful-paint') R.fcp = e.startTime; })
     .observe({type: 'paint', buffered: true});
@@ -280,6 +283,9 @@ async def measure(args):
                 "--ignore-gpu-blocklist",
             ],
         )
+        capture = Capture(browser, args.trace) if args.trace else None
+        if capture:
+            await capture.start()
         for i in range(args.runs):
             ctx = await browser.new_context(
                 viewport={"width": WIDTH, "height": HEIGHT},
@@ -302,8 +308,43 @@ async def measure(args):
                         print(f"[start] warm {j + 1}: " + line(got), flush=True)
                         await page.close()
             await ctx.close()
+        if capture:
+            await capture.stop()
         await browser.close()
     return cold, warm
+
+
+def traced(args):
+    """What each traced open spent its main thread on, from the navigation to
+    Flutter's first frame (trace.py's kinds and parts), in the order opened."""
+    from trace import SourceMap, Trace, wasm_symbols
+
+    t = Trace(
+        args.trace,
+        SourceMap(args.map) if args.map else None,
+        wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
+    )
+    opens = sorted(m for m in t.marks if m[0] == "start-open")
+    firsts = sorted(m for m in t.marks if m[0] == "start-first-frame")
+    out = []
+    for (_, a, pid, tid), (_, b, _, _) in zip(
+        [(n, ts, p, th) for n, ts, p, th in opens], firsts
+    ):
+        main = t.threads.get((pid, tid))
+        if main is None or b <= a:
+            continue
+        kinds = t.kinds(main, a, b)
+        out.append(
+            {
+                "ms": round((b - a) / 1000),
+                "kinds_ms": {
+                    k: round(v / 1000) for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
+                },
+                "parts_ms": t.groups(pid, tid, a, b),
+                "functions_ms": t.functions(pid, tid, a, b, 12),
+            }
+        )
+    return out
 
 
 def line(o):
@@ -329,6 +370,9 @@ def main():
     a.add_argument("--shot", default="", help="keep the settled screen's picture here")
     a.add_argument("--most", type=float, default=90.0, help="give up an open after (s)")
     a.add_argument("--no-warm", dest="warm", action="store_false")
+    a.add_argument("--trace", default="", help="keep Chrome's trace of every open here")
+    a.add_argument("--map", default="", help="the build's main.dart.js.map")
+    a.add_argument("--wasm-symbols", default="", help="canvaskit.js.symbols")
     args = a.parse_args()
     args.app = args.app.rstrip("/")
     cold, warm = asyncio.run(measure(args))
@@ -346,6 +390,9 @@ def main():
             {k: result[k] for k in ("app", "cpu", "net", "cold", "warm")}, indent=1
         )
     )
+    if args.trace:
+        result["traced_opens"] = traced(args)
+        print(json.dumps(result["traced_opens"], indent=1))
     if args.out:
         with open(args.out, "w") as f:
             json.dump(result, f, indent=1)
