@@ -19,6 +19,7 @@ from tests.says_failures import (  # noqa: F401  (a failing test named at once)
     pytest_configure,
     pytest_runtest_logreport,
 )
+from tests.seeded_deals import seeded_deals  # noqa: F401  (autouse: an unseeded deal)
 from tests.waits import no_waits  # noqa: F401  (autouse: no request or job sleeps)
 
 

@@ -29,6 +29,8 @@ dev = [
     "pyrefly>=0.44.0",
     "pytest-asyncio>=0.23.0",
     "pytest-xdist>=3.6.0",
+    "pytest-timeout==2.4.0",
+    "pytest-randomly==5.1.0",
 ]
 lint = [
     "ruff>=0.8.0",
@@ -56,6 +58,10 @@ addopts = [
 ]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# A hung test is stopped with every thread's stack (pytest-timeout). The limit counts the
+# test's own setup too (the first test of a run builds its database).
+timeout = 120
+timeout_method = "signal"
 markers = [
     "unit: pure unit tests — no HTTP requests, only logic and ORM",
     "integration: tests that exercise the full HTTP or WebSocket stack",

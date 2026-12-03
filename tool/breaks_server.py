@@ -187,6 +187,17 @@ LEAKS: tuple[Break, ...] = (
             " if seconds > 0 else None",
         ),
     ),
+    _two_deals(
+        "L15_where_am_i_names_the_werewolves_by_id",
+        "where am I (/me/table/) answers the werewolves' ids: no role word in it",
+        Edit(
+            "backend/apps/onuw/hooks.py",
+            '        return {"game_id": str(game.id), "phase": game.phase}',
+            '        return {"game_id": str(game.id), "phase": game.phase, "w": sorted('
+            'game.player_roles.filter(original_role="Werewolf")'
+            '.values_list("user_id", flat=True))}',
+        ),
+    ),
 )
 # Not leaks: the harness must judge each "broken" (it proves nothing), never "killed".
 BOGUS: tuple[Break, ...] = (
@@ -537,5 +548,24 @@ SERVER_AUDIT: tuple[Break, ...] = (
         guards=("tool/guard_edits.py",),
     ),
 )
+TEST_TOOLS: tuple[Break, ...] = (
+    Break(
+        name="T1_a_test_deal_with_no_seed",
+        promise="determinism",
+        why="a test that deals with no seed draws it from secrets, not the run's printed"
+        " seed: a failing shuffled run cannot be played again",
+        edits=(
+            Edit(
+                "backend/tests/seeded_deals.py",
+                '    with patch("apps.onuw.views.secrets", drawn):',
+                '    with patch("apps.onuw.views.secrets", secrets):',
+            ),
+        ),
+        tests=(
+            "backend/tests/onuw/test_seeded_deals.py::test_a_deal_with_no_seed_comes"
+            "_from_the_runs_seed",
+        ),
+    ),
+)
 
-SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS
+SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS + TEST_TOOLS

@@ -14,9 +14,9 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
 
@@ -40,60 +40,18 @@ class TestDiscussionToVotingE2E:
 
         Returns (game, users_by_name, host).
         """
-        host = User.objects.create_user(username="e2e_host_dv", password="pass")
-        p1 = User.objects.create_user(username="e2e_p1_dv", password="pass")
-        p2 = User.objects.create_user(username="e2e_p2_dv", password="pass")
-        p3 = User.objects.create_user(username="e2e_p3_dv", password="pass")
-        p4 = User.objects.create_user(username="e2e_p4_dv", password="pass")
-
-        lobby = Lobby.objects.create(
-            host=host,
-            game_type="onuw",
-            max_players=10,
-            settings={
-                "roles": {},
-                "discussion_seconds": 0,
-                "voting_seconds": 0,
+        return seat_game(
+            {
+                "host": "Werewolf",
+                "p1": "Werewolf",
+                "p2": "Seer",
+                "p3": "Robber",
+                "p4": "Villager",
             },
-        )
-        for user in [host, p1, p2, p3, p4]:
-            LobbyMember.objects.create(lobby=lobby, user=user)
-        lobby.status = Lobby.Status.IN_GAME
-        lobby.save()
-
-        game = Game.objects.create(
-            lobby=lobby,
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=phase,
-            current_wave=0,
-            random_seed=42,
-            settings=lobby.settings,
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            settings={"roles": {}, "discussion_seconds": 0, "voting_seconds": 0},
         )
-
-        role_assignments = {
-            host: "Werewolf",
-            p1: "Werewolf",
-            p2: "Seer",
-            p3: "Robber",
-            p4: "Villager",
-        }
-        for user, role in role_assignments.items():
-            PlayerRole.objects.create(
-                game=game,
-                user=user,
-                original_role=role,
-                current_role=role,
-            )
-
-        users = {
-            "host": host,
-            "p1": p1,
-            "p2": p2,
-            "p3": p3,
-            "p4": p4,
-        }
-
-        return game, users, host
 
     def test_full_discussion_to_voting_flow_with_force_reveal(self, db):
         """

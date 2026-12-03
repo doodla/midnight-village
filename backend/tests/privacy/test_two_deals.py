@@ -27,6 +27,8 @@ urlconf.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -37,13 +39,13 @@ from tests.privacy.sockets import SOCKETS
 from tests.privacy.two_deals import (
     CENTRE,
     Plan,
+    Seat,
     copies,
     deck_pool,
     first_difference,
     first_shape,
     reads,
     script_check,
-    told,
 )
 
 pytestmark = [pytest.mark.django_db, pytest.mark.uses_timers]
@@ -310,10 +312,10 @@ def test_the_cases_cover_every_role_every_kind_and_every_pick_that_reads_nothing
 
 @pytest.mark.parametrize("plan", VOTE_CASES)
 def test_another_seats_vote_before_the_reveal_never_changes_what_a_seat_is_told(
-    plan: Plan, django_capture_on_commit_callbacks: Any
+    plan: Plan, seen_by: Callable[[int], Seat]
 ) -> None:
-    off, off_facts = told(django_capture_on_commit_callbacks, plan.first())
-    onto, onto_facts = told(django_capture_on_commit_callbacks, plan.other())
+    seen = seen_by(VIEWER).games(plan.dealt, plan.centre, wavering=plan.wavering)
+    off_facts, onto_facts = seen.first_facts, seen.second_facts
 
     votes = list(zip(off_facts["first_votes"], onto_facts["first_votes"], strict=True))
     differ = [seat for seat, (a, b) in enumerate(votes) if a != b]
@@ -327,7 +329,7 @@ def test_another_seats_vote_before_the_reveal_never_changes_what_a_seat_is_told(
         "the vote never landed on the viewer",
     )
     script_check(off_facts["first_votes"][plan.wavering] != viewer, "it always did")
-    difference = first_difference(off, onto)
+    difference = seen.difference
     assert difference is None, (
         f"seat {VIEWER} learns seat {plan.wavering}'s vote: {difference}"
     )
@@ -335,10 +337,10 @@ def test_another_seats_vote_before_the_reveal_never_changes_what_a_seat_is_told(
 
 @pytest.mark.parametrize(("kind", "plan"), CASES)
 def test_a_hidden_card_never_changes_what_a_seat_is_told(
-    kind: str, plan: Plan, django_capture_on_commit_callbacks: Any
+    kind: str, plan: Plan, seen_by: Callable[[int], Seat]
 ) -> None:
-    first, first_facts = told(django_capture_on_commit_callbacks, plan.first())
-    second, second_facts = told(django_capture_on_commit_callbacks, plan.other())
+    seen = seen_by(VIEWER).games(plan.dealt, plan.centre, swap=plan.swap)
+    first, first_facts, second_facts = seen.first, seen.first_facts, seen.second_facts
 
     one, two = _places(first_facts), _places(second_facts)
     moved = {place for place in one if one[place] != two[place]}
@@ -358,25 +360,49 @@ def test_a_hidden_card_never_changes_what_a_seat_is_told(
             )
     beats = {item[1] for item in first if item[0] == "ws" and item[2]["type"] == "beat"}
     script_check(beats == set(SOCKETS), f"only these sockets beat: {beats}")
-    difference = first_difference(first, second)
+    difference = seen.difference
     assert difference is None, (
         f"seat {VIEWER} learns the {kind} of {plan.changed()}: {difference}"
     )
 
 
 def test_the_comparison_sees_what_the_viewer_may_know(
-    django_capture_on_commit_callbacks,
+    seen_by: Callable[[int], Seat],
 ) -> None:
     """Not blind: the viewer's own card, which it may know, shows."""
     plan = next(c.values[1] for c in CASES if len(c.values[1].dealt) == 7)
     mine = list(plan.dealt)
     taken = mine + list(plan.centre) + list(PAIRED)
     mine[VIEWER] = next(r for r in ROLE_REGISTRY if r not in taken)
+    seat = seen_by(VIEWER)
     assert first_difference(
-        told(django_capture_on_commit_callbacks, Plan(plan.dealt, plan.centre, VIEWER))[
-            0
-        ],
-        told(
-            django_capture_on_commit_callbacks, Plan(tuple(mine), plan.centre, VIEWER)
-        )[0],
+        seat.told(plan.dealt, plan.centre), seat.told(tuple(mine), plan.centre)
     )
+
+
+# The routes a phone asks at night, in the talk and in the vote: each must be in what the
+# viewer is told, so a leak on any of them shows.
+SCANNED = {
+    "where am I": re.compile(r"^/me/table/$"),
+    "night results seen": re.compile(r"^/onuw/games/[^/]+/night-results/seen/$"),
+    "players list": re.compile(r"^/onuw/games/[^/]+/players/$"),
+    "lobby": re.compile(r"^/lobbies/[^/]+/$"),
+    "own page": re.compile(r"^/onuw/games/[^/]+/me/$"),
+}
+
+
+def test_every_route_the_word_scans_asked_is_answered_at_every_stage_before_the_end(
+    seen_by: Callable[[int], Seat],
+) -> None:
+    plan = next(c.values[1] for c in CASES if c.values[0] == "seat-swap")
+    phase, answered = "lobby", set()
+    for item in seen_by(VIEWER).told(plan.dealt, plan.centre):
+        if item[0] != "http" or item[3] >= 300:
+            continue
+        path, body = item[2], item[5]
+        if SCANNED["own page"].match(path):
+            phase = body["phase"]
+        answered |= {(name, phase) for name, rx in SCANNED.items() if rx.match(path)}
+    for name in SCANNED:
+        for stage in ("night", "discussion", "voting"):
+            assert (name, stage) in answered, f"{name} is never answered in {stage}"

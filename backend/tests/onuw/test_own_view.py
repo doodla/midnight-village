@@ -101,15 +101,6 @@ def test_nothing_sent_to_the_whole_table_is_one_players(game: StreamTable) -> No
     assert len(shared) > 20
     for message in shared:
         assert not keys(message) & OWN_KEYS, message
-    # Nor does any carry another seat's view by its values: no player's card
-    # before the results (the deck in a view is public; a card in a shared
-    # message would not be).
-    before_end = shared[
-        : next(i for i, m in enumerate(shared) if m["type"] == "vote.reveal")
-    ]
-    text = json.dumps(before_end)
-    for role in ("Seer", "Robber", "Troublemaker", "Werewolf", "Insomniac"):
-        assert role not in text
 
 
 def test_an_own_view_goes_only_to_its_own_player(game: StreamTable) -> None:

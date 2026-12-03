@@ -45,6 +45,8 @@ from django.db import transaction
 from django.test import override_settings
 from django.urls import URLPattern, URLResolver, get_resolver
 
+import pytest
+
 from apps.core.consumers import LobbyConsumer
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.engine.choose import pick_shapes
@@ -369,22 +371,28 @@ class ViewerTable(Table):
             socket.beat()
         self.drain()
 
+    def undone(self, method: str, path: str, body: Any) -> None:
+        """The viewer's write, answered, then undone."""
+        try:
+            with transaction.atomic():
+                self.request(method, self.viewer, path, body)
+                raise _UndoError
+        except _UndoError:
+            pass
+
     def sweep(self, *, every_method: bool = False) -> None:
         """A beat of each of the viewer's sockets, then the viewer asks every route; a
-        write is undone after it is answered."""
+        write is undone after it is answered. At every stage the viewer also marks its
+        night results seen, the one write a phone sends at any stage."""
         self.beat()
         ids = [self.pid(n) for n in self.players]
         for path in routes(self.code, self.game_id, [self.pid(self.viewer), *ids]):
             self.request("GET", self.viewer, path)
             writes = every_method and not path.startswith(MINTS)
             for method in ("POST", "PATCH", "DELETE") if writes else ():
-                try:
-                    with transaction.atomic():
-                        self.request(method, self.viewer, path, {})
-                        raise _UndoError
-                except _UndoError:
-                    pass
+                self.undone(method, path, {})
         if self.game_id:  # and is refused, which must not depend on anyone's card
+            self.undone("POST", SEEN, {"seen": 1})
             for path, body in REFUSED:
                 self.request("POST", self.viewer, path, body)
 
@@ -532,3 +540,66 @@ def first_difference(a: list[Any], b: list[Any]) -> str | None:
     if len(a) != len(b):
         return f"one game told {len(a)} things, the other {len(b)}"
     return None
+
+
+@dataclass(frozen=True)
+class Seen:
+    """The two games of a pair as one seat was told them, and what the database held."""
+
+    first: list[Any]
+    second: list[Any]
+    first_facts: dict[str, Any]
+    second_facts: dict[str, Any]
+
+    @property
+    def difference(self) -> str | None:
+        """None when the seat was told the same bytes in both games."""
+        return first_difference(self.first, self.second)
+
+
+@dataclass(frozen=True)
+class Seat:
+    """One seat at a scripted table (``seen_by``)."""
+
+    seat: int
+    capture: Callable[..., Any]
+
+    def plan(
+        self,
+        dealt: tuple[str, ...],
+        centre: tuple[str, ...],
+        *,
+        swap: tuple[Place, Place] | None = None,
+        wavering: int | None = None,
+    ) -> Plan:
+        return Plan(
+            tuple(dealt), tuple(centre), self.seat, swap=swap, wavering=wavering
+        )
+
+    def told(self, dealt: tuple[str, ...], centre: tuple[str, ...]) -> list[Any]:
+        """Everything the seat is told over one game of this deal."""
+        return told(self.capture, self.plan(dealt, centre))[0]
+
+    def games(
+        self,
+        dealt: tuple[str, ...],
+        centre: tuple[str, ...],
+        *,
+        swap: tuple[Place, Place] | None = None,
+        wavering: int | None = None,
+    ) -> Seen:
+        """The deal played twice, the second game with ``swap``'s two cards exchanged
+        or ``wavering``'s first vote moved onto the seat."""
+        plan = self.plan(dealt, centre, swap=swap, wavering=wavering)
+        first, first_facts = told(self.capture, plan.first())
+        second, second_facts = told(self.capture, plan.other())
+        return Seen(first, second, first_facts, second_facts)
+
+
+@pytest.fixture
+def seen_by(django_capture_on_commit_callbacks: Any) -> Callable[[int], Seat]:
+    """``seen_by(seat).games(dealt, centre, swap=...)``: what one seat is told in two
+    games that differ only in what it must not know (``.difference`` is None when the
+    bytes match). Every route of the urlconf at every stage, and every frame of its
+    real sockets (the module's docstring)."""
+    return lambda seat: Seat(seat, django_capture_on_commit_callbacks)

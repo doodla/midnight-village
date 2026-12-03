@@ -8,6 +8,16 @@ pass only). Descriptive names, every random choice seeded, several players. Cove
 - **Scanning the repo**: a test or check that reads the repo's files takes them from
   `tool/repo_files.py` (`checkout_files`), never a folder walk, so a worktree copy under
   `.claude/worktrees/` is never read.
+- **A game to test**: `seat_game(roles, center, phase=...)` (`backend/tests/onuw/seating.py`)
+  seats a table straight into a game; `make_night` drives one through the real services. A test
+  builds a `Game` by hand only where the builder cannot fit (one user at two tables, many games
+  on one lobby, a game with no seats).
+- **Order and time**: pytest-randomly shuffles the tests and prints its seed; a failure that
+  depends on the order replays with `--randomly-seed=N` (`-p no:randomly` turns it off).
+  `random` is reseeded from that seed before every test, and a deal started with no seed draws
+  from it (`backend/tests/seeded_deals.py`). pytest-timeout stops a test that hangs and prints
+  every thread's stack (`timeout` in `pyproject.toml`). A query cut off by it keeps running
+  on the database until it ends; a run's own database is dropped by the next run.
 
 ## Side effects after commit, and timers
 
@@ -35,7 +45,8 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what
-  the viewer must not know tell it the same bytes.
+  the viewer must not know tell it the same bytes. A no-leak test asks `seen_by(seat)`
+  (`backend/tests/privacy/two_deals.py`) for both games' every byte, never a word scan.
 - `backend/tests/core/test_channel_layer.py` runs against a real Redis (`REDIS_TEST_URL`, else a
   `redis-server` from PATH, else skipped; on CI it fails instead).
 

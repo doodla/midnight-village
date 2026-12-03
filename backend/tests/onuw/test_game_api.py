@@ -7,6 +7,7 @@ from rest_framework import status
 
 from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game, PlayerRole
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
 
@@ -183,32 +184,14 @@ class TestGameMe:
 
     def _create_started_game(self):
         """Helper to create a game with 5 players already started."""
-        host = User.objects.create_user(username="host_me", password="pass")
-        players = [
-            User.objects.create_user(username=f"me_p{i}", password="pass")
-            for i in range(4)
-        ]
-        all_players = [host, *players]
-        lobby = _create_lobby_with_players(host, players, _standard_5p_roles())
-
-        game = Game.objects.create(
-            lobby=lobby,
-            phase="night",
-            random_seed=42,
-            settings=lobby.settings,
-            center_cards=["Werewolf", "Drunk", "Insomniac"],
-        )
-
         roles = ["Seer", "Robber", "Villager", "Werewolf", "Troublemaker"]
-        for player, role in zip(all_players, roles, strict=True):
-            PlayerRole.objects.create(
-                game=game,
-                user=player,
-                original_role=role,
-                current_role=role,
-            )
-
-        return game, all_players
+        names = ["host_me", *(f"me_p{i}" for i in range(4))]
+        game, users, _host = seat_game(
+            dict(zip(names, roles, strict=True)),
+            ["Werewolf", "Drunk", "Insomniac"],
+            settings={"roles": _standard_5p_roles()},
+        )
+        return game, list(users.values())
 
     def test_player_sees_own_role(self, api_client, db):
         """A player can see their own role through /me/ endpoint."""
