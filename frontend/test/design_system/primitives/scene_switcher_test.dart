@@ -312,6 +312,44 @@ void main() {
     }
   });
 
+  testWidgets('in the dawn, a control the night has already sunk off takes '
+      'the tap before the scene ends; one still under it does not', (
+    tester,
+  ) async {
+    final taps = <String, int>{};
+    Widget build(String stage) => Material(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (final at in ['top', 'foot'])
+            TextButton(
+              key: Key('$stage-$at'),
+              onPressed: () =>
+                  taps.update('$stage-$at', (n) => n + 1, ifAbsent: () => 1),
+              child: Text('$stage $at'),
+            ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(_app('night', taps, build: build));
+    final top = tester.getCenter(find.byKey(const Key('night-top')));
+    final foot = tester.getCenter(find.byKey(const Key('night-foot')));
+    await tester.pumpWidget(_app('talk', taps, build: build));
+    await tester.pump();
+    await tester.pump(ms * 200);
+    expect(_edge, findsOneWidget, reason: 'the dawn is still running');
+    await pressAtLikeAFinger(tester, foot);
+    expect(taps, isEmpty, reason: 'the foot was under the night');
+    await tester.pumpWidget(_app('night', taps, build: build));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_app('talk', taps, build: build));
+    await tester.pump();
+    await tester.pump(ms * 200);
+    expect(_edge, findsOneWidget, reason: 'the dawn is still running');
+    await pressAtLikeAFinger(tester, top);
+    expect(taps, {'talk-top': 1}, reason: 'the night had uncovered the top');
+  });
+
   group('with reduce motion the change is a cut', () {
     for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
       testWidgets('$from to $to: the first frame is the new screen alone', (

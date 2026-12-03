@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
@@ -45,9 +46,9 @@ part 'scene_switcher_edge.dart';
 /// - [late]: how far into this change the table already is; a phone that
 ///   comes late plays only the landing, or past its end shows the screen.
 /// - A touch during the change, or the next change, settles it at once. A
-///   touch before the arriving screen has landed presses nothing in it (its
-///   control is not in sight yet); the next one does. The next change plays
-///   from the settled screen.
+///   touch where the arriving screen has not landed yet presses nothing in
+///   it (what is there is not in sight); the next one does. The next change
+///   plays from the settled screen.
 /// - Reduce motion ([Motion.within]): one crossfade of the change's
 ///   `reduced` (none: a cut).
 class SceneSwitcher<T> extends StatefulWidget {
@@ -137,12 +138,19 @@ class _Run<T> {
 
   SceneKind? get scene => plain ? null : change.scene;
 
-  /// Where on its clock the arriving screen has landed: a scene's sheet at
-  /// rest, or the first land beat's start; a touch before it presses nothing.
-  double get landed {
-    if (plain || change.length == Duration.zero) return 0;
-    if (scene != null) return SceneSwitcher.move;
-    return change.landsAt.inMicroseconds / change.length.inMicroseconds;
+  /// Whether the arriving screen has not landed at [at], in a switcher of
+  /// [size]: its sheet still on the way down (dusk), the night still over
+  /// that point (dawn), or before the first land beat; a touch there presses
+  /// nothing.
+  bool unseen(Offset at, Size size) {
+    if (plain || back) return false;
+    return switch (change.scene) {
+      SceneKind.dusk => toSlide.value.dy.abs() * size.height > 0.5,
+      SceneKind.dawn => at.dy >= fromSlide.value.dy * size.height,
+      null =>
+        controller.value * change.length.inMicroseconds <
+            change.landsAt.inMicroseconds,
+    };
   }
 
   T get shown => back ? from : to;
@@ -344,7 +352,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
             slide: const AlwaysStoppedAnimation(Offset.zero),
             arrival: null,
             onTouch: null,
-            landed: 0,
+            unseen: null,
             child: widget.child,
           ),
         ],
@@ -361,7 +369,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.fromSlide,
       arrival: null,
       onTouch: run.back ? _touched : null,
-      landed: 0,
+      unseen: null,
       child: run.back ? widget.child : run.kept!,
     );
     final to = _Layer(
@@ -374,7 +382,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.toSlide,
       arrival: run.arrival,
       onTouch: run.back ? null : _touched,
-      landed: run.back ? 0 : run.landed,
+      unseen: run.back ? null : run.unseen,
       child: run.back ? run.kept! : widget.child,
     );
     final dim = _Dim(
@@ -421,8 +429,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 /// shown: never behind anything that stops a touch, its semantics in from
 /// the first frame, and what it slides does not move where a touch lands; a
 /// touch on it while it moves settles the change ([onTouch]), and reaches
-/// nothing in it before its clock is at [landed]. The other is for the eyes
-/// only.
+/// nothing in it where it is [unseen]. The other is for the eyes only.
 class _Layer extends StatelessWidget {
   const _Layer({
     super.key,
@@ -434,7 +441,7 @@ class _Layer extends StatelessWidget {
     required this.slide,
     required this.arrival,
     required this.onTouch,
-    required this.landed,
+    required this.unseen,
     required this.child,
   });
 
@@ -446,7 +453,7 @@ class _Layer extends StatelessWidget {
   final Animation<Offset> slide;
   final Animation<double>? arrival;
   final VoidCallback? onTouch;
-  final double landed;
+  final bool Function(Offset at, Size size)? unseen;
   final Widget child;
 
   @override
@@ -458,12 +465,8 @@ class _Layer extends StatelessWidget {
         excluding: !live,
         child: Listener(
           onPointerDown: onTouch == null ? null : (_) => onTouch!(),
-          child: ListenableBuilder(
-            listenable: clock,
-            builder: (context, child) => AbsorbPointer(
-              absorbing: onTouch != null && clock.value < landed,
-              child: child,
-            ),
+          child: _Unseen(
+            unseen: unseen,
             child: SlideTransition(
               position: slide,
               transformHitTests: !live,
@@ -490,4 +493,33 @@ class _Layer extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Takes a touch where [unseen] says the screen has not landed, and passes
+/// it to nothing under it.
+class _Unseen extends SingleChildRenderObjectWidget {
+  const _Unseen({required this.unseen, super.child});
+
+  final bool Function(Offset at, Size size)? unseen;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderUnseen(unseen);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderUnseen renderObject) {
+    renderObject.unseen = unseen;
+  }
+}
+
+class _RenderUnseen extends RenderProxyBox {
+  _RenderUnseen(this.unseen);
+
+  bool Function(Offset at, Size size)? unseen;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      (unseen?.call(position, size) ?? false)
+      ? size.contains(position)
+      : super.hitTest(result, position: position);
 }
