@@ -2,14 +2,18 @@
 """The two-deal test's cases (test_two_deals.py), made from the engine's role table.
 
 A viewer is a seat and the role it holds: the host (seat 0, who deals and runs the night)
-and seat 1 (a phone like any other), each holding every role of ``ROLE_REGISTRY`` in turn.
-What a viewer may not know is every other seat's card and every centre card, but its
-kin's seats (two_deals.py says what each role learns). For each viewer, ``cover`` makes
-pairs of games that between them change every one of those places: each case turns the
-cards of as many places as the rule lets it (every place it names gets another card), and
-the next case takes the places still unchanged, until none is left. A place no case can
-change fails here, at collection, naming the viewer: so a new role or a new seat is never
-left out by a list nobody updated.
+and seat 1 (a phone like any other), each holding every role of ``ROLE_REGISTRY`` in turn,
+and one seat past them at the largest table (``FAR``). What a viewer may not know is every
+other seat's card and every centre card, but its kin's seats (plan.py says what each role
+learns). For each viewer, ``cover`` makes pairs of games that between them change, as far
+as the rule lets (``due``): every one of those places; whether each card that wakes or is
+on the werewolf team lies in the centre, and whether some werewolf-team card and some
+village card does; and each kind of swap of a werewolf-team card with a village card
+(seat with seat, seat with centre, centre with centre). Each case changes as much as it
+can, and the next takes what is still unchanged, from a deal one step from the viewer's
+when its own deal cannot. Anything left fails here, at collection, naming the viewer and
+what no case changes: so a new role or a new seat is never left out by a list nobody
+updated.
 
 Besides the cover, two kinds move the viewer's own night: ``hit`` (the seat whose pick
 lands on the viewer takes or moves its card in one game only) and ``blind-pick`` (the
@@ -19,13 +23,25 @@ Drunk's centre card, a Doppelganger's copying either).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from dataclasses import replace
+from functools import cache
 from typing import Any
 
 import pytest
 
-from apps.onuw.engine.roles import ROLE_REGISTRY, ActionType
-from tests.privacy.two_deals import CENTRE, Place, Plan, copies, deck_pool, first_shape
-from tests.privacy.two_deals import reads as reads_pick
+from apps.onuw.engine.roles import ROLE_REGISTRY, ActionType, Team
+from apps.onuw.engine.validation import MAX_SEATS
+from tests.privacy.plan import (
+    CENTRE,
+    Place,
+    Plan,
+    copies,
+    deck_pool,
+    first_shape,
+    kin_of,
+)
+from tests.privacy.plan import reads as reads_pick
 
 # The seats that look on: the host, and one that is not. Never the last seat, which
 # never locks its vote (two_deals.play).
@@ -34,6 +50,14 @@ PAIRED = ("Mason",)  # cards a deck holds two of or none (engine/validation.py)
 MOVES = {ActionType.SWAP_WITH_PLAYER, ActionType.SWAP_OTHERS}
 OWN_MOVES = {ActionType.SWAP_WITH_PLAYER, ActionType.SWAP_WITH_CENTER}
 KINDS = ("cover", "hit", "blind-pick")
+# The kinds of swap a cover makes of two cards of different teams, by how many of the
+# two places are centre cards; and the two teams each kind must swap for every viewer.
+CROSSINGS = ("seat-seat", "seat-centre", "centre-centre")
+MATTERS = tuple(sorted((Team.WEREWOLF, Team.VILLAGE)))
+# A seat past the two viewers, at the largest table, holding the role the deleted
+# ten-seat check watched: one cover, so a leak tied to a seat's number or the table's
+# size shows there too.
+FAR = (MAX_SEATS // 2, "Insomniac")
 # The table size each kind is played at. No kind depends on the size (each is about
 # which card is where): the cover at the smaller table, a hit at the larger.
 SIZE = {"cover": 7, "hit": 9, "blind-pick": 7}
@@ -119,41 +143,161 @@ def fits(plan: Plan) -> bool:
     )
 
 
-def cover(dealt, centre, viewer: int) -> list[Plan]:
-    """Cases whose changed places together are every place the viewer may not know."""
-    base = Plan(dealt, centre, viewer)
-    order = places(base)
-    left = [p for p in order if p in unknown(base)]
-    plans: list[Plan] = []
-    while left:
-        cycles: list[tuple[Place, ...]] = []
+def crossing(plan: Plan, cycle: tuple[Place, ...]) -> tuple[str, ...] | None:
+    """A swap of two cards of different teams: its kind and the two teams."""
+    teams = sorted({ROLE_REGISTRY[plan.card(p)].team for p in cycle})
+    if len(cycle) != 2 or len(teams) != 2:
+        return None
+    return (CROSSINGS[sum(isinstance(p, str) for p in cycle)], *teams)
 
-        def used(cycles=cycles) -> set[Place]:
-            return {p for c in cycles for p in c}
 
-        def tried(trial: list[tuple[Place, ...]]) -> bool:
-            return fits(Plan(dealt, centre, viewer, cycles=tuple(trial)))
+def met(plan: Plan) -> set[Any]:
+    """What a case changes: each place whose card differs, whether each card lies in
+    the centre (``("centre", card)``, and ``("centre", team)`` for its team), and the
+    kind of each swap of two cards of different teams (``crossing``)."""
+    two = plan.other()
+    out: set[Any] = set(plan.changed())
+    for card in set(plan.dealt + plan.centre):
+        if (card in plan.centre) != (card in two.centre):
+            out |= {("centre", card), ("centre", ROLE_REGISTRY[card].team)}
+    return out | {c for cycle in plan.cycles if (c := crossing(plan, cycle))}
 
-        partners = left + [p for p in order if p in unknown(base) and p not in left]
-        for a in left:
-            for b in partners:
-                if a not in used() and b not in used() | {a}:
-                    if tried([*cycles, (a, b)]):
-                        cycles.append((a, b))
-        for a in [p for p in left if p not in used()]:
-            for i, cycle in enumerate(cycles):
-                trial = [*cycles[:i], (*cycle, a), *cycles[i + 1 :]]
-                if tried(trial):
-                    cycles[:] = trial
-                    break
-        if not cycles:
-            raise AssertionError(
-                f"seat {viewer} holding {dealt[viewer]}: no case changes {left}"
+
+def hidden_cards(plan: Plan, team: Team) -> list[str]:
+    """The cards of ``team`` whose place the viewer may not know, by the rule: the
+    pool's, but its own, its kin's and the one a Doppelganger copies."""
+    pool = deck_pool()
+    pool.remove(plan.dealt[plan.viewer])
+    acting = plan.viewer_role()
+    if acting != plan.dealt[plan.viewer]:
+        pool.remove(acting)
+    kin = kin_of(acting)
+    return [c for c in pool if c not in kin and ROLE_REGISTRY[c].team == team]
+
+
+def _tells(card: str) -> bool:
+    role = ROLE_REGISTRY[card]
+    return role.wave is not None or role.team == Team.WEREWOLF
+
+
+def due(base: Plan) -> set[Any]:
+    """What the cover of a deal must change (``met``): every place the viewer may not
+    know; whether each card that wakes or is on the werewolf team lies in the centre,
+    where one swap the rule allows moves it in or out (a sleeper's card in the centre
+    changes no night), and for each team that matters (``MATTERS``) one of its cards
+    the viewer may not know; and, while the viewer may not know where some
+    werewolf-team card is, each kind of swap of one with a village card."""
+    out: set[Any] = set(unknown(base))
+    hidden = [p for p in places(base) if p in unknown(base)]
+    for seat in (p for p in hidden if isinstance(p, int)):
+        for slot in (p for p in hidden if isinstance(p, str)):
+            plan = replace(base, cycles=((seat, slot),))
+            if fits(plan):
+                out |= {
+                    ("centre", card)
+                    for card in (plan.card(seat), plan.card(slot))
+                    if ("centre", card) in met(plan) and _tells(card)
+                }
+    out |= {("centre", team) for team in MATTERS if hidden_cards(base, team)}
+    if all(hidden_cards(base, team) for team in MATTERS):
+        out |= {(kind, *MATTERS) for kind in CROSSINGS}
+    return out
+
+
+def _case(base: Plan, wanted: set[Any], first: set[Any]) -> Plan:
+    """One case of this deal: swaps, those that meet any of ``first`` first, then the
+    likeliest to meet what is wanted, each kept if the case then meets something more
+    and nothing less; then each place still wanted joins a swap, if the case still
+    meets all it did."""
+    hidden = [p for p in places(base) if p in unknown(base)]
+    alone = {}
+    for i, a in enumerate(hidden):
+        for b in hidden[i + 1 :]:
+            plan = replace(base, cycles=((a, b),))
+            if fits(plan):
+                got = met(plan) & wanted
+                alone[(a, b)] = (not got & first, -len(got))
+    cycles: list[tuple[Place, ...]] = []
+    have: set[Any] = set()
+    for pair in sorted(alone, key=alone.__getitem__):
+        trial = replace(base, cycles=(*cycles, pair))
+        if set(pair) & {p for c in cycles for p in c} or not fits(trial):
+            continue
+        if have <= (got := met(trial)) and (got - have) & wanted:
+            cycles.append(pair)
+            have = got
+    for place in [p for p in hidden if p in wanted and p not in have]:
+        for i, cycle in enumerate(cycles):
+            trial = replace(
+                base, cycles=(*cycles[:i], (*cycle, place), *cycles[i + 1 :])
             )
-        plan = Plan(dealt, centre, viewer, cycles=tuple(cycles))
+            if fits(trial) and have <= (got := met(trial)):
+                cycles[i], have = (*cycle, place), got
+                break
+    return replace(base, cycles=tuple(cycles))
+
+
+def _near(base: Plan) -> Iterator[Plan]:
+    """Deals one step from the base, the viewer's night and kin as there: two places'
+    cards swapped, or one place given a card the deal left out (never a paired one)."""
+    order = [p for p in places(base) if p != base.viewer]
+    out = [
+        replace(replace(base, cycles=((a, b),)).other(), cycles=(), second=False)
+        for i, a in enumerate(order)
+        for b in order[i + 1 :]
+        if base.card(a) != base.card(b)
+    ]
+    left = deck_pool()
+    for card in (*base.dealt, *base.centre):
+        left.remove(card)
+    for place in (p for p in order if base.card(p) not in PAIRED):
+        for card in dict.fromkeys(c for c in left if c not in PAIRED):
+            dealt, centre = list(base.dealt), list(base.centre)
+            if isinstance(place, str):
+                centre[int(place[1])] = card
+            else:
+                dealt[place] = card
+            out.append(Plan(tuple(dealt), tuple(centre), base.viewer))
+    for near in out:
+        if (near.viewer_role(), near.kin_seats()) == (
+            base.viewer_role(),
+            base.kin_seats(),
+        ):
+            yield near
+
+
+def _cover(base: Plan, first: set[Any]) -> list[Plan]:
+    wanted = due(base)
+    plans: list[Plan] = []
+    while wanted:
+        plan = _case(base, wanted, first)
+        if not met(plan) & wanted:
+            plan = next(
+                (
+                    p
+                    for near in _near(base)
+                    if met(p := _case(near, wanted, first)) & wanted
+                ),
+                plan,
+            )
+        if not met(plan) & wanted:
+            raise AssertionError(
+                f"seat {base.viewer} holding {base.dealt[base.viewer]}:"
+                f" no case changes {wanted}"
+            )
         plans.append(plan)
-        left = [p for p in left if p not in plan.changed()]
+        wanted -= met(plan)
     return plans
+
+
+def cover(dealt, centre, viewer: int) -> list[Plan]:
+    """Cases that between them change all a deal's cover must (``due``): from the deal
+    itself while they can, then from a deal one step from it (a centre-centre swap of a
+    werewolf-team card needs one in the centre). The fewer of two orders: the swaps
+    that meet the most first, or each kind of crossing first."""
+    base = Plan(dealt, centre, viewer)
+    kinds = {(kind, *MATTERS) for kind in CROSSINGS}
+    return min((_cover(base, first) for first in (set(), kinds)), key=len)
 
 
 def _moves(role: str) -> bool:
@@ -199,7 +343,7 @@ def _pairs(kind: str, dealt, centre, viewer: int) -> list[tuple[Place, Place]]:
 
 
 def variation(kind: str, dealt, centre, viewer: int) -> Plan | None:
-    """The first swap of ``kind`` hidden from the viewer by the rule in two_deals.py."""
+    """The first swap of ``kind`` hidden from the viewer by the rule in plan.py."""
     for swap in _pairs(kind, dealt, centre, viewer):
         plan = Plan(dealt, centre, viewer, cycles=(swap,))
         if not fits(plan) or (kind == "hit" and plan.protected()):
@@ -217,7 +361,8 @@ def changed_cards(plan: Plan) -> set[str]:
 
 
 def who(plan: Plan) -> str:
-    return next(name for name, seat in VIEWERS.items() if seat == plan.viewer)
+    names = {seat: name for name, seat in VIEWERS.items()}
+    return names.get(plan.viewer, f"seat{plan.viewer}")
 
 
 def case(kind: str, plan: Plan, label: str) -> Any:
@@ -239,18 +384,41 @@ def blind_roles() -> set[str]:
     }
 
 
-def cases() -> list[Any]:
-    """For each viewer (the host and seat 1, each role): its cover, and a hit and a
-    blind pick where the deal allows one. Then a Doppelganger copying each role whose
-    pick reads nothing, and a lone werewolf, which looks at a centre card."""
+@cache
+def covers() -> tuple[tuple[str, Plan, tuple[Plan, ...]], ...]:
+    """Each viewer's deal and its cover: the host and seat 1 holding each role and as a
+    lone werewolf, and a seat past them at the largest table (``FAR``)."""
     out = []
+    for seat in VIEWERS.values():
+        for turn, role in enumerate(sorted(ROLE_REGISTRY)):
+            out.append(("", deal(role, SIZE["cover"], turn, seat), seat))
+        out.append(("lone-", lone_werewolf(seat), seat))
+    out.append(("", deal(FAR[1], MAX_SEATS, 0, FAR[0]), FAR[0]))
+    return tuple(
+        (label, Plan(*table, seat), tuple(cover(*table, seat)))
+        for label, table, seat in out
+    )
+
+
+def wavering(plan: Plan) -> Plan:
+    """The case also moves a seat's first vote onto the viewer in one game only."""
+    return replace(plan, wavering=(plan.viewer + 3) % len(plan.dealt))
+
+
+def cases() -> list[Any]:
+    """For each viewer: its cover (``covers``; the first case also moves a vote onto
+    the viewer), and for the host and seat 1 holding each role a hit and a blind pick
+    where the deal allows one, and a Doppelganger copying each role whose pick reads
+    nothing."""
+    out = []
+    for label, _, plans in covers():
+        for n, plan in enumerate(plans):
+            plan = wavering(plan) if n == 0 else plan
+            out.append(case("cover", plan, f"{label}{n}"))
     for name, seat in VIEWERS.items():
         for turn, role in enumerate(sorted(ROLE_REGISTRY)):
-            dealt = {size: deal(role, size, turn, seat) for size in (7, 9)}
-            for n, plan in enumerate(cover(*dealt[SIZE["cover"]], seat)):
-                out.append(case("cover", plan, str(n)))
             for kind in ("hit", "blind-pick"):
-                plan = variation(kind, *dealt[SIZE[kind]], seat)
+                plan = variation(kind, *deal(role, SIZE[kind], turn, seat), seat)
                 if plan is not None:
                     tail = "-".join(sorted(changed_cards(plan)))
                     out.append(case(kind, plan, tail))
@@ -262,6 +430,4 @@ def cases() -> list[Any]:
                 f"{name}: no blind-pick for a Doppelganger as {role}"
             )
             out.append(case("blind-pick", plan, "copied"))
-        for n, plan in enumerate(cover(*lone_werewolf(seat), seat)):
-            out.append(case("cover", plan, f"lone-{n}"))
     return out

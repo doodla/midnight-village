@@ -8,11 +8,12 @@ from breaks_kit import Break, Edit
 NIGHT_WINDOW = "backend/apps/onuw/night_window.py"
 TWO_DEALS = "backend/tests/privacy/test_two_deals.py"
 # the helpers the two-deal test imports: the script and comparison, the viewer's sockets,
-# the cases
+# the cases, what a seat may rightly learn
 TWO_DEALS_HELPERS = (
     "backend/tests/privacy/two_deals.py",
     "backend/tests/privacy/sockets.py",
     "backend/tests/privacy/cases.py",
+    "backend/tests/privacy/plan.py",
 )
 SERIALIZERS = "backend/apps/onuw/serializers.py"
 ME_ANCHOR = '        data["vote_targets"] = self._vote_targets(instance)\n'
@@ -242,6 +243,23 @@ LEAKS: tuple[Break, ...] = (
             '                    "detail": errors[0] + " "'
             " + game.player_roles.get(seat=0).original_role,\n"
             '                    "code": CHOOSE_ERROR_CODES',
+        ),
+    ),
+    _on_me(
+        "L20_the_seers_me_says_whether_a_werewolf_is_in_the_centre",
+        "the Seer's /me/, and no one else's, says whether a werewolf is in the centre",
+        '        if self.context["player_role"].original_role == "Seer":\n'
+        '            data["x"] = "Werewolf" in (instance.dealt_center_cards'
+        " or instance.center_cards)\n",
+    ),
+    _two_deals(
+        "L21_a_refused_vote_names_a_card",
+        "a vote the game refuses (for yourself, for nobody) names seat 4's card",
+        Edit(
+            "backend/apps/onuw/views_play.py",
+            "                errors[0],\n                VOTE_ERROR_CODES",
+            "                errors[0] + game.player_roles.get(seat=4).original_role,\n"
+            "                VOTE_ERROR_CODES",
         ),
     ),
 )

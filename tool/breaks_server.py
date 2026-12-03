@@ -23,8 +23,8 @@ BOGUS: tuple[Break, ...] = (
             ),
         ),
         tests=(
-            f"{TWO_DEALS}::test_another_seats_vote_before_the_reveal_never_changes_what"
-            "_a_seat_is_told[villager-at-7]",
+            f"{TWO_DEALS}::test_a_hidden_card_never_changes_what_a_seat_is_told"
+            "[seat1-Villager-7-cover-0]",
         ),
         expect=LEARNS,
         proves_nothing=True,
