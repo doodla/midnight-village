@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../copy/copy.dart';
 import '../feel/press.dart';
+import '../feel/press_paint.dart';
 import '../faces/face_content.dart';
 import '../faces/held_face.dart';
 import '../layout/space.dart';
@@ -384,15 +385,19 @@ class _HoldToRevealState extends State<HoldToReveal>
                     ),
                   )
                 : null,
-            // The card turned in place presses the frame the finger lands, and
-            // stays down while held (`Pressable`); nothing is rebuilt for it.
-            child: widget.inPlace
-                ? Pressable(
-                    holds: true,
-                    enabled: !_gaveUp,
-                    builder: (context, press, _) => _held(context, press),
-                  )
-                : _held(context, kAlwaysDismissedAnimation),
+            // The card turned in place presses the frame the finger lands
+            // (`Pressable`); nothing is rebuilt for it. Once the face shows,
+            // every press under the hold is given back: the face answers.
+            child: PressHandedOver(
+              took: _shown == _Shown.held,
+              child: widget.inPlace
+                  ? Pressable(
+                      holds: true,
+                      enabled: !_gaveUp,
+                      builder: (context, press, _) => _held(context, press),
+                    )
+                  : _held(context, kAlwaysDismissedAnimation),
+            ),
           ),
         ),
       ),

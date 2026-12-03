@@ -1,0 +1,206 @@
+# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
+"""Deliberate breaks of the jobs, the heavy queue and the guardrail runner long checks run
+in (tool/jobs.py, job_run.py, heavy.py, heavy_uses.py, guardrail_run.py, the hand-over's
+run in handover_run.py, .claude/hooks/poll_guard.py): part of breaks_tools.TOOLS
+(tool/prove_guards.py)."""
+
+from breaks_kit import Break, Edit
+
+GUARDRAILS = ".claude/guardrails/tests"
+JOINING = f"{GUARDRAILS}/test_jobs.py::Joining"
+ONE_WRITER = f"{GUARDRAILS}/test_jobs.py::OneWriter"
+LEFT = f"{GUARDRAILS}/test_guardrail_run.py::NothingLeftBehind"
+HANDOVER = f"{GUARDRAILS}/test_handover_run.py"
+JOINED = 'if state.get("files") == files and state.get("env") == env:'
+
+
+def _job(name, why, edit, test) -> Break:
+    return Break(name=name, promise="the-wall", why=why, edits=(edit,), tests=(test,))
+
+
+JOBS: tuple[Break, ...] = (
+    _job(
+        "a_job_on_changed_files_returns_its_old_result",
+        "a start after a file changed joins the job still running on the old files, and"
+        " is told its PASSED for files that were never tested",
+        Edit("tool/jobs.py", JOINED, 'if state.get("env") == env:', within="create"),
+        f"{JOINING}.test_a_start_on_other_files_or_environment_never_gets_another_runs_result",
+    ),
+    _job(
+        "a_job_in_another_environment_returns_its_result",
+        "`TAP_HOLD_BREAK=1 just tap-hold` joins the run without the break and is told its"
+        " PASSED",
+        Edit(
+            "tool/jobs.py", JOINED, 'if state.get("files") == files:', within="create"
+        ),
+        f"{JOINING}.test_a_start_on_other_files_or_environment_never_gets_another_runs_result",
+    ),
+    _job(
+        "a_finished_job_hands_its_result_to_a_new_start",
+        "a start is given the result of a job that already ended, though what it read"
+        " outside the worktree's files may have changed since",
+        Edit("tool/jobs.py", "if alive(path):", "if True:", within="running"),
+        f"{JOINING}.test_a_finished_job_is_never_handed_to_a_new_start",
+    ),
+    _job(
+        "a_second_ask_of_a_failing_job_waits_the_bound",
+        "a job already said FAILING to one asker holds the next one the whole bound and"
+        " exits 3, still running, instead of 1",
+        Edit(
+            "tool/job_run.py",
+            'if failing_ends:\n                    return "FAILING"',
+            "",
+            within="follow",
+        ),
+        f"{GUARDRAILS}/test_jobs.py::Asking"
+        ".test_a_failure_is_said_as_soon_as_it_is_printed_while_the_job_goes_on",
+    ),
+    _job(
+        "a_run_that_never_started_says_queued_for_ever",
+        "a job whose run never started is said QUEUED for ever instead of STOPPED",
+        Edit(
+            "tool/jobs.py",
+            'if not run and time.time() - state["created"] < job_run.STARTING:',
+            "if not run:",
+            within="look",
+        ),
+        f"{GUARDRAILS}/test_jobs.py::Asking.test_a_run_that_never_started_says_stopped",
+    ),
+    _job(
+        "an_ask_after_an_edit_says_passed_for_old_files",
+        "a helper edits while its job runs, as the brief says, asks at the end and is told"
+        " PASSED, exit 0, for files nothing tested",
+        Edit(
+            "tool/jobs.py",
+            'if fingerprint_of(now) == state.get("files"):',
+            "if True:",
+            within="since",
+        ),
+        f"{JOINING}"
+        ".test_an_ask_on_files_changed_since_the_start_names_them_and_never_passes",
+    ),
+    _job(
+        "a_foreground_call_may_wait_ten_minutes",
+        "the poll guard measures a call's wait against the Bash tool's ten-minute cap, so"
+        " a helper sits ten minutes past its prompt cache",
+        Edit(
+            ".claude/hooks/poll_guard.py",
+            "limit = foreground.CALL_LIMIT_MS",
+            "limit = 600000",
+            within="too_long",
+        ),
+        f"{GUARDRAILS}/test_poll_guard.py::NoWaitPastTheBound"
+        ".test_a_foreground_call_asking_for_ten_minutes_is_refused_and_told_the_job_way",
+    ),
+    _job(
+        "a_flutter_recipe_shares_its_build_folders",
+        "a `just screens` job is not seen to use its worktree's Flutter build folders, so"
+        " it runs beside a flutter test that empties them",
+        Edit(
+            "tool/heavy_uses.py",
+            "or (recipe and command[1] in frontend_recipes(root))",
+            "or False",
+            within="uses",
+        ),
+        f"{GUARDRAILS}/test_heavy.py::KeptApart"
+        ".test_what_a_job_uses_is_read_from_its_command_and_its_folder",
+    ),
+    _job(
+        "two_writers_share_a_part_file",
+        "`just heavy --status` writes a job's state as its run does; the look's rename"
+        " takes the run's part file, the run's own rename fails and the job nobody stopped"
+        " says STOPPED, killed outright",
+        Edit(
+            "tool/job_run.py",
+            'f".{path.name}.{os.getpid()}-{threading.get_ident()}.part"',
+            'f".{path.name}.part"',
+            within="whole",
+        ),
+        f"{ONE_WRITER}.test_two_writers_of_a_jobs_files_at_once_each_land_whole",
+    ),
+    _job(
+        "a_look_writes_a_live_job",
+        "`just heavy --status` saves the job's state beside its run, so a run it lands"
+        " on can lose its end or die",
+        Edit("tool/jobs.py", "placed(state)", "progress(state, path)", within="status"),
+        f"{ONE_WRITER}.test_a_look_at_a_live_job_writes_none_of_its_files",
+    ),
+    _job(
+        "a_look_reads_the_job_before_the_run",
+        "an ask as the job ends reads it running, then sees no run and writes STOPPED,"
+        " the run is gone, over its PASSED: exit 4 for a job that passed",
+        Edit(
+            "tool/jobs.py",
+            "live = alive(path)\n    state = load(path)",
+            "state = load(path)\n    live = alive(path)",
+            within="look",
+        ),
+        f"{ONE_WRITER}.test_a_look_the_run_ends_under_never_writes_over_its_end",
+    ),
+    _job(
+        "the_guardrail_runner_kills_a_stranger_given_a_tests_number",
+        "a guardrail run's end kills every process whose session has the number of a test"
+        " it ran; a busy machine gives those numbers again in minutes, so it kills another"
+        " builder's job or another run's test",
+        Edit(
+            "tool/guardrail_run.py",
+            "live = {p.pid for p, _ in self.running.values() if p.returncode is None}",
+            "live = {p.pid for p, _ in self.running.values()}",
+            within="Run.stop_all",
+        ),
+        f"{LEFT}.test_a_stranger_given_an_ended_tests_number_is_never_killed",
+    ),
+    _job(
+        "heavy_reaps_its_command_before_stopping_its_session",
+        "heavy stops what a command left by its session's number after reaping it, when"
+        " the number may be another builder's job",
+        Edit(
+            "tool/heavy.py",
+            "left = stop_session(group)\n    code = child.wait()",
+            "code = child.wait()\n    left = stop_session(group)",
+            within="run_command",
+        ),
+        f"{GUARDRAILS}/test_heavy.py::TheNumberIsItsOwn"
+        ".test_heavy_stops_its_commands_session_before_it_reaps_it",
+    ),
+    _job(
+        "a_guardrail_test_waits_in_the_machines_queue",
+        "a guardrail test's heavy commands wait in the machine's queue beside every"
+        " builder's work and another run's tests",
+        Edit(
+            "tool/guardrail_run.py",
+            'HEAVY_DIR=str(tmp / "heavy")',
+            "",
+            within="Run.start",
+        ),
+        f"{LEFT}.test_each_test_file_has_a_heavy_queue_of_its_own",
+    ),
+    _job(
+        "a_failed_slow_step_leaves_the_rest_not_run",
+        "one failed tool test in the hand-over's background marks the wide tests and the"
+        " contact sheets not run",
+        Edit("tool/handover_run.py", "go_on=True", "go_on=False", within="background"),
+        f"{HANDOVER}::Background"
+        ".test_a_failed_slow_step_leaves_the_others_to_run_and_say_their_results",
+    ),
+    _job(
+        "handover_wait_writes_beside_its_run",
+        "`just handover --wait` writes the hand-over file while its run does, and takes or"
+        " undoes the run's own write",
+        Edit("tool/handover_run.py", "if holder() is None:", "if True:", within="wait"),
+        f"{HANDOVER}::Wait.test_wait_answers_within_the_bound_while_the_run_goes_on",
+    ),
+    _job(
+        "the_guardrail_runner_leaves_out_the_hook_tests",
+        "the commit gate and GitHub run the guardrail tests without test_gate_routing.sh,"
+        " so a commit that breaks the gate's own routing passes everywhere",
+        Edit(
+            "tool/guardrail_run.py",
+            'found += [f"{SH_TESTS}/{p.name}" for p in (root / SH_TESTS).glob("test_*.sh")]',
+            "",
+            within="test_files",
+        ),
+        f"{GUARDRAILS}/test_guardrail_run.py::NoneLeftOut"
+        ".test_in_this_repo_every_test_file_runs",
+    ),
+)

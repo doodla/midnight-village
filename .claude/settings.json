@@ -37,6 +37,27 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/builder_context.py; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" read",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/builder_context.py; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" compact",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PostToolUse": [

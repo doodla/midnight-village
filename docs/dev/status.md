@@ -51,7 +51,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - No check enforces ".claude/ change updates `docs/claude-architecture.md`".
 - Something sets `core.hooksPath` to an absolute path in the shared clone; the guard then blocks commits (seen 28 November).
 - The `/debug` toolbar (about 600 lines) stays: the check "Release has no debug toolbar" reads a marker from it.
-- The instruction text is about 12k tokens over its limit (`tool/context_budget.py`): first-time-play and `docs/design`.
 - Unused code: `LobbyTaps.useCustomDeck` (`lobby_taps.dart`), `deckledRing` (`deckled_paper.dart`), `SliceArt.withSlice` (`end_art.dart`).
 - A notice's and a text action's words must be a line of copy (buttons are done).
 - About 80 local worktrees; squash merges hide whether their work is in main.

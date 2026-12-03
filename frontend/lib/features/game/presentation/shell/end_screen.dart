@@ -7,6 +7,7 @@ import '../../../../core/requests/player_request.dart';
 import '../../../../design_system/primitives/pending.dart';
 import '../../../../design_system/teach/learned_store.dart';
 import '../../../lobby/domain/where_am_i.dart';
+import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../end/end_board_view.dart';
 import '../live_game.dart';
@@ -50,6 +51,10 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 /// - A request is a [Pending]: the tapped control is busy until the screen it
 ///   leads to is up; one that fails says so on one line, with "Try again"
 ///   when no answer came.
+/// - A guest's board holds the table's lobby (its read and its socket): play
+///   again lands on 02 drawn from it, with no read after the event, and a
+///   deal straight after it lands on 04 from the lobby's `game_started`
+///   (the host's own answer seats the host with its lobby).
 /// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
 /// - Until the results arrive: the night's ground, and "One moment" while
 ///   their fetch is failing ([EndWaiting]).
@@ -121,6 +126,9 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   @override
   Widget build(BuildContext context) {
     final game = widget.game;
+    if (game != null && !game.me.isHost) {
+      ref.listen(lobbyProvider(game.me.lobbyCode), (_, _) {});
+    }
     final outcome = game?.outcome;
     if (game == null || outcome == null) {
       return EndWaiting(failing: game?.outcomeFailing ?? false);

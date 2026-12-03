@@ -31,7 +31,7 @@ import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 
-import '../../../helpers/component_sheet.dart' show learnedOverrides;
+import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../../../helpers/fit_checks.dart';
 import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
@@ -136,11 +136,11 @@ Future<void> _heldStory(
         me: GameMe.fromJson(body),
         clock: Countdown.held(192),
         onReady: () {},
-        openNight: true,
       ),
     ),
   );
   await tester.pump();
+  final finger = await holdDown(tester, find.byType(SealedNote));
   expect(truncatedText(tester), isEmpty);
   expect(brokenWords(tester), isEmpty);
   final story = find.byType(NightStoryView);
@@ -160,8 +160,7 @@ Future<void> _heldStory(
   } else {
     final wide = Rect.fromLTRB(room.left, -1e6, room.right, 1e6);
     _inside([...cards, ...slip], wide, 'across its room');
-    // To its end without a touch: the first touch anywhere puts a night that
-    // opened by itself away (a drag would leave nothing to measure).
+    // To its end without a second touch: the finger is on the note.
     final position = tester
         .state<ScrollableState>(inStory(Scrollable))
         .position;
@@ -171,6 +170,7 @@ Future<void> _heldStory(
     expect(inStory(PaperPiece), findsOneWidget);
     _inside(_all(inStory(PaperPiece)), room, 'scrolled');
   }
+  await finger.up();
 }
 
 void main() {

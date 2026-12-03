@@ -63,17 +63,35 @@ void main() {
     });
   });
 
-  test('a worker that does not take over within its bound is given up on, '
-      'with nothing changed', () {
+  test('a new worker that is slow to install (a slow phone, a slow line) is '
+      'waited for, never given up on by a clock', () {
     fakeAsync((async) {
-      final registration = _Registration();
+      final takeOver = Completer<void>();
+      final registration = _Registration(takeOver: takeOver);
       bool? result;
       renewWorker(
         registration: () async => registration,
       ).then((v) => result = v);
-      async.elapse(workerBound - const Duration(seconds: 1));
-      expect(result, isNull, reason: 'still waiting inside the bound');
-      async.elapse(const Duration(seconds: 2));
+      async.elapse(const Duration(minutes: 3));
+      expect(result, isNull, reason: 'the browser is still installing it');
+      takeOver.complete();
+      async.flushMicrotasks();
+      expect(result, isTrue);
+      expect(registration.updates, 1);
+    });
+  });
+
+  test('a new worker the browser discards is a failure: no reload', () {
+    fakeAsync((async) {
+      final takeOver = Completer<void>();
+      final registration = _Registration(takeOver: takeOver);
+      bool? result;
+      renewWorker(
+        registration: () async => registration,
+      ).then((v) => result = v);
+      async.flushMicrotasks();
+      takeOver.completeError(StateError('the new worker was discarded'));
+      async.flushMicrotasks();
       expect(result, isFalse);
     });
   });

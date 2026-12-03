@@ -2,7 +2,8 @@
 """The queue every heavy command goes through, so a machine is never asked for more than it has.
 
     just heavy <command...>        run it when a slot is free (waits its turn)
-    just heavy --status            who holds a slot, since when, who waits
+    just heavy --status [<job>]    who holds a slot, since when, who waits; or one job
+    just heavy --start <command...> | --ask [<job>] | --again <job>    jobs (tool/jobs.py)
     tool/heavy.py [--name WORDS] [--alone] [--] <command...>
 
 `--alone` takes every slot, for a job whose numbers another job beside it would skew (a
@@ -29,6 +30,7 @@ overrides), the rest wait in the order they came.
   (`CI` set) one job has the whole machine, so nothing queues.
 - Each run records its time and its peak memory (the sum over every process it
   started) in `history.jsonl`, and prints them at the end: that is how SLOTS is chosen.
+- Two jobs that write one worktree's Flutter build folders never run at once (`uses`).
 
 State lives in `HEAVY_DIR` (default /tmp/midnight-village-heavy), shared by every
 checkout and session on the machine.
@@ -42,6 +44,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from heavy_uses import uses
 
 # Measured on 27 Nov 2026, 15 GB and 4 cores: the largest job peaked at 3.2 GB, and five
 # Flutter builds at once restarted the machine. Re-measure when the machine changes.
@@ -109,21 +114,32 @@ def open_lock(path: Path) -> int:
 
 
 def try_lock(fd: int) -> bool:
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return True
-    except BlockingIOError:
-        return False
+    """Takes the lock, False when a process holds it. A look (`is_held`) holds it shared
+    for a moment and is waited out: a run that took it for a holder ended unrun."""
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            pass
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        time.sleep(0.01)
 
 
 def is_held(path: Path) -> bool:
-    """True while some process holds the lock on this file."""
+    """True while some process holds the lock on this file. It looks with a shared lock,
+    which no holder's exclusive one allows, so `try_lock` can tell a look from a holder."""
     if not path.exists():
         return False
     fd = open_lock(path)
     try:
-        if try_lock(fd):
-            return False
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False
+    except BlockingIOError:
         return True
     finally:
         os.close(fd)
@@ -212,8 +228,22 @@ class Queue:
         and stays first in line, so no job behind it takes a slot that frees."""
         fcntl.flock(self.gate, fcntl.LOCK_EX)
         try:
-            ahead = [p for p, _ in self.line(sweep=True) if p.name < place.name]
-            if ahead:
+            taken = {
+                use
+                for number, holder in self.holders()
+                if number not in held
+                for use in holder.get("uses", [])
+            }
+            wants = set(info.get("uses", []))
+            for path, waiter in self.line(sweep=True):
+                theirs = set(waiter.get("uses", []))
+                # One ahead holds this one back, unless all that keeps it waiting is a
+                # thing only it needs (its worktree's build folders, held by a job).
+                if path.name < place.name and (
+                    waiter.get("alone") or not theirs & taken or theirs & wants
+                ):
+                    return False
+            if wants & taken:
                 return False
             needs = self.slots if info.get("alone") else 1
             for number in range(1, self.slots + 1):
@@ -332,6 +362,29 @@ def stop_session(session: int, grace: float = 3.0) -> int:
     return left
 
 
+def ended(child: subprocess.Popen, timeout: float) -> bool:
+    """Waits at most `timeout` for the child to end, unreaped: its session is stopped by its
+    number, which once reaped may be given to a stranger (another builder's job)."""
+    end = time.monotonic() + timeout
+    while child.returncode is None:
+        if not hasattr(os, "waitid"):
+            try:
+                child.wait(timeout=max(0.0, end - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                return False
+            return True
+        try:
+            flags = os.WEXITED | os.WNOHANG | os.WNOWAIT
+            if os.waitid(os.P_PID, child.pid, flags) is not None:
+                return True
+        except ChildProcessError:
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def die_with_parent() -> None:
     """The command is killed if this process is (Linux): a slot freed by a crash must
     not leave its work running unqueued."""
@@ -346,24 +399,28 @@ def die_with_parent() -> None:
 
 
 def run_command(command: list[str], env: dict) -> tuple[int, int]:
-    """Runs it, in a group of its own, until it ends: (exit code, peak MB)."""
-    child = subprocess.Popen(
-        command, env=env, start_new_session=True, preexec_fn=die_with_parent
-    )
-    group, peak = child.pid, 0
+    """Runs it, in a group of its own, until it ends: (exit code, peak MB). A signal is
+    passed on even when it comes the moment the command starts (a busy machine)."""
+    group, peak, early = 0, 0, []
 
     def forward(number, _frame):
-        signal_all(group, number)
+        if group:
+            signal_all(group, number)
+        else:
+            early.append(number)
 
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, forward)
-    while True:
-        try:
-            code = child.wait(timeout=SAMPLE)
-            break
-        except subprocess.TimeoutExpired:
-            peak = max(peak, tree_memory_mb(group))
+    child = subprocess.Popen(
+        command, env=env, start_new_session=True, preexec_fn=die_with_parent
+    )
+    group = child.pid
+    for number in early:
+        signal_all(group, number)
+    while not ended(child, SAMPLE):
+        peak = max(peak, tree_memory_mb(group))
     left = stop_session(group)
+    code = child.wait()
     if left:
         say(
             f"heavy: the command ended and left {left} process{'es' if left > 1 else ''}"
@@ -453,8 +510,8 @@ def wait_for_slot(queue: Queue, info: dict) -> tuple[list[int], float]:
                 f"heavy: waiting for {what()} ({len(held)} of {queue.slots} busy): number {mine}"
                 f" in line, {span(time.monotonic() - queued)} so far."
                 f" Running: {running or 'nothing (your turn soon)'}."
-                "  `just heavy --status` shows it. Do not poll: start this command"
-                " with run_in_background and end your turn."
+                "  `just heavy --status` shows it. Do not poll: `just heavy --start"
+                " <command>` runs it as a job and `just heavy --ask` answers in pieces."
             )
         time.sleep(0.5)
         got = queue.try_take(place, info, mine_held)
@@ -470,8 +527,17 @@ def main(argv: list[str]) -> int:
     name = None
     alone = False
     args = list(argv)
+    if args[:1] in (["--start"], ["--ask"], ["--again"]) or (
+        args[:1] == ["--status"] and len(args) == 2
+    ):
+        import jobs
+
+        return jobs.main(args)
     if args[:1] == ["--status"]:
+        import jobs
+
         print(status_text(Queue(state_dir(), slot_count())))
+        print("\n".join(jobs.listing()))
         return 0
     while args[:1] in (["--name"], ["--alone"]):
         if args[0] == "--alone":
@@ -484,7 +550,9 @@ def main(argv: list[str]) -> int:
         args = args[1:]
     if not args:
         print(
-            "usage: just heavy <command...>   |   just heavy --status", file=sys.stderr
+            "usage: just heavy <command...> | --status [<job>] | --start <command...>"
+            " | --ask [<job>] | --again <job>",
+            file=sys.stderr,
         )
         return 2
     if passes_through(os.environ):
@@ -496,6 +564,7 @@ def main(argv: list[str]) -> int:
         "where": Path.cwd().name,
         "queued": time.time(),
         "user": os.environ.get("USER", ""),
+        "uses": uses(args, Path.cwd()),
         **({"alone": True} if alone else {}),
     }
     slot_fds, waited = wait_for_slot(queue, info)

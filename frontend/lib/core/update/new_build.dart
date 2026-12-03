@@ -24,9 +24,9 @@ enum Moment {
 /// page's service worker up to date ([renewWorker]: nothing is let go of) and
 /// reloads the page at a safe moment ([safe]); the app then opens as it does
 /// cold, so a seated player lands back in their seat on the same screen.
-/// When the worker cannot be brought up to date (a failed update, no new
-/// worker within its bound) nothing is changed and the app is left running
-/// as it is; the next look tries again.
+/// When the worker cannot be brought up to date (a failed update, a new
+/// worker the browser discarded) nothing is changed and the app is left
+/// running as it is; the next look tries again. A slow one is waited for.
 ///
 /// Looks: when the app starts, when it is resumed, when something smells
 /// like a stale build ([smelled]) and on a slow timer, one small request
@@ -59,7 +59,7 @@ class NewBuild {
   final Future<String?> Function() fetchLive;
 
   /// Brings the page's service worker up to date (`renewWorker`); false when
-  /// it could not within its bound, with everything left as it was.
+  /// it could not, with everything left as it was.
   final Future<bool> Function() renewWorker;
 
   /// Reloads the page.

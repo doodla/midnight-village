@@ -4,6 +4,8 @@ import 'dart:js_interop_unsafe';
 import 'package:flutter/foundation.dart' show kIsWasm;
 import 'package:web/web.dart' as web;
 
+import 'perf_records.dart';
+
 /// The page's own clock (`performance.now()`, ms since the page opened): the
 /// clock a pointer event's time stamp and a frame's timings are on.
 double perfNow() => web.window.performance.now();
@@ -55,20 +57,32 @@ void perfPrepare() {
 }
 
 /// The browser's own record of the request to [url] that started after
-/// [after]: when it went out and when the whole answer was in.
-({double start, double end})? perfResourceTiming(String url, double after) {
+/// [after] (`NetTiming`). Without `Timing-Allow-Origin` the browser gives
+/// the parts between as 0, read here as unknown.
+NetTiming? perfResourceTiming(String url, double after) {
   try {
     // From the newest back, as far as `after`: a polled address has many
     // records, and this one is among the last.
     final entries = web.window.performance
         .getEntriesByName(url, 'resource')
         .toDart;
-    ({double start, double end})? found;
+    NetTiming? found;
     for (var i = entries.length - 1; i >= 0; i--) {
       final timing = entries[i] as web.PerformanceResourceTiming;
       if (timing.startTime < after) break;
       if (timing.responseEnd > 0) {
-        found = (start: timing.startTime, end: timing.responseEnd);
+        double? at(double ms) => ms > 0 ? ms : null;
+        final lookup = at(timing.domainLookupStart);
+        final connected = at(timing.connectEnd);
+        found = (
+          start: timing.startTime,
+          end: timing.responseEnd,
+          setup: lookup != null && connected != null
+              ? connected - lookup
+              : null,
+          requestAt: at(timing.requestStart),
+          firstByteAt: at(timing.responseStart),
+        );
       }
     }
     return found;

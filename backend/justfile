@@ -110,13 +110,16 @@ _env:
 # arguments (one file, -k, -v) only those, without the 80% coverage floor, which a part
 # of the suite can never reach: `just test-backend tests/onuw/test_x.py`.
 test-backend *args: _env
-    ../tool/heavy.py -- uv run pytest {{ if args == "" { "-n auto" } else { "--no-cov " + args } }}
-    @{{ if args == "" { "just test-migrations" } else { "true" } }}
+    {{ if args == "" { "../tool/jobs.py front test-backend -- just _test-backend" } else { "../tool/heavy.py -- uv run pytest --no-cov " + args } }}
+
+_test-backend:
+    ../tool/heavy.py -- uv run pytest -n auto
+    @just test-migrations
 
 # Every test on every core, no coverage report: the quick answer while building
 # (`just piece-check` at the root uses it)
 test-fast: _env
-    ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider
+    @../tool/jobs.py front test-fast -- ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider
 
 # The migration tests, against a database built by the real migrations (no coverage)
 test-migrations: _env
@@ -141,7 +144,7 @@ server-timing what="1": _env
 
 # Run tests with coverage report (uses pyproject.toml config)
 test-cov: _env
-    ../tool/heavy.py -- uv run pytest
+    @../tool/jobs.py front test-cov -- ../tool/heavy.py -- uv run pytest
 
 # Run tests for specific marker (unit, integration, contract) - no coverage
 test-marker marker: _env
@@ -171,8 +174,10 @@ lint:
 
 # The scripts and hooks outside backend/: an error there is never swallowed in silence
 # (a bare except, `except: pass`, a blind `except Exception`). A tool that fails says so.
+# And every import between them resolves (tool/tool_imports.py), run by its recipe or not.
 lint-tools:
     uv run --group lint ruff check --no-cache --select E722,S110,S112,BLE001 ../tool ../.claude/hooks ../.claude/guardrails
+    python3 ../tool/tool_imports.py ..
 
 # Lint and fix auto-fixable issues
 lint-fix:

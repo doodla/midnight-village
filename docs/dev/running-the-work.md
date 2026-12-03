@@ -1,7 +1,6 @@
 # Running the work
 
-For the session that talks to the owner and hands work out; its role and procedures are the
-skills `chief-of-staff`, `to-spec`, `to-tickets`, `implement-spec` and `retro`. Someone given one
+For the session that talks to the owner and hands work out (`chief-of-staff`). Someone given one
 piece of work does that piece and reports; the rest of this page is not theirs to do.
 
 ## The shape of a piece
@@ -17,8 +16,7 @@ GitHub Issues is the tracker; a pull request's description says "Closes #N".
 
 ## The wall is GitHub
 
-The commit gate runs only what takes seconds; every required check runs on GitHub
-(`docs/claude-architecture.md`, "GitHub: the wall", lists them).
+Every required check runs on GitHub (`docs/claude-architecture.md`, "GitHub: the wall", lists them).
 
 - A piece merges only when every GitHub check on its head commit is green: never on red, never
   while a check is still running.
@@ -33,10 +31,9 @@ through the remote `send_message` tool. No other cloud sessions.
 
 ## Heavy work
 
-**The waiting rule.** A command that may take more than two minutes (a test suite, a build,
-`just screens`, `just phone-frames`, `just handover`): start it once with `run_in_background`,
-end your turn, you are woken when it exits. Never poll with a sleep loop: a hook refuses it
-(`.claude/hooks/poll_guard.py`).
+**The waiting rule.** A long check is a job: start it, carry on, ask once at the end with
+`just heavy --ask <job>` (under 4.5 minutes; exit 3: ask again). `just handover`: hand back,
+review once its file says `**READY`. Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
 
 **The queue.** Every heavy recipe waits for a slot of `tool/heavy.py` (its docstring).
 
@@ -52,23 +49,18 @@ A hook refuses any other worker (`.claude/guardrails/config.toml`):
   reviewer): lookups, running checks, fact-checks, bookkeeping from given facts, exact edits; a
   small fix only with a reviewer after it; not yet design, anything players see, the server or
   the game's rules.
-- Opus for design-heavy or tricky work and for reviews. Sonnet for well-specified work and
-  lookups.
-- Effort: `low` for lookups, `medium` for routine edits, `high` for design and review.
+- A call that overrides an agent's model or effort: opus and `high` for design and review,
+  sonnet and `medium` for well-specified work, `low` for lookups.
 
 ## Lean helpers
 
 A picture read once is re-read on every later call; one resumed builder made 300-600 calls.
 So a fresh agent for each step (build, fix, merge main), never one resumed builder. Builders
-hand PNGs to `eyes` or view one `just contact-sheet`. Small jobs (a lookup, running checks, a
-fact-check, bookkeeping, an exact edit) go to `worker`.
+view one `just contact-sheet`.
 
 ## The two critics
 
-Every piece a player can see, and every mock, goes as pictures (a contact sheet first) to
-`critic-editor` (what to cut or merge) and `critic-art-director` (type, hierarchy, density,
-consistency) before the owner's board. Their top issues are fixed or answered in one line each.
-They do not replace the code reviewer.
+When they run: their descriptions. Their top issues are fixed or answered in one line each.
 
 ## Outside this repository
 

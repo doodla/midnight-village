@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for Bash: no sleep loop whose purpose is waiting for another job.
+"""PreToolUse hook for Bash: no sleep loop whose purpose is waiting for another job, and no
+foreground call that asks to wait past tool/foreground.py's bound (`too_long`: a Bash
+timeout over `CALL_LIMIT_MS` without `run_in_background`; a long command is a job).
 
 A helper that polls a queued job with `until ...; do sleep 30; done` spends a step on
 every round (one spent 47 of 97). A command started with `run_in_background: true` wakes
@@ -53,11 +55,12 @@ LEADERS = {
 
 MESSAGE = (
     "BLOCKED: this command only waits for another job (a sleep loop that looks at a"
-    " process, a log or the queue). Do not poll. Start the job ONCE with the Bash tool's"
-    " `run_in_background: true`, then end your turn: you are woken about two seconds"
-    " after it exits. A queued heavy command says where it stands in its own output;"
-    " `just heavy --status` shows who holds a slot and who waits. Your own work to do"
-    " meanwhile is fine; waiting in a loop is not."
+    " process, a log or the queue). Do not poll. Start the job ONCE as a job"
+    " (`just heavy --start <command>`; the long recipes are jobs by themselves) or with"
+    " the Bash tool's `run_in_background: true`, then carry on or end your turn."
+    " `just heavy --ask <job>` answers in pieces within the bound; `just heavy --status`"
+    " shows who holds a slot and who waits. Your own work to do meanwhile is fine;"
+    " waiting in a loop is not."
 )
 
 
@@ -110,9 +113,32 @@ def polls(command: str, depth: int = 0) -> bool:
     return found
 
 
+def too_long(asked: dict) -> str:
+    """The refusal of a foreground call that asks to wait past the bound, or ""."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tool"))
+    import foreground
+
+    limit = foreground.CALL_LIMIT_MS
+    wait = asked.get("timeout") or 0
+    if asked.get("run_in_background") or not isinstance(wait, int) or wait <= limit:
+        return ""
+    return (
+        f"BLOCKED: a foreground call may wait at most {limit} ms (tool/foreground.py: a"
+        " helper's prompt cache lives five minutes, and a longer wait re-reads all of it)."
+        " A long command runs as a job: `just heavy --start <command>` returns at once"
+        " with its name (the long recipes do this by themselves), carry on, then"
+        " `just heavy --ask <job>` answers within the bound. Or ask for less time."
+    )
+
+
 def main() -> int:
     data = json.load(sys.stdin)
-    command = (data.get("tool_input") or {}).get("command") or ""
+    asked = data.get("tool_input") or {}
+    refused = too_long(asked)
+    if refused:
+        print(refused, file=sys.stderr)
+        return 2
+    command = asked.get("command") or ""
     if "sleep" not in command:
         return 0
     if polls(command):
@@ -124,7 +150,14 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, OSError, KeyError, IndexError, TypeError, AttributeError) as e:  # a broken input
+    except (
+        ValueError,
+        OSError,
+        KeyError,
+        IndexError,
+        TypeError,
+        AttributeError,
+    ) as e:  # a broken input
         print(
             f".claude/hooks/poll_guard.py failed ({e!r}); the command goes on.",
             file=sys.stderr,

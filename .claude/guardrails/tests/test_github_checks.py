@@ -211,7 +211,9 @@ class TheFirstLine(unittest.TestCase):
 
 
 class TheScansAreFoundByWhatTheyDo(unittest.TestCase):
-    def test_a_test_that_lists_a_tree_or_is_a_guard_is_a_scan_and_nothing_else_is(self):
+    def test_a_test_that_lists_a_tree_reads_lib_or_is_a_guard_is_a_scan_and_nothing_else_is(
+        self,
+    ):
         with tempfile.TemporaryDirectory() as tmp:
             test = Path(tmp) / "frontend" / "test" / "a"
             test.mkdir(parents=True)
@@ -222,6 +224,10 @@ class TheScansAreFoundByWhatTheyDo(unittest.TestCase):
                 "// Guard file: why\nvoid main() {}\n"
             )
             (test / "plain_test.dart").write_text("void main() { test('x', () {}); }\n")
+            (test / "reads_test.dart").write_text(
+                "import '../helpers/lib_scan.dart';\nvoid main() { libFiles(); }\n"
+            )
+            (test / "says_test.dart").write_text("// see lib_scan.dart\nvoid main() {}\n")
             (test / "one_folder_test.dart").write_text(
                 "void main() { Directory('lib/a').listSync(); }\n"
             )
@@ -230,7 +236,11 @@ class TheScansAreFoundByWhatTheyDo(unittest.TestCase):
             )
             self.assertEqual(
                 lib_scans.whole_lib_tests(Path(tmp)),
-                ["test/a/guard_test.dart", "test/a/walks_test.dart"],
+                [
+                    "test/a/guard_test.dart",
+                    "test/a/reads_test.dart",
+                    "test/a/walks_test.dart",
+                ],
             )
 
     def test_the_scan_that_failed_github_is_among_them(self):
@@ -243,7 +253,8 @@ class TheScansAreFoundByWhatTheyDo(unittest.TestCase):
         found = set(lib_scans.whole_lib_tests(ROOT))
         for path in top.rglob("*_test.dart"):
             text = path.read_text()
-            if "Directory('lib')" in text and "recursive: true" in text:
+            walks = "Directory('lib')" in text and "recursive: true" in text
+            if walks or "lib_scan.dart'" in text:
                 self.assertIn(str(path.relative_to(ROOT / "frontend")), found)
 
 
@@ -308,6 +319,8 @@ class TheHandoverRunsThemToo(unittest.TestCase):
 
 class TheFile(unittest.TestCase):
     def write(self, results, rows, shots=None):
+        """The file as tool/handover_file.py writes it from a tip's state whose steps are
+        `results`, with the rows already judged."""
         handover = load_handover()
         shots = shots or {"changed": [], "new": [], "missing": [], "sheets": []}
         found = {
@@ -317,22 +330,24 @@ class TheFile(unittest.TestCase):
             "screen_code": [],
             "owner_feedback": False,
         }
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "h.md"
-            ready = handover.write(
-                path,
-                "piece",
-                "a" * 40,
-                0,
-                ["frontend/lib/x.dart"],
-                results,
-                shots,
-                [],
-                "",
-                found,
-                rows,
-            )
-            return ready, path.read_text()
+        steps = [
+            {**r, "status": "passed" if r["ok"] else "FAILED", "part": "slow"}
+            for r in results
+        ]
+        state = {
+            "branch": "piece",
+            "head": "a" * 40,
+            "behind": 0,
+            "changed": ["frontend/lib/x.dart"],
+            "states": [],
+            "why_all": "",
+            "pictures": shots,
+            "found": found,
+            "steps": steps,
+        }
+        files = handover.handover_file
+        text = files.render(state, rows)
+        return files.verdict(state) == "READY", text
 
     def done(self, ok=True):
         return {

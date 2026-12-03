@@ -72,8 +72,11 @@ abstract final class Sizes {
   static const roleGridCell = 0.66;
 
   /// The smallest a control is to touch, both ways (the reading floor's 44:
-  /// a stepper's glyphs, a grid card's minus).
+  /// a stepper's glyphs).
   static const touch = 44.0;
+
+  /// What a finger takes, both ways (the sweep's 48: a grid card's minus).
+  static const finger = 48.0;
 
   /// A glyph inside a round control, as a share of its disc (the grid card's
   /// minus, a stepper's minus and plus).

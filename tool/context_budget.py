@@ -51,8 +51,8 @@ CLAUDE_MD_LIMIT = 3_000
 BRIEF_LIMIT = 10_000
 ROLE_LIMIT = 15_000
 SURFACE_LIMIT = 150_000
-# A skill is read whole, on top of a role's path, by the agent that calls it; its folder's
-# other files (a sorter's prompt) by the helpers it sends. Each stays a small part of what
+# A skill is read whole, on top of a role's path, by the agent that calls it, and so are
+# its folder's other files (the sorter's rules). Each stays a small part of what
 # a cheap helper holds: pstack's originals are 600 to 850 tokens, ours under 750.
 SKILL_LIMIT = 1_000
 
@@ -103,7 +103,9 @@ def surface(problems: list[str] | None = None) -> list[str]:
     it is told to read: `measure`.) Every read sentence in them is checked for a file
     the budget cannot count."""
     hidden = set(owner_started(DOCS.glob("*.md")))
-    docs = [p for p in DOCS.glob("*.md") if not p.startswith(PARKED) and p not in hidden]
+    docs = [
+        p for p in DOCS.glob("*.md") if not p.startswith(PARKED) and p not in hidden
+    ]
     told: set[str] = set()
     for path in docs:
         told.update(named_reads(path, DOCS.text(path), problems))

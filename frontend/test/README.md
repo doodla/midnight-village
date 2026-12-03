@@ -20,16 +20,20 @@ screen gallery, films and the cold-read pack). Server payloads in tests:
 - No sleeps: a fake clock, or a bounded wait on the condition.
 - Lists of what does not hold yet (`not_yet_swept.dart`, `restNotYet`, `settled_not_yet.dart`,
   `_notYetSwept`) only shrink.
+- Scans of `frontend/lib`: `frontend/test/helpers/lib_scan.dart`.
 - Goldens: one set in `frontend/test/design_system/goldens`, made on Linux and skipped
   elsewhere (`dart_test.yaml`); `just flutter-golden-update` on Linux or from CI.
 
 ## The screen sweep
 
 Every state in `frontend/test_screens/screen_catalogue.dart` is reached through the server's own
-payloads and swept (`frontend/test/screen_cases`, `frontend/test/helpers/screen_sweep.dart`) at
-every phone and text size: nothing overflows, throws or is cut, every name is whole and
-uncovered, the main action is on screen, unscrolled, uncovered, labelled and 48 to touch. The
-one opt-out is `SweepPlan.noMainAction(why)`. Every state is also held to the stage clock
+payloads and swept (`frontend/test/helpers/screen_sweep.dart`) at every phone and text size:
+nothing overflows, throws or is cut, every name is whole and uncovered, the main action is on
+screen, unscrolled and uncovered, and everything a finger can tap or hold is 48 to touch where
+the finger lands and said and pressed by a screen reader (`frontend/test/helpers/reach.dart`,
+from the tree a finger hits; its to-do, each piece at its size today:
+`frontend/test/screen_cases/reach_not_yet.dart`). The one opt-out is
+`SweepPlan.noMainAction(why)`. Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest
 (`frontend/test/helpers/still_screen.dart`: no frame but from a source on `restSources`). A
 sweep renders in the screen's own dress (`sweep_dress_test.dart`). Every place the app waits
@@ -41,7 +45,6 @@ and every request that can fail has a state in the catalogue.
   `frontend/lib/design_system/skin`; a new size is a role with a cap in `shadow_paper.dart`
   (`skin_contract_test.dart` holds the caps).
 - `raw_values_test.dart` compares screen code with the merge base: no new raw values.
-- `haptics_only_here_test.dart` fails any `HapticFeedback` outside `Haptics`.
 - `asset_release_test.dart` fails when a file of the last release is gone from the bundle
   without an `ArtSet.retired` copy or a dated `removedOnPurpose` entry.
 
@@ -61,14 +64,8 @@ a deploy, a table's link, 404s and an open tab renewing itself.
 
 - `just screens [width] [report|strict]`: every catalogue state to `frontend/build/screens/`,
   each beside its mock, with a summary of overflows, cut text and text under the reading floor.
-- `just scene-frames`: the dusk and the dawn, eight frames each.
-- `just night-frames`: the night board's pick and clock.
-- `just vote-frames`, `just vote-pictures`: the vote's pick and lock; the vote at several sizes.
-- `just card-frames`: your card turning over.
-- `just end-pictures`, `just end-reveal-frames`, `just end-night-frames`, `just end-link-pictures`:
-  the end board, its reveal, "What happened" and its links.
-- `just loading-clips`: four waits as looping WebPs.
-- `just contact-sheet <folder>`: one sheet of a folder of PNGs.
+- The films of one moment (`just scene-frames`, `night-frames`, `vote-frames`, `card-frames`, `end-pictures`,
+  `end-reveal-frames`, `end-night-frames`, ...): `just --list` in `frontend/` says what each draws.
 
 The browser check of the scenes is `tool/scene_web_check.sh [outdir]`: it builds
 `frontend/test_screens/scene_demo_main.dart` and prints `requestAnimationFrame` deltas at 1x and

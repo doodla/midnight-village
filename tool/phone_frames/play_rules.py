@@ -29,9 +29,7 @@ from brief_docs import APP_RULES, DOCS, app_rules  # noqa: E402
 FEEL_DOC = "docs/design/feel.md"
 EVERY_FRAME = (
     "Nobody beside the player can read their role or their night from a frame at"
-    " rest (CLAUDE.md, hidden information). The one exception the spec states: the"
-    " talk opens once with My night up, on the board, until the first touch"
-    f' ({brief.SPEC}, 08, "Opening", quoted under 08 below when 08 is reached).',
+    " rest (CLAUDE.md, hidden information).",
     'A player\'s name is never truncated (CLAUDE.md, "How we work").',
 )
 FRAME_RULES = (

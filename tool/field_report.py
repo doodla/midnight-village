@@ -11,10 +11,17 @@ one; without one there, the report answers 404 to everyone). It prints:
 * per kind of tap and device, each leg's median and 90th percentile, in ms
   (screen: finger to the first frame; left: finger to the request leaving; answer:
   its round trip; applied: the answer in to the app having used it; shown: to the
-  frame after; total: finger to the last of these);
-* the screens with the most long frames;
-* the slowest screen changes;
-* each request's round trip, the server's own time and the time outside it;
+  frame after; total: finger to the last of these), and how many started nothing
+  (no request, screen change or frame: counted, never timed);
+* per phone, the screens with the most long frames;
+* per phone, the slowest screen changes, timed from their cause (a tap or socket
+  message within a second before); apart, the count of those with no recent cause,
+  and of those from older builds, which took any last input as the cause;
+* each request's round trip, the server's own time and the time outside it; and,
+  where the browser gives them (the server sends `Timing-Allow-Origin`), a new
+  connection's cost, the time before the request went (a CORS preflight has no
+  record of its own: it is here, with the browser's queue) and the wait for the
+  first byte;
 * cold starts seen in play (`boot`: a request far slower outside the server than the
   summary's others, an instance starting; `db_wake`: its database connection was,
   Neon waking), with how long the phone had asked nothing before.
@@ -37,6 +44,11 @@ from typing import Any
 
 LIVE_API = "https://midnight-village-anthelion.vercel.app"
 LEGS = ("screen", "left", "answer", "applied", "shown", "total")
+NET_LEGS = ("setup", "before", "wait")
+UNCAUSED = (
+    ("none", "No recent cause"),
+    ("older build", "From older builds (any last input taken as the cause)"),
+)
 KEY_HEADER = "X-Field-Report-Key"
 CLOSED = (
     "field-report: the report is closed. Set FIELD_REPORT_KEY here to the key the "
@@ -64,6 +76,10 @@ def _spread(leg: dict[str, Any] | None) -> str:
     return f"{_ms(leg.get('p50'))}/{_ms(leg.get('p90'))}"
 
 
+def _on(row: dict[str, Any]) -> str:
+    return f" [{row['device']}]" if row.get("device") else ""
+
+
 def _counts(counts: dict[str, int]) -> str:
     return ", ".join(f"{name} x{n}" for name, n in counts.items()) or "-"
 
@@ -84,35 +100,51 @@ def text(report: dict[str, Any]) -> str:
     out.append("Taps, ms median/90th: " + " ".join(LEGS))
     for tap in report["taps"]:
         legs = " ".join(_spread(tap["legs"].get(leg)) for leg in LEGS)
-        out.append(f"  {tap['kind']} [{tap['device']}] x{tap['taps']}: {legs}")
+        idle = f" ({tap['idle']} started nothing)" if tap.get("idle") else ""
+        out.append(f"  {tap['kind']} [{tap['device']}] x{tap['taps']}{idle}: {legs}")
     out.append("")
     out.append(
-        "Screens, most long frames first: frames, over 50 ms, over 100 ms, worst"
+        "Screens per phone, most long frames first: frames, over 50 ms, "
+        "over 100 ms, worst"
     )
-    for s in report["screens"][:10]:
+    for s in report["screens"][:16]:
         out.append(
-            f"  {s['screen']}: {s['frames']}, {s['over_50']}, {s['over_100']}, "
+            f"  {s['screen']}{_on(s)}: {s['frames']}, {s['over_50']}, {s['over_100']}, "
             f"{_ms(s['worst'])} ms"
         )
     out.append("")
     out.append(
-        "Screen changes, slowest first: ms median/90th to first frame, to content"
+        "Screen changes, slowest first, from their cause (a tap or socket message "
+        "within 1 s before): ms median/90th to first frame, to content"
     )
-    for c in report["changes"][:10]:
+    for c in report["changes"][:12]:
         out.append(
-            f"  {c['change']} x{c['n']}: {_spread(c.get('first'))} "
+            f"  {c['change']}{_on(c)} x{c['n']}: {_spread(c.get('first'))} "
             f"{_spread(c.get('content'))}"
         )
+    for why, title in UNCAUSED:
+        found = [u for u in report.get("uncaused", []) if u["why"] == why]
+        if found:
+            total = sum(u["n"] for u in found)
+            out.append(f"  {title} x{total}, counted, not timed:")
+            out.extend(f"    {u['change']}{_on(u)} x{u['n']}" for u in found[:8])
     out.append("")
     out.append(
         "Requests, ms median/90th: round trip, server's own (Server-Timing total), "
-        "outside the server, database connect"
+        "outside the server, database connect; then, where the browser gives "
+        "them, a new connection (0: reused), before it went (a preflight, "
+        "the queue), wait for the first byte"
     )
     for r in report["requests"][:12]:
+        net = (
+            " | " + " ".join(_spread(r.get(leg)) for leg in NET_LEGS)
+            if any(r.get(leg) for leg in NET_LEGS)
+            else ""
+        )
         out.append(
             f"  {r['path']} x{r['n']}: {_spread(r.get('round'))} "
             f"{_spread(r.get('server'))} {_spread(r.get('outside'))} "
-            f"{_spread(r.get('connect'))}"
+            f"{_spread(r.get('connect'))}{net}"
         )
     cold = report["cold"]
     out.append("")

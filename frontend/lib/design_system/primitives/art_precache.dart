@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/update/stale_smell.dart';
@@ -11,6 +12,7 @@ import '../skin/art_set.dart';
 import '../skin/card_back.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
+import 'deck_pile.dart';
 import 'face_down_card.dart';
 import 'role_card.dart';
 
@@ -37,6 +39,20 @@ List<(ArtImage, Size)> secretArt(
   for (final size in FaceDownSize.values) (skin.art.cardBack(back), size.mock),
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),
+];
+
+/// The portraits of the deck in play ([roles], the Werewolf's [wolf]) in
+/// every window a pile of the talk's deck may be given
+/// (`DeckPile.portraitWidths`: the square picks one from the room left;
+/// they round to one or two decodes each).
+List<(ArtImage, Size)> deckArt(
+  Skin skin,
+  Iterable<RoleId> roles,
+  WerewolfPortrait wolf,
+) => [
+  for (final role in roles)
+    for (final width in DeckPile.portraitWidths(skin.parts))
+      (skin.art.role(role, wolf: wolf), DeckPile.window(width)),
 ];
 
 /// The picture the app opens on: 01's village (`TopArtLayout.fill`), which
@@ -93,15 +109,36 @@ Future<void> precacheCardBack(BuildContext context, CardBack back) {
 /// is drawn. The app's is [appAssets], the default. A picture that does not
 /// decode (the bytes were not a picture: a Wi-Fi sign-in page) is evicted
 /// from the bundle, so the next draw reads it again.
+///
+/// [paced]: one picture at a time, for art decoded ahead of the screen that
+/// draws it (`ArtAhead`) while another is up. Those of [uses] the screen up
+/// now is already decoding are waited on first, so nothing is decoded beside
+/// them; then each of the rest, in order, starts once the one before is in
+/// and a frame has been drawn since, so no frame carries more than one
+/// decode (in Chrome each ends with a resize on the main thread). One the
+/// cache holds costs nothing; it stops at the first picture after [stop]
+/// says so.
 Future<void> precacheArt(
   Iterable<(ArtImage, Size)> uses, {
   required double devicePixelRatio,
   AssetBundle? bundle,
+  bool paced = false,
+  bool Function()? stop,
 }) {
   final configuration = ImageConfiguration(
     bundle: bundle ?? appAssets,
     devicePixelRatio: devicePixelRatio,
   );
+  if (paced) {
+    final decodes = <(String, int), (ImageProvider, String)>{
+      for (final (image, box) in uses)
+        (image.path, image.decodeWidth(box, devicePixelRatio)): (
+          image.decodedFor(box, devicePixelRatio),
+          image.path,
+        ),
+    };
+    return _oneByOne(decodes.values, configuration, stop ?? () => false);
+  }
   return Future.wait([
     for (final (image, box) in uses)
       _resolve(
@@ -110,6 +147,43 @@ Future<void> precacheArt(
         image.path,
       ),
   ]);
+}
+
+/// Test hook: told the cache key of each picture a [precacheArt] `paced` run
+/// decodes or waits on; null in the app.
+@visibleForTesting
+void Function(Object key)? debugPacedDecode;
+
+Future<void> _oneByOne(
+  Iterable<(ImageProvider, String)> decodes,
+  ImageConfiguration config,
+  bool Function() stop,
+) async {
+  final cache = PaintingBinding.instance.imageCache;
+  final later = <(ImageProvider, String, Object)>[];
+  for (final (provider, path) in decodes) {
+    if (stop()) return;
+    final Object key;
+    try {
+      key = await provider.obtainKey(config);
+    } on Object {
+      continue;
+    }
+    final status = cache.statusForKey(key);
+    if (status.pending) {
+      debugPacedDecode?.call(key);
+      await _resolve(provider, config, path);
+    } else if (!status.tracked) {
+      later.add((provider, path, key));
+    }
+  }
+  for (final (provider, path, key) in later) {
+    if (stop()) return;
+    if (cache.statusForKey(key).tracked) continue;
+    debugPacedDecode?.call(key);
+    await _resolve(provider, config, path);
+    await SchedulerBinding.instance.endOfFrame;
+  }
 }
 
 Future<void> _resolve(

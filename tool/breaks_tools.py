@@ -2,6 +2,7 @@
 """Deliberate breaks of the tools that guard the work, and of the guards themselves
 (tool/prove_guards.py): one for each guard file, so each is proved to bite."""
 
+from breaks_jobs import JOBS
 from breaks_kit import Break, Edit
 
 GUARDRAILS = ".claude/guardrails/tests"
@@ -9,15 +10,7 @@ PROVE_GUARDS_TEST = f"{GUARDRAILS}/test_prove_guards.py"
 # the harness's own files, held by the tests of test_prove_guards.py, which imports each
 HARNESS = tuple(
     f"tool/{name}.py"
-    for name in (
-        "prove_guards",
-        "breaks_kit",
-        "breaks_rules",
-        "breaks_verdict",
-        "breaks_server",
-        "breaks_tools",
-        "breaks_app",
-    )
+    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_tools breaks_app breaks_app_roles breaks_app_scans breaks_app_still breaks_jobs".split()
 )
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
 LEAD_STATE = ".claude/hooks/lead_state.py"
@@ -33,7 +26,6 @@ NOT_YET_PROVED = frozenset(
         "frontend/test/design_system/skin/contrast_test.dart",
         "frontend/test/design_system/skin/raw_values_test.dart",
         "frontend/test/design_system/skin/skin_contract_test.dart",
-        "frontend/test/helpers/contract/fixture_sources_test.dart",
         "frontend/test/helpers/finger.dart",
         "frontend/test/helpers/screen_sweep.dart",
         "frontend/test/helpers/stage_clock.dart",
@@ -54,7 +46,7 @@ def _tool(name, promise, why, edit, test) -> Break:
     )
 
 
-TOOLS: tuple[Break, ...] = (
+TOOLS: tuple[Break, ...] = JOBS + (
     Break(
         name="sample_coverage_loses_the_unmade_choice",
         promise="fixtures-from-samples",
@@ -88,6 +80,17 @@ TOOLS: tuple[Break, ...] = (
         "the size check allows 700 lines",
         Edit("tool/check_file_sizes.py", "LIMIT = 600", "LIMIT = 700"),
         "test_file_sizes.py",
+    ),
+    _tool(
+        "a_tool_imports_a_name_that_moved",
+        "guards-hold",
+        "tap-hold takes the deck from script.py again, where it no longer is",
+        Edit(
+            "tool/tap_hold/check.py",
+            "from tables import TABLES",
+            "from script import DECK, TABLES",
+        ),
+        "test_tool_imports.py",
     ),
     _tool(
         "a_comment_with_a_rule_is_deleted_unattended",
@@ -503,6 +506,18 @@ TOOLS: tuple[Break, ...] = (
             ),
         ),
         tests=(f"{GUARDRAILS}/test_prove_guards_runs.py",),
+    ),
+    _tool(
+        "the_handover_reads_a_file_its_tip_lacks",
+        "the-wall",
+        "READY on a tip while its steps read a file made during the run that the tip lacks",
+        Edit(
+            "tool/handover_run.py",
+            "--untracked-files=all",
+            "--untracked-files=no",
+            within="at_tip",
+        ),
+        "test_handover_run.py::TheTree",
     ),
     _tool(
         "a_ticket_is_compared_with_main_not_its_spec_branch",

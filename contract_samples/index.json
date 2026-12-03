@@ -466,6 +466,118 @@
       "description": "/me/ for the player standing in as host."
     },
     {
+      "name": "http/game/me_discussion_beside_acting_host",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the same talk for a seat beside the stand-in host (the Werewolf): a phone the stand-in's is compared with."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_drunk",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger drunk."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_drunk_timed_out",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger drunk timed out."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_hunter",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger hunter."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_insomniac",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger insomniac."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_look_timed_out",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger look timed out."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_mason",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger mason."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_minion",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the same talk for a Villager, who slept: a phone the Doppelganger-Minion's is compared with."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_robber",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger robber."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_tanner",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger tanner."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_troublemaker",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger troublemaker."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_villager",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger villager."
+    },
+    {
+      "name": "http/game/me_discussion_beside_doppelganger_werewolf",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the doppelganger werewolf."
+    },
+    {
+      "name": "http/game/me_discussion_beside_minion_no_werewolves",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the minion no werewolves."
+    },
+    {
       "name": "http/game/me_discussion_choose_doppelganger",
       "kind": "http",
       "method": "GET",

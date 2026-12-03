@@ -1,9 +1,8 @@
 # Mock to skin
 
-Every element of every mock (`mocks/S*.dc.html`; S11 from `docs/design/mocks/11-results.png`, which has no
-markup), mapped to the primitive that draws it and the roles it reads, so a screen builder needs
+Every element of every mock (`mocks/S*.dc.html`), mapped to the primitive that draws it and the roles it reads, so a screen builder needs
 no literal size, colour, font or radius. Each mock is rebuilt this way in
-`frontend/test/helpers/component_sheet.dart` (pages `join` to `results`); `just screens` puts each
+`frontend/test/helpers/component_sheet.dart`; `just screens` puts each
 next to its mock, and the contrast and fit tests measure them.
 
 **Type sizes are the owner's scale, not the mocks'** (choice of 23 November 2026,
@@ -13,14 +12,9 @@ own card keep the mock's size), and the rows, tokens and buttons that carry them
 fit (rows 38 to 52, buttons 48). Where a row below still quotes a mock's size, the primitive
 rules.
 
-**The first-time play spec (`docs/specs/frontend/first-time-play.md`) wins over the mocks.** Rows
-it changed say so: its copy (every word is in `frontend/lib/design_system/copy/copy.dart`), the amber rule
-(one amber fill per screen, the primary button, ink-edged by day; a selection is lift plus an
-outline, never amber or a fill), the reading floor (14 px to act, 12 px labels, buttons 15, no uppercase
-tracked labels: the `label` and `micro` roles and `SectionLabel` are gone), plain progress pips,
-the held face (`HeldFace`: every secret in one frame, a similar size, the whole role card
-with its portrait in colour), the one night board (`NightBoard`, reading the server's prompt
-as `PickRule`) and section 7: 07 is gone, its faces are My night's pages on 08. The component sheet's pages are rebuilt to the spec, not to the mock.
+**The first-time play spec (`docs/specs/frontend/first-time-play.md`) and the app's rules win over the mocks.**
+Rows they changed say so (copy, amber, the reading floor, plain pips, the held face, the one night board, no 07).
+The component sheet's pages are rebuilt to the spec, not to the mock.
 
 How to read the tables:
 
@@ -43,7 +37,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Element | Primitive / role |
 |---|---|
 | Street-door picture, 330 tall, focus 50% 12%, fading from 160 | `ScreenFrame(topArt: skin.art.streetDoor, topArtLayout: TopArtLayout.scene)`; focus from `ArtSet.sceneFocus` |
-| "Midnight Village" 46, -0.02em (42 in the owner's 22 November 2026 pass: the title no longer fills the width) | `FitLine` in `type.heroTitle` set to 42 (hero line) |
+| "Midnight Village" cut from paper (pick, 29 Nov) | `CutTitle` |
 | Subtitle 16/500 quiet | `type.lede`, `ground.quietText`; gap `Space.xs` |
 | Column gaps 18 | `Space.lgPlus` |
 | "Your name" label 13/700 +0.12em | **Cut** by the first-time play spec (no labels; the field's hint "Your name" says it) |
@@ -166,18 +160,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 ## S07 Night, what you saw (night)
 
 **Removed** by the first-time play spec (section 7): there is no 07 screen. Its card and hold are
-08's My night (`PeekBox` under a `TeachingHold`), and each result is a page of My night's
-`HeldFace`. The rows below say where each element went.
-
-| Element | Primitive / role |
-|---|---|
-| "You looked at" centred | **Cut** ("You looked at"), and 07 with it |
-| Token 44 + "Cleo's card" 36 lh 1, gap 12 | **Cut** by the first-time play spec (the target's token and name: they are on the held face) |
-| Card: 270 x 362, padding 10, paper, heroSlab | On 04: `FaceDownCard(size: FaceDownSize.hero)` (`ground.paper`, `elevation.heroSlab`; back at `shape.radiusTiny`) |
-| Hold disc 132, night at 86%, ring 3 amber, icon 34 amber, "Hold to flip" 15/700 | `FaceDownCard(hold: teaching)`: `HoldCue`, a plain bone ring on the night at 86% with "Hold" (`type.cue`, 20) in it, breathing, that fills while held, until this device has learned the hold; then nothing (the thumbprint is cut: product owner, 20 November 2026) |
-| Press and hold to turn it over | `HoldToReveal(cover:, face: FaceContent)`: the face is a `HeldFace` drawn above the touch point, for as long as it is held |
-| "Done" | **Cut** with 07 (its 4 s gate was an added wait) |
-| Token pips 26, done ring bone, waiting 0.35 quiet ring; "2 of 5 done" 14/700 | `ProgressPips` is plain on every screen (copy rule 8); 07 has none |
+08's My night (`PeekBox` under a `TeachingHold`), and each result is a page of My night's `HeldFace`.
 
 ## S08 Talk (day)
 
@@ -206,49 +189,15 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Token pips, "3 of 5 locked in" | `ProgressPips` plain, "{d} of {n} locked" |
 | "Lock in Cleo" | `PrimaryButton` |
 
-## S10 The count (day)
+## S10 and S11
 
-| Element | Primitive / role |
-|---|---|
-| Night band, full bleed, padding 30 24 20, gap 16 | `ScreenFrame(topSlot: Band(child: ...))`; `Space.lg` |
-| Dead player's token 64, ring 2 danger line | `PlayerToken(size: TokenSize.band, ringColor: ground.dangerLine)` |
-| "The count" label; "Dev dies." 44 lh 0.95 | "The count" is **Cut** by the first-time play spec; `FitLine` in `type.heroVerdict` (hero line) |
-| "Accused · Voted by" | **Cut** by the first-time play spec ("Accused", "Voted by") |
-| Rows 64 tall, radius 32/6, padding 0 14 0 8, gap 12, token 48, Gloock 24 | **Removed** with the count screen (#148): the end board draws the votes |
-| Name column 62 wide | the name is `Expanded` instead, so long names fit; the voters still sit at the end |
-| Voters' tokens 34, gap 6 | **Removed** with the count screen |
-| Count Gloock 28, right-aligned | **Removed** with the count screen |
-| The dead player's row: blood, 4,4 indigo | `picked: true` |
-| Dead card: paper, padding 10, gap 16, 0 5 paperEdge + 0 10 blood | `PaperCard(lift: PaperLift.heroSlab, padding: Space.smPlus)` (day heroSlab) |
-| Portrait 120 x 160, radius 3 | `RolePortrait(width: RolePortrait.count)` |
-| "Dev was the" label; "Werewolf" 36 lh 0.95; "Werewolf team" tag 13/700 blood | "Dealt" and "Now" portraits (`RolePortrait`, captions in `type.caption`) with an arrow when the card moved; `type.display`; the team tag `TagChip` / `TagChip.danger`. "Dev was the" is cut |
-| "See who won" | `PrimaryButton` |
-
-## S11 Results (night; from the picture)
-
-| Element | Primitive / role |
-|---|---|
-| Blood band, full bleed, curved foot with a darker edge | `ScreenFrame(topSlot: Band(tone: BandTone.danger, child: ...))` (`night.danger`, the primary shadow's colour for the edge; the curve's depth follows `shape.archRoundness`) |
-| Winner's portrait in an arched paper frame, tilted about -3 deg | `RolePortrait.arched(width: RolePortrait.winner)` (`ground.paper`, `elevation.slab`, `Tilt.hero`) |
-| "Cleo held the Robber": indigo chip, bone 13/700 | `TagChip(..., tone: TagTone.ground)` |
-| "The Werewolf wins" about 40, lh about 0.95 | `FitWords` in `type.heroWinner` (hero line; wraps between words, set smaller before a word would break) |
-| Night timeline: player columns (name Gloock 18, dealt role 12/700 quiet, the Werewolf's in red), numbered steps ("1" Gloock 18, "Werewolf." 14/700, the rest 14/600 quiet), column lines 2 px, the Werewolf card's path 3 px red, swap curves in bone, look marks (ringed dots) | a screen widget for the results (data-driven painter) built from roles only: names `type.nameSmall`, roles `type.badge` in `ground.quietText` / `ground.dangerText`, steps `type.smallStrong` + `type.small`, lines `ground.hairline` at `shape.ring`, the Werewolf path `ground.dangerLine` at `shape.selectedRing`, swaps `ground.text`, marks `ground.text` ring. Not a primitive: one screen draws it |
-| Final roles under the columns, "Werewolf" chip, "WON" amber, "DIED" quiet | `type.body` names, "Won" / "Died" in `type.caption` (`ground.quietText` / `ground.dangerText`); "WON" amber is cut (amber is the primary button's alone) |
-| Footnote 13/600 quiet | `type.caption`, `ground.quietText` |
-| "Play again" 60 tall amber; "Change the deck" 60 tall outline, side by side | `PrimaryButton(size: ButtonSize.large)` and `SecondaryButton(size: ButtonSize.large)` in a `Row` of `Expanded`, `Space.md` |
+Replaced by the end board, which has its own spec: `docs/specs/frontend/end-board.md`.
 
 ## What could not be mapped one to one
 
-- **S11 has no markup**: its values are read off the picture (band, portrait, winner line,
-  timeline) and are approximate.
-- **The S11 timeline** is drawn by one screen, so it is not a primitive; every value it needs is a
-  role (above).
 - **S04's soft glow** under the card (`0 34px 44px`) is not drawn: the brief allows hard
   shadows only.
 - **S03b's hyphenated "Trouble-maker"**: names are never broken (`FitLine` sets them smaller).
-- **S10's fixed 62-wide name column** is an `Expanded` name that wraps between words and is set
-  smaller to fit two lines (`FitWords`), rather than overrunning the voters; no name is ever cut
-  short (the fit sweep and `just screens ... strict` fail on text drawn cut).
 - **Snaps** of 1 to 2 px: 5 to 6 (grid and center-card radius, grid name gap is kept at 5 inside
   `RoleCard`), 7 to 8 (deck-link gap), 22 to 24 (center-card gap), 26 to 24 + 2 (vote band top),
   13 to 12 (S01's field label, to the brief's 12 px labels), S04's tag padding 7/12 to 6/10.

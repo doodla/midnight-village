@@ -1,8 +1,7 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/spoken_strings.dart';
 
 // Every word a player sees or hears is in lib/design_system/copy/copy.dart
@@ -21,13 +20,9 @@ const _folders = [
 void main() {
   test('the first-time play widgets hold no words of their own', () {
     final found = [
-      for (final folder in _folders)
-        for (final file in Directory(folder).listSync(recursive: true))
-          if (file is File &&
-              file.path.endsWith('.dart') &&
-              !file.path.endsWith('.g.dart'))
-            for (final string in spokenStrings(file.readAsStringSync()))
-              '${file.path}: "$string"',
+      for (final file in libFiles(under: _folders, generated: false))
+        for (final string in spokenStrings(file.text))
+          '${file.path}: "$string"',
     ];
     expect(found, isEmpty);
   });

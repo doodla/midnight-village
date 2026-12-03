@@ -25,6 +25,8 @@ import base64
 import io
 import time
 
+import checks
+
 # The phone's width in CSS px: speed numbers keep this one (`just speed-verdict`'s
 # history); a film is made at the owner's (Chrome on Android, 411.43 points wide).
 WIDTH = 412
@@ -260,6 +262,34 @@ class Page:
         await self.cdp.send(
             "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
         )
+
+    async def hold_open(self, box, face, most):
+        """A finger down at the middle of `box` until what it holds is up and still:
+        `face` of the box differs from the frame before the touch (`checks.differs`,
+        which a press's shift does not reach) and two looks in a row agree. False,
+        the finger lifted, after `most` s."""
+        shots = sorted(self.shots, key=lambda s: s[0])
+        base = self._box(shots[-1][1], box) if shots else None
+        pressed = time.time()
+        await self.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+        end, last = time.monotonic() + most, None
+        while base is not None and time.monotonic() < end:
+            after = sorted((s for s in self.shots if s[0] > pressed), key=lambda s: s[0])
+            now = self._box(after[-1][1], box) if after else base
+            up = checks.differs(base, now) >= face
+            if up and last is not None and checks.differs(last, now) <= checks.ANSWER_DIFF:
+                return True
+            last = now if up else None
+            await asyncio.sleep(0.25)
+        await self.lift()
+        return False
+
+    def _box(self, jpeg, box):
+        """`box` (CSS px) cut out of a frame."""
+        img = _img(jpeg)
+        k = img.size[0] / self.width
+        x, y, w, h = (box[c] * k for c in ("x", "y", "w", "h"))
+        return img.crop((int(x), int(y), int(x + w), int(y + h)))
 
     async def lift(self):
         await self.cdp.send(

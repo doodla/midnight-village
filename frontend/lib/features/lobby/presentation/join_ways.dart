@@ -133,7 +133,6 @@ class _JoinFoot extends StatelessWidget {
   const _JoinFoot({
     required this.online,
     required this.lastWon,
-    required this.lastMayCome,
     required this.link,
     required this.onGetApp,
   });
@@ -141,8 +140,6 @@ class _JoinFoot extends StatelessWidget {
   final int? online;
   final bool? lastWon;
 
-  /// A signed-in player: a last game's line may come.
-  final bool lastMayCome;
   final String? link;
   final VoidCallback? onGetApp;
 
@@ -167,7 +164,6 @@ class _JoinFoot extends StatelessWidget {
             child: TextAction(
               label: JoinCopy.getApp,
               onPressed: onGetApp,
-              roomy: true,
               quiet: true,
             ),
           );
@@ -201,7 +197,9 @@ class _JoinFoot extends StatelessWidget {
           onlineLine
         else if (getApp != null)
           Align(alignment: AlignmentDirectional.centerEnd, child: getApp),
-        if (stats && (lastMayCome || won != null))
+        // Its room is kept for everyone, so 01 has one shape whoever opens
+        // it, and the title stands where the opening drew it.
+        if (stats)
           _Arrives(
             here: won != null,
             child: FitWords(

@@ -77,6 +77,9 @@ watch:
 # A red run ends with what failed: each failed test's file, name and first error line
 # (tool/failed_tests.py reads the run's own report).
 flutter-test:
+    @../tool/jobs.py front flutter-test -- just _flutter-test
+
+_flutter-test:
     ../tool/heavy.py -- flutter test {{quiet}} --dart-define=ENV=dev --exclude-tags e2e --file-reporter json:build/test-report.jsonl || { ../tool/failed_tests.py flutter build/test-report.jsonl; exit 1; }
 
 # The widget tests without the golden ones (GitHub runs those as their own job,
@@ -87,7 +90,7 @@ test-widgets part="" of="":
 
 # Run tests with coverage (excludes the live-backend e2e harness)
 flutter-test-cov:
-    ../tool/heavy.py -- flutter test {{quiet}} --dart-define=ENV=dev --coverage --exclude-tags e2e
+    @../tool/jobs.py front flutter-test-cov -- ../tool/heavy.py -- flutter test {{quiet}} --dart-define=ENV=dev --coverage --exclude-tags e2e
 
 # Run golden tests only (tagged 'golden'; Linux only, skipped on other OSes)
 flutter-test-golden:
@@ -122,7 +125,7 @@ test-integration-ci:
 # on any failure. The script tears the backend down on exit. Also available from
 # the repo root. See docs/dev/debug-harness/.
 test-harness:
-    ../tool/heavy.py -- tool/run_harness.sh
+    @../tool/jobs.py front test-harness -- ../tool/heavy.py -- tool/run_harness.sh
 
 # Renders the catalogue in test_screens/ at 390x844 (2x) to build/screens/,
 # each next to its mock in build/screens/compare/, and prints a summary of the
@@ -139,6 +142,9 @@ test-harness:
 #
 # Render every screen to PNG next to its mock
 screens width="390" mode="report":
+    @../tool/jobs.py front screens -- just _screens {{width}} {{mode}}
+
+_screens width="390" mode="report":
     #!/usr/bin/env bash
     set -euo pipefail
     usage="usage: just screens [width] [report|strict], e.g. just screens 360 strict"

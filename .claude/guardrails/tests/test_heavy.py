@@ -14,23 +14,22 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 HEAVY = ROOT / "tool" / "heavy.py"
 sys.path.insert(0, str(ROOT / "tool"))
-import heavy  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import heavy
+from waits import BOUND, until
 
 
-def until(condition, what, seconds=20.0):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        if condition():
-            return
-        time.sleep(0.02)
-    raise AssertionError(f"never happened: {what}")
+def runs(*processes):
+    return lambda: all(p.poll() is None for p in processes)
 
 
 class Queue(unittest.TestCase):
@@ -48,6 +47,7 @@ class Queue(unittest.TestCase):
             "HEAVY_SAMPLE": "0.1",
         }
         self.started = []
+        self.saying: dict[str, Path] = {}
 
     def tearDown(self):
         for process in self.started:
@@ -56,17 +56,23 @@ class Queue(unittest.TestCase):
             process.wait()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def start(self, *command, name="job", env=None):
-        """heavy running `command`, not waited for."""
-        process = subprocess.Popen(
-            [sys.executable, str(HEAVY), "--name", name, "--", *command],
-            env={**self.env, **(env or {})},
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
+    def start(self, *command, name="job", env=None, alone=False):
+        """heavy running `command`, not waited for. What it says goes to `said(name)`."""
+        self.saying[name] = self.tmp / f"{name}-{len(self.started)}.said"
+        with open(self.saying[name], "w") as said:
+            process = subprocess.Popen(
+                [sys.executable, str(HEAVY), *(["--alone"] if alone else [])]
+                + ["--name", name, "--", *command],
+                env={**self.env, **(env or {})},
+                stdout=subprocess.PIPE,
+                stderr=said,
+                text=True,
+            )
         self.started.append(process)
         return process
+
+    def said(self, name: str) -> str:
+        return self.saying[name].read_text()
 
     def holder(self, name):
         """A job that holds its slot until `<name>.go` exists, and says when it has it."""
@@ -87,101 +93,100 @@ class Queue(unittest.TestCase):
         a, a_held, a_go = self.holder("a")
         b, b_held, b_go = self.holder("b")
         until(
-            lambda: a_held.exists() and b_held.exists(), "two jobs hold the two slots"
+            lambda: a_held.exists() and b_held.exists(),
+            "two jobs hold the two slots",
+            runs(a, b),
         )
         c, c_held, c_go = self.holder("c")
-        until(lambda: "waiting 1" in self.status(), "the third waits")
+        until(lambda: "waiting 1" in self.status(), "the third waits", runs(c))
         self.assertFalse(c_held.exists(), "the third ran with both slots held")
         out = self.status()
         self.assertIn("2 of 2 slots busy, 1 waiting", out)
         self.assertIn("`a`", out)
         self.assertIn("`c`", out)
         a_go.write_text("x")
-        until(c_held.exists, "the third runs when a slot is free")
+        until(c_held.exists, "the third runs when a slot is free", runs(c))
         for go in (b_go, c_go):
             go.write_text("x")
         for process in (a, b, c):
-            self.assertEqual(process.wait(timeout=20), 0)
+            self.assertEqual(process.wait(timeout=BOUND), 0)
 
     def test_the_line_is_first_come_first_served(self):
         self.env["HEAVY_SLOTS"] = "1"
         a, a_held, a_go = self.holder("a")
-        until(a_held.exists, "a holds the slot")
+        until(a_held.exists, "a holds the slot", runs(a))
         b, b_held, b_go = self.holder("b")
-        until(lambda: "waiting 1" in self.status(), "b waits")
+        until(lambda: "waiting 1" in self.status(), "b waits", runs(b))
         c, c_held, c_go = self.holder("c")
-        until(lambda: "waiting 2" in self.status(), "c waits behind b")
+        until(lambda: "waiting 2" in self.status(), "c waits behind b", runs(c))
         a_go.write_text("x")
-        until(b_held.exists, "b is next")
+        until(b_held.exists, "b is next", runs(b))
         self.assertFalse(c_held.exists())
         b_go.write_text("x")
-        until(c_held.exists, "then c")
+        until(c_held.exists, "then c", runs(c))
         c_go.write_text("x")
 
     def holder_alone(self, name):
         go, held = self.tmp / f"{name}.go", self.tmp / f"{name}.held"
         code = f"import pathlib,time; pathlib.Path({str(held)!r}).write_text('x')\nwhile not pathlib.Path({str(go)!r}).exists(): time.sleep(0.02)"
-        process = subprocess.Popen(
-            [sys.executable, str(HEAVY), "--alone", "--name", name, "--"]
-            + [sys.executable, "-c", code],
-            env=self.env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        self.started.append(process)
+        process = self.start(sys.executable, "-c", code, name=name, alone=True)
         return process, held, go
 
     def test_an_alone_job_waits_for_every_slot_and_nothing_behind_it_starts(self):
         a, a_held, a_go = self.holder("a")
-        until(a_held.exists, "a holds a slot")
+        until(a_held.exists, "a holds a slot", runs(a))
         alone, alone_held, alone_go = self.holder_alone("speed")
-        until(lambda: "waiting 1" in self.status(), "the alone job waits")
+        until(lambda: "waiting 1" in self.status(), "the alone job waits", runs(alone))
         # A slot is still free, but the alone job is first in line: a later job waits.
         c, c_held, c_go = self.holder("c")
-        until(lambda: "waiting 2" in self.status(), "the job behind it waits")
+        until(lambda: "waiting 2" in self.status(), "the job behind it waits", runs(c))
         self.assertFalse(alone_held.exists(), "it ran beside another job")
         self.assertFalse(
             c_held.exists(), "a job behind the alone one took the free slot"
         )
         a_go.write_text("x")
-        until(alone_held.exists, "it runs once every slot is free")
+        until(alone_held.exists, "it runs once every slot is free", runs(alone))
         out = self.status()
         self.assertIn("2 of 2 slots busy", out)
         self.assertIn("alone: every slot", out)
         self.assertFalse(c_held.exists(), "a job ran beside the alone one")
         alone_go.write_text("x")
-        until(c_held.exists, "the next job runs when it is done")
+        until(c_held.exists, "the next job runs when it is done", runs(c))
         c_go.write_text("x")
         for process in (a, alone, c):
-            self.assertEqual(process.wait(timeout=20), 0)
+            self.assertEqual(process.wait(timeout=BOUND), 0)
 
     def test_an_alone_job_says_it_waits_for_every_slot(self):
+        """Said once its first try finds a slot held. In line is not yet said: a waiter
+        held up between the two on a busy machine found every slot free (`a` gone)."""
         a, a_held, a_go = self.holder("a")
-        until(a_held.exists, "a holds a slot")
+        until(a_held.exists, "a holds a slot", runs(a))
         alone, alone_held, alone_go = self.holder_alone("speed")
-        until(lambda: "waiting 1" in self.status(), "the alone job waits")
+        until(
+            lambda: "waiting for every slot (alone: it holds 1 of 2)" in self.said("speed"),
+            "the alone job says it waits for every slot",
+            runs(alone),
+        )
         a_go.write_text("x")
-        until(alone_held.exists, "it runs")
+        until(alone_held.exists, "it runs", runs(alone))
         alone_go.write_text("x")
-        _, said = alone.communicate(timeout=20)
-        self.assertIn("waiting for every slot (alone: it holds", said)
+        self.assertEqual(alone.wait(timeout=BOUND), 0)
 
     def test_waiting_says_where_it_stands_at_once_and_does_not_poll(self):
         self.env["HEAVY_SLOTS"] = "1"
         a, a_held, a_go = self.holder("a")
-        until(a_held.exists, "a holds the slot")
+        until(a_held.exists, "a holds the slot", runs(a))
         b = self.start("true", name="b")
-        until(lambda: "waiting 1" in self.status(), "b waits")
+        until(lambda: "number 1 in line" in self.said("b"), "b says it waits", runs(b))
         a_go.write_text("x")
-        _, said = b.communicate(timeout=20)
-        self.assertRegex(said, r"number 1 in line")
+        self.assertEqual(b.wait(timeout=BOUND), 0)
+        said = self.said("b")
         self.assertIn("`a`", said)
-        self.assertIn("run_in_background", said)
+        self.assertIn("just heavy --start", said)
 
     def test_the_exit_code_is_the_commands(self):
         done = self.start(sys.executable, "-c", "raise SystemExit(7)")
-        self.assertEqual(done.wait(timeout=20), 7)
+        self.assertEqual(done.wait(timeout=BOUND), 7)
 
     def test_a_command_that_leaves_a_daemon_holds_no_slot_and_the_daemon_is_stopped(
         self,
@@ -189,13 +194,15 @@ class Queue(unittest.TestCase):
         self.env["HEAVY_SLOTS"] = "1"
         marker = self.tmp / "pid"
         done = self.start("bash", "-c", f"sleep 300 & echo $! > {marker}; sleep 0.2")
-        _, said = done.communicate(timeout=20)
-        self.assertEqual(done.returncode, 0)
+        self.assertEqual(done.wait(timeout=BOUND), 0)
+        said = self.said("job")
         self.assertIn("left 1 process", said)
         pid = int(marker.read_text())
         until(
-            lambda: not Path(f"/proc/{pid}").exists()
-            or "Z" in Path(f"/proc/{pid}/stat").read_text().split(")")[1][:3],
+            lambda: (
+                not Path(f"/proc/{pid}").exists()
+                or "Z" in Path(f"/proc/{pid}/stat").read_text().split(")")[1][:3]
+            ),
             "the daemon is gone",
         )
         # and the slot is free at once
@@ -207,46 +214,78 @@ class Queue(unittest.TestCase):
         marker = self.tmp / "pid"
         process = self.start("bash", "-c", f"echo $$ > {marker}; exec sleep 300")
         until(
-            lambda: marker.exists() and marker.stat().st_size > 0, "the command started"
+            lambda: marker.exists() and marker.stat().st_size > 0,
+            "the command started",
+            runs(process),
         )
         pid = int(marker.read_text())
         process.send_signal(signal.SIGKILL)
-        process.wait(timeout=20)
+        process.wait(timeout=BOUND)
         until(lambda: not Path(f"/proc/{pid}").exists(), "the command is gone")
         self.assertEqual(heavy.Queue(self.tmp / "state", 1).holders(), [])
 
     def test_ctrl_c_reaches_the_whole_command(self):
         marker = self.tmp / "pid"
         process = self.start("bash", "-c", f"sleep 300 & echo $! > {marker}; wait")
-        until(lambda: marker.exists() and marker.stat().st_size > 0, "started")
+        until(
+            lambda: marker.exists() and marker.stat().st_size > 0,
+            "started",
+            runs(process),
+        )
         pid = int(marker.read_text())
         process.send_signal(signal.SIGINT)
-        process.wait(timeout=20)
+        process.wait(timeout=BOUND)
         until(
             lambda: not Path(f"/proc/{pid}").exists(), "the background part is gone too"
+        )
+
+    def test_a_signal_the_moment_the_command_starts_still_reaches_it(self):
+        """On a busy machine Ctrl-C can come before heavy has said where it goes."""
+        script = (
+            "import os, signal, subprocess, sys\n"
+            f"sys.path.insert(0, {str(ROOT / 'tool')!r})\n"
+            "import heavy\n"
+            "real = subprocess.Popen\n"
+            "def at_once(*args, **kwargs):\n"
+            "    child = real(*args, **kwargs)\n"
+            "    os.kill(os.getpid(), signal.SIGTERM)\n"
+            "    return child\n"
+            "heavy.subprocess.Popen = at_once\n"
+            "code, _ = heavy.run_command(['sleep', '300'], dict(os.environ))\n"
+            "print(code)\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", script],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=BOUND,
+        )
+        self.assertEqual(
+            (done.returncode, done.stdout.strip()), (0, "143"), done.stderr
         )
 
     def test_a_command_run_inside_a_slot_runs_at_once(self):
         """A recipe that calls a recipe must not wait for the slot its parent holds."""
         self.env["HEAVY_SLOTS"] = "1"
         a, a_held, a_go = self.holder("a")
-        until(a_held.exists, "a holds the only slot")
+        until(a_held.exists, "a holds the only slot", runs(a))
         inner = self.start("echo", "ran", env={"HEAVY_SLOT": "1"})
-        out, _ = inner.communicate(timeout=20)
+        out, _ = inner.communicate(timeout=BOUND)
         self.assertEqual(out.strip(), "ran")
         a_go.write_text("x")
 
     def test_a_command_run_inside_a_slot_gets_the_variable(self):
         done = self.start("printenv", "HEAVY_SLOT")
-        out, _ = done.communicate(timeout=20)
+        out, _ = done.communicate(timeout=BOUND)
         self.assertEqual(out.strip(), "1")
 
     def test_on_github_nothing_queues(self):
         self.env["HEAVY_SLOTS"] = "1"
         a, a_held, a_go = self.holder("a")
-        until(a_held.exists, "a holds the only slot")
+        until(a_held.exists, "a holds the only slot", runs(a))
         done = self.start("echo", "ran", env={"CI": "true"})
-        out, _ = done.communicate(timeout=20)
+        out, _ = done.communicate(timeout=BOUND)
         self.assertEqual(out.strip(), "ran")
         a_go.write_text("x")
 
@@ -257,7 +296,8 @@ class Queue(unittest.TestCase):
             "time.sleep(0.6)"
         )
         done = self.start(sys.executable, "-c", code, name="big")
-        _, said = done.communicate(timeout=30)
+        done.wait(timeout=BOUND)
+        said = self.said("big")
         self.assertRegex(said, r"peak memory \d\.\d GB")
         rows = [
             json.loads(line)
@@ -270,15 +310,172 @@ class Queue(unittest.TestCase):
     def test_a_dead_waiter_does_not_hold_up_the_line(self):
         self.env["HEAVY_SLOTS"] = "1"
         a, a_held, a_go = self.holder("a")
-        until(a_held.exists, "a holds the slot")
+        until(a_held.exists, "a holds the slot", runs(a))
         b = self.start("true", name="b")
-        until(lambda: "waiting 1" in self.status(), "b waits")
+        until(lambda: "waiting 1" in self.status(), "b waits", runs(b))
         b.send_signal(signal.SIGKILL)
-        b.wait(timeout=20)
+        b.wait(timeout=BOUND)
         c, c_held, c_go = self.holder("c")
         a_go.write_text("x")
-        until(c_held.exists, "c runs although b died in the line")
+        until(c_held.exists, "c runs although b died in the line", runs(c))
         c_go.write_text("x")
+
+
+class TheNumberIsItsOwn(unittest.TestCase):
+    """What a command left is stopped by its session's number. Once the command is reaped
+    Linux may give that number to another process (a busy machine goes round its 32768 in
+    a minute or two), whose session it then is: another builder's job. So a session is
+    stopped while its command is a zombie, never after it is reaped."""
+
+    def stopped_while_its_own(self, run) -> list[bool]:
+        seen = []
+
+        def stop_session(session, grace=3.0):
+            stat = Path(f"/proc/{session}/stat")
+            seen.append(stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] == "Z")
+            return 0
+
+        with unittest.mock.patch.object(heavy, "stop_session", stop_session):
+            run()
+        return seen
+
+    def test_heavy_stops_its_commands_session_before_it_reaps_it(self):
+        seen = self.stopped_while_its_own(lambda: heavy.run_command(["true"], dict(os.environ)))
+        self.assertEqual(seen, [True], "heavy.py run_command: it reaped first. Fix: heavy.ended")
+
+    def test_a_job_step_is_stopped_before_it_is_reaped(self):
+        import job_run
+
+        with tempfile.TemporaryDirectory() as tmp:
+            step = {"what": "t", "folder": tmp, "command": ["true"]}
+            log = Path(tmp) / "log"
+            seen = self.stopped_while_its_own(lambda: job_run.run_step(step, log, queue=False))
+        self.assertEqual(seen, [True], "job_run.py run_step: it reaped first. Fix: heavy.ended")
+
+
+class KeptApart(unittest.TestCase):
+    """Two jobs that write one worktree's Flutter build folders never run at once; jobs of
+    two worktrees do, and one kept waiting for that never holds back one behind it."""
+
+    tearDown, status = Queue.tearDown, Queue.status
+
+    def setUp(self):
+        Queue.setUp(self)
+        self.env["HEAVY_SLOTS"] = "3"
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        self.flutter = bin_dir / "flutter"
+        self.flutter.write_text(
+            f"#!{sys.executable}\nimport pathlib, sys, time\n"
+            "pathlib.Path(sys.argv[1]).write_text('x')\n"
+            "while not pathlib.Path(sys.argv[2]).exists(): time.sleep(0.02)\n"
+        )
+        self.flutter.chmod(0o755)
+        self.trees = {}
+        for name in ("one", "two"):
+            tree = self.tmp / name
+            (tree / "frontend").mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", str(tree)], check=True)
+            self.trees[name] = tree
+
+    def job(self, name, tree, command=None):
+        held, go = self.tmp / f"{name}.held", self.tmp / f"{name}.go"
+        process = subprocess.Popen(
+            [sys.executable, str(HEAVY), "--name", name, "--",
+             *(command or [str(self.flutter)]), str(held), str(go)],
+            cwd=self.trees[tree], env=self.env,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )  # fmt: skip
+        self.started.append(process)
+        return held, go
+
+    def test_one_worktrees_flutter_jobs_take_turns_and_two_worktrees_run_side_by_side(
+        self,
+    ):
+        a_held, a_go = self.job("a", "one")
+        until(a_held.exists, "a runs")
+        b_held, b_go = self.job("b", "one")
+        until(
+            lambda: "waiting 1: `b`" in self.status(), "b waits for one's build folders"
+        )
+        c_held, c_go = self.job("c", "two")
+        until(c_held.exists, "c, in another worktree, runs beside a")
+        light = [sys.executable, "-c", "import pathlib, sys, time\npathlib.Path(sys.argv[1]).write_text('x')\nwhile not pathlib.Path(sys.argv[2]).exists(): time.sleep(0.02)"]  # fmt: skip
+        d_held, d_go = self.job("d", "one", ["env", "-C", "/", *light])
+        until(d_held.exists, "d needs nothing a holds: b waiting does not hold it back")
+        self.assertFalse(b_held.exists(), "b never ran beside a")
+        a_go.write_text("x")
+        until(b_held.exists, "b runs once a is done")
+        for go in (b_go, c_go, d_go):
+            go.write_text("x")
+
+    def test_what_a_job_uses_is_read_from_its_command_and_its_folder(self):
+        from heavy_uses import uses
+
+        tree = self.trees["one"]
+        self.assertEqual(
+            uses(["flutter", "test"], tree), uses(["true"], tree / "frontend")
+        )
+        self.assertTrue(uses(["just", "screens"], ROOT))
+        self.assertEqual(uses(["uv", "run", "pytest"], tree), [])
+
+
+class Looking(unittest.TestCase):
+    """A look at whether a lock is held (`is_held`: a job's start, an ask, a hand-over
+    attaching) never makes the one taking it think another holds it: a run that took its
+    lock while a look was paused on a busy machine said "another run holds this lock" and
+    ended, its step never started."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.lock = self.tmp / "run.lock"
+        self.lock.touch()
+
+    def test_a_look_paused_as_the_lock_is_taken_is_waited_out(self):
+        looking, go_on, waited = threading.Event(), threading.Event(), threading.Event()
+        self.addCleanup(go_on.set)
+        close, sleep = os.close, time.sleep
+
+        def paused_close(fd):
+            if threading.current_thread().name == "looker":
+                looking.set()
+                go_on.wait()
+            close(fd)
+
+        def heard_sleep(seconds):
+            if threading.current_thread().name == "taker":
+                waited.set()
+            sleep(seconds)
+
+        fd, took = heavy.open_lock(self.lock), []
+        self.addCleanup(os.close, fd)
+        looker = threading.Thread(
+            target=heavy.is_held, args=(self.lock,), name="looker", daemon=True
+        )
+        taker = threading.Thread(
+            target=lambda: took.append(heavy.try_lock(fd)), name="taker", daemon=True
+        )
+        with (
+            unittest.mock.patch.object(heavy.os, "close", paused_close),
+            unittest.mock.patch.object(heavy.time, "sleep", heard_sleep),
+        ):
+            looker.start()
+            until(looking.is_set, "the look holds the lock", looker.is_alive)
+            taker.start()
+            until(waited.is_set, "the taker waits for the look to end", taker.is_alive)
+            go_on.set()
+            taker.join(BOUND)
+        self.assertEqual(took, [True], "the taker has the lock")
+
+    def test_a_holder_is_never_taken_for_a_look(self):
+        held = heavy.open_lock(self.lock)
+        self.addCleanup(os.close, held)
+        self.assertTrue(heavy.try_lock(held))
+        other = heavy.open_lock(self.lock)
+        self.addCleanup(os.close, other)
+        self.assertTrue(heavy.is_held(self.lock))
+        self.assertFalse(heavy.try_lock(other))
 
 
 class Counting(unittest.TestCase):
@@ -367,9 +564,14 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
         )
 
     def test_the_recipes_the_helpers_run_most_use_it(self):
-        """piece-check and handover queue each heavy step themselves; the rest are recipes."""
-        for tool in ("piece_check.py", "handover.py"):
+        """piece-check and every background run (tool/job_run.py: the hand-over's, every
+        job's) queue each heavy step themselves; the rest are recipes."""
+        for tool in ("piece_check.py", "job_run.py"):
             self.assertIn("heavy.wrap(", (ROOT / "tool" / tool).read_text(), tool)
+        for tool in ("handover_run.py", "jobs.py"):
+            self.assertIn(
+                "job_run.run_steps(", (ROOT / "tool" / tool).read_text(), tool
+            )
         root = (ROOT / "justfile").read_text()
         self.assertRegex(root, r"(?m)^heavy \*args:\n    @tool/heavy\.py \{\{args\}\}")
         # A speed measurement holds every slot: a test suite beside it skews its numbers.

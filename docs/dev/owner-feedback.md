@@ -4,6 +4,12 @@ The owner plays the live app (web and an Android install) and reports what they 
 words are the brief; do not soften them. Add to the top; move an item to "Done" with the
 commit when it has shipped. In-flight state is here too, so a new session can pick up.
 
+## 29 November 2026, 08: the talk opens with your night result showing (board card; verbatim)
+
+> Hide it until I hold
+
+HANDLED (`talk-opens-sealed`, #267): 08 opens sealed; held, it shows. Reverses 21 November's "opens by itself".
+
 ## 28 and 29 November 2026, the clocks at the top (verbatim)
 
 > The timers up top are all different styles and widths. (29th:) Drop the underlines. Why is the candle gone?
@@ -110,15 +116,15 @@ HANDLED by this piece (a one-line caption under each timer's name, set once).
 
 > Okay I've done that and now let's say I'm in the game. The vibration on the card after I press to reveal it, I don't like it so maybe get rid of it. The "My Night" thing seems like it floats: depending on where I tap it, it shows up in a different spot. The card, "What happened?" is kind of dumb. It should be like a pop-up or something.
 
-DONE: no vibration anywhere on a card (`feel.md` 3). DONE: "My night" shows in one place: press and hold the note on the discussion screen, and the night shows on the board only while held. NOT done: "What happened?" as a pop-up (the night's story, to open as `showSkinSheet`; unchecked since the end board was rebuilt).
+DONE: no vibration on a card; "My night" shows in one place, only while held. NOT done: "What happened?" as a pop-up (`showSkinSheet`; unchecked since the end board).
 
 > I feel like instead of just the texts there, maybe we could have the images for the roles in the game, then results pages. It's just that things are too big, the texts, and you're kind of just trying to figure out what is important to read. The images are nice: "What, I was dealt this card and this is what they are now," but I feel like the name shouldn't be on the right side. The name maybe should be like the header of the card and then I can go to the "See who won" page.
 
-DONE by the end board (pieces 1 to 5a; live with 5a): every player is a card with the role's image, the name as the card's header, and only three text sizes (`docs/specs/frontend/end-board.md`). The type tokens' change was the type-scale piece.
+DONE by the end board: every player a card with the role's image, the name as its header, three text sizes.
 
 > What was the screen just before this? I feel a little redundant so maybe we merge those two to show a singular results screen.
 
-DONE by the end board (piece 5a): the count, "See who won" and the results are one screen; "What happened" is part of it, replayed on the board itself. The old two screens' code goes in piece 5b.
+DONE by the end board: one screen, "What happened" replayed on it.
 
 ## 24 November 2026, the end board's "What happened" on the live game (written, with a screenshot of "Robber Teapot takes Sridhar's card.")
 

@@ -62,6 +62,23 @@ class SkinField extends StatelessWidget {
   static const paperHeight = 48.0;
   static const codeHeight = 48.0;
 
+  /// The height a [SkinField.paper] takes at the phone's text size, as its
+  /// build lays it out: the line as the text sets it, padded out to the
+  /// paper's height (large text grows it).
+  static double paperHeightIn(BuildContext context) {
+    final style = context.skin.typography.name;
+    final scaler = MediaQuery.textScalerOf(context);
+    final line = scaler.scale((style.fontSize ?? 0) * (style.height ?? 1));
+    final set = TextPainter(
+      text: TextSpan(text: ' ', style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final drawn = set.height;
+    set.dispose();
+    return math.max(paperHeight, drawn + math.max(0, paperHeight - line));
+  }
+
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
@@ -106,6 +123,9 @@ class SkinField extends StatelessWidget {
                 ),
           counterText: '',
           isDense: true,
+          // The line as the font sets it can fall a fraction short of [line]:
+          // the field itself, not only its paper, keeps the finger's height.
+          constraints: constraints,
           filled: false,
           // The line of text is padded out to the paper's height, so the whole
           // paper takes the finger, not only the line (and larger text grows

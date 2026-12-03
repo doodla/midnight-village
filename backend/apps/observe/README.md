@@ -19,8 +19,11 @@ The phones' own speed, kept so the owner can read it without copying anything
   merged, for the owner only: 404 unless the `X-Field-Report-Key` header is the
   `FIELD_REPORT_KEY` setting (an environment variable; unset, the report is closed to
   everyone). It says how many summaries were a game's end, and per kind of tap and device each
-  leg's median, 90th percentile and worst; the screens with the most long frames; the slowest
-  screen changes; requests; cold starts; and `server`: what the server counted of itself
+  leg's median, 90th percentile and worst, and `idle` (taps that started nothing: untimed); per
+  phone the screens with the most long frames and the screen changes timed from their cause
+  (`uncaused` counts the rest: `none`, or `older build`, from before `cause_within_ms`); requests,
+  with `setup`, `before` (a preflight) and `wait` where `Timing-Allow-Origin` lets the browser tell;
+  cold starts; and `server`: what the server counted of itself
   over 30 days (`counts.totals`). Its own allowance (`field_report`, 60 an hour).
   `FIELD_REPORT_KEY=... just field-report` prints it (`tool/field_report.py`).
 - `FieldSummary` (migration 0001): `received_at` (the hour), `commit`, `device`, `body`.

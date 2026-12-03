@@ -233,11 +233,15 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
     // A pick is `quick`, and no time at all under reduce motion.
     final duration = Motion.within(context, Motion.quick);
     return Semantics(
+      // A card a screen reader presses is a node of the card's own size,
+      // never folded into a hold round it.
+      container: widget.semanticLabel != null && widget.onTap != null,
       label: widget.semanticLabel,
       hint: widget.semanticHint,
       button: widget.onTap != null,
       selected: widget.selected,
       excludeSemantics: widget.semanticLabel != null,
+      onTap: widget.semanticLabel != null ? widget.onTap : null,
       // Its own layer: a lift or a dip moves this card's picture, and never
       // repaints the paper round it (`paint_cache_test.dart`).
       child: RepaintBoundary(
