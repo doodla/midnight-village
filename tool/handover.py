@@ -23,7 +23,8 @@ from facts, not from a summary.
    when the app or the server changed, the deliberate breaks it reaches, the golden tests
    and every test that scans all of `lib/` (tool/lib_scans.py) when the app's code or
    assets changed, and the reached screen states drawn beside main at 412x915 and 360x640
-   on contact sheets (tool/handover_pictures.py).
+   on contact sheets (tool/handover_pictures.py: none when the change touched nothing
+   they are drawn from, main's side kept on this machine, several drawn at once).
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
@@ -52,15 +53,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
+import handover_pictures  # noqa: E402
 import handover_run  # noqa: E402
 import pub_flag  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
 from handover_file import FAILED, RUNNING, SKIPPED, WAITING  # noqa: E402
-from handover_pictures import SIZES  # noqa: E402
 
-# What the harness, a drawn state, the golden tests and the breaks cost, in seconds (the
-# medians of 37 hand-overs, 22-29 Nov 2026): said before anything runs, and the order.
-HARNESS_SECONDS, STATE_SECONDS, DRAW_START = 220, 2, 25
+# What the harness, the golden tests and the breaks cost, in seconds (the medians of 37
+# hand-overs, 22-29 Nov 2026; the pictures: handover_pictures.seconds): said before
+# anything runs, and the order.
+HARNESS_SECONDS = 220
 GOLDEN_SECONDS, BREAKS_SECONDS = 120, 120
 HARNESS_FOR = ("frontend/lib/", "backend/apps/", "backend/config/", "contract_samples/")
 # A change under these can change a golden picture or fail a scan of all of lib/.
@@ -184,7 +186,7 @@ def guess(what: str, command: list[str], piece) -> int:
         files = len(command) - 2 - len(SCAN_FLAGS)
         return piece.FRONTEND_START + piece.FRONTEND_FILE * files
     if what == handover_file.PICTURES:
-        return (DRAW_START + STATE_SECONDS * (len(command) - 6)) * 2 * len(SIZES)
+        return handover_pictures.seconds(command[6:], command[4])
     if "deliberate breaks" in what:
         return BREAKS_SECONDS
     return GOLDEN_SECONDS if "golden" in what else piece.guess(what, command)
@@ -228,7 +230,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
     onto, base = base_ref(ROOT), change_base(ROOT) or "HEAD"
     head = git("rev-parse", "HEAD").stdout.strip()
     changed = piece.changed_files(base)
-    states, why_all = shots_of.reached_states(changed, screens)
+    states, why_all = shots_of.reached_states(changed, screens, base)
     steps = every_step(changed, piece, states, base, head)
     path = handover_run.state_path(head)
     state = {
@@ -240,6 +242,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
         "changed": changed,
         "states": states,
         "why_all": why_all,
+        "not_drawable": shots_of.seen_not_drawn(changed, screens, base),
         "bound": foreground.FOREGROUND_SECONDS,
         "foreground": [],
         "pictures": None,

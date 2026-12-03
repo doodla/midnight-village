@@ -50,6 +50,11 @@ def main(argv: list[str]) -> int:
                 if state not in missing:
                     missing.append(state)
                 continue
+            if (
+                before_file.is_file()
+                and before_file.read_bytes() == after_file.read_bytes()
+            ):
+                continue
             after = Image.open(after_file).convert("RGB")
             if before_file.is_file():
                 before = Image.open(before_file).convert("RGB")

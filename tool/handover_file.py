@@ -227,10 +227,23 @@ def step_rows(state: dict) -> list[str]:
 
 
 def screens(state: dict) -> list[str]:
+    unseen = state.get("not_drawable") or []
+    if not unseen:
+        return drawn(state)
+    return [
+        *drawn(state),
+        "",
+        "**Seen by players, not drawable here** (no catalogue state draws them: check"
+        " them another way, such as `just web-smoke` or playing the build): "
+        + ", ".join(f"`{f}`" for f in unseen),
+    ]
+
+
+def drawn(state: dict) -> list[str]:
     states, shots = state.get("states") or [], state.get("pictures")
-    if not states:
-        return ["No app file that a screen draws changed: nothing to look at."]
     why = state.get("why_all")
+    if not states:
+        return [f"Nothing drawn: {why}." if why else "Nothing drawn."]
     out = [
         f"{len(states)} catalogue states can be reached by this change"
         + (f" ({why})" if why else "")

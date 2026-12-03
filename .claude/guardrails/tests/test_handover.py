@@ -269,42 +269,8 @@ class TheFile(unittest.TestCase):
 
 class Pictures(unittest.TestCase):
     """The pictures belong to their step: kept with it, drawn again with it, and READY
-    never describes contact sheets that are not there."""
-
-    def test_pictures_drawn_on_this_commit_are_not_drawn_again(self):
-        pictures = load(REPO).tool("handover_pictures")
-        drawn = []
-        pictures.draw = lambda checkout, states, w, h, out, what: (
-            drawn.append(what) or True
-        )
-        pictures.base_checkout = lambda base: Path("/nowhere")
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)
-            real_run = pictures.subprocess.run
-            pictures.subprocess.run = lambda *a, **k: type(
-                "Done",
-                (),
-                {
-                    "returncode": 0,
-                    "stdout": '{"changed": [], "new": [], "missing": [], "sheets": []}',
-                    "stderr": "",
-                },
-            )()
-            try:
-                for size in pictures.SIZES:
-                    (out / "run-aaaaaaaaaaaa" / f"{size[0]}x{size[1]}").mkdir(
-                        parents=True
-                    )
-                with contextlib.redirect_stdout(io.StringIO()):
-                    pictures.pictures(["09-vote"], "base", out, "a" * 40)
-                    first = len(drawn)
-                    pictures.pictures(["09-vote"], "base", out, "a" * 40)
-                    self.assertEqual(first, 4)
-                    self.assertEqual(len(drawn), 4, "the second run drew nothing again")
-                    pictures.pictures(["09-vote", "08-talk"], "base", out, "a" * 40)
-                    self.assertEqual(len(drawn), 8)
-            finally:
-                pictures.subprocess.run = real_run
+    never describes contact sheets that are not there (what is drawn and when:
+    test_handover_pictures.py)."""
 
     def kept(self, tmp: Path, again: bool, sheet_there: bool = True) -> dict:
         """A tip whose pictures passed and whose harness failed, as `just handover
