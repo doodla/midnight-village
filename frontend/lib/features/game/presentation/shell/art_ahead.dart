@@ -22,9 +22,10 @@ import 'table_changes.dart';
 /// first (already being drawn, so they cost nothing more), then the next
 /// one's.
 ///
-/// - The night board (06): the dawn's talk (08).
-/// - The talk (08): the talk, for a phone that arrives at it, then the
-///   vote's sigils (09).
+/// - The night board (06): the dawn's stage (`DawnSky`), drawn first, then
+///   the talk (08).
+/// - The talk (08): the same, for a phone that arrives at it (its header's
+///   still sun is the stage's), then the vote's sigils (09).
 /// - The vote (09): its sigils; the end board the vote warms itself
 ///   (`EndBoardArt.warm`: its art is cut and layered pictures, not only
 ///   `ArtImage`s).

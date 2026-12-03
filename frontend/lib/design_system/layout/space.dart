@@ -128,9 +128,9 @@ abstract final class Motion {
   /// turning). A tap skips it; nothing waits on it.
   static const beat = Duration(milliseconds: 1200);
 
-  /// The dusk (the deal to the night) and the dawn (the night to the talk):
-  /// the one scene change the whole table shares (`SceneSwitcher`). Nowhere
-  /// else; the screen it arrives on takes touches from its first frame.
+  /// The dusk (the deal to the night): the one scene change the whole table
+  /// shares (`SceneSwitcher`). Nowhere else; the screen it arrives on takes
+  /// touches from its first frame.
   static const scene = Duration(milliseconds: 500);
 
   /// The dawn (the night to the talk): the moon sets, the sky turns to day,

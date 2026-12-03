@@ -112,7 +112,11 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `reveal` | 400 ms | The end board's held beats |
 | `stagger` | 150 ms | Between one row and the next turning (the end board) |
 | `beat` | 1200 ms | Nothing today |
-| `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else (`TableChanges`): one screen moves on a paper edge for the first 85% of it, the other stays. The dusk: 04 comes down, its header picture further than the sheet, the clouds drift in and the moon comes last. The dawn: the night sinks away and the talk stays still; in its header the hills, the roofs and the gallows rise into place from below, the sun comes up its arc behind them and the birds drift in |
+| `scene` | 500 ms | The dusk (deal to night), nothing else (`TableChanges`): one screen moves on a paper edge for the first 85% of it, the other stays. 04 comes down, its header picture further than the sheet, the clouds drift in and the moon comes last |
+| `dawn`, `dawnHold` | 1000 ms, 0.56 | The dawn (night to talk) on its own stage (`DawnSky`): the moon sinks behind the roofs over 0 to 400 ms, the day's sky shows through over 210 to 500 ms, the sun climbs its arc from 330 ms and settles small in the talk's header. Held for the talk's data at 0.56: moon gone, sky turned, sun mid-arc, nothing standing |
+| `fold`, `foldStagger` | 240 ms, 36 ms | A leaving part folding flat where it stands (`fall`), top down, its plain paper back showing within the first third |
+| `standUp`, `standWithin` | 270 ms, 140 ms | An arriving part standing up where it will sit (`stand`: the turn overshoots a little, never the size), the parts standing together within 140 ms |
+| `footFirst`, `dawnStand` | 30 ms, 580 ms | The talk's button stands first, live where it rests by 300 ms; its other parts stand from 580 ms, bottom first |
 | `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |
 | `slowAfter` | 5 s | A wait that has lasted this long is named once, plainly: "Still on its way." (issue 10) |
 | `waitLoop` | 1500 ms | One round of the sign of life: three paper lanterns lit one after another (issue 10) |
@@ -282,7 +286,7 @@ nothing is held back.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Dawn (night to talk, all phones together) | 500 ms: the day breaks. The night sinks off the phone on its top edge over the first 425 ms (its lip's shadow thins as it goes); the talk, whole and live underneath, is uncovered with its clock banner, My night sealed (owner, 29 November 2026: "Hide it until I hold") and Ready still. Ready is uncovered at 285 ms (57% of the scene) and takes touches from frame one. No vibration | `scene` | Cut | exists |
+| Dawn (night to talk, all phones together) | 1000 ms: the day breaks. The night's button folds flat first, then its banner and each row of cards, top down, over the dawn's stage: the moon sinks behind the roofs, the sky turns to day, the sun climbs. The talk's Ready stands up where it rests (live by 300 ms), then its board and banner, bottom first, and the sun settles small behind the banner's top edge, where it stays, still. My night is sealed (owner, 29 November 2026: "Hide it until I hold"). A touch on the talk settles it at once. No vibration | `dawn`, `fold`, `standUp` | One crossfade (`settle`) to the talk with its still sun | exists |
 | The timer | The banner's digits tick each second and its line steps with them, a jump with no tween (as on 06 and 09). While `/me/` loads the banner has no number | 1 s | Same | exists |
 | My night, hold not yet learned | Never opens by itself: the seal lifts and settles once as the talk opens, for every role alike | `SealedNote.stirTime` | None | exists |
 | Hold "My night" | The night shows on the board, from its top, only while held | 120 ms | Same | exists |

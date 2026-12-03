@@ -287,7 +287,7 @@ record-assets:
 # Regenerate Shadow paper's art in assets/skins/ from docs/design/art/
 # (resized). Deterministic. Needs uv.
 skin-art:
-    uv run --with pillow python tool/skin_art.py
+    uv run --quiet tool/skin_art.py
 
 # Make the five card back masters (docs/design/art/card-backs/*.jpg) from the
 # raw generated pictures in card-backs/raw/ (grade, mirror, grain, lip shadow;

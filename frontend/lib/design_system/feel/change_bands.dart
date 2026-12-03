@@ -251,7 +251,8 @@ class RenderChangeBands extends RenderProxyBox {
     final tops = <(double, Object)>[];
     for (final mark in _roll._marks) {
       if (!mark.attached || !mark.hasSize) continue;
-      final top = mark.localToGlobal(Offset.zero, ancestor: this).dy;
+      final top = _topOf(mark);
+      if (top == null) continue;
       tops.add((top.clamp(0, size.height).toDouble(), mark.name));
     }
     tops.sort((a, b) => a.$1.compareTo(b.$1));
@@ -272,6 +273,31 @@ class RenderChangeBands extends RenderProxyBox {
           },
         ),
     ];
+  }
+
+  /// Where [mark] stands in this box: the offsets it is laid out at, read in
+  /// layout (no paint transform: a part's lean or lift is not where it
+  /// stands, and a transform's size is not ours to read here). Null when it
+  /// is not under this box.
+  double? _topOf(RenderPartMark mark) {
+    var top = 0.0;
+    RenderObject child = mark;
+    while (child != this) {
+      final parent = child.parent;
+      if (parent == null) return null;
+      final data = child.parentData;
+      if (data is BoxParentData) {
+        top += data.offset.dy;
+      } else if (data is SliverPhysicalParentData) {
+        top += data.paintOffset.dy;
+      } else if (parent is! RenderBox) {
+        final transform = Matrix4.identity();
+        parent.applyPaintTransform(child, transform);
+        top += transform.getTranslation().y;
+      }
+      child = parent;
+    }
+    return top;
   }
 
   BandLook _look(BandRun? run, double t) {

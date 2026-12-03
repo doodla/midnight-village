@@ -60,10 +60,15 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
   once. A change into a screen still loading holds on that screen's frame and finishes there;
   it is never a second fade. `frontend/test/features/game/presentation/act_time_test.dart` fails a declared change that makes a control usable later than main does.
 - A change moves only what is already painted:
-  a slide, a fold, one fade of a layer. No blur, no filter, no new full-screen layer.
+  a slide, a fold, one fade of a layer. No blur, no filter, no saveLayer, no new full-screen layer, no torn path cut again per frame.
   Reduce motion: one crossfade of `reduced` (none: a cut) to the settled screen.
 - A carried card is face down in every frame (`CardFlight`); what a change brings is decoded while the screen before it is up (`TableChanges.ready`, `ArtAhead`).
-- A named part (`ChangePart`: the header, the board, the foot) and a sky between the screens (`ChangeSky`, on the change's one clock) are declared but no change uses them yet.
+- A screen marks its parts where they stand (`ChangePart`): `ClockBanner` is the header, `ScreenFrame`'s pinned actions the foot,
+  each row of cards a row, the talk's board and foot its own. A change that names parts cuts the screen in full-width bands at their tops, never through the felt.
+- The dawn (06 to 08) is the one change that folds: the night's parts fold flat where they stand, top down, the talk's stand up bottom first,
+  over its own stage (`DawnSky`, a `ChangeSky` on the change's one clock); held for the talk's data, it rests on the stage with nothing standing.
+  The talk keeps the sun the dawn brought, still, in its header (`ClockBanner(sunUp:)`); reduce motion: a crossfade straight to it.
+- A screen is one picture (`SnapshotWidget`) only while a band of it moves: taken on the frame one starts, dropped on the frame none moves (a hold, the end).
 - A full-screen tap that only finishes a motion (10, 11) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder

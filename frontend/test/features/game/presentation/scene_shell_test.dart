@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -23,10 +26,12 @@ import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 
-/// The dusk and the dawn through the real shell: the two changes of screen
-/// that are a scene ([Motion.scene]); every other one stays a crossfade
-/// ([Motion.settle]), and with reduce motion all are cuts. The moment of the
-/// change is the one the shell shows the new screen in (a fetch answered).
+/// The dusk and the dawn through the real shell: the dusk is a scene
+/// ([Motion.scene]), the dawn folds the night's parts away over its own
+/// stage ([Motion.dawn]); every other change stays a crossfade
+/// ([Motion.settle]). With reduce motion the dusk is a cut and the dawn a
+/// crossfade. The moment of the change is the one the shell shows the new
+/// screen in (a fetch answered).
 const _ms = Duration(milliseconds: 1);
 
 /// Pumps until [screen] is in the tree and the frame that starts its
@@ -42,23 +47,11 @@ Future<void> _begun(WidgetTester tester, Finder screen) async {
 /// The paper edge of the sinking screen, while a scene runs.
 Finder get _sceneArt => find.byKey(const ValueKey('scene'));
 
-/// Where [button] of the arriving screen rests: where it is drawn less the
-/// slide the arriving screen is still on (a touch lands where it will rest).
-Offset _rest(WidgetTester tester, Finder button) {
-  final slide = tester.widget<SlideTransition>(
-    find.ancestor(of: button, matching: find.byType(SlideTransition)).first,
-  );
-  final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-  return tester.getCenter(button) - Offset(0, slide.position.value.dy * height);
-}
-
 /// The arriving screen's primary button is on show by [share] of the scene:
-/// on the screen, and not under [leaving] (the screen that is sinking off it,
-/// the dawn's) if there is one.
+/// on the screen.
 Future<void> _buttonShownBy(
   WidgetTester tester, {
   required Finder button,
-  Finder? leaving,
   required double share,
 }) async {
   await tester.pump(Motion.scene * share);
@@ -67,14 +60,43 @@ Future<void> _buttonShownBy(
   final reason = 'the button is on show by ${share * 100} % of the scene';
   expect(rect.top, greaterThanOrEqualTo(0), reason: reason);
   expect(rect.bottom, lessThanOrEqualTo(height), reason: reason);
-  if (leaving != null) {
-    expect(
-      rect.bottom,
-      lessThanOrEqualTo(tester.getTopLeft(leaving).dy),
-      reason: reason,
-    );
-  }
 }
+
+/// The bands [found] is drawn in, and its box in theirs.
+(RenderChangeBands, Rect) _bandsOf(WidgetTester tester, Finder found) {
+  final box = tester.renderObject<RenderBox>(found.first);
+  RenderObject? at = box.parent;
+  while (at != null && at is! RenderChangeBands) {
+    at = at.parent;
+  }
+  final bands = at! as RenderChangeBands;
+  return (
+    bands,
+    bands.globalToLocal(box.localToGlobal(Offset.zero)) & box.size,
+  );
+}
+
+/// How the band [found] stands on looks now.
+BandLook _look(WidgetTester tester, Finder found) {
+  final (bands, rect) = _bandsOf(tester, found);
+  return bands.lookAt(rect.top + 1);
+}
+
+/// How much of [found] is there to read and use now.
+double _inkOf(WidgetTester tester, Finder found) {
+  final (bands, rect) = _bandsOf(tester, found);
+  return bands.inkOver(rect);
+}
+
+/// The talk's still sun, in its header.
+Finder _stillSun() => find.descendant(
+  of: _talkBanner(),
+  matching: find.byWidgetPredicate(
+    (w) =>
+        w is ArtPicture &&
+        w.image.path == SkinId.fallback.skin.art.dawn(DawnPiece.sun).path,
+  ),
+);
 
 /// Every picture on screen loaded for real (the test clock never waits for
 /// image I/O), then drawn again.
@@ -100,11 +122,15 @@ void _phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// Every frame of the scene running now, each 40 ms: no pixel of the window
-/// is left unpainted (no gap opens at an edge of the screen).
-Future<void> _noGaps(WidgetTester tester) async {
+/// Every frame of the change running now, [length] long, each 40 ms: no
+/// pixel of the window is left unpainted (no gap opens at an edge of the
+/// screen).
+Future<void> _noGaps(
+  WidgetTester tester, [
+  Duration length = Motion.scene,
+]) async {
   await _loadPictures(tester);
-  for (var at = 0; at <= Motion.scene.inMilliseconds + 40; at += 40) {
+  for (var at = 0; at <= length.inMilliseconds + 40; at += 40) {
     await _loadPictures(tester);
     final frame = await FramePixels.of(tester);
     expect(frame.unpainted, 0, reason: 'a gap at $at ms');
@@ -186,28 +212,86 @@ void main() {
   });
 
   group('the dawn: night to talk', () {
-    testWidgets('runs for Motion.scene, not the crossfade, and finishes', (
-      tester,
-    ) async {
+    testWidgets('runs for Motion.dawn over its own stage, not the crossfade, '
+        'and finishes on the talk with its still sun', (tester) async {
+      _phone(tester);
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_seer'));
       s.resume();
       await _begun(tester, find.byType(TalkScreen));
       expect(find.byType(NightBoard), findsOneWidget, reason: 'leaving');
-      expect(_sceneArt, findsOneWidget, reason: 'the paper edge');
-      await tester.pump(Motion.settle + const Duration(milliseconds: 40));
+      expect(find.byType(DawnSky), findsOneWidget, reason: 'the stage');
+      expect(_sceneArt, findsNothing, reason: 'no sheet slides');
+      await tester.pump(Motion.settle + _ms * 40);
       expect(
         find.byType(NightBoard),
         findsOneWidget,
         reason: 'a crossfade would be over by now',
       );
-      await tester.pump(Motion.scene);
+      await tester.pump(Motion.dawn);
       await tester.pump();
       expect(find.byType(NightBoard), findsNothing);
+      expect(find.byType(DawnSky), findsNothing);
       expect(find.byType(TalkScreen), findsOneWidget);
+      expect(_stillSun(), findsOneWidget, reason: 'the sun the dawn brought');
       // The seal stirs as it opens (a night not yet seen), then all is still.
       await tester.pump(SealedNote.stirTime);
       expect(tester.hasRunningAnimations, isFalse);
+      await s.close(tester);
+    });
+
+    testWidgets('the night folds away top down, its button first, and the '
+        'talk stands up bottom first', (tester) async {
+      _phone(tester);
+      final s = await _atNight(tester);
+      s.answerMe(recordedMe('me_discussion_choose_seer'));
+      s.resume();
+      await _begun(tester, find.byType(TalkScreen));
+      final night = find.byType(NightBoard);
+      final talk = find.byType(TalkScreen);
+      Finder button(Finder screen) =>
+          find.descendant(of: screen, matching: find.byType(PrimaryButton));
+      Finder banner(Finder screen) =>
+          find.descendant(of: screen, matching: find.byType(ClockBanner));
+      Finder part(Finder screen, Object name) => find.descendant(
+        of: screen,
+        matching: find.byWidgetPredicate(
+          (w) => w is ChangePart && w.name == name,
+        ),
+      );
+      await tester.pump(Motion.foldStagger + _ms * 60);
+      final header = _look(tester, banner(night));
+      final foot = _look(tester, button(night));
+      expect(foot.shown, lessThan(header.shown), reason: 'its button first');
+      final row = _look(tester, part(night, ScreenPart.row(0)));
+      expect(header.shown, lessThan(row.shown), reason: 'then top down');
+      await tester.pump(Motion.dawnStand - Motion.foldStagger + _ms * 60);
+      expect(
+        _look(tester, banner(talk)).shown,
+        lessThan(_look(tester, part(talk, ScreenPart.board)).shown),
+        reason: 'the talk stands bottom first',
+      );
+      await tester.pump(Motion.dawn);
+      await s.close(tester);
+    });
+
+    testWidgets('the talk\'s button is usable where it rests by '
+        'footFirst + standUp, long before the stage ends', (tester) async {
+      _phone(tester);
+      final s = await _atNight(tester);
+      s.answerMe(recordedMe('me_discussion_choose_seer'));
+      s.resume();
+      await _begun(tester, find.byType(TalkScreen));
+      final ready = find.descendant(
+        of: find.byType(TalkScreen),
+        matching: find.byType(PrimaryButton),
+      );
+      final rest = tester.getRect(ready);
+      await tester.pump(Motion.footFirst + Motion.standUp + _ms * 5);
+      expect(tester.getRect(ready), rest, reason: 'a part stands in place');
+      expect(_inkOf(tester, ready), 1, reason: 'standing, all ink');
+      expect(find.byType(NightBoard), findsOneWidget, reason: 'mid-dawn');
+      await tester.pump(Motion.dawn);
       await s.close(tester);
     });
 
@@ -220,55 +304,36 @@ void main() {
         s.resume();
         await _begun(tester, find.byType(TalkScreen));
         await tester.pump(_ms * 60);
-        expect(find.byType(NightBoard), findsOneWidget, reason: 'mid-scene');
+        expect(find.byType(NightBoard), findsOneWidget, reason: 'mid-dawn');
         s.answerPost('/ready/', 'game/ready_talk');
         // The night board, still showing, has a button too: the talk's own.
         final ready = find.descendant(
           of: find.byType(TalkScreen),
           matching: find.byType(PrimaryButton),
         );
-        await pressAtLikeAFinger(tester, _rest(tester, ready));
+        await pressAtLikeAFinger(tester, tester.getCenter(ready));
         await tester.pump();
         expect(
           tester.widget<PrimaryButton>(ready).label,
           CommonCopy.readyDone,
-          reason: 'on the tap, mid-scene',
+          reason: 'on the tap, mid-dawn',
         );
         await tester.pump(_ms * 20);
-        expect(s.posts('/ready/'), 1, reason: 'sent mid-scene');
+        expect(s.posts('/ready/'), 1, reason: 'sent mid-dawn');
         expect(
           find.byType(NightBoard),
           findsNothing,
           reason: 'the touch settled the dawn',
         );
+        expect(find.byType(DawnSky), findsNothing);
         await s.close(tester);
       },
     );
 
-    testWidgets('the Ready button is uncovered by 60% of the scene', (
-      tester,
-    ) async {
-      final s = await _atNight(tester);
-      s.answerMe(recordedMe('me_discussion_choose_seer'));
-      s.resume();
-      await _begun(tester, find.byType(TalkScreen));
-      await _buttonShownBy(
-        tester,
-        button: find.descendant(
-          of: find.byType(TalkScreen),
-          matching: find.byType(PrimaryButton),
-        ),
-        leaving: find.byType(NightBoard),
-        share: 0.6,
-      );
-      await tester.pump(Motion.scene);
-      await s.close(tester);
-    });
-
-    testWidgets('the table answering before /me/: the day still breaks on '
-        'the talk\'s own frame, and the talk arrives into the scene', (
-      tester,
-    ) async {
+    testWidgets('the table answering before /me/: the dawn holds on its '
+        'picture (moon gone, sun mid-arc) on the talk\'s own frame, and goes '
+        'on when the talk arrives', (tester) async {
+      _phone(tester);
       final s = await _atNight(tester);
       final held = s.http.hold(
         method: 'GET',
@@ -276,24 +341,32 @@ void main() {
       );
       s.answerMe(recordedMe('me_discussion_choose_seer'));
       s.resume();
-      // The talk's own banner and headline, no number yet: the scene's
-      // first frame has the header to raise, not an empty ground.
-      // The night board leaving has its own banner: the talk's is the one
-      // with the talk's headline.
+      // The talk's own banner and headline, no number yet. The night board
+      // leaving has its own banner: the talk's is the one with the talk's
+      // headline.
       await _begun(tester, _talkBanner());
       expect(find.byType(TalkScreen), findsNothing, reason: '/me/ is held');
-      expect(_talkBanner(), findsOneWidget);
       expect(find.byType(NightBoard), findsOneWidget, reason: 'leaving');
-      expect(_sceneArt, findsOneWidget);
-      await tester.pump(_ms * 100);
+      double clock() =>
+          tester.widget<DawnSky>(find.byType(DawnSky)).clock.value;
+      await tester.pump(Motion.dawn);
+      expect(clock(), Motion.dawnHold, reason: 'held');
+      await tester.pump(_ms * 300);
+      expect(clock(), Motion.dawnHold, reason: 'still held');
+      expect(
+        _look(tester, _talkBanner()).shown,
+        0,
+        reason: 'the held picture: nothing standing on the stage',
+      );
       held.releaseAll();
       await tester.pump(_ms * 60);
       expect(find.byType(TalkScreen), findsOneWidget, reason: 'arrived');
-      expect(_sceneArt, findsOneWidget, reason: 'into the scene that runs');
-      expect(find.byType(NightBoard), findsOneWidget);
-      await tester.pump(Motion.scene);
+      await tester.pump(_ms * 60);
+      expect(clock(), greaterThan(Motion.dawnHold), reason: 'goes on');
+      await tester.pump(Motion.dawn);
       await tester.pump();
       expect(find.byType(NightBoard), findsNothing);
+      expect(find.byType(DawnSky), findsNothing);
       expect(find.byType(TalkScreen), findsOneWidget);
       await s.close(tester);
     });
@@ -319,7 +392,7 @@ void main() {
       await tester.pump(_ms * 60);
       expect(find.byType(TalkScreen), findsOneWidget);
       expect(clock(), findsOneWidget, reason: 'the one clock');
-      await tester.pump(Motion.scene);
+      await tester.pump(Motion.dawn);
       await tester.pump();
       expect(clock(), findsOneWidget);
       await s.close(tester);
@@ -331,17 +404,22 @@ void main() {
       s.answerMe(recordedMe('me_discussion_choose_seer'));
       s.resume();
       await _begun(tester, find.byType(TalkScreen));
-      await _noGaps(tester);
+      await _noGaps(tester, Motion.dawn);
       await s.close(tester);
     });
 
-    testWidgets('with reduce motion it is a cut', (tester) async {
+    testWidgets('with reduce motion it is one crossfade, ending on the talk '
+        'with its still sun', (tester) async {
       final s = await _atNight(tester, still: true);
       s.answerMe(recordedMe('me_discussion_choose_villager'));
       s.resume();
       await _begun(tester, find.byType(TalkScreen));
+      expect(find.byType(DawnSky), findsNothing, reason: 'no stage');
+      expect(find.byType(NightBoard), findsOneWidget, reason: 'fading');
+      await tester.pump(Motion.settle + _ms * 3);
+      await tester.pump();
       expect(find.byType(NightBoard), findsNothing);
-      expect(tester.hasRunningAnimations, isFalse);
+      expect(_stillSun(), findsOneWidget);
       await s.close(tester);
     });
   });

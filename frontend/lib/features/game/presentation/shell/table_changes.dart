@@ -115,7 +115,7 @@ abstract final class TableChanges {
       dawn,
       from: {AppScreen.nightBoard},
       to: {AppScreen.talk},
-      ready: ArtAhead.talk,
+      ready: _dawnArt,
     ),
     // 04 decodes first what a secret shows (`secretArt`): nothing more is
     // decoded under it.
@@ -127,6 +127,13 @@ abstract final class TableChanges {
       ready: _voteSigils,
     ),
   ];
+
+  /// The dawn's stage, then the talk it brings.
+  static List<(ArtImage, Size)> _dawnArt(
+    GameMe me,
+    Skin skin,
+    WerewolfPortrait wolf,
+  ) => [...DawnSky.art(skin), ...ArtAhead.talk(me, skin, wolf)];
 
   static List<(ArtImage, Size)> _voteSigils(
     GameMe me,

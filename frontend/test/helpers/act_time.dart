@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
@@ -114,12 +115,15 @@ abstract final class ActTime {
     return (rect, live, _ink(box), _covered(tester, box, rect));
   }
 
-  static double _ink(RenderObject box) {
+  static double _ink(RenderBox box) {
     var ink = 1.0;
     for (RenderObject? at = box; at != null; at = at.parent) {
       ink *= switch (at) {
         RenderOpacity(:final opacity) => opacity,
         RenderAnimatedOpacity(:final opacity) => opacity.value,
+        RenderChangeBands() => at.inkOver(
+          at.globalToLocal(box.localToGlobal(Offset.zero)) & box.size,
+        ),
         _ => 1.0,
       };
     }

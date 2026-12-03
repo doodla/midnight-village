@@ -1,6 +1,12 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """Make Shadow paper's phone-sized art from the originals in docs/design/art/.
 
-    uv run --with pillow python tool/skin_art.py
+    uv run tool/skin_art.py
 
 (`just skin-art`, from frontend/.) Writes
 assets/skins/shadow_paper/{roles,tokens,scenes}/<name>.webp: each original
