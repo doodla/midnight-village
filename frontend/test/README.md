@@ -37,10 +37,11 @@ from the tree a finger hits; its to-do, each piece at its size today:
 `frontend/test/helpers/fit_checks.dart`), there is one amber plaque and no other amber, seen
 by what is painted, whatever paints it (`frontend/test/helpers/amber_rule.dart`, also held on
 every component sheet page by `fit_sweep_test.dart`), and a night board draws one own card,
-face down at rest (`ownCardAtRestProblems`, at every phone and text size). What a finger
-checks is a `TouchRule`, run by `touchScreen` on a fresh pump in a test of its own, so it
-changes nothing another rule sees: on every night board state, at its own text size, the
-own card held shows the board's face and let go hides it (`ownCardProblems`). A check that
+face down at rest (`ownCardAtRestProblems`, at every phone and text size: judged by what is
+drawn, no face is up but an opened result). What a finger checks is a `TouchRule`, run by
+`touchScreen` on a fresh pump in a test of its own, so it changes nothing another rule sees:
+on every night board state, on every phone and at its own text size, the board draws its own
+card, held it shows the board's face and let go hides it (`ownCardProblems`). A check that
 holds for every screen is a rule here, not a test of the one state its author remembered.
 Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest

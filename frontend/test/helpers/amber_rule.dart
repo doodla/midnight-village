@@ -15,9 +15,9 @@ import 'package:midnight_village/design_system/skin/skin_id.dart';
 // a skin's amber over a visible area (a fill, a stroke, a shadow, a run of
 // text, a box's gradient) that is not a ready primary button's is a line.
 // Pictures are art and are left out; so is a shader that is not a box's
-// gradient (its colours cannot be read). Held by the screen sweep on every catalogue state
-// ([amberProblems], sweep_run.dart) and by the fit sweep on every page of the
-// component sheet (fit_sweep_test.dart).
+// gradient (its colours cannot be read). Held by the screen sweep on every
+// catalogue state ([amberProblems], sweep_run.dart) and by the fit sweep on
+// every page of the component sheet (fit_sweep_test.dart).
 
 /// Every skin's amber, on every ground.
 final Set<Color> skinAmbers = {
@@ -87,7 +87,6 @@ List<AmberPaint> amberPainted(Set<Color> amber) {
   return found;
 }
 
-/// The gradient [o] paints its box with, or null.
 Gradient? _gradientOf(RenderObject o) => switch (o) {
   RenderDecoratedBox(decoration: BoxDecoration(:final gradient?)) => gradient,
   RenderDecoratedBox(decoration: ShapeDecoration(:final gradient?)) => gradient,
