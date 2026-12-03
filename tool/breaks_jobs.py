@@ -57,6 +57,126 @@ BENCH: tuple[Break, ...] = (
             f"{BENCH_TESTS}::MomentsTest.test_a_moment_is_cut_where_the_pages_clock_says",
         ),
     ),
+    Break(
+        name="the_worst_frame_is_the_quickest_one",
+        promise="the-wall",
+        why="a moment's worst frame is picked with min for max, so the frame shown as"
+        " the cause is the one that cost least",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "worst = max(frames",
+                "worst = min(frames",
+                within="moment_rows",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::MomentsTest.test_the_worst_frame_is_the_slowest_not_the_quickest",
+        ),
+    ),
+    Break(
+        name="a_moment_outside_the_trace_exits_clean",
+        promise="the-wall",
+        why="causes.py exits 0 though a moment asked for is not in the trace, so a"
+        " caller reads a partly empty report as complete",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "sys.exit(3 if any(",
+                "sys.exit(0 if any(",
+                within="main",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CausesMainTest.test_a_moment_outside_the_trace_exits_3_and_one_inside_exits_0",
+        ),
+    ),
+    Break(
+        name="a_trace_chrome_cut_short_is_not_said",
+        promise="the-wall",
+        why="the warning that Chrome cut the trace short is never printed, so missing"
+        " numbers look like a bug in the run",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "    if trace.partial:\n",
+                "    if False:\n",
+                within="main",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CausesMainTest.test_a_trace_chrome_cut_short_is_said_and_one_not_cut_is_not",
+        ),
+    ),
+    Break(
+        name="an_open_running_at_the_cut_is_said_to_have_no_first_frame",
+        promise="the-wall",
+        why="in a trace Chrome cut short, an open whose first frame was lost is listed as"
+        " one that never reached a first frame, though the run printed one",
+        edits=(
+            Edit(
+                BENCH_READER,
+                '                if t.partial\n                else {"open": n, "first_frame": False}',
+                '                if False\n                else {"open": n, "first_frame": False}',
+                within="traced_opens",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CutAnywhereTest.test_a_cut_trace_says_what_the_whole_one_says_or_that_it_does_not_know",
+        ),
+    ),
+    Break(
+        name="graphics_busy_is_judged_from_the_moments_start",
+        promise="the-wall",
+        why="a moment that crosses the graphics thread's last event gets the busy time of"
+        " only the part before it, a number too small and said as fact",
+        edits=(
+            Edit(
+                BENCH_READER,
+                "any(b > t.last_end() for t in gpus)",
+                "any(a > t.last_end() for t in gpus)",
+                within="Trace.gpu_busy",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CutAnywhereTest.test_a_cut_trace_says_what_the_whole_one_says_or_that_it_does_not_know",
+            f"{BENCH_TESTS}::MomentsTest.test_graphics_busy_is_none_for_a_moment_crossing_the_graphics_end",
+        ),
+    ),
+    Break(
+        name="graphics_not_in_the_trace_is_printed_as_zero",
+        promise="the-wall",
+        why="a graphics time that is not known is printed as 0 ms, as if the graphics"
+        " process did nothing",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                '"NOT IN THE TRACE" if ms is None else f"{ms} ms"',
+                'f"{ms or 0} ms"',
+                within="gpu_said",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CausesMainTest.test_the_graphics_line_says_the_number_or_that_it_is_not_in_the_trace",
+        ),
+    ),
+    Break(
+        name="an_open_outside_the_trace_gets_numbers",
+        promise="the-wall",
+        why="an open whose first frame is past the trace's end is read as a real"
+        " open, with the numbers of whatever the thread did before the trace stopped",
+        edits=(
+            Edit(
+                BENCH_READER,
+                "if main is None or not t.holds(a, b, main):",
+                "if main is None:",
+                within="traced_opens",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::OpensTest.test_every_open_is_an_entry_numbered_in_the_order_opened",
+        ),
+    ),
 )
 
 JOBS: tuple[Break, ...] = (
