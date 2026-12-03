@@ -355,5 +355,33 @@ class MainKept(unittest.TestCase):
         self.assertGreater(self.pictures.seconds(states, "b2"), 900)
 
 
+@unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
+class Sheets(unittest.TestCase):
+    """Most states are byte for byte main's: the sheets never open those (measured: five
+    minutes of decoding 606 pictures of 2.5 MB for 18 sheets)."""
+
+    def test_a_picture_byte_for_byte_main_s_is_never_opened(self):
+        import sys
+
+        sys.path.insert(0, str(REPO / "frontend" / "tool"))
+        self.addCleanup(sys.path.remove, str(REPO / "frontend" / "tool"))
+        sheet = load_from(REPO / "frontend" / "tool" / "handover_sheet.py")
+        with tempfile.TemporaryDirectory() as top:
+            run = Path(top) / "run" / "412x915"
+            for side in ("after", "before"):
+                (run / side).mkdir(parents=True)
+                (run / side / "09-vote.png").write_bytes(b"not a picture at all")
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                sheet.main(["", str(run.parent), str(Path(top) / "out"), "09-vote"])
+        self.assertIn('"changed": []', said.getvalue())
+
+
+def load_from(path: Path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 if __name__ == "__main__":
     unittest.main()
