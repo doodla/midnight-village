@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Jobs: a command that can take longer than tool/foreground.py's bound runs as one, so a
 helper never waits on it past its prompt cache and never writes a loop to poll it.
 
@@ -50,7 +54,7 @@ import foreground
 import heavy
 import job_run
 from change_base import MAIN
-from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, load, save
+from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, a_state, load, save
 
 KEEP = 80
 STOPPED_EXIT, OLDER_EXIT = 4, 5
@@ -92,7 +96,11 @@ def worktree(cwd: Path) -> Path:
 
 def content(path: Path) -> str:
     try:
-        return hashlib.sha1(path.read_bytes()).hexdigest() if path.is_file() else "gone"
+        return (
+            hashlib.sha1(path.read_bytes(), usedforsecurity=False).hexdigest()
+            if path.is_file()
+            else "gone"
+        )
     except OSError:
         return "gone"
 
@@ -110,7 +118,9 @@ def inputs(root: Path) -> dict:
 
 
 def fingerprint_of(seen: dict) -> str:
-    return hashlib.sha1(json.dumps(seen, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha1(
+        json.dumps(seen, sort_keys=True).encode(), usedforsecurity=False
+    ).hexdigest()
 
 
 def since(state: dict) -> list[str]:
@@ -142,12 +152,13 @@ def environment(env=None) -> str:
     `TAP_HOLD_BREAK`), so every one counts but those a shell sets for itself."""
     env = os.environ if env is None else env
     kept = sorted((k, v) for k, v in env.items() if k not in SHELL_OWN)
-    return hashlib.sha1(json.dumps(kept).encode()).hexdigest()
+    return hashlib.sha1(json.dumps(kept).encode(), usedforsecurity=False).hexdigest()
 
 
 def key_of(steps: list[dict]) -> str:
     return hashlib.sha1(
-        json.dumps([[s["folder"], s["command"]] for s in steps]).encode()
+        json.dumps([[s["folder"], s["command"]] for s in steps]).encode(),
+        usedforsecurity=False,
     ).hexdigest()
 
 
@@ -367,7 +378,7 @@ def create(
 
 
 def started_text(path: Path, how: str) -> str:
-    state = load(path)
+    state = a_state(load(path), path)
     job = state["job"]
     head = (
         f"job {job} {'is already running this' if how == 'running' else 'started'}:"
@@ -403,7 +414,7 @@ def look(path: Path) -> tuple[dict, bool]:
     but whose run is gone says STOPPED: one that ended without writing so, or one that
     never started (given job_run.start's time)."""
     live = alive(path)
-    state = load(path)
+    state = a_state(load(path), path)
     run = state.get("run") or {}
     if live or run.get("ended") or verdict(state) not in ("RUNNING", "QUEUED"):
         return state, live
@@ -488,7 +499,7 @@ def again(job: str) -> int:
     if path is None:
         print(f"heavy: no job {job}.", file=sys.stderr)
         return 2
-    state = load(path)
+    state = a_state(load(path), path)
     steps = [(s["what"], s["folder"], s["command"]) for s in state["steps"]]
     name = state["job"].rsplit("-", 1)[0]
     queue = state["steps"][0].get("queue", True)
@@ -498,7 +509,7 @@ def again(job: str) -> int:
 
 
 def run(path: Path) -> int:
-    state = load(path)
+    state = a_state(load(path), path)
     return job_run.run_steps(state, path, lock_of(path), ENTRY, publish, progress)
 
 

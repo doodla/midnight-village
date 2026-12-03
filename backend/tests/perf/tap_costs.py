@@ -30,7 +30,7 @@ clock, ids and channel layer, real timer rows with no thread.
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -153,7 +153,7 @@ class MeteredTable(Table):
         player.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         return player
 
-    def request(  # type: ignore[override]
+    def request(
         self,
         method: str,
         who: str,
@@ -188,7 +188,7 @@ class MeteredTable(Table):
             super().connect(name)
 
     @contextmanager
-    def _measured(self, what: str, outcome: dict[str, int]) -> Iterator[None]:
+    def _measured(self, what: str, outcome: dict[str, int]) -> Generator[None]:
         before = _stage(self)
         sent = len(self.layer.sent)
         batches = self.layer.batches
@@ -219,7 +219,7 @@ class MeteredTable(Table):
 
 
 @contextmanager
-def metered(run: Recording) -> Iterator[MeteredTable]:
+def metered(run: Recording) -> Generator[MeteredTable]:
     """A new metered table in ``run``; timer publishes are counted."""
     table = MeteredTable(
         run.recorder,

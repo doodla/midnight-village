@@ -204,9 +204,10 @@ def run_the_evening(evening: Evening) -> Evening:
     )
     join = lambda who: lambda: e.call(who, "post", e.lobby_url("lobby-join"))  # noqa: E731
     patch_ = lambda who, body: lambda: e.call(who, "patch", e.lobby_url(), body)  # noqa: E731
-    practice = lambda body: lambda: e.call(  # noqa: E731
-        "host", "post", e.lobby_url("lobby-practice"), body
-    )
+
+    def practice(body):
+        return lambda: e.call("host", "post", e.lobby_url("lobby-practice"), body)
+
     ok = status.HTTP_200_OK
 
     e.step("ada joins", join("ada"), ok)

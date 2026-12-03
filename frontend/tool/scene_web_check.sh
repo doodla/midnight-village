@@ -14,14 +14,14 @@ export CHROME="${CHROME:-/usr/bin/google-chrome}"
 WEB="$(tool/web_build_cached.sh --release -t test_screens/scene_demo_main.dart --no-web-resources-cdn 2>/dev/null)"
 WEB_RING="$(tool/web_build_cached.sh --release -t test_screens/scene_demo_main.dart --no-web-resources-cdn \
   --dart-define=RING=true 2>/dev/null)"
-free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1])'; }
+free_port() { uv run --quiet --no-project python -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1])'; }
 PORT="$(free_port)"
 PORT_RING="$(free_port)"
 # The servers are the background jobs themselves (not a subshell around them), so the trap
 # below stops the server and not only the shell that started it.
-python3 -m http.server --directory "$WEB" "$PORT" >/dev/null 2>&1 &
+uv run --quiet --no-project python -m http.server --directory "$WEB" "$PORT" >/dev/null 2>&1 &
 SERVER=$!
-python3 -m http.server --directory "$WEB_RING" "$PORT_RING" >/dev/null 2>&1 &
+uv run --quiet --no-project python -m http.server --directory "$WEB_RING" "$PORT_RING" >/dev/null 2>&1 &
 SERVER_RING=$!
 trap 'kill $SERVER $SERVER_RING 2>/dev/null || true' EXIT
 mkdir -p "$OUT/pw"

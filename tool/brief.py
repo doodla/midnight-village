@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """What a builder needs to start on a screen, printed from the sources themselves.
 
     just brief 09            a screen by its number (01, 01b, 02 ... 11)
@@ -21,7 +25,6 @@ Nothing here is kept by hand: files and parts come from walking each state's
 widget tree (tool/piece_screens.py), the rest from the files named above.
 """
 
-import importlib.util
 import re
 import subprocess
 import sys
@@ -29,8 +32,9 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path
 from brief_docs import DOCS, app_rules, capped
-from change_base import MAIN, base_ref  # noqa: E402
+from change_base import MAIN, base_ref
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = "docs/specs/frontend/first-time-play.md"
@@ -57,9 +61,7 @@ COMMANDS = """\
 
 
 def tool(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(ROOT / "tool" / f"{name}.py")
     module.ROOT = ROOT
     return module
 
@@ -223,8 +225,8 @@ def parked_faults(text: str, mine: list[str]) -> list[str]:
             start = next(
                 (
                     k
-                    for k, l in enumerate(lines)
-                    if l.startswith(f"const {named.group(1)} =")
+                    for k, line in enumerate(lines)
+                    if line.startswith(f"const {named.group(1)} =")
                 ),
                 None,
             )
@@ -233,7 +235,8 @@ def parked_faults(text: str, mine: list[str]) -> list[str]:
                 while not lines[k].rstrip().endswith(";"):
                     k += 1
                 entry.append(
-                    "    where " + " ".join(l.strip() for l in lines[start : k + 1])
+                    "    where "
+                    + " ".join(line.strip() for line in lines[start : k + 1])
                 )
         found.append("\n".join(entry))
     return found
@@ -300,7 +303,14 @@ def others_in(files: set[str]) -> dict[str, list[str]]:
         ):
             continue
         changed = subprocess.run(
-            ["git", "-C", str(ROOT), "diff", "--name-only", f"{base_ref(ROOT, ref)}...{ref}"],
+            [
+                "git",
+                "-C",
+                str(ROOT),
+                "diff",
+                "--name-only",
+                f"{base_ref(ROOT, ref)}...{ref}",
+            ],
             capture_output=True,
             text=True,
         ).stdout.split()

@@ -2,7 +2,7 @@
 the first failure, the slow ones run once per tip in the background, and no foreground
 stretch holds the builder past tool/foreground.py's bound.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import handover_run  # noqa: E402
+import heavy  # noqa: E402
 from waits import BOUND, until  # noqa: E402
 
 PY = sys.executable
@@ -106,12 +107,12 @@ class Tip(unittest.TestCase):
     def finish(self, path: Path) -> dict:
         until(
             lambda: (
-                handover_file.finished(handover_run.load(path))
+                handover_file.finished(handover_run.state_at(path))
                 and not handover_run.holder()
             ),
             "the background run ended",
         )
-        return handover_run.load(path)
+        return handover_run.state_at(path)
 
 
 class FastPart(Tip):
@@ -206,7 +207,7 @@ class TheNoticeFd(unittest.TestCase):
             log = Path(tmp) / "step.log"
             with unittest.mock.patch.dict(os.environ, {"HEAVY_SAY_FD": "4"}):
                 with unittest.mock.patch.object(
-                    handover_run.heavy, "wrap", lambda command, _what: command
+                    heavy, "wrap", lambda command, _what: command
                 ):
                     ok = handover_run.run_step(
                         {"what": "light", "folder": ".", "command": light}, log
@@ -220,7 +221,7 @@ class Background(Tip):
         self,
     ):
         gate = Path(self.tmp.name) / "go"
-        state, path = self.state(
+        _state, path = self.state(
             [
                 ("first", ".", [PY, "-c", "pass"]),
                 (
@@ -264,7 +265,7 @@ class Background(Tip):
 
     def test_a_second_start_on_the_same_tip_attaches_and_runs_nothing_twice(self):
         ran = Path(self.tmp.name) / "ran"
-        state, path = self.state(
+        _state, path = self.state(
             [
                 (
                     "count",
@@ -278,13 +279,15 @@ class Background(Tip):
             ]
         )
         handover_run.start(path)
-        self.assertEqual(handover_run.holder()["head"], self.head)
+        held = handover_run.holder()
+        assert held, "nothing holds the lock"
+        self.assertEqual(held["head"], self.head)
         handover_run.start(path)
         self.finish(path)
         self.assertEqual(ran.read_text(), "x")
 
     def test_a_tip_that_moves_during_the_run_stops_it_and_never_says_ready(self):
-        state, path = self.state(
+        _state, path = self.state(
             [
                 (
                     "commit",
@@ -308,7 +311,7 @@ class Background(Tip):
         """`just gen-check` regenerates code and then fails on the difference: that is
         its failure to report, not an edit made during the run."""
         rewrite = "open('a.txt', 'w').write('two'); raise SystemExit(1)"
-        state, path = self.state([("gen check", ".", [PY, "-c", rewrite])])
+        _state, path = self.state([("gen check", ".", [PY, "-c", rewrite])])
         handover_run.start(path)
         done = self.finish(path)
         self.assertEqual(handover_file.verdict(done), "FAILED")
@@ -316,7 +319,7 @@ class Background(Tip):
 
     def test_a_step_that_leaves_a_process_running_has_it_stopped(self):
         pid_file = Path(self.tmp.name) / "pid"
-        state, path = self.state(
+        _state, path = self.state(
             [("leaves one", ".", ["sh", "-c", f"sleep 60 & echo $! > {pid_file}"])]
         )
         handover_run.start(path)
@@ -336,9 +339,13 @@ class Background(Tip):
         """One failed tool test cost the wide tests and the contact sheets: every step
         after it said "not run". The slow steps need nothing of each other."""
         marker = Path(self.tmp.name) / "after-ran"
-        state, path = self.state(
+        _state, path = self.state(
             [
-                ("breaks", ".", [PY, "-c", "print('FAILED test_x'); raise SystemExit(1)"]),
+                (
+                    "breaks",
+                    ".",
+                    [PY, "-c", "print('FAILED test_x'); raise SystemExit(1)"],
+                ),
                 ("after", ".", [PY, "-c", f"open({str(marker)!r}, 'w')"]),
             ]
         )
@@ -352,10 +359,12 @@ class Background(Tip):
         )
         self.assertTrue(marker.exists())
         self.assertEqual(handover_file.verdict(done), "FAILED")
-        self.assertTrue(self.target.read_text().startswith("**NOT READY**: `breaks` FAILED"))
+        self.assertTrue(
+            self.target.read_text().startswith("**NOT READY**: `breaks` FAILED")
+        )
 
     def test_a_slow_failure_is_kept_for_the_tip_and_run_again_only_when_asked(self):
-        state, path = self.state(
+        _state, path = self.state(
             [("breaks", ".", [PY, "-c", "print('FAILED test_x'); raise SystemExit(1)"])]
         )
         handover_run.start(path)
@@ -386,7 +395,7 @@ class TheTree(Tip):
         self.assertIn("**NOT READY**: STOPPED", self.target.read_text())
 
     def background(self, steps) -> dict:
-        state, path = self.state(steps)
+        _state, path = self.state(steps)
         handover_run.start(path)
         return self.finish(path)
 
@@ -394,7 +403,7 @@ class TheTree(Tip):
         state, path = self.state(steps, fast_words=("fast",))
         with contextlib.redirect_stdout(io.StringIO()):
             said = handover_run.fast_part(state, path, time.monotonic())
-        return said, handover_run.load(path), path
+        return said, handover_run.state_at(path), path
 
     def make(self, name: str, text: str = "x") -> list[str]:
         return [PY, "-c", f"open({str(self.root / name)!r}, 'w').write({text!r})"]
@@ -428,7 +437,7 @@ class TheTree(Tip):
         self.assert_not_ready_while_it_differed(state)
 
     def test_a_step_that_ran_on_other_files_is_not_kept_once_they_are_gone(self):
-        said, state, path = self.fast(
+        _said, state, _path = self.fast(
             [("fast make", ".", [*self.make("c.txt"), "fast"])]
         )
         (self.root / "c.txt").unlink()
@@ -441,7 +450,7 @@ class TheTree(Tip):
         self.assertEqual(handover_file.verdict(done), "READY")
 
     def test_a_tree_that_differs_before_a_kept_ready_tip_is_published(self):
-        state, path = self.state([("first", ".", [PY, "-c", "pass"])])
+        _state, path = self.state([("first", ".", [PY, "-c", "pass"])])
         handover_run.start(path)
         done = self.finish(path)
         self.assertEqual(handover_file.verdict(done), "READY")
@@ -451,7 +460,7 @@ class TheTree(Tip):
 
 class Wait(Tip):
     def test_wait_answers_within_the_bound_while_the_run_goes_on(self):
-        state, path = self.state(
+        _state, path = self.state(
             [("long", ".", [PY, "-c", "import time; time.sleep(30)"])]
         )
         handover_run.start(path)
@@ -477,7 +486,7 @@ class Wait(Tip):
         self.assertTrue(handover_run.holder(), "the run goes on without the waiter")
 
     def test_wait_returns_the_result_as_soon_as_the_run_ends(self):
-        state, path = self.state([("quick", ".", [PY, "-c", "pass"])])
+        _state, path = self.state([("quick", ".", [PY, "-c", "pass"])])
         handover_run.start(path)
         with unittest.mock.patch.object(handover_run, "POLL", 0.1):
             with contextlib.redirect_stdout(io.StringIO()):
@@ -488,7 +497,7 @@ class Wait(Tip):
 class TheBound(unittest.TestCase):
     def test_the_bound_is_under_the_caches_five_minutes_and_says_why(self):
         self.assertLess(foreground.FOREGROUND_SECONDS, 300)
-        self.assertIn("five minutes", foreground.__doc__)
+        self.assertIn("five minutes", foreground.__doc__ or "")
 
     def test_no_recorded_foreground_stretch_of_this_tip_went_over_the_bound(self):
         """Every hand-over records how long it held its builder: one over the bound on the

@@ -111,7 +111,7 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
                     }
                 )
 
-    tap_rows = [
+    tap_rows: list[dict[str, Any]] = [
         {
             "kind": kind,
             "device": dev,
@@ -122,7 +122,7 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
         for (kind, dev), e in taps.items()
     ]
     tap_rows.sort(key=lambda r: (-r["taps"], r["kind"], r["device"]))
-    screen_rows = [
+    screen_rows: list[dict[str, Any]] = [
         {
             "screen": screen,
             "device": dev,
@@ -134,17 +134,17 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
     screen_rows.sort(
         key=lambda r: (-r["over_100"], -r["over_50"], r["screen"], r["device"])
     )
-    change_rows = [
+    change_rows: list[dict[str, Any]] = [
         {"change": change, "device": dev, "n": e["n"], **_legs(e, CHANGE_LEGS)}
         for (change, dev), e in changes.items()
     ]
-    uncaused_rows = [
+    uncaused_rows: list[dict[str, Any]] = [
         {"change": change, "device": dev, "n": n, "why": why}
         for (change, dev, why), n in uncaused.items()
     ]
     uncaused_rows.sort(key=lambda r: (-r["n"], r["change"], r["device"]))
     change_rows.sort(key=lambda r: -((r.get("content") or {}).get("p90") or 0))
-    request_rows = [
+    request_rows: list[dict[str, Any]] = [
         {"path": path, "n": e["n"], **_legs(e, REQUEST_LEGS)}
         for path, e in requests.items()
     ]

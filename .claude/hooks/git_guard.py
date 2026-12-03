@@ -59,7 +59,8 @@ from pathlib import Path
 # The reading of shell text is in shell_text.py, beside this file (a hook is run
 # as a script, and the tests load it from here).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from shell_text import (  # noqa: E402
+from push_rules import live_pushes
+from shell_text import (
     ASSIGNMENT,
     LIFTED,
     SHELLS,
@@ -68,8 +69,6 @@ from shell_text import (  # noqa: E402
     simple_commands,
     strip_heredocs,
 )
-from push_rules import live_pushes  # noqa: E402
-
 
 HOOKS_PATH = ".claude/hooks/git"
 MAX_DEPTH = 6  # shells inside shells inside aliases: stop reading, block
@@ -142,23 +141,22 @@ GIT_VERBS = COMMITTING | {
     "commit-tree",
 }
 SHELL_OPTS_WITH_VALUE = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
-KEYWORDS = {
-    *("if", "then", "else", "elif", "fi", "do", "done", "while", "until", "!", "{", "}"),
-    *("time", "coproc"),
-}
+KEYWORDS = set("if then else elif fi do done while until ! { } time coproc".split())
 WRAPPERS = {
     *("env", "command", "exec", "sudo", "nohup", "timeout", "nice", "xargs", "stdbuf"),
     *("builtin", "setsid", "flock", "find", "ionice", "taskset", "watch"),
 }
 EXPORTERS = {"export", "declare", "typeset", "readonly"}
 # git's own commands, which an alias cannot replace: no need to ask the clone about them
-GIT_BUILTINS = {
-    *("add", "am", "apply", "bisect", "blame", "branch", "checkout", "cherry-pick", "clean"),
-    *("clone", "commit", "commit-tree", "config", "describe", "diff", "fetch", "grep", "init"),
-    *("log", "ls-files", "ls-remote", "merge", "merge-base", "mv", "pull", "push", "rebase"),
-    *("reflog", "remote", "reset", "restore", "rev-list", "rev-parse", "revert", "rm", "show"),
-    *("stash", "status", "switch", "symbolic-ref", "tag", "update-ref", "worktree", "write-tree"),
-}
+GIT_BUILTINS = set(
+    (
+        "add am apply bisect blame branch checkout cherry-pick clean clone commit"
+        " commit-tree config describe diff fetch grep init log ls-files ls-remote merge"
+        " merge-base mv pull push rebase reflog remote reset restore rev-list rev-parse"
+        " revert rm show stash status switch symbolic-ref tag update-ref worktree"
+        " write-tree"
+    ).split()
+)
 # GIT_* variables that take git to another repository or another configuration, and so
 # past this clone's hooks. The rest (GIT_INDEX_FILE, GIT_PAGER, GIT_AUTHOR_*, ...) do not.
 GIT_ENV_REDIRECTS = re.compile(
@@ -257,7 +255,9 @@ def check_config(args, found):
         )
     elif key == "core.hookspath" and writing:
         value = words[1] if len(words) > 1 else ""
-        unknown = "$" in value or LIFTED in value  # the shell fills it in: not judged here
+        unknown = (
+            "$" in value or LIFTED in value
+        )  # the shell fills it in: not judged here
         if removing or (value.removeprefix("./") != HOOKS_PATH and not unknown):
             found.add(
                 f"core.hooksPath must stay `{HOOKS_PATH}`"
@@ -372,7 +372,9 @@ def check_git(tokens, found, depth, switches=()):
     if sub in COMMITTING and not (stopping or {"--ff-only", "-h"} & set(args)):
         if switches or found.exported_switches:
             names = ", ".join(sorted(set(switches) | set(found.exported_switches)))
-            found.add(f"hook switches on a commit ({names}) are not allowed: drop them.")
+            found.add(
+                f"hook switches on a commit ({names}) are not allowed: drop them."
+            )
         found.commits = True
         found.unhooked = found.unhooked or not names_hooks
 
@@ -440,7 +442,9 @@ def check_command(words, found, depth, whole):
             continue
         if name == "env":  # its own options and NAME=value, then the command it runs
             j = i + 1
-            while j < len(words) and (words[j].startswith("-") or ASSIGNMENT.match(words[j])):
+            while j < len(words) and (
+                words[j].startswith("-") or ASSIGNMENT.match(words[j])
+            ):
                 m = ASSIGNMENT.match(words[j])
                 if m and redirecting_git_variable(m.group(1)):
                     found.add(

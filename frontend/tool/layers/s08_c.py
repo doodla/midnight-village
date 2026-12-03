@@ -14,7 +14,7 @@ amber = (Rr > 180) & (Gg > 120) & (Bb < 110)
 roof_only = roof_comp & ~post_reg
 near_roof = dil(roof_only, 4)
 near4 = (warm | amber) & near_roof
-wa = (warm | amber)
+wa = warm | amber
 _n, _lab, _st, _ = cv2.connectedComponentsWithStats(wa.astype(np.uint8), connectivity=8)
 touch = np.unique(_lab[dil(roof_only, 3) & wa])
 gal_touch = np.unique(_lab[gal_full & wa & (yy < 400)])
@@ -72,9 +72,16 @@ C_b = plate_s * (1 - a_birds[..., None]) + rgb_birds * a_birds[..., None]
 roof_d = dil(roof_full, 2)
 gal_np = gallows & ~post_reg
 gal_left = gal_np & (xx < 600)
-gal_dd = dil(gal_np, 6) | dil(gallows & post_reg, 3) | (((Rr - Bb) > 12) & (L1 > 110) & dil(gal_left, 12) & ~roof_full) | (dil(gal_left, 14) & (L1 < 120) & (yy < top_s[None, :] - 3) & ~roof_full)
+gal_dd = (
+    dil(gal_np, 6)
+    | dil(gallows & post_reg, 3)
+    | (((Rr - Bb) > 12) & (L1 > 110) & dil(gal_left, 12) & ~roof_full)
+    | (dil(gal_left, 14) & (L1 < 120) & (yy < top_s[None, :] - 3) & ~roof_full)
+)
 hills_zone = (yy >= yb_i[None, :]) & ~band & ~roof_d & ~gal_dd
-hills_zone &= ~(((Rr - Bb) > 12) & (L1 > 80) & dil(gal_left, 18) & (yy >= yb_i[None, :]))
+hills_zone &= ~(
+    ((Rr - Bb) > 12) & (L1 > 80) & dil(gal_left, 18) & (yy >= yb_i[None, :])
+)
 hills_zone &= ~dil(birds, 3)
 # reach under the roofs and gallows: 16 px
 under = dil(roof_full, 16) | gal_dd
@@ -99,11 +106,11 @@ for y in range(H):
     ends = [xs_[i - 1] for i in range(1, len(xs_)) if xs_[i] != xs_[i - 1] + 1] + [
         xs_[-1]
     ]
-    for s0, e0 in zip(starts, ends):
-        lm = visible[y, max(s0 - 6, 0):s0]
-        rm = visible[y, e0 + 1:min(e0 + 7, W)]
-        lv = I[y, max(s0 - 6, 0):s0][lm].mean(0) if lm.any() else None
-        rv = I[y, e0 + 1:min(e0 + 7, W)][rm].mean(0) if rm.any() else None
+    for s0, e0 in zip(starts, ends, strict=False):
+        lm = visible[y, max(s0 - 6, 0) : s0]
+        rm = visible[y, e0 + 1 : min(e0 + 7, W)]
+        lv = I[y, max(s0 - 6, 0) : s0][lm].mean(0) if lm.any() else None
+        rv = I[y, e0 + 1 : min(e0 + 7, W)][rm].mean(0) if rm.any() else None
         if lv is None and rv is None:
             continue
         if lv is None:
@@ -177,7 +184,14 @@ a_gal, rgb_gal = extract(gallows, C_roofs, ring=2, min_contrast=25)
 C_all = C_roofs * (1 - a_gal[..., None]) + rgb_gal * a_gal[..., None]
 C_gb = C_hb
 dd = np.abs(C_all - I)
-print('08 rest diff (float, before 8-bit) max %.1f mean %.3f' % (dd.max(), dd.mean()))
-np.savez_compressed(WORK + 's08_c2_state.npz', a_gal=a_gal, rgb_gal=rgb_gal, a_roof=a_roof, rgb_roof=rgb_roof, C_all=C_all)
-save_rgb(C_all, WORK + 's08_rest_raw.png')
-save_rgb(np.clip(dd * 8, 0, 255), WORK + 's08_diff_x8.png')
+print(f"08 rest diff (float, before 8-bit) max {dd.max():.1f} mean {dd.mean():.3f}")
+np.savez_compressed(
+    WORK + "s08_c2_state.npz",
+    a_gal=a_gal,
+    rgb_gal=rgb_gal,
+    a_roof=a_roof,
+    rgb_roof=rgb_roof,
+    C_all=C_all,
+)
+save_rgb(C_all, WORK + "s08_rest_raw.png")
+save_rgb(np.clip(dd * 8, 0, 255), WORK + "s08_diff_x8.png")

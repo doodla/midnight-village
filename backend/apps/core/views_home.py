@@ -69,7 +69,7 @@ class GuestCreateView(APIView):
         serializer = GuestCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        display_name = serializer.validated_data.get("display_name", "")  # type: ignore[misc]
+        display_name = serializer.validated_data.get("display_name", "")
 
         # Generate display name if not provided or empty
         if not display_name:
@@ -91,7 +91,7 @@ class GuestCreateView(APIView):
                 "access": str(refresh.access_token),
                 "refresh": str(refresh),
                 "user": {
-                    "id": user.id,  # type: ignore[misc]
+                    "id": user.id,
                     "display_name": user.display_name,
                 },
             },
@@ -109,7 +109,7 @@ class MyTableView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
-        return Response({"table": current_table(request.user.id)})  # type: ignore[misc]
+        return Response({"table": current_table(request.user.id)})
 
 
 class OnlineStatsView(APIView):

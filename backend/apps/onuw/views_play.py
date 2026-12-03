@@ -88,7 +88,7 @@ class NightActionView(APIView):
         try:
             errors, answer = submit_choose(
                 game,
-                request.user.id,  # type: ignore[misc]
+                request.user.id,
                 body["picks"],
                 stage,
                 answered,
@@ -139,7 +139,7 @@ class NightResultsSeenView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        stored = acknowledge_night_results(game, request.user.id, seen)  # type: ignore[misc]
+        stored = acknowledge_night_results(game, request.user.id, seen)
         if stored is None:
             return Response(
                 {"detail": "You are not a player in this game."},
@@ -165,7 +165,7 @@ class WaveAdvanceView(APIView):
             )
 
         # Host-only check
-        if not game.lobby.is_host(request.user.id):  # type: ignore[misc]
+        if not game.lobby.is_host(request.user.id):
             return Response(
                 {"detail": "Only the host can force-advance the wave."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -217,7 +217,7 @@ class EndDiscussionView(APIView):
             )
 
         # Host-only check
-        if not game.lobby.is_host(request.user.id):  # type: ignore[misc]
+        if not game.lobby.is_host(request.user.id):
             return Response(
                 {"detail": "Only the host can end the discussion."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -296,7 +296,7 @@ class VoteView(APIView):
                 request.user.id,
                 target_player_id,
                 lock=lock,
-                stage=stage,  # type: ignore[misc]
+                stage=stage,
                 asked=asked,
                 told=told,
             )
@@ -371,7 +371,7 @@ class ReadyView(APIView):
             return refusal
         told: dict[str, Any] = {}
         try:
-            errors = set_ready(game, request.user.id, ready, stage, asked, told)  # type: ignore[misc]
+            errors = set_ready(game, request.user.id, ready, stage, asked, told)
         except WrongStageError:
             return _wrong_stage()
         except ask.StaleRequestError as stale:
@@ -405,7 +405,7 @@ class ForceRevealView(APIView):
             )
 
         # Host-only check
-        if not game.lobby.is_host(request.user.id):  # type: ignore[misc]
+        if not game.lobby.is_host(request.user.id):
             return Response(
                 {"detail": "Only the host can force-reveal votes."},
                 status=status.HTTP_403_FORBIDDEN,

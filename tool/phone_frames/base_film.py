@@ -89,7 +89,7 @@ def commit(ref):
     try:
         return git("rev-parse", "--verify", f"{ref}^{{commit}}")
     except subprocess.CalledProcessError:
-        raise Stop(f"{SAID} {ref!r} is not a commit here (git fetch?)", 2)
+        raise Stop(f"{SAID} {ref!r} is not a commit here (git fetch?)", 2) from None
 
 
 def built_from(run_sh=HERE / "run.sh"):
@@ -213,7 +213,7 @@ def local_imports(start):
 
 def instrument():
     """The tool that plays, by content: run.sh and what phone_frames.py imports."""
-    h = hashlib.sha1()
+    h = hashlib.sha1(usedforsecurity=False)
     for path in [HERE / "run.sh", *local_imports(HERE / "phone_frames.py")]:
         h.update(path.name.encode() + b"\0" + path.read_bytes())
     return h.hexdigest()[:12]
@@ -232,7 +232,9 @@ def key(args, main, tool):
 
 
 def film_name(k):
-    digest = hashlib.sha1(json.dumps(k, sort_keys=True).encode()).hexdigest()[:8]
+    digest = hashlib.sha1(
+        json.dumps(k, sort_keys=True).encode(), usedforsecurity=False
+    ).hexdigest()[:8]
     return f"main-{k['main'][:12]}-{digest}"
 
 

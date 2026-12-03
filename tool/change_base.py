@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """What a change was built on: the one answer every "what did this change do?" check
 compares with. Every tool asks here; a tool that names main itself takes `MAIN` from
 here (test_change_base.py fails one that writes it out).

@@ -2,7 +2,7 @@
 what to keep and given the branch and the diff, and its whole-file read of a long file
 gets the first 150 lines and a note saying how to read the rest (.claude/hooks/builder_context.py).
 
-Run with: python3 .claude/guardrails/tests/test_builder_context.py
+Run with: uv run --no-project python .claude/guardrails/tests/test_builder_context.py
 """
 
 import json
@@ -16,7 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 HOOK = REPO / ".claude" / "hooks" / "builder_context.py"
 sys.path.insert(0, str(REPO / ".claude" / "guardrails"))
-from agent_defs import frontmatter
+from agent_defs import frontmatter  # noqa: E402
 
 
 def git(cwd, *args):

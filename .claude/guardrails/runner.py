@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Single entry point for every guardrail hook.
 
 Reads the hook input on stdin, runs each enabled rule that applies to the
@@ -23,6 +27,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import TypeGuard
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -51,7 +56,7 @@ def applies(rule, event, tool):
     return not getattr(rule, "TOOLS", None) or tool in rule.TOOLS
 
 
-def lead_connector_call(hook):
+def lead_connector_call(hook) -> TypeGuard[dict]:
     """The lead's own MCP call: a crashed runner must not take its connectors away."""
     return (
         isinstance(hook, dict)

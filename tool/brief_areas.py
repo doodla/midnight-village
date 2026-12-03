@@ -343,7 +343,7 @@ def code_part(name: str, others_in) -> list[str]:
     area = AREAS[name]
     files = files_of(area["files"])
     out = [f"## Files ({len(files)})\n"]
-    out += capped(listed(files, size).splitlines(), CODE_CAPS["files"]) + [""]
+    out += [*capped(listed(files, size).splitlines(), CODE_CAPS["files"]), ""]
     if area["model"]:
         model = ROOT / area["model"]
         slices = sorted(
@@ -359,16 +359,17 @@ def code_part(name: str, others_in) -> list[str]:
             "Ordering or concurrency logic here is model-checked: change the model with the code"
             " (docs/dev/models/README.md says when and how).\n"
         )
-        out += capped([f"  {p}" for p in slices], CODE_CAPS["model"]) + [""]
+        out += [*capped([f"  {p}" for p in slices], CODE_CAPS["model"]), ""]
     if area.get("endpoints"):
         out.append("## Where each endpoint is built (from the URL files)\n")
-        out += capped(
-            endpoints(), CODE_CAPS["endpoints"], "read backend/apps/*/urls.py"
-        ) + [""]
+        out += [
+            *capped(endpoints(), CODE_CAPS["endpoints"], "read backend/apps/*/urls.py"),
+            "",
+        ]
     tests = files_of(area["tests"])
     out.append(f"## Tests ({len(tests)})\n")
     listing = listed(tests, lambda p: p) or "  (none of its own)"
-    out += capped(listing.splitlines(), CODE_CAPS["tests"]) + [""]
+    out += [*capped(listing.splitlines(), CODE_CAPS["tests"]), ""]
     out.append("## Who else is in these files (branches on the remote, not merged)\n")
     others = others_in(set(files))
     lines = [f"  {branch}: " + ", ".join(theirs) for branch, theirs in others.items()]
@@ -378,13 +379,13 @@ def code_part(name: str, others_in) -> list[str]:
 
 def endpoints() -> list[str]:
     """`  /api/onuw/me/  views_read.MeView  backend/apps/onuw/views_read.py`, one an endpoint."""
-    mounts = dict(
-        (app, prefix)
+    mounts = {
+        app: prefix
         for prefix, app in re.findall(
             r'path\("([^"]*)", include\("apps\.(\w+)\.urls"\)',
             (ROOT / "backend/config/urls.py").read_text(),
         )
-    )
+    }
     out = []
     for app, prefix in mounts.items():
         text = (ROOT / f"backend/apps/{app}/urls.py").read_text()

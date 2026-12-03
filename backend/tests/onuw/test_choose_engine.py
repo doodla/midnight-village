@@ -241,8 +241,9 @@ class TestReadingTable:
     def test_readings_do_not_depend_on_the_player_id_values(self) -> None:
         a = interpret_choice("Troublemaker", [Pick("player", 5), Pick("player", 6)])
         b = interpret_choice("Troublemaker", [Pick("player", 6), Pick("player", 5)])
-        assert a.targets == {"player_ids": [5, 6]}  # type: ignore[union-attr]
-        assert b.targets == {"player_ids": [6, 5]}  # type: ignore[union-attr]
+        assert a is not None and b is not None
+        assert a.targets == {"player_ids": [5, 6]}
+        assert b.targets == {"player_ids": [6, 5]}
 
 
 class TestWindows:

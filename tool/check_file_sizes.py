@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Fails when a change makes a source file too long to hold in one read.
 
 A file over LIMIT lines is where an agent (or a person) gets lost: it cannot be
@@ -34,7 +38,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import change_base  # noqa: E402
 
 
-
 def checked(path: str) -> bool:
     if path.endswith((".g.dart", ".freezed.dart")):
         return False
@@ -58,7 +61,15 @@ def git(*args: str) -> bytes:
 def has(ref: str) -> bool:
     return (
         subprocess.run(
-            ["git", "-C", str(ROOT), "rev-parse", "-q", "--verify", f"{ref}^{{commit}}"],
+            [
+                "git",
+                "-C",
+                str(ROOT),
+                "rev-parse",
+                "-q",
+                "--verify",
+                f"{ref}^{{commit}}",
+            ],
             capture_output=True,
         ).returncode
         == 0

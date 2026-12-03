@@ -60,7 +60,9 @@ band_under = under_near & dil(mid_vis_hard, 14)
 rdon = mid_vis_hard & ~dil(~mid_vis_hard, 6) & (yy > 450)
 rdon_f = ero(rdon, 2)
 grain_r = grain_field(I, rdon_f, (H, W), rng, sigma_low=3.0, patch=48, step=24)
-base_r = pushpull(rgb_roof, mid_vis_hard & ~dil(~roof_full, 1) & ~dil(L1 > 95, 2), (2, 4, 8, 16, 32))
+base_r = pushpull(
+    rgb_roof, mid_vis_hard & ~dil(~roof_full, 1) & ~dil(L1 > 95, 2), (2, 4, 8, 16, 32)
+)
 fill_r = base_r + grain_r
 # keep the seam straight: fill only within the band
 a_mid = np.maximum(a_mid_vis, band_under.astype(np.float32) * 1.0)
@@ -73,7 +75,7 @@ C_mid = C_gb * (1 - a_mid[..., None]) + rgb_mid * a_mid[..., None]
 C_rest = C_mid * (1 - a_near[..., None]) + rgb_near * a_near[..., None]
 C_rest = C_rest * (1 - a_gal[..., None]) + rgb_gal * a_gal[..., None]
 dd = np.abs(C_rest - I)
-print("08 split rest diff max %.1f mean %.3f" % (dd.max(), dd.mean()))
+print(f"08 split rest diff max {dd.max():.1f} mean {dd.mean():.3f}")
 np.savez_compressed(
     WORK + "s08_d_state.npz",
     a_near=a_near,

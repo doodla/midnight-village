@@ -2,6 +2,7 @@
 
 import cv2
 import numpy as np
+
 from lib import *
 
 I = load(WORK + "dawn-gallows.jpg")
@@ -30,7 +31,9 @@ def ero(m, n):
 
 # ---------- roofs: the dark component without the gallows' own dark edges ----------
 dark2 = dark & ~(gal_full & (yy < 405))
-_n, _lab, _st, _ = cv2.connectedComponentsWithStats(dark2.astype(np.uint8), connectivity=8)
+_n, _lab, _st, _ = cv2.connectedComponentsWithStats(
+    dark2.astype(np.uint8), connectivity=8
+)
 _big = 1 + np.argmax(_st[1:, cv2.CC_STAT_AREA])
 roof_comp = _lab == _big
 # ---------- roof top profile (roofs minus the gallows post) ----------
@@ -57,13 +60,13 @@ yb = np.zeros(W, np.float32)
 for x in range(W):
     col = skyish[:, x]
     y = 235
-    while y < H - 8 and (col[y] or col[y:y + 8].any()):
+    while y < H - 8 and (col[y] or col[y : y + 8].any()):
         y += 1
     yb[x] = y
 # smooth/despike: median then interpolate over gallows columns
 yb_m = cv2.medianBlur(yb.reshape(1, -1), 5).ravel()
 gcols = gallows[255:420].sum(0) > 0
-gcols = np.convolve(gcols.astype(float), np.ones(7), 'same') > 0
+gcols = np.convolve(gcols.astype(float), np.ones(7), "same") > 0
 ok = ~gcols & (yb_m > 255)
 xs = np.arange(W)
 yb_i = np.interp(xs, xs[ok], yb_m[ok])
@@ -88,11 +91,16 @@ okx = ~np.isnan(y_t)
 print("band columns", okx.sum(), "x range", xs[okx].min(), xs[okx].max())
 y_t_i = np.interp(xs[600:], xs[okx], y_t[okx])
 y_b_i = np.interp(xs[600:], xs[okx], y_b[okx])
+
+
 # the edges of the band are soft paper edges: smooth the per-column jitter
 def _sm(v):
     from scipy.ndimage import median_filter
-    v = median_filter(v.astype(np.float32), size=15, mode='nearest')
+
+    v = median_filter(v.astype(np.float32), size=15, mode="nearest")
     return cv2.GaussianBlur(v.reshape(1, -1), (0, 0), 3).ravel()
+
+
 y_t_i = _sm(y_t_i)
 y_b_i = _sm(y_b_i)
 for k, x in enumerate(range(600, W)):
@@ -108,10 +116,16 @@ sun_hole = (dsun < sr + 7) & band
 # ---------- sky plate ----------
 above = yy < yb_i[None, :]
 bird_d = dil(birds, 3)
-gal_d = dil(gallows & ~post_reg, 7) | dil(gallows & post_reg, 3) | (((I[..., 0] - I[..., 2]) > 12) & dil(gallows & ~post_reg & (xx < 600), 12))
+gal_d = (
+    dil(gallows & ~post_reg, 7)
+    | dil(gallows & post_reg, 3)
+    | (((I[..., 0] - I[..., 2]) > 12) & dil(gallows & ~post_reg & (xx < 600), 12))
+)
 above_in = yy < (yb_i[None, :] - 6)
 band_in = cv2.erode(band.astype(np.uint8), np.ones((11, 1), np.uint8)).astype(bool)
-valid_sky = (above_in | band_in) & ~bird_d & ~gal_d & ~roof_zone & ~sun_hole & ~dil(dark, 4)
+valid_sky = (
+    (above_in | band_in) & ~bird_d & ~gal_d & ~roof_zone & ~sun_hole & ~dil(dark, 4)
+)
 valid_sky &= yy < 470
 # row interpolation across narrow holes keeps the band's horizontal structure; smooth pushpull for the rest
 plate_base = pushpull(I, valid_sky, (2, 4, 8, 16, 32, 64, 128, 256))

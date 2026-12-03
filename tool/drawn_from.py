@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """What the hand-over's pictures are drawn from (tool/handover_pictures.py), read from the
 drawing itself, never from a folder's name:
 
@@ -129,7 +133,7 @@ def closure(root: Path, commit: str) -> set[str]:
     while frontier:
         texts = blobs(root, [files[p] for p in frontier])
         following = []
-        for path, text in zip(frontier, texts):
+        for path, text in zip(frontier, texts, strict=True):
             for target in targets(path, text, package):
                 if target in files and target not in seen:
                     seen.add(target)

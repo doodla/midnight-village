@@ -16,7 +16,8 @@ User = get_user_model()
 def get_user_from_token(token_str: str):
     """Validate a JWT access token and return the associated user."""
     try:
-        token = AccessToken(token_str)  # pyrefly: ignore[bad-argument-type]
+        # simplejwt's own annotation wants a Token here; it takes the encoded string too.
+        token = AccessToken(token_str)  # ty: ignore[invalid-argument-type]
         return User.objects.get(id=token["user_id"])
     except Exception:
         return AnonymousUser()
