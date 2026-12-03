@@ -23,3 +23,15 @@ The pop-up direction on the other three hard changes: `scene-vote-1.mp4` (the vo
 Each shows four places: loading, a tap on its way, not sent, the server lost.
 
 `source/` needs the stills from `just screens` and the art from `docs/design/art/` copied beside it.
+
+## Round 2 (the lead's pick: pop-up with the sky turning in the top band; one lantern)
+
+`round2-scene-dawn.mp4`, `round2-scene-dusk.mp4`, `round2-scene-end.mp4`: each plays twice at real speed, then once held.
+The screen's parts fold flat where they stand; one disc leaves, a sheet of sky paper turns down from the top edge behind
+the roofs, one disc arrives; the next screen's parts stand up. No tear, no wipe, one disc at a time.
+`round2-lantern.mp4`: the server lost with the table still showing (the lantern is let down from the header, goes out,
+"Try again" alone, relit, drawn back up), then a tap on its way (the button itself lights).
+
+`art/`: made by hand in code (`board/design-partner/source/makeart.py`), no image model: `sun_warm.png` (cut shapes, the grain of the moon's
+own paper), `sky_evening.png`, `sky_reddusk.png`, `sky_night.png` (torn bands, the grain of the dawn sky plate). The roofs
+are the dawn picture's own two roof layers; the gallows only in the vote's end.

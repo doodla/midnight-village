@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Scene mocks, round 2</title>
+<style>
+@font-face{font-family:Figtree;src:url(fonts/Figtree-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Gloock;src:url(fonts/Gloock-Regular.ttf)}
+html,body{margin:0;background:#0b0c1c;overflow:hidden}
+#film{width:780px;height:1800px;position:relative;background:#0b0c1c}
+#phone{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(2);transform-origin:0 0;overflow:hidden;background:#14172F}
+.full{position:absolute;left:0;top:0;width:390px;height:844px}
+.p{perspective:1100px}
+.band{position:absolute;left:0;width:390px;background-size:390px 844px;transform-origin:50% 100%;backface-visibility:hidden}
+.band i{position:absolute;inset:0;background:#07091A;opacity:0}
+img{position:absolute;max-width:none}
+#cap{position:absolute;left:0;top:1688px;width:780px;height:112px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;box-sizing:border-box;color:#E9E2D0}
+#cap b{font:400 44px Gloock}#cap span{font:600 30px Figtree;color:#E3A13A}
+</style>
+<div id="film"><div id="phone"></div><div id="cap"><b id="capL"></b><span id="capR"></span></div></div>
+<script>
+const q=new URLSearchParams(location.search);const CHANGE=q.get('c')||'dawn';
+const W=390,H=844,phone=document.getElementById('phone');
+const E=(tag,cls,css,parent)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(css)e.style.cssText=css;(parent||phone).appendChild(e);return e};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const out3=x=>1-Math.pow(1-x,3),in3=x=>x*x*x,io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back=x=>{const c1=1.1,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const bez=(a,b,c,u)=>[(1-u)*(1-u)*a[0]+2*(1-u)*u*b[0]+u*u*c[0],(1-u)*(1-u)*a[1]+2*(1-u)*u*b[1]+u*u*c[1]];
+const SKY={night:'sky_night',dawn:'dawn-gallows-sky_plate',evening:'sky_evening',red:'sky_reddusk'};
+const CH={
+ dawn:{title:'Night to day',before:'06-night-board',after:'08-talk-slept',
+  bandsB:[[0,92],[92,322],[322,530],[530,750],[750,844]],bandsA:[[0,92],[92,400],[400,580],[580,740],[740,844]],
+  skyA:'night',skyB:'dawn',out:'moon',inn:'sun'},
+ dusk:{title:'The game starts',before:'02-table',after:'04-your-card',
+  bandsB:[[0,218],[218,360],[360,480],[480,750],[750,844]],bandsA:[[0,92],[92,722],[722,844]],
+  skyA:'evening',skyB:'night',out:'sun',inn:'moon'},
+ end:{title:'The vote ends',before:'09-vote',after:'end-start',
+  bandsB:[[0,92],[92,300],[300,540],[540,745],[745,844]],bandsA:[[0,170],[170,470],[470,690],[690,844]],
+  skyA:'dawn',skyB:'red',out:'sun',inn:null,gallows:true},
+}[CHANGE];
+// the stage: sky paper, the disc, the village's roofs (the game's own layers)
+const DS=1.1,DX=-395*1.1;
+const stage=E('div','full');
+const sky=(k)=>{const i=E('img','', 'left:0;top:0;width:610px;height:470px',null);i.src='art/'+SKY[k]+'.webp';return i};
+const skyA=sky(CH.skyA);skyA.style.left='-110px';stage.appendChild(skyA);
+const flapBox=E('div','full p','perspective-origin:50% 0',stage);
+const flap=E('div','', 'position:absolute;left:-110px;top:0;width:610px;height:470px;transform-origin:50% 0;overflow:hidden;backface-visibility:hidden',flapBox);
+const skyB=sky(CH.skyB);flap.appendChild(skyB);const flapShade=E('div','', 'position:absolute;inset:0;background:#07091A',flap);
+const disc=(kind)=>{if(!kind)return null;const d=E('img','',kind==='sun'?'left:-82px;top:-82px;width:164px':'left:-72px;top:-72px;width:144px',stage);d.src=kind==='sun'?'art/sun_warm.webp':'art/moon-cut.webp';return d};
+const dOut=disc(CH.out),dIn=disc(CH.inn);
+const lay=(n,b)=>{const i=E('img','',`left:0;top:0;transform-origin:0 0;transform:translate(${DX-(b||0)*DS}px,${-(b||0)*DS}px) scale(${DS})`,stage);i.src='art/dawn-gallows-'+n+'.webp';return i};
+lay('roofs_mid_bleed12',12);if(CH.gallows)lay('gallows');lay('roofs_near_bleed12',12);
+const bands=(name,list,box)=>list.map(([a,b])=>{const d=E('div','band',`top:${a}px;height:${b-a}px;background-image:url(stills/${name}.png);background-position:0 ${-a}px`,box);d.shade=E('i','','',d);return d});
+const boxA=E('div','full p'),bA=bands(CH.after,CH.bandsA,boxA);
+const boxB=E('div','full p'),bB=bands(CH.before,CH.bandsB,boxB);
+
+const HOLD_AT=560;
+function render(t,real,env){
+  const sway=Math.sin(real/1000*Math.PI*2/2.4)*env;
+  // the disc is the clock of the whole change: one leaves, the sky paper turns down, one arrives
+  if(dOut){const end=CH.inn?400:780,u=CH.inn?in3(seg(t,0,end)):io(seg(t,60,end));
+    const p=CH.inn?bez([292,150],[350,190],[372,470],u):bez([285,120],[330,200],[318,400],u);
+    const s=(!CH.inn)?sway*3:0;dOut.style.transform=`translate(${p[0]+s}px,${p[1]}px) rotate(${u*18}deg)`;dOut.style.visibility=(CH.inn&&u>=1)?'hidden':'visible'}
+  const f=io(seg(t,CH.inn?210:300,CH.inn?500:620));
+  flap.style.transform=`rotateX(${-(1-f)*88}deg)`;flap.style.visibility=f<=0?'hidden':'visible';flapShade.style.opacity=(1-f)*.6;
+  if(dIn){const u=out3(seg(t,330,1000));const p=bez([40,470],[70,120],[205,104],u);
+    dIn.style.transform=`translate(${p[0]+sway*4}px,${p[1]+Math.abs(sway)*-2}px) rotate(${-24+u*24+sway*2}deg)`;dIn.style.visibility=t<330?'hidden':'visible'}
+  bB.forEach((b,i)=>{const p=in3(seg(t,i*36,i*36+240));b.style.transform=`rotateX(${-p*90}deg)`;b.shade.style.opacity=p*.75;b.style.visibility=p>=1?'hidden':'visible'});
+  const n=bA.length;bA.forEach((b,i)=>{const k=n-1-i,a=HOLD_AT+20+k*(140/n),p=seg(t,a,a+270),e=back(p);b.style.transform=`rotateX(${-(1-e)*90}deg)`;b.shade.style.opacity=(1-clamp(p*1.3))*.7;b.style.visibility=p<=0?'hidden':'visible'});
+}
+const FPS=30;
+const PARTS=q.get('parts')==='real'?[{label:CH.title,pre:900,hold:0,rate:1,post:1500},{label:CH.title,pre:700,hold:0,rate:1,post:1500},{label:'Slow server: it waits here',pre:700,hold:3200,rate:1,post:1300}]
+ :[{label:CH.title,pre:900,hold:0,rate:1,post:1500}];
+let total=0;PARTS.forEach(p=>{p.start=total;p.dur=p.pre+1000/p.rate+p.hold+p.post;total+=p.dur});
+window.TOTAL_FRAMES=Math.round(total/1000*FPS);
+window.setFrame=i=>{const ms=i*1000/FPS;let P=PARTS[PARTS.length-1];for(const p of PARTS)if(ms<p.start+p.dur){P=p;break}
+  let local=ms-P.start-P.pre,t,env=0;
+  if(local<0)t=0;else{const pre=HOLD_AT/P.rate;
+    if(local<pre)t=local*P.rate;else if(local<pre+P.hold){t=HOLD_AT;const h=local-pre;env=Math.min(1,h/500,(P.hold-h)/300)}
+    else t=Math.min(1000,HOLD_AT+(local-pre-P.hold)*P.rate)}
+  render(t,ms,Math.max(0,env));
+  document.getElementById('capL').textContent=P.label;document.getElementById('capR').textContent=P.hold?'held':'real speed'};
+window.setFrame(+(q.get('f')||0));
+</script>

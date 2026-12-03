@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Waiting sign, round 2</title>
+<style>
+@font-face{font-family:Figtree;src:url(fonts/Figtree-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Gloock;src:url(fonts/Gloock-Regular.ttf)}
+html,body{margin:0;background:#0b0c1c;overflow:hidden}
+#film{width:780px;height:1800px;position:relative}
+#phone{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(2);transform-origin:0 0;overflow:hidden}
+#bg,#fx{position:absolute;inset:0;background-size:390px 844px}#fx *{position:absolute}
+#cap{position:absolute;left:0;top:1688px;width:780px;height:112px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;box-sizing:border-box;color:#E9E2D0}
+#cap b{font:400 44px Gloock}#cap span{font:600 30px Figtree;color:#E3A13A}
+</style>
+<div id="film"><div id="phone"><div id="bg"></div><div id="fx"></div></div><div id="cap"><b id="capL"></b><span id="capR">One lantern</span></div></div>
+<script>
+const fx=document.getElementById('fx'),bg=document.getElementById('bg');
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),out3=x=>1-Math.pow(1-x,3);
+function lantern(x,y,w,cord,lit,angle){const h=w*1.45,cap=w*.2;
+  return `<div style="left:${x}px;top:${y}px;transform-origin:0 0;transform:rotate(${angle}deg)">
+  ${lit>0?`<div style="left:${-w*2.2}px;top:${cord+cap+h/2-w*2.2}px;width:${w*4.4}px;height:${w*4.4}px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,196,110,${.5*lit}),rgba(227,161,58,0))"></div>`:''}
+  <div style="left:-1px;top:0;width:2px;height:${cord}px;background:#3b2e22"></div>
+  <div style="left:${-w/2+3}px;top:${cord+cap+4}px;width:${w}px;height:${h}px;border-radius:${w*.34}px;background:rgba(7,9,26,.6)"></div>
+  <div style="left:${-w*.32}px;top:${cord}px;width:${w*.64}px;height:${cap}px;background:#3b2e22"></div>
+  <div style="left:${-w/2}px;top:${cord+cap}px;width:${w}px;height:${h}px;border-radius:${w*.34}px;background:${lit>0?'#E9E2D0':'#BFB69F'};overflow:hidden">
+   <div style="inset:0;background:radial-gradient(circle at 50% 58%,rgba(255,220,140,${lit}) 0,rgba(227,161,58,${lit*.95}) 50%,rgba(227,161,58,${lit*.3}) 100%)"></div>
+   <div style="left:0;right:0;top:33%;height:1.5px;background:rgba(59,46,34,.5)"></div><div style="left:0;right:0;top:66%;height:1.5px;background:rgba(59,46,34,.5)"></div></div>
+  <div style="left:${-w*.32}px;top:${cord+cap+h}px;width:${w*.64}px;height:${cap}px;background:#3b2e22"></div></div>`}
+const smoke=(x,y,t)=>{const u=out3(seg(t,0,1300));return `<svg style="left:${x-14}px;top:${y-40-u*8}px;opacity:${.2+.6*u}" width="28" height="40" viewBox="0 0 28 40"><path d="M14 40c-7-7 7-10 1-17s6-9 0-15c-3-3 0-8 0-8" fill="none" stroke="#E9E2D0" stroke-width="3" stroke-linecap="round" stroke-dasharray="${u*70} 70"/></svg>`};
+// a pinned scrap of bone paper: the one message, at the app's button type size
+const scrap=(x,y,txt,k)=>`<div style="left:${x}px;top:${y}px;transform:rotate(-1.5deg) translateY(${(1-k)*-10}px);opacity:${k};background:#E9E2D0;color:#14172F;font:600 17px Figtree;padding:13px 18px;box-shadow:2px 4px 0 rgba(7,9,26,.6);clip-path:polygon(0 4%,8% 0,30% 5%,55% 0,80% 4%,100% 0,98% 96%,75% 100%,45% 95%,20% 100%,2% 96%)">${txt}<div style="left:50%;top:3px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#3b2e22"></div></div>`;
+const SITS=[
+ {cap:'Lost the server',bg:'08-talk-slept',len:9000,draw(t){const x=195,y=84;let h='';
+   // 0.3 s: the lantern is let down on its cord, lit, swinging: the phone is trying by itself
+   const down=out3(seg(t,300,700));const cord=6+down*22;
+   const failing=t>3600,retry=t>6200,back=t>8000;
+   const lit=failing&&!retry?1-seg(t,3600,3750):retry?out3(seg(t,6200,6600)):.8+.2*Math.sin(t/240);
+   const amp=failing&&!retry?12*(1-seg(t,3600,4600)):12;
+   const ang=Math.sin((t-300)/1000*Math.PI*2/1.7)*amp;
+   const up=back?out3(seg(t,8000,8400)):0;
+   if(t>300)h+=`<div style="left:0;top:83px;width:390px;height:300px;overflow:hidden"><div style="inset:0;transform:translateY(${-(1-down)*70-up*90}px)">`+lantern(x,1,30,cord,lit,ang)+'</div></div>';
+   if(failing&&!retry){h+=smoke(x,y+34,t-3600);h+=scrap(232,104,'Try again',out3(seg(t,3900,4200)))}
+   if(retry&&t<6500){const k=seg(t,6200,6500);h+=scrap(232,104,'Try again',1-k);h+=`<div style="left:262px;top:112px;width:36px;height:36px;border-radius:50%;border:2px solid rgba(233,226,208,${1-k});transform:scale(${.6+k})"></div>`}
+   return h}},
+ {cap:'A tap on its way',bg:'02-table',len:4200,draw(t){
+   // the plaque itself presses in and lights from inside; nothing small to find
+   const on=t>600&&t<3600;const k=on?out3(seg(t,600,690)):1-seg(t,3600,3760);
+   const breathe=.55+.45*Math.sin((t-600)/1000*Math.PI*2/1.2);
+   return `<div style="left:92px;top:${762}px;width:276px;height:${62}px;background:radial-gradient(ellipse at 50% 50%,rgba(255,236,170,${k*.75*breathe}) 0,rgba(255,214,120,${k*.35*breathe}) 55%,rgba(255,214,120,0) 100%);mix-blend-mode:screen"></div>
+   <div style="left:92px;top:814px;width:276px;height:10px;background:rgba(7,9,26,${k*.55})"></div>
+   ${t>500&&t<800?`<div style="left:212px;top:775px;width:36px;height:36px;border-radius:50%;border:2px solid rgba(20,23,47,${1-seg(t,500,800)});transform:scale(${.6+seg(t,500,800)})"></div>`:''}`}},
+];
+const FPS=30;let total=0;SITS.forEach(s=>{s.start=total;total+=s.len});window.TOTAL_FRAMES=Math.round(total/1000*FPS);
+window.setFrame=i=>{const ms=i*1000/FPS;let S=SITS[SITS.length-1];for(const s of SITS)if(ms<s.start+s.len){S=s;break}
+ fx.innerHTML=S.draw(ms-S.start);bg.style.backgroundImage=`url(stills/${S.bg}.png)`;document.getElementById('capL').textContent=S.cap};
+window.setFrame(0);
+</script>
