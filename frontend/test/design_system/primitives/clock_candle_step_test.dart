@@ -156,11 +156,42 @@ void main() {
     share.value = 0.5 + _stepOf(0.5, 1);
     await tester.pump();
     expect(
-      tester.binding.hasScheduledFrame,
-      isTrue,
+      SchedulerBinding.instance.transientCallbackCount,
+      greaterThan(0),
       reason: 'the target is under a pixel from 0.5 but far from the candle',
     );
-    expect(_flameScale(tester), closeTo(drawn, 0.2));
+    expect(_flameScale(tester), closeTo(drawn, 1e-6));
     await tester.pump(Motion.settle);
+  });
+
+  testWidgets('movedBy is never less than the drawn candle moves', (
+    tester,
+  ) async {
+    final share = await _pump(tester, 0.8);
+    Rect wax() =>
+        tester.getRect(find.byKey(const ValueKey(ClockCandlePart.wax)));
+    Rect flame() => tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey(ClockCandlePart.flame)),
+        matching: find.byType(Image),
+      ),
+    );
+    double far(Rect a, Rect b) => [
+      (a.left - b.left).abs(),
+      (a.top - b.top).abs(),
+      (a.right - b.right).abs(),
+      (a.bottom - b.bottom).abs(),
+    ].reduce((x, y) => x > y ? x : y);
+    final (wax0, flame0) = (wax(), flame());
+    share.value = 0.3;
+    await tester.pumpAndSettle();
+    final moved = [
+      far(wax0, wax()),
+      far(flame0, flame()),
+    ].reduce((x, y) => x > y ? x : y);
+    expect(
+      ClockCandle.movedBy(_skin, 0.8, 0.3),
+      greaterThanOrEqualTo(moved - 1e-9),
+    );
   });
 }
