@@ -212,35 +212,32 @@ void main() {
     });
 
     testWidgets(
-      'a tap in the first frames reaches the talk\'s own button (a night '
-      'that told nothing: no sheet comes up over it) and settles the dawn',
+      'a tap in the first frames settles the dawn and presses nothing under '
+      'the night sheet; the next tap reaches the talk\'s button at once',
       (tester) async {
         final s = await _atNight(tester);
         s.answerMe(recordedMe('me_discussion_choose_villager'));
         s.resume();
         await _begun(tester, find.byType(TalkScreen));
-        await tester.pump(_ms * 60);
+        await tester.pump(_ms * 17);
         expect(find.byType(NightBoard), findsOneWidget, reason: 'mid-scene');
         s.answerPost('/ready/', 'game/ready_talk');
-        // The night board, still showing, has a button too: the talk's own.
         final ready = find.descendant(
           of: find.byType(TalkScreen),
           matching: find.byType(PrimaryButton),
         );
-        await pressAtLikeAFinger(tester, _rest(tester, ready));
-        await tester.pump();
-        expect(
-          tester.widget<PrimaryButton>(ready).label,
-          CommonCopy.readyDone,
-          reason: 'on the tap, mid-scene',
-        );
-        await tester.pump(_ms * 20);
-        expect(s.posts('/ready/'), 1, reason: 'sent mid-scene');
+        final at = _rest(tester, ready);
+        await pressAtLikeAFinger(tester, at);
         expect(
           find.byType(NightBoard),
           findsNothing,
           reason: 'the touch settled the dawn',
         );
+        expect(s.posts('/ready/'), 0, reason: 'its button was not in sight');
+        await pressAtLikeAFinger(tester, at);
+        expect(tester.widget<PrimaryButton>(ready).label, CommonCopy.readyDone);
+        await tester.pump(_ms * 20);
+        expect(s.posts('/ready/'), 1);
         await s.close(tester);
       },
     );

@@ -70,9 +70,10 @@ class FieldRecorder implements PerfRecorder {
   final frames = <String, FrameStats>{};
 
   /// The frames drawn while a change of screen moved, per declared change
-  /// (`PhaseChange.name`): kept here for the speed report, not sent.
+  /// (`PhaseChange.name`): kept here, not sent (the server's summary has no
+  /// place for them yet).
   final moves = <String, FrameStats>{};
-  final _moving = <({String name, double from, double? to})>[];
+  final _moving = <({Object who, String name, double from, double? to})>[];
 
   /// When the app's first frame was drawn (ms since the page opened).
   double? firstFrameAt;
@@ -402,22 +403,22 @@ class FieldRecorder implements PerfRecorder {
   }
 
   @override
-  void moving(String? change) {
+  void moving(Object who, String? change) {
     final at = now();
-    if (_moving.lastOrNull case final last? when last.to == null) {
-      _moving.last = (name: last.name, from: last.from, to: at);
-    }
-    if (change != null) _keep(_moving, (name: change, from: at, to: null), 64);
-  }
-
-  String? _moveAt(double at) {
-    for (final move in _moving.reversed) {
-      if (move.from <= at) {
-        return move.to == null || at <= move.to! ? move.name : null;
+    for (final (i, move) in _moving.indexed) {
+      if (move.who == who && move.to == null) {
+        _moving[i] = (who: who, name: move.name, from: move.from, to: at);
       }
     }
-    return null;
+    if (change != null) {
+      _keep(_moving, (who: who, name: change, from: at, to: null), 64);
+    }
   }
+
+  Iterable<String> _movesAt(double at) => {
+    for (final move in _moving)
+      if (move.from <= at && (move.to == null || at <= move.to!)) move.name,
+  };
 
   /// Told each new screen's name (the quiet mode's beacon: `FieldBeacon`).
   void Function(String screen)? screenChanged;
@@ -467,7 +468,7 @@ class FieldRecorder implements PerfRecorder {
             total,
             rest: rest,
           );
-      if (_moveAt(start) case final change?) {
+      for (final change in _movesAt(start)) {
         moves
             .putIfAbsent(change, FrameStats.new)
             .add(

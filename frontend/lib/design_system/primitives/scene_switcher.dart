@@ -27,12 +27,11 @@ part 'scene_switcher_edge.dart';
 /// seen through another. A crossfade fades the new screen in over the old,
 /// which stays whole. A declared sky is drawn between the two.
 ///
-/// Nothing in here waits or blocks. The arriving screen is in the tree and
-/// takes touches from the first frame, where it will rest (its slide does not
-/// move what a touch lands on), even while the other still covers it; the
-/// leaving screen and the edge are for the eyes only (no touch, no
-/// semantics), and everything that moves is a slide or one fade of a layer
-/// already painted.
+/// Nothing in here waits or blocks. The arriving screen is in the tree from
+/// the first frame, where it will rest (its slide does not move what a touch
+/// lands on); the leaving screen and the edge are for the eyes only (no
+/// touch, no semantics), and everything that moves is a slide or one fade of
+/// a layer already painted.
 ///
 /// - [held]: the arriving screen's data is not there yet. Its frame is what
 ///   arrives; the change goes to its `holdAt` and finishes when [held] goes,
@@ -42,8 +41,10 @@ part 'scene_switcher_edge.dart';
 ///   refusing): the change runs back from where it is.
 /// - [late]: how far into this change the table already is; a phone that
 ///   comes late plays only the landing, or past its end shows the screen.
-/// - A touch on the arriving screen, or the next change, settles the change
-///   at once; the next one then plays from the settled screen.
+/// - A touch during the change, or the next change, settles it at once. A
+///   touch before the arriving screen has landed presses nothing in it (its
+///   control is not in sight yet); the next one does. The next change plays
+///   from the settled screen.
 /// - Reduce motion ([Motion.within]): one crossfade of the change's
 ///   `reduced` (none: a cut).
 class SceneSwitcher<T> extends StatefulWidget {
@@ -132,6 +133,15 @@ class _Run<T> {
   Animation<double> dim = kAlwaysDismissedAnimation;
 
   SceneKind? get scene => plain ? null : change.scene;
+
+  /// Where on its clock the arriving screen has landed: a scene's sheet at
+  /// rest, or the first land beat's start; a touch before it presses nothing.
+  double get landed {
+    if (plain || change.length == Duration.zero) return 0;
+    if (scene != null) return SceneSwitcher.move;
+    return change.landsAt.inMicroseconds / change.length.inMicroseconds;
+  }
+
   T get shown => back ? from : to;
   T get other => back ? to : from;
 
@@ -206,8 +216,12 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   /// leaving, in whatever layer it is then in.
   var _key = GlobalKey();
 
+  /// This switcher's own record of its moves ([Perf.recorder]).
+  final _moves = Object();
+
   @override
   void dispose() {
+    if (_run != null) Perf.recorder.moving(_moves, null);
     _run?.dispose();
     super.dispose();
   }
@@ -218,7 +232,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     if (run == null) return _key;
     _run = null;
     _key = run.back ? run.fromKey : run.toKey;
-    Perf.recorder.moving(null);
+    Perf.recorder.moving(_moves, null);
     // Not from inside the controller's own notification.
     scheduleMicrotask(run.dispose);
     return _key;
@@ -294,7 +308,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       plain: reduce,
     )..kept = old.child;
     _run = next;
-    Perf.recorder.moving(change.name);
+    Perf.recorder.moving(_moves, change.name);
     next.controller.addStatusListener((status) => _status(next, status));
     if (next.back) {
       next.controller.value = 1;
@@ -322,6 +336,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
             slide: const AlwaysStoppedAnimation(Offset.zero),
             arrival: null,
             onTouch: null,
+            landed: 0,
             child: widget.child,
           ),
         ],
@@ -338,6 +353,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.fromSlide,
       arrival: null,
       onTouch: run.back ? _touched : null,
+      landed: 0,
       child: run.back ? widget.child : run.kept!,
     );
     final to = _Layer(
@@ -350,6 +366,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.toSlide,
       arrival: run.arrival,
       onTouch: run.back ? null : _touched,
+      landed: run.back ? 0 : run.landed,
       child: run.back ? run.kept! : widget.child,
     );
     final dim = _Dim(
@@ -395,7 +412,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 /// keeps its state from arriving to leaving. The [live] one is the screen
 /// shown: never behind anything that stops a touch, its semantics in from
 /// the first frame, and what it slides does not move where a touch lands; a
-/// touch on it settles the change ([onTouch]). The other is for the eyes
+/// touch on it while it moves settles the change ([onTouch]), and reaches
+/// nothing in it before its clock is at [landed]. The other is for the eyes
 /// only.
 class _Layer extends StatelessWidget {
   const _Layer({
@@ -408,6 +426,7 @@ class _Layer extends StatelessWidget {
     required this.slide,
     required this.arrival,
     required this.onTouch,
+    required this.landed,
     required this.child,
   });
 
@@ -419,6 +438,7 @@ class _Layer extends StatelessWidget {
   final Animation<Offset> slide;
   final Animation<double>? arrival;
   final VoidCallback? onTouch;
+  final double landed;
   final Widget child;
 
   @override
@@ -430,22 +450,29 @@ class _Layer extends StatelessWidget {
         excluding: !live,
         child: Listener(
           onPointerDown: onTouch == null ? null : (_) => onTouch!(),
-          child: SlideTransition(
-            position: slide,
-            transformHitTests: !live,
-            child: FadeTransition(
-              opacity: ink,
-              alwaysIncludeSemantics: true,
-              child: RepaintBoundary(
-                child: ChangeScope(
-                  change: change,
-                  clock: clock,
-                  leaving: leaving,
-                  live: live,
-                  child: SceneArrival(
-                    progress: arrival,
-                    scene: arrival == null ? null : clock,
-                    child: child,
+          child: ListenableBuilder(
+            listenable: clock,
+            builder: (context, child) => AbsorbPointer(
+              absorbing: onTouch != null && clock.value < landed,
+              child: child,
+            ),
+            child: SlideTransition(
+              position: slide,
+              transformHitTests: !live,
+              child: FadeTransition(
+                opacity: ink,
+                alwaysIncludeSemantics: true,
+                child: RepaintBoundary(
+                  child: ChangeScope(
+                    change: change,
+                    clock: clock,
+                    leaving: leaving,
+                    live: live,
+                    child: SceneArrival(
+                      progress: arrival,
+                      scene: arrival == null ? null : clock,
+                      child: child,
+                    ),
                   ),
                 ),
               ),

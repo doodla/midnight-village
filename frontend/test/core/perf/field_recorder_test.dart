@@ -175,9 +175,9 @@ void main() {
       rasterFinishWallTime: ((startMs + totalMs) * 1000).round(),
     );
     t = 100;
-    recorder.moving('dawn');
+    recorder.moving(#shell, 'dawn');
     t = 400;
-    recorder.moving(null);
+    recorder.moving(#shell, null);
     recorder.takeTimings([frame(50, 10), frame(150, 40), frame(300, 8)]);
     recorder.takeTimings([frame(500, 60)]);
     final dawn = recorder.moves['dawn']!;
@@ -187,6 +187,29 @@ void main() {
     expect(recorder.frames['talk']!.frames, 4, reason: 'and per screen');
     recorder.clear();
     expect(recorder.moves, isEmpty);
+  });
+
+  test('two switchers moving at once: each settles only its own change', () {
+    var t = 0.0;
+    final recorder = FieldRecorder(now: () => t, controlAt: (_, _) => null);
+    FrameTiming frame(double startMs) => FrameTiming(
+      vsyncStart: (startMs * 1000).round(),
+      buildStart: (startMs * 1000).round(),
+      buildFinish: (startMs * 1000 + 2000).round(),
+      rasterStart: (startMs * 1000 + 2000).round(),
+      rasterFinish: (startMs * 1000 + 8000).round(),
+      rasterFinishWallTime: (startMs * 1000 + 8000).round(),
+    );
+    t = 100;
+    recorder.moving(#home, 'crossfade');
+    recorder.moving(#shell, 'dawn');
+    t = 200;
+    recorder.moving(#home, null);
+    t = 400;
+    recorder.moving(#shell, null);
+    recorder.takeTimings([frame(150), frame(300)]);
+    expect(recorder.moves['crossfade']!.frames, 1);
+    expect(recorder.moves['dawn']!.frames, 2);
   });
 
   test('a path loses its ids, codes and query', () {

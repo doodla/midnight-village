@@ -273,9 +273,10 @@ void main() {
     });
   });
 
-  group('a tap in the scene lands on the arriving screen at once', () {
+  group('a tap before the arriving screen has landed settles the scene and '
+      'presses nothing; the next tap presses at once', () {
     for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
-      for (final at in [0, 60, 250, 480]) {
+      for (final at in [0, 17, 60, 250]) {
         testWidgets('$from to $to, $at ms in', (tester) async {
           final taps = <String, int>{};
           await tester.pumpWidget(_app(from, taps));
@@ -285,12 +286,29 @@ void main() {
           if (at > 0) await tester.pump(ms * at);
           expect(find.byKey(Key('button-$from')), findsOneWidget);
           await pressAtLikeAFinger(tester, rest);
-          await tester.pump();
-          expect(taps[to], 1, reason: 'the new screen took the tap');
-          expect(taps[from], isNull, reason: 'the old one is for the eyes');
-          await tester.pump(scene);
+          expect(taps, isEmpty, reason: 'its control was not in sight');
+          expect(find.byKey(Key('button-$from')), findsNothing);
+          expect(_edge, findsNothing, reason: 'settled');
+          await pressAtLikeAFinger(tester, rest);
+          expect(taps, {to: 1}, reason: 'a fresh tap, with no wait');
         });
       }
+    }
+  });
+
+  group('a tap once the arriving screen has landed presses it', () {
+    for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
+      testWidgets('$from to $to', (tester) async {
+        final taps = <String, int>{};
+        await tester.pumpWidget(_app(from, taps));
+        final rest = tester.getCenter(find.byKey(Key('button-$from')));
+        await tester.pumpWidget(_app(to, taps));
+        await tester.pump();
+        await tester.pump(scene * SceneSwitcher.move + ms * 10);
+        expect(find.byKey(Key('button-$from')), findsOneWidget);
+        await pressAtLikeAFinger(tester, rest);
+        expect(taps, {to: 1});
+      });
     }
   });
 
