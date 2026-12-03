@@ -48,9 +48,9 @@ class TestLobbyToGameFlow:
         for _i in range(5):
             client = APIClient()
             response = client.post(guest_url, {}, format="json")
-            assert response.status_code == status.HTTP_201_CREATED  # type: ignore[misc]
-            token = response.data["access"]  # type: ignore[misc]
-            user_id = response.data["user"]["id"]  # type: ignore[misc]
+            assert response.status_code == status.HTTP_201_CREATED
+            token = response.data["access"]
+            user_id = response.data["user"]["id"]
             client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
             clients.append(client)
             user_ids.append(user_id)

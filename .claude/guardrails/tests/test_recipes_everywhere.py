@@ -4,25 +4,24 @@ backend/.
 A builder spent calls finding out that `just gen-check` exists only in frontend/,
 and "recipe not found" does not say where a recipe lives.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import json
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load():
-    import importlib.util
 
-    spec = importlib.util.spec_from_file_location("root_recipes", REPO / "tool" / "root_recipes.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(REPO / "tool" / "root_recipes.py")
 
 
 def recipes(justfile: Path) -> dict:
@@ -51,7 +50,9 @@ class RecipesEverywhere(unittest.TestCase):
 
     def test_a_missing_forward_is_written_as_the_others_are(self):
         tool = load()
-        line = tool.forward("frontend", "end-link-pictures", {"doc": "the end board's links"})
+        line = tool.forward(
+            "frontend", "end-link-pictures", {"doc": "the end board's links"}
+        )
         self.assertEqual(
             line,
             "\n# (frontend) the end board's links\nend-link-pictures *args:\n"
@@ -71,7 +72,11 @@ class RecipesEverywhere(unittest.TestCase):
     def test_a_forward_passes_its_arguments_on(self):
         text = (REPO / "justfile").read_text()
         block = text[text.index("# --- Every recipe from the root ---") :]
-        heads = [line for line in block.splitlines() if line and not line.startswith(("#", " "))]
+        heads = [
+            line
+            for line in block.splitlines()
+            if line and not line.startswith(("#", " "))
+        ]
         self.assertTrue(heads)
         for head in heads:
             name = head.split()[0].rstrip(":")

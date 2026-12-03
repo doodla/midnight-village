@@ -214,7 +214,7 @@ class TestHostChangedCarriesTheNumber:
     @pytest.mark.parametrize("consumer_class", [LobbyConsumer, GameConsumer])
     def test_both_sockets_forward_rev(self, consumer_class) -> None:
         consumer = consumer_class()
-        consumer.send_json = AsyncMock()  # type: ignore[method-assign]
+        consumer.send_json = AsyncMock()
         async_to_sync(consumer.host_changed)({**self.EVENT, "rev": 12})
         consumer.send_json.assert_awaited_once_with(
             {
@@ -232,9 +232,11 @@ class TestHostChangedCarriesTheNumber:
         self, consumer_class
     ) -> None:
         consumer = consumer_class()
-        consumer.send_json = AsyncMock()  # type: ignore[method-assign]
+        consumer.send_json = AsyncMock()
         async_to_sync(consumer.host_changed)(dict(self.EVENT))
-        sent = consumer.send_json.await_args.args[0]
+        awaited = consumer.send_json.await_args
+        assert awaited is not None
+        sent = awaited.args[0]
         assert "rev" not in sent and sent["reason"] == "handover"
 
 

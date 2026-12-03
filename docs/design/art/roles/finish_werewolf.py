@@ -1,9 +1,13 @@
 """raw/<id>.png (1200x1600) -> werewolf-<letter>.jpg (576x768): grade, grain. Deterministic."""
-import sys, zlib
+
+import sys
+import zlib
+
 import numpy as np
+from matplotlib.colors import hsv_to_rgb, rgb_to_hsv
 from PIL import Image
-from matplotlib.colors import rgb_to_hsv, hsv_to_rgb
 from scipy.ndimage import gaussian_filter
+
 
 def finish(src, dst, seed):
     im = Image.open(src).convert("RGB").resize((576, 768), Image.LANCZOS)
@@ -18,7 +22,7 @@ def finish(src, dst, seed):
     bone = np.clip((v - 0.55) / 0.25, 0, 1) * np.clip(1 - s / 0.30, 0, 1)
     v = np.clip(v * (1 + 0.04 * bone), 0, 1)
     # darks lifted a little (gamma 0.9) so the figure does not sink into the indigo
-    v = v ** 0.9
+    v = v**0.9
     out = hsv_to_rgb(np.stack([(h % 360) / 360, np.clip(s, 0, 1), v], -1))
     warm = np.array([1.025, 1.0, 0.955])
     out = out * (1 - bone[..., None]) + np.clip(out * warm, 0, 1) * bone[..., None]
@@ -29,7 +33,10 @@ def finish(src, dst, seed):
     lum = out.mean(-1)
     mid = 4 * lum * (1 - lum)
     out = np.clip(out + (n * (0.4 + 0.6 * mid))[..., None], 0, 1)
-    Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(dst, quality=92, subsampling=0)
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(
+        dst, quality=92, subsampling=0
+    )
+
 
 if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]

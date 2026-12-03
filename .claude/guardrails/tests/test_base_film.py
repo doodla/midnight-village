@@ -8,7 +8,7 @@ threshold, so a burst caught at other instants does not; the read-me lists the b
 difference first. A change that reaches nothing a player sees, or that does not merge
 with main, plays nothing and says so.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import argparse
@@ -52,7 +52,10 @@ def by_letters(a, b):
     """A seeded distance: pictures are words; each letter that differs is 1% of the
     screen."""
     a, b = a["file"], b["file"]
-    return sum(x != y for x, y in zip(a, b)) / 100 + abs(len(a) - len(b)) / 100
+    return (
+        sum(x != y for x, y in zip(a, b, strict=False)) / 100
+        + abs(len(a) - len(b)) / 100
+    )
 
 
 class MainsFilmIsMadeOnce(unittest.TestCase):
@@ -82,7 +85,7 @@ class MainsFilmIsMadeOnce(unittest.TestCase):
 
     def film(self, a, main="a" * 40):
         said = []
-        folder, reused, code = base_film.main_film(a, main, None, say=said.append)
+        folder, reused, _code = base_film.main_film(a, main, None, say=said.append)
         return folder, reused, said
 
     def test_asking_again_for_the_same_commit_plays_nothing_and_says_reused(self):

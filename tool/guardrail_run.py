@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Every guardrail test file, run side by side: `just test-guardrails` (GitHub, gate-full,
 the hand-over) and the commit gate's guardrail block run this same thing.
 
@@ -34,8 +38,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import heavy
-from path_without import path_without
+import heavy  # noqa: E402
+from path_without import path_without  # noqa: E402
 
 PY_TESTS = ".claude/guardrails/tests"
 SH_TESTS = ".claude/hooks"

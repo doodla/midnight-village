@@ -10,6 +10,7 @@ and shapes the answer.
 import hmac
 import logging
 import secrets
+from typing import cast
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -93,14 +94,14 @@ class GameStartView(APIView):
         """Validate and create the game. The caller holds the lobby row lock
         inside an atomic block. Returns an error Response or the new Game."""
         # Host-only check
-        if not lobby.is_host(request.user.id):  # type: ignore[misc]
+        if not lobby.is_host(request.user.id):
             return Response(
                 {"detail": "Only the host can start the game."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         # All players, in join order (their seat order).
-        members = list(lobby.players.all())  # type: ignore[misc]
+        members = list(lobby.players.all())
         player_count = len(members)
 
         # Waiting, valid settings for this many players: the one rule the lobby
@@ -121,7 +122,7 @@ class GameStartView(APIView):
             game_settings["roles"] = auto_deck(
                 player_count, game_settings.get("deck_chip")
             )
-        role_counts = game_settings["roles"]
+        role_counts = cast(dict[str, int], game_settings["roles"])
 
         # DEBUG-only assignment override. Honored ONLY when settings.DEBUG is
         # True; in production the `debug` key is ignored entirely, so it cannot

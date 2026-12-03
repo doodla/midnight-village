@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Move the branches Vercel deploys from: only forward, only to a green main, server first.
 
 Vercel deploys from two branches, not from main (100 deployments in 24 hours, and a

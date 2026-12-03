@@ -233,4 +233,4 @@ class TestTimerSettingsValidation:
         assert any("Total role count" in e for e in errors)
 
     def test_settings_that_are_not_an_object_are_rejected(self):
-        assert validate_onuw_settings([], 5) == ["Settings must be an object."]  # type: ignore[arg-type]
+        assert validate_onuw_settings([], 5) == ["Settings must be an object."]

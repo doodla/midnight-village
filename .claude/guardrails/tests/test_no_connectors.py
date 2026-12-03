@@ -5,7 +5,7 @@ Three locks, each tested here: every repo agent lists its tools with no `mcp__` 
 only a repo agent may be spawned (a built-in, user, plugin or forked agent gets the lead's
 connectors); a subagent's `mcp__` call is refused, the lead's is not.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import json
@@ -23,6 +23,7 @@ sys.path.insert(0, str(GUARDRAILS))
 import runner  # noqa: E402
 from agent_defs import frontmatter, tool_list  # noqa: E402
 from rules import repo_agents_only  # noqa: E402
+
 from test_guardrails import IsolatedEnv, pre, workflow  # noqa: E402
 
 AGENTS = GUARDRAILS.parent / "agents"

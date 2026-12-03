@@ -8,31 +8,31 @@
   what they say (each verdict has a deliberate break here);
 - the release job and the rehearsal read the key from the one environment `live`.
 
-Run with: python3 .claude/guardrails/tests/test_release_workflows.py
+Run with: uv run --no-project python .claude/guardrails/tests/test_release_workflows.py
 """
 
-import importlib.util
 import json
 import re
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
 RULESETS = ROOT / "docs" / "dev" / "rulesets"
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(ROOT / "tool" / f"{name}.py")
 
 
 def code_of(path):
-    return "\n".join(l.split("#", 1)[0] for l in path.read_text().splitlines())
+    return "\n".join(line.split("#", 1)[0] for line in path.read_text().splitlines())
 
 
 def ruleset(name):
@@ -131,7 +131,7 @@ class TheKey(unittest.TestCase):
         code = code_of(WORKFLOWS / "live-rehearsal.yml")
         self.assertRegex(code, r"(?m)^on:\s*\n  workflow_dispatch:\s*$")
         self.assertNotRegex(code, r"(?m)^  (push|schedule|pull_request):")
-        self.assertIn("python3 tool/rehearse_live_rule.py", code)
+        self.assertIn("uv run tool/rehearse_live_rule.py", code)
         self.assertIn("ssh-key: ${{ secrets.LIVE_DEPLOY_KEY }}", code)
         self.assertRegex(code, r"timeout-minutes:\s*\d+")
 
@@ -208,9 +208,9 @@ class Rehearsal(unittest.TestCase):
             ),
         ):
             code = self.tool.rehearse(
-                key=lambda src: key_result
-                if src and not src.startswith("+")
-                else pushed(0),
+                key=lambda src: (
+                    key_result if src and not src.startswith("+") else pushed(0)
+                ),
                 token=lambda src: next(tokens),
                 say=said.append,
             )

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Keeps a builder's conversation small. A builder is an agent whose definition
 (.claude/agents/*.md) sets `autoCompactWindow`; the lead and every other agent are left alone.
 
@@ -22,7 +26,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "guardrails"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tool"))
+import itertools
+
 from agent_defs import repo_agents
+
 from change_base import MAIN
 
 CAP = 150
@@ -65,7 +72,8 @@ def compact(hook: dict) -> str:
     left = git(cwd, "merge-base", MAIN, "HEAD")
     stat = git(cwd, "diff", "--stat", left).splitlines() if left else []
     if len(stat) > DIFF_LINES:
-        stat = stat[: DIFF_LINES - 1] + [
+        stat = [
+            *stat[: DIFF_LINES - 1],
             f" ... {len(stat) - DIFF_LINES} more",
             stat[-1],
         ]
@@ -77,7 +85,7 @@ def compact(hook: dict) -> str:
     porcelain = git(cwd, "status", "--porcelain", "--untracked-files=all")
     new = [x[3:] for x in porcelain.splitlines() if x.startswith("?? ")]
     if len(new) > NEW_FILES:
-        new = new[:NEW_FILES] + [f"... {len(new) - NEW_FILES} more"]
+        new = [*new[:NEW_FILES], f"... {len(new) - NEW_FILES} more"]
     new = [line[:LINE_CHARS] for line in new]
     facts = [
         "",
@@ -100,10 +108,11 @@ def stays_whole(path: Path) -> bool:
     name = path.name.lower()
     if name == "claude.md" or path.suffix.lower() in WHOLE_SUFFIXES:
         return True
-    if any(a == "docs" and b == "specs" for a, b in zip(parts, parts[1:])):
+    if any(a == "docs" and b == "specs" for a, b in itertools.pairwise(parts)):
         return True
     if any(
-        a == ".claude" and b in ("agents", "skills") for a, b in zip(parts, parts[1:])
+        a == ".claude" and b in ("agents", "skills")
+        for a, b in itertools.pairwise(parts)
     ):
         return True
     marked = ("handover", "hand-over", "review")

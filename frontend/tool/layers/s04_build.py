@@ -1,8 +1,8 @@
 """Build the 04 plate and shadow maps."""
 
-
 import cv2
 import numpy as np
+
 from lib import *
 
 I = load(WORK + "night-village.jpg")
@@ -55,8 +55,28 @@ M["rc"] = M["rc"] | extra_rc.astype(bool)
 
 # manual: the cream cloud's tail over the moon (cream on cream: no edge to threshold). Wedge from the disc edge to the tip.
 poly = np.zeros((H, W), np.uint8)
-cv2.fillPoly(poly, [np.array([[502, 182], [515, 186], [530, 190], [545, 195], [553, 197], [546, 198], [534, 195], [525, 196], [515, 197], [503, 198]], np.int32)], 1)
-M['cc1'] = (M['cc1'] & (xx <= 502)) | poly.astype(bool)
+cv2.fillPoly(
+    poly,
+    [
+        np.array(
+            [
+                [502, 182],
+                [515, 186],
+                [530, 190],
+                [545, 195],
+                [553, 197],
+                [546, 198],
+                [534, 195],
+                [525, 196],
+                [515, 197],
+                [503, 198],
+            ],
+            np.int32,
+        )
+    ],
+    1,
+)
+M["cc1"] = (M["cc1"] & (xx <= 502)) | poly.astype(bool)
 
 disc_hard = dist_c <= r
 disc = np.clip(r + 0.5 - dist_c, 0, 1)
@@ -82,7 +102,7 @@ dmin = np.min(D, 0)
 reach = 75
 
 hole_cloud = np.zeros((H, W), bool)
-for k, v in body.items():
+for _k, v in body.items():
     hole_cloud |= dil(v, 3)
 moon_ring = dil(disc_hard, 2) & ~ero(disc_hard, 2)  # unreliable: moon edge
 hole_s = hole_cloud | moon_ring  # pixels not used to *measure* shadow
@@ -127,7 +147,7 @@ s = (
     * smoothstep((reach - dmin) / 15)
 )
 s[hole_s] = 0
-s[(yy > 352) & (xx > 735)] = 0   # the right-hand chimney is not sky
+s[(yy > 352) & (xx > 735)] = 0  # the right-hand chimney is not sky
 # extend s into the unmeasured pixels, but only a few px (the AA rings)
 meas = ~hole_s
 dist_to_meas = cv2.distanceTransform((~meas).astype(np.uint8), cv2.DIST_L2, 3)

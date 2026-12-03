@@ -163,7 +163,7 @@ async def host_leg(run, t, table, games):
     # The table's own lengths and deck, set once the set-up page is closed.
     await t.settings({"deck": "custom", "roles": table.deck, **LENGTHS})
     for g, (mine, theirs, centre) in enumerate(table.games[:games], 1):
-        t.force(mine, dict(zip(bots, theirs)), centre)
+        t.force(mine, dict(zip(bots, theirs, strict=False)), centre)
         await game(run, t, f"g{g} {mine}", mine, table)
 
 
@@ -191,7 +191,7 @@ async def guest_leg(run, t, table):
     )
     await run.rest("guest: 02 the deck as the host set it")
     mine, theirs, centre = table.guest
-    t.force(mine, dict(zip(bots, theirs)), centre)
+    t.force(mine, dict(zip(bots, theirs, strict=False)), centre)
     await game(run, t, f"guest {mine}", mine, table, guest=True)
 
 

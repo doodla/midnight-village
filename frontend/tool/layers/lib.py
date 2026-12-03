@@ -73,9 +73,15 @@ def grain_field(donor, donor_valid, shape, rng, sigma_low=5.0, patch=80, step=40
     )
     hp = (donor - low) * dv[..., None]
     # candidate patch origins fully inside donor_valid
-    er = cv2.erode(dv, np.ones((patch, patch), np.uint8), anchor=(0, 0), borderType=cv2.BORDER_CONSTANT, borderValue=0)
-    er[-patch + 1:, :] = 0
-    er[:, -patch + 1:] = 0
+    er = cv2.erode(
+        dv,
+        np.ones((patch, patch), np.uint8),
+        anchor=(0, 0),
+        borderType=cv2.BORDER_CONSTANT,
+        borderValue=0,
+    )
+    er[-patch + 1 :, :] = 0
+    er[:, -patch + 1 :] = 0
     ys, xs = np.nonzero(er > 0.5)
     assert len(ys) > 0, "donor region too small for patch size"
     win1 = np.sin(np.linspace(0, np.pi, patch + 2)[1:-1]) ** 2

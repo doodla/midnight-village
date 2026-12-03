@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """Lead mode: the lead's own two notes, put back into its context (off unless switched on).
 
 The lead keeps two files outside git, in `.claude/lead/` (the repo is public; they quote

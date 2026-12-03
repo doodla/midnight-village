@@ -2,22 +2,23 @@
 """`just piece-check` (tool/piece_check.py): which tests a change can reach, and in what
 order they run.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "piece_check.py"
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("piece_check", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "piece_check")
     module.ROOT = root
     return module
 
@@ -210,13 +211,8 @@ class Plan(unittest.TestCase):
             self.assertFalse(any("tap/hold check" in s for s in self.names(path)), path)
 
     def test_the_lines_the_description_needs_are_said_and_nothing_when_none_are(self):
-        import importlib.util
 
-        spec = importlib.util.spec_from_file_location(
-            "piece_check_said", REPO / "tool" / "piece_check.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        module = by_path.load(REPO / "tool" / "piece_check.py", "piece_check_said")
 
         class Ran:
             def __init__(self, stdout):
@@ -253,11 +249,7 @@ class ScreensThatDrawAChange(unittest.TestCase):
     """tool/piece_screens.py: from each state's widgets to the states a file reaches."""
 
     def setUp(self):
-        spec = importlib.util.spec_from_file_location(
-            "piece_screens", REPO / "tool" / "piece_screens.py"
-        )
-        self.screens = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.screens)
+        self.screens = by_path.load(REPO / "tool" / "piece_screens.py")
         self.widgets = {
             "01-join": ["App", "JoinView", "PrimaryButton"],
             "02-table": ["App", "TableView", "PrimaryButton", "PlayerRow"],

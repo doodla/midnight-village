@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """The pictures of a hand-over (tool/handover.py): every screen state a change
 reaches, drawn from this change and from main at a phone's two sizes, and the
 contact sheets of the ones that changed (frontend/tool/handover_sheet.py).
@@ -260,7 +264,7 @@ def draw_all(passes: list[tuple]) -> list[tuple[tuple, bool]]:
     """(each part, whether it drew)."""
     parts = shards(passes)
     with ThreadPoolExecutor(max_workers=max(1, WORKERS)) as pool:
-        return list(zip(parts, pool.map(lambda s: draw_part(*s), parts)))
+        return list(zip(parts, pool.map(lambda s: draw_part(*s), parts), strict=True))
 
 
 def kept(folder: Path, state: str) -> bool:
@@ -432,9 +436,6 @@ def sheets(run: Path, out: Path, states: list[str]) -> dict:
             "uv",
             "run",
             "--quiet",
-            "--with",
-            "pillow",
-            "python",
             "tool/handover_sheet.py",
             str(run),
             str(out),

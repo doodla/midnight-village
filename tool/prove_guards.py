@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """A guard counts only if a recorded deliberate break proves it bites.
 
@@ -50,6 +54,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from queue import Queue
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -70,7 +75,7 @@ from breaks_tools import NOT_YET_PROVED, TOOLS  # noqa: E402
 from change_base import change_base  # noqa: E402
 
 BREAKS: tuple[Break, ...] = SERVER + TOOLS + APP
-RUNNERS = ("backend", "guardrails", "cmd", "flutter")
+RUNNERS: tuple[str, ...] = ("backend", "guardrails", "cmd", "flutter")
 # what a copy needs beyond the tracked files to run the tests
 EXTRAS = (
     "backend/.env",
@@ -135,7 +140,7 @@ def make_copy(dest: Path, root: Path = ROOT) -> None:
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
-    quiet = {"capture_output": True, "check": True, "cwd": dest}
+    quiet: dict[str, Any] = {"capture_output": True, "check": True, "cwd": dest}
     subprocess.run(["bash", "tool/ensure_env.sh"], **quiet)
     subprocess.run(["git", "init", "-q"], **quiet)
     subprocess.run(["git", "add", "-A"], **quiet)

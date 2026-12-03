@@ -7,7 +7,7 @@ else (GitHub, a terminal, inside another job).
 Every test has its own queue folder (`HEAVY_DIR`) and worktree. Waits are for a thing to
 happen, never for a time.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
@@ -31,12 +31,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import foreground
-import heavy
-import job_run
-import jobs
-from job_run import FAILED
-from waits import BOUND, until
+import foreground  # noqa: E402
+import heavy  # noqa: E402
+import job_run  # noqa: E402
+import jobs  # noqa: E402
+from job_run import FAILED  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 PY = sys.executable
 HELPER = {"CLAUDECODE": "1", "HEAVY_REPORT": "0.2", "HEAVY_SAMPLE": "0.1"}
@@ -92,7 +92,7 @@ class Job(unittest.TestCase):
         self.assertEqual(how, "started")
         return path
 
-    def ask(self, job: str) -> tuple[int, str]:
+    def ask(self, job: str | None) -> tuple[int, str]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = jobs.ask(job)
@@ -100,7 +100,7 @@ class Job(unittest.TestCase):
 
     def ended(self, path: Path) -> dict:
         until(lambda: not jobs.alive(path), "the job ended")
-        return job_run.load(path)
+        return job_run.state_at(path)
 
     def running(self, path: Path):
         """True until the job's run is known gone: it began and no longer holds its lock."""
@@ -422,8 +422,10 @@ class Asking(Job):
             [("quick", self.root, self.py("pass")), ("long", self.root, self.py(wait))],
         )
         until(
-            lambda: (job_run.load(path) or {"steps": [{}]})["steps"][0].get("status")
-            == job_run.PASSED,
+            lambda: (
+                (job_run.load(path) or {"steps": [{}]})["steps"][0].get("status")
+                == job_run.PASSED
+            ),
             "the quick step passed",
             self.running(path),
         )
@@ -588,7 +590,7 @@ class OneWriter(Job):
             " rename failed, which ends the run (STOPPED, killed outright). Fix: a part"
             " file of the writer's own",
         )
-        self.assertEqual(job_run.load(path)["what"], "first")
+        self.assertEqual(job_run.state_at(path)["what"], "first")
         self.assertIn("`first`", jobs.result_of(path).read_text())
         self.assertEqual([p.name for p in path.parent.glob(".*part")], [])
 
@@ -596,8 +598,10 @@ class OneWriter(Job):
         go, wait = self.gate(gate)
         path = self.start("end", [("end", self.root, self.py(wait))])
         until(
-            lambda: (job_run.load(path) or {}).get("run")
-            and job_run.load(path)["steps"][0]["status"] == job_run.RUNNING,
+            lambda: (
+                (state := job_run.load(path) or {}).get("run")
+                and state["steps"][0]["status"] == job_run.RUNNING
+            ),
             "the step runs",
             self.running(path),
         )
@@ -626,7 +630,7 @@ class OneWriter(Job):
                 path, go = self.ran(f"go-{asked}")
                 real, looked = jobs.load, []
 
-                def load_as_it_ends(p):
+                def load_as_it_ends(p, real=real, looked=looked, go=go, path=path):
                     state = real(p)
                     if not looked:
                         looked.append(p)
@@ -640,7 +644,7 @@ class OneWriter(Job):
                     else:
                         out = self.ask(path.parent.name)[1]
                 self.assertEqual(
-                    jobs.verdict(job_run.load(path)),
+                    jobs.verdict(job_run.state_at(path)),
                     "PASSED",
                     f"jobs.py look: `just heavy --{asked}` read the job before its run"
                     " ended and wrote that copy over its end. Fix: see the run first,"
@@ -664,7 +668,9 @@ class KilledOutright(Job):
         path = self.start("hard", [("hard", self.root, step)])
         until(pid_file.exists, "the step started its child", self.running(path))
         stray = int(pid_file.read_text())
-        os.kill(job_run.holder(jobs.lock_of(path))["pid"], signal.SIGKILL)
+        held = job_run.holder(jobs.lock_of(path))
+        assert held, "the run holds no lock"
+        os.kill(held["pid"], signal.SIGKILL)
         until(lambda: gone(stray), "the warden stopped the child the step left")
         state = self.ended(path)
         self.assertEqual(jobs.verdict(state), "STOPPED")

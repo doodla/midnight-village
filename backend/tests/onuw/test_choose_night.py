@@ -1408,6 +1408,7 @@ class TestStages:
         a.start()
         b.start()
         token_a, token_b = current_stage(a.game.id), current_stage(b.game.id)
+        assert token_a is not None and token_b is not None
         assert token_a.split(".")[0] == token_b.split(".")[0] == "w2"
         assert token_a != token_b
 
@@ -1430,7 +1431,8 @@ class TestStages:
         Game.objects.filter(id=first).update(phase=Phase.RESULTS)
         assert table.play_again().status_code == status.HTTP_200_OK
         second = table.start().data["game_id"]
-        assert current_stage(second).startswith("w2.")  # the same stage name again
+        new = current_stage(second)
+        assert new is not None and new.startswith("w2.")  # the same stage name again
 
         reply = table.clients[0].post(
             reverse("onuw:night-action", kwargs={"game_id": second}),
@@ -1475,7 +1477,7 @@ class TestStages:
         night = make_p2(table, ["Doppelganger", "Villager", "Hunter"])
         night.start()  # the Doppelganger card is in the centre: window 1 still runs
         window_one = current_stage(night.game.id)
-        assert window_one.startswith("w1.")
+        assert window_one is not None and window_one.startswith("w1.")
         choose(night, "rob", [])  # his one real choose of window 1
         night.fire_timer(1)  # window 1 closes; window 2 opens
         assert night.refresh().current_wave == 2

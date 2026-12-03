@@ -68,7 +68,6 @@ def _open_window(game: Game, window: int) -> None:
         game.current_wave = window
         game.save(update_fields=["current_wave", "updated_at"])
         # Fresh window: nobody has acted in it yet (and nobody is "ready").
-        # pyrefly: ignore [missing-attribute]
         game.player_roles.update(has_acted=False, phase_ready=False)
 
     night_window.send_wave_prompts(game, window)

@@ -238,7 +238,6 @@ class TestVoting:
         # Verify DB state
         pr = PlayerRole.objects.get(game=game, user=users["p1_v"])
         assert pr.has_acted is True
-        # pyrefly: ignore [missing-attribute]
         assert pr.vote_target_id == target.id
 
     def test_player_cannot_vote_twice(self, api_client, db):
@@ -276,7 +275,6 @@ class TestVoting:
 
             # Original vote preserved — retry didn't change the target
             pr = PlayerRole.objects.get(game=game, user=voter)
-            # pyrefly: ignore [missing-attribute]
             assert pr.vote_target_id == target.id
 
     def test_player_cannot_vote_in_wrong_phase(self, api_client, db):
