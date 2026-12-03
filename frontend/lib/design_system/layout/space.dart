@@ -130,7 +130,7 @@ abstract final class Motion {
 
   /// The dusk (the deal to the night): the one scene change the whole table
   /// shares (`SceneSwitcher`). Nowhere else; the screen it arrives on takes
-  /// touches from its first frame.
+  /// touches once its sheet is at rest.
   static const scene = Duration(milliseconds: 500);
 
   /// The dawn (the night to the talk): the moon sets, the sky turns to day,
@@ -152,7 +152,7 @@ abstract final class Motion {
   static const dawnStand = Duration(milliseconds: 580);
 
   /// The arriving screen's foot (its one button) stands this soon, before
-  /// the hold: the button is live where it rests by its end.
+  /// the hold: the button takes touches from then and rests by its end.
   static const footFirst = Duration(milliseconds: 30);
 
   /// A wait's sign of life (`WaitingSign`) comes in after this: an answer
