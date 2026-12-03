@@ -57,6 +57,74 @@ BENCH: tuple[Break, ...] = (
             f"{BENCH_TESTS}::MomentsTest.test_a_moment_is_cut_where_the_pages_clock_says",
         ),
     ),
+    Break(
+        name="the_worst_frame_is_the_quickest_one",
+        promise="the-wall",
+        why="a moment's worst frame is picked with min for max, so the frame shown as"
+        " the cause is the one that cost least",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "worst = max(frames",
+                "worst = min(frames",
+                within="moment_rows",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::MomentsTest.test_the_worst_frame_is_the_slowest_not_the_quickest",
+        ),
+    ),
+    Break(
+        name="a_moment_outside_the_trace_exits_clean",
+        promise="the-wall",
+        why="causes.py exits 0 though a moment asked for is not in the trace, so a"
+        " caller reads a partly empty report as complete",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "sys.exit(3 if any(",
+                "sys.exit(0 if any(",
+                within="main",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CausesMainTest.test_a_moment_outside_the_trace_exits_3_and_one_inside_exits_0",
+        ),
+    ),
+    Break(
+        name="a_trace_chrome_cut_short_is_not_said",
+        promise="the-wall",
+        why="the warning that Chrome cut the trace short is never printed, so missing"
+        " numbers look like a bug in the run",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "    if trace.partial:\n",
+                "    if False:\n",
+                within="main",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CausesMainTest.test_a_trace_chrome_cut_short_is_said_and_one_not_cut_is_not",
+        ),
+    ),
+    Break(
+        name="an_open_outside_the_trace_gets_numbers",
+        promise="the-wall",
+        why="an open whose first frame is past the trace's end is read as a real"
+        " open, with the numbers of whatever the thread did before the trace stopped",
+        edits=(
+            Edit(
+                BENCH_READER,
+                "if main is None or not t.holds(a, b, main):",
+                "if main is None:",
+                within="traced_opens",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::OpensTest.test_every_open_is_an_entry_numbered_in_the_order_opened",
+        ),
+    ),
 )
 
 JOBS: tuple[Break, ...] = (

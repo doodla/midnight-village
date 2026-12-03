@@ -329,34 +329,15 @@ async def measure(args):
 
 
 def traced(args):
-    """What each traced open spent its main thread on, from the navigation to
-    Flutter's first frame (chrome_trace.py's kinds and parts), in the order opened."""
-    # The script's own folder is first on sys.path when it runs; ty's search paths (ty.toml) do not list it.
-    from chrome_trace import SourceMap, Trace, paired, wasm_symbols  # ty: ignore[import-not-found]
+    """What each traced open spent its main thread on (chrome_trace.py's `traced_opens`)."""
+    from chrome_trace import SourceMap, Trace, traced_opens, wasm_symbols
 
     t = Trace(
         args.trace,
         SourceMap(args.map) if args.map else None,
         wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
     )
-    out = []
-    for a, b, pid, tid in paired(t.marks):
-        main = t.threads.get((pid, tid))
-        if main is None or not t.holds(a, b):
-            continue
-        kinds = t.kinds(main, a, b)
-        out.append(
-            {
-                "ms": round((b - a) / 1000),
-                "kinds_ms": {
-                    k: round(v / 1000)
-                    for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
-                },
-                "parts_ms": t.groups(pid, tid, a, b),
-                "functions_ms": t.functions(pid, tid, a, b, 12),
-            }
-        )
-    return out
+    return traced_opens(t)
 
 
 def line(o):

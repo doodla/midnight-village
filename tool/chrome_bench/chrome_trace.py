@@ -34,6 +34,7 @@ import os
 import re
 import sys
 from collections import defaultdict
+from typing import Any
 
 PARTIAL = ".partial"  # beside a trace Chrome cut short
 SCRIPT = "running the app's code"
@@ -317,6 +318,9 @@ class Thread:
     def busy(self, a, b):
         return sum(self.self_times(a, b).values())
 
+    def last_end(self):
+        return max((e for _, e, _ in self.slices), default=0)
+
 
 def _add(out, name, start, end, a, b):
     lo, hi = max(start, a), min(end, b)
@@ -414,8 +418,12 @@ class Trace:
                 return where
         return f"{url.rsplit('/', 1)[-1]} {fn}"
 
-    def holds(self, a, b):
-        """Is [a, b) inside what the trace recorded?"""
+    def holds(self, a, b, thread=None):
+        """Is [a, b) inside what the trace recorded? When Chrome cut the trace short
+        each thread stopped at its own time: `thread`'s own last event ends what is
+        known of it. A trace that is not partial has quiet threads, really idle."""
+        if thread is not None and self.partial:
+            return self.span[0] <= a and b <= thread.last_end()
         return self.span[0] <= a and b <= self.span[1]
 
     def named(self, name, pid=None):
@@ -451,14 +459,18 @@ class Trace:
         return {k: round(v) for k, v in sorted(out.items(), key=lambda kv: -kv[1])}
 
     def gpu_busy(self, a, b):
-        return sum(t.busy(a, b) for t in self.named("CrGpuMain"))
+        """The graphics threads' busy µs in [a, b); None when the trace is partial and
+        a graphics thread's own last event ends before b (not recorded, not 0)."""
+        gpus = self.named("CrGpuMain")
+        if self.partial and any(b > t.last_end() for t in gpus):
+            return None
+        return sum(t.busy(a, b) for t in gpus)
 
 
-def paired(marks):
-    """(open µs, first frame µs, pid, tid) for each open that reached its first
-    frame: the first `start-first-frame` on the SAME thread after the open and
-    before that thread's next open. An open with none is left out, never matched
-    to another tab's frame."""
+def opens_of(marks):
+    """(open µs, first frame µs or None, pid, tid) for every open, in the order
+    opened: the first `start-first-frame` on the SAME thread after the open and
+    before that thread's next open; None when there is none, never another tab's."""
     out = []
     opens = sorted((ts, pid, tid) for n, ts, pid, tid in marks if n == "start-open")
     for ts, pid, tid in opens:
@@ -469,8 +481,42 @@ def paired(marks):
             for n, f, p, th in marks
             if n == "start-first-frame" and (p, th) == (pid, tid) and ts < f < until
         )
-        if firsts:
-            out.append((ts, firsts[0], pid, tid))
+        out.append((ts, firsts[0] if firsts else None, pid, tid))
+    return out
+
+
+def paired(marks):
+    """(open µs, first frame µs, pid, tid) for each open that reached its first frame."""
+    return [o for o in opens_of(marks) if o[1] is not None]
+
+
+def traced_opens(t):
+    """One entry per open, numbered from 1 in the order opened: what its page's main
+    thread spent from the navigation to Flutter's first frame (kinds, parts,
+    functions); or `first_frame: false` (it never reached one) or `outside_trace: true`
+    (the trace, or its thread's part of it, ends before the first frame)."""
+    out: list[dict[str, Any]] = []
+    for n, (a, b, pid, tid) in enumerate(opens_of(t.marks), 1):
+        if b is None:
+            out.append({"open": n, "first_frame": False})
+            continue
+        main = t.threads.get((pid, tid))
+        if main is None or not t.holds(a, b, main):
+            out.append({"open": n, "outside_trace": True})
+            continue
+        kinds = t.kinds(main, a, b)
+        out.append(
+            {
+                "open": n,
+                "ms": round((b - a) / 1000),
+                "kinds_ms": {
+                    k: round(v / 1000)
+                    for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
+                },
+                "parts_ms": t.groups(pid, tid, a, b),
+                "functions_ms": t.functions(pid, tid, a, b, 12),
+            }
+        )
     return out
 
 

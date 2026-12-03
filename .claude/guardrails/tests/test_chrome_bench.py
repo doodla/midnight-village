@@ -4,12 +4,15 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import asyncio
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 BENCH = REPO / "tool" / "chrome_bench"
@@ -223,7 +226,7 @@ class SplitterTest(unittest.TestCase):
 class MomentsTest(unittest.TestCase):
     """causes.moment_rows: a moment of the page's clock, cut out of the trace."""
 
-    def rows(self, moments, events, partial=False):
+    def rows(self, moments, events, partial=False, frames=()):
         causes = by_path.load(BENCH / "causes.py")
         tool = sys.modules["chrome_trace"]
         with tempfile.TemporaryDirectory() as d:
@@ -235,7 +238,11 @@ class MomentsTest(unittest.TestCase):
         raw = {
             "runs": [
                 {
-                    "rec": {"mark": "pf-clock-a", "markAt": 100.0, "frames": []},
+                    "rec": {
+                        "mark": "pf-clock-a",
+                        "markAt": 100.0,
+                        "frames": list(frames),
+                    },
                     "moments": moments,
                 }
             ]
@@ -279,6 +286,99 @@ class MomentsTest(unittest.TestCase):
         self.assertTrue(rows[0]["outside_trace"])
         self.assertNotIn("main_busy_ms", rows[0])
 
+    MARK = {
+        "ph": "R",
+        "cat": "blink.user_timing",
+        "name": "pf-clock-a",
+        "ts": 1_000_000,
+        "pid": 1,
+        "tid": 1,
+    }
+    LATE = [{"name": "m", "kind": "screen", "t0": 4000, "t1": 5000}]
+
+    def test_the_worst_frame_is_the_slowest_not_the_quickest(self):
+        frames = [[500, 10, 5], [600, 100, 20], [700, 30, 30]]
+        rows, _ = self.rows(
+            [{"name": "m", "kind": "screen", "t0": 500, "t1": 800}],
+            self.EVENTS,
+            frames=frames,
+        )
+        self.assertEqual(rows[0]["frames"], 3)
+        self.assertEqual(rows[0]["worst_frame"]["ms"], 100)
+
+    def test_a_partial_trace_judges_a_moment_by_the_main_threads_own_last_event(self):
+        events = [
+            *META,
+            self.MARK,
+            x("FunctionCall", 900_000, 1_100_000),  # main thread ends at 2 s
+            x("GPUTask", 6_000_000, 500_000, pid=2, tid=9),  # graphics ends at 6.5 s
+        ]
+        rows, _ = self.rows(self.LATE, events, partial=True)
+        self.assertTrue(rows[0]["outside_trace"])
+        self.assertNotIn("idle_ms", rows[0])
+        rows, _ = self.rows(self.LATE, events)
+        self.assertEqual(rows[0]["idle_ms"], 1000)
+        self.assertEqual(rows[0]["gpu_busy_ms"], 0)
+
+    def test_a_partial_trace_has_no_graphics_number_past_the_graphics_threads_end(self):
+        events = [
+            *META,
+            self.MARK,
+            x("FunctionCall", 900_000, 5_100_000),  # main thread ends at 6 s
+            x("GPUTask", 2_000_000, 1_000_000, pid=2, tid=9),  # graphics ends at 3 s
+        ]
+        rows, _ = self.rows(self.LATE, events, partial=True)
+        self.assertNotIn("outside_trace", rows[0])
+        self.assertIsNone(rows[0]["gpu_busy_ms"])
+        rows, _ = self.rows(self.LATE, events)
+        self.assertEqual(rows[0]["gpu_busy_ms"], 0)
+
+
+class CausesMainTest(unittest.TestCase):
+    """causes.main on a tiny trace and raw json: its exit code and what it says."""
+
+    def run_main(self, moment, partial):
+        causes = by_path.load(BENCH / "causes.py")
+        events = [*META, MomentsTest.MARK, x("FunctionCall", 900_000, 1_100_000)]
+        raw = {
+            "runs": [
+                {
+                    "rec": {"mark": "pf-clock-a", "markAt": 100.0, "frames": []},
+                    "moments": [{"name": "m", "kind": "screen", **moment}],
+                }
+            ]
+        }
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "raw.json").write_text(json.dumps(raw))
+            (Path(d) / "t.json").write_text(json.dumps({"traceEvents": events}))
+            if partial:
+                (Path(d) / "t.json.partial").write_text("cut")
+            out = io.StringIO()
+            argv = ["causes.py", str(Path(d) / "raw.json"), str(Path(d) / "t.json")]
+            with (
+                mock.patch.object(sys, "argv", argv),
+                contextlib.redirect_stdout(out),
+                self.assertRaises(SystemExit) as stop,
+            ):
+                causes.main()
+        return stop.exception.code, out.getvalue()
+
+    INSIDE = {"t0": 500, "t1": 800}
+    OUTSIDE = {"t0": 4000, "t1": 5000}
+
+    def test_a_moment_outside_the_trace_exits_3_and_one_inside_exits_0(self):
+        code, said = self.run_main(self.OUTSIDE, partial=True)
+        self.assertEqual(code, 3)
+        self.assertIn("NOT IN THE TRACE", said)
+        code, _ = self.run_main(self.INSIDE, partial=True)
+        self.assertEqual(code, 0)
+
+    def test_a_trace_chrome_cut_short_is_said_and_one_not_cut_is_not(self):
+        _, said = self.run_main(self.INSIDE, partial=True)
+        self.assertIn("Chrome cut this trace short", said)
+        _, said = self.run_main(self.INSIDE, partial=False)
+        self.assertNotIn("cut this trace short", said)
+
 
 class OpensTest(unittest.TestCase):
     def test_an_open_takes_the_first_frame_of_its_own_tab_only(self):
@@ -294,6 +394,65 @@ class OpensTest(unittest.TestCase):
             tool.paired(marks),
             [(100_000, 4_100_000, 2, 1), (200_000, 3_200_000, 3, 1)],
         )
+
+    def test_every_open_is_an_entry_numbered_in_the_order_opened(self):
+        tool = load()
+        marks = [
+            ("start-open", 100_000, 1, 1),  # never reaches a first frame
+            ("start-open", 200_000, 1, 2),
+            ("start-first-frame", 400_000, 1, 2),
+            ("start-open", 300_000, 1, 3),
+            ("start-first-frame", 9_000_000, 1, 3),  # past the trace's end
+        ]
+        events = [
+            *META,
+            x("FunctionCall", 0, 1_000_000, tid=2),
+            x("FunctionCall", 0, 1_000_000, tid=3),
+        ]
+        events += [
+            {
+                "ph": "R",
+                "cat": "blink.user_timing",
+                "name": n,
+                "ts": ts,
+                "pid": p,
+                "tid": th,
+            }
+            for n, ts, p, th in marks
+        ]
+        got = tool.traced_opens(trace_of(tool, events))
+        self.assertEqual([e["open"] for e in got], [1, 2, 3])
+        self.assertEqual(got[0], {"open": 1, "first_frame": False})
+        self.assertEqual(got[1]["ms"], 200)
+        self.assertEqual(got[2], {"open": 3, "outside_trace": True})
+
+    def test_an_open_partly_outside_a_partial_trace_is_kept_as_outside(self):
+        tool = load()
+        events = [
+            *META,
+            x("FunctionCall", 0, 1_000_000, tid=2),  # this thread ends at 1 s
+            x("FunctionCall", 0, 9_000_000, tid=3),  # another goes on to 9 s
+        ]
+        events += [
+            {
+                "ph": "R",
+                "cat": "blink.user_timing",
+                "name": n,
+                "ts": ts,
+                "pid": 1,
+                "tid": th,
+            }
+            for n, ts, th in [
+                ("start-open", 100_000, 2),
+                ("start-first-frame", 3_000_000, 2),
+            ]
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "t.json"
+            path.write_text(json.dumps({"traceEvents": events}))
+            (Path(d) / "t.json.partial").write_text("cut")
+            got = tool.traced_opens(tool.Trace(str(path)))
+        self.assertEqual(got, [{"open": 1, "outside_trace": True}])
 
 
 class CaptureTest(unittest.TestCase):

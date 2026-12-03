@@ -69,14 +69,17 @@ Six untraced whole games (4x three times; 1x, 2x and 6x once) and three traced.
   Run to run, the same screen's processor time differs by up to about 25% (night: 235 and 149).
 - **Screen changes cost more per frame**: 295 to 524 ms of processor per frame at 4x (table 295, set-up 443,
   deal 394, card to night 524), with Flutter's build and layout 49 to 96 and picture uploads up to 103.
+  These rest on two traced games at 4x; the card-to-night change has a third trace in the table below (400 to 528).
 - **Small everywhere in a game**: garbage collection, compiling, picture decoding on the main thread
   (each under 3% of any moment), and the app's own code (2% or less).
 - **A touch to the first change on screen** (one frame must be drawn first): 184 to 436 ms not slowed,
-  330 to 2035 ms at 4x. The slowest are holding the card (1479 ms median at 4x, 682 to 1666) and night picks.
+  330 to 2035 ms at 4x (one game at 1x, three at 4x). The slowest are holding the card (1479 ms median at 4x, 682 to 1666) and night picks.
 - **Not measured**: at 2x, 4x and 6x holding "My night" on the talk screen shows nothing within 1.5 s, so
   the run stops there (issue #250's kind). Vote and the end board have times at 1x only and no trace.
 - **Memory** over a one-game run (about 2.5 minutes): the script heap peaks at 57 to 70 MB, the drawing
   library's own memory grows from 34 MB at the first screen to 67 MB. Graphics memory is not measured.
+  These come from untraced one-game runs made before the memory sample became trace-only; from now on
+  memory comes only from runs made with `--trace`.
 
 ### Shown by switching things off
 
