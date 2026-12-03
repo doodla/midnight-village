@@ -200,8 +200,9 @@ loading-clips folder="build/loading_clips_webp":
       --dart-define=CLIPS_DIR=build/loading_clips
     python3 tool/loading_clips.py build/loading_clips {{folder}}
 
-# The dusk and the dawn in motion: eight frames of each and a strip, to
-# <folder>/dusk and <folder>/dawn (test/README.md). No backend.
+# The dusk and the dawn in motion: frames and a strip of each, to
+# <folder>/dusk (eight), <folder>/dawn (every 100 ms) and <folder>/dawn-held
+# (the dawn waiting for the talk's /me/) (test/README.md). No backend.
 # Usage: just scene-frames [folder] [label]
 scene-frames folder="build/scene_frames" label="after":
     ../tool/heavy.py -- flutter test test_screens/scene_frames_test.dart --reporter expanded \

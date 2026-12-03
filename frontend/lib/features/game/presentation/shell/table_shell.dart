@@ -48,13 +48,14 @@ import 'your_card_screen.dart';
 ///   game screen's `/me/` loads it shows that screen's own frame with the
 ///   one waiting body in it (`waits.dart`, [Waiting]): never a bare ground.
 /// - A change of screen is played as [TableChanges] declares it: a quick
-///   fade ([Motion.settle]) unless declared otherwise; two changes are a
-///   scene the whole table shares ([Motion.scene], `SceneSwitcher`): the
-///   deal to the night (dusk) and the night to the talk (dawn); 04 to the
-///   board carries the card. With reduce motion it is instant. The screen
-///   arriving takes touches from the first frame; nothing waits for any of
-///   it. A screen whose `/me/` is loading is the change's destination, held:
-///   its data swaps in in place.
+///   fade ([Motion.settle]) unless declared otherwise; two changes the whole
+///   table shares: the deal to the night (dusk, [Motion.scene],
+///   `SceneSwitcher`) and the night to the talk (dawn, [Motion.dawn]: the
+///   night folds away over its own stage and the talk stands up, its button
+///   first); 04 to the board carries the card. With reduce motion it is
+///   instant, the dawn one crossfade. The screen arriving takes touches as its parts land; nothing
+///   waits for any of it. A screen whose `/me/` is loading is the change's
+///   destination, held: its data swaps in in place.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`); "One
 ///   moment" with "Try again" when that fetch fails (it is retried until it
