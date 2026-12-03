@@ -75,11 +75,38 @@ Widget _app(
   ),
 );
 
-/// How much of [part] of [screen] is seen: every fade, and hidden, above it.
+/// How [part] of [screen]'s band looks now.
+BandLook _look(WidgetTester tester, String screen, Object part) {
+  final box = tester.renderObject<RenderBox>(find.byKey(Key('$screen-$part')));
+  RenderObject? node = box;
+  while (node != null && node is! RenderChangeBands) {
+    node = node.parent;
+  }
+  final bands = node! as RenderChangeBands;
+  final centre = box.localToGlobal(
+    box.size.center(Offset.zero),
+    ancestor: bands,
+  );
+  return bands.lookAt(centre.dy);
+}
+
+/// Whether [screen] is kept as one picture now.
+bool _snapshot(WidgetTester tester, String screen) => tester
+    .widget<SnapshotWidget>(
+      find.ancestor(
+        of: find.byKey(Key('$screen-board')),
+        matching: find.byType(SnapshotWidget),
+      ),
+    )
+    .controller
+    .allowSnapshotting;
+
+/// How much of [part] of [screen] is seen: every fade, and hidden, above it,
+/// and its band.
 double _shown(WidgetTester tester, String screen, Object part) {
   final finder = find.byKey(Key('$screen-$part'));
   if (finder.evaluate().isEmpty) return 0;
-  var ink = 1.0;
+  var ink = _look(tester, screen, part).shown.clamp(0.0, 1.0);
   tester.element(finder).visitAncestorElements((element) {
     ink *= switch (element.widget) {
       Opacity(:final opacity) => opacity,
@@ -143,6 +170,53 @@ void main() {
     expect(PhaseChange.crossfade.length, Motion.settle);
   });
 
+  group('parts a screen marks', () {
+    const marked = PhaseChange(
+      'marked',
+      lasts: Duration(milliseconds: 1000),
+      beats: [
+        Beat.leave(length: Duration(milliseconds: 100), parts: ['foot']),
+        Beat.leave(
+          at: Duration(milliseconds: 100),
+          length: Duration(milliseconds: 200),
+          parts: [Marked()],
+          stagger: Duration(milliseconds: 50),
+        ),
+        Beat.land(length: Duration(milliseconds: 100), parts: ['foot']),
+        Beat.land(
+          at: Duration(milliseconds: 500),
+          length: Duration(milliseconds: 200),
+          parts: [Marked(upward: true, within: Duration(milliseconds: 100))],
+        ),
+      ],
+    );
+    const names = ['header', 'row', 'board', 'foot'];
+
+    test('Marked: every part no other beat names, top down, each a '
+        'stagger after the one above; a part named has its own beat', () {
+      final runs = marked.runs(names, leaving: true);
+      expect([for (final run in runs) run!.start], [0.1, 0.15, 0.2, 0]);
+      expect(runs.last!.end, 0.1);
+    });
+
+    test('upward: bottom first, the starts spread within its length however '
+        'many there are', () {
+      final runs = marked.runs(names, leaving: false);
+      final starts = [for (final run in runs) run!.start];
+      expect(starts[3], 0, reason: 'the foot, its own beat');
+      expect(starts[2], 0.5, reason: 'the lowest of the rest first');
+      expect(starts[1], closeTo(0.5 + 0.1 / 3, 1e-5));
+      expect(starts[0], closeTo(0.5 + 0.2 / 3, 1e-5));
+    });
+
+    test('a screen that marks none is one band, moved by the first beat of '
+        'its kind that names parts', () {
+      expect(marked.runs([null], leaving: true).single!.end, 0.1);
+      expect(marked.runs([null], leaving: false).single!.start, 0);
+      expect(_beats.runs([null], leaving: false).single!.start, 0.5);
+    });
+  });
+
   testWidgets('beats: each part leaves, then lands, in order, each 50 ms '
       'after the one before', (tester) async {
     await _change(tester, _beats);
@@ -165,9 +239,8 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('a part folds up into place about its bottom edge', (
-    tester,
-  ) async {
+  testWidgets('a part folds up into place about its bottom edge, the '
+      'screen kept as one picture only while it moves', (tester) async {
     const fold = PhaseChange(
       'fold',
       beats: [
@@ -178,21 +251,17 @@ void main() {
         ),
       ],
     );
-    Matrix4 turn() => tester
-        .widget<Transform>(
-          find.ancestor(
-            of: find.byKey(const Key('to-foot')),
-            matching: find.byType(Transform),
-          ),
-        )
-        .transform;
     await _change(tester, fold);
     await tester.pump(_ms(100));
-    expect(turn(), isNot(Matrix4.identity()), reason: 'leaning back');
-    expect(_shown(tester, 'to', 'foot'), 1, reason: 'a fold is not a fade');
+    final look = _look(tester, 'to', 'foot');
+    expect(look.turn, isNot(0), reason: 'leaning back');
+    expect(look.alpha, 1, reason: 'a fold is not a fade');
+    expect(_snapshot(tester, 'to'), isTrue, reason: 'one picture, moving');
     await tester.pump(_ms(101));
+    expect(_look(tester, 'to', 'foot').turn, 0, reason: 'upright at rest');
+    expect(_snapshot(tester, 'to'), isFalse, reason: 'dropped at its end');
     await tester.pump();
-    expect(turn(), Matrix4.identity(), reason: 'upright at rest');
+    expect(_snapshot(tester, 'to'), isFalse);
   });
 
   testWidgets('stays: a part drawn once, by the arriving screen, at rest '

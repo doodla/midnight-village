@@ -21,6 +21,7 @@ import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 
 /// `--dart-define=RING=true`: the card's hold ring breathes, as in a first game.
 const _ring = bool.fromEnvironment('RING');
@@ -50,7 +51,7 @@ class _DemoState extends State<_Demo> {
 
   PhaseChange _between(int from, int to) => switch ((from, to)) {
     (0, 1) => const PhaseChange('deal', scene: SceneKind.dusk, beats: []),
-    (2, 3) => const PhaseChange('dawn', scene: SceneKind.dawn, beats: []),
+    (2, 3) => TableChanges.dawn,
     _ => PhaseChange.crossfade,
   };
 

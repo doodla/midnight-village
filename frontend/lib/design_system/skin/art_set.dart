@@ -60,6 +60,21 @@ enum Scene {
   final String fileName;
 }
 
+/// The dawn's own pieces (`DawnSky`), each at its size in pixels; the rest of
+/// its stage is the layered scenes'.
+enum DawnPiece {
+  /// The sun, rays and all, cut from paper.
+  sun('sun_warm', Size(420, 420)),
+
+  /// The night's sky, three bands of blue.
+  nightSky('sky_night', Size(1024, 768));
+
+  const DawnPiece(this.file, this.pixels);
+
+  final String file;
+  final Size pixels;
+}
+
 /// The two header pictures that are drawn in layers, so a part of them can
 /// move on its own when a scene brings its screen in.
 enum LayeredSceneId {
@@ -435,6 +450,10 @@ class ArtSet {
 
   /// The end board's ornaments (`end/`).
   EndArt get end => EndArt(folder);
+
+  /// A piece of the dawn's stage (`dawn/`).
+  ArtImage dawn(DawnPiece piece) =>
+      ArtImage('$folder/dawn/${piece.file}.webp', pixels: piece.pixels);
 
   ArtImage get table => scene(Scene.table);
   ArtImage get streetDoor => scene(Scene.streetDoor);

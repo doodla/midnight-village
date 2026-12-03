@@ -97,6 +97,9 @@ abstract final class Sizes {
   /// gap between them.
   static const waitLantern = 22.0;
   static const waitGap = 18.0;
+
+  /// The talk's still sun, peeking over its header's paper (`DawnSky`).
+  static const stillSun = 56.0;
 }
 
 /// How long things take to move: the same in every skin.
@@ -130,6 +133,28 @@ abstract final class Motion {
   /// else; the screen it arrives on takes touches from its first frame.
   static const scene = Duration(milliseconds: 500);
 
+  /// The dawn (the night to the talk): the moon sets, the sky turns to day,
+  /// the sun climbs; it holds at [dawnHold] of it when the talk is not there
+  /// yet.
+  static const dawn = Duration(milliseconds: 1000);
+  static const dawnHold = 0.56;
+
+  /// A part of a screen folding down flat where it stands ([fall]), each
+  /// [foldStagger] after the one above it; or standing up where it will
+  /// sit ([stand]), the parts that stand together within [standWithin].
+  static const fold = Duration(milliseconds: 240);
+  static const foldStagger = Duration(milliseconds: 36);
+  static const standUp = Duration(milliseconds: 270);
+  static const standWithin = Duration(milliseconds: 140);
+
+  /// The talk's parts stand from here, just after the hold ([dawnHold] of
+  /// [dawn]), so the held picture is the stage with nothing standing on it.
+  static const dawnStand = Duration(milliseconds: 580);
+
+  /// The arriving screen's foot (its one button) stands this soon, before
+  /// the hold: the button is live where it rests by its end.
+  static const footFirst = Duration(milliseconds: 30);
+
   /// A wait's sign of life (`WaitingSign`) comes in after this: an answer
   /// that arrives sooner shows no sign at all, so a quick load never
   /// flashes one. It delays the sign only, never what is loading.
@@ -146,8 +171,20 @@ abstract final class Motion {
 
   /// A stamp coming down: a short move that overshoots its rest by under a
   /// tenth and settles (the vote's seal; a press coming back up, `Pressable`).
-  /// Used over [quick]; nothing else bounces.
+  /// Used over [quick]; nothing else bounces but a part standing up
+  /// ([stand]).
   static const land = Curves.easeOutBack;
+
+  /// A part of a screen folding down flat: slow to tip, then gone ([fold]).
+  static const fall = Curves.easeInCubic;
+
+  /// A part of a screen standing up: a few degrees past upright and back
+  /// ([standUp]); the turn overshoots, never the size.
+  static const stand = StandBack(1.1);
+
+  /// The sun's climb and the sky's turn at the dawn.
+  static const climb = Curves.easeOutCubic;
+  static const turnOfSky = Curves.easeInOutCubic;
 
   /// One round of something that idles (`Ambient`): a lantern's breath, a
   /// window's glow; and the curve that breathes it, slow at both ends.
@@ -165,4 +202,18 @@ abstract final class Motion {
   /// the setting itself is to move to this).
   static Duration within(BuildContext context, Duration duration) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+}
+
+/// Out to a little past 1 and back: `1 + (c + 1)(t - 1)^3 + c(t - 1)^2`,
+/// [overshoot] the `c` (1.70158 is [Curves.easeOutBack]'s; smaller, less).
+class StandBack extends Curve {
+  const StandBack(this.overshoot);
+
+  final double overshoot;
+
+  @override
+  double transformInternal(double t) {
+    final s = t - 1;
+    return 1 + (overshoot + 1) * s * s * s + overshoot * s * s;
+  }
 }

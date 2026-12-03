@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/primitives/dawn_sky.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
@@ -54,8 +55,50 @@ abstract final class TableChanges {
     carries: [Carry(CardFlightTag.own, CardFlightTag.own)],
   );
 
-  /// The night (04 or the board) to the talk: the day breaks.
-  static const dawn = PhaseChange('dawn', scene: SceneKind.dawn, beats: []);
+  /// The night (04 or the board) to the talk: the day breaks. The night's
+  /// parts fold down flat where they stand, top down, over the dawn's stage
+  /// (`DawnSky`); the talk's button stands first, then its parts from the
+  /// bottom up once the held picture is left.
+  static const dawn = PhaseChange(
+    'dawn',
+    lasts: Motion.dawn,
+    holdAt: Motion.dawnHold,
+    reduced: Motion.settle,
+    sky: _dawnSky,
+    beats: [
+      Beat.leave(
+        length: Motion.fold,
+        parts: [ScreenPart.foot],
+        move: PartMove.fold,
+        curve: Motion.fall,
+      ),
+      Beat.leave(
+        at: Motion.foldStagger,
+        length: Motion.fold,
+        parts: [Marked()],
+        stagger: Motion.foldStagger,
+        move: PartMove.fold,
+        curve: Motion.fall,
+      ),
+      Beat.land(
+        at: Motion.footFirst,
+        length: Motion.standUp,
+        parts: [ScreenPart.foot],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.dawnStand,
+        length: Motion.standUp,
+        parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+    ],
+  );
+
+  static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
+      DawnSky(clock: clock);
 
   static const all = <TableChange>[
     TableChange(

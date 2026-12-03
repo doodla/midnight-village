@@ -19,13 +19,15 @@ part 'scene_switcher_edge.dart';
 
 /// Shows [child] and, when [stage] changes, plays the change
 /// [changeBetween] declares ([PhaseChange]): by default a crossfade
-/// ([Motion.settle]); the dusk and the dawn are scenes ([Motion.scene]).
+/// ([Motion.settle]); the dusk is a scene ([Motion.scene]); the dawn folds
+/// the night's parts away over its sky and stands the talk's up.
 ///
 /// A scene is made of nothing but the two screens, no picture of its own and
-/// no dissolve: one of them is a sheet of paper that moves on a hard edge,
-/// the other stays in place under (dawn) or over (dusk) it. No screen is ever
-/// seen through another. A crossfade fades the new screen in over the old,
-/// which stays whole. A declared sky is drawn between the two.
+/// no dissolve: the arriving one is a sheet of paper lowered on a hard edge
+/// over the other. A crossfade fades the new screen in over the old, which
+/// stays whole. A declared sky is drawn between the two; under both when
+/// parts fold. A change that names parts moves each screen in bands
+/// (`ChangeBands`).
 ///
 /// Nothing in here waits or blocks. The arriving screen is in the tree and
 /// takes touches from the first frame, where it will rest (its slide does not
@@ -147,6 +149,9 @@ class _Run<T> {
       return;
     }
     switch (change.scene) {
+      // Cut in bands, each screen moves its own parts (`ChangeBands`).
+      case null when change.parted:
+        break;
       case null:
         if (change.beat(BeatKind.land) case final land?) {
           toInk = _span(change.span(land));
@@ -165,13 +170,6 @@ class _Run<T> {
           Tween(begin: Offset.zero, end: const Offset(0, 0.03)),
         );
         dim = landing.drive(Tween<double>(begin: 0, end: SceneSwitcher.dusk));
-      case SceneKind.dawn:
-        final landing = arrival = _span(
-          const Interval(0, SceneSwitcher.move, curve: Motion.curve),
-        );
-        fromSlide = landing.drive(
-          Tween(begin: Offset.zero, end: const Offset(0, 1)),
-        );
     }
   }
 
@@ -369,19 +367,15 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     final scene = run.scene;
     final edge = scene == null
         ? null
-        : _Edge(
-            key: const ValueKey('scene'),
-            kind: scene,
-            slide: scene == SceneKind.dusk ? run.toSlide : run.fromSlide,
-          );
+        : _Edge(key: const ValueKey('scene'), slide: run.toSlide);
     return Stack(
       fit: StackFit.expand,
       children: [
         ...switch (scene) {
-          // The day breaks under the night sheet sinking off it.
-          SceneKind.dawn => [to, ?sky, from],
           // The night sheet is lowered over the table, which dims.
           SceneKind.dusk => [from, dim, ?sky, to],
+          // The parts fold away and stand up over the sky.
+          null when change?.folds ?? false => [?sky, from, to],
           // The new screen fades in over the old, which stays whole.
           null => [from, ?sky, to],
         },
@@ -437,7 +431,7 @@ class _Layer extends StatelessWidget {
               opacity: ink,
               alwaysIncludeSemantics: true,
               child: RepaintBoundary(
-                child: ChangeScope(
+                child: ChangeBands(
                   change: change,
                   clock: clock,
                   leaving: leaving,

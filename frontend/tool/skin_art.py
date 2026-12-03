@@ -148,9 +148,27 @@ def _end() -> None:
         print(f"end/{name}.webp  size {im.width}x{im.height}")
 
 
+# The dawn's own pieces (docs/design/art/dawn/*.png; PROVENANCE.md there) ->
+# assets/skins/shadow_paper/dawn/<name>.webp at the master's size: the sun is
+# drawn up to 164 design pixels wide, the sky 610. (master, alpha kept, quality)
+DAWN = [("sun_warm", True, LAYER_QUALITY), ("sky_night", False, QUALITY)]
+
+
+def _dawn() -> None:
+    folder = OUT / "dawn"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, alpha, quality in DAWN:
+        im = Image.open(ART / "dawn" / f"{name}.png")
+        im = im.convert("RGBA" if alpha else "RGB")
+        extra = {"alpha_quality": 100} if alpha else {}
+        im.save(folder / f"{name}.webp", "WEBP", method=6, quality=quality, **extra)
+        print(f"dawn/{name}.webp  size {im.width}x{im.height}")
+
+
 def main() -> None:
     _layers()
     _end()
+    _dawn()
     for src, folder, name, size in _jobs():
         im = Image.open(src).convert("RGB")
         if im.size != size:

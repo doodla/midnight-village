@@ -32,11 +32,9 @@ class _Screen extends StatelessWidget {
 }
 
 const _dusk = PhaseChange('deal', scene: SceneKind.dusk, beats: []);
-const _dawn = PhaseChange('dawn', scene: SceneKind.dawn, beats: []);
 
 PhaseChange _between(String from, String to) => switch ((from, to)) {
-  ('table', 'night') => _dusk,
-  ('night', 'talk') || ('wait', 'talk') => _dawn,
+  ('table', 'night') || ('wait', 'night') => _dusk,
   _ => PhaseChange.crossfade,
 };
 
@@ -119,8 +117,8 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  group('the dusk and the dawn run and finish', () {
-    for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
+  group('the dusk runs and finishes', () {
+    for (final (from, to) in [('table', 'night')]) {
       testWidgets('$from to $to takes Motion.scene, then only $to is left', (
         tester,
       ) async {
@@ -154,16 +152,16 @@ void main() {
     testWidgets('the arriving screen keeps its state from the first frame '
         'to the last', (tester) async {
       final taps = <String, int>{};
-      await change(tester, 'night', 'talk', taps);
+      await change(tester, 'table', 'night', taps);
       await tester.pump();
-      final button = find.byKey(const Key('button-talk'));
+      final button = find.byKey(const Key('button-night'));
       final before = tester.state<State>(button);
       await tester.pump(scene + ms * 3);
       await tester.pump();
       expect(tester.state<State>(button), same(before));
     });
 
-    for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
+    for (final (from, to) in [('table', 'night')]) {
       testWidgets('$from to $to: no fade is ever laid over a screen', (
         tester,
       ) async {
@@ -225,18 +223,11 @@ void main() {
           await tester.pump(ms * 50);
         }
         List<double> sorted(List<double> l) => [...l]..sort();
-        if (from == 'table') {
-          // The dusk: the arriving sheet comes down, onto where it rests; the
-          // table under it barely moves.
-          expect(toTop, orderedEquals(sorted(toTop)), reason: 'only down');
-          expect(toTop.last - toTop.first, greaterThan(300));
-          expect(fromTop.last - fromTop.first, lessThan(40));
-        } else {
-          // The dawn: the night sinks; the day stays where it is.
-          expect(fromTop, orderedEquals(sorted(fromTop)), reason: 'only down');
-          expect(fromTop.last - fromTop.first, greaterThan(100));
-          expect(toTop.toSet(), hasLength(1), reason: 'the day does not move');
-        }
+        // The arriving sheet comes down, onto where it rests; the table under
+        // it barely moves.
+        expect(toTop, orderedEquals(sorted(toTop)), reason: 'only down');
+        expect(toTop.last - toTop.first, greaterThan(300));
+        expect(fromTop.last - fromTop.first, lessThan(40));
         await tester.pump(scene);
       });
     }
@@ -274,7 +265,7 @@ void main() {
   });
 
   group('a tap in the scene lands on the arriving screen at once', () {
-    for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
+    for (final (from, to) in [('table', 'night')]) {
       for (final at in [0, 60, 250, 480]) {
         testWidgets('$from to $to, $at ms in', (tester) async {
           final taps = <String, int>{};
@@ -295,7 +286,7 @@ void main() {
   });
 
   group('with reduce motion the change is a cut', () {
-    for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
+    for (final (from, to) in [('table', 'night')]) {
       testWidgets('$from to $to: the first frame is the new screen alone', (
         tester,
       ) async {
@@ -376,18 +367,18 @@ void main() {
 
   testWidgets('the next change cuts the running one short: it settles at '
       'once and the next one plays from the settled screen', (tester) async {
-    await tester.pumpWidget(_app('night', {}));
+    await tester.pumpWidget(_app('table', {}));
     await tester.pumpWidget(_app('wait', {}));
     await tester.pump();
     await tester.pump(ms * 100);
-    await tester.pumpWidget(_app('talk', {}));
+    await tester.pumpWidget(_app('night', {}));
     await tester.pump();
-    expect(find.byKey(const Key('button-night')), findsNothing);
+    expect(find.byKey(const Key('button-table')), findsNothing);
     expect(find.byKey(const Key('button-wait')), findsOneWidget);
-    expect(_edge, findsOneWidget, reason: 'the dawn, from the wait');
+    expect(_edge, findsOneWidget, reason: 'the dusk, from the wait');
     await tester.pump(scene + ms * 3);
     await tester.pump();
     expect(find.byKey(const Key('button-wait')), findsNothing);
-    expect(find.byKey(const Key('button-talk')), findsOneWidget);
+    expect(find.byKey(const Key('button-night')), findsOneWidget);
   });
 }
