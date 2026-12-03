@@ -52,9 +52,10 @@ class _Glow extends CustomPainter {
     final h = size.height;
     canvas
       ..save()
+      ..clipRect(Offset.zero & size)
       ..translate(size.width / 2, h / 2)
       ..scale(size.width / h, 1);
-    final light = Rect.fromCircle(center: Offset.zero, radius: h * 0.6);
+    final light = Rect.fromCircle(center: Offset.zero, radius: h / 2);
     canvas
       ..drawRect(
         light,
