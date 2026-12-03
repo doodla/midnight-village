@@ -18,6 +18,8 @@ pass only). Descriptive names, every random choice seeded, several players. Cove
   from it (`backend/tests/seeded_deals.py`). pytest-timeout stops a test that hangs and prints
   every thread's stack (`timeout` in `pyproject.toml`). A query cut off by it keeps running
   on the database until it ends; a run's own database is dropped by the next run.
+  A process a test forks (the socket leg's Daphne server) gets a fresh asgiref executor
+  (`backend/tests/forks.py`): the shuffle found the inherited one hangs every socket.
 
 ## Side effects after commit, and timers
 

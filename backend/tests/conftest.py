@@ -14,6 +14,7 @@ from django.db import DatabaseError, connection
 import pytest
 from rest_framework.test import APIClient
 
+import tests.forks  # noqa: F401  (a forked server gets its own asgiref executor)
 from config.test_database import leftover_databases
 from tests.says_failures import (  # noqa: F401  (a failing test named at once)
     pytest_configure,
