@@ -34,8 +34,8 @@ HELPER = (
     "frontend/test/helpers/same_for_every_role_frames.dart",
 )
 NOTE_GAP = (
-    "                  Center(child: _note(me, pressed: _held)),\n"
-    "                  const SizedBox(height: Space.md),\n"
+    "                    Center(child: _note(me, pressed: _held)),\n"
+    "                    const SizedBox(height: Space.md),\n"
 )
 
 
@@ -164,8 +164,8 @@ ROLES: tuple[Break, ...] = (
         "talk_headline_by_night",
         'the clock\'s title says "You woke." for a player whose night told them something:'
         " inside the clock, which once was excused whole",
-        "topSlot: ClockBanner(title: TalkCopy.headline,",
-        "topSlot: ClockBanner(title: me.hasUnseenResults ? 'You woke.' : TalkCopy.headline,",
+        "        title: TalkCopy.headline,\n",
+        "        title: me.hasUnseenResults ? 'You woke.' : TalkCopy.headline,\n",
     ),
     _talk_leak(
         "talk_board_by_night",
