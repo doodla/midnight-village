@@ -291,6 +291,7 @@ class _CardFlightToState extends State<CardFlightTo>
   @override
   void dispose() {
     _sky?.landings.remove(_land);
+    if (_time case final CurvedAnimation time) time.dispose();
     _flight?.dispose();
     super.dispose();
   }
