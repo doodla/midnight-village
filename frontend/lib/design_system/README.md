@@ -57,8 +57,10 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
   a screen never times its own arrival. The game's are in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`);
   a change not there is the crossfade.
 - Nothing in a change waits: a touch, or the next change, settles the change at once.
-  The arriving screen takes touches where its part has landed (the dusk: its sheet at rest;
-  the dawn: where the night has sunk off); a touch elsewhere settles the change and presses nothing.
+  No one presses a control they have not seen: the screen shown takes touches where it is drawn
+  whole and at rest (a crossfade: at full ink; the dusk: its sheet at rest; the dawn: where the night
+  has sunk off; a refused change running back: the screen it went back to, whole again).
+  A touch elsewhere settles the change and presses nothing; the next one presses.
   A change into a screen still loading holds on that screen's frame and finishes there;
   it is never a second fade. `frontend/test/features/game/presentation/act_time_test.dart` fails a declared change that makes a control usable later than main does.
 - A change moves only what is already painted:

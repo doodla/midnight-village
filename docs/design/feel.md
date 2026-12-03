@@ -15,10 +15,12 @@ and 8 first); a difference found later is put to the owner. Status: **exists** i
 1. **Every touch answers in the first frame.** Anything tappable shows a press the frame the
    finger lands; the commit happens on release, on the same frame. A touch that is ignored still
    answers (it presses and returns); its words already say what is missing.
-2. **Motion never blocks and never waits.** Any tap finishes a running motion. A new screen takes
-   touches where it has landed (a crossfade: its first frame; the dusk: its sheet at rest; the
-   dawn: where the night has sunk off); a touch elsewhere finishes the motion and presses nothing,
-   so no one presses a control they have not seen, and the next touch presses at once. Every stage length is the table's setting.
+2. **Motion never blocks and never waits.** Any tap finishes a running motion. No one presses a
+   control they have not seen: a screen takes touches where it is drawn whole and at rest (a
+   crossfade: at full ink; the dusk: its sheet at rest; the dawn: where the night has sunk off;
+   a change the server refused, running back: the screen it went back to, whole again). A touch
+   anywhere else finishes the motion and presses nothing; the next touch presses at once. Every
+   stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers,
    flips and breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound
@@ -339,7 +341,7 @@ nothing is held back.
 | This phone loses its connection | "One moment" over the top of the screen it is on, whenever the fetches that keep that screen true fail (the socket down or not); the seat and the screen stay as they are, nothing else moves; it goes when the phone is back, with no welcome-back. It comes in over `settle` and 8 px | `settle`, 8 px | Cut | exists |
 | The app comes back from the background | Any held face is gone; the screen heals from `/me/` | none | Same | exists |
 | A role sheet (03b) | Hold a portrait: the sheet rises over the scrim, closes with "Close" or a tap outside. It is Flutter's own sheet motion, not a token | framework | Framework | exists |
-| Any other change of screen | A crossfade, input live on the new screen from frame one | `settle` | Cut | exists |
+| Any other change of screen | A crossfade; the new screen takes touches at full ink (within half a step, about 240 ms); a touch before finishes the fade and presses nothing | `settle` | Cut | exists |
 | Progress pips advance | The pip fills, a small settle. Today a cut | `quick` | Cut | no pass |
 | Reduce motion: button press | A cut: the pressed shadow or fill on the frame the finger lands, gone on the lift; nothing moves (`Pressable`, `PressSink`) | the helper | Cut | exists |
 | Reduce motion: quiet word and chip | The quiet word's dim and a chip's lift and outline still tween. They should cut | the helper | Cut | pass 8 |
@@ -361,8 +363,9 @@ frontend rules say; the owner sees them before the pass merges.
 1. The touch answers in the first frame (press), and the commit lands on release in one frame.
 2. Every duration and curve is a token in section 2 (or a new one added to this page and to
    `Motion` in the same change).
-3. Nothing waits: any tap finishes the motion; the new screen takes touches where it has landed,
-   and a touch elsewhere presses nothing; no minimum time was added.
+3. Nothing waits: any tap finishes the motion; no one presses a control they have not seen (a
+   screen takes touches where it is drawn whole and at rest, a touch elsewhere presses nothing);
+   no minimum time was added.
 4. With reduce motion the same information shows at once, with no movement.
 5. Night: no vibration, no sound but what every phone plays alike, same layout and motion on every role's phone; faces held above
    the thumb are cut in and out, never faded half-seen.
