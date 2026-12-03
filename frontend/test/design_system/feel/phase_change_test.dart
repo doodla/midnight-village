@@ -59,6 +59,7 @@ Widget _app(
   bool held = false,
   Duration late = Duration.zero,
   bool still = false,
+  PhaseChange Function(String from, String to)? between,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: skinTheme(SkinId.fallback.skin),
@@ -70,7 +71,7 @@ Widget _app(
     stage: stage,
     held: held,
     late: late,
-    changeBetween: (_, _) => change,
+    changeBetween: between ?? (_, _) => change,
     child: _Toy(stage, taps ?? []),
   ),
 );
@@ -257,6 +258,35 @@ void main() {
       await tester.pump();
       expect(_there('from'), isFalse);
       expect(_shown(tester, 'elsewhere', 'board'), 1);
+    });
+
+    testWidgets('the server\'s word naming a screen another change goes '
+        'to: it settles on the held frame and plays that change from there', (
+      tester,
+    ) async {
+      PhaseChange between(String from, String to) =>
+          to == 'talk' ? _beats : halfway;
+      await _change(tester, halfway, held: true);
+      await tester.pump(_ms(100));
+      await tester.pumpWidget(_app('talk', halfway, between: between));
+      await tester.pump();
+      expect(_there('from'), isFalse);
+      expect(_shown(tester, 'to', 'board'), 1, reason: 'the frame, settled');
+      expect(_shown(tester, 'talk', 'header'), 0, reason: 'the beats begin');
+      await tester.pump(_ms(401));
+      await tester.pump();
+      expect(_there('to'), isFalse);
+      expect([for (final p in _parts) _shown(tester, 'talk', p)], [1, 1, 1]);
+    });
+
+    testWidgets('at rest, held, the server\'s word naming another screen '
+        'comes in in place, with no fade', (tester) async {
+      await tester.pumpWidget(_app('to', halfway, held: true));
+      await tester.pumpWidget(_app('board', halfway));
+      await tester.pump();
+      expect(_there('to'), isFalse);
+      expect([for (final p in _parts) _shown(tester, 'board', p)], [1, 1, 1]);
+      expect(tester.hasRunningAnimations, isFalse);
     });
 
     testWidgets('refused, it runs back from where it is to the screen it '

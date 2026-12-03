@@ -13,6 +13,7 @@ import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
@@ -509,6 +510,29 @@ void main() {
       expect(_sceneArt, findsNothing);
       await s.close(tester);
     });
+  });
+
+  testWidgets('opened in an open night window, the board comes in where its '
+      'wait stood, with no fade', (tester) async {
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold},
+      holdMe: true,
+      before: (s) => s.answerNightResultsSeen(),
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(Motion.settle);
+    }
+    expect(find.byType(NightBoard), findsNothing, reason: 'its wait');
+    expect(find.byType(NightScreen), findsOneWidget, reason: 'its frame');
+    s.meReplies!.releaseAll();
+    for (var i = 0; i < 10 && find.byType(NightBoard).evaluate().isEmpty; i++) {
+      await tester.pump(_ms * 16);
+    }
+    expect(find.byType(NightBoard), findsOneWidget);
+    expect(find.byType(NightScreen), findsOneWidget, reason: 'no wait fading');
+    await s.close(tester);
   });
 
   group('every other change of screen is still a crossfade', () {

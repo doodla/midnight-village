@@ -36,7 +36,10 @@ part 'scene_switcher_edge.dart';
 /// - [held]: the arriving screen's data is not there yet. Its frame is what
 ///   arrives; the change goes to its `holdAt` and finishes when [held] goes,
 ///   the data swapping in place (no second fade). The data naming another
-///   screen than the one held for, the change goes on and lands on that one.
+///   screen than the one held for, the change goes on and lands on that one
+///   when the change to it is the same; else it settles on the frame and
+///   plays the change from there to that screen. At rest, held, the data
+///   naming another screen comes in in place too.
 /// - The stage going back to the screen the change left (the server
 ///   refusing): the change runs back from where it is.
 /// - [late]: how far into this change the table already is; a phone that
@@ -276,11 +279,16 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         !run.plain &&
         !run.back &&
         old.held &&
-        old.stage == run.to) {
+        old.stage == run.to &&
+        widget.changeBetween(run.from, widget.stage).name == run.change.name) {
       run
         ..to = widget.stage
         ..toKey = GlobalKey()
         ..go(held: widget.held);
+      return;
+    }
+    if (run == null && old.held && !widget.held) {
+      _key = GlobalKey();
       return;
     }
     final leaving = _settle();
