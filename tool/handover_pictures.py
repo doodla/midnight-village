@@ -301,10 +301,14 @@ def link(source: Path, target: Path) -> None:
 def prune(keep: Path) -> None:
     """The newest KEEP keys stay, by when a run last used them; `keep`, and any key another
     hand-over holds (`hold`), always do."""
-    keys = sorted(
-        (p for p in store().iterdir() if p.is_dir() and p != keep),
-        key=lambda p: -p.stat().st_mtime,
-    )
+    used = {}
+    for p in store().iterdir():
+        if p.is_dir() and p != keep:
+            try:
+                used[p] = p.stat().st_mtime
+            except FileNotFoundError:  # another hand-over's prune just removed it
+                continue
+    keys = sorted(used, key=lambda p: -used[p])
     for old in keys[max(0, KEEP - 1) :]:
         lock = old.parent / f"{old.name}.lock"
         fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)

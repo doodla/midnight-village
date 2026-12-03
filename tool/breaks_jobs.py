@@ -240,12 +240,20 @@ JOBS: tuple[Break, ...] = (
         ".test_a_prune_from_another_hand_over_never_removes_the_key_in_use",
     ),
     _job(
+        "a_lock_prune_unlinked_is_kept_without_a_recheck",
+        "a run takes its lock on a file a prune has just unlinked, a second prune locks the"
+        " new file, and the key in use is removed",
+        Edit(SHOTS, "        if same:\n", "        if True:\n", within="hold"),
+        f"{PICTURES}::MainKept"
+        ".test_a_lock_another_prune_unlinked_is_taken_again_so_the_key_survives",
+    ),
+    _job(
         "main_s_pictures_pruned_by_name",
         "the store keeps the keys last in the alphabet, not the ones last used",
         Edit(
             SHOTS,
-            "key=lambda p: -p.stat().st_mtime,",
-            "key=lambda p: p.name,",
+            "key=lambda p: -used[p]",
+            "key=lambda p: p.name",
             within="prune",
         ),
         f"{PICTURES}::MainKept"

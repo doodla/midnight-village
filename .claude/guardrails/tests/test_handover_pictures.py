@@ -6,9 +6,11 @@ Run with: python3 -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
+import fcntl
 import importlib.util
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -231,6 +233,8 @@ class Reached(unittest.TestCase):
             "frontend/lib/leave_web.dart": "// changed\n",
             "frontend/lib/screen.dart": "// changed\n",
             "frontend/tool/vercel_build.sh": "FLUTTER_VERSION=3.40.0\n",
+            "frontend/vercel.json": "{}\n",
+            "frontend/android/app/src/main/AndroidManifest.xml": "<manifest/>\n",
             "frontend/test/rule_test.dart": "// changed\n",
             "backend/apps/x.py": "changed\n",
         }
@@ -246,9 +250,11 @@ class Reached(unittest.TestCase):
         self.assertEqual(
             unseen,
             [
+                "frontend/android/app/src/main/AndroidManifest.xml",
                 "frontend/lib/leave_web.dart",
                 "frontend/lib/unused.dart",
                 "frontend/tool/vercel_build.sh",
+                "frontend/vercel.json",
             ],
         )
         said = load("handover_file", self.repo.root).screens(
@@ -431,6 +437,60 @@ class MainKept(unittest.TestCase):
             sorted(p.name for p in self.store.iterdir() if p.is_dir()),
             ["key-b", "key-x"],
         )
+
+    def test_a_key_another_prune_removes_while_this_one_ranks_is_skipped(self):
+        self.pictures.KEEP = 1
+        (self.store / "key-old").mkdir(parents=True)
+        gone = self.store / "key-gone"
+        real_iterdir, real_is_dir = Path.iterdir, Path.is_dir
+
+        def listed_then_removed(path):
+            yield from real_iterdir(path)
+            if path == self.store:
+                yield gone
+
+        def is_dir(path):
+            return True if path == gone else real_is_dir(path)
+
+        with (
+            mock.patch.object(Path, "iterdir", listed_then_removed),
+            mock.patch.object(Path, "is_dir", is_dir),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.pictures.prune(self.store / "key-x")
+        self.assertFalse((self.store / "key-old").exists())
+
+    def test_a_lock_another_prune_unlinked_is_taken_again_so_the_key_survives(self):
+        self.pictures.KEEP = 1
+        key = self.store / "key-x"
+        key.mkdir(parents=True)
+        lock = self.store / "key-x.lock"
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT)
+        fcntl.flock(fd, fcntl.LOCK_EX)  # the first prune holds the old lock
+        inside, done = threading.Event(), threading.Event()
+        picture = key / "412x915" / "08-talk.png"
+
+        def run():
+            with self.pictures.hold(key):  # blocks on the old lock file
+                picture.parent.mkdir(parents=True, exist_ok=True)
+                picture.write_bytes(b"main")
+                inside.set()
+                done.wait(10)
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        time.sleep(0.3)
+        shutil.rmtree(key)  # the first prune finishes: key and lock go
+        lock.unlink()
+        os.close(fd)
+        self.assertTrue(inside.wait(10))
+        os.utime(key, (0, 0))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pictures.prune(self.store / "key-other")  # a second prune
+        survived = picture.is_file()
+        done.set()
+        worker.join(10)
+        self.assertTrue(survived, "prune removed a key a run holds on a new lock")
 
     def test_main_s_picture_missing_is_a_failure_never_new(self):
         def main_fails(checkout, states, width, height, out, what):

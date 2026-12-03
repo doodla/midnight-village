@@ -54,6 +54,8 @@ SHIPPED = (
     "frontend/pubspec.yaml",
     "frontend/pubspec.lock",
     "frontend/tool/vercel_build.sh",
+    "frontend/vercel.json",
+    "frontend/android/",
 )
 DIRECTIVE = re.compile(r"^\s*(?:import|export|part)\b([^;]*);", re.M)
 QUOTED = re.compile(r"""['"]([^'"]+)['"]""")
