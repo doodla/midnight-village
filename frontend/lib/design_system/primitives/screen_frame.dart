@@ -267,55 +267,61 @@ class ScreenFrame extends StatelessWidget {
       // Read above the frame's own scaffold, which takes the keyboard off
       // the height it gives the body: the page is the screen without it.
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+      // The body stands low on the picture: its lantern hangs from the top
+      // of the screen.
       return _frame(
         context,
         colors,
         LayoutBuilder(
-          builder: (context, box) => Stack(
-            fit: StackFit.expand,
-            children: [
-              _FillArt(
-                art: art,
-                width: box.maxWidth,
-                foot: box.maxHeight + keyboard - foot,
-                fadeTo: _fade(context, colors),
-              ),
-              _ScrollBody(
-                fadeTo: _fade(context, colors),
-                bottom: foot,
-                child: _AtFoot(
-                  minHeight: box.maxHeight - foot,
-                  top: safeTop,
-                  children: [
-                    // With lines following it, the body keeps clear of the
-                    // fade that says there is more below.
-                    BodyRoom(
-                      height:
-                          box.maxHeight -
-                          safeTop -
-                          foot -
-                          (follow ? _ScrollBody.fade : 0),
-                      keyboard: keyboard > 0,
-                      child: Padding(padding: padded, child: _hung(0)),
-                    ),
-                    if (follow)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.gutter,
-                          Space.md + Space.xs,
-                          Space.gutter,
-                          0,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: actionGap,
-                          children: actions,
-                        ),
-                      ),
-                  ],
+          builder: (context, box) => LanternHook(
+            reach: -safeTop,
+            inset: Space.gutter + Space.md,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _FillArt(
+                  art: art,
+                  width: box.maxWidth,
+                  foot: box.maxHeight + keyboard - foot,
+                  fadeTo: _fade(context, colors),
                 ),
-              ),
-            ],
+                _ScrollBody(
+                  fadeTo: _fade(context, colors),
+                  bottom: foot,
+                  child: _AtFoot(
+                    minHeight: box.maxHeight - foot,
+                    top: safeTop,
+                    children: [
+                      // With lines following it, the body keeps clear of the
+                      // fade that says there is more below.
+                      BodyRoom(
+                        height:
+                            box.maxHeight -
+                            safeTop -
+                            foot -
+                            (follow ? _ScrollBody.fade : 0),
+                        keyboard: keyboard > 0,
+                        child: Padding(padding: padded, child: body),
+                      ),
+                      if (follow)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.gutter,
+                            Space.md + Space.xs,
+                            Space.gutter,
+                            0,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: actionGap,
+                            children: actions,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
