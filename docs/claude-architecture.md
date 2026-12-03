@@ -96,6 +96,8 @@ commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), th
 
 **The hand-over and every job** (`tool/job_run.py`) hold no one past `tool/foreground.py`'s
 bound; READY names a commit's files, a job's answer its files: no pass once changed.
+Its pictures draw only when a changed file is one they are drawn from (`tool/drawn_from.py`),
+keep main's side once per machine and draw several at once (`test_handover_pictures.py`).
 
 ## Adding a check
 
