@@ -5,7 +5,7 @@
 from breaks_app_scans import SCANS
 from breaks_app_roles import ROLES
 from breaks_app_still import SETTLED_01_JOIN, STILL
-from breaks_app_sweep import SWEEP_RULES
+from breaks_app_sweep import SWEEP_RULES, sweep_states
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -373,7 +373,7 @@ APP: tuple[Break, ...] = (
                 "    final ruleRoom = captionHeight + ruleSlack;\n",
             ),
         ),
-        tests=("frontend/test/screen_cases/sweep_3of4_test.dart::06-night-board-4",),
+        tests=sweep_states("06-night-board"),
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(
@@ -395,7 +395,7 @@ APP: tuple[Break, ...] = (
                 " child: HeldFace(content: widget.face, page: 0))))]), padding),\n",
             ),
         ),
-        tests=("frontend/test/screen_cases/sweep_3of4_test.dart::06-night-board-4",),
+        tests=sweep_states("06-night-board"),
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,11 +10,13 @@ import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 // The amber rule (docs/specs/frontend/first-time-play.md, copy rule 10): one
 // amber fill per screen, and it is the primary button; nothing else is amber
-// (art aside). Counted on what is laid out: each box's fill, border and
-// shadows, each run of text, and each acting primary button (dressed in
-// paper, its amber is a paper piece, not a box's fill). Held by the screen
-// sweep on every catalogue state ([amberProblems], sweep_run.dart) and by the
-// fit sweep on every page of the component sheet (fit_sweep_test.dart).
+// (art aside). Seen by what is painted, not by what paints it: the screen is
+// painted once more onto a canvas that looks at every call, and any paint in
+// a skin's amber over a visible area (a fill, a stroke, a shadow, a run of
+// text) that is not a primary button's is a line. Pictures are art and are
+// left out. Held by the screen sweep on every catalogue state
+// ([amberProblems], sweep_run.dart) and by the fit sweep on every page of the
+// component sheet (fit_sweep_test.dart).
 
 /// Every skin's amber, on every ground.
 final Set<Color> skinAmbers = {
@@ -19,49 +24,66 @@ final Set<Color> skinAmbers = {
     for (final kind in GroundKind.values) id.skin.ground(kind).accent,
 };
 
-/// Every place [amber] is painted in the front route (what is under an open
-/// sheet is its own page's), by what paints it.
-({List<Element> fills, List<String> elsewhere}) amberOnScreen(
-  Set<Color> amber,
-) {
-  bool front(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
-  final fills = <Element>[];
-  final elsewhere = <String>[];
-  for (final element in find.byType(DecoratedBox).evaluate()) {
-    final box = element.renderObject;
-    if (box is! RenderDecoratedBox || !box.hasSize || box.size.isEmpty) {
-      continue;
-    }
-    if (!front(element)) continue;
-    final decoration = box.decoration;
-    if (decoration is! BoxDecoration) continue;
-    if (amber.contains(decoration.color)) fills.add(element);
-    final border = decoration.border;
-    if (border is Border &&
-        [
-          border.top,
-          border.left,
-          border.right,
-          border.bottom,
-        ].any((side) => amber.contains(side.color) && side.width > 0)) {
-      elsewhere.add('a border (${element.widget.runtimeType})');
-    }
-    if (decoration.boxShadow?.any((s) => amber.contains(s.color)) ?? false) {
-      elsewhere.add('a shadow (${element.widget.runtimeType})');
-    }
-  }
-  for (final element in find.byType(RichText).evaluate()) {
-    final paragraph = element.renderObject;
-    if (paragraph is! RenderParagraph || !front(element)) continue;
-    paragraph.text.visitChildren((span) {
-      if (amber.contains(span.style?.color)) {
-        elsewhere.add('text "${span.toPlainText()}"');
+int _rgb(Color c) => c.toARGB32() & 0xFFFFFF;
+
+/// One amber paint: what painted it and how.
+typedef AmberPaint = ({RenderObject by, String how});
+
+/// Every amber paint on the screen as it is drawn now, in painting order.
+List<AmberPaint> amberPainted(Set<Color> amber) {
+  final ambers = {for (final c in amber) _rgb(c)};
+  bool isAmber(Color c) => c.a > 0 && ambers.contains(_rgb(c));
+  final found = <AmberPaint>[];
+  late final _LookingContext context;
+  final canvas = _LookingCanvas(
+    onPaint: (paint, area) {
+      if (paint.shader != null || !isAmber(paint.color)) return;
+      final stroke = paint.style == PaintingStyle.stroke;
+      // Nothing is seen of a fill with no area, or a line with no length.
+      if (area != null &&
+          (stroke
+              ? area.width <= 0 && area.height <= 0
+              : area.width <= 0 || area.height <= 0)) {
+        return;
       }
-      return true;
-    });
+      final how = paint.maskFilter != null
+          ? 'a shadow'
+          : stroke
+          ? 'a stroke'
+          : 'a fill';
+      found.add((by: context.current, how: how));
+    },
+    onShadow: (color) {
+      if (isAmber(color)) found.add((by: context.current, how: 'a shadow'));
+    },
+    onText: () {
+      final text = switch (context.current) {
+        final RenderParagraph p => p.text,
+        final RenderEditable e => e.text,
+        _ => null,
+      };
+      text?.visitChildren((span) {
+        final color = span.style?.color;
+        if (color != null && isAmber(color)) {
+          found.add((by: context.current, how: 'text "${span.toPlainText()}"'));
+        }
+        return true;
+      });
+    },
+  );
+  context = _LookingContext(canvas);
+  for (final view in TestWidgetsFlutterBinding.instance.renderViews) {
+    final root = view.child;
+    if (root != null) context.paintChild(root, Offset.zero);
   }
-  return (fills: fills, elsewhere: elsewhere);
+  return found;
 }
+
+/// The widget that made [o], or null.
+Element? _element(RenderObject o) => switch (o.debugCreator) {
+  final DebugCreator c => c.element,
+  _ => null,
+};
 
 bool inPrimaryButton(Element element) {
   var inside = false;
@@ -83,25 +105,277 @@ List<String> amberPlaques() => [
 ];
 
 /// What breaks the amber rule on the screen as drawn, one line each: at most
-/// one amber plaque, no amber fill but a primary button's, no amber border,
-/// shadow or text. [onePlaque] false: a page that is not one screen (a sheet
-/// of parts) may show several buttons.
+/// one amber plaque, and no amber painted but a primary button's. What is
+/// under an open sheet is its own page's. [onePlaque] false: a page that is
+/// not one screen (a sheet of parts) may show several buttons.
 List<String> amberProblemsOf({bool onePlaque = true}) {
-  final found = amberOnScreen(skinAmbers);
   final plaques = amberPlaques();
-  final fills = found.fills.where((e) => !inPrimaryButton(e)).toList();
+  final lines = <String>{};
+  for (final (:by, :how) in amberPainted(skinAmbers)) {
+    final element = _element(by);
+    if (element != null) {
+      if (inPrimaryButton(element)) continue;
+      if (!(ModalRoute.of(element)?.isCurrent ?? true)) continue;
+    }
+    final who = element?.widget.runtimeType ?? by.runtimeType;
+    lines.add(
+      how == 'a fill'
+          ? 'an amber fill that is not the primary button ($who). Fix: amber '
+                'is the main action\'s alone'
+          : 'amber in $how ($who). Fix: amber is the main action\'s fill alone',
+    );
+  }
   return [
     if (onePlaque && plaques.length > 1)
       '${plaques.length} amber plaques (${plaques.join(', ')}): one per '
           'screen. Fix: the others are SecondaryButton or quiet',
-    for (final e in fills)
-      'an amber fill that is not the primary button (${e.widget.runtimeType})'
-          '. Fix: amber is the main action\'s alone',
-    for (final what in found.elsewhere)
-      'amber in $what. Fix: amber is the main action\'s fill alone',
+    ...lines,
   ];
 }
 
 /// The screen sweep's rule (sweep_run.dart).
 List<String> amberProblems(WidgetTester tester, Size screen) =>
     amberProblemsOf();
+
+/// Paints the tree onto a [_LookingCanvas], keeping which render object is
+/// painting. It hands every render object back the layer it had, so the
+/// screen is as it was.
+class _LookingContext extends TestRecordingPaintingContext {
+  _LookingContext(_LookingCanvas super.canvas);
+
+  final _painting = <RenderObject>[];
+
+  RenderObject get current => _painting.last;
+
+  @override
+  void paintChild(RenderObject child, Offset offset) {
+    _painting.add(child);
+    try {
+      child.paint(this, offset);
+    } finally {
+      _painting.removeLast();
+    }
+  }
+
+  @override
+  ClipRectLayer? pushClipRect(
+    bool needsCompositing,
+    Offset offset,
+    Rect clipRect,
+    PaintingContextCallback painter, {
+    Clip clipBehavior = Clip.hardEdge,
+    ClipRectLayer? oldLayer,
+  }) {
+    super.pushClipRect(
+      needsCompositing,
+      offset,
+      clipRect,
+      painter,
+      clipBehavior: clipBehavior,
+    );
+    return oldLayer;
+  }
+
+  @override
+  ClipRRectLayer? pushClipRRect(
+    bool needsCompositing,
+    Offset offset,
+    Rect bounds,
+    RRect clipRRect,
+    PaintingContextCallback painter, {
+    Clip clipBehavior = Clip.antiAlias,
+    ClipRRectLayer? oldLayer,
+  }) {
+    super.pushClipRRect(
+      needsCompositing,
+      offset,
+      bounds,
+      clipRRect,
+      painter,
+      clipBehavior: clipBehavior,
+    );
+    return oldLayer;
+  }
+
+  @override
+  ClipRSuperellipseLayer? pushClipRSuperellipse(
+    bool needsCompositing,
+    Offset offset,
+    Rect bounds,
+    RSuperellipse clipRSuperellipse,
+    PaintingContextCallback painter, {
+    Clip clipBehavior = Clip.antiAlias,
+    ClipRSuperellipseLayer? oldLayer,
+  }) {
+    super.pushClipRSuperellipse(
+      needsCompositing,
+      offset,
+      bounds,
+      clipRSuperellipse,
+      painter,
+      clipBehavior: clipBehavior,
+    );
+    return oldLayer;
+  }
+
+  @override
+  ClipPathLayer? pushClipPath(
+    bool needsCompositing,
+    Offset offset,
+    Rect bounds,
+    Path clipPath,
+    PaintingContextCallback painter, {
+    Clip clipBehavior = Clip.antiAlias,
+    ClipPathLayer? oldLayer,
+  }) {
+    super.pushClipPath(
+      needsCompositing,
+      offset,
+      bounds,
+      clipPath,
+      painter,
+      clipBehavior: clipBehavior,
+    );
+    return oldLayer;
+  }
+
+  @override
+  TransformLayer? pushTransform(
+    bool needsCompositing,
+    Offset offset,
+    Matrix4 transform,
+    PaintingContextCallback painter, {
+    TransformLayer? oldLayer,
+  }) {
+    super.pushTransform(needsCompositing, offset, transform, painter);
+    return oldLayer;
+  }
+
+  @override
+  ColorFilterLayer pushColorFilter(
+    Offset offset,
+    ColorFilter colorFilter,
+    PaintingContextCallback painter, {
+    ColorFilterLayer? oldLayer,
+  }) {
+    painter(this, offset);
+    return oldLayer ?? ColorFilterLayer(colorFilter: colorFilter);
+  }
+
+  /// Nothing under a clear layer is seen.
+  @override
+  OpacityLayer pushOpacity(
+    Offset offset,
+    int alpha,
+    PaintingContextCallback painter, {
+    OpacityLayer? oldLayer,
+  }) {
+    if (alpha > 0) painter(this, offset);
+    return oldLayer ?? OpacityLayer(alpha: alpha);
+  }
+}
+
+/// A canvas that draws nothing and looks at each call as it is made (a
+/// [Paint] is reused and changed between calls).
+class _LookingCanvas implements Canvas {
+  _LookingCanvas({
+    required this.onPaint,
+    required this.onShadow,
+    required this.onText,
+  });
+
+  final void Function(Paint paint, Rect? area) onPaint;
+  final void Function(Color color) onShadow;
+  final void Function() onText;
+  int _saves = 1;
+
+  @override
+  int getSaveCount() => _saves;
+
+  @override
+  void save() => _saves++;
+
+  @override
+  void saveLayer(Rect? bounds, Paint paint) => _saves++;
+
+  @override
+  void restore() => _saves--;
+
+  @override
+  void restoreToCount(int count) => _saves = count;
+
+  @override
+  Float64List getTransform() => Matrix4.identity().storage;
+
+  @override
+  Rect getLocalClipBounds() => Rect.largest;
+
+  @override
+  Rect getDestinationClipBounds() => Rect.largest;
+
+  @override
+  void drawParagraph(ui.Paragraph paragraph, Offset offset) => onText();
+
+  @override
+  void drawShadow(
+    Path path,
+    Color color,
+    double elevation,
+    bool transparentOccluder,
+  ) => onShadow(color);
+
+  @override
+  void drawImage(ui.Image image, Offset offset, Paint paint) {}
+
+  @override
+  void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) {}
+
+  @override
+  void drawImageNine(ui.Image image, Rect center, Rect dst, Paint paint) {}
+
+  @override
+  void drawAtlas(
+    ui.Image atlas,
+    List<RSTransform> transforms,
+    List<Rect> rects,
+    List<Color>? colors,
+    BlendMode? blendMode,
+    Rect? cullRect,
+    Paint paint,
+  ) {}
+
+  @override
+  void drawRawAtlas(
+    ui.Image atlas,
+    Float32List rstTransforms,
+    Float32List rects,
+    Int32List? colors,
+    BlendMode? blendMode,
+    Rect? cullRect,
+    Paint paint,
+  ) {}
+
+  @override
+  void drawPicture(ui.Picture picture) {}
+
+  /// Every other draw: its paint, and the area it covers where it has one.
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    final args = invocation.positionalArguments;
+    final paint = args.whereType<Paint>().firstOrNull;
+    if (paint == null) return null;
+    final area = switch (args.first) {
+      final Rect r => r,
+      final RRect r => r.outerRect,
+      final RSuperellipse r => r.outerRect,
+      final Path p => p.getBounds(),
+      final Offset c when args.length > 1 && args[1] is double =>
+        Rect.fromCircle(center: c, radius: args[1] as double),
+      final Offset a when args.length > 1 && args[1] is Offset =>
+        Rect.fromPoints(a, args[1] as Offset),
+      _ => null,
+    };
+    onPaint(paint, area);
+    return null;
+  }
+}

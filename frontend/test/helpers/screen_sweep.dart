@@ -65,7 +65,9 @@ const sweepScales = [1.0, 1.3, 1.6];
 typedef ScreenRule = List<String> Function(WidgetTester tester, Size screen);
 
 /// A rule a finger checks on the screen state (a hold, a press): what is
-/// wrong, one line each. It leaves the screen as it found it.
+/// wrong, one line each. It may leave the screen changed (a finger lifted, a
+/// result put away): [touchScreen] runs it on its own fresh pump of the
+/// state, in a test of its own, so no other rule sees what it did.
 typedef TouchRule = Future<List<String>> Function(WidgetTester tester);
 
 /// What a screen state's main action is.
@@ -226,7 +228,6 @@ class SweepPlan {
     this.apart = const [],
     this.rules = const [],
     this.whenOpened = const [],
-    this.touched = const [],
   });
 
   /// A state with no main action, saying [why]: every other rule holds.
@@ -244,10 +245,6 @@ class SweepPlan {
   /// in view): checked once, on the mocks' phone as it opened, before the
   /// phone is turned (a turned phone does not open the screen again).
   final List<ScreenRule> whenOpened;
-
-  /// Rules a finger checks, once, on the mocks' phone at the phone's own
-  /// text size, after the turns and before the main action is pressed.
-  final List<TouchRule> touched;
 }
 
 /// What is wrong at one size and text size, one line each.
@@ -402,9 +399,6 @@ Future<List<String>> sweepScreen(
     tester.platformDispatcher.textScaleFactorTestValue = 1;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    for (final rule in plan.touched) {
-      problems.addAll(await rule(tester));
-    }
     problems.addAll(errors);
     problems.addAll(await _mainActionProblems(tester));
   } finally {
@@ -452,4 +446,36 @@ Future<List<String>> _mainActionProblems(WidgetTester tester) async {
     );
   }
   return problems;
+}
+
+/// Pumps the state [build] draws, fresh, on the mocks' phone at text size
+/// [textScale], and runs the finger's [rule] on it. Returns every problem,
+/// with what the frames threw; empty when it holds. One test per rule: what
+/// the finger changes, no other rule sees.
+Future<List<String>> touchScreen(
+  WidgetTester tester,
+  Future<void> Function(WidgetTester tester) build,
+  TouchRule rule, {
+  double textScale = 1,
+  int settleFrames = 10,
+}) async {
+  final errors = <String>[];
+  final report = FlutterError.onError;
+  FlutterError.onError = (d) =>
+      errors.add(d.exceptionAsString().split('\n').first);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = sweepSizes.last;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  try {
+    await build(tester);
+    for (var i = 0; i < settleFrames; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final problems = await rule(tester);
+    return [...problems, ...errors];
+  } finally {
+    FlutterError.onError = report;
+  }
 }

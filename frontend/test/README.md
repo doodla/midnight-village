@@ -34,11 +34,14 @@ the finger lands and said and pressed by a screen reader (`frontend/test/helpers
 from the tree a finger hits; its to-do, each piece at its size today:
 `frontend/test/screen_cases/reach_not_yet.dart`). The one opt-out is
 `SweepPlan.noMainAction(why)`. No word is broken across two lines (`brokenWordProblems`,
-`frontend/test/helpers/fit_checks.dart`), there is one amber plaque and no other amber
-(`frontend/test/helpers/amber_rule.dart`, also held on every component sheet page by
-`fit_sweep_test.dart`), and a night board's own card is face down at rest and shows its face only
-while held (`ownCardProblems`, a `TouchRule` run once on the mocks' phone). A check that holds
-for every screen is a rule here, not a test of the one state its author remembered.
+`frontend/test/helpers/fit_checks.dart`), there is one amber plaque and no other amber, seen
+by what is painted, whatever paints it (`frontend/test/helpers/amber_rule.dart`, also held on
+every component sheet page by `fit_sweep_test.dart`), and a night board draws one own card,
+face down at rest (`ownCardAtRestProblems`, at every phone and text size). What a finger
+checks is a `TouchRule`, run by `touchScreen` on a fresh pump in a test of its own, so it
+changes nothing another rule sees: on every night board state, at its own text size, the
+own card held shows the board's face and let go hides it (`ownCardProblems`). A check that
+holds for every screen is a rule here, not a test of the one state its author remembered.
 Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest
 (`frontend/test/helpers/still_screen.dart`: no frame but from a source on `restSources`). A

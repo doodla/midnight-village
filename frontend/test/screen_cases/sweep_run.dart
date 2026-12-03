@@ -45,13 +45,21 @@ List<ScreenEntry> sweptEntries() => [
       entry,
 ];
 
-/// A night board state (screen 06) draws the player's own card, for
-/// `ownCardProblems` to hold.
-TouchRule _ownCardDrawn(String id) =>
-    (tester) async => [
+/// A night board state (screen 06) draws the player's own card, for the
+/// own card's rules to hold, at every phone and text size.
+ScreenRule _ownCardDrawn(String id) =>
+    (tester, screen) => [
       if (id.startsWith('06-') && ownCard.evaluate().isEmpty)
         '$id is a night board and draws no own card (OwnNightCard.boardKey)',
     ];
+
+/// The catalogue's night board states (screen 06), each at its own text
+/// size: a finger holds the own card on each (`ownCardProblems`), on a
+/// fresh pump.
+List<ScreenEntry> touchedEntries() => [
+  for (final entry in screenCatalogue)
+    if (entry.build != null && entry.id.startsWith('06-')) entry,
+];
 
 /// The `main` of part [shard] (1 to [sweepShards]).
 void runSweep(int shard) {
@@ -70,9 +78,8 @@ void runSweep(int shard) {
         // (night_board_rules.dart); the cut title is whole, lies under
         // nothing and keeps its size (cut_title_rules.dart); no word is
         // broken across two lines (fit_checks.dart); one amber plaque and
-        // no other amber (amber_rule.dart); a night board's own card is face
-        // down at rest, held shows the board's face, let go hides it
-        // (same_for_every_role.dart).
+        // no other amber (amber_rule.dart); a night board draws one own
+        // card, face down at rest (same_for_every_role.dart).
         SweepPlan(
           main: plan.main,
           mustSee: plan.mustSee,
@@ -84,9 +91,10 @@ void runSweep(int shard) {
             cutTitleProblems,
             brokenWordProblems,
             amberProblems,
+            _ownCardDrawn(entry.id),
+            ownCardAtRestProblems,
           ],
           whenOpened: plan.whenOpened,
-          touched: [_ownCardDrawn(entry.id), ownCardProblems],
         ),
         settleFrames: entry.frames ?? 10,
       );
@@ -132,6 +140,29 @@ void runSweep(int shard) {
             '${entry.id} keeps drawing while nothing happens, or its clock '
             'redraws more than itself (test/helpers/still_screen.dart). Make '
             'the source still, or move it into a source on the allowed list.',
+      );
+    });
+  }
+  final touched = touchedEntries();
+  for (var i = shard - 1; i < touched.length; i += sweepShards) {
+    final entry = touched[i];
+    if (notYetSwept.containsKey(entry.id) && !_all) continue;
+    // Held, the own card shows the board's face; let go, it hides it; an
+    // opened result goes at the first touch (same_for_every_role.dart).
+    testWidgets('${entry.id} held', (tester) async {
+      final problems = await touchScreen(
+        tester,
+        entry.build!,
+        ownCardProblems,
+        textScale: entry.textScale,
+        settleFrames: entry.frames ?? 10,
+      );
+      expect(
+        problems,
+        isEmpty,
+        reason:
+            '${entry.id}: the own card under a finger, at text '
+            'x${entry.textScale}',
       );
     });
   }

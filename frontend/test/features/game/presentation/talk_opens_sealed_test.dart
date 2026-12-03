@@ -88,7 +88,7 @@ final _sealed = SameForEveryRole(
   },
 );
 
-/// The owner's phone, so the board's plan is the one a table sees.
+/// A large phone (412 wide), so the board's plan is a large phone's.
 final _phone = sweepSizes.firstWhere((s) => s.width == 412);
 
 /// Puts [tester]'s view at [_phone]; what it returns puts it back.
