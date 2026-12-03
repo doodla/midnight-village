@@ -528,7 +528,8 @@ class Run:
 
     async def collect(self):
         self.rec = await self.P.page.evaluate(
-            "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt}; }"
+            "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt,"
+            " mark: R.mark, markAt: R.markAt, mem: R.mem}; }"
         )
 
 
