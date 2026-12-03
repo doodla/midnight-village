@@ -71,6 +71,16 @@ class DawnSky extends StatelessWidget {
     height: Sizes.stillSun,
   );
 
+  /// The sun as the talk's header draws it at rest, [Sizes.stillSun] wide,
+  /// decoded at the stage's box (one picture for both).
+  static Widget stillSun(BuildContext context) => SizedBox.square(
+    dimension: Sizes.stillSun,
+    child: ArtPicture(
+      context.skin.art.dawn(DawnPiece.sun),
+      decodeAt: const Size.square(_sunWidth),
+    ),
+  );
+
   /// Every picture of the stage and the box it is decoded at.
   static List<(ArtImage, Size)> art(Skin skin) {
     final art = skin.art;

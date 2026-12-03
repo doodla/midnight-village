@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../copy/copy.dart';
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
@@ -10,6 +11,7 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
+import 'dawn_sky.dart';
 import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
@@ -44,6 +46,7 @@ class ClockBanner extends StatelessWidget {
     required this.title,
     required this.countdown,
     this.semanticLabel,
+    this.sunUp = false,
   });
 
   /// The screen's headline.
@@ -54,6 +57,10 @@ class ClockBanner extends StatelessWidget {
 
   /// Read out instead of the number.
   final String? semanticLabel;
+
+  /// The day's: dressed up, the sun the dawn brought (`DawnSky`) stands
+  /// still behind the paper's top edge, peeking over it.
+  final bool sunUp;
 
   /// The title grows with the text size up to this: the banner is the same
   /// height on every screen at a text size, and never takes the room of
@@ -112,6 +119,27 @@ class ClockBanner extends StatelessWidget {
   Widget _banner(BuildContext context) {
     final dressed = context.dress.isPaper;
     final top = MediaQuery.paddingOf(context).top;
+    final banner = _paper(context, dressed, top);
+    return ChangePart(
+      name: ScreenPart.header,
+      child: sunUp && dressed
+          ? Stack(
+              children: [
+                Positioned(
+                  top: DawnSky.sunAtRest(0, top).top,
+                  left: 0,
+                  right: 0,
+                  height: Sizes.stillSun,
+                  child: Center(child: DawnSky.stillSun(context)),
+                ),
+                banner,
+              ],
+            )
+          : banner,
+    );
+  }
+
+  Widget _paper(BuildContext context, bool dressed, double top) {
     return GroundScope(
       ground: GroundKind.night,
       fill: !dressed,

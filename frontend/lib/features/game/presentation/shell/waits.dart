@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
@@ -91,14 +92,21 @@ class TalkWait extends StatelessWidget {
     ground: GroundKind.night,
     dress: Dress.paper,
     bleed: true,
-    topSlot: const ClockBanner(title: TalkCopy.headline, countdown: null),
+    topSlot: const ClockBanner(
+      title: TalkCopy.headline,
+      countdown: null,
+      sunUp: true,
+    ),
     fitsHeight: true,
     minBodyHeight: context.skin.parts.squareLeastBody,
     // On the board, where the square will be.
-    body: BoardFrame(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+    body: ChangePart(
+      name: ScreenPart.board,
+      child: BoardFrame(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+        ),
       ),
     ),
   );
