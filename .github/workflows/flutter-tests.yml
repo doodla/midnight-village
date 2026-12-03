@@ -31,6 +31,7 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
+  create:
   workflow_dispatch:
     inputs:
       update_goldens:
@@ -227,6 +228,28 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: TEMPORARY pictures probe (issue 306)
+        if: ${{ github.event_name == 'create' && matrix.width == 390 }}
+        run: |
+          mkdir -p build/probe
+          for size in 412x915 360x640; do
+            start=$(date +%s)
+            flutter test test_screens/look_test.dart --reporter failures-only \
+              --dart-define=ENV=dev \
+              "--dart-define=LOOK_STATES=$(cat ../.github/tmp/states.txt)" \
+              --dart-define=LOOK_WIDTH=${size%x*} --dart-define=LOOK_HEIGHT=${size#*x} \
+              --dart-define=LOOK_OUT=$PWD/build/probe/$size > build/probe/$size.log 2>&1
+            echo "$size $(( $(date +%s) - start )) s" | tee -a build/probe/times.txt
+          done
+
+      - name: TEMPORARY pictures probe upload (issue 306)
+        if: ${{ always() && github.event_name == 'create' && matrix.width == 390 }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-probe
+          path: frontend/build/probe/
+          retention-days: 3
 
       - name: Screens, strict
         run: just screens ${{ matrix.width }} strict
