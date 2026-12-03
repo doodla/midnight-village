@@ -152,12 +152,12 @@ The run's summary on GitHub shows a table per kind of request: the caller's time
 and the server's own `Server-Timing` header (`total`, and `connect` when it made a database connection),
 then how long after the deal and play again were sent the other guests' sockets had the event.
 The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
-`python3 tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
+`uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
 looking at a broken game, so go back (below). By hand:
-`python3 tool/deployed_check.py --api <server origin> --app <app origin>`.
+`uv run tool/deployed_check.py --api <server origin> --app <app origin>`.
 `backend/tests/core/test_deployed_check.py` and `test_deployed_sockets.py` run it against a
 local server on every pull request.
 

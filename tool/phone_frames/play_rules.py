@@ -23,6 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tool"))
+import itertools  # noqa: E402
+
 import brief  # noqa: E402
 from brief_docs import APP_RULES, DOCS, app_rules  # noqa: E402
 
@@ -96,7 +98,7 @@ def screens_of(moment, sections):
         for t in brief.the_names([n], sections)
     }
     words = re.findall(r"[a-z']+", name.lower())
-    pairs = [f" {a} {b} " for a, b in zip(words, words[1:])]
+    pairs = [f" {a} {b} " for a, b in itertools.pairwise(words)]
     found |= {n for n, t in titles.items() if any(p in t for p in pairs)}
     if not found:
         found = {

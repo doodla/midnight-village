@@ -542,7 +542,6 @@ class TestVotingTimerLifecycle:
         assert game.phase_deadline is None
 
         # All players should have null vote_target (abstained)
-        # pyrefly: ignore [missing-attribute]
         non_voters = game.player_roles.filter(vote_target__isnull=True).count()
         assert non_voters == 3
 

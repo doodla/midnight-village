@@ -38,4 +38,4 @@ class AccountTokenRefreshSerializer(TokenRefreshSerializer):
 
 
 class AccountTokenRefreshView(TokenRefreshView):
-    serializer_class = AccountTokenRefreshSerializer  # type: ignore[assignment]
+    serializer_class = AccountTokenRefreshSerializer

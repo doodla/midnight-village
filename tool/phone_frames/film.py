@@ -22,6 +22,7 @@ import io
 import json
 import os
 import time
+from typing import Any
 
 # A pixel differs when it moved by more than THRESHOLD of 255 (JPEG noise stays under
 # it); a frame is the same as the one before when less than SAME of it differs (the
@@ -53,11 +54,12 @@ class Film:
         self.lines = open(os.path.join(folder, "film.jsonl"), "w")
         self.clock = clock
         self.n = 0
-        self.moment = None
+        self.moment: dict[str, Any] | None = None
         self.moments = []
-        self.last = None  # (its line, its grey picture): kept, its line not yet written
+        # (its line, its grey picture): kept, its line not yet written
+        self.last: tuple[dict[str, Any], Any] | None = None
 
-    def begin(self, name, kind, slowed=False, clock=None):
+    def begin(self, name, kind, slowed=False, clock=None) -> dict[str, Any]:
         """The moment the next frames belong to (`kind`: still or motion; `clock`:
         the box of the stage clock's reading on a still, in CSS px, or None)."""
         self._write()
@@ -70,15 +72,15 @@ class Film:
             "frames": [],
         }
         self.moments.append(self.moment)
+        return self.moment
 
     def frame(self, jpeg, page_ms, kind):
-        if self.moment is None:
-            self.begin("before the first moment", kind)
+        moment = self.moment or self.begin("before the first moment", kind)
         picture = grey(jpeg)
         last = self.last
         if (
             last
-            and last[0]["moment"] == self.moment["name"]
+            and last[0]["moment"] == moment["name"]
             and last[0]["kind"] == kind
             and differing(picture, last[1]) < SAME
         ):
@@ -93,15 +95,15 @@ class Film:
             "n": self.n,
             "file": name,
             "t": round(page_ms),
-            "ms": round((self.clock() - self.moment["began"]) * 1000),
-            "moment": self.moment["name"],
+            "ms": round((self.clock() - moment["began"]) * 1000),
+            "moment": moment["name"],
             "kind": kind,
-            "slowed": self.moment["slowed"],
+            "slowed": moment["slowed"],
             "count": 1,
         }
-        if self.moment.get("clock"):
-            line["clock"] = self.moment["clock"]
-        self.moment["frames"].append(self.n)
+        if moment.get("clock"):
+            line["clock"] = moment["clock"]
+        moment["frames"].append(self.n)
         self.last = (line, picture)
 
     def _write(self):

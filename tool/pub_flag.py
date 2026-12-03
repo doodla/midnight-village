@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """`--no-pub` for a quiet `flutter test`, only when the packages are really fetched.
 
     tool/pub_flag.py        prints `--no-pub`, or nothing
@@ -20,7 +24,9 @@ def no_pub_flags() -> list[str]:
     fetched = FRONTEND / ".dart_tool/package_config.json"
     if not fetched.exists():
         return []
-    stamp = max(p.stat().st_mtime for p in (fetched, fetched.with_name("version")) if p.exists())
+    stamp = max(
+        p.stat().st_mtime for p in (fetched, fetched.with_name("version")) if p.exists()
+    )
     for name in ("pubspec.yaml", "pubspec.lock"):
         source = FRONTEND / name
         if source.exists() and source.stat().st_mtime > stamp:

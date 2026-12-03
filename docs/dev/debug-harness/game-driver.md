@@ -10,17 +10,17 @@ targets `127.0.0.1:8001` unless `DRIVER_API_BASE=http://127.0.0.1:<port>/api`.
 
 ```bash
 cd backend
-python3 tools/game_driver.py setup --spec tools/specs/<spec>.json   # → game_id + player ids
-python3 tools/game_driver.py me            --game <id> --player Alice
-python3 tools/game_driver.py ready         --game <id> --player Alice        # the look or ready to vote; --not un-readies
-python3 tools/game_driver.py choose        --game <id> --player Alice --picks '[{"player_id": 1061}]'
-python3 tools/game_driver.py advance-wave   --game <id>
-python3 tools/game_driver.py vote          --game <id> --player Alice --target 1062   # locks; --pick only picks
-python3 tools/game_driver.py end-discussion --game <id>
-python3 tools/game_driver.py reveal-votes   --game <id>
-python3 tools/game_driver.py results        --game <id>
-python3 tools/game_driver.py oracle         --game <id>   # the referee's ground truth
-python3 tools/game_driver.py fire-timer     --game <id> --key voting
+uv run tools/game_driver.py setup --spec tools/specs/<spec>.json   # → game_id + player ids
+uv run tools/game_driver.py me            --game <id> --player Alice
+uv run tools/game_driver.py ready         --game <id> --player Alice        # the look or ready to vote; --not un-readies
+uv run tools/game_driver.py choose        --game <id> --player Alice --picks '[{"player_id": 1061}]'
+uv run tools/game_driver.py advance-wave   --game <id>
+uv run tools/game_driver.py vote          --game <id> --player Alice --target 1062   # locks; --pick only picks
+uv run tools/game_driver.py end-discussion --game <id>
+uv run tools/game_driver.py reveal-votes   --game <id>
+uv run tools/game_driver.py results        --game <id>
+uv run tools/game_driver.py oracle         --game <id>   # the referee's ground truth
+uv run tools/game_driver.py fire-timer     --game <id> --key voting
 ```
 
 `setup` keeps the players' tokens in `backend/.driver/session-<id>.json` (gitignored). The

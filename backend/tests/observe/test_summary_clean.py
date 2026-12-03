@@ -24,15 +24,19 @@ TAP = "talk tap main_button POST /api/onuw/games/·/ready/"
 SAMPLES = Path(__file__).resolve().parents[3] / "contract_samples"
 
 
-def _kept(sent: dict) -> dict:
+def _cleaned(sent: dict) -> tuple[dict, str]:
     got = clean(sent)
     assert got is not None
-    return got[0]
+    return got
+
+
+def _kept(sent: dict) -> dict:
+    return _cleaned(sent)[0]
 
 
 def test_a_summary_as_the_app_sends_it_is_kept_whole_but_the_browser_name() -> None:
     sent = summary()
-    kept, kind = clean(sent)  # type: ignore[misc]
+    kept, kind = _cleaned(sent)
 
     expected = json.loads(json.dumps(sent))
     del expected["env"]["agent"]
@@ -45,7 +49,7 @@ def test_the_apps_own_summary_is_kept_with_nothing_dropped() -> None:
     ``frontend/test/core/perf/field_summary_test.dart``): the two sides agree on
     every word, or something the phone measures would be dropped unseen."""
     sent = json.loads((SAMPLES / "app" / "field_summary.json").read_text())
-    kept, kind = clean(sent)  # type: ignore[misc]
+    kept, kind = _cleaned(sent)
 
     expected = json.loads(json.dumps(sent))
     del expected["env"]["agent"]
@@ -165,7 +169,7 @@ def test_lists_and_maps_are_capped() -> None:
 
 
 def test_of_the_phone_only_its_kind_and_coarse_numbers_are_kept() -> None:
-    kept, kind = clean(summary())  # type: ignore[misc]
+    kept, kind = _cleaned(summary())
 
     assert set(kept["env"]) <= {
         "pixel_ratio",

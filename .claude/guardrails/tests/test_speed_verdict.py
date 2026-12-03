@@ -7,7 +7,7 @@ pull request (#207); the owner's sentence; the moments named by the script itsel
 fake page: a hold that showed nothing, a tap the page never got, a step that sent
 nothing or ended elsewhere are lost (loud), never numbers.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import asyncio
@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
@@ -264,16 +265,11 @@ def measured_tap(downs, hold, expect):
     async def go():
         await r.tap(HOLD, "^Your card", ["Ready"], hold=hold)
 
-    old = moments.asyncio.sleep
-
     async def no_wait(_s):
         return None
 
-    moments.asyncio.sleep = no_wait
-    try:
+    with mock.patch.object(moments.asyncio, "sleep", no_wait):
         asyncio.run(go())
-    finally:
-        moments.asyncio.sleep = old
     return r
 
 
@@ -293,13 +289,9 @@ class MeasuredSteps(unittest.TestCase):
 
     def test_a_step_without_its_action_is_lost(self):
         expect = {"actions": ["POST /onuw/games/{id}/ready/"], "answer": None}
-        old = checks.ACT_WAIT
-        checks.ACT_WAIT = 0
-        try:
+        with mock.patch.object(checks, "ACT_WAIT", 0):
             with self.assertRaises(moments.Lost) as caught:
                 measured_tap([["pointerdown", 1000.0]], 0.07, expect)
-        finally:
-            checks.ACT_WAIT = old
         self.assertIn("it sent no POST", caught.exception.why)
 
 
@@ -372,10 +364,16 @@ class TheCommand(unittest.TestCase):
                 ],
                 env=env,
             )
-            until(held.exists, "the other job holds a slot", lambda: other.poll() is None)
+            until(
+                held.exists, "the other job holds a slot", lambda: other.poll() is None
+            )
             # A ref that does not exist: given every slot, it could only stop at once.
             verdict_run = subprocess.Popen(
-                [sys.executable, str(FRAMES / "speed_verdict.py"), "no-such-ref-for-a-test"],
+                [
+                    sys.executable,
+                    str(FRAMES / "speed_verdict.py"),
+                    "no-such-ref-for-a-test",
+                ],
                 env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
@@ -414,7 +412,7 @@ class TheCommand(unittest.TestCase):
         better = [{"verdict": "better"}, {"verdict": "worse"}, {"verdict": "level"}]
         self.assertEqual(speed_verdict.exit_code(better), 0)
         self.assertEqual(
-            speed_verdict.exit_code(better + [{"verdict": "not measured"}]), 1
+            speed_verdict.exit_code([*better, {"verdict": "not measured"}]), 1
         )
 
 

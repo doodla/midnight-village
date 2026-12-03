@@ -1,25 +1,26 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """A pull request that edits a guard test says so (tool/guard_edits.py).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "guard_edits.py"
 GUARD = "// Guard file: a change here needs its line in the pull request.\nconst floor = 14;\n"
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("guard_edits", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "guard_edits")
     module.ROOT = root
     return module
 
@@ -43,7 +44,9 @@ class GuardEdits(unittest.TestCase):
         self.tmp.cleanup()
 
     def git(self, *args: str) -> None:
-        subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), *args], check=True, capture_output=True
+        )
 
     def put(self, name: str, text: str) -> None:
         path = self.root / name
@@ -75,7 +78,9 @@ class GuardEdits(unittest.TestCase):
     def test_an_edited_guard_fails_until_the_description_says_why(self):
         self.put("test/type_guard_test.dart", GUARD.replace("14", "12"))
         self.assertEqual(self.run_check("Small fix."), 1)
-        self.assertEqual(self.run_check("Guards changed\n- type_guard_test.dart: ok"), 1)
+        self.assertEqual(
+            self.run_check("Guards changed\n- type_guard_test.dart: ok"), 1
+        )
         self.assertEqual(
             self.run_check(
                 "## Guards changed\n- `type_guard_test.dart`: the clock gets its own role; other text keeps the floor\n"

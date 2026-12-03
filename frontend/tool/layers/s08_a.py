@@ -2,6 +2,7 @@
 
 import cv2
 import numpy as np
+
 from lib import *
 
 I = load(WORK + "dawn-gallows.jpg")

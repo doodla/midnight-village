@@ -34,12 +34,13 @@ import os
 import sys
 
 import httpx
+from playwright.async_api import async_playwright
+
 import script
 import strip
 from film import Film
 from moments import Enough, Lost, Plan, Run
 from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
-from playwright.async_api import async_playwright
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
 
@@ -212,7 +213,9 @@ class Table:
     async def join(self, name):
         r = await self.bots.call("POST", f"/lobbies/{self.seen['code']}/join/", name)
         if r.status_code >= 400:
-            raise RuntimeError(f"{name} could not sit down: {r.status_code} {r.text[:200]}")
+            raise RuntimeError(
+                f"{name} could not sit down: {r.status_code} {r.text[:200]}"
+            )
         return r
 
     async def settings(self, settings):
@@ -298,9 +301,11 @@ def watched(page, me, seen, tokens):
     page.on("response", seen_response)
     page.on(
         "request",
-        lambda req: tokens.__setitem__("h", req.headers["authorization"])
-        if "authorization" in req.headers
-        else None,
+        lambda req: (
+            tokens.__setitem__("h", req.headers["authorization"])
+            if "authorization" in req.headers
+            else None
+        ),
     )
 
 

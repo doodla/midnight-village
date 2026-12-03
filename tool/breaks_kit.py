@@ -180,7 +180,7 @@ class Break:
 def _python_region(text: str, within: str, path: str) -> tuple[int, int]:
     tree = ast.parse(text)
     parts = within.split(".")
-    found: list[ast.AST] = []
+    found: list[ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef] = []
 
     def walk(nodes, depth: int) -> None:
         for node in nodes:
@@ -240,5 +240,5 @@ def apply_edit(text: str, edit: Edit) -> str:
         except SyntaxError as error:
             raise NoLongerApplies(
                 f"{edit.path}: the mutated file does not parse ({error})"
-            )
+            ) from error
     return result

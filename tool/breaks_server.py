@@ -3,9 +3,8 @@
 audit's of 28 November 2026 (B1 to B12 here, F1 and F3 in breaks_app.py), kept under their
 audit names."""
 
-from breaks_leaks import LEAKS, LEARNS, NIGHT_WINDOW, TWO_DEALS, TWO_DEALS_HELPERS
-
 from breaks_kit import Break, Edit
+from breaks_leaks import LEAKS, LEARNS, NIGHT_WINDOW, TWO_DEALS, TWO_DEALS_HELPERS
 
 VOTING = "backend/apps/onuw/voting.py"
 CONSUMER = "backend/apps/onuw/consumers.py"

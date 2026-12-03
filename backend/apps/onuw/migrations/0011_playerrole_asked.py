@@ -21,8 +21,8 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="playerrole",
             name="asked",
-            # pyrefly: ignore [no-matching-overload]
-            field=models.JSONField(
+            # django-types has no db_default on JSONField; Django has.
+            field=models.JSONField(  # ty: ignore[no-matching-overload]
                 blank=True,
                 db_default=models.Value({}, output_field=models.JSONField()),
                 default=dict,

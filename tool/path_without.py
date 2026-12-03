@@ -1,7 +1,11 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """A PATH that does not have some tools, for running a check as GitHub's job runs it.
 
-    PATH="$(tool/path_without.py flutter dart)" python3 -m unittest ...
+    PATH="$(tool/path_without.py flutter dart)" uv run --no-project python -m unittest ...
 
 GitHub's "Backend Checks" job has no Flutter, so a guardrail test that runs it passes on a
 builder's machine and fails there (the brief of a screen did). `just test-guardrails` runs
