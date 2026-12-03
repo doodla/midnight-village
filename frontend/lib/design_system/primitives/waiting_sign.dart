@@ -80,34 +80,35 @@ class _WaitingState extends State<Waiting> with LostRegistration {
             child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
           )
         : null;
+    final lantern = HangingLantern(lit: !failing, down: _signed || failing);
     return Semantics(
       container: true,
       liveRegion: true,
       label: failing ? BannerCopy.offline : SpokenCopy.working,
-      child: Align(
-        alignment: widget.centred
-            ? AlignmentDirectional.topCenter
-            : AlignmentDirectional.topStart,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: Space.md,
-          children: [
-            // Centred, the scrap's twin on the other side keeps the lantern
-            // where it hung.
-            if (scrap != null && widget.centred)
-              Visibility(
-                visible: false,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: scrap,
+      child: widget.centred
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: Space.md,
+              children: [
+                const Spacer(),
+                lantern,
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: scrap,
+                  ),
+                ),
+              ],
+            )
+          : Align(
+              alignment: AlignmentDirectional.topStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Space.md,
+                children: [lantern, ?scrap],
               ),
-            HangingLantern(lit: !failing, down: _signed || failing),
-            if (scrap != null) scrap,
-          ],
-        ),
-      ),
+            ),
     );
   }
 }
