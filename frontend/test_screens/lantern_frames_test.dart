@@ -1,0 +1,229 @@
+// The waiting lantern in motion: let down and lit, out with "Try again",
+// relit and drawn up, and a busy button pressed in and lit, one PNG per
+// 34 ms into a folder, for a recording. Run it with
+// `../tool/heavy.py -- flutter test test_screens/lantern_frames_test.dart --dart-define=ENV=dev`;
+// it is not part of `just flutter-test`.
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
+import 'package:midnight_village/design_system/primitives/notice.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
+import 'package:midnight_village/design_system/skin/dress.dart';
+import 'package:midnight_village/design_system/skin/ground.dart';
+import 'package:midnight_village/design_system/skin/ground_scope.dart';
+import 'package:midnight_village/design_system/skin/skin.dart';
+import 'package:midnight_village/design_system/skin/skin_id.dart';
+import 'package:midnight_village/design_system/skin/skin_theme.dart';
+
+const _dir = String.fromEnvironment(
+  'LANTERN_FRAMES_DIR',
+  defaultValue: 'build/lantern_frames',
+);
+
+const _step = Duration(milliseconds: 34);
+
+const _width = 390.0;
+const _height = 360.0;
+const _ratio = 2.0;
+
+class _Stage {
+  final failing = ValueNotifier(false);
+  final lost = ValueNotifier(false);
+  final busy = ValueNotifier(false);
+  final waiting = ValueNotifier(false);
+}
+
+class _StageView extends StatelessWidget {
+  const _StageView(this.stage);
+
+  final _Stage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final band = ColoredBox(
+      color: context.ground.panel,
+      child: const SizedBox(height: Space.xxl, width: double.infinity),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        stage.failing,
+        stage.lost,
+        stage.busy,
+        stage.waiting,
+      ]),
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          band,
+          SizedBox(
+            height: 110,
+            child: stage.waiting.value
+                ? Waiting(
+                    failing: stage.failing.value,
+                    onRetry: () {},
+                    centred: true,
+                  )
+                : const SizedBox.shrink(),
+          ),
+          band,
+          SizedBox(
+            height: 110,
+            child: LanternHook(
+              reach: 0,
+              inset: Space.xl,
+              child: SizedBox.expand(
+                child: stage.lost.value
+                    ? LostSign(spoken: BannerCopy.notSent, onRetry: () {})
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(Space.lg),
+            child: PrimaryButton(
+              label: TableCopy.start,
+              busy: stage.busy.value,
+              onPressed: () {},
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Film {
+  _Film(this.name) {
+    final folder = Directory('$_dir/$name');
+    if (folder.existsSync()) folder.deleteSync(recursive: true);
+    folder.createSync(recursive: true);
+  }
+
+  final String name;
+  var _n = 0;
+  var _at = Duration.zero;
+
+  Future<void> frame(WidgetTester tester, String note) async {
+    final png = await tester.runAsync(() async {
+      final image = await captureImage(tester.binding.rootElement!);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return bytes!.buffer.asUint8List();
+    });
+    File(
+      '$_dir/$name/${(_n++).toString().padLeft(3, '0')}'
+      '-${_at.inMilliseconds}ms-$note.png',
+    ).writeAsBytesSync(Uint8List.fromList(png!));
+  }
+
+  Future<void> run(WidgetTester tester, Duration span, String note) async {
+    for (var t = Duration.zero; t < span; t += _step) {
+      await tester.pump(_step);
+      _at += _step;
+      await frame(tester, note);
+    }
+  }
+}
+
+Future<_Stage> _pump(WidgetTester tester, {bool still = false}) async {
+  tester.view.physicalSize = const Size(_width * _ratio, _height * _ratio);
+  tester.view.devicePixelRatio = _ratio;
+  addTearDown(tester.view.reset);
+  final stage = _Stage();
+  await tester.pumpWidget(
+    MediaQuery(
+      data: MediaQueryData(
+        size: const Size(_width, _height),
+        devicePixelRatio: _ratio,
+        disableAnimations: still,
+      ),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: skinTheme(SkinId.fallback.skin),
+        builder: (context, app) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: still),
+          child: GroundScope(ground: GroundKind.night, child: app!),
+        ),
+        home: Scaffold(
+          body: GroundScope(
+            ground: GroundKind.night,
+            fill: true,
+            child: DressScope(dress: Dress.paper, child: _StageView(stage)),
+          ),
+        ),
+      ),
+    ),
+  );
+  return stage;
+}
+
+Future<void> _wait(
+  WidgetTester tester,
+  String name, {
+  bool still = false,
+}) async {
+  final s = await _pump(tester, still: still);
+  final film = _Film(name);
+  await film.frame(tester, 'before');
+  s.waiting.value = true;
+  await film.run(tester, const Duration(milliseconds: 1800), 'waiting');
+  s.failing.value = true;
+  await film.run(tester, const Duration(milliseconds: 2000), 'out');
+  s.failing.value = false;
+  await film.run(tester, const Duration(milliseconds: 1200), 'relit');
+  s.waiting.value = false;
+  await film.run(tester, const Duration(milliseconds: 200), 'answered');
+}
+
+Future<void> _lost(
+  WidgetTester tester,
+  String name, {
+  bool still = false,
+}) async {
+  final s = await _pump(tester, still: still);
+  final film = _Film(name);
+  await film.frame(tester, 'before');
+  s.lost.value = true;
+  await film.run(tester, const Duration(milliseconds: 2400), 'lost');
+  s.lost.value = false;
+  await film.run(tester, const Duration(milliseconds: 1400), 'back');
+}
+
+void main() {
+  testWidgets('wait: let down lit, out with Try again, relit', (tester) async {
+    await _wait(tester, 'wait');
+  });
+
+  testWidgets('lost: let down, out, relit and drawn up', (tester) async {
+    await _lost(tester, 'lost');
+  });
+
+  testWidgets('button: pressed in and lit while its tap is on its way', (
+    tester,
+  ) async {
+    final s = await _pump(tester);
+    final film = _Film('button');
+    await film.frame(tester, 'rest');
+    s.busy.value = true;
+    await film.run(tester, const Duration(milliseconds: 2400), 'busy');
+    s.busy.value = false;
+    await film.run(tester, const Duration(milliseconds: 300), 'done');
+  });
+
+  testWidgets('reduce motion: the wait and the lost sign hang still', (
+    tester,
+  ) async {
+    await _wait(tester, 'wait-still', still: true);
+  });
+
+  testWidgets('reduce motion: lost', (tester) async {
+    await _lost(tester, 'lost-still', still: true);
+  });
+}
