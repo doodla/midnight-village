@@ -41,7 +41,10 @@ MIN_SHARD = 20
 KEEP = 2
 START_SECONDS = 12
 STATE_SECONDS = {412: 0.97, 360: 0.6}
-SPEEDUP = {1: 1.0, 2: 1.8, 4: 2.6}
+# Two at once on a full machine (the queue's three slots busy) gained nothing; with free
+# cores it gains up to twice: the estimate takes the middle.
+SPEEDUP = 1.4
+SHEET_SECONDS = 0.16
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -227,7 +230,8 @@ def seconds(states: list[str], base: str) -> int:
         for count in (len(states), len(missing)):
             if count:
                 work += START_SECONDS + STATE_SECONDS[width] * count
-    return round(work / SPEEDUP.get(WORKERS, min(WORKERS, max(SPEEDUP.values()))))
+    sheets = SHEET_SECONDS * len(states) * len(SIZES)
+    return round(work / (SPEEDUP if WORKERS > 1 else 1) + sheets)
 
 
 def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
