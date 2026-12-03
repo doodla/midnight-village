@@ -1,8 +1,10 @@
 // What the shell decodes ahead (`ArtAhead.of`, from the declared changes'
-// `ready`): under the night the whole day, the talk and then the vote's
-// sigils, so a short talk never shows a sigil pop in; each picture once.
+// `ready`): under the night the whole day, the dawn's stage, the talk and
+// then the vote's sigils, so a short talk never shows a sigil pop in; each
+// picture once.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
@@ -22,8 +24,8 @@ void main() {
   final skin = SkinId.fallback.skin;
   const wolf = WerewolfPortrait.stare;
 
-  test('the night board decodes the talk, then the vote\'s sigils; the '
-      'talk the same; each picture once', () {
+  test('the night board decodes the dawn\'s stage, the talk, then the '
+      'vote\'s sigils; the talk the same; each picture once', () {
     expect(_talks, isNotEmpty);
     for (final name in _talks) {
       final me = GameMe.fromJson(ContractSamples.map(name));
@@ -33,7 +35,7 @@ void main() {
       for (final screen in [AppScreen.nightBoard, AppScreen.talk]) {
         expect(
           ArtAhead.of(screen, me, skin, wolf),
-          {...talk, ...sigils}.toList(),
+          {...DawnSky.art(skin), ...talk, ...sigils}.toList(),
           reason: '$name at $screen',
         );
       }
