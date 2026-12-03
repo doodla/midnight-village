@@ -31,7 +31,7 @@ class CardBackPaper extends StatelessWidget {
   /// What the whole card casts.
   final Elevation elevation;
 
-  /// Laid over the picture (the hold ring).
+  /// Laid over the picture (the hold ring), within its plain middle.
   final Widget? over;
 
   final Animation<double>? press;
@@ -95,15 +95,16 @@ class CardBackPaper extends StatelessWidget {
                   edgeLine: false,
                   side: BorderSide.none,
                 ),
-                child: DeckleClip(
-                  shape: top,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ArtPicture(art, inset: inset, decodeAt: decodeAt),
-                      ?over,
-                    ],
-                  ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DeckleClip(
+                      shape: top,
+                      child: ArtPicture(art, inset: inset, decodeAt: decodeAt),
+                    ),
+                    if (over case final over?)
+                      ClipRect(clipper: DeckleMiddle(top), child: over),
+                  ],
                 ),
               ),
             ),

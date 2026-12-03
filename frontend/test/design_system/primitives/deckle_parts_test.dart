@@ -39,7 +39,11 @@ void main() {
           final parts = await _render(tester, true, angle, scale, ratio);
           expect(whole.length, parts.length);
           final moved = _unexplained(whole, parts, angle, scale, ratio, most);
-          expect(moved, isEmpty, reason: moved.take(8).join('\n'));
+          expect(
+            moved,
+            isEmpty,
+            reason: '${moved.length} ${moved.take(8).join('\n')}',
+          );
         });
       }
     }
@@ -142,13 +146,15 @@ List<String> _overMiddles(List<_Torn> torn) {
           rect.shortestSide > 4 * shape.reach) {
         faults.add('$name: no plain middle at $rect');
       }
-      middles[shape.getOuterPath(rect)] = middle ?? Rect.zero;
+      for (final path in shape.partPaths(rect)) {
+        middles[path] = middle ?? Rect.zero;
+      }
     }
     final canvas = TestRecordingCanvas();
     paint(canvas);
     var at = Matrix4.identity();
-    var clips = <(Matrix4, Rect)>[];
-    final saved = <(Matrix4, List<(Matrix4, Rect)>)>[];
+    var clips = <(Matrix4, Rect, bool)>[];
+    final saved = <(Matrix4, List<(Matrix4, Rect, bool)>)>[];
     for (final call in canvas.invocations) {
       final i = call.invocation;
       final args = i.positionalArguments;
@@ -168,30 +174,51 @@ List<String> _overMiddles(List<_Torn> torn) {
         case #transform:
           at.multiply(Matrix4.fromFloat64List(args[0] as Float64List));
         case #clipRect:
-          clips.add((at.clone(), args[0] as Rect));
+          final away = i.namedArguments[#clipOp] == ui.ClipOp.difference;
+          clips.add((at.clone(), args[0] as Rect, away));
         case #drawPath || #clipPath:
           final path = args[0] as Path;
-          final middle = [
-            for (final MapEntry(:key, :value) in middles.entries)
-              if (identical(key, path)) value,
-          ].firstOrNull;
+          final back = Matrix4.inverted(at);
+          final middle = middles[path];
           if (middle != null) {
-            final back = Matrix4.inverted(at);
-            var box = middle;
-            for (final (m, r) in clips) {
-              box = box.intersect(MatrixUtils.transformRect(back * m, r));
+            var box = middle.intersect(path.getBounds());
+            for (final (m, r, away) in clips) {
+              final clip = MatrixUtils.transformRect(back * m, r);
+              box = away ? _without(box, clip) : box.intersect(clip);
             }
             if (box.width > _slack && box.height > _slack) {
               faults.add('$name: ${i.memberName} over a middle ${box.size}');
             }
           }
           if (i.memberName == #clipPath) {
-            clips.add((at.clone(), path.getBounds()));
+            clips.add((at.clone(), path.getBounds(), false));
           }
       }
     }
   }
   return faults;
+}
+
+/// [box] less what [cut] takes from it: all of it where [cut] spans it one
+/// way and reaches past an end the other way, else none.
+Rect _without(Rect box, Rect cut) {
+  if (!box.overlaps(cut)) return box;
+  final across = cut.left <= box.left && cut.right >= box.right;
+  final down = cut.top <= box.top && cut.bottom >= box.bottom;
+  if (across && down) return Rect.zero;
+  if (across && cut.top <= box.top) {
+    return Rect.fromLTRB(box.left, cut.bottom, box.right, box.bottom);
+  }
+  if (across && cut.bottom >= box.bottom) {
+    return Rect.fromLTRB(box.left, box.top, box.right, cut.top);
+  }
+  if (down && cut.left <= box.left) {
+    return Rect.fromLTRB(cut.right, box.top, box.right, box.bottom);
+  }
+  if (down && cut.right >= box.right) {
+    return Rect.fromLTRB(box.left, box.top, cut.left, box.bottom);
+  }
+  return box;
 }
 
 /// How far a clip may seem to reach into a middle, rounding a turn.
@@ -201,10 +228,14 @@ const _slack = 0.01;
 /// and in parts at [ratio], turned by [angle] and drawn at [scale].
 ///
 /// A pixel on a torn band (within reach of a piece's edge, its shadows' or
-/// its clip's) may move by up to [most] of 255: where a band's hard clip
-/// crosses the torn edge, the rasteriser cuts the edge's line there and
-/// rounds the new end, so the few edge pixels nearest the crossing are
-/// covered a little more or less.
+/// its clip's) may move by up to [most] of 255: a soft edge pixel, its
+/// coverage rounded another way when the rasteriser draws the edge inside a
+/// small hard clip (the whole outline drawn inside the bands' clips moves
+/// the same pixels by the same amounts, so it is the clip, not the short
+/// outlines), the rounding added up through a piece's seven layers (fill,
+/// shadow copies, grain, line). Measured, 2026-12: at rest at most 14 flat,
+/// 22 pressed small, 31 tilted; in flight 75, at one sharp corner of a
+/// line.
 ///
 /// A pixel in a plain middle may not move, so no seam shows where the parts
 /// meet; only on a turned sheet may a few lone ones ([_lone]) in the grain
