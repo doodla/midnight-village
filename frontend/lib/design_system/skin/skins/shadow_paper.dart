@@ -270,10 +270,10 @@ const shadowPaperArt = ArtSet(
 /// 04's village (768 x 1024, `docs/design/art/layers/night-village/`):
 /// the plate, then the clouds' shadows on the sky, the moon, the clouds'
 /// shadows on the moon, and the clouds. Sizes and anchors are what
-/// `just skin-art` prints for each cut, but the moon's: it is drawn at 0.85
-/// of its cut about the cut's centre (smaller beside the dawn's sun; owner,
-/// 4 December 2026), the clouds' shadows still only on its paint. At rest
-/// they make the flat picture, the moon smaller in it.
+/// `just skin-art` prints for each cut; it cuts the moon at 0.85 about its
+/// centre (smaller beside the dawn's sun; owner, 4 December 2026), the
+/// clouds' shadows still only on its paint. At rest they make the flat
+/// picture, the moon smaller in it.
 /// Brought in by the dusk the plate comes with the sheet (and further, the
 /// screen's own `ArrivalShift`); then, inside the one scene, the clouds drift
 /// to their places (`span` 0.3 to 0.85: the sheet lands at 0.85 of the

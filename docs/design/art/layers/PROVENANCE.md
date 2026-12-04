@@ -4,7 +4,8 @@
 moon, the clouds, the roofs, the birds and the sun can move on their own when a scene brings the
 screen in (`docs/design/feel.md`). The layers are the files here: full-canvas PNG masters with
 alpha (the sun is a 150 x 150 sprite). `just skin-art` cuts each to the box it paints and writes
-`frontend/assets/skins/shadow_paper/layers/<scene>/<layer>.webp`, and prints the size and anchor the
+`frontend/assets/skins/shadow_paper/layers/<scene>/<layer>.webp` (04's moon at 0.85 about its centre,
+smaller beside the dawn's sun: owner, 4 December 2026), and prints the size and anchor the
 skin must declare (`frontend/lib/design_system/skin/skins/shadow_paper.dart`, `LayeredScene`).
 `flat.jpg` in each folder is the picture the layers were cut from; it is not shipped, and
 `frontend/test/design_system/skin/layered_scene_test.dart` draws the layers at rest and holds them to it.

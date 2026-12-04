@@ -293,8 +293,8 @@ void main() {
     testWidgets('04 the village at night', (tester) async {
       final (frame, flat) = await drawn(tester, LayeredSceneId.nightVillage);
       expect(frame.unpainted, 0);
-      // The moon is drawn smaller than it was cut (453, 11, 294 x 332 on
-      // the canvas, as the flat picture has it): its cut is not compared.
+      // The moon is smaller than in the flat picture (there 453, 11,
+      // 294 x 332 on the canvas): that box is not compared.
       final (mean, far) = compare(
         frame,
         flat,

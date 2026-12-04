@@ -46,6 +46,9 @@ QUALITY = 75
 LAYER_QUALITY = 80
 # The layered scenes' canvases (the flat picture each was cut from), in pixels.
 CANVAS = {"night_village": (768, 1024), "dawn_gallows": (1024, 768)}
+# A layer drawn smaller than its cut, about the cut's centre: the night's moon
+# beside the dawn's sun (owner, 4 December 2026).
+LAYER_SCALE = {("night_village", "moon"): 0.85}
 
 
 def _jobs():
@@ -96,6 +99,15 @@ def _layers() -> None:
             box = (0, 0, *im.size)
         assert box is not None, f"{src} is empty"
         im = im.crop(box)
+        if scale := LAYER_SCALE.get((scene, name)):
+            cut = im.size
+            im = im.resize(
+                (round(cut[0] * scale), round(cut[1] * scale)), Image.Resampling.LANCZOS
+            )
+            box = (
+                box[0] + (cut[0] - im.width) // 2,
+                box[1] + (cut[1] - im.height) // 2,
+            )
         path = OUT / "layers" / scene / f"{name}.webp"
         path.parent.mkdir(parents=True, exist_ok=True)
         im.save(path, "WEBP", method=6, quality=LAYER_QUALITY, alpha_quality=100)
