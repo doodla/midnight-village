@@ -18,7 +18,10 @@ latency, 9 Mbit/s down, 3 up) opens the app's first screen:
 
 For each open, from the page's own clock (0 = the navigation's start):
 `ttfb` the first byte of index.html; `fcp` the browser's first paint with content
-(the launch mark); `main_js` main.dart.js received; `first_frame` Flutter's
+(the launch mark); `code_ms` the app's code received (`code`: main.dart.wasm, the
+WebAssembly build the loader picks when the page is cross-origin isolated, or
+main.dart.js; `drawing`: skwasm, drawing on its own thread, or CanvasKit; `isolated`:
+page_probe.build_of; None, never a time, for what it did not fetch); `first_frame` Flutter's
 `flutter-first-frame`; `settled` the last moment the picture changed by more than
 1% before it held still for 1.5 s (the screen is all there); and every file
 fetched before `settled`: how many, their bytes over the wire, their bytes
@@ -45,7 +48,10 @@ from playwright.async_api import async_playwright
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames")
 )
+from wasm_names import SYMBOLS_HELP
+
 from capture import Capture
+from page_probe import build_of, build_said
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -192,6 +198,9 @@ class Open:
             """() => { const n = performance.getEntriesByType('navigation')[0];
                  return {ttfb: n.responseStart, fcp: window.__start.fcp,
                          first_frame: window.__start.first, lt: window.__start.lt,
+                         isolated: window.crossOriginIsolated === true,
+                         files: performance.getEntriesByType('resource')
+                           .map(e => [e.name, Math.round(e.responseEnd)]),
                          heap: performance.memory ? performance.memory.usedJSHeapSize : null}; }"""
         )
         settled = None if last_change is None else (last_change - origin) * 1000
@@ -199,7 +208,6 @@ class Open:
         mono = await cdp.send("Runtime.evaluate", {"expression": "0"})  # flush events
         del mono
         files = list(self.files.values())
-        main = [f for f in files if f["url"].endswith("main.dart.js") and f["end"]]
         out = {
             "ttfb": got["ttfb"],
             "fcp": got["fcp"],
@@ -225,7 +233,7 @@ class Open:
                 ),
                 key=lambda f: -f["unpacked"],
             ),
-            "has_main_js": bool(main),
+            **build_of(got["files"], got["isolated"]),
         }
         if self.args.shot:
             await page.screenshot(path=self.args.shot)
@@ -271,6 +279,7 @@ KEYS = (
     "ttfb",
     "fcp",
     "first_frame",
+    "code_ms",
     "settled",
     "longtask_ms_before_first_frame",
     "heap_mb",
@@ -283,6 +292,7 @@ KEYS = (
 def summary(opens):
     out = {k: spread([o[k] for o in opens]) for k in KEYS}
     out["from"] = opens[-1]["from"]
+    out["opened as"] = sorted({build_said(o) for o in opens})
     return out
 
 
@@ -332,13 +342,16 @@ async def measure(args):
 
 def traced(args, labels):
     """What each traced open spent its main thread on (chrome_trace.py's `traced_opens`)."""
-    from chrome_trace import SourceMap, Trace, traced_opens, wasm_symbols
+    from chrome_trace import SourceMap, Trace, traced_opens
+    from wasm_names import symbols_of
 
     t = Trace(
         args.trace,
         SourceMap(args.map) if args.map else None,
-        wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
+        symbols_of(args.wasm_symbols),
     )
+    for note in t.notes():
+        print(f"[start] {note}")
     return traced_opens(t, labels)
 
 
@@ -349,7 +362,7 @@ def line(o):
     return (
         f"ttfb {n(o['ttfb'])} fcp {n(o['fcp'])} first frame {n(o['first_frame'])}"
         f" settled {n(o['settled'])} ms; {o['files']} files, {n(o['wire_kb'])} kB wire,"
-        f" {n(o['unpacked_kb'])} kB unpacked; {o['from']}"
+        f" {n(o['unpacked_kb'])} kB unpacked; {o['from']}; {build_said(o)}"
     )
 
 
@@ -366,8 +379,8 @@ def main():
     a.add_argument("--most", type=float, default=90.0, help="give up an open after (s)")
     a.add_argument("--no-warm", dest="warm", action="store_false")
     a.add_argument("--trace", default="", help="keep Chrome's trace of every open here")
-    a.add_argument("--map", default="", help="the build's main.dart.js.map")
-    a.add_argument("--wasm-symbols", default="", help="canvaskit.js.symbols")
+    a.add_argument("--map", default="", help="main.dart.js.map (the JavaScript build)")
+    a.add_argument("--wasm-symbols", action="append", default=[], help=SYMBOLS_HELP)
     args = a.parse_args()
     args.app = args.app.rstrip("/")
     cold, warm, labels = asyncio.run(measure(args))

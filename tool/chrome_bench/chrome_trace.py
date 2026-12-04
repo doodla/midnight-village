@@ -16,26 +16,36 @@ every task of every thread. This reads it without Chrome:
   paint and compositing, decoding pictures, sending drawing commands, blocked waiting
   on the graphics process, other.
 - `functions(pid, tid, a, b)`: where the script time went, from the profiler's
-  samples: each sampled function's own time, named through the build's source map
-  (`SourceMap`) when the build has one (a release build's names are shortened), and
-  the drawing library's own names (CanvasKit's, or a --wasm build's skwasm) through
-  its `.js.symbols`; the Dart of a --wasm build is main.dart.wasm, a group of its own.
+  samples: each sampled function's own time, named through main.dart.js's source map
+  (`SourceMap`) when given (a release build's names are shortened), and each drawing
+  library's own names (skwasm or skwasm_heavy of the --wasm build, CanvasKit of the
+  JavaScript one) through its own `.js.symbols` (wasm_names.py); the Dart of a --wasm
+  build, main.dart.wasm, has no names: one label and one part of its own.
+- `notes()`: what the trace's functions could not be named by, in plain lines.
 - `gpu_busy(a, b)`: the graphics process's main thread busy time. On this machine it
   draws in software (SwiftShader), so the number says how much drawing was asked
   for, not what a phone's chip would take.
 
-`chrome_trace.py <trace.json> [--map main.dart.js.map]` prints the threads and the
-renderer's totals: a first look at a trace.
+`chrome_trace.py <trace.json> [--map main.dart.js.map] [--wasm-symbols <x>.js.symbols]...`
+prints the threads and the renderer's totals: a first look at a trace.
 """
 
 import argparse
 import bisect
 import json
 import os
-import re
 import sys
 from collections import defaultdict
 from typing import Any
+
+from wasm_names import (
+    DART_WASM,
+    NAMELESS,
+    SYMBOLS_HELP,
+    library_of,
+    notes,
+    symbols_of,
+)
 
 PARTIAL = ".partial"  # beside a trace Chrome cut short
 SCRIPT = "running the app's code"
@@ -279,18 +289,6 @@ def group_of(label):
     return "other"
 
 
-def wasm_symbols(path):
-    """{index: name} from the drawing library's `canvaskit.js.symbols` (one
-    "index:name" a line), with C++ argument lists cut."""
-    out = {}
-    with open(path) as f:
-        for line in f:
-            index, _, name = line.rstrip("\n").partition(":")
-            name = re.sub(r"\\([0-9a-f]{2})", lambda m: chr(int(m.group(1), 16)), name)
-            out[index] = name.split("(", 1)[0][:90]
-    return out
-
-
 class Thread:
     def __init__(self, pid, tid, name):
         self.pid, self.tid, self.name = pid, tid, name
@@ -340,6 +338,8 @@ class Trace:
         events = data["traceEvents"] if isinstance(data, dict) else data
         self.map = source_map
         self.wasm = wasm_symbols or {}
+        self.ran, self.unnamed = set(), set()
+        self.dart_wasm = self.js_ran = False
         names, procs = {}, {}
         slices = defaultdict(list)
         opened = defaultdict(list)
@@ -410,25 +410,43 @@ class Trace:
         fn, url = frame.get("functionName") or "", frame.get("url") or ""
         if frame.get("codeType") == "other" or not url:
             return fn if fn.startswith("(") else f"({fn or 'native'})"
+        file = url.split("?", 1)[0].rsplit("/", 1)[-1]
         if frame.get("codeType") == "wasm" or fn.startswith("wasm-function"):
-            file = url.rsplit("/", 1)[-1]
-            index = fn[len("wasm-function[") : -1]
-            for lib, said in (("canvaskit", "CanvasKit: "), ("skwasm", "skwasm: ")):
-                if file.startswith(lib):
-                    return said + self.wasm.get(index, fn)
+            lib = library_of(url)
+            if file == "main.dart.wasm" and NAMELESS.fullmatch(fn):
+                self.dart_wasm = True
+                return DART_WASM
+            for start, said in (("skwasm", "skwasm: "), ("canvaskit", "CanvasKit: ")):
+                if lib.rsplit("/", 1)[-1].startswith(start):
+                    self.ran.add(lib)
+                    if lib not in self.wasm:
+                        self.unnamed.add(lib)
+                    index = fn[len("wasm-function[") : -1]
+                    return said + self.wasm.get(lib, {}).get(index, fn)
             return f"{file} {fn}"
-        file = url.rsplit("/", 1)[-1]
         if file.startswith("skwasm"):
             return "skwasm.js " + fn
         if "canvaskit" in url:
             return "canvaskit.js " + fn
-        if url.endswith("main.dart.js") and self.map:
+        self.js_ran = self.js_ran or file == "main.dart.js"
+        if file == "main.dart.js" and self.map:
             where = self.map.at(
                 frame.get("lineNumber", 0), frame.get("columnNumber", 0)
             )
             if where:
                 return where
         return f"{url.rsplit('/', 1)[-1]} {fn}"
+
+    def notes(self):
+        """What the trace's functions could not be named by, in plain lines."""
+        return notes(
+            self.ran,
+            self.unnamed,
+            self.wasm,
+            self.dart_wasm,
+            self.map is not None,
+            self.js_ran,
+        )
 
     def holds(self, a, b, thread=None):
         """Is [a, b) inside what the trace recorded? When Chrome cut the trace short
@@ -546,12 +564,12 @@ def main():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("trace")
     a.add_argument("--map", default="")
-    a.add_argument("--wasm-symbols", default="")
+    a.add_argument("--wasm-symbols", action="append", default=[], help=SYMBOLS_HELP)
     args = a.parse_args()
     t = Trace(
         args.trace,
         SourceMap(args.map) if args.map else None,
-        wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
+        symbols_of(args.wasm_symbols),
     )
     lo = min(s[0] for th in t.threads.values() for s in th.slices[:1])
     hi = max(s[1] for th in t.threads.values() for s in th.slices)
@@ -567,6 +585,8 @@ def main():
             print(f"  {kind:36} {us / 1000:9.0f} ms")
         for label, ms in t.functions(th.pid, th.tid, lo, hi, top=15):
             print(f"    {ms:9.1f} ms  {label}")
+    for line in t.notes():
+        print(f"[chrome_trace] {line}")
     sys.exit(0)
 
 

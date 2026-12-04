@@ -1,7 +1,7 @@
 """A whole game on a phone profile: every screen, transition and tap, measured.
 
 One phone (headless Chrome: Android's user agent, touch, `--width` x 915 CSS px at
-2.625 device pixels, the release web build as Vercel builds it, CanvasKit) plays the game in
+2.625 device pixels, the release web build as Vercel builds it: run.sh) plays the game in
 `script.py` at one of its tables (`--table`: a guest opening a link; a host setting up,
 then its games; with a film, a guest's whole game with a bot hosting) while bots, as
 many as the table has seats, fill it over the API.
@@ -42,7 +42,7 @@ from capture import Capture
 from film import Film
 from moments import Enough, Lost, Plan, Run
 from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
-from report import BUDGETS, markdown, measure, over_budget, save, table
+from report import BUDGETS, markdown, measure, opened, over_budget, save, table
 from seeded import SEED, Seeded, seeds
 
 UA = (
@@ -515,6 +515,7 @@ def main():
     over = over_budget(rows)
     print(table(rows))
     print(f"\nCPU {args.cpu}x slower, {args.dpr} px/pt, network {NET}, WebGL: {gpu}")
+    print("\n".join(opened(rows)))
     if args.out:
         save(
             args.out,
@@ -522,6 +523,7 @@ def main():
                 "cpu": args.cpu,
                 "net": NET,
                 "gpu": gpu,
+                "opened": opened(rows),
                 "budgets": BUDGETS,
                 "asked": sorted(plan.names) if plan.names else None,
                 "games": games,

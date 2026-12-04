@@ -13,6 +13,8 @@ whether anything changed before the server answered.
 
 import json
 
+from page_probe import build_said
+
 FRAME = 1000 / 60
 
 # Budgets for a game that feels smooth (see the docstring of phone_frames.py for
@@ -153,6 +155,19 @@ def markdown(rows):
             "| " + " | ".join("-" if c is None else str(c) for c in cells) + " |"
         )
     return "\n".join(out)
+
+
+def opened(rows):
+    """What the app opened as, once each way (page_probe.build_said), from the first
+    screens' notes; skwasm adds where its drawing time is, since no frame here holds it."""
+    notes = [r["note"] for r in rows if "code" in (r.get("note") or {})]
+    lines = [f"opened as: {s}" for s in dict.fromkeys(build_said(n) for n in notes)]
+    if any((n["drawing"] or "").startswith("skwasm") for n in notes):
+        lines.append(
+            "the frames above are the page's main thread; skwasm draws on its own"
+            " thread, timed only in a trace (--trace, then tool/chrome_bench/causes.py)"
+        )
+    return lines or ["opened as: not seen (no first screen was measured)"]
 
 
 def save(path, result):

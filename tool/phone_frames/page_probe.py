@@ -1,8 +1,9 @@
 """What the tool reads inside the phone's page, and how it touches it.
 
 - RECORDER (an init script, before the app loads): every animation-frame callback
-  the app asks for (Flutter's frame: build, layout, paint and CanvasKit's drawing all
-  run in it), timed from its start to the next task (so the microtasks and the
+  the app asks for (Flutter's frame: build, layout, paint, and CanvasKit's drawing
+  in a JavaScript build; skwasm draws on its own thread, which no frame here holds),
+  timed from its start to the next task (so the microtasks and the
   browser's own paint of that frame count); the browser's long animation frames
   (`long-animation-frame`, with the scripts they ran) and long tasks; the first
   frame (`flutter-first-frame`); pointer downs and ups; and, while a step waits for
@@ -103,18 +104,62 @@ RECORDER = r"""
   window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
   // With `--trace` only (the measured numbers' page runs no timer of the tool's):
   // memory once a second: the script heap, and the drawing library's own (CanvasKit's
-  // wasm memory, which only grows).
+  // wasm memory, which only grows; null where it cannot be read: skwasm's is the
+  // drawing thread's).
   R.mem = [];
   if (window.__pfMem) setInterval(() => {
     const ck = window.flutterCanvasKit;
     R.mem.push([performance.now(),
-      performance.memory ? performance.memory.usedJSHeapSize : 0,
-      ck && ck.HEAPU8 ? ck.HEAPU8.length : 0]);
+      performance.memory ? performance.memory.usedJSHeapSize : null,
+      ck && ck.HEAPU8 ? ck.HEAPU8.length : null]);
   }, 1000);
   for (const k of ['pointerdown', 'pointerup'])
     window.addEventListener(k, e => R.touches.push([k, e.timeStamp]), true);
 })();
 """
+
+# Once the app has opened: whether the page is cross-origin isolated (the default's
+# drawing thread needs it) and every file it fetched with when it arrived (ms).
+LOADED = r"""() => ({first_frame: Math.round(window.__pf.first),
+  loaf: window.__pf.noLoaf || 'on', isolated: window.crossOriginIsolated === true,
+  files: performance.getEntriesByType('resource')
+    .map(e => [e.name, Math.round(e.responseEnd)])})"""
+
+# The app's code and its drawing library, by the file that holds it.
+CODE = {"main.dart.wasm": "main.dart.wasm", "main.dart.js": "main.dart.js"}
+DRAWING = {
+    "skwasm.wasm": "skwasm",
+    "skwasm_heavy.wasm": "skwasm_heavy",
+    "canvaskit.wasm": "CanvasKit",
+}
+
+
+def build_of(files, isolated):
+    """Which build a page ran, from [url, ms] of what it fetched: the app's code
+    (`code`: main.dart.wasm or main.dart.js) and the drawing library (`drawing`:
+    skwasm, skwasm_heavy or CanvasKit), each with the ms it arrived; None for what
+    it never fetched."""
+    got = {"isolated": isolated}
+    for key, names in (("code", CODE), ("drawing", DRAWING)):
+        seen = [
+            (names[url.split("?")[0].rsplit("/", 1)[-1]], ms)
+            for url, ms in files
+            if url.split("?")[0].rsplit("/", 1)[-1] in names
+        ]
+        first = seen[0] if seen else (None, None)
+        got[key], got[f"{key}_ms"] = first
+    return got
+
+
+def build_said(b):
+    """One line: what the page ran, as build_of found it."""
+    code = b["code"] or "no app code (main.dart.wasm or main.dart.js) fetched"
+    drawing = (
+        f"drawing with {b['drawing']}" if b["drawing"] else "no drawing library fetched"
+    )
+    isolated = "cross-origin isolated" if b["isolated"] else "not cross-origin isolated"
+    return f"{code}, {drawing}, {isolated}"
+
 
 SLOW = r"""
 (() => {

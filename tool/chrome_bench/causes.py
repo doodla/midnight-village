@@ -8,9 +8,11 @@
 `just phone-frames --trace t.json --out o.json` keeps Chrome's trace beside the
 run's numbers (`o.raw.json`). For each measured moment this prints, from the trace:
 the page's main thread time by kind of work (chrome_trace.py's kinds), the functions the
-script time was in (through `--map main.dart.js.map` when the build has one), the
-page's drawing thread (a --wasm build draws on a worker of the page's process: its busy
-time by kind and its functions; a build that draws on the main thread has none), the
+script time was in (the JavaScript build's through `--map main.dart.js.map`; the --wasm
+build's main.dart.wasm has no names, which it says; each drawing library's through
+`--wasm-symbols <build>/canvaskit/<library>.js.symbols`), the page's drawing thread
+(the --wasm build's skwasm draws on a worker of the page's process: its busy time by
+kind and its functions; a build that draws on the main thread has none), the
 graphics process's busy time, and the same for the moment's worst frame. The clocks
 are tied by one mark the page makes and the trace holds.
 
@@ -22,7 +24,8 @@ import json
 import sys
 from collections import defaultdict
 
-from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols
+from chrome_trace import GPU_WAIT, SourceMap, Trace
+from wasm_names import SYMBOLS_HELP, symbols_of
 
 WORKER = "DedicatedWorker thread"
 UNKNOWN = {
@@ -194,8 +197,8 @@ def main():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("raw")
     a.add_argument("trace")
-    a.add_argument("--map", default="")
-    a.add_argument("--wasm-symbols", default="")
+    a.add_argument("--map", default="", help="main.dart.js.map (the JavaScript build)")
+    a.add_argument("--wasm-symbols", action="append", default=[], help=SYMBOLS_HELP)
     a.add_argument("--top", type=int, default=8)
     a.add_argument("--out", default="")
     args = a.parse_args()
@@ -204,7 +207,7 @@ def main():
     trace = Trace(
         args.trace,
         SourceMap(args.map) if args.map else None,
-        wasm_symbols(args.wasm_symbols) if args.wasm_symbols else None,
+        symbols_of(args.wasm_symbols),
     )
     rows = moment_rows(raw, trace, args.top)
     if not rows:
@@ -214,6 +217,8 @@ def main():
         print(
             "[causes] Chrome cut this trace short (its buffer filled): moments past its end have no numbers"
         )
+    for line in trace.notes():
+        print(f"[causes] {line}")
     show(rows)
     if args.out:
         with open(args.out, "w") as f:

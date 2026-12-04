@@ -170,7 +170,11 @@ class SamplesTest(unittest.TestCase):
 
     def test_each_sample_takes_the_time_to_the_next_and_idle_is_left_out(self):
         tool = load()
-        t = trace_of(tool, META + self.profile(), wasm_symbols={"7": "SkPixmap::erase"})
+        t = trace_of(
+            tool,
+            META + self.profile(),
+            wasm_symbols={"canvaskit": {"7": "SkPixmap::erase"}},
+        )
         got = dict(t.functions(1, 1, 0, 10_000))
         self.assertEqual(got["CanvasKit: SkPixmap::erase"], 2.0)
         self.assertEqual(got["main.dart.js aB"], 1.0)
@@ -180,12 +184,15 @@ class SamplesTest(unittest.TestCase):
 
     def test_a_wasm_builds_dart_is_not_the_drawing_library_and_skwasm_is(self):
         tool = load()
-        symbols = {"7": "SkPixmap::erase"}
+        symbols = {"skwasm": {"7": "SkPixmap::erase"}}
         t = trace_of(tool, META + self.profile("main.dart.wasm"), wasm_symbols=symbols)
         got = dict(t.functions(1, 1, 0, 10_000))
-        self.assertEqual(got["main.dart.wasm wasm-function[7]"], 2.0)
-        self.assertEqual(tool.group_of("main.dart.wasm wasm-function[7]")[:4], "Dart")
-        t = trace_of(tool, META + self.profile("skwasm.wasm"), wasm_symbols=symbols)
+        dart = sys.modules["wasm_names"].DART_WASM
+        self.assertEqual(got[dart], 2.0)
+        self.assertEqual(tool.group_of(dart)[:4], "Dart")
+        t = trace_of(
+            tool, META + self.profile("canvaskit/skwasm.wasm"), wasm_symbols=symbols
+        )
         self.assertEqual(
             dict(t.functions(1, 1, 0, 10_000))["skwasm: SkPixmap::erase"], 2.0
         )
@@ -226,13 +233,13 @@ class SamplesTest(unittest.TestCase):
 
 class SymbolsTest(unittest.TestCase):
     def test_the_drawing_librarys_names_are_read_plain(self):
-        tool = load()
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "s.symbols"
             path.write_text(
                 "7:SkPixmap::erase\\28SkRGBA4f<\\28SkAlphaType\\293>\\20const&\\29\n"
             )
-            self.assertEqual(tool.wasm_symbols(str(path)), {"7": "SkPixmap::erase"})
+            names = by_path.load(BENCH / "wasm_names.py")
+            self.assertEqual(names.wasm_symbols(str(path)), {"7": "SkPixmap::erase"})
 
 
 class SplitterTest(unittest.TestCase):

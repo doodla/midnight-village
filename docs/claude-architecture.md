@@ -107,6 +107,10 @@ Every tool in `tool/` says what it does in its docstring and is held by the test
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule
 stands pictures in as words (`test_speed_verdict.py`'s `MapAnswers`), and a trace as a few fake threads
 (`test_chrome_bench.py`'s `DrawingTest`); a Pillow test is skipped and proves no break.
+`test_phone_frames_build.py` holds that `just phone-frames` builds and serves the default as
+deployed (flags from `frontend/tool/vercel_build.sh`, headers from `frontend/vercel.json`, an empty override meaning none)
+and says what the page opened as; `test_chrome_bench_builds.py` that a trace of either build names each
+drawing library by its own symbols and says plainly what it cannot name (`tool/chrome_bench/wasm_names.py`).
 `test_play_through_tables.py` holds that every scripted game deals a card that chooses at night.
 
 **As GitHub's backend job runs it.** That job has no Flutter, so `tool/guardrail_run.py` runs its tests with Flutter and Dart

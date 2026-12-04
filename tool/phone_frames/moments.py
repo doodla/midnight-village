@@ -29,10 +29,12 @@ from page_probe import (
     FIELDS,
     FIND_ANY,
     HEIGHT,
+    LOADED,
     NODES,
     SLOWER,
     TYPED,
     TYPING,
+    build_of,
     changes,
 )
 
@@ -540,12 +542,8 @@ class Run:
         if not self.plan.wants(name):
             self._done(name)
             return
-        nav = await P.page.evaluate(
-            """() => { const r = n => { const e = performance.getEntriesByType('resource')
-                 .find(x => x.name.includes(n)); return e ? Math.round(e.responseEnd) : null; };
-               return {first_frame: Math.round(window.__pf.first), main_js: r('main.dart.js'),
-                       canvaskit_wasm: r('canvaskit.wasm'), loaf: window.__pf.noLoaf || 'on'}; }"""
-        )
+        got = await P.page.evaluate(LOADED)
+        nav = {**got, **build_of(got.pop("files"), got["isolated"])}
         self.moments.append(
             {
                 "name": name,

@@ -7,8 +7,9 @@
 
     just speed-verdict <base> [<head>] [--moments a,b] [--runs N] [--cpu C] [--out dir]
     just speed-verdict --list                      the moments, from the script itself
-    just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_LINK=next ...
-                                                   one checkout, two builds
+    just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS= --head-env PHONE_FRAMES_HEADERS=
+                                                   one checkout, two builds: the default
+                                                   as deployed against the JavaScript one
 
 `base` and `head` are git refs; `head` defaults to this working tree (uncommitted
 changes and all). Each ref gets a checkout of its own (a cached worktree), its app built
@@ -76,7 +77,7 @@ def options():
             default=[],
             metavar="NAME=value",
             help=f"set for {side}'s build and runs only (again for more), e.g."
-            " PHONE_FRAMES_LINK=next (run.sh's settings)",
+            " PHONE_FRAMES_FLAGS= (empty: no flags; run.sh's settings)",
         )
     return a
 
