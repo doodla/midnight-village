@@ -113,7 +113,7 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 @Riverpod(retry: retryForever)
 class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   StreamSubscription<dynamic>? _wsSubscription;

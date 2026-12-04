@@ -8,8 +8,11 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
+import '../../../../design_system/primitives/hanging_lantern.dart'
+    show LanternEdge;
 import '../../../../design_system/primitives/layered_art.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
+import '../../../../design_system/primitives/screen_lantern.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -230,6 +233,7 @@ class _EndBoardViewState extends State<EndBoardView>
 
   (Object, double, double)? _fit;
   (Object, EndBoardPlan)? _plan;
+  (Object, double)? _least;
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +245,7 @@ class _EndBoardViewState extends State<EndBoardView>
             backgroundColor: context.skin.night.ground,
             body: GroundScope(
               ground: GroundKind.night,
-              child: LayoutBuilder(builder: _page),
+              child: ScreenLantern(child: LayoutBuilder(builder: _page)),
             ),
           ),
         ),
@@ -326,8 +330,28 @@ class _EndBoardViewState extends State<EndBoardView>
             _fit = (fitKey, h, room);
             return (h, room);
           }();
-    final bannerTop = EndMetrics.bannerTopFor(screen.height);
-    final boardTop = EndMetrics.boardTopFor(screen.height, bannerRoom);
+    // Where the banner's words may start: under the phone's status bar and
+    // the screen's lantern, for every line it may show. Kept as the fit is.
+    final leastKey = (fitKey, MediaQuery.paddingOf(context).top);
+    final least = _least?.$1 == leastKey
+        ? _least!.$2
+        : (_least = (
+            leastKey,
+            BannerSlice.leastTop(
+              context,
+              [
+                ...banner.forms,
+                ...?_night.story?.steps.map((s) => s.line),
+                StoryCopy.dealt,
+              ].join(' '),
+            ),
+          )).$2;
+    final bannerTop = EndMetrics.bannerTopFor(screen.height, least: least);
+    final boardTop = EndMetrics.boardTopFor(
+      screen.height,
+      bannerRoom,
+      least: least,
+    );
     final windowTop = boardTop - EndMetrics.roof;
     final page = Stack(
       children: [
@@ -391,19 +415,21 @@ class _EndBoardViewState extends State<EndBoardView>
           left: 0,
           right: 0,
           top: bannerTop,
-          child: _unrolled(
-            context,
-            _NightBanner(
-              day: BannerSlice.sentences(
-                forms: banner.forms,
-                minLines: 2,
-                red: banner.red,
+          child: LanternEdge(
+            child: _unrolled(
+              context,
+              _NightBanner(
+                day: BannerSlice.sentences(
+                  forms: banner.forms,
+                  minLines: 2,
+                  red: banner.red,
+                ),
               ),
+              width: screen.width,
+              height: bannerHeight,
+              // At rest the roll lies on the roof.
+              restDrop: windowTop - bannerTop - FurledScroll.thickness,
             ),
-            width: screen.width,
-            height: bannerHeight,
-            // At rest the roll lies on the roof.
-            restDrop: windowTop - bannerTop - FurledScroll.thickness,
           ),
         ),
       ],
@@ -510,9 +536,9 @@ class _EndBoardViewState extends State<EndBoardView>
           );
     _plan = (key, plan);
     _planned(plan);
-    if (!identical(_night.laidOut.value, plan)) {
+    if (!identical(_night.laidOut.value, plan.atNight)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _night.laidOut.value = plan;
+        if (mounted) _night.laidOut.value = plan.atNight;
       });
     }
     return _still(

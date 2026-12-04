@@ -284,6 +284,63 @@ def test_isolated_is_kept_and_shown_when_sent() -> None:
     assert [g.get("isolated") for g in got["by"]] == [None, True]
 
 
+@pytest.mark.parametrize("commit", ["c" * 41, "faf62a1c" * 5 + "-dirty"])
+def test_a_commit_longer_than_a_commit_is_left_blank_not_a_server_error(
+    commit: str,
+) -> None:
+    assert beacon(summary(commit=commit)) == 204
+
+    assert FieldSummary.objects.get().commit == ""
+
+
+@pytest.fixture
+def thirteen_groups() -> None:
+    for n in range(13):
+        assert beacon(build_summary(f"{n:07x}c0ffee", "skwasm")) == 204
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_a_report_asked_for_no_number_of_groups_shows_six(thirteen_groups) -> None:
+    got = read_report().json()
+
+    assert len(got["by"]) == 6
+    assert got["groups"] == 13
+    assert got["groups_left_out"] == 7
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_a_report_asked_for_more_than_twelve_groups_shows_twelve(
+    thirteen_groups,
+) -> None:
+    got = read_report(groups=99).json()
+
+    assert len(got["by"]) == 12
+    assert got["groups_left_out"] == 1
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_stalls_and_restarts_are_kept_and_counted_in_the_report() -> None:
+    stalls = {"tasks": 2, "frames": 3, "worst": 4200.0}
+    assert beacon(summary(stalls=stalls, restart="died")) == 204
+    assert beacon(summary(stalls={"frames": 0, "worst": 0}, restart="nope")) == 204
+
+    stored = list(FieldSummary.objects.order_by("id"))
+    got = read_report().json()
+
+    assert stored[0].body["stalls"] == stalls
+    assert stored[0].body["restart"] == "died"
+    assert "restart" not in stored[1].body
+    assert got["stalls"] == {
+        "measured": 2,
+        "with_any": 1,
+        "tasks": 2,
+        "frames": 3,
+        "worst": 4200.0,
+    }
+    assert got["restarts"] == {"died": 1, "reloaded": 0, "discarded": 0}
+    assert got["by"][0]["stalls"] == got["stalls"]
+
+
 @override_settings(FIELD_REPORT_KEY=KEY)
 def test_a_fallback_is_kept_and_shown_when_sent_and_dropped_when_not_its_word() -> None:
     assert (

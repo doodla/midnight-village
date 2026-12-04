@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
+import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
@@ -105,7 +106,7 @@ class NightBoard extends ConsumerStatefulWidget {
   /// What "You" shows while held.
   final FaceContent face;
 
-  /// [face] begins with a result to read (`NightReport.readsOn`). When it
+  /// [face] holds a result to read (`NightReport.readsOn`). When it
   /// turns true on the same turn (the answer to Choose brought it, or the
   /// view the board is kept on at the window's close), the face opens by
   /// itself, once, as a held one shows; the first touch anywhere (or Back)

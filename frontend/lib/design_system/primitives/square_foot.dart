@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/skin.dart';
 import 'board_pieces.dart';
@@ -9,7 +10,8 @@ import 'board_pieces.dart';
 /// wider than the skin's `squareButtonWidest` and centred under the board on
 /// any width of phone, with a failed send's quiet
 /// line ([notice], a `Notice`) above it. It keeps clear of the system bar
-/// itself. Plain, it is the same column with no cobbles under it.
+/// itself. Plain, it is the same column with no cobbles
+/// under it.
 class SquareFoot extends StatelessWidget {
   const SquareFoot({super.key, required this.action, this.notice});
 
@@ -33,18 +35,21 @@ class SquareFoot extends StatelessWidget {
             Space.gutter,
             Space.xl,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: Space.sm,
-            children: [
-              ?notice,
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: context.skin.parts.squareButtonWidest,
+          child: ChangePart(
+            name: ScreenPart.foot,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: Space.sm,
+              children: [
+                ?notice,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: context.skin.parts.squareButtonWidest,
+                  ),
+                  child: SizedBox(width: double.infinity, child: action),
                 ),
-                child: SizedBox(width: double.infinity, child: action),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

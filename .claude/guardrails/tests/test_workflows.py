@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The GitHub workflows are the merge wall, so they are held to four things:
 
 - every `just <recipe>` a workflow runs is a recipe of the root, backend or frontend
@@ -975,6 +974,25 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertNotRegex(self.code, r"(?m)^  push:")
         self.assertRegex(self.code, r'(?m)^    branches: \["main"\]')
         self.assertIn("github.event.workflow_run.event == 'push'", self.code)
+
+    def test_a_red_night_stays_red_until_a_night_passes(self):
+        """#364: the tools' and the app's breaks run in full only at night."""
+        self.assertIn("github.event.workflow_run.event == 'schedule'", self.code)
+        green = [{"status": "completed", "conclusion": "success"}]
+        runs = {"push": green, "schedule": [{**green[0], "conclusion": "failure"}]}
+        self.tool.gh = lambda *a: json.dumps(runs[a[a.index("--event") + 1]])
+        self.assertFalse(self.tool.newest_passed("Backend Tests"))
+        runs["schedule"] = green
+        self.assertTrue(self.tool.newest_passed("Backend Tests"))
+        runs["schedule"] = []
+        self.assertTrue(self.tool.newest_passed("Deployed Check"))
+
+    def test_a_red_night_blames_every_merge_since_the_last_green_night(self):
+        """A night proves breaks no merge ran, so no one merge is named as the cause."""
+        night, push = self.tool.opening(night=True), self.tool.opening(night=False)
+        self.assertIn("since the last green night", night)
+        self.assertNotIn("the merge named above", night)
+        self.assertIn("the merge named above", push)
 
     def test_its_one_write_is_the_issue_and_it_holds_no_secret(self):
         writes = re.findall(r"(?m)^\s+([a-z-]+): write", self.code)

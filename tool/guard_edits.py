@@ -5,10 +5,10 @@
 # ///
 """A pull request that edits a guard says so, and why.
 
-A guard is a test that holds a rule for everyone (sizes, words, contrast, what
-may import what). Twice a guard was loosened for the whole app to get one change
-through, and nobody saw it go by. Editing a guard is sometimes right; doing it
-quietly is not.
+A guard is a test that holds a rule for everyone (privacy, votes, roles, sizes,
+words, what may import what); a tool and its tests are none (#364). Twice a guard
+was loosened for the whole app to get one change through, and nobody saw it go by.
+Editing a guard is sometimes right; doing it quietly is not.
 
 A file is a guard when its first lines carry the words `Guard file` in a comment.
 There is no list: a new guard joins by carrying the line.
@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import base_ref, change_base  # noqa: E402
 
 MARK = re.compile(r"^\s*(#|//)\s*Guard file\b", re.M)
+NO_GUARDS = ("tool/", ".claude/")
 HEAD_LINES = 30
 MIN_REASON = 10
 NEEDS = (
@@ -66,8 +67,8 @@ def edited_guards(base: str) -> list[tuple[str, int, int]]:
     found = []
     for line in git("diff", "--numstat", "--no-renames", base).splitlines():
         added, removed, path = line.split("\t", 2)
-        if added == "-":
-            continue  # a binary file (git counts no lines): a guard is text
+        if added == "-" or path.startswith(NO_GUARDS):
+            continue  # a tool, or a binary file (git counts no lines): a guard is text
         try:
             before = git("show", f"{base}:{path}")
         except subprocess.CalledProcessError:

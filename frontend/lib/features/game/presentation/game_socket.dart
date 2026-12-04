@@ -31,7 +31,7 @@ final gameWebSocketStreamProvider = Provider.autoDispose
       return ref.watch(gameWebSocketProvider(gameId))?.stream;
     }, name: 'gameWebSocketStreamProvider');
 
-/// The game socket's connection state: the shell's "One moment" and the
+/// The game socket's connection state: the shell's offline lantern and the
 /// game's fetch on reconnect read it.
 final gameConnectionStateProvider = StreamProvider.autoDispose
     .family<WebSocketConnectionState, String>((ref, gameId) {

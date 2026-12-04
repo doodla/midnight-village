@@ -91,10 +91,6 @@ This means:
 
 The canonical Wave 3 order for real role holders remains: `Seer → Robber → Troublemaker → Drunk`.
 
-> **Implementation note:** The codebase correctly processes Doppelganger Wave 3 follow-ups in Wave 1 using a two-pass approach:
-> the Doppelganger peek resolves first, then the follow-up action executes immediately within the same Wave 1 pass.
-> This matches the official rules.
-
 ### Wave 4 — Final Checks
 
 The Insomniac (and Doppelganger-as-Insomniac) peek at their own card to see if it was swapped during Wave 3.
@@ -231,13 +227,17 @@ In the digital implementation, optional actions can be submitted as a "skip" (or
 Mandatory actions should be enforced — the client must submit a valid action before the timer expires.
 If a mandatory action times out, the server carries it out so the card game's rule still holds:
 the **Drunk** (and a Doppelganger who copied the Drunk) who runs out of time, or whose phone has been gone past the grace period, **still swaps**, with a center
-card the server picks. The Doppelganger's first look is the one mandatory action that is skipped on timeout (nothing was copied, so there is no follow-up).
+card the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
 
 **Drunk on timeout.** The center card is chosen by a dedicated RNG seeded from the game seed, the fixed label `drunk-timeout` and the player's id
 (so it does not depend on timing or on anything else that happened, and a replay reproduces it).
 The swap resolves when the window closes, exactly where a chosen swap would, and the Drunk is sent the same result as for a chosen swap
 (the center slot, never the card). It is logged in the night actions log as an ordinary `swap_with_center` entry carrying `"made_by_server": true`.
 The action prompt never offers the Drunk a "skip" (`action_types` is only `swap_with_center`) and the server refuses one.
+
+**Doppelganger's look on timeout.** The player is drawn by a dedicated RNG seeded from the game seed, the fixed label `doppelganger-timeout`
+and her seat, over the other seats in seat order: a replay with other accounts in the same seats copies the same seat.
+It is logged in the night actions log (`peek_player`, `"made_by_server": true`) and in the server log.
 
 ## Timer Model (Digital Implementation)
 
@@ -252,8 +252,8 @@ In the physical game, the narrator counts to approximately 10 after each role ca
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
   (product owner, 25 November 2026: "It should show when the person selects"): the Seer (first of the movers' group, and nothing
   before her moves a card), the Robber (only the Seer, who moves nothing, is before her), the Troublemaker and the Drunk (they learn
-  only their own picks), a lone Werewolf's centre look, and the Doppelganger's follow-up (window 1 holds only her). The Insomniac and
-  the team views still learn at the window's close: every swap of the window comes before the Insomniac's look. A choice cannot be
+  only their own picks), a lone Werewolf's centre look, and the Doppelganger's follow-up (window 1 holds only her). A team view shows
+  as its turn opens. The Insomniac learns at the close: every swap of the window comes before her look. A choice cannot be
   changed once made, so nothing shown is taken back (API: `api-contract-v2.md`, section 5, "Own results")
 
 ## State Mutation Rules

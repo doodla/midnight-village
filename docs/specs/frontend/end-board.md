@@ -52,7 +52,8 @@ Positions are in pt on a 360 x 780 phone. Data comes from `GET /onuw/games/<id>/
 | A hanged card | raised higher (bigger shadow), turned ±3° | `is_eliminated` |
 | Ribbon | 0.38 x portrait (30 to 38), pinned on the top-right corner, turned 14°, bone edge so it reads on red; 92% hangs outside the card, clear of the name | `is_eliminated` (by vote and by the Hunter alike) |
 | Pin and twine | a paper disc of 10 at the card's bottom-left (x + 8, bottom - 6); the twine a sagging quadratic curve, its soft shadow away from the light | — |
-| Vote tags | bone paper, left end cut to a point, at least 26 tall and as tall as its name at the phone's text size: punched hole, the voter's sigil in an 18 circle, their name in 16. The first 4 under the card's lowest corner, then 4 between tags. More than three hang in columns, as many as fit (two in the card's own slot, up to three when the strand has the row: a card alone on its row, or beside one with no tags that is not the Hunter's pick; then the strand hangs under the lower card). Pushed sideways to stay inside their room; never on a card | each `vote_target_id`, grouped by target, in the voters' seat order. **Under the hanged cards only; when nobody is hanged, under every card.** No vote (`null`), no tag |
+| Vote tags | bone paper, left end cut to a point, at least 26 tall and as tall as its name at the phone's text size: punched hole, the voter's sigil in an 18 circle, their name in 16. The first 4 under the card's lowest corner, then 4 between tags. More than three hang in columns, as many as fit (two in the card's own slot, up to three when the strand has the row: a card alone on its row, or beside one with no tags that is not the Hunter's pick; then the strand hangs under the lower card). Pushed sideways to stay inside their room; never on a card | each `vote_target_id`, grouped by target, in the voters' seat order. **Under the hanged cards only; when nobody is hanged, under every card.** No vote, no tag |
+| No one | a loser card's size, night-blue, a coiled rope for a portrait; in the reveal face down as every card, turning with its row | shown with a `voted_no_one`, its tags |
 | The Hunter's pick | bone twine between the two cards (red twine is the Werewolves' alone), with a slip, "Dev's pick" (16), hung between them where it covers no name, role, tag, seal or ribbon, and as little of either card as it can. One per Hunter the vote took who took someone | `elimination_reason == "hunter_chain"`, and the eliminated Hunter (or a Doppelganger who copied the Hunter) whose `vote_target_id` is that player |
 | What happened | torn bone scrap as wide as its words, 40 tall, at the foot's left, turned -3°, flat iron pin, 16 Gloock. Where one line leaves the middle cards no room, two lines ("What / happened", 48 tall); where two do not either, the middle cards take a row above it. At night it reads "The result" | shown when `night_timeline` is not null |
 | The middle cards | no name; portrait 44 x 33; role tab 12. Width = role + 12 (at least 52). Face up, level, side by side, right-aligned, 3 apart, wrapping to a second row with large text. Never a pile | `center_cards`. At night: `night_timeline.dealt.center`, then each step's `positions_after.center` |
@@ -69,8 +70,8 @@ The layout is pure Dart (`end_board.dart`), computed once from the results: nigh
 never move a card.
 
 1. **Order.** Living winners in seat order, then living losers in seat order, then the dead in the order they died
-   (the vote's, in seat order; then the Hunter's pick). The foot is laid out by measurement: two rows as tall as what
-   is in them, with 18 of air above, 12 between and 18 below on a phone 780 tall, 8 each on one 640 tall. The board's
+   (the vote's, in seat order; then the Hunter's pick); No one last (rule 8). The foot is laid out by measurement:
+   two rows as tall as what is in them, with 18 of air above, 12 between and 18 below on a phone 780 tall, 8 each on one 640 tall. The board's
    window is what is left between the banner and the foot.
 2. **Rows of two.** If the living end on a single card and somebody died, that card joins the dead in the last row,
    the dead on the left. A single card left on a row is centred.
@@ -87,7 +88,7 @@ never move a card.
    Cosmetic, not game randomness.
 7. **Ties.** Every hanged card sits in the dead row(s), each with its own strand of tags.
 8. **Nobody hanged.** No dead row and no ribbon; every card carries the one tag of who voted for it. The gallows
-   hangs empty.
+   hangs empty. No one then stands in the hanged card's place.
 9. **When it does not fit, the board scrolls** (the 10-player rule). The rows never shrink. The board scrolls
    between the fixed sky, banner and roof (a fixed eave it slides under) and the bottom band, whose torn cobble lip
    overlaps the board's foot. Lantern, pool and shadows belong to the board and scroll with it. No scroll bar and no
@@ -221,7 +222,7 @@ what came of it.
 |---|---|---|
 | Tap "What happened" | Night falls; the moon becomes the light; every card turns to its dealt face, on night paper. Tags, ribbons and dealt cards fade out; the seal stays | sky `scene`; turns `PaperFlip` |
 | Each step | The step's cards come whole into view; the link is tied; moved cards turn; the banner says the step | scroll `settle`; twine and turns `settle` + `quick` |
-| "The result" | Dawn returns, the final faces, tags, ribbon and pool; the banner says the result | `scene` |
+| "The result" | A cut back to the day: the final faces, tags, ribbon and pool; the night's veil lifts off it; the banner says the result. Not a scene: nothing slides | veil `scene`; the rest a cut |
 
 - **Reduce motion:** every change is a cut; the steps still go one a tap.
 - **Screen reader:** the banner is a live region read at each step, and a button that plays the next step.
@@ -244,6 +245,7 @@ Screen-reader order:
    - "Ana, you. Villager, was Seer. Won."
    - "Cleo. Werewolf. Hanged. Votes: Ana, Dev, Maximilian."
    - "Cleo, Dev's pick. Werewolf. Died."
+   - "No one. Votes: Ana, Ben."
 3. The middle: "Middle cards: Insomniac, Villager, Drunk."
 4. "What happened", button.
 5. "Edit deck", button.

@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The way back (tool/revert_release.py, `just revert-release`), rehearsed on a throwaway
 repository: it makes a branch from main that undoes one merge, keeps the migrations the
 live database has run, says which side redeploys, and pushes only when asked. It refuses

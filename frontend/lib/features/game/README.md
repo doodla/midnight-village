@@ -17,7 +17,7 @@ bodies in `docs/specs/onuw/api-contract-v2.md`. Each part's doc comments say how
 | Requests | `frontend/lib/features/game/data/game_service.dart`, `frontend/lib/features/game/data/stage_requests.dart` | every stage request echoes its `stage`; a choose its prompt's `chosen` |
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
-| The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`) |
+| The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`) |
 | End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`) |
 
 ## Rules that bite here
@@ -37,7 +37,8 @@ bodies in `docs/specs/onuw/api-contract-v2.md`. Each part's doc comments say how
   `request_budget.json`; `end_night_sweep_test.dart` fails when a card of the night's step is
   clipped, covered or off screen.
 - The next screen's art is decoded while the screen before it is up, never waited for:
-  `ArtAhead` (`frontend/lib/features/game/presentation/shell/art_ahead.dart`) lists it, one a frame;
+  each change of screen in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`)
+  names what it brings, and `ArtAhead` (`art_ahead.dart` beside it) decodes it, one a frame;
   09's is `EndBoardArt.warm`; `end_board_art_test.dart` fails a file 10 paints at rest that 09 left cold.
 
 **Known and accepted**: a request whose answer was lost but which the server processes later can

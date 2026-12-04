@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """`just piece-check` (tool/piece_check.py): which tests a change can reach, and in what
 order they run.
 

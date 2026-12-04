@@ -10,6 +10,7 @@ import '../skin/skin.dart';
 import 'art_picture.dart';
 import 'deckle.dart';
 import 'fit_line.dart';
+import 'hanging_lantern.dart';
 import 'one_light.dart';
 import 'paper_light.dart';
 
@@ -33,6 +34,9 @@ enum BoardPaper {
   /// A Werewolf-team card of the deck in play (08): the darker red, so its
   /// bone words keep 7:1, its portrait in full colour.
   werewolfDeck,
+
+  /// No one's piece on the end board: night-blue, its words the night's.
+  noOne,
 }
 
 /// A player's card pinned on the board: the name (when there is one), the
@@ -55,7 +59,11 @@ class BoardCard extends StatelessWidget {
     this.stripHeight = defaultStripHeight,
     this.headerHeight = defaultHeaderHeight,
     this.semantics,
+    this.picture,
   });
+
+  /// Drawn in the portrait's window instead of [role]'s art (No one's rope).
+  final Widget? picture;
 
   /// The player's name; null on a card nobody held (the middle).
   final String? name;
@@ -110,6 +118,7 @@ class BoardCard extends StatelessWidget {
       BoardPaper.werewolfLost ||
       BoardPaper.werewolfDeck => parts.werewolfLostPaper,
       BoardPaper.night => parts.nightPaper,
+      BoardPaper.noOne => context.skin.night.panel,
     };
   }
 
@@ -123,7 +132,11 @@ class BoardCard extends StatelessWidget {
     final skin = context.skin;
     final parts = skin.parts;
     final type = skin.typography;
-    final ink = _red ? parts.onTeamTag : skin.paper.text;
+    final ink = _red
+        ? parts.onTeamTag
+        : paper == BoardPaper.noOne
+        ? skin.night.text
+        : skin.paper.text;
     final plain = !context.dress.isPaper;
     if (plain) {
       return Semantics(
@@ -144,7 +157,8 @@ class BoardCard extends StatelessWidget {
         ? elevation.boxShadowsLeaning(lean)
         : paperShadows(light, rect, elevation);
     final loser = paper == BoardPaper.loser || paper == BoardPaper.werewolfLost;
-    Widget portrait = ArtPicture(context.roleArt(role), focus: portraitFocus);
+    Widget portrait =
+        picture ?? ArtPicture(context.roleArt(role), focus: portraitFocus);
     if (loser) {
       portrait = ColorFiltered(
         colorFilter: ColorFilter.mode(
@@ -231,7 +245,7 @@ class BoardCard extends StatelessWidget {
                 if (!nameOnly) window,
               ],
             ),
-            stripBar,
+            if (strip.isNotEmpty) stripBar,
           ],
         ),
       ),
@@ -451,7 +465,8 @@ class _LightPainter extends CustomPainter {
 
 /// The ground under the board's foot: the cobbles, with a torn lip along the
 /// top edge and a soft shadow thrown up onto the board. [height] is the
-/// whole of it, lip included.
+/// whole of it, lip included. Its top is the edge a lantern on it hangs from
+/// ([LanternEdge]).
 class BoardFoot extends StatelessWidget {
   const BoardFoot({super.key, required this.height});
 
@@ -463,7 +478,9 @@ class BoardFoot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.dress.isPaper) return SizedBox(height: height);
+    if (!context.dress.isPaper) {
+      return LanternEdge(child: SizedBox(height: height));
+    }
     final skin = context.skin;
     final parts = skin.parts;
     const shape = DeckleBorder(
@@ -474,49 +491,51 @@ class BoardFoot extends StatelessWidget {
     );
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: SizedBox(
-          height: height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: shape,
-                  color: context.ground.ground,
-                  shadows: [
-                    BoxShadow(
-                      color: parts.boardShade.withValues(alpha: 0.55),
-                      blurRadius: 10,
-                      offset: const Offset(0, -3),
-                    ),
-                  ],
+        child: LanternEdge(
+          child: SizedBox(
+            height: height,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: shape,
+                    color: context.ground.ground,
+                    shadows: [
+                      BoxShadow(
+                        color: parts.boardShade.withValues(alpha: 0.55),
+                        blurRadius: 10,
+                        offset: const Offset(0, -3),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              DeckleClip(
-                shape: shape,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ArtPicture(
-                      skin.art.end.piece(EndPiece.cobbles),
-                      focus: Alignment.topCenter,
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            parts.boardShade.withValues(alpha: 0.45),
-                            parts.boardShade.withValues(alpha: 0.2),
-                          ],
+                DeckleClip(
+                  shape: shape,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ArtPicture(
+                        skin.art.end.piece(EndPiece.cobbles),
+                        focus: Alignment.topCenter,
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              parts.boardShade.withValues(alpha: 0.45),
+                              parts.boardShade.withValues(alpha: 0.2),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

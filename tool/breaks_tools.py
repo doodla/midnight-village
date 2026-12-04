@@ -1,18 +1,12 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Deliberate breaks of the tools that guard the work, and of the guards themselves
 (tool/prove_guards.py): one for each guard file, so each is proved to bite."""
 
-from breaks_checks import CHECKS
 from breaks_jobs import JOBS
 from breaks_kit import Break, Edit
+from breaks_workflows import WORKFLOWS
 
 GUARDRAILS = ".claude/guardrails/tests"
 PROVE_GUARDS_TEST = f"{GUARDRAILS}/test_prove_guards.py"
-# the harness's own files, held by the tests of test_prove_guards.py, which imports each
-HARNESS = tuple(
-    f"tool/{name}.py"
-    for name in "prove_guards breaks_kit breaks_rules breaks_verdict breaks_server breaks_leaks breaks_tools breaks_app breaks_app_roles breaks_app_scans breaks_app_still breaks_jobs breaks_pictures breaks_checks".split()
-)
 NIGHT_RESULTS = "backend/apps/onuw/night_results.py"
 LEAD_STATE = ".claude/hooks/lead_state.py"
 
@@ -37,19 +31,20 @@ NOT_YET_PROVED = frozenset(
 )
 
 
-def _tool(name, promise, why, edit, test) -> Break:
+def _tool(name, promise, why, edit, test, tier="") -> Break:
     return Break(
         name=name,
         promise=promise,
         why=why,
         edits=(edit,),
         tests=(f"{GUARDRAILS}/{test}",),
+        tier=tier,
     )
 
 
 TOOLS: tuple[Break, ...] = (
     *JOBS,
-    *CHECKS,
+    *WORKFLOWS,
     Break(
         name="sample_coverage_loses_the_unmade_choice",
         promise="fixtures-from-samples",
@@ -58,11 +53,13 @@ TOOLS: tuple[Break, ...] = (
             Edit(NIGHT_RESULTS, 'drunk_out["nothing_chosen"] = True', "pass"),
             Edit(NIGHT_RESULTS, 'see_team_out["nothing_chosen"] = True', "pass"),
             Edit(NIGHT_RESULTS, 'return {"nothing_chosen": True}', "return {}"),
+            Edit(NIGHT_RESULTS, ' out["nothing_chosen"] = True', " pass"),
         ),
         resample=True,
         tests=(
             "backend/tests/contract/test_sample_coverage.py::test_a_choice_left_unmade_is_recorded",
         ),
+        tier="tool",
     ),
     _tool(
         "a_play_finding_with_no_frame_blocks",
@@ -275,6 +272,7 @@ TOOLS: tuple[Break, ...] = (
             '  pull_request:\n    branches: ["main", "spec/**"]\n    paths: ["backend/**"]\n',
         ),
         "test_workflows.py",
+        "every",
     ),
     _tool(
         "a_shell_script_that_does_not_parse",
@@ -295,6 +293,7 @@ TOOLS: tuple[Break, ...] = (
             within="judge",
         ),
         "test_release_workflows.py",
+        "every",
     ),
     _tool(
         "the_way_back_reverts_the_live_migrations",
@@ -451,7 +450,6 @@ TOOLS: tuple[Break, ...] = (
             ),
         ),
         tests=(PROVE_GUARDS_TEST, f"{GUARDRAILS}/test_prove_guards_runs.py"),
-        guards=HARNESS,
     ),
     Break(
         name="a_crash_counts_as_a_catch",
@@ -472,7 +470,7 @@ TOOLS: tuple[Break, ...] = (
             ),
         ),
         tests=(PROVE_GUARDS_TEST, f"{GUARDRAILS}/test_prove_guards_runs.py"),
-        guards=HARNESS,
+        tier="every",
     ),
     Break(
         name="a_models_verdict_counts_as_a_killer",
