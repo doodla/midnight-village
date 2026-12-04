@@ -27,6 +27,7 @@ from apps.core.models import Lobby, LobbyMember
 from apps.onuw import services
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, Phase
+from tests.onuw.seating import seat_game
 from tests.sockets import heard
 
 pytestmark = pytest.mark.integration
@@ -484,26 +485,12 @@ class TestBroadcasts:
 
 @database_sync_to_async
 def _finished_table():
-    from django.contrib.auth import get_user_model
-
-    user_model = get_user_model()
-    host = user_model.objects.create_user(username="pa_host", password="x")
-    other = user_model.objects.create_user(username="pa_other", password="x")
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        status=Lobby.Status.FINISHED,
-        settings={"roles": {}},
+    game, users, host = seat_game(
+        {"pa_host": "Villager", "pa_other": "Villager"}, phase=Phase.RESULTS
     )
-    game = Game.objects.create(
-        lobby=lobby, phase=Phase.RESULTS, random_seed=1, settings={}, center_cards=[]
-    )
-    for user in (host, other):
-        LobbyMember.objects.create(lobby=lobby, user=user)
-        game.player_roles.create(
-            user=user, original_role="Villager", current_role="Villager"
-        )
-    return lobby, game, host, other
+    Lobby.objects.filter(id=game.lobby_id).update(status=Lobby.Status.FINISHED)
+    game.lobby.refresh_from_db()
+    return game.lobby, game, host, users["pa_other"]
 
 
 class TestClientsHearIt(TransactionTestCase):
