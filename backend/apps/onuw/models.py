@@ -133,6 +133,11 @@ class PlayerRole(models.Model):
         related_name="voted_by",
     )
     has_acted = models.BooleanField(default=False)
+    vote_no_one = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="The vote is for no one (vote_target is then null)",
+    )
     # Table identity, copied from the LobbyMember at the deal and never changed,
     # so a game stays stable even if the member later leaves the lobby.
     token = models.CharField(max_length=16, blank=True, default="", db_default="")
@@ -177,6 +182,12 @@ class PlayerRole(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} as {self.original_role} in {self.game_id}"
+
+    @property
+    def votes_for_no_one(self) -> bool:
+        """The vote is for no one: the flag, and no player named. A build without
+        the flag can name a player and leave it set; the player is the vote."""
+        return self.vote_no_one and self.vote_target_id is None
 
 
 class SocketPresence(models.Model):

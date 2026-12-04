@@ -64,18 +64,16 @@ All players open their eyes. A timer starts (configurable; typically 5–10 minu
 When the discussion timer expires, all players vote simultaneously.
 
 **Voting rules:**
-- On a count of three, every player points at one other player
 - Votes are simultaneous — no player sees others' votes before committing
-- Players **cannot** abstain — everyone must vote
-- Players **cannot** vote for themselves
+- Everyone votes, for another player or for no one; never for themselves
 
 ### Phase 4: Resolution
 
 1. **Count votes.** Tally how many votes each player received.
 2. **Determine deaths.**
    - The player(s) with the **most votes** die, provided they received **at least 2 votes**.
-   - If **no player** has more than 1 vote, **no one dies**.
-   - If there is a **tie** for the most votes (and the tied count is ≥ 2), **all tied players die**.
+   - If **no player** has more than 1 vote, or no one has more votes than any player, **no one dies**.
+   - If there is a **tie** for the most votes (≥ 2), **all tied players die** (a tie with No one adds no death).
 3. **Apply Hunter.** If the Hunter dies, the player the Hunter voted for **also dies** (regardless of vote count).
 4. **Reveal roles.** Dead players flip their cards face-up. (Optionally, all players reveal.)
 5. **Determine winners.** See [voting-and-resolution.md](voting-and-resolution.md) for complete win conditions.

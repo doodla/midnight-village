@@ -83,7 +83,7 @@ def test_engine_vote_and_winners_match_the_record(game: dict) -> None:
     )
     votes = {int(voter): target for voter, target in game["votes"].items()}
 
-    voted_out = determine_elimination(count_votes(votes))
+    voted_out = determine_elimination(count_votes(votes), len(game.get("no_one", [])))
     dead = apply_hunter(voted_out, roles, votes, copied)
     result = evaluate_winner(dead, roles, copied)
 

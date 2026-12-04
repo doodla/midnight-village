@@ -34,13 +34,16 @@ enum GamePhase {
 class MyVote {
   const MyVote._(this.targetId, {required this.locked});
 
-  factory MyVote.fromJson(Map<String, dynamic> json) =>
-      MyVote._(json['target_player_id'] as int, locked: json['locked'] as bool);
+  factory MyVote.fromJson(Map<String, dynamic> json) => MyVote._(
+    json['target_player_id'] as int?,
+    locked: json['locked'] as bool,
+  );
 
   /// The vote as this phone holds it from the tap on (see `LiveGame`).
   const MyVote.local(this.targetId, {required this.locked});
 
-  final int targetId;
+  /// The player voted for; null for a vote for no one.
+  final int? targetId;
 
   /// Locked in: final, the server takes no other pick.
   final bool locked;

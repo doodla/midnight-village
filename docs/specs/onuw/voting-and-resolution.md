@@ -28,32 +28,22 @@ Players should try to determine what team they are currently on, not what team t
 
 | Rule | Detail |
 |------|--------|
-| Must vote | Every player must vote — no abstaining |
+| Must vote | For another player or for no one; no pick is not counted |
 | No self-votes | Players cannot vote for themselves |
 | Simultaneous | All votes are revealed at the same instant |
-| Final | Votes cannot be changed after the count (in the app: after locking in; a pick before that may change) |
+| Final | A vote may change until the vote ends |
 
-### Digital Implementation
+### In the app: picking and giving a vote
 
-In the app, voting works differently from the physical game:
+A player **picks** a row (a player or **No one**; nobody is told), then **gives** the vote (locks in).
+A later given vote replaces it until the vote ends;
+a bare pick after giving is refused (409).
 
-1. Each player submits their vote through the app during the voting timer
-2. Votes are hidden from all players until all votes are in (or the timer expires)
-3. If a player does not submit a vote before the timer expires, their vote is **skipped** (they effectively abstain — their vote is not counted)
-4. Once all votes are collected (or the timer expires), all votes are revealed simultaneously to all players
-
-#### Picking and locking in
-
-A vote has two states. A player first **picks** someone (and may change the pick as often as they like; nobody else is told, not even that a pick exists), then
-**locks in** (final). The app may send both at once (`lock` defaults to true on the vote request).
-
-- The vote is revealed early once every player the table still waits for (not gone past the grace period) has **locked in**. Others see only a count ("3 of 5 locked in"), never who, never at whom.
-- **At any reveal (early, the voting deadline, or the host's force-reveal) every stored pick counts, locked or not.** A player who picked but did not lock in
-  before the deadline has voted for that pick.
-  A player with no pick at all is a non-voter.
-- The same rule covers a player who dropped: their pick counts, locked or not.
-- An unlocked pick is a vote like any other for the **Hunter chain**: a Hunter who picked a target and never locked in still takes that target with them if they die.
-- Locking is final: a second pick or lock after locking is refused (409).
+- The vote ends once every player the table still waits for (not gone past the grace period) has given a vote, or at the deadline.
+  A change after that is refused. Others see only a count:
+  never who, at whom, or that a vote moved.
+- **At any reveal (early, the deadline, or the host's force-reveal) every stored pick counts, given or not**, a dropped player's too.
+- A pick counts for the **Hunter chain** like a given vote. A Hunter who voted for no one takes nobody.
 
 ## Resolution Phase
 
@@ -61,7 +51,7 @@ Resolution happens in a strict order:
 
 ### Step 1: Tally Votes
 
-Count how many votes each player received.
+Count each player's votes, and the votes for no one.
 
 ### Step 2: Determine Deaths from Voting
 
@@ -70,9 +60,8 @@ Count how many votes each player received.
 | One player has the most votes (≥ 2) | That player dies |
 | Multiple players tied for most votes (each ≥ 2) | **All** tied players die |
 | No player has more than 1 vote | **No one dies** |
-| One player has exactly 1 vote (and it's the highest) | **No one dies** (minimum 2 required) |
-
-**The minimum vote threshold is 2.** A player must receive at least 2 votes to be eliminated.
+| **No one** has the most votes outright | **No one dies** |
+| No one ties with the most voted | They die; No one adds no death |
 
 ### Step 3: Apply Hunter
 
@@ -160,7 +149,8 @@ The Minion has unique win conditions:
 | Hunter dies, voted for a Villager | Villager also dies → check other win conditions |
 | Hunter dies, voted for Tanner | Tanner also dies → Tanner wins |
 | Hunter dies in a tie | Hunter ability still triggers |
-| Hunter picked a target but never locked in | The pick counts: the target dies with the Hunter |
+| Hunter's pick never given | It counts: the target dies too |
+| Hunter voted for no one | Nobody more dies |
 | Hunter's target was already dying (in same tie) | No additional effect (already dead) |
 | Player who now holds Hunter card (after swap) dies | That player's vote target dies (not the original Hunter's target) |
 

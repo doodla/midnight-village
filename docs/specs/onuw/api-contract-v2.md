@@ -199,7 +199,7 @@ The caller's own view, the same keys in every phase:
 | `action_prompt` | in an open window, for every player (section 5); otherwise null |
 | `night_results`, `night_results_seen` | the caller's own results of closed windows (and, in the open window, what is already settled: section 5), and how many the phone has shown |
 | `ready`, `progress` | the caller's own flag and `{stage, done, needed}` in the look and the talk; `progress` in the vote too |
-| `my_vote`, `vote_targets` | in the vote: `{"target_player_id", "locked"}` (own only) and the ids the caller may vote for, in seat order (everyone else) |
+| `my_vote`, `vote_targets` | in the vote: `{"target_player_id", "locked"}` (own only; `target_player_id` null: no one) and the ids the caller may vote for, in seat order (everyone else) |
 
 `404` for an unknown game, `403` for someone who does not play in it.
 
@@ -313,29 +313,30 @@ server before 27 November 2026 has no `progress`: the phone then reads `/me/` as
 {"target_player_id": 14, "lock": false, "stage": "vote.…"}
 ```
 
-- `lock` is required. `false` picks or re-picks (`{"status": "picked",
-  "target_player_id": 14}`); `true` picks and locks in one call (`{"status": "submitted",
-  "target_player_id": 14, "locked": true, "progress": {...}}`: the stored lock and the count
-  the table was sent). A pick sends no event; a lock sends `progress`.
-- After locking: the same lock again is the same 200 (nothing stored or sent); any other pick
-  or lock is `409 vote_locked`.
+- `target_player_id` `null` is a vote for no one. `lock` is required. `false` picks or re-picks
+  (`{"status": "picked", "target_player_id": 14}`); `true` gives the vote (`{"status":
+  "submitted", "target_player_id": 14, "locked": true, "progress": {...}}`: the stored vote and
+  the count). A pick sends no event; a first given vote sends `progress`.
+- Once given: another given vote replaces it, sending nothing; the same one is the same 200,
+  nothing stored; a pick is `409 vote_locked`.
 - `400`: `invalid_target` (yourself, someone not in the game), `bad_request`
-  (`target_player_id` not a JSON integer, `lock` not a bool, no `stage`); `409
+  (`target_player_id` missing or not a JSON integer or null, `lock` not a bool, no `stage`); `409
   wrong_stage`; `409 stale_request` (an older `asked`, section 9); `403` for someone who
   does not play in the game.
-- The votes are revealed when every present player has locked, at the deadline, or when the
-  host sends `POST .../reveal-votes/ {"stage"}`. At any reveal every stored pick counts,
-  locked or not (an unlocked Hunter pick triggers the Hunter chain); no pick is a non-voter.
-  The table hears `vote_reveal {votes}` and `game_results`; each person's own view of the
-  results comes just before them, and `game_results` carries the results body (`data.results`,
-  `GET .../results/`: public at the end, sent once for the table), so nothing is asked for
-  the end board.
+- The votes are revealed when every present player has given one (that request ends the vote),
+  at the deadline, or on the host's `POST .../reveal-votes/ {"stage"}`. Every stored pick counts,
+  given or not; no pick is a non-voter.
+  The table hears `vote_reveal {votes}` (null: no vote or no one; `voted_no_one` tells them
+  apart) and `game_results`; each person's own view of the results comes just before them,
+  and `game_results` carries the results body (`data.results`, `GET .../results/`: public at
+  the end, sent once for the table), so nothing is asked for the end board.
 
 ## 7. Results and history
 
 `GET .../results/` (results phase only; `403` before, and for someone who did not play):
 `players[]` (`token`, `seat`, `original_role`, `final_role`, `team`, `is_eliminated`,
-`elimination_reason`, `outcome`, `vote_target_id`), `winning_teams`, `reason`,
+`elimination_reason`, `outcome`, `vote_target_id`, `voted_no_one`: a pick or vote for no one,
+`vote_target_id` then null), `winning_teams`, `reason`,
 `eliminated_players`, `center_cards`, `night_actions_log` and `night_timeline`:
 
 - `night_timeline` replays the night over the dealt cards (`backend/apps/onuw/engine/timeline.py`, pure):
@@ -411,8 +412,8 @@ as sending it once did (`backend/tests/onuw/test_resend.py`):
 |---|---|---|
 | `choose` | `chosen` lower than the server's count: the same 200, nothing stored | `409 wrong_stage` |
 | `ready` (look, talk) | sets the same value: same answer | `409 wrong_stage` |
-| `vote` pick | stores the same pick; after its own lock `409 vote_locked` | n/a |
-| `vote` lock | the same 200 (the stored lock and the count read again), nothing stored or sent | `409 wrong_stage` |
+| `vote` pick | stores the same pick; once given `409 vote_locked` | n/a |
+| `vote` lock | the same 200 (the stored vote and the count read again), nothing stored or sent | `409 wrong_stage` |
 | night-results/seen | `GREATEST`: same answer | no stage |
 | `advance-wave`, `end-discussion`, `reveal-votes` | end their stage | `409 wrong_stage` |
 | lobby `start` | n/a | `400` "Lobby is not in waiting state." |
@@ -451,7 +452,7 @@ the stage ends.
 |---|---|---|
 | lobby `PATCH` | per settings key: the newest `asked` that set it, if it was this player's | that key is dropped; the other keys apply (`200`); every key dropped: `409 stale_request`, nothing sent |
 | lobby `practice` | the newest `asked` of this player's practice requests | `409 stale_request` |
-| `vote` (pick or lock) | this player's newest applied vote in this stage | `409 stale_request`; checked after every other refusal, so a locked vote still answers `vote_locked` and its same lock again `200` |
+| `vote` (pick or lock) | this player's newest applied vote in this stage | `409 stale_request`; checked after every other refusal, so a pick after a given vote still answers `vote_locked` and the same given vote `200` |
 | `ready` | this player's newest applied ready in this stage (the look and the talk are compared apart) | `409 stale_request`; checked after every other refusal |
 | `choose`, night-results/seen, stage-ending requests | not read (already safe: `chosen`, `GREATEST`, `stage`) | n/a |
 

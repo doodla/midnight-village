@@ -1,6 +1,6 @@
 import 'scenario_dsl.dart';
 
-/// Every reference game (23 full games + 6 night-only Doppelganger games), read
+/// Every reference game (24 full games + 6 night-only Doppelganger games), read
 /// from `backend/tests/onuw/data/reference_games.json`. The API runner replays
 /// ALL of them.
 final List<ReferenceGame> allScenarios = ReferenceGame.loadAll()

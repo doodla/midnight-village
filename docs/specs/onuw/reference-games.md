@@ -2,9 +2,8 @@
 
 > Complete example games, traced from the deal to the result. Use them to test the rules engine and to check that the results screen explains every outcome.
 >
-> Every game here has been replayed through two night models written from the rules (one role at a time, and one shared window) and through the engine's vote
-> and win logic. All three agree on every game.
-> The table at the end lists what each game covers and the cases with no game yet.
+> Every game is replayed through two night models written from the rules (one role at a time, one shared window) and the engine's vote
+> and win logic; all three agree. The table at the end lists what each game covers and what has no game yet.
 
 Center cards are numbered 1 to 3. The night is listed in the official order, which is the order the server applies actions in.
 
@@ -818,6 +817,37 @@ Votes: Alice → Bob, Bob → Alice, Carol → Bob, Dave → Bob.
 
 ---
 
+## Game 24: No Werewolf at the table: the table votes for no one
+
+**Players (5):** Alice = Seer, Bob = Robber, Carol = Minion, Dave = Villager, Eve = Villager
+
+**Center:** Werewolf, Werewolf, Troublemaker
+
+### Night
+
+1. **Minion.** Carol is shown the Werewolves: nobody.
+2. **Seer.** Alice looks at center 1 and 2: Werewolf, Werewolf.
+3. **Robber.** Bob takes Carol's card and sees Minion.
+
+### Cards at dawn
+
+| Player | Dealt | Holds at dawn | Team |
+|---|---|---|---|
+| Alice | Seer | Seer | Village |
+| Bob | Robber | Minion | Werewolf |
+| Carol | Minion | Robber | Village |
+| Dave, Eve | Villager | Villager | Village |
+
+### Vote and result
+
+Votes: Alice, Dave and Eve → no one; Bob → Alice, Carol → Alice.
+
+- **Voted out:** nobody (no one 3, Alice 2).
+- **Winners:** Village.
+- **Players who win:** Alice, Carol, Dave, Eve.
+
+---
+
 ## The Doppelganger's other copies
 
 Games 4, 7, 9, 18, 19 and 20 cover the Robber, Minion, Werewolf, Hunter and Tanner. These six short games cover the rest. They stop at dawn.
@@ -998,7 +1028,7 @@ Nothing further happens. Listed so that every card the Doppelganger can copy has
 | A player wins or loses without knowing their card moved | 6, 8, 11, 12 |
 | Doppelganger copies: Robber, Minion, Werewolf, Hunter, Tanner | 4 and 9, 7, 18, 19, 20 |
 | Doppelganger copies: Seer, Troublemaker, Drunk, Insomniac, Mason, Villager | D1 to D6 |
-| Nobody dies | 2, 13 |
+| Nobody dies / the most votes are for no one | 2, 13 / 24 |
 | Two-way tie / three-way tie | 17, 22 / 9 |
 | Hunter takes someone with them / Hunter power does not chain | 5 / 19 |
 | Tanner wins alone / with the village | 5, 20 / 9, 22 |
@@ -1011,4 +1041,3 @@ Nothing further happens. Listed so that every card the Doppelganger can copy has
 
 - **A phone drops mid-game.** The earlier game for this assumed pause rules that have since changed. It needs writing once the new rules (grace period, continue without a player) are built.
 - **A Hunter whose target is already dying in the same tie.** No extra effect by the rules; not yet traced.
-- **Only the Tanner dies with no Werewolf at the table and a Minion present.** Game 23 covers it. Decided: the Tanner wins alone.
