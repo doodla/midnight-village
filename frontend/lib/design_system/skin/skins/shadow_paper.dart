@@ -425,6 +425,7 @@ final shadowPaper = Skin(
     ring: 2,
     selectedRing: 3,
     stroke: 2,
+    caret: 3,
     edgeWidth: 0,
     pressKeep: 0.2,
     pip: Size.square(12),

@@ -40,6 +40,14 @@ SETTLED_01_ELSEWHERE = (
 WIDENED = "frontend/test/screen_cases/settled_widened_not_yet.dart"
 WIDENED_FIRST = "const settledWidenedNotYet = {\n"
 REGISTRY = "frontend/test/screen_cases/screen_registry_test.dart"
+SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
+STEADY_CARET = "frontend/test/design_system/primitives/steady_caret_test.dart"
+REST_FOCUS = "frontend/test/screen_cases/rest_focus_test.dart"
+STILL_SCREEN = "frontend/test/helpers/still_screen.dart"
+SWEEP_01_REST = tuple(
+    f"frontend/test/screen_cases/sweep_{n}of4_test.dart::01-join at rest"
+    for n in range(1, 5)
+)
 
 
 STILL: tuple[Break, ...] = (
@@ -213,5 +221,35 @@ STILL: tuple[Break, ...] = (
         tests=(
             f"{REGISTRY}::the widened settled to-do names one swept state at one phone each",
         ),
+    ),
+    Break(
+        name="the_caret_blinks_again",
+        promise="screens-still",
+        why="a focused field's caret blinks twice a second again: on the web each blink"
+        " draws the whole screen, so 01 asks for a frame every 500 ms while it is open",
+        edits=(
+            Edit(
+                SKIN_FIELD,
+                "    EditableText.debugDeterministicCursor = true;\n",
+                "    EditableText.debugDeterministicCursor = false;\n",
+            ),
+        ),
+        tests=(STEADY_CARET, *SWEEP_01_REST),
+        guards=("frontend/test/screen_cases/sweep_run.dart",),
+    ),
+    Break(
+        name="a_field_is_a_named_source_of_frames",
+        promise="guards-hold",
+        why="the rest rule names SkinField as a source allowed to ask for frames (as it"
+        " did for the blinking caret), so a field that blinks passes at rest",
+        edits=(
+            Edit(
+                STILL_SCREEN,
+                "const restSources = {\n",
+                "const restSources = {\n  'SkinField': 'the caret',\n",
+            ),
+        ),
+        tests=(REST_FOCUS,),
+        guards=(STILL_SCREEN,),
     ),
 )

@@ -16,6 +16,13 @@ import 'paper_piece.dart';
 ///   the heading face (your name), 56 tall;
 /// - [SkinField.code]: an outline on the ground, the words tracked out in
 ///   capitals (a table code), 52 tall.
+///
+/// The caret of a field with the focus is steady: it does not blink, so a
+/// resting screen with a focused field asks for no frames. On the web every
+/// frame draws the whole screen (a repaint boundary saves nothing there), and
+/// a blinking caret drew one every half second for as long as 01 was open.
+/// Every text field of the app is a SkinField (`steady_caret_test.dart` fails
+/// a `TextField` or `EditableText` anywhere else).
 class SkinField extends StatelessWidget {
   const SkinField.paper({
     super.key,
@@ -95,9 +102,7 @@ class SkinField extends StatelessWidget {
       minHeight: _paper ? paperHeight : codeHeight,
     );
     final hintColor = _paper ? skin.paper.quietText : ground.quietText;
-    // The cursor blinks twice a second while the field has the focus: in its
-    // own repaint boundary, a blink repaints the field and not the screen.
-    final field = RepaintBoundary(
+    final field = _SteadyCaret(
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -111,6 +116,7 @@ class SkinField extends StatelessWidget {
             ? TextCapitalization.words
             : TextCapitalization.characters,
         style: style,
+        cursorWidth: skin.shape.caret,
         cursorColor: _paper ? skin.paper.text : ground.selection,
         decoration: InputDecoration(
           // Set smaller on a narrow field with large text, never cut short.
@@ -179,4 +185,38 @@ class SkinField extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Makes the caret of the text field below it stay on. Flutter blinks a
+/// focused field's caret twice a second, and on the web each blink draws the
+/// whole screen (a repaint boundary saves nothing: flutter/flutter#196633), so
+/// a screen at rest with a focused field was never at rest.
+///
+/// The switch is Flutter's own, `EditableText.debugDeterministicCursor`: a
+/// plain static, not an assert, so it holds in a release build, and read in
+/// two places only (where the blink starts and the caret's visibility), both
+/// of an `EditableText`'s caret. It is global, which is safe because every
+/// text field of the app is a [SkinField] (`steady_caret_test.dart` keeps it
+/// so). The caret keeps the platform's own shape and handles; only the blink
+/// is gone, on the web, Android and iOS alike.
+class _SteadyCaret extends StatefulWidget {
+  const _SteadyCaret({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SteadyCaret> createState() => _SteadyCaretState();
+}
+
+class _SteadyCaretState extends State<_SteadyCaret> {
+  @override
+  void initState() {
+    super.initState();
+    EditableText.debugDeterministicCursor = true;
+  }
+
+  // Typing draws the field alone on Android and iOS; on the web a repaint
+  // boundary saves nothing, every frame draws the whole screen.
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(child: widget.child);
 }

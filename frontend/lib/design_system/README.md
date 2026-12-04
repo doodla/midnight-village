@@ -41,6 +41,10 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 
 - Copy a screen from the component sheet (`frontend/test/helpers/component_sheet.dart` rebuilds each mock from the kit), not from a mock's pixels.
 - A new font is registered with its OFL licence in `frontend/lib/main.dart`, and only the weights the type roles use ship.
+- A focused text field's caret is steady, never blinking (`SkinField`, `skin.shape.caret` wide):
+  on the web every frame draws the whole screen, so a blink was a frame every 500 ms.
+  Every text field is a `SkinField` (`steady_caret_test.dart`);
+  a screen with the focus in a field is held at rest like any other (`still_screen.dart`).
 
 ## Press and Ambient (`feel/`: the motion layer)
 

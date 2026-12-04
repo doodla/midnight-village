@@ -18,6 +18,7 @@ class SkinShape {
     required this.ring,
     required this.selectedRing,
     required this.stroke,
+    required this.caret,
     required this.edgeWidth,
     required this.pressKeep,
     required this.pip,
@@ -58,6 +59,10 @@ class SkinShape {
 
   /// Outline buttons and inputs.
   final double stroke;
+
+  /// The text caret's width: a steady bar (it does not blink), so it is
+  /// drawn thicker than Flutter's 2 to be found at a glance.
+  final double caret;
 
   /// The line around paper shapes, in [Ground.edge]; 0 for none.
   final double edgeWidth;

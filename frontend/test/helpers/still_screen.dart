@@ -31,9 +31,6 @@ const restSources = {
   'Ambient':
       'the ambient wrapper (design_system/feel/ambient.dart): short bursts '
       'with rest between, inside its own repaint boundary',
-  'SkinField':
-      'the text cursor blinking in a focused field, inside the field\'s own '
-      'repaint boundary',
 };
 
 /// The loops that still repeat by themselves, moving onto [restSources]'s
@@ -98,14 +95,12 @@ class _Frame {
   final painted = <RenderObject>[];
 
   /// What needed layout, paint or a layer update as the frame began (a
-  /// timer's mark: a cursor's blink changes only its layer, and paints
-  /// nothing).
+  /// timer's mark that paints nothing, such as a layer's opacity).
   final marked = <RenderObject>[];
 
   /// The layers drawn again: each painted object whose parent was not
   /// painted (a repaint boundary that needed paint before the frame; the
-  /// clean boundaries under it were kept as they were). A cursor that
-  /// blinks inside its field's own boundary needs only that one.
+  /// clean boundaries under it were kept as they were).
   List<RenderObject> get layers {
     final set = painted.toSet();
     return [
@@ -246,7 +241,7 @@ String? _frameProblem(_Frame frame) {
   if (marked.isNotEmpty) {
     return 'was marked to draw beyond its source: ${marked.take(4).join(', ')}';
   }
-  // A mark inside its source (a cursor's layer) is a frame of that source.
+  // A mark inside its source is a frame of that source.
   if (frame.rebuilt.isEmpty && frame.painted.isEmpty && frame.marked.isEmpty) {
     final tickers = _tickerFiles();
     final known = tickers.any(

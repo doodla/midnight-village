@@ -8,8 +8,8 @@
 // (screen_registry_test.dart).
 //
 // Each state is also watched at rest (still_screen.dart): it asks for no
-// frames but its clock's, its field's cursor and its ambient motion, and a
-// clock tick redraws the clock alone.
+// frames but its clock's and its ambient motion, and a clock tick redraws the
+// clock alone.
 //
 // The catalogue is swept in [sweepShards] parts, one test file each
 // (`sweep_1of4_test.dart` ...), so `flutter test` runs them side by side.

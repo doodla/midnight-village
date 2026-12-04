@@ -30,7 +30,6 @@ NOT_YET_PROVED = frozenset(
         "frontend/test/helpers/finger.dart",
         "frontend/test/helpers/screen_sweep.dart",
         "frontend/test/helpers/stage_clock.dart",
-        "frontend/test/helpers/still_screen.dart",
         "frontend/test/screen_cases/not_yet_swept.dart",
         "frontend/test_screens/reading_floor.dart",
     }
