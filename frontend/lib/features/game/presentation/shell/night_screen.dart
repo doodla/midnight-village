@@ -24,7 +24,7 @@ import '../stage_seconds.dart';
 /// banner (first-time play spec, section 7: 05 shows only while `/me/` loads).
 ///
 /// [kept]: the board stays on a turn the table has moved past, drawn from
-/// that view with no clock, while it says [onKeep] (`TableShell`).
+/// that view, its clock run out, while it says [onKeep] (`TableShell`).
 class NightScreen extends ConsumerWidget {
   const NightScreen({
     super.key,
@@ -62,13 +62,11 @@ class NightScreen extends ConsumerWidget {
       face: me.report.you(prompt),
       told: me.report.readsOn(prompt),
       // An untimed window (a debug setting): no number.
-      countdown: kept != null
-          ? null
-          : stageCountdown(
-              notifier,
-              deadline: me.deadline,
-              startedAt: me.stageStartedAt,
-            ),
+      countdown: stageCountdown(
+        notifier,
+        deadline: me.deadline,
+        startedAt: me.stageStartedAt,
+      ),
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       onKeep: onKeep,

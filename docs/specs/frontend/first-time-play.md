@@ -665,7 +665,7 @@ where this spec says "15 s" or "30 s", read "the table's setting".
   If the answer cannot be built, the choose stands and the phone reads `/me/` for it.
 - **The result is never lost to the dawn (owner, 4 December 2026: "Delaying information is
   not a good thing").** The last Choose ends the window, so the talk can reach a phone before
-  that choose's answer, or just after it. The board then stays on its turn, with no clock:
+  that choose's answer, or just after it. The board then stays on its turn, its clock run out:
   the result opens there by itself as soon as either brings it, and the touch that puts it
   away lets the dawn come. If that view has nothing to read for the turn (Keep my card), the
   dawn comes at once. The same holds when window 1 gives way to window 2 (the

@@ -9,8 +9,8 @@ import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/shell_setup.dart';
 
 /// 06 kept past the window's close: the Robber's Choose ended the window and
-/// the talk came before its answer. The board stays on her turn with no
-/// number, her new card open by itself until her touch.
+/// the talk came before its answer. The board stays on her turn, its clock
+/// run out, her new card open by itself until her touch.
 Future<void> pumpNightRobberAtDawn(WidgetTester tester) => _atDawn(
   tester,
   night: 'me_choose_prompt_robber',
