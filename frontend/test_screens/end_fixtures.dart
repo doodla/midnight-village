@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/mock_http_client.dart';
 import '../test/helpers/outcome_samples.dart';
+import '../test/helpers/screen_sweep.dart' show sweepInsetSize, sweepTopInset;
 import '../test/helpers/shell_setup.dart';
 import 'shell_fixtures.dart' show goOffline;
 
@@ -135,4 +136,14 @@ Future<void> pumpResultsRefused(WidgetTester tester) async {
 Future<void> pumpResultsOffline(WidgetTester tester) async {
   final setup = await _end(tester, recordedResults('results'), viewer: 'Ana');
   await goOffline(tester, setup);
+}
+
+/// [pumpResultsOffline] on the sweep's phone with a status bar
+/// ([sweepInsetSize]): the lantern hangs under the bar, the words under it.
+Future<void> pumpResultsOfflineUnderStatusBar(WidgetTester tester) async {
+  final ratio = tester.view.devicePixelRatio;
+  tester.view.physicalSize = sweepInsetSize * ratio;
+  tester.view.padding = FakeViewPadding(top: sweepTopInset * ratio);
+  tester.view.viewPadding = FakeViewPadding(top: sweepTopInset * ratio);
+  await pumpResultsOffline(tester);
 }

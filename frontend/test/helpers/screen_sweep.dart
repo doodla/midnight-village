@@ -51,6 +51,20 @@ const sweepSizes = [
   Size(390, 844),
 ];
 
+/// The one phone in [sweepSizes] with a status bar over the screen's top:
+/// what hangs from the top hangs under it, and the words keep clear of both.
+const sweepInsetSize = Size(412, 915);
+const sweepTopInset = 47.0;
+
+/// Puts the screen on the phone of [size], with its status bar when it has
+/// one ([sweepInsetSize]).
+void sweepPhone(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  final top = size == sweepInsetSize ? sweepTopInset : 0.0;
+  tester.view.padding = FakeViewPadding(top: top);
+  tester.view.viewPadding = FakeViewPadding(top: top);
+}
+
 /// A phone's size as a line says it: 411.43x784, 360x640.
 String sizeLabel(Size size) {
   String side(double v) =>
@@ -370,7 +384,7 @@ Future<List<String>> sweepScreen(
     double? asSet;
     for (final scale in sweepScales) {
       for (final size in sweepSizes) {
-        tester.view.physicalSize = size;
+        sweepPhone(tester, size);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -397,7 +411,7 @@ Future<List<String>> sweepScreen(
     }
     // The mocks' phone at the phone's own text size: the main action for a
     // finger.
-    tester.view.physicalSize = sweepSizes.last;
+    sweepPhone(tester, sweepSizes.last);
     tester.platformDispatcher.textScaleFactorTestValue = 1;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -468,7 +482,7 @@ Future<List<String>> touchScreen(
   FlutterError.onError = (d) =>
       errors.add(d.exceptionAsString().split('\n').first);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size ?? sweepSizes.last;
+  sweepPhone(tester, size ?? sweepSizes.last);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

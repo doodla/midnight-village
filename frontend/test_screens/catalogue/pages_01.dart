@@ -55,5 +55,6 @@ final _pages01 = <ScreenEntry>[
     '-x1.6': const _AtText(1.6, pumpJoinFresh),
     '-code-x1.6': const _AtText(1.6, pumpJoinCode),
     '-x2': const _AtText(2.0, pumpJoinFresh),
+    '-keyboard-x2': const _AtText(2.0, pumpJoinKeyboard),
   }),
 ];

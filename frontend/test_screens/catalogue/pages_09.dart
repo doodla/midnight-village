@@ -8,7 +8,7 @@ final _pages09 = <ScreenEntry>[
     '-not-sent': pumpVoteNotSent,
     '-offline': const _NoMain(_waits, pumpVoteOffline),
     '-10-long-offline': const _NoMain(_waits, pumpVoteTenLongOffline),
-    '-waiting-offline': const _NoMain(_waits, pumpVoteWaitingOffline),
+    '-waiting-socket-down': const _NoMain(_waits, pumpVoteWaitingSocketDown),
   }),
   ..._rebuilt('09-vote', '09-vote.png', {
     // "Pick a name" is the locked plaque: pressed, it nudges the slips.

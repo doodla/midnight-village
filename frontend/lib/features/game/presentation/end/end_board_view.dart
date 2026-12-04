@@ -233,6 +233,7 @@ class _EndBoardViewState extends State<EndBoardView>
 
   (Object, double, double)? _fit;
   (Object, EndBoardPlan)? _plan;
+  (Object, double)? _least;
 
   @override
   Widget build(BuildContext context) {
@@ -329,8 +330,28 @@ class _EndBoardViewState extends State<EndBoardView>
             _fit = (fitKey, h, room);
             return (h, room);
           }();
-    final bannerTop = EndMetrics.bannerTopFor(screen.height);
-    final boardTop = EndMetrics.boardTopFor(screen.height, bannerRoom);
+    // Where the banner's words may start: under the phone's status bar and
+    // the screen's lantern, for every line it may show. Kept as the fit is.
+    final leastKey = (fitKey, MediaQuery.paddingOf(context).top);
+    final least = _least?.$1 == leastKey
+        ? _least!.$2
+        : (_least = (
+            leastKey,
+            BannerSlice.leastTop(
+              context,
+              [
+                ...banner.forms,
+                ...?_night.story?.steps.map((s) => s.line),
+                StoryCopy.dealt,
+              ].join(' '),
+            ),
+          )).$2;
+    final bannerTop = EndMetrics.bannerTopFor(screen.height, least: least);
+    final boardTop = EndMetrics.boardTopFor(
+      screen.height,
+      bannerRoom,
+      least: least,
+    );
     final windowTop = boardTop - EndMetrics.roof;
     final page = Stack(
       children: [

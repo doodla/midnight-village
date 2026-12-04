@@ -292,6 +292,19 @@ bool _keyboardUp(Element screen) {
   return up;
 }
 
+/// The highest point, between [left] and [right], of a line's top edge drawn
+/// from [a] to [b]: a turned line rises at one end, and only what lies in
+/// the column counts.
+double _topIn(Offset a, Offset b, double left, double right) {
+  final (l, r) = a.dx <= b.dx ? (a, b) : (b, a);
+  if (r.dx - l.dx < 0.01) return math.min(a.dy, b.dy);
+  double at(double x) => l.dy + (r.dy - l.dy) * (x - l.dx) / (r.dx - l.dx);
+  final from = math.max(left, l.dx);
+  final to = math.min(right, r.dx);
+  if (from > to) return math.min(a.dy, b.dy);
+  return math.min(at(from), at(to));
+}
+
 /// Every letter drawn in a screen's lantern's column above its band, at
 /// rest: the words of a list scrolled, or of a page the keyboard pushed up,
 /// pass under it.
@@ -320,13 +333,23 @@ List<String> _inBand() {
       for (final box in p.getBoxesForSelection(
         TextSelection(baseOffset: 0, extentOffset: text.length),
       )) {
-        final ink = MatrixUtils.transformRect(m, box.toRect()).intersect(shown);
+        final rect = box.toRect();
+        final ink = MatrixUtils.transformRect(m, rect).intersect(shown);
         if (ink.width <= 0 || ink.height <= 0) continue;
         if (ink.right <= left || ink.left >= right) continue;
-        if (ink.top < band - 0.01) {
+        final top = math.max(
+          shown.top,
+          _topIn(
+            MatrixUtils.transformPoint(m, rect.topLeft),
+            MatrixUtils.transformPoint(m, rect.topRight),
+            left,
+            right,
+          ),
+        );
+        if (top < band - 0.01) {
           out.add(
             '"${text.trim().replaceAll('\n', ' ')}" starts at '
-            '${ink.top.toStringAsFixed(1)} in the screen\'s lantern\'s column, '
+            '${top.toStringAsFixed(1)} in the screen\'s lantern\'s column, '
             'above its band (${band.toStringAsFixed(1)}): the header keeps '
             'the lantern\'s room (ClockBanner.titleTop, ScreenLantern.band)',
           );

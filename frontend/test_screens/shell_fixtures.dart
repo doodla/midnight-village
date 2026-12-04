@@ -585,8 +585,9 @@ Future<void> pumpVoteTenLongOffline(WidgetTester tester) async {
   await goOffline(tester, setup);
 }
 
-/// 08's wait with the phone offline: the wait's own lantern, no other.
-Future<void> pumpTalkWaitingOffline(WidgetTester tester) async {
+/// 08's wait, its `/me/` not yet answered, with the game's socket down:
+/// the wait's own lantern, lit, and no other.
+Future<void> pumpTalkWaitingSocketDown(WidgetTester tester) async {
   final setup = await _shell(
     tester,
     sheet.recordedMe('me_discussion_choose_seer'),
@@ -596,8 +597,9 @@ Future<void> pumpTalkWaitingOffline(WidgetTester tester) async {
   await goOffline(tester, setup);
 }
 
-/// 09's wait with the phone offline: the wait's own lantern, no other.
-Future<void> pumpVoteWaitingOffline(WidgetTester tester) async {
+/// 09's wait, its `/me/` not yet answered, with the game's socket down:
+/// the wait's own lantern, lit, and no other.
+Future<void> pumpVoteWaitingSocketDown(WidgetTester tester) async {
   final setup = await _shell(
     tester,
     sheet.recordedMe('me_voting_unpicked'),

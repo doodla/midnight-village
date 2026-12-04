@@ -11,5 +11,6 @@ final _pages12 = <ScreenEntry>[
     '-not-sent': pumpResultsNotSent,
     '-refused': pumpResultsRefused,
     '-offline': pumpResultsOffline,
+    '-offline-status-bar': pumpResultsOfflineUnderStatusBar,
   }),
 ];

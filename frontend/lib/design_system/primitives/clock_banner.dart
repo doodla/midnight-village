@@ -105,22 +105,13 @@ class ClockBanner extends StatelessWidget {
   }
 
   /// From the banner's top, under the phone's inset, to its title's line:
-  /// the screen's lantern hangs there ([ScreenLantern.band]) over no word,
-  /// and the title's letters rise above their line, more as the text grows.
-  static double titleTop(String title, TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: title, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final rise = painter
-        .getBoxesForSelection(
-          TextSelection(baseOffset: 0, extentOffset: title.length),
-        )
-        .fold(0.0, (most, box) => math.max(most, -box.top));
-    painter.dispose();
-    return math.max(Space.lg + Space.sm, ScreenLantern.band + rise);
-  }
+  /// the screen's lantern hangs there over no word
+  /// ([ScreenLantern.wordsTop]).
+  static double titleTop(String title, TextStyle style, TextScaler scaler) =>
+      math.max(
+        Space.lg + Space.sm,
+        ScreenLantern.wordsTop(title, style, scaler),
+      );
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(

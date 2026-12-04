@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -37,6 +39,26 @@ class ScreenLantern extends StatefulWidget {
   /// From the screen's top under the phone's inset, how far down words in
   /// its [column] are kept: the lantern, cordless, and a hair.
   static final band = PaperLantern.heightFor(size, 0) + Space.hairline;
+
+  /// From the screen's top under the phone's inset, the least distance to
+  /// the top of a line of [words] in [style] under [scaler] that keeps every
+  /// letter under the [band]: letters rise above their line, more as the
+  /// text grows. Every header that may lie under the lantern starts its
+  /// words here or lower, whether or not the lantern is down.
+  static double wordsTop(String words, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: words, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final rise = painter
+        .getBoxesForSelection(
+          TextSelection(baseOffset: 0, extentOffset: words.length),
+        )
+        .fold(0.0, (most, box) => math.max(most, -box.top));
+    painter.dispose();
+    return band + rise;
+  }
 
   @override
   State<ScreenLantern> createState() => _ScreenLanternState();

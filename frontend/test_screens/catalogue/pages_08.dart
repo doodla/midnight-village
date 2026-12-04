@@ -9,7 +9,7 @@ final _pages08 = <ScreenEntry>[
     '-offline': pumpTalkOffline,
     '-results-seen-offline': pumpTalkResultsSeenOffline,
     '-10-long-offline': pumpTalkTenLongOffline,
-    '-waiting-offline': const _NoMain(_waits, pumpTalkWaitingOffline),
+    '-waiting-socket-down': const _NoMain(_waits, pumpTalkWaitingSocketDown),
   }),
   ..._rebuilt('08-talk', '08-talk.png', {
     '': pumpTalkSeer,
