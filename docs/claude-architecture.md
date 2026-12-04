@@ -46,11 +46,19 @@ merge for ever) or has a job with no name or time limit.
 | `Screens strict at 390` | `just screens 390 strict` |
 | `Integration Tests` | `just test-integration-ci` |
 | `End-to-end Harness` | `just test-harness` |
-| `Web page smoke` | `just web-smoke` |
+| `Web page smoke` | `just try-it-check` |
 <!-- end generated -->
 
 Not part of the wall: the release and live-check workflows, told in `docs/dev/deploy-vercel.md` and held by
 `.claude/guardrails/tests/test_workflows.py`.
+
+**The try-it links** (`frontend/tool/try_it_build.sh`, `docs/dev/deploy-vercel.md`) leave the
+default app as it was: `test_try_it_build.py` lists every file and hash of `frontend/build/web` around
+the try-it step of `vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in
+"Web page smoke"); with the stand-in failing one link, or putting the `/debug` toolbar in one,
+the default still deploys and only that link is left out. `test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own
+routing-utils: every default address answers as before, and only a link's declared headers
+are added. `test_workflows.py` allows one `/<link>/index.html` rewrite per link before the app's.
 
 **Words added.** `tool/words_added.py` (in `just guard-edits`): a copy class with more words
 than on main needs a line under `Words added` in the pull request's description
