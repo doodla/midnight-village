@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """A pull request that edits a guard test says so (tool/guard_edits.py).
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
@@ -108,6 +107,17 @@ class GuardEdits(unittest.TestCase):
     def test_taking_the_guard_line_off_a_file_is_an_edit_of_a_guard(self):
         self.put("test/type_guard_test.dart", "const floor = 14;\n")
         self.assertEqual(self.run_check(""), 1)
+
+    def test_a_tool_or_its_test_is_no_guard(self):
+        """#364: the line is for the tests that hold a player's game, not the tools."""
+        for name in ("tool/check.py", ".claude/guardrails/tests/test_check.py"):
+            self.put(name, "# Guard file: a change here needs its line.\nx = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "tools")
+        self.git("branch", "-f", "main")
+        for name in ("tool/check.py", ".claude/guardrails/tests/test_check.py"):
+            self.put(name, "x = 2\n")
+        self.assertEqual(self.run_check(""), 0)
 
     def test_a_new_guard_joins_without_a_line(self):
         self.put("test/new_guard_test.dart", GUARD)

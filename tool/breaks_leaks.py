@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The server's deliberate leaks (tool/prove_guards.py; breaks_server.py ends with them):
 each one a two-deal test (backend/tests/privacy/test_two_deals.py, main's cases, or
 test_two_deals_viewers.py, the host and seat 1 holding every role) must see by its

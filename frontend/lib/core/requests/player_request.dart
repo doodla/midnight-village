@@ -99,9 +99,9 @@ Future<R> whileHeld<R>(
 /// invalidated): true when it answered, false when the read is failing (a
 /// provider with `retryForever` stays pending while it fails, so a wait for
 /// its `.future` would never end). A control that waits for the next screen
-/// is freed by false, and says "One moment" with "Try again" in the
-/// screen's own words (`Pending`), instead of spinning for as long as the
-/// phone is out of reach.
+/// is freed by false, and the screen's lantern goes out with "Try again"
+/// (`Pending`), instead of spinning for as long as the phone is out of
+/// reach.
 Future<bool> readAnswered(
   Ref ref,
   ProviderListenable<AsyncValue<Object?>> provider,

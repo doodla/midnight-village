@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Deliberate breaks of the jobs, the heavy queue and the guardrail runner long checks run
 in (tool/jobs.py, job_run.py, heavy.py, heavy_uses.py, guardrail_run.py, the hand-over's
 run in handover_run.py, its pictures in breaks_pictures.py, .claude/hooks/poll_guard.py),
