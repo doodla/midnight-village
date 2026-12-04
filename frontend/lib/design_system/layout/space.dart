@@ -98,6 +98,10 @@ abstract final class Sizes {
   /// The least a hanging lantern is, and the width of the screen's own
   /// (`ScreenLantern`): one of the family, not a speck.
   static const hangLanternLeast = 18.0;
+
+  /// How far the eye is from the screen, for a part of it turning on its
+  /// hinge (`PartedScreen`): its far edge is drawn smaller.
+  static const eye = 800.0;
 }
 
 /// How long things take to move: the same in every skin.
@@ -126,10 +130,63 @@ abstract final class Motion {
   /// turning). A tap skips it; nothing waits on it.
   static const beat = Duration(milliseconds: 1200);
 
-  /// The dusk (the deal to the night) and the dawn (the night to the talk):
-  /// the one scene change the whole table shares (`SceneSwitcher`). Nowhere
-  /// else; the screen it arrives on takes touches from its first frame.
+  /// The dusk (the deal to the night): the one scene change the whole table
+  /// shares (`SceneSwitcher`). Nowhere else; the screen it arrives on takes
+  /// touches once its sheet is at rest.
   static const scene = Duration(milliseconds: 500);
+
+  /// The dawn (the night to the talk): the moon sets, the sky turns to day,
+  /// the sun rises and rests behind the talk's board. It never waits for the
+  /// talk's data, and a touch ends it.
+  static const dawn = Duration(milliseconds: _dawn);
+  static const _dawn = 2200;
+
+  /// The dawn's sky, each a stretch of [dawn]: the moon sets in clear sky
+  /// once the night has folded; the sky turns to day as it goes; the sun
+  /// rises alone over the roofs and rests where the talk's board will stand
+  /// over it, gone once it is covered ([sunCovered]). The discs ease in and
+  /// out along their arcs ([arc]).
+  static const moonSets = Interval(350 / _dawn, 900 / _dawn, curve: arc);
+  static const dayBreaks = Interval(
+    850 / _dawn,
+    1200 / _dawn,
+    curve: turnOfSky,
+  );
+  static const sunRises = Interval(950 / _dawn, 1650 / _dawn, curve: arc);
+  static const sunCovered = (_boardFrom + _boardFor) / _dawn;
+  static const arc = Curves.easeInOutSine;
+
+  /// A part of a screen folding down flat where it stands ([fall]), each
+  /// [foldStagger] after the one above it; or standing up where it will
+  /// sit ([stand]), the parts that stand together within [standWithin].
+  static const fold = Duration(milliseconds: 200);
+  static const foldStagger = Duration(milliseconds: 30);
+  static const standWithin = Duration(milliseconds: 100);
+
+  /// A part both screens have (the foot) goes from the leaving one's outline
+  /// to the arriving one's in this long, on [climb], the arriving one fading
+  /// in over it: the two are seen as one. Its words go in [wordsTurn] and
+  /// the new ones come in as long after.
+  static const reshape = Duration(milliseconds: 100);
+  static const wordsTurn = Duration(milliseconds: 40);
+
+  /// The talk's board stands from here as one piece over [boardStand], in
+  /// front of the resting sun; its cards stand on it from [dawnCards], its
+  /// header from [dawnHeader]; each over [cardStand].
+  static const dawnStand = Duration(milliseconds: _boardFrom);
+  static const boardStand = Duration(milliseconds: _boardFor);
+  static const _boardFrom = 1500;
+  static const _boardFor = 350;
+  static const dawnCards = Duration(milliseconds: 1750);
+  static const dawnHeader = Duration(milliseconds: 1900);
+  static const cardStand = Duration(milliseconds: 250);
+
+  /// A screen's ground (all it does not mark as parts) fading while its
+  /// parts tip; the talk's comes in from [groundIn], once its board and
+  /// header are upright, over [groundArrives], ending with the dawn.
+  static const groundFade = Duration(milliseconds: 220);
+  static const groundIn = Duration(milliseconds: 2030);
+  static const groundArrives = Duration(milliseconds: 170);
 
   /// A wait's lantern (`Waiting`) comes down after this: an answer that
   /// arrives sooner shows no lantern at all, so a quick load never flashes
@@ -151,8 +208,22 @@ abstract final class Motion {
 
   /// A stamp coming down: a short move that overshoots its rest by under a
   /// tenth and settles (the vote's seal; a press coming back up, `Pressable`).
-  /// Used over [quick]; nothing else bounces.
+  /// Used over [quick]; nothing else bounces but a part standing up
+  /// ([stand]).
   static const land = Curves.easeOutBack;
+
+  /// A part of a screen folding down flat: slow to tip, then gone ([fold]).
+  static const fall = Curves.easeInCubic;
+
+  /// A part of a screen standing up: a little taller than it is and back,
+  /// under a twentieth.
+  static const stand = StandBack(1.1);
+
+  /// A paper piece landing where it sits at the dawn (the talk's board, the
+  /// foot's outline), quick then easing; and the sky's turn, its colours
+  /// moving evenly, never in one frame's jump.
+  static const climb = Curves.easeOutCubic;
+  static const turnOfSky = Curves.easeInOutSine;
 
   /// One round of something that idles (`Ambient`): a lantern's breath, a
   /// window's glow; and the curve that breathes it, slow at both ends.
@@ -170,4 +241,18 @@ abstract final class Motion {
   /// the setting itself is to move to this).
   static Duration within(BuildContext context, Duration duration) =>
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+}
+
+/// Out to a little past 1 and back: `1 + (c + 1)(t - 1)^3 + c(t - 1)^2`,
+/// [overshoot] the `c` (1.70158 is [Curves.easeOutBack]'s; smaller, less).
+class StandBack extends Curve {
+  const StandBack(this.overshoot);
+
+  final double overshoot;
+
+  @override
+  double transformInternal(double t) {
+    final s = t - 1;
+    return 1 + (overshoot + 1) * s * s * s + overshoot * s * s;
+  }
 }

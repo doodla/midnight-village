@@ -371,3 +371,20 @@ class _TopArt extends StatelessWidget {
     ],
   );
 }
+
+/// The screen's ground colour, [ink] of it, in its own paint.
+class _GroundPaint extends CustomPainter {
+  _GroundPaint(this.color, this.ink) : super(repaint: ink);
+
+  final Color color;
+  final Animation<double> ink;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Offset.zero & size,
+    Paint()..color = color.withValues(alpha: color.a * ink.value),
+  );
+
+  @override
+  bool shouldRepaint(_GroundPaint old) => old.color != color || old.ink != ink;
+}
