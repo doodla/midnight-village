@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Writes the facts the instructions state about the code from the code itself.
@@ -288,10 +288,11 @@ def dart_declarations(source: str) -> list[tuple[str, str]]:
 
 
 def kit_parts() -> str:
-    """One line per file of the kit: its public names and the first sentence of the
-    doc comment of the one named like the file (else the first with one)."""
-    rows = []
+    """Per folder of the kit, one line per file: its public names and the first sentence
+    of the doc comment of the one named like the file (else the first with one)."""
+    blocks = []
     for folder in KIT_FOLDERS:
+        rows = []
         for path in sorted((ROOT / KIT / folder).rglob("*.dart")):
             if path.name.endswith(".g.dart"):
                 continue
@@ -307,7 +308,7 @@ def kit_parts() -> str:
             said = first_sentence(main[1], PART_WIDE)
             if said.count("`") % 2:
                 said = said[: said.rfind("`")].rstrip() + " ..."
-            line = f"- `{path.relative_to(ROOT)}`: {names}"
+            line = f"- `{path.relative_to(ROOT / KIT / folder)}`: {names}"
             line += f". {said}" if said else ""
             rows += textwrap.wrap(
                 line,
@@ -316,7 +317,9 @@ def kit_parts() -> str:
                 break_long_words=False,
                 break_on_hyphens=False,
             )
-    return "\n".join(rows) + "\n"
+        if rows:
+            blocks.append(f"In `{KIT}/{folder}/`:\n\n" + "\n".join(rows))
+    return "\n\n".join(blocks) + "\n"
 
 
 BLOCKS = {

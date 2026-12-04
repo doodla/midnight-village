@@ -1506,7 +1506,7 @@ def _plain_choose_table(run: Recording) -> None:
         VOTE,
         {"target_player_id": t.pid("Cleo"), "lock": True},
         status=200,
-        about="Locking in: final.",
+        about="Giving the vote (locking in): the count goes up.",
     )
     t.record_event(
         "game/progress_vote",
@@ -1532,7 +1532,7 @@ def _plain_choose_table(run: Recording) -> None:
         VOTE,
         {"target_player_id": t.pid("Dev"), "lock": False},
         status=409,
-        about="A pick or lock after locking in.",
+        about="A pick after the vote is given: the given vote counts.",
     )
     t.record(
         "game/me_voting_locked",
@@ -1550,6 +1550,32 @@ def _plain_choose_table(run: Recording) -> None:
         status=200,
         about="The oracle with per-player ready and vote_locked.",
         debug=True,
+    )
+    t.record(
+        "game/vote_no_one",
+        "POST",
+        "Ben",
+        VOTE,
+        {"target_player_id": None, "lock": True},
+        status=200,
+        about="A vote for no one, given.",
+    )
+    t.record(
+        "game/me_voting_no_one",
+        "GET",
+        "Ben",
+        ME,
+        status=200,
+        about="/me/ after a vote for no one: my_vote.target_player_id is null.",
+    )
+    t.record(
+        "game/vote_moved",
+        "POST",
+        "Ben",
+        VOTE,
+        {"target_player_id": t.pid("Cleo"), "lock": True},
+        status=200,
+        about="Another given vote replaces the first: the same count, nothing sent.",
     )
     vote_stage = t.stage_now()
     for name in names[1:]:
@@ -1700,7 +1726,16 @@ def _doppelganger_choose_table(run: Recording) -> None:
         about="/me/ in window 1 after her look: it is listed at once, and her "
         "follow-up prompt (as the copied Seer) is open.",
     )
-    _choose(t, "Ana", [{"center_index": 0}, {"center_index": 1}])
+    t.record(
+        "game/choose_submitted_doppelganger_followup",
+        "POST",
+        "Ana",
+        ACTION,
+        {"action_type": "choose", "picks": [{"center_index": 0}, {"center_index": 1}]},
+        status=200,
+        about="Her follow-up as the copied Seer: her look at two center cards is "
+        "settled at once, so the answer carries it.",
+    )
     # The others have nothing to choose in window 1 and send nothing; a choose
     # from one of them is still taken, a second too.
     _choose(t, "Ben", [])
@@ -1739,6 +1774,15 @@ def _doppelganger_choose_table(run: Recording) -> None:
         "game",
         "night_window",
         about="Window 2 opens after window 1.",
+    )
+    t.record(
+        "game/me_window_2_doppelganger_acted",
+        "GET",
+        "Ana",
+        ME,
+        status=200,
+        about="/me/ in window 2 for the Doppelganger who acted in window 1 as the "
+        "copied Seer: nothing to choose, her window 1 results listed.",
     )
     for name, kind in [
         ("Cleo", "werewolf_pack"),
@@ -2682,8 +2726,9 @@ def record_all(run: Recording) -> None:
     gone_account(run)
     practice_table(run)
     # Last, in order, so nothing above moves (imported here: they use this module).
-    from . import asked_scenarios, story_scenarios, stream_scenarios
+    from . import asked_scenarios, pass_scenarios, story_scenarios, stream_scenarios
 
     story_scenarios.story_tables(run)
     asked_scenarios.asked_table(run)
     stream_scenarios.stream_table(run)
+    pass_scenarios.pass_table(run)

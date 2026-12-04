@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = [
 #     "pillow==12.3.0",
 # ]
@@ -19,6 +19,10 @@ and prints, as JSON, which states changed, which are new, which could not be
 drawn, and the sheets. A state identical to main at every size is listed by the
 hand-over and not drawn on a sheet: a reviewer opens the changes, not forty
 panels of nothing.
+
+Each page is made as its rows are drawn, and a full-size row is let go once it is
+scaled: a few pictures are in memory at a time, however many states changed (a row at
+412x915 is about 44 MB; holding all of 293 states took over 13 GB).
 """
 
 import json
@@ -34,13 +38,29 @@ ROWS_A_PAGE = 3
 PAGE_WIDTH = 2400
 
 
+def page(rows: list[Image.Image], target: Path) -> str:
+    """One sheet of rows already scaled to read, one under another."""
+    sheet = Image.new(
+        "RGB",
+        (max(r.width for r in rows), sum(r.height for r in rows) + GAP * len(rows)),
+        BG,
+    )
+    y = 0
+    for row in rows:
+        sheet.paste(row, (0, y))
+        y += row.height + GAP
+    sheet.save(target)
+    return str(target)
+
+
 def main(argv: list[str]) -> int:
     run, out, states = Path(argv[1]), Path(argv[2]), argv[3:]
     out.mkdir(parents=True, exist_ok=True)
     for stale in [*out.glob("sheet-*.png"), *out.glob("*-*x*.png")]:
         stale.unlink()
     sizes = sorted(p.name for p in run.iterdir() if p.is_dir())
-    rows: list[Image.Image] = []
+    page_rows: list[Image.Image] = []
+    sheets: list[str] = []
     moved, new, missing = [], [], []
     for state in states:
         for size in sizes:
@@ -74,32 +94,18 @@ def main(argv: list[str]) -> int:
                     new.append(state)
             row = labelled(panels)
             row.save(out / f"{state}-{size}.png")
-            rows.append(row)
-    sheets = []
-    for number, start in enumerate(range(0, len(rows), ROWS_A_PAGE), 1):
-        page_rows = []
-        for row in rows[start : start + ROWS_A_PAGE]:
             scale = min(1.0, PAGE_WIDTH / row.width)
             page_rows.append(
                 row.resize(
                     (int(row.width * scale), int(row.height * scale)), Image.LANCZOS
                 )
             )
-        page = Image.new(
-            "RGB",
-            (
-                max(r.width for r in page_rows),
-                sum(r.height for r in page_rows) + GAP * len(page_rows),
-            ),
-            BG,
-        )
-        y = 0
-        for row in page_rows:
-            page.paste(row, (0, y))
-            y += row.height + GAP
-        target = out / f"sheet-{number}.png"
-        page.save(target)
-        sheets.append(str(target))
+            del row, panels
+            if len(page_rows) == ROWS_A_PAGE:
+                sheets.append(page(page_rows, out / f"sheet-{len(sheets) + 1}.png"))
+                page_rows = []
+    if page_rows:
+        sheets.append(page(page_rows, out / f"sheet-{len(sheets) + 1}.png"))
     # the states that show more words at once than main does (the first size drawn)
     wordier = []
     for state in states:

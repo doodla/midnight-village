@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Every guardrail test file, run side by side: `just test-guardrails` (GitHub, gate-full,
@@ -151,7 +151,7 @@ class Run:
                 if stat[0] == "Z":
                     continue
                 environ = b"\0" + (entry / "environ").read_bytes()
-            except (OSError, IndexError):
+            except OSError, IndexError:
                 continue
             if int(stat[3]) in sessions or (marked and mark in environ):
                 found.append(int(entry.name))
@@ -166,7 +166,7 @@ class Run:
                 for kill in (os.killpg, os.kill):
                     try:
                         kill(pid, signal.SIGKILL)
-                    except (ProcessLookupError, PermissionError):
+                    except ProcessLookupError, PermissionError:
                         pass
             time.sleep(0.02)
 

@@ -14,61 +14,9 @@ from rest_framework import status
 
 from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
-
-
-def _create_game(
-    players_roles: dict[str, str],
-    center_cards: list[str],
-    phase: str = Phase.NIGHT,
-    current_wave: int = 0,
-):
-    """
-    Create a game with specific role assignments.
-
-    Returns (game, users_dict, host_user) where users_dict maps username -> User.
-    The first key in players_roles is the host.
-    """
-    usernames = list(players_roles.keys())
-    users = {}
-    for uname in usernames:
-        users[uname] = User.objects.create_user(
-            username=uname,
-            password="pass",
-            display_name=uname.replace("_", " ").title(),
-        )
-
-    host = users[usernames[0]]
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
-        settings={"roles": {}},
-    )
-    for user in users.values():
-        LobbyMember.objects.create(lobby=lobby, user=user)
-    lobby.status = Lobby.Status.IN_GAME
-    lobby.save()
-
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=phase,
-        current_wave=current_wave,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=center_cards,
-    )
-
-    for uname, role in players_roles.items():
-        PlayerRole.objects.create(
-            game=game,
-            user=users[uname],
-            original_role=role,
-            current_role=role,
-        )
-
-    return game, users, host
 
 
 def _current_game_url():
@@ -89,12 +37,12 @@ class TestCurrentGame:
 
     def test_current_game_returns_active_game(self, api_client, db):
         """Returns the user's current active game when one exists."""
-        game, _users, host = _create_game(
+        game, _users, host = seat_game(
             {
                 "cg_host": "Werewolf",
                 "cg_p1": "Seer",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.NIGHT,
         )
 
@@ -118,12 +66,12 @@ class TestCurrentGame:
 
     def test_current_game_excludes_finished_games(self, api_client, db):
         """Finished games (phase=results) are not returned."""
-        _game, _users, host = _create_game(
+        _game, _users, host = seat_game(
             {
                 "cgf_host": "Werewolf",
                 "cgf_p1": "Seer",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.RESULTS,
         )
 
@@ -242,13 +190,13 @@ class TestMeEndpointReconnection:
 
     def test_me_endpoint_includes_players_list(self, api_client, db):
         """The /me/ endpoint includes a list of all players."""
-        game, users, host = _create_game(
+        game, users, host = seat_game(
             {
                 "mep_host": "Werewolf",
                 "mep_p1": "Seer",
                 "mep_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.DISCUSSION,
         )
 
@@ -276,12 +224,12 @@ class TestMeEndpointReconnection:
 
     def test_me_endpoint_players_hide_roles(self, api_client, db):
         """The players list in /me/ never contains role information."""
-        game, users, _host = _create_game(
+        game, users, _host = seat_game(
             {
                 "meph_host": "Werewolf",
                 "meph_p1": "Seer",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
         )
 
         api_client.force_authenticate(user=users["meph_p1"])
@@ -300,7 +248,7 @@ class TestMeEndpointReconnection:
         During night phase, if the player needs to act in the current window,
         the action_prompt field is populated with the prompt data.
         """
-        game, users, _host = _create_game(
+        game, users, _host = seat_game(
             {
                 "meap_host": "Werewolf",
                 "meap_p1": "Seer",
@@ -308,9 +256,9 @@ class TestMeEndpointReconnection:
                 "meap_p3": "Villager",
                 "meap_p4": "Drunk",
             },
-            center_cards=["Troublemaker", "Insomniac", "Villager"],
+            ["Troublemaker", "Insomniac", "Villager"],
             phase=Phase.NIGHT,
-            current_wave=2,
+            wave=2,
         )
 
         # Seer acts in the shared window (window 2)
@@ -334,7 +282,7 @@ class TestMeEndpointReconnection:
         During night phase every phone has a prompt; a player who does not act in
         the current window has one of kind ``none`` (the same shape).
         """
-        game, users, _host = _create_game(
+        game, users, _host = seat_game(
             {
                 "menap_host": "Werewolf",
                 "menap_p1": "Seer",
@@ -342,9 +290,9 @@ class TestMeEndpointReconnection:
                 "menap_p3": "Robber",
                 "menap_p4": "Drunk",
             },
-            center_cards=["Troublemaker", "Insomniac", "Villager"],
+            ["Troublemaker", "Insomniac", "Villager"],
             phase=Phase.NIGHT,
-            current_wave=2,
+            wave=2,
         )
 
         # Villager does NOT act in the shared window
@@ -357,12 +305,12 @@ class TestMeEndpointReconnection:
 
     def test_me_endpoint_no_action_prompt_outside_night(self, api_client, db):
         """Outside night phase, action_prompt is always None."""
-        game, _users, host = _create_game(
+        game, _users, host = seat_game(
             {
                 "menon_host": "Werewolf",
                 "menon_p1": "Seer",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.DISCUSSION,
         )
 
@@ -377,7 +325,7 @@ class TestMeEndpointReconnection:
         self, api_client, db
     ):
         """After a player has chosen, the prompt says so (``chooses_left`` 0)."""
-        game, users, _host = _create_game(
+        game, users, _host = seat_game(
             {
                 "meaa_host": "Werewolf",
                 "meaa_p1": "Seer",
@@ -385,9 +333,9 @@ class TestMeEndpointReconnection:
                 "meaa_p3": "Villager",
                 "meaa_p4": "Drunk",
             },
-            center_cards=["Troublemaker", "Insomniac", "Villager"],
+            ["Troublemaker", "Insomniac", "Villager"],
             phase=Phase.NIGHT,
-            current_wave=2,
+            wave=2,
         )
 
         # Mark Seer as having already chosen
@@ -407,13 +355,13 @@ class TestMeEndpointReconnection:
     def test_me_endpoint_players_never_show_who_voted(self, api_client, db):
         """During voting, the players list says nothing of who voted: the table
         sees only the count (``progress``)."""
-        game, users, host = _create_game(
+        game, users, host = seat_game(
             {
                 "mev_host": "Werewolf",
                 "mev_p1": "Seer",
                 "mev_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.VOTING,
         )
 

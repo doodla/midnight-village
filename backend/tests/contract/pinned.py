@@ -35,6 +35,9 @@ LOBBY_CODES = (
     # The six-seat stream table's run.table() slot (never a lobby's code). The
     # stream table (stream_scenarios, last) is given J3MU5Z by the generator.
     "K5NW2Y",
+    # The pass table's run.table() slot (never a lobby's code). The pass table
+    # (pass_scenarios, last) is given K5NW2Y by the generator.
+    "L8PX3V",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

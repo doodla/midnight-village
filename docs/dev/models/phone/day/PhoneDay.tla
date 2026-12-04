@@ -92,11 +92,12 @@ SDeal ==
   /\ UNCHANGED <<sv, sReady, sVote, sLocked, sLast, badOrder, reqs, reps, phoneVars, ev, taps, faults>>
 
 SProcess(r) ==
-  LET ok == r.st = sv /\ table.game = 1 /\ ~(FIX_ASKED /\ r.tap < sLast[r.lane])
+  LET resent == r.lane = "vote" /\ sLocked /\ r.lock /\ r.val = sVote
+      ok == r.st = sv /\ table.game = 1 /\ (resent \/ ~(FIX_ASKED /\ r.tap < sLast[r.lane]))
       ans == IF ~ok THEN "stale"
-             ELSE IF r.lane = "vote" /\ sLocked THEN (IF r.lock /\ r.val = sVote THEN "taken" ELSE "stale")
+             ELSE IF r.lane = "vote" /\ sLocked /\ ~r.lock THEN "stale"
              ELSE "taken"
-      store == ok /\ ~(r.lane = "vote" /\ sLocked)
+      store == ok /\ ~(r.lane = "vote" /\ sLocked /\ (~r.lock \/ r.val = sVote))
   IN /\ reqs' = reqs \ {r}
      /\ IF store /\ r.lane = "ready" THEN sReady' = (r.val = "on") ELSE UNCHANGED sReady
      /\ IF store /\ r.lane = "vote" THEN sVote' = r.val /\ sLocked' = r.lock ELSE UNCHANGED <<sVote, sLocked>>

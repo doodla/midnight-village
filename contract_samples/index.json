@@ -210,6 +210,14 @@
       "description": "A choose that does not name its stage."
     },
     {
+      "name": "http/game/choose_submitted_doppelganger_followup",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 200,
+      "description": "Her follow-up as the copied Seer: her look at two center cards is settled at once, so the answer carries it."
+    },
+    {
       "name": "http/game/choose_submitted_doppelganger_look",
       "kind": "http",
       "method": "POST",
@@ -224,6 +232,14 @@
       "path": "/onuw/games/{game_id}/action/",
       "status": 200,
       "description": "The Robber's choose: the card she takes is settled at once (only the Seer, who moves nothing, resolves before her)."
+    },
+    {
+      "name": "http/game/choose_submitted_robber_keeps",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 200,
+      "description": "The Robber picks herself: she keeps her card and learns nothing."
     },
     {
       "name": "http/game/choose_submitted_seer",
@@ -410,6 +426,14 @@
       "description": "/me/ in window 2, the robber's prompt."
     },
     {
+      "name": "http/game/me_choose_prompt_robber_keeps",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in window 2: the Robber's prompt, at the table where she keeps her card."
+    },
+    {
       "name": "http/game/me_choose_prompt_seer",
       "kind": "http",
       "method": "GET",
@@ -576,6 +600,14 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "/me/ in the talk: a Villager who slept, beside the minion no werewolves."
+    },
+    {
+      "name": "http/game/me_discussion_beside_robber_keeps",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk: a Villager who slept, beside the robber keeps."
     },
     {
       "name": "http/game/me_discussion_choose_doppelganger",
@@ -752,6 +784,14 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "/me/ in the talk: the robber's night results."
+    },
+    {
+      "name": "http/game/me_discussion_choose_robber_keeps",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk for a Robber who kept her card."
     },
     {
       "name": "http/game/me_discussion_choose_seer",
@@ -970,6 +1010,14 @@
       "description": "/me/ after locking in."
     },
     {
+      "name": "http/game/me_voting_no_one",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ after a vote for no one: my_vote.target_player_id is null."
+    },
+    {
       "name": "http/game/me_voting_picked",
       "kind": "http",
       "method": "GET",
@@ -1008,6 +1056,14 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "/me/ in an untimed vote (`voting_seconds` 0): no deadline and no stage start; the vote ends when everyone has locked in (or the host)."
+    },
+    {
+      "name": "http/game/me_window_2_doppelganger_acted",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in window 2 for the Doppelganger who acted in window 1 as the copied Seer: nothing to choose, her window 1 results listed."
     },
     {
       "name": "http/game/me_window_practice",
@@ -1455,7 +1511,7 @@
       "method": "POST",
       "path": "/onuw/games/{game_id}/vote/",
       "status": 409,
-      "description": "A pick or lock after locking in."
+      "description": "A pick after the vote is given: the given vote counts."
     },
     {
       "name": "http/game/vote_bad_target_type",
@@ -1495,7 +1551,23 @@
       "method": "POST",
       "path": "/onuw/games/{game_id}/vote/",
       "status": 200,
-      "description": "Locking in: final."
+      "description": "Giving the vote (locking in): the count goes up."
+    },
+    {
+      "name": "http/game/vote_moved",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/vote/",
+      "status": 200,
+      "description": "Another given vote replaces the first: the same count, nothing sent."
+    },
+    {
+      "name": "http/game/vote_no_one",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/vote/",
+      "status": 200,
+      "description": "A vote for no one, given."
     },
     {
       "name": "http/game/vote_not_a_player",

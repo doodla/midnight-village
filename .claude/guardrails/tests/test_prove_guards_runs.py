@@ -214,6 +214,68 @@ class TheListOnlyShrinks(unittest.TestCase):
         )
         self.assertEqual(breaks_rules.shrink_problems(now, self.BEFORE, body), [])
 
+    def test_only_a_pull_requests_run_fails_for_a_missing_line(self):
+        """A pull request's run reads its description; a push to main or a spec branch has
+        none (its pull request was read) and a builder's machine has none: those say the
+        line, never fail (pull request #332 failed with the line in its description)."""
+        now = {"names": ["a"], "survives": ["b"], "debt": ["x.dart"]}
+        said = "- b: merged into the break a, which holds the same promise"
+        runs = {
+            "pull request, line given": (
+                {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": said},
+                0,
+                0,
+            ),
+            "pull request, line missing": (
+                {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": ""},
+                1,
+                0,
+            ),
+            "push to main": ({"GITHUB_EVENT_NAME": "push", "PR_BODY": ""}, 0, 1),
+            "merge queue": ({"GITHUB_EVENT_NAME": "merge_group"}, 0, 1),
+            "builder's machine": ({}, 0, 1),
+            "builder's machine, line given": ({"PR_BODY": said}, 0, 0),
+        }
+        for run, (env, failing, reminding) in runs.items():
+            with self.subTest(run=run):
+                fails, says = breaks_rules.description_rule(now, self.BEFORE, env)
+                self.assertEqual((len(fails), len(says)), (failing, reminding))
+
+    def test_a_pull_requests_step_not_given_the_description_fails_and_says_the_fix(
+        self,
+    ):
+        now = {"names": ["a"], "survives": ["b"], "debt": ["x.dart"]}
+        fails, says = breaks_rules.description_rule(
+            now, self.BEFORE, {"GITHUB_EVENT_NAME": "pull_request"}
+        )
+        self.assertEqual(says, [])
+        self.assertIn("PR_BODY: ${{ github.event.pull_request.body }}", fails[0])
+
+    def test_an_unreadable_base_always_fails_as_itself(self):
+        """A tool fault, not a missing line: never only said, never told to add PR_BODY."""
+        now = {"names": ["a"], "survives": [], "debt": []}
+        broken = {"error": ["boom"]}
+        for env in (
+            {},
+            {"GITHUB_EVENT_NAME": "push"},
+            {"GITHUB_EVENT_NAME": "pull_request"},
+            {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": ""},
+        ):
+            with self.subTest(env=env):
+                fails, says = breaks_rules.description_rule(now, broken, env)
+                self.assertEqual(
+                    (fails, says),
+                    (["the base's list of breaks cannot be read: ['boom']"], []),
+                )
+
+    def test_what_the_description_must_name_is_listed_by_name(self):
+        now = {"names": ["a"], "survives": ["a"], "debt": ["x.dart", "y.dart"]}
+        self.assertEqual(
+            [name for name, _ in breaks_rules.shrink_moves(now, self.BEFORE)],
+            ["y.dart", "a", "b"],
+        )
+        self.assertEqual(breaks_rules.shrink_moves(now, {"error": ["boom"]}), [])
+
     def test_the_lists_on_main_are_read_when_they_are_there(self):
         self.assertIsNone(breaks_rules.lists_at(None))
 
@@ -404,6 +466,86 @@ class ACopyReachesTheDatabase(unittest.TestCase):
             pg.make_copy(Path(folder) / "copy", root)
             copied = (Path(folder) / "copy" / "backend" / ".env").read_text()
         self.assertEqual(copied, "DB_NAME=mine\nDB_USER=me\n")
+
+
+class ABreakRunsAsItSaysOnEveryRun(unittest.TestCase):
+    """Main went red on #336: B12 gives an empty description, but on main's push there is
+    no pull request, so guard_edits.py only reminded and the break survived."""
+
+    def test_b12_is_killed_whatever_run_proves_it(self):
+        b12 = next(m for m in pg.BREAKS if m.name == "B12_privacy_guard_disarmed")
+        said = "Guards changed\n- test_contract_privacy.py: the line this break lacks\n"
+        runs = {
+            "push to main": {"GITHUB_EVENT_NAME": "push", "GITHUB_ACTIONS": "true"},
+            "merge queue": {"GITHUB_EVENT_NAME": "merge_group"},
+            "a pull request that explains it": {
+                "GITHUB_EVENT_NAME": "pull_request",
+                "PR_BODY": said,
+            },
+            "builder's machine": {},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in (
+                "tool/guard_edits.py",
+                "tool/change_base.py",
+                b12.edits[0].path,
+            ):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO / name, root / name)
+            quiet: dict[str, Any] = {"cwd": root, "check": True, "capture_output": True}
+            subprocess.run(["git", "init", "-q"], **quiet)
+            subprocess.run(["git", "add", "-A"], **quiet)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@t",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-qm",
+                    "t",
+                ],
+                **quiet,
+            )
+            for run, env in runs.items():
+                outer = {"PATH": pg.os.environ["PATH"], "HOME": str(Path.home()), **env}
+                with (
+                    self.subTest(run),
+                    mock.patch.dict(pg.os.environ, outer, clear=True),
+                ):
+                    result = pg.run_one(b12, root)
+                    self.assertEqual(result["status"], "killed", result["tail"])
+
+    def test_a_break_with_no_env_of_its_own_never_sees_the_outer_description_or_event(
+        self,
+    ):
+        show = (
+            "import os; print('PR_BODY=' + repr(os.environ.get('PR_BODY')));"
+            " print('EVENT=' + repr(os.environ.get('GITHUB_EVENT_NAME')))"
+        )
+        bare = Break(
+            name="bare",
+            promise="the-wall",
+            why="w",
+            edits=(),
+            command=(sys.executable, "-c", show),
+        )
+        outer = {
+            "PATH": pg.os.environ["PATH"],
+            "PR_BODY": "outer text",
+            "GITHUB_EVENT_NAME": "push",
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.dict(pg.os.environ, outer, clear=True):
+                result = pg.run_one(bare, Path(folder))
+        self.assertIn("PR_BODY=None", result["tail"])
+        self.assertIn("EVENT=None", result["tail"])
+        self.assertNotIn("outer text", result["tail"])
+        self.assertNotIn("push", result["tail"])
 
 
 RECORDED = (

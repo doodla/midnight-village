@@ -77,7 +77,7 @@ class Game(models.Model):
         help_text="3 center cards (role names)",
     )
     # django-types has no db_default on JSONField; Django has.
-    dealt_center_cards: "models.JSONField[list[str]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
+    dealt_center_cards: models.JSONField[list[str]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=list,
         db_default=Value([], output_field=models.JSONField()),
         blank=True,
@@ -90,7 +90,7 @@ class Game(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    player_roles: "RelatedManager[PlayerRole]"
+    player_roles: RelatedManager[PlayerRole]
 
     class Meta:
         ordering = ("-created_at",)
@@ -133,6 +133,11 @@ class PlayerRole(models.Model):
         related_name="voted_by",
     )
     has_acted = models.BooleanField(default=False)
+    vote_no_one = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="The vote is for no one (vote_target is then null)",
+    )
     # Table identity, copied from the LobbyMember at the deal and never changed,
     # so a game stays stable even if the member later leaves the lobby.
     token = models.CharField(max_length=16, blank=True, default="", db_default="")
@@ -152,7 +157,7 @@ class PlayerRole(models.Model):
         help_text="How many of the player's night results they have acknowledged",
     )
     # django-types has no db_default on JSONField; Django has.
-    asked: "models.JSONField[dict[str, Any]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
+    asked: models.JSONField[dict[str, Any]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=Value({}, output_field=models.JSONField()),
         blank=True,
@@ -177,6 +182,12 @@ class PlayerRole(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} as {self.original_role} in {self.game_id}"
+
+    @property
+    def votes_for_no_one(self) -> bool:
+        """The vote is for no one: the flag, and no player named. A build without
+        the flag can name a player and leave it set; the player is the vote."""
+        return self.vote_no_one and self.vote_target_id is None
 
 
 class SocketPresence(models.Model):

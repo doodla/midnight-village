@@ -242,7 +242,7 @@ def kept(folder, k):
     """Main's film in `folder` is whole and of `k`."""
     try:
         made = json.loads((folder / "made.json").read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
     return made.get("key") == k and made.get("code") == 0
 

@@ -1,0 +1,29 @@
+{
+  "status": "submitted",
+  "night_results": [
+    {
+      "wave": 1,
+      "action_type": "peek_player",
+      "revealed_info": {
+        "target_name": "Ben",
+        "role": "Seer",
+        "copied_role": "Seer"
+      }
+    },
+    {
+      "wave": 1,
+      "action_type": "peek_center",
+      "revealed_info": {
+        "roles": [
+          "Villager",
+          "Villager"
+        ],
+        "center_indices": [
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "chooses_left": 0
+}

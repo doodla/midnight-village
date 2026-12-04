@@ -72,7 +72,7 @@ class KeptOpen:
                 connection.request(method, path, body=data, headers=headers or {})
                 answer = connection.getresponse()
                 raw = answer.read()
-            except (http.client.HTTPException, OSError):
+            except http.client.HTTPException, OSError:
                 self.close(who)
                 if new or attempt == 2:
                     raise

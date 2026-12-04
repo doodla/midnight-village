@@ -1,0 +1,10 @@
+{
+  "status": "submitted",
+  "target_player_id": null,
+  "locked": true,
+  "progress": {
+    "stage": "vote",
+    "done": 2,
+    "needed": 5
+  }
+}

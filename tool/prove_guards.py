@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
@@ -36,8 +36,9 @@ run prints its first error lines, then its last. `just prove-guards` fails when:
   broken, so a kill that is not the promise's own assertion would be counted;
 - a file marked `Guard file` kills no break, or every break naming it ran and none saw a
   test in it fail;
-- the list grew where it may only shrink (tool/breaks_rules.py), or a break cannot run
-  on GitHub (no Flutter where Flutter breaks are asked for).
+- the list grew where it may only shrink and the pull request's description does not say
+  why (tool/breaks_rules.py; elsewhere that is only said), or a break cannot run on
+  GitHub (no Flutter where Flutter breaks are asked for).
 
 usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] [--jobs n] [name...]
 """
@@ -62,12 +63,12 @@ import breaks_verdict as verdicts  # noqa: E402
 from breaks_app import APP  # noqa: E402
 from breaks_kit import PROMISES, Break, NoLongerApplies, apply_edit  # noqa: E402
 from breaks_rules import (  # noqa: E402
+    description_rule,
     git,
     guard_files,
     list_problems,
     lists_at,
     reads,
-    shrink_problems,
     was_guard_on,
 )
 from breaks_server import SERVER  # noqa: E402
@@ -83,6 +84,9 @@ EXTRAS = (
     "frontend/.dart_tool/package_graph.json",
     "frontend/.dart_tool/version",
 )
+# never handed to a break: its run is what its env says (PR_BODY: a pull request's,
+# even on a push to main), never the kind of run proving it, nor this venv
+OUTER = ("PR_BODY", "GITHUB_EVENT_NAME", "VIRTUAL_ENV")
 PYTEST = [
     "-x",
     "-q",
@@ -283,13 +287,12 @@ def run_one(m: Break, copy: Path, every: bool = False) -> dict:
             "seconds": 0,
             "why": f"break no longer applies: update it. {problem}",
         }
-    env = {
-        **os.environ,
-        **dict(m.env),
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "HEAVY_SLOT": os.environ.get("HEAVY_SLOT", "prove-guards"),
-    }
-    env.pop("VIRTUAL_ENV", None)
+    own = dict(m.env)
+    if "PR_BODY" in own:
+        own.setdefault("GITHUB_EVENT_NAME", "pull_request")
+    env = {k: v for k, v in os.environ.items() if k not in OUTER} | own
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env.setdefault("HEAVY_SLOT", "prove-guards")
     try:
         failed = resample(copy, env) if m.resample else None
         if failed:
@@ -505,14 +508,20 @@ def show_list(breaks) -> None:
         print(f"{m.name:46} {m.promise:22} {', '.join(m.killers())}{mark}")
 
 
-def problems_before_running(base: str | None) -> list[str]:
-    problems = list_problems(BREAKS, guard_files(), NOT_YET_PROVED, was_guard_on(base))
-    now = {
+def lists_now() -> dict:
+    return {
         "names": [m.name for m in BREAKS],
         "survives": [m.name for m in BREAKS if m.survives],
         "debt": sorted(NOT_YET_PROVED),
     }
-    return problems + shrink_problems(now, lists_at(base), os.environ.get("PR_BODY"))
+
+
+def problems_before_running(base: str | None) -> list[str]:
+    problems = list_problems(BREAKS, guard_files(), NOT_YET_PROVED, was_guard_on(base))
+    fails, says = description_rule(lists_now(), lists_at(base), os.environ)
+    for line in says:
+        print(f"prove-guards: {line}")
+    return problems + fails
 
 
 def main(argv: list[str]) -> int:

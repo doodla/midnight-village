@@ -53,7 +53,7 @@ _test *args:
     {{backend_just}} test-backend {{args}}
     @{{ if args == "" { "just test-guardrails" } else { "true" } }}
 
-# Run the .claude/ hook tests: guardrails (Python 3.12 through uv), the workflows' recipes and the commit gate's routing.
+# Run the .claude/ hook tests: guardrails (Python 3.14 through uv), the workflows' recipes and the commit gate's routing.
 # Side by side as the commit gate runs them, without Flutter and Dart as in GitHub's "Backend Checks"
 # (which runs this): a test that fails only beside another, or needs them, fails here (tool/guardrail_run.py).
 test-guardrails:
@@ -543,3 +543,7 @@ try-it-check *args:
 # (frontend) Usage: just flutter-test-times [top]
 flutter-test-times *args:
     {{frontend_just}} flutter-test-times {{args}}
+
+# (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
+test-privacy-wide *args:
+    {{backend_just}} test-privacy-wide {{args}}

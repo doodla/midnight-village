@@ -12,8 +12,8 @@ from django.urls import reverse
 import pytest
 from rest_framework import status
 
-from apps.core.models import Lobby, LobbyMember, User
-from apps.onuw.models import Game, Phase, PlayerRole
+from apps.onuw.models import Phase, PlayerRole
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
 
@@ -22,59 +22,19 @@ def _results_url(game_id):
     return reverse("onuw:results", kwargs={"game_id": str(game_id)})
 
 
-def _create_voting_game(players_roles: dict[str, str], center_cards: list[str]):
-    """
-    Create a game in VOTING phase. players_roles maps username -> role.
-
-    Returns (game, users_dict).
-    """
-    users = {}
-    for uname, _role in players_roles.items():
-        users[uname] = User.objects.create_user(
-            username=uname, password="pass", display_name=uname
-        )
-
-    usernames = list(players_roles.keys())
-    host = users[usernames[0]]
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
-        settings={"roles": {}},
-    )
-    for user in users.values():
-        LobbyMember.objects.create(lobby=lobby, user=user)
-    lobby.status = Lobby.Status.IN_GAME
-    lobby.save()
-
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=Phase.VOTING,
-        current_wave=0,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=center_cards,
-    )
-    for uname, role in players_roles.items():
-        PlayerRole.objects.create(
-            game=game, user=users[uname], original_role=role, current_role=role
-        )
-
-    return game, users
-
-
 class TestEliminationReason:
     """Tests for elimination_reason field in the results endpoint."""
 
     def test_vote_eliminated_player_has_vote_reason(self, api_client, db):
         """A player eliminated by votes has elimination_reason == 'vote'."""
-        game, users = _create_voting_game(
+        game, users, _ = seat_game(
             {
                 "elim_host": "Werewolf",
                 "elim_p1": "Seer",
                 "elim_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
+            phase=Phase.VOTING,
         )
 
         # All vote for host (Werewolf) → host is eliminated by votes
@@ -112,14 +72,15 @@ class TestEliminationReason:
     def test_hunter_chain_kill_has_hunter_chain_reason(self, api_client, db):
         """A player killed by Hunter chain has elimination_reason == 'hunter_chain'."""
         # Setup: hunter_player is eliminated by vote, and kills hc_target via chain
-        game, users = _create_voting_game(
+        game, users, _ = seat_game(
             {
                 "hc_host": "Werewolf",
                 "hc_hunter": "Hunter",
                 "hc_target": "Villager",
                 "hc_p3": "Seer",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
+            phase=Phase.VOTING,
         )
 
         # Votes: everyone votes for hc_hunter (Hunter gets eliminated by votes)
@@ -167,13 +128,14 @@ class TestEliminationReason:
 
     def test_non_eliminated_players_have_no_elimination_reason(self, api_client, db):
         """Non-eliminated players do not appear in eliminated_players list."""
-        game, users = _create_voting_game(
+        game, users, _ = seat_game(
             {
                 "ne_host": "Werewolf",
                 "ne_p1": "Seer",
                 "ne_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
+            phase=Phase.VOTING,
         )
 
         # Majority vote for host
@@ -206,13 +168,14 @@ class TestEliminationReason:
 
     def test_elimination_reason_field_present_on_all_eliminated(self, api_client, db):
         """All entries in eliminated_players include elimination_reason field."""
-        game, users = _create_voting_game(
+        game, users, _ = seat_game(
             {
                 "er_host": "Werewolf",
                 "er_p1": "Seer",
                 "er_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
+            phase=Phase.VOTING,
         )
 
         for uname, target in [
@@ -243,14 +206,15 @@ class TestEliminationReason:
 
     def test_no_eliminations_results_in_empty_eliminated_list(self, api_client, db):
         """When no one reaches the vote threshold, eliminated_players is empty."""
-        game, users = _create_voting_game(
+        game, users, _ = seat_game(
             {
                 "zero_host": "Werewolf",
                 "zero_p1": "Seer",
                 "zero_p2": "Villager",
                 "zero_p3": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
+            phase=Phase.VOTING,
         )
 
         # Split votes so no one gets >= 2

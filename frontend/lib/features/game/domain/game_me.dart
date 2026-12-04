@@ -34,13 +34,16 @@ enum GamePhase {
 class MyVote {
   const MyVote._(this.targetId, {required this.locked});
 
-  factory MyVote.fromJson(Map<String, dynamic> json) =>
-      MyVote._(json['target_player_id'] as int, locked: json['locked'] as bool);
+  factory MyVote.fromJson(Map<String, dynamic> json) => MyVote._(
+    json['target_player_id'] as int?,
+    locked: json['locked'] as bool,
+  );
 
   /// The vote as this phone holds it from the tap on (see `LiveGame`).
   const MyVote.local(this.targetId, {required this.locked});
 
-  final int targetId;
+  /// The player voted for; null for a vote for no one.
+  final int? targetId;
 
   /// Locked in: final, the server takes no other pick.
   final bool locked;
@@ -315,6 +318,12 @@ class GameMe {
     report: report.withResults(results),
     nightResultCount: results.length,
   );
+
+  /// This turn as it was, with what [later] (a later view of the same game)
+  /// says the night told this phone, when it says no less.
+  GameMe withNightOf(GameMe later) => later.nightResultCount < nightResultCount
+      ? this
+      : _with(report: later.report, nightResultCount: later.nightResultCount);
 
   /// With this phone's [ready] flag as tapped, and the count with it: the
   /// table's count shows this phone's own tap at once, then the server's
