@@ -29,6 +29,16 @@ def x(name, ts, dur, pid=1, tid=1):
     return {"ph": "X", "name": name, "ts": ts, "dur": dur, "pid": pid, "tid": tid}
 
 
+def thread(pid, tid, name):
+    return {
+        "ph": "M",
+        "name": "thread_name",
+        "pid": pid,
+        "tid": tid,
+        "args": {"name": name},
+    }
+
+
 def trace_of(tool, events, **kw):
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "t.json"
@@ -106,7 +116,7 @@ class KindsTest(unittest.TestCase):
 
 
 class SamplesTest(unittest.TestCase):
-    def profile(self):
+    def profile(self, wasm_file="canvaskit.wasm"):
         frame = {
             "codeType": "JS",
             "url": "https://x/main.dart.js",
@@ -114,7 +124,7 @@ class SamplesTest(unittest.TestCase):
         }
         wasm = {
             "codeType": "wasm",
-            "url": "https://x/canvaskit.wasm",
+            "url": f"https://x/{wasm_file}",
             "functionName": "wasm-function[7]",
         }
         idle = {"codeType": "other", "functionName": "(idle)"}
@@ -167,6 +177,30 @@ class SamplesTest(unittest.TestCase):
         self.assertNotIn("(idle)", got)
         groups = t.groups(1, 1, 0, 10_000)
         self.assertEqual(groups[tool.SHAPES], 2)
+
+    def test_a_wasm_builds_dart_is_not_the_drawing_library_and_skwasm_is(self):
+        tool = load()
+        symbols = {"7": "SkPixmap::erase"}
+        t = trace_of(tool, META + self.profile("main.dart.wasm"), wasm_symbols=symbols)
+        got = dict(t.functions(1, 1, 0, 10_000))
+        self.assertEqual(got["main.dart.wasm wasm-function[7]"], 2.0)
+        self.assertEqual(tool.group_of("main.dart.wasm wasm-function[7]")[:4], "Dart")
+        t = trace_of(tool, META + self.profile("skwasm.wasm"), wasm_symbols=symbols)
+        self.assertEqual(
+            dict(t.functions(1, 1, 0, 10_000))["skwasm: SkPixmap::erase"], 2.0
+        )
+        self.assertEqual(
+            tool.group_of("skwasm: SkCanvas::drawRect"), "drawing library: the rest"
+        )
+        js = {
+            "codeType": "JS",
+            "url": "https://x/canvaskit/skwasm.js",
+            "functionName": "Mb",
+        }
+        self.assertEqual(t._label(js), "skwasm.js Mb")
+        self.assertEqual(
+            tool.group_of("skwasm.js Mb"), tool.group_of("canvaskit.js Mb")
+        )
 
     def test_a_source_map_names_the_dart_file_and_line(self):
         tool = load()
@@ -378,6 +412,100 @@ class MomentsTest(unittest.TestCase):
         rows, _ = self.rows(self.LATE, events)
         self.assertEqual(rows[0]["gpu_busy_ms"], 0)
 
+    MOMENT = [{"name": "m", "kind": "screen", "t0": 500, "t1": 800}]
+
+    def test_the_drawing_thread_is_the_pages_dedicated_worker(self):
+        events = [
+            *self.EVENTS,
+            thread(1, 5, "DedicatedWorker thread"),
+            thread(1, 6, "ServiceWorker thread"),
+            thread(3, 5, "DedicatedWorker thread"),
+            x("FunctionCall", 1_450_000, 200_000, tid=5),
+            x("CommandBufferHelper::Finish", 1_500_000, 50_000, tid=5),
+            x("FunctionCall", 1_400_000, 300_000, tid=6),
+            x("FunctionCall", 1_400_000, 300_000, pid=3, tid=5),
+        ]
+        row = self.rows(self.MOMENT, events)[0][0]
+        self.assertEqual(row["worker_busy_ms"], 200)
+        self.assertEqual(
+            row["worker_kinds_ms"],
+            {
+                "running the app's code": 150,
+                "blocked waiting on the graphics process": 50,
+            },
+        )
+        self.assertNotIn("no_drawing_thread", row)
+
+    def test_a_build_without_a_drawing_thread_says_so_never_zero(self):
+        events = [*self.EVENTS, thread(1, 6, "ServiceWorker thread")]
+        for partial in (True, False):
+            row = self.rows(self.MOMENT, events, partial=partial)[0][0]
+            self.assertTrue(row["no_drawing_thread"])
+            self.assertIsNone(row["worker_busy_ms"])
+            self.assertIsNone(row["worker_kinds_ms"])
+
+    def test_a_drawing_thread_that_ends_inside_a_partial_moment_is_unknown(self):
+        events = [
+            *self.EVENTS,
+            thread(1, 5, "DedicatedWorker thread"),
+            x("FunctionCall", 1_400_000, 100_000, tid=5),
+        ]
+        row = self.rows(self.MOMENT, events, partial=True)[0][0]
+        self.assertIsNone(row["worker_busy_ms"])
+        self.assertNotIn("no_drawing_thread", row)
+        row = self.rows(self.MOMENT, events)[0][0]
+        self.assertEqual(row["worker_busy_ms"], 100)
+
+
+class Worker:
+    def __init__(self, end):
+        self.end = end
+
+    def last_end(self):
+        return self.end
+
+
+class TwoWorkers:
+    """A trace of two drawing threads in the page's process (pid 1), ending at
+    `ends` µs, each busy 100 ms and sampled 2 ms in one part."""
+
+    def __init__(self, ends, partial=True):
+        self.partial = partial
+        self.names = {(1, t): "DedicatedWorker thread" for t in range(5, 5 + len(ends))}
+        self.threads = {k: Worker(e) for k, e in zip(self.names, ends, strict=True)}
+
+    def kinds(self, w, a, b):
+        return {"running the app's code": 100_000.0}
+
+    def groups(self, pid, tid, a, b):
+        return {"drawing library: the rest": 2.0}
+
+    def functions(self, pid, tid, a, b, top):
+        return []
+
+
+class DrawingTest(unittest.TestCase):
+    """causes.drawing and its line: every drawing thread counts, a 0 is a 0."""
+
+    def drawing(self, trace):
+        causes = by_path.load(BENCH / "causes.py")
+        return causes, causes.drawing(trace, 1, 0, 1000, 5)
+
+    def test_one_drawing_thread_ending_early_makes_the_number_unknown(self):
+        _, got = self.drawing(TwoWorkers([5000, 500]))
+        self.assertIsNone(got["worker_busy_ms"])
+        _, got = self.drawing(TwoWorkers([5000, 500], partial=False))
+        self.assertEqual(got["worker_busy_ms"], 200)
+
+    def test_every_drawing_threads_parts_are_added_up(self):
+        _, got = self.drawing(TwoWorkers([5000, 5000]))
+        self.assertEqual(got["worker_groups_ms"], {"drawing library: the rest": 4.0})
+
+    def test_a_drawing_thread_that_did_nothing_says_0_not_unknown(self):
+        causes, _ = self.drawing(TwoWorkers([5000]))
+        idle = {"worker_busy_ms": 0, "worker_kinds_ms": {}, "worker_groups_ms": {}}
+        self.assertEqual(causes.worker_said(idle), "drawing thread busy 0 ms")
+
 
 class CausesMainTest(unittest.TestCase):
     """causes.main on a tiny trace and raw json: its exit code and what it says."""
@@ -446,6 +574,21 @@ class CausesMainTest(unittest.TestCase):
             self.assertIn("graphics process busy NOT IN THE TRACE", said)
             self.assertNotIn("busy 0 ms", said)
 
+    def test_the_drawing_thread_line_says_its_number_none_or_not_in_the_trace(self):
+        worker = thread(1, 5, "DedicatedWorker thread")
+        busy = x("FunctionCall", 1_450_000, 300_000, tid=5)
+        _, said = self.run_main(self.INSIDE, partial=True, extra=[worker, busy])
+        self.assertIn(
+            "drawing thread busy 250 ms: by kind running the app's code 250", said
+        )
+        early = x("FunctionCall", 1_400_000, 50_000, tid=5)
+        _, said = self.run_main(self.INSIDE, partial=True, extra=[worker, early])
+        self.assertIn("drawing thread busy NOT IN THE TRACE", said)
+        for partial in (True, False):
+            _, said = self.run_main(self.INSIDE, partial=partial)
+            self.assertIn("no drawing thread", said)
+            self.assertNotIn("drawing thread busy", said)
+
     def test_a_trace_chrome_cut_short_is_said_and_one_not_cut_is_not(self):
         _, said = self.run_main(self.INSIDE, partial=True)
         self.assertIn("Chrome cut this trace short", said)
@@ -456,9 +599,12 @@ class CausesMainTest(unittest.TestCase):
 class CutAnywhereTest(unittest.TestCase):
     """One whole game read whole, then cut at each of its event times (each thread
     stops at its own time): whatever the cut trace still says must be what the whole
-    one says, or say it is outside the trace (None for graphics)."""
+    one says, or say it is outside the trace (None for graphics and the drawing thread)."""
 
     GPU_LAG = 400_000
+    LAGS = {(2, 9): GPU_LAG, (1, 5): GPU_LAG}
+    UNKNOWABLE = ("gpu_busy_ms", "worker_busy_ms", "worker_kinds_ms")
+    UNKNOWABLE += ("worker_groups_ms", "worker_functions_ms")
     LABELS = ["cold 1", "warm 1", "warm 2", "warm 3", "cold 2"]
     MOMENTS = [
         {"name": "m1", "kind": "screen", "t0": 1000, "t1": 1500},
@@ -497,6 +643,10 @@ class CutAnywhereTest(unittest.TestCase):
             x("GPUTask", 4_600_000, 200_000, pid=2, tid=9),
             x("GPUTask", 4_820_000, 130_000, pid=2, tid=9),
             x("GPUTask", 6_000_000, 500_000, pid=2, tid=9),
+            x("FunctionCall", 1_950_000, 300_000, tid=5),
+            x("FunctionCall", 3_950_000, 300_000, tid=5),
+            x("CommandBufferHelper::Finish", 4_500_000, 300_000, tid=5),
+            x("FunctionCall", 6_000_000, 500_000, tid=5),
         ]
         return events
 
@@ -507,7 +657,8 @@ class CutAnywhereTest(unittest.TestCase):
         raw = {"runs": [{"rec": rec, "moments": self.MOMENTS}]}
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "t.json"
-            path.write_text(json.dumps({"traceEvents": [*META, *events]}))
+            worker = thread(1, 5, "DedicatedWorker thread")
+            path.write_text(json.dumps({"traceEvents": [*META, worker, *events]}))
             if partial:
                 (Path(d) / "t.json.partial").write_text("cut")
             trace = tool.Trace(str(path))
@@ -517,17 +668,16 @@ class CutAnywhereTest(unittest.TestCase):
     def end(e):
         return e["ts"] + e.get("dur", 0)
 
+    def lag(self, e):
+        return self.LAGS.get((e.get("pid"), e.get("tid")), 0)
+
     def cut(self, events, at):
-        return [
-            e
-            for e in events
-            if self.end(e) <= at - (self.GPU_LAG if e.get("pid") == 2 else 0)
-        ]
+        return [e for e in events if self.end(e) <= at - self.lag(e)]
 
     def differences(self, whole, cut, label):
         found = []
         for key, said in cut.items():
-            if key == "gpu_busy_ms" and said is None:
+            if key in self.UNKNOWABLE and said is None:
                 continue
             if key == "worst_frame":
                 if not said.get("outside_trace"):
@@ -544,11 +694,11 @@ class CutAnywhereTest(unittest.TestCase):
         self.assertEqual(len(whole_rows), 3)
         self.assertTrue(all("worst_frame" in r for r in whole_rows))
         self.assertTrue(all("ms" in o for o in whole_opens))
+        self.assertEqual([r["worker_busy_ms"] for r in whole_rows], [300, 600, 500])
 
-        def lag(e):
-            return self.GPU_LAG if e.get("pid") == 2 else 0
-
-        times = sorted({t + lag(e) for e in events for t in (e["ts"], self.end(e))})
+        times = sorted(
+            {t + self.lag(e) for e in events for t in (e["ts"], self.end(e))}
+        )
         problems = []
         for at in times:
             rows, opens = self.read(self.cut(events, at), partial=True)
