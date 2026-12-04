@@ -117,6 +117,18 @@ class ACatchIsAFailedAssertion(unittest.TestCase):
     def test_a_pass_is_a_survivor(self):
         self.assertEqual(v.backend(0, None, [KILLER])[0], "survived")
 
+    def test_the_runner_hands_a_flutter_break_its_named_line(self):
+        m = Break(
+            name="x",
+            promise="the-wall",
+            why="x",
+            edits=(),
+            tests=("frontend/test/x_test.dart",),
+            expect="at rest a face is up",
+        )
+        other = "Expected: empty\n Actual: ['takes a finger at 58x19']"
+        self.assertEqual(pg.judge(m, 1, other, "f", Path("."))[0], "broken")
+
 
 class AKillIsThePromisesOwnAssertion(unittest.TestCase):
     """Round 2 of the review: X4 (no leak; every unlocked vote refused) was counted as a
