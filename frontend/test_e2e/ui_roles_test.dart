@@ -110,7 +110,8 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
       expect(r.board.prompt.sleeps, isTrue);
       expect(r.button.label, NightCopy.nothingToDo);
     }
-    await r.api(() async {
+    final followedUp = g.dealt[seat] == 'Doppelganger' && _followUp(g) != null;
+    await r.tableMovesOn(broughtAResult: followedUp, () async {
       await r.everyoneElse((p) async {
         final i = g.players.indexOf(p.displayName);
         if (g.dealt[i] != 'Doppelganger') return r.choose(p, []);
@@ -151,7 +152,11 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
     await r.tapButton(until: () => r.button.phase == ButtonPhase.done);
     await r.shoot('chosen');
   }
-  await r.api(
+  // A result the phone's Choose brought stays on the board past the window
+  // until it is touched; a pass ("You did nothing") lets the talk come at once.
+  final touches = !r.board.prompt.sleeps && _windowTwo(g, seat).isNotEmpty;
+  await r.tableMovesOn(
+    broughtAResult: touches,
     () => r.everyoneElse((p) {
       final i = g.players.indexOf(p.displayName);
       return r.choose(p, [

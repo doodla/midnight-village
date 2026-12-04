@@ -316,6 +316,12 @@ class GameMe {
     nightResultCount: results.length,
   );
 
+  /// This turn as it was, with what [later] (a later view of the same game)
+  /// says the night told this phone, when it says no less.
+  GameMe withNightOf(GameMe later) => later.nightResultCount < nightResultCount
+      ? this
+      : _with(report: later.report, nightResultCount: later.nightResultCount);
+
   /// With this phone's [ready] flag as tapped, and the count with it: the
   /// table's count shows this phone's own tap at once, then the server's
   /// number (a count is only ever moved against the `ready` of its own

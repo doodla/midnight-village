@@ -21,7 +21,7 @@ import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
-import '../../domain/game_me.dart' show GamePhase;
+import '../../domain/game_me.dart' show GameMe, GamePhase;
 import '../../domain/screen_table.dart';
 import '../card_back_provider.dart';
 import '../live_game.dart';
@@ -57,6 +57,13 @@ import 'your_card_screen.dart';
 ///   succeeds). Over a screen that is shown, "One moment" whenever the
 ///   fetches that keep it true fail (the socket down or not); the seat and
 ///   the screen stay.
+/// - The night board stays on its turn while it keeps something for the
+///   player ([NightBoard.onKeep]) and the table has moved on (the next
+///   window, or the talk): a result open by itself until the touch, or a
+///   Choose whose result has not come yet. It is drawn from the turn's own
+///   view with the night's latest results; the touch lets the screen the
+///   table names come, the dawn with it. A later view with nothing to read
+///   for that turn lets it go at once.
 /// - The screen is kept awake while the shell is shown.
 class TableShell extends ConsumerStatefulWidget {
   const TableShell({super.key});
@@ -77,6 +84,63 @@ class _TableShellState extends ConsumerState<TableShell>
   /// The game whose card back has been decoded (the fallback's is decoded at
   /// start).
   String? _backWarmFor;
+
+  /// The live night board's view, key and screen, while one is up.
+  GameMe? _board;
+  String? _boardKey;
+  AppScreen? _boardScreen;
+
+  /// What the board last said through [NightBoard.onKeep].
+  var _boardKeeps = false;
+
+  void _keep(bool keeps) {
+    if (mounted && keeps != _boardKeeps) setState(() => _boardKeeps = keeps);
+  }
+
+  /// The board's turn, kept up past it with [game]'s latest results, or
+  /// null when the screen [shown] names is the one to show.
+  GameMe? _kept(TableScreen shown, LiveGame? game) {
+    final board = _board;
+    final turn = board?.prompt;
+    final me = game?.me;
+    if (!_boardKeeps || board == null || turn == null || me == null) {
+      return null;
+    }
+    if (me.gameId != board.gameId || me.playerId != board.playerId) {
+      return null;
+    }
+    final sameTurn =
+        me.inWindow &&
+        me.prompt?.stage == turn.stage &&
+        me.prompt?.turn == turn.turn;
+    final kept = board.withNightOf(me);
+    return switch (shown.screen) {
+      AppScreen.yourCard || AppScreen.nightBoard when sameTurn => null,
+      AppScreen.talk when sameTurn => kept,
+      AppScreen.yourCard ||
+      AppScreen.nightBoard ||
+      AppScreen.talk when kept.report.readsOn(turn) => kept,
+      _ => null,
+    };
+  }
+
+  void _boardShown(TableScreen shown, LiveGame? game, String key) {
+    final live =
+        shown.gameId != null &&
+        (shown.screen == AppScreen.yourCard ||
+            shown.screen == AppScreen.nightBoard) &&
+        _boardOpen(game);
+    if (!live) {
+      _board = null;
+      _boardKey = null;
+      _boardKeeps = false;
+      return;
+    }
+    if (_boardKey != key) _boardKeeps = false;
+    _board = game!.me;
+    _boardKey = key;
+    _boardScreen = shown.screen;
+  }
 
   @override
   void initState() {
@@ -209,7 +273,12 @@ class _TableShellState extends ConsumerState<TableShell>
       }
     }
 
+    final kept = shown == null ? null : _kept(shown, game);
     final (key, screen) = switch (shown) {
+      _? when kept != null => (
+        _boardKey!,
+        NightScreen(gameId: gameId!, game: game, kept: kept, onKeep: _keep),
+      ),
       // Nothing known yet (the first `/me/table/`): the opening, as it was
       // while the saved account was read back, so the app opens in one
       // place until it knows where the player is.
@@ -224,6 +293,11 @@ class _TableShellState extends ConsumerState<TableShell>
       ),
       _ => _screen(shown, game, failing: failing, onRetry: readNow),
     };
+    if (shown != null && kept == null) _boardShown(shown, game, key);
+    final stage = (
+      key: key,
+      screen: kept != null ? _boardScreen : shown?.screen,
+    );
     // Offline: a screen is shown and the fetches that keep it true fail (a
     // socket refused while fetches work changes nothing on the screen, and
     // a fetch that fails with the socket up is no less a phone the server
@@ -234,9 +308,9 @@ class _TableShellState extends ConsumerState<TableShell>
       children: [
         Positioned.fill(
           child: CardFlight<_Stage>(
-            stage: (key: key, screen: shown?.screen),
+            stage: stage,
             child: SceneSwitcher<_Stage>(
-              stage: (key: key, screen: shown?.screen),
+              stage: stage,
               sceneBetween: _sceneBetween,
               // Every card of the game, on every screen of it, has the game's one
               // back; the screens that are not a game's (01 to 03) the fallback.
@@ -301,7 +375,7 @@ class _TableShellState extends ConsumerState<TableShell>
       AppScreen.yourCard || AppScreen.nightBoard when gameId != null => (
         // 05 and the board fade into each other too.
         '$key|${_boardOpen(night) ? 'board' : 'wait'}',
-        NightScreen(gameId: gameId, game: night),
+        NightScreen(gameId: gameId, game: night, onKeep: _keep),
       ),
       AppScreen.talk when talk != null => (
         key,
