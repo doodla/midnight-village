@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
+import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 
 import '../../helpers/pump_skinned.dart';
@@ -181,15 +182,17 @@ void main() {
     Widget hooked(Widget child) => SizedBox(
       width: 300,
       height: 400,
-      child: Column(
-        children: [
-          const SizedBox(height: 100),
-          LanternHook(child: child),
-        ],
+      child: ScreenLantern(
+        child: Column(
+          children: [
+            const LanternPlaque(child: SizedBox(width: 300, height: 100)),
+            child,
+          ],
+        ),
       ),
     );
 
-    final hook = find.byType(LanternHook);
+    final hook = find.byType(ScreenLantern);
     Finder lantern() =>
         find.descendant(of: hook, matching: find.byType(HangingLantern));
 
@@ -217,7 +220,7 @@ void main() {
           matching: find.byType(HangingLantern),
         ),
         findsOneWidget,
-        reason: 'the sign hangs its own, and the hook none',
+        reason: 'the sign hangs its own, and the screen none',
       );
       expect(drop(tester), 0);
       expect(lit(tester), 0);
@@ -301,31 +304,32 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('a lost sign with no hook above is shown by every hook', (
-      tester,
-    ) async {
-      await pumpSkinned(
-        tester,
-        Stack(
-          children: [
-            hooked(const SizedBox()),
-            const Notice(message: BannerCopy.offline),
-          ],
-        ),
-      );
-      await tester.pump();
-      await tester.pump(Motion.settle);
-      expect(lantern(), findsOneWidget);
-      await pumpSkinned(tester, hooked(const SizedBox()));
-      await tester.pump();
-      await tester.pump(Motion.quick);
-      await tester.pump(Motion.settle);
-      await tester.pump(Motion.settle);
-      expect(lantern(), findsNothing);
-      expect(LanternHook.lost.value, 0);
-      expect(LanternHook.owned.value, 0);
-      await tester.pumpWidget(const SizedBox());
-    });
+    testWidgets(
+      'a lost sign with no lantern of its own is shown by the screen\'s',
+      (tester) async {
+        await pumpSkinned(
+          tester,
+          Stack(
+            children: [
+              hooked(const SizedBox()),
+              const Notice(message: BannerCopy.offline),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump(Motion.settle);
+        expect(lantern(), findsOneWidget);
+        await pumpSkinned(tester, hooked(const SizedBox()));
+        await tester.pump();
+        await tester.pump(Motion.quick);
+        await tester.pump(Motion.settle);
+        await tester.pump(Motion.settle);
+        expect(lantern(), findsNothing);
+        expect(ScreenLantern.lost.value, 0);
+        expect(ScreenLantern.owned.value, 0);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
 
     testWidgets('a screen that waits keeps its one lantern: the frame hangs '
         'none beside it', (tester) async {
@@ -343,6 +347,71 @@ void main() {
       await tester.pump();
       await tester.pump(Motion.settle);
       expect(find.byType(HangingLantern), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    Rect body(WidgetTester tester) => tester.getRect(
+      find.descendant(of: hook, matching: find.byType(PaperLantern)),
+    );
+
+    double foot(WidgetTester tester) =>
+        tester.getRect(find.byType(LanternPlaque)).bottom;
+
+    testWidgets('lost, the screen\'s lantern hangs from the header\'s foot '
+        'over the screen, and nothing on it moves', (tester) async {
+      const name = Text('Ben');
+      await pumpSkinned(tester, hooked(name));
+      final before = tester.getRect(find.text('Ben'));
+      await pumpSkinned(
+        tester,
+        Stack(
+          children: [
+            hooked(name),
+            const Notice(message: BannerCopy.offline),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(Motion.settle);
+      expect(tester.getRect(find.text('Ben')), before);
+      final lantern = body(tester);
+      expect(lantern.top, moreOrLessEquals(foot(tester)));
+      expect(lantern.width, Sizes.hangLantern);
+      expect(
+        lantern.overlaps(before),
+        isFalse,
+        reason: 'a name under the middle: it hangs along the edge beside it',
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('it is as large as the room under the header lets it be', (
+      tester,
+    ) async {
+      await pumpSkinned(
+        tester,
+        Stack(
+          children: [
+            hooked(
+              Padding(
+                padding: const EdgeInsets.only(top: Space.xxl),
+                child: GestureDetector(
+                  onTap: () {},
+                  child: const SizedBox(width: 300, height: Space.xxl),
+                ),
+              ),
+            ),
+            const Notice(message: BannerCopy.offline),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(Motion.settle);
+      final lantern = body(tester);
+      expect(lantern.top, moreOrLessEquals(foot(tester)));
+      expect(lantern.bottom, lessThanOrEqualTo(foot(tester) + Space.xxl));
+      expect(lantern.width, lessThan(Sizes.hangLantern));
+      expect(lantern.width, greaterThan(0));
       await tester.pumpWidget(const SizedBox());
     });
   });

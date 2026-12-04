@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
+import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 
 import 'name_pieces.dart';
 import 'settled_parts.dart';
@@ -19,19 +20,34 @@ import 'truncated_text.dart';
 //   every tap target, other than what it hangs inside;
 // - its cord starts at a real edge: the top of the screen, or a band's,
 //   a title's, the body's shown foot or the cobbles' edge (`LanternEdge`);
+// - the screen's own (`ScreenLantern`, the server out of reach) hangs from
+//   the foot of the screen's header (`LanternPlaque`), else the top of the
+//   screen, over the screen: so it never moves what is there;
+// - it is never larger than a wait's (`Sizes.hangLantern`);
 // - "Try again" and the lantern are one sign: never more than one gap
 //   (`Space.md`) apart;
 // - one lantern at a time.
 
-/// A lantern shown: where its cord starts, its cord, its body and its glow.
 class _Shown {
-  _Shown(this.element, this.top, this.cord, this.body, this.glow);
+  _Shown(
+    this.element,
+    this.top,
+    this.cord,
+    this.body,
+    this.glow,
+    this.size,
+    this.screens,
+  );
 
   final Element element;
   final Offset top;
   final Rect cord;
   final Rect body;
   final Rect? glow;
+  final double size;
+
+  /// The screen it is the own lantern of (`ScreenLantern`), or null.
+  final Element? screens;
 
   Rect get whole => cord.expandToInclude(body);
 }
@@ -97,9 +113,47 @@ List<_Shown> _lanterns(Size screen) {
     final glow = lantern.lit > 0
         ? Rect.fromCircle(center: middle, radius: w * 1.25)
         : null;
-    out.add(_Shown(e, top, cord, body, glow));
+    out.add(_Shown(e, top, cord, body, glow, w, _screenOf(e)));
   }
   return out;
+}
+
+/// The [ScreenLantern] [lantern] is the own lantern of: hung over the
+/// screen, not inside it.
+Element? _screenOf(Element lantern) {
+  Element? screen;
+  lantern.visitAncestorElements((a) {
+    if (a.widget is ScreenLantern) screen = a;
+    return screen == null;
+  });
+  final own = screen;
+  if (own == null) return null;
+  final inside = (own.widget as ScreenLantern).child;
+  var under = false;
+  lantern.visitAncestorElements((a) {
+    under = identical(a.widget, inside);
+    return !under && !identical(a, own);
+  });
+  return under ? null : own;
+}
+
+/// Whether [top] lies on the foot of [screen]'s header, or with none, on
+/// the top of the screen.
+bool _onPlaque(Element screen, Offset top) {
+  Rect? plaque;
+  void walk(Element e) {
+    if (plaque != null) return;
+    if (e.widget is LanternPlaque) {
+      final r = e.renderObject;
+      if (r is RenderBox && r.hasSize && r.attached) plaque = _rectOf(r);
+      return;
+    }
+    e.visitChildren(walk);
+  }
+
+  screen.visitChildren(walk);
+  final edge = plaque?.bottom ?? _rectOf(screen.renderObject! as RenderBox).top;
+  return (top.dy - edge).abs() <= 1;
 }
 
 bool _holds(Element outer, Element inner) {
@@ -225,6 +279,22 @@ List<String> lanternProblems(WidgetTester tester, Size screen) {
         '(${lantern.top.dx.toStringAsFixed(0)}, '
         '${lantern.top.dy.toStringAsFixed(0)}), on no edge: it hangs from '
         'the top of the screen or a LanternEdge (hanging_lantern.dart)',
+      );
+    }
+    if (lantern.screens case final screen?
+        when !_onPlaque(screen, lantern.top)) {
+      problems.add(
+        'the screen\'s own lantern hangs at '
+        '(${lantern.top.dx.toStringAsFixed(0)}, '
+        '${lantern.top.dy.toStringAsFixed(0)}), not from the foot of the '
+        'screen\'s header (LanternPlaque) nor the top of the screen '
+        '(screen_lantern.dart)',
+      );
+    }
+    if (lantern.size > Sizes.hangLantern + 0.01) {
+      problems.add(
+        'the lantern is ${lantern.size.toStringAsFixed(1)} wide: never '
+        'larger than a wait\'s (Sizes.hangLantern, ${Sizes.hangLantern})',
       );
     }
     for (final (_, rect, what) in _keepOff(tester, lantern)) {

@@ -7,6 +7,7 @@ import '../copy/copy.dart';
 import '../layout/space.dart';
 import 'hanging_lantern.dart';
 import 'paper_scrap.dart';
+import 'screen_lantern.dart';
 
 /// The one body every waiting screen has (opening the app, joining, entering
 /// a game, the stage's data not here yet): one paper lantern let down on its
@@ -18,7 +19,7 @@ import 'paper_scrap.dart';
 /// While the fetch is [failing] (it is made again by itself) the lantern
 /// goes out, and beside it, the same frame, a pinned scrap "Try again" when
 /// [onRetry] is given; when the fetch comes back it relights. It is the
-/// screen's one lantern: no other hangs while it is there (`LanternHook`).
+/// screen's one lantern: no other hangs while it is there (`ScreenLantern`).
 ///
 /// It is laid in the frame of the screen it waits for (its ground, its
 /// header, its headline), so the answer lands on a screen already there; it

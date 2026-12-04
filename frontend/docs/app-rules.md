@@ -36,8 +36,9 @@ design-system builders, so a rule that is not bold is not quoted.
 - The lantern's cord starts at a real edge (the screen's top, a band's foot, the title, the foot of what the body shows, the cobbles:
   `LanternEdge`), and the lantern never lies on a card, a name or a control (`lantern_rules.dart`, every catalogue state at every sweep size).
 - Lost (a tap not sent, the server out of reach) is not said in words: `Notice` with `BannerCopy.notSent` or `BannerCopy.offline` is a `LostSign`.
-  Where a retry exists, the lantern, out, and its pinned "Try again" scrap hang side by side where the control was; else the screen's foot hangs the
-  lantern, out, over its buttons (`LanternHook`).
+  Where a retry exists, the lantern, out, and its pinned "Try again" scrap hang side by side where the control was; else the screen's own
+  lantern (`ScreenLantern`) is let down, out, from the foot of the header (`LanternPlaque`), else the top of the screen: over the screen,
+  taking no room, so nothing moves; as large as the room under it lets it be, never larger than a wait's.
   A refusal is one quiet line of the server's reason (`Notice`), never a box.
 - A busy control presses in and is lit from inside (`BusyGlow`), so its words never move and nothing is added at its end.
 

@@ -18,6 +18,7 @@ import 'layered_art.dart';
 import 'mood.dart';
 import 'paper_light.dart';
 import 'scene_arrival.dart';
+import 'screen_lantern.dart';
 
 part 'screen_frame_layout.dart';
 
@@ -251,7 +252,7 @@ class ScreenFrame extends StatelessWidget {
     final art = topArt;
     final scene = topScene;
     final slot = switch (topSlot) {
-      final slot? => LanternEdge(child: slot),
+      final slot? => LanternPlaque(child: slot),
       null => null,
     };
 
@@ -425,15 +426,10 @@ class ScreenFrame extends StatelessWidget {
     );
   }
 
-  /// The [actions], with the screen's lantern ([LanternHook]) over them when
-  /// something is lost and nothing else on the screen hangs one: its cord
-  /// from the body's foot, or the band's, or the top of the screen.
-  Widget get _actions => LanternHook(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: actionGap,
-      children: actions,
-    ),
+  Widget get _actions => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: actionGap,
+    children: actions,
   );
 
   /// The [slot], and under it [rest]: a body that sizes itself to the
@@ -457,54 +453,56 @@ class ScreenFrame extends StatelessWidget {
 
   Widget _scaffold(BuildContext context, Ground colors, Widget main) {
     final light = _moodKind(context);
-    final stack = Stack(
-      fit: StackFit.expand,
-      children: [
-        if (light != null)
-          Mood(
-            kind: light,
-            // A screen with a picture of its own has no need of the village
-            // behind it.
-            scene: topArt == null && topScene == null,
-            light: moodLight,
-          ),
-        if (backdrop case final backdrop?)
+    final stack = ScreenLantern(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (light != null)
+            Mood(
+              kind: light,
+              // A screen with a picture of its own has no need of the village
+              // behind it.
+              scene: topArt == null && topScene == null,
+              light: moodLight,
+            ),
+          if (backdrop case final backdrop?)
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: maxWidth),
+                child: IgnorePointer(child: backdrop),
+              ),
+            ),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: maxWidth),
-              child: IgnorePointer(child: backdrop),
-            ),
-          ),
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: maxWidth),
-            // The top runs under the status bar: each kind of top clears it
-            // by itself (above).
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // The actions' lantern hangs from the foot of what the body
-                // shows, or where the body is cut off when it runs on.
-                Expanded(child: LanternEdge(child: main)),
-                if (actions.isNotEmpty &&
-                    !(actionsFollow && topArtLayout == TopArtLayout.fill))
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.gutter,
-                        Space.xs,
-                        Space.gutter,
-                        Space.screenBottom,
+              // The top runs under the status bar: each kind of top clears it
+              // by itself (above).
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // A lost sign among the actions hangs from the foot of what
+                  // the body shows, or where the body is cut off when it runs on.
+                  Expanded(child: LanternEdge(child: main)),
+                  if (actions.isNotEmpty &&
+                      !(actionsFollow && topArtLayout == TopArtLayout.fill))
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.gutter,
+                          Space.xs,
+                          Space.gutter,
+                          Space.screenBottom,
+                        ),
+                        child: _actions,
                       ),
-                      child: _actions,
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
     return Scaffold(
       backgroundColor: colors.ground,

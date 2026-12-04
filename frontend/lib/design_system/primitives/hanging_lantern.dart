@@ -37,6 +37,7 @@ class HangingLantern extends StatefulWidget {
     this.down = true,
     this.onUp,
     this.cord = Sizes.hangCord,
+    this.size = Sizes.hangLantern,
   });
 
   final bool lit;
@@ -48,17 +49,17 @@ class HangingLantern extends StatefulWidget {
   /// The cord inside its own box, above the lantern.
   final double cord;
 
+  /// The lantern's width: a wait's ([Sizes.hangLantern]), or less where the
+  /// screen's own lantern has less room (`ScreenLantern`).
+  final double size;
+
   /// The farthest it swings from hanging straight on [Sizes.hangCord], each
   /// way (radians).
   static const reach = 0.2;
 
-  static const width = Sizes.hangLantern;
-
   /// Its box's height on a [cord]: the cord, the lantern and its foot.
-  static double heightOn(double cord) => PaperLantern.heightFor(width, cord);
-
-  /// Its whole height on [Sizes.hangCord].
-  static final height = heightOn(Sizes.hangCord);
+  static double heightOn(double cord, {double size = Sizes.hangLantern}) =>
+      PaperLantern.heightFor(size, cord);
 
   /// How far above the top of its box its cord starts, for a test.
   @visibleForTesting
@@ -152,7 +153,7 @@ class _HangingLanternState extends State<HangingLantern>
   /// The swing on this cord's length, so the lantern goes as far each way as
   /// on [Sizes.hangCord].
   double get _scale {
-    const w = HangingLantern.width;
+    final w = widget.size;
     final middle = PaperLantern.capHeight(w) + PaperLantern.bodyHeight(w) / 2;
     return (Sizes.hangCord + middle) / (widget.cord + _reach + middle);
   }
@@ -167,15 +168,15 @@ class _HangingLanternState extends State<HangingLantern>
             ? Motion.within(context, Motion.quick)
             : Duration.zero,
         builder: (context, lit, _) =>
-            PaperLantern(width: HangingLantern.width, cord: cord, lit: lit),
+            PaperLantern(width: widget.size, cord: cord, lit: lit),
       ),
     );
     return ExcludeSemantics(
       child: _Measure(
         onReach: _reached,
         child: SizedBox(
-          width: HangingLantern.width,
-          height: HangingLantern.heightOn(widget.cord),
+          width: widget.size,
+          height: HangingLantern.heightOn(widget.cord, size: widget.size),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -183,7 +184,7 @@ class _HangingLanternState extends State<HangingLantern>
                 left: 0,
                 right: 0,
                 top: -_reach,
-                height: HangingLantern.heightOn(cord),
+                height: HangingLantern.heightOn(cord, size: widget.size),
                 child: ClipRect(
                   clipper: const _BelowEdge(),
                   child: ListenableBuilder(
@@ -473,127 +474,4 @@ class _Smoke extends CustomPainter {
   @override
   bool shouldRepaint(_Smoke old) =>
       old.rise != rise || old.cord != cord || old.colour != colour;
-}
-
-/// Where a screen's lantern hangs when something on it is lost and nothing
-/// there shows a lantern of its own (the server out of reach, said by the
-/// table's banner over every screen): over [child], the screen's foot (its
-/// buttons, the cobbles under them), so it never lies on a card, a name or
-/// a control. It is let down out, with its one curl of smoke, while
-/// anything is lost ([LostRegistration]) and no [LostSign] with its "Try
-/// again", nor a `Waiting`, shows a lantern; when nothing is lost any more
-/// it relights and is drawn up, and only then gives its room back. It never
-/// widens [child]: the foot's own alignment still places its buttons.
-class LanternHook extends StatefulWidget {
-  const LanternHook({super.key, required this.child});
-
-  final Widget child;
-
-  /// How many lost signs show no lantern of their own.
-  static final lost = ValueNotifier<int>(0);
-
-  /// How many signs show a lantern of their own.
-  static final owned = ValueNotifier<int>(0);
-
-  @override
-  State<LanternHook> createState() => _LanternHookState();
-}
-
-class _LanternHookState extends State<LanternHook> {
-  var _shown = false;
-  var _down = false;
-
-  @override
-  void initState() {
-    super.initState();
-    LanternHook.lost.addListener(_later);
-    LanternHook.owned.addListener(_later);
-    _later();
-  }
-
-  void _later() {
-    SchedulerBinding.instance
-      ..addPostFrameCallback((_) => _changed())
-      ..ensureVisualUpdate();
-  }
-
-  bool get _out => LanternHook.lost.value > 0 && LanternHook.owned.value == 0;
-
-  void _changed() {
-    if (!mounted) return;
-    final out = _out;
-    if (out == (_shown && _down)) return;
-    setState(() {
-      _down = out;
-      if (out) _shown = true;
-    });
-  }
-
-  @override
-  void dispose() {
-    LanternHook.lost.removeListener(_later);
-    LanternHook.owned.removeListener(_later);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (_shown)
-        Padding(
-          padding: const EdgeInsets.only(bottom: Space.sm),
-          child: HangingLantern(
-            lit: !_down,
-            down: _down,
-            cord: Space.xs,
-            onUp: () => setState(() => _shown = false),
-          ),
-        ),
-      widget.child,
-    ],
-  );
-}
-
-/// Counts [State]s that are lost ([lostNow]) or show a lantern of their own
-/// ([ownsLantern]) for every [LanternHook], while they are mounted.
-mixin LostRegistration<T extends StatefulWidget> on State<T> {
-  var _lost = false;
-  var _owns = false;
-
-  /// Whether this counts as lost with no lantern of its own.
-  bool get lostNow;
-
-  /// Whether this shows a lantern of its own (no hook hangs another).
-  bool get ownsLantern => false;
-
-  @override
-  void initState() {
-    super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(T oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _sync();
-  }
-
-  void _sync() {
-    final lost = lostNow;
-    final owns = ownsLantern;
-    if (lost != _lost) LanternHook.lost.value += lost ? 1 : -1;
-    if (owns != _owns) LanternHook.owned.value += owns ? 1 : -1;
-    _lost = lost;
-    _owns = owns;
-  }
-
-  @override
-  void dispose() {
-    if (_lost) LanternHook.lost.value -= 1;
-    if (_owns) LanternHook.owned.value -= 1;
-    _lost = false;
-    _owns = false;
-    super.dispose();
-  }
 }
