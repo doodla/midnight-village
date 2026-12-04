@@ -16,7 +16,7 @@ found="$(tr -d '\r' <"$pubspec" | awk '
   }')"
 count="$(printf '%s' "$found" | grep -c . || true)"
 if [ "$count" != 1 ] || ! [[ "$found" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "flutter_pin: $pubspec must pin one exact Flutter under environment: (\`  flutter: 3.50.1\`), found: '${found//$'\n'/, }'" >&2
+  echo "flutter_pin: $pubspec must pin one exact Flutter under environment: (\`  flutter: <major>.<minor>.<patch>\`), found: '${found//$'\n'/, }'" >&2
   exit 1
 fi
 echo "$found"
