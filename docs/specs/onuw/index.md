@@ -22,16 +22,3 @@ Ideas for later games are in `docs/later/`; not for building from.
 | Document | Contents |
 |----------|----------|
 | [recommended-setups.md](recommended-setups.md) | Curated role combinations by player count |
-
-## Implementation Status
-
-| Spec Area | Status | Notes |
-|-----------|--------|-------|
-| Base game rules | Complete | 2 research passes, challenger-reviewed |
-| Base game roles (12) | Complete | All interactions documented |
-| Night phase engine | Complete | Official wake order, Doppelganger timing clarified |
-| Voting & resolution | Complete | Win conditions, Hunter chain, Tanner override |
-| Doppelganger matrix | Complete | All 12 copied role scenarios |
-| Daybreak expansion | Documented | Not in v1 scope |
-| Series catalog | Documented | Reference only — no implementation planned |
-| Recommended setups | Documented | UX reference for lobby configuration |
