@@ -49,25 +49,23 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 
 ## Changes of screen (`PhaseChange`, the dusk and the dawn)
 
-- A change of screen is declared once, as a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`):
-  what stays, what is carried, and the beats of what leaves and lands on one clock.
-  The shell plays it (`SceneSwitcher`, `CardFlight`);
-  a screen never times its own arrival. The game's are in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`);
-  a change not there is the crossfade.
-- Nothing in a change waits. The screen arriving takes every touch from its first frame, where things rest:
-  a touch on it settles the change at once and is that control's press. A change into a screen still loading
-  plays through onto that screen's waiting frame, and the screen comes in place. Reduce motion: a cut.
-  `frontend/test/features/game/presentation/act_time_test.dart` and `dawn_taps_test.dart` fail a control that answers later than on main.
-- A change moves only what is already painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer,
-  new full-screen layer, or clip, mask or path cut per frame; a fold never takes a picture of the screen.
-- A carried card is face down in every frame (`CardFlight`); what a change brings is decoded while the screen before it is up (`TableChanges.ready`, `ArtAhead`).
-- A screen marks its parts where they stand (`ChangePart`): `ClockBanner`'s strip is the header, `ScreenFrame`'s pinned actions and
-  `SquareFoot`'s button the foot, the talk's board, each seat card and deck pile its row, the tray, the name tags and "My night".
-  What no part holds is the screen's ground, which fades in its own paint (`ScreenPart.ground`).
-- The dawn (06 to 08) folds: the night's parts tip flat on their bottom edges, top down, their faces shown the whole way, its foot
-  narrowing to the talk's as it goes; the talk's foot stands first, then its board as one piece, its cards bottom up, its header
-  once the sun is at rest. Under them `DawnSky` paints the sky from night to day and moves one disc at a time, each behind the roofs
-  (`DawnSky.roofLine`) when it goes or comes. The talk's header keeps the sun still (`ClockBanner(sunUp:)`), hidden while a sky is drawn.
+- A change of screen is declared once, a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`): what stays,
+  what is carried, the beats of what leaves and lands, on one clock. The shell plays it (`SceneSwitcher`, `CardFlight`); a
+  screen never times its own arrival. The game's: `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`);
+  any other change is the crossfade.
+- Nothing in a change waits. The arriving screen takes every touch from its first frame, where things rest; a touch
+  settles the change and is that control's press. A screen still loading: the change lands on its waiting frame.
+  Reduce motion: a cut. `act_time_test.dart` and `dawn_taps_test.dart` fail a control slower than on main.
+- A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
+  full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
+- A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).
+- A screen marks its parts (`ChangePart`): `ClockBanner`'s strip the header, the pinned actions and `SquareFoot`'s button
+  the foot, the talk's board, each seat card and deck pile, the tray, the name tags, "My night". The rest is the
+  ground, faded in its own paint (`ScreenPart.ground`).
+- The dawn (06 to 08): the night's parts tip flat, top down, its foot narrowing to the talk's; the talk's foot stands
+  first, then its board, its cards bottom up, its header once the sun rests. `DawnSky` paints the sky night to day and
+  moves one disc at a time, behind the roofs (`DawnSky.roofLine`) as it goes or comes; the talk's header then keeps the
+  sun still (`ClockBanner(sunUp:)`).
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder
