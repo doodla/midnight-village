@@ -20,8 +20,13 @@ flutter pub get
 # and written to /commit.txt (the check after each merge waits until the live app serves
 # the merged one: tool/deployed_check.py at the repo root reads it).
 BUILD_COMMIT="${VERCEL_GIT_COMMIT_SHA:-}"
-flutter build web --release --dart-define=ENV=prod --dart-define="API_ORIGIN=$API_ORIGIN" \
-  --dart-define="BUILD_COMMIT=$BUILD_COMMIT"
+defines=(--dart-define=ENV=prod --dart-define="API_ORIGIN=$API_ORIGIN"
+  --dart-define="BUILD_COMMIT=$BUILD_COMMIT")
+flutter build web --release "${defines[@]}"
 printf '%s\n' "$BUILD_COMMIT" > build/web/commit.txt
 # Fail the deploy if the toolbar slipped in.
 bash tool/check_release_has_no_debug.sh build/web
+# The try-it links /next/, /next-msaa/ (docs/dev/deploy-vercel.md, "The try-it links"),
+# last: each writes its own folder of build/web only, and whatever they do the default
+# deploys (a link that fails or has the toolbar is left out, by name).
+bash tool/try_it_build.sh "${defines[@]}" || echo "TRY-IT FAILED: the try-it step stopped (exit $?); the app deploys without the links it had not finished." >&2

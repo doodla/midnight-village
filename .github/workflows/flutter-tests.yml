@@ -514,7 +514,7 @@ jobs:
   web-smoke:
     name: Web page smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -550,5 +550,7 @@ jobs:
       - name: Install Playwright and Chromium
         run: just web-smoke-setup
 
+      # The Vercel build itself (tool/vercel_build.sh, the try-it links too), its default
+      # app unchanged by them, then the web smoke and the links on it.
       - name: Web page smoke
-        run: just web-smoke
+        run: just try-it-check
