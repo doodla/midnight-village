@@ -503,6 +503,8 @@ class ABreakRunsAsItSaysOnEveryRun(unittest.TestCase):
                     "user.name=t",
                     "-c",
                     "user.email=t@t",
+                    "-c",
+                    "commit.gpgsign=false",
                     "commit",
                     "-qm",
                     "t",
@@ -517,6 +519,33 @@ class ABreakRunsAsItSaysOnEveryRun(unittest.TestCase):
                 ):
                     result = pg.run_one(b12, root)
                     self.assertEqual(result["status"], "killed", result["tail"])
+
+    def test_a_break_with_no_env_of_its_own_never_sees_the_outer_description_or_event(
+        self,
+    ):
+        show = (
+            "import os; print('PR_BODY=' + repr(os.environ.get('PR_BODY')));"
+            " print('EVENT=' + repr(os.environ.get('GITHUB_EVENT_NAME')))"
+        )
+        bare = Break(
+            name="bare",
+            promise="the-wall",
+            why="w",
+            edits=(),
+            command=(sys.executable, "-c", show),
+        )
+        outer = {
+            "PATH": pg.os.environ["PATH"],
+            "PR_BODY": "outer text",
+            "GITHUB_EVENT_NAME": "push",
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.dict(pg.os.environ, outer, clear=True):
+                result = pg.run_one(bare, Path(folder))
+        self.assertIn("PR_BODY=None", result["tail"])
+        self.assertIn("EVENT=None", result["tail"])
+        self.assertNotIn("outer text", result["tail"])
+        self.assertNotIn("push", result["tail"])
 
 
 RECORDED = (
