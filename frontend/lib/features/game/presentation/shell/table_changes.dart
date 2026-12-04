@@ -56,9 +56,10 @@ abstract final class TableChanges {
   );
 
   /// The night (04 or the board) to the talk: the day breaks. The night's
-  /// parts fold down flat where they stand, top down, over the dawn's stage
-  /// (`DawnSky`); the talk's button stands first, then its parts from the
-  /// bottom up once the held picture is left.
+  /// parts tip flat where they stand, top down, as its felt fades from over
+  /// the dawn's stage (`DawnSky`); the talk's button stands first, then its
+  /// parts from the bottom up once the held picture is left, and its felt
+  /// comes in under them as the sun comes to rest.
   static const dawn = PhaseChange(
     'dawn',
     lasts: Motion.dawn,
@@ -66,6 +67,12 @@ abstract final class TableChanges {
     reduced: Motion.settle,
     sky: _dawnSky,
     beats: [
+      Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
+      Beat.land(
+        at: Motion.groundIn,
+        length: Motion.groundFade,
+        parts: [ScreenPart.ground],
+      ),
       Beat.leave(
         length: Motion.fold,
         parts: [ScreenPart.foot],

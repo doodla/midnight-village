@@ -463,17 +463,17 @@ class ScreenFrame extends StatelessWidget {
                 Expanded(child: main),
                 if (actions.isNotEmpty &&
                     !(actionsFollow && topArtLayout == TopArtLayout.fill))
-                  ChangePart(
-                    name: ScreenPart.foot,
-                    child: SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.gutter,
-                          Space.xs,
-                          Space.gutter,
-                          Space.screenBottom,
-                        ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.gutter,
+                        Space.xs,
+                        Space.gutter,
+                        Space.screenBottom,
+                      ),
+                      child: ChangePart(
+                        name: ScreenPart.foot,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: actionGap,

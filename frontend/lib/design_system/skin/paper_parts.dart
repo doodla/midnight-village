@@ -62,6 +62,8 @@ class PaperParts {
     this.lanternGlowAlpha = 0.5,
     this.foldShade = 0.18,
     this.flapLight = 0.12,
+    this.partBack = const Color(0xFFDCD4BF),
+    this.partBackEdge = const Color(0xFFB7AD94),
     this.squarePortraitFew = 84,
     this.squarePortraitMany = 64,
     this.squarePortraitLeast = 48,
@@ -241,6 +243,12 @@ class PaperParts {
   /// ink) and the flap a hair lighter (toward the ground's light), as shares.
   final double foldShade;
   final double flapLight;
+
+  /// The back of a part of a screen tipping flat or standing up at a change
+  /// (`PartedScreen`): plain paper a little darker than its face, and the
+  /// line round its outline.
+  final Color partBack;
+  final Color partBackEdge;
 
   /// 08's deck portraits: the widest, with six roles or fewer and with more;
   /// the least that still reads as a face (below it the cards become

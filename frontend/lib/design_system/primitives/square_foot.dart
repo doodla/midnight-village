@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/skin.dart';
 import 'board_pieces.dart';
@@ -33,18 +34,21 @@ class SquareFoot extends StatelessWidget {
             Space.gutter,
             Space.xl,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: Space.sm,
-            children: [
-              ?notice,
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: context.skin.parts.squareButtonWidest,
+          child: ChangePart(
+            name: ScreenPart.foot,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: Space.sm,
+              children: [
+                ?notice,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: context.skin.parts.squareButtonWidest,
+                  ),
+                  child: SizedBox(width: double.infinity, child: action),
                 ),
-                child: SizedBox(width: double.infinity, child: action),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

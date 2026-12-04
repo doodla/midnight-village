@@ -41,6 +41,12 @@ const _dawn = PhaseChange(
   holdAt: Motion.dawnHold,
   reduced: Motion.settle,
   beats: [
+    Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
+    Beat.land(
+      at: Motion.groundIn,
+      length: Motion.groundFade,
+      parts: [ScreenPart.ground],
+    ),
     Beat.leave(
       length: Motion.fold,
       parts: ['foot'],

@@ -65,29 +65,29 @@ Future<void> _buttonShownBy(
   expect(rect.bottom, lessThanOrEqualTo(height), reason: reason);
 }
 
-/// The bands [found] is drawn in, and its box in theirs.
-(RenderChangeBands, Rect) _bandsOf(WidgetTester tester, Finder found) {
+/// The parted screen [found] is drawn in, and its box in it.
+(RenderPartedScreen, Rect) _screenOf(WidgetTester tester, Finder found) {
   final box = tester.renderObject<RenderBox>(found.first);
   RenderObject? at = box.parent;
-  while (at != null && at is! RenderChangeBands) {
+  while (at != null && at is! RenderPartedScreen) {
     at = at.parent;
   }
-  final bands = at! as RenderChangeBands;
+  final screen = at! as RenderPartedScreen;
   return (
-    bands,
-    bands.globalToLocal(box.localToGlobal(Offset.zero)) & box.size,
+    screen,
+    screen.globalToLocal(box.localToGlobal(Offset.zero)) & box.size,
   );
 }
 
-BandLook _look(WidgetTester tester, Finder found) {
-  final (bands, rect) = _bandsOf(tester, found);
-  return bands.lookAt(rect.top + 1);
+PartLook _look(WidgetTester tester, Finder found) {
+  final (screen, rect) = _screenOf(tester, found);
+  return screen.lookAt(rect.center);
 }
 
 /// How much of [found] is there to read and use now.
 double _inkOf(WidgetTester tester, Finder found) {
-  final (bands, rect) = _bandsOf(tester, found);
-  return bands.inkOver(rect);
+  final (screen, rect) = _screenOf(tester, found);
+  return screen.inkOver(rect);
 }
 
 Finder _stillSun() => find.descendant(
@@ -263,13 +263,13 @@ void main() {
       await tester.pump(Motion.foldStagger + _ms * 60);
       final header = _look(tester, banner(night));
       final foot = _look(tester, button(night));
-      expect(foot.shown, lessThan(header.shown), reason: 'its button first');
+      expect(foot.height, lessThan(header.height), reason: 'its button first');
       final row = _look(tester, part(night, ScreenPart.row(0)));
-      expect(header.shown, lessThan(row.shown), reason: 'then top down');
+      expect(header.height, lessThan(row.height), reason: 'then top down');
       await tester.pump(Motion.dawnStand - Motion.foldStagger + _ms * 60);
       expect(
-        _look(tester, banner(talk)).shown,
-        lessThan(_look(tester, part(talk, ScreenPart.board)).shown),
+        _look(tester, banner(talk)).height,
+        lessThan(_look(tester, part(talk, ScreenPart.row(0))).height),
         reason: 'the talk stands bottom first',
       );
       await tester.pump(Motion.dawn);
@@ -310,7 +310,7 @@ void main() {
       expect(tester.getRect(ready), rest, reason: 'a part stands in place');
       expect(_inkOf(tester, ready), 1, reason: 'standing, all ink');
       expect(
-        _look(tester, _talkBanner()).shown,
+        _look(tester, _talkBanner()).height,
         lessThan(1),
         reason: 'the rest of the talk still to stand',
       );
@@ -376,7 +376,7 @@ void main() {
       await tester.pump(_ms * 300);
       expect(clock(), Motion.dawnHold, reason: 'still held');
       expect(
-        _look(tester, _talkBanner()).shown,
+        _look(tester, _talkBanner()).height,
         0,
         reason: 'the held picture: nothing standing on the stage',
       );

@@ -12,6 +12,7 @@ import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
 import 'dawn_sky.dart';
+import 'deckled_paper.dart';
 import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
@@ -120,24 +121,21 @@ class ClockBanner extends StatelessWidget {
     final dressed = context.dress.isPaper;
     final top = MediaQuery.paddingOf(context).top;
     final banner = _paper(context, dressed, top);
-    return ChangePart(
-      name: ScreenPart.header,
-      child: sunUp && dressed
-          ? Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  top: DawnSky.sunAtRest(0, top).top,
-                  left: 0,
-                  right: 0,
-                  height: Sizes.stillSun,
-                  child: Center(child: DawnSky.stillSun(context)),
-                ),
-                banner,
-              ],
-            )
-          : banner,
-    );
+    return sunUp && dressed
+        ? Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                top: DawnSky.sunAtRest(0, top).top,
+                left: 0,
+                right: 0,
+                height: Sizes.stillSun,
+                child: Center(child: DawnSky.stillSun(context)),
+              ),
+              banner,
+            ],
+          )
+        : banner;
   }
 
   Widget _paper(BuildContext context, bool dressed, double top) {
@@ -155,15 +153,25 @@ class ClockBanner extends StatelessWidget {
                 Space.gutter,
                 Space.md,
               ),
-        child: PaperBanner(
-          id: #clock,
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.sm,
-            Space.lg,
-            Space.md,
+        child: ChangePart(
+          name: ScreenPart.header,
+          outline: deckledOutline(
+            context,
+            id: #clock,
+            torn: true,
+            depth: context.skin.parts.bannerDepth,
+            step: context.skin.parts.bannerStep,
           ),
-          child: _line,
+          child: PaperBanner(
+            id: #clock,
+            padding: const EdgeInsets.fromLTRB(
+              Space.lg,
+              Space.sm,
+              Space.lg,
+              Space.md,
+            ),
+            child: _line,
+          ),
         ),
       ),
     );

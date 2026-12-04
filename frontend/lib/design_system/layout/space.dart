@@ -151,6 +151,12 @@ abstract final class Motion {
   /// [dawn]), so the held picture is the stage with nothing standing on it.
   static const dawnStand = Duration(milliseconds: 580);
 
+  /// A screen's ground (all it does not mark as parts) fading while its
+  /// parts tip or stand; the talk's comes in from [groundIn], so the sun
+  /// is seen to climb over the sky before the talk's felt lies under it.
+  static const groundFade = Duration(milliseconds: 220);
+  static const groundIn = Duration(milliseconds: 780);
+
   /// The arriving screen's foot (its one button) stands this soon, before
   /// the hold, so it is seen first and takes touches first, once it has
   /// stood ([footFirst] and [standUp]: 300 ms), while the rest still stands.
@@ -179,8 +185,8 @@ abstract final class Motion {
   /// A part of a screen folding down flat: slow to tip, then gone ([fold]).
   static const fall = Curves.easeInCubic;
 
-  /// A part of a screen standing up: a few degrees past upright and back
-  /// ([standUp]); the turn overshoots, never the size.
+  /// A part of a screen standing up: a little taller than it is and back
+  /// ([standUp]), under a twentieth.
   static const stand = StandBack(1.1);
 
   /// The sun's climb and the sky's turn at the dawn.

@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
-import 'change_bands.dart';
+import 'part_mark.dart';
 
-export 'change_bands.dart'
-    show BandLook, ChangeBands, PartRoll, RenderChangeBands;
+export 'part_mark.dart' show PartRoll;
+export 'parted_screen.dart' show PartLook, PartedScreen, RenderPartedScreen;
 
 /// The scene change of the game the whole table shares as one sheet of
 /// paper. A scene is made of nothing but the two screens and a paper edge.
@@ -26,19 +26,25 @@ enum PartMove {
   /// It fades in, or out.
   fade,
 
-  /// It folds up into place about its bottom edge, or folds down flat away
-  /// from it (a plain perspective turn).
+  /// It stands up where it will sit, from flat on its bottom edge, or tips
+  /// flat there: its height grows from nothing, or goes to nothing, toward
+  /// its own bottom edge. The ground never folds; it fades.
   fold,
 }
 
 enum BeatKind { leave, carry, land }
 
 /// The names of the parts most screens mark (`ChangePart`): the clock banner
-/// across the top, the board, the button on the cobbles.
+/// across the top, the board, the button on the cobbles, a name tag, a note
+/// on the board. [ground] is no part: everything a screen does not mark,
+/// for a beat to fade.
 abstract final class ScreenPart {
   static const header = #header;
   static const board = #board;
   static const foot = #foot;
+  static const tag = #tag;
+  static const note = #note;
+  static const ground = #ground;
 
   /// The [index]th row of cards on a board.
   static Object row(int index) => ('row', index);
@@ -111,10 +117,10 @@ class Beat {
   }
 }
 
-/// One band of a screen in a change ([PhaseChange.runs]): it moves by [beat]
+/// One part of a screen in a change ([PhaseChange.runs]): it moves by [beat]
 /// from [start] to [end] of the change's clock.
-class BandRun {
-  const BandRun(this.beat, this.start, this.end);
+class PartRun {
+  const PartRun(this.beat, this.start, this.end);
 
   final Beat beat;
   final double start;
@@ -150,11 +156,12 @@ typedef ChangeSky =
 /// the dusk's sheet, for the whole change. A [sky] is drawn between the two
 /// screens, or, when parts fold ([folds]), under both.
 ///
-/// - Parts: a change whose beats name parts ([parted]) cuts each screen
-///   into full-width bands, one from the top of each part it marks to the
-///   next (what is above the first goes with it); a screen that marks none
-///   is one band, moved by the first beat of its kind that names parts. A
-///   band no beat names stays as it is.
+/// - Parts: a change whose beats name parts ([parted]) moves each part a
+///   screen marks on its own, in its own outline; the parts of one name in
+///   one line move as one. The rest of the screen, its ground, fades by the
+///   beat that names [ScreenPart.ground] ([groundRun]); a screen that marks
+///   none is all ground, moved by the first beat of its kind that names
+///   parts. A part or a ground no beat names stays as it is.
 ///
 /// - Hold: the arriving screen's data not yet there, the change goes to
 ///   [holdAt] of its length on that screen's own frame, and finishes when
@@ -221,27 +228,27 @@ class PhaseChange {
         (longest, beat) => beat.end > longest ? beat.end : longest,
       );
 
-  /// Its screens are cut in bands, moved each on its own stretch.
+  /// Its screens' parts move each on its own stretch.
   bool get parted =>
       beats.any((beat) => beat.kind != BeatKind.carry && beat.parts.isNotEmpty);
 
   /// The sky is drawn under both screens: parts fold away to show it.
   bool get folds => beats.any((beat) => beat.move == PartMove.fold);
 
-  /// How each band of a screen moves, its parts named [names] in their place
-  /// top down (`[null]`: a screen that marks none, one band): a stretch, or
+  /// How each part of a screen moves, its parts named [names] in their place
+  /// top down (`[null]`: a screen that marks none, all ground): a stretch, or
   /// null for one that stays as it is. A part the change [stays] on leaves
   /// at once from the leaving screen and stays on the arriving one.
-  List<BandRun?> runs(List<Object?> names, {required bool leaving}) {
+  List<PartRun?> runs(List<Object?> names, {required bool leaving}) {
     final kind = leaving ? BeatKind.leave : BeatKind.land;
     final mine = [
       for (final beat in beats)
         if (beat.kind == kind) beat,
     ];
     final whole = length.inMicroseconds;
-    BandRun run(Beat beat, Duration start) => whole == 0
-        ? BandRun(beat, 0, 0)
-        : BandRun(
+    PartRun run(Beat beat, Duration start) => whole == 0
+        ? PartRun(beat, 0, 0)
+        : PartRun(
             beat,
             start.inMicroseconds / whole,
             (start + beat.length).inMicroseconds / whole,
@@ -269,7 +276,7 @@ class PhaseChange {
       for (final (i, name) in names.indexed)
         if (stays.contains(name))
           leaving
-              ? BandRun(const Beat.leave(length: Duration.zero), 0, 0)
+              ? PartRun(const Beat.leave(length: Duration.zero), 0, 0)
               : null
         else if (mine.where((beat) => beat.parts.contains(name)).firstOrNull
             case final beat?)
@@ -287,6 +294,26 @@ class PhaseChange {
         else
           null,
     ];
+  }
+
+  /// How the ground of a screen that marks parts fades: the stretch of the
+  /// beat of its kind that names [ScreenPart.ground], or null (it stays).
+  PartRun? groundRun({required bool leaving}) {
+    final kind = leaving ? BeatKind.leave : BeatKind.land;
+    for (final beat in beats) {
+      if (beat.kind != kind || !beat.parts.contains(ScreenPart.ground)) {
+        continue;
+      }
+      final whole = length.inMicroseconds;
+      if (whole == 0) return PartRun(beat, 0, 0);
+      final start = beat.startOf(ScreenPart.ground);
+      return PartRun(
+        beat,
+        start.inMicroseconds / whole,
+        (start + beat.length).inMicroseconds / whole,
+      );
+    }
+    return null;
   }
 
   /// Where the landing starts: a late phone plays from here. No land beat
@@ -360,24 +387,30 @@ class ChangeScope extends InheritedWidget {
       roll != old.roll;
 }
 
-/// A named part of a screen ([name]: the header, a row of cards, the
-/// foot), marked where it stands: a change whose beats name parts cuts the
-/// screen into bands at the tops of its parts and moves each band by the
-/// beat that names its part (`ChangeBands`); each part takes touches once it
-/// is at full ink and at rest. Nothing is drawn or moved here, and [child]
-/// is the same, in a change or not.
-class ChangePart extends SingleChildRenderObjectWidget {
-  const ChangePart({super.key, required this.name, super.child});
+/// A named part of a screen ([name]: the header, a card of a row, a tag,
+/// the foot), a real thing with its own [outline] (none: the skin's
+/// rounded corner), marked where it stands: a change whose beats name parts
+/// moves it on its own by the beat that names it (`PartedScreen`), as its
+/// face kept as it is drawn and its plain paper back in its outline; it
+/// takes touches once it is at full ink and at rest. [child] is drawn on a
+/// layer of its own, in a change or not, and is the same either way.
+class ChangePart extends StatelessWidget {
+  const ChangePart({
+    super.key,
+    required this.name,
+    this.outline,
+    required this.child,
+  });
 
   final Object name;
+  final ShapeBorder? outline;
+  final Widget child;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      RenderPartMark(name, ChangeScope.maybeOf(context)?.roll);
-
-  @override
-  void updateRenderObject(BuildContext context, RenderPartMark renderObject) =>
-      renderObject
-        ..name = name
-        ..roll = ChangeScope.maybeOf(context)?.roll;
+  Widget build(BuildContext context) => PartMark(
+    name: name,
+    outline: outline,
+    roll: ChangeScope.maybeOf(context)?.roll,
+    child: RepaintBoundary(child: child),
+  );
 }

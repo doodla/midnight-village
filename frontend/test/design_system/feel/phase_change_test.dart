@@ -76,26 +76,26 @@ Widget _app(
   ),
 );
 
-BandLook _look(WidgetTester tester, String screen, Object part) {
+PartLook _look(WidgetTester tester, String screen, Object part) {
   final box = tester.renderObject<RenderBox>(find.byKey(Key('$screen-$part')));
   RenderObject? node = box;
-  while (node != null && node is! RenderChangeBands) {
+  while (node != null && node is! RenderPartedScreen) {
     node = node.parent;
   }
-  final bands = node! as RenderChangeBands;
+  final parted = node! as RenderPartedScreen;
   final centre = box.localToGlobal(
     box.size.center(Offset.zero),
-    ancestor: bands,
+    ancestor: parted,
   );
-  return bands.lookAt(centre.dy);
+  return parted.lookAt(centre);
 }
 
 /// How much of [part] of [screen] is seen: every fade, and hidden, above it,
-/// and its band.
+/// and its part.
 double _shown(WidgetTester tester, String screen, Object part) {
   final finder = find.byKey(Key('$screen-$part'));
   if (finder.evaluate().isEmpty) return 0;
-  var ink = _look(tester, screen, part).shown.clamp(0.0, 1.0);
+  var ink = _look(tester, screen, part).ink.clamp(0.0, 1.0);
   tester.element(finder).visitAncestorElements((element) {
     ink *= switch (element.widget) {
       Opacity(:final opacity) => opacity,
@@ -237,8 +237,9 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('a part stands up about its bottom edge as its paper back and '
-      'inks in upright; no picture of the screen is taken', (tester) async {
+  testWidgets('a part stands up from its bottom edge as its paper back and '
+      'cuts to its face for the last quarter; no picture of the screen is '
+      'taken', (tester) async {
     const fold = PhaseChange(
       'fold',
       beats: [
@@ -252,17 +253,45 @@ void main() {
     await _change(tester, fold);
     await tester.pump(_ms(50));
     final look = _look(tester, 'to', 'foot');
-    expect(look.turn, isNot(0), reason: 'leaning back');
+    expect(look.height, inExclusiveRange(0, 1), reason: 'part way up');
     expect(look.alpha, 1, reason: 'a fold is not a fade');
-    expect(look.face, isFalse, reason: 'its back, turning');
-    await tester.pump(_ms(100));
-    final inking = _look(tester, 'to', 'foot');
-    expect(inking.turn, 0, reason: 'upright as its face inks in');
-    expect(inking.shade, inExclusiveRange(0, 1));
+    expect(look.face, isFalse, reason: 'its back, standing');
+    expect(look.ink, 0, reason: 'nothing on its back to read or press');
+    await tester.pump(_ms(110));
+    final face = _look(tester, 'to', 'foot');
+    expect(face.face, isTrue, reason: 'its face for the last quarter');
+    expect(face.height, greaterThan(look.height));
     expect(find.byType(SnapshotWidget), findsNothing);
-    await tester.pump(_ms(51));
-    expect(_look(tester, 'to', 'foot').turn, 0, reason: 'upright at rest');
-    expect(_look(tester, 'to', 'foot').shade, 0);
+    await tester.pump(_ms(41));
+    final rest = _look(tester, 'to', 'foot');
+    expect((rest.height, rest.face, rest.ink), (1, true, 1), reason: 'at rest');
+  });
+
+  testWidgets('a part folds down toward its bottom edge, its face cut to its '
+      'back after the first quarter', (tester) async {
+    const fold = PhaseChange(
+      'fold',
+      beats: [
+        Beat.leave(
+          length: Duration(milliseconds: 200),
+          parts: ['header'],
+          move: PartMove.fold,
+        ),
+        Beat.land(
+          at: Duration(milliseconds: 200),
+          length: Duration(milliseconds: 100),
+        ),
+      ],
+    );
+    await _change(tester, fold);
+    await tester.pump(_ms(20));
+    final early = _look(tester, 'from', 'header');
+    expect((early.face, early.alpha), (true, 1), reason: 'its face, folding');
+    expect(early.height, inExclusiveRange(0, 1));
+    await tester.pump(_ms(80));
+    final late = _look(tester, 'from', 'header');
+    expect(late.face, isFalse, reason: 'its back');
+    expect(late.height, lessThan(early.height));
   });
 
   testWidgets('stays: a part drawn once, by the arriving screen, at rest '

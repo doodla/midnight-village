@@ -153,26 +153,23 @@ class _TalkViewState extends ConsumerState<TalkView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: ChangePart(
-              name: ScreenPart.board,
-              child: BoardFrame(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _held
-                          ? _panelOf(me)
-                          : SquareBoard(
-                              deck: me.deck,
-                              seats: me.seats,
-                              you: me.playerId,
-                            ),
-                    ),
-                    const SizedBox(height: Space.sm),
-                    Center(child: _note(me, pressed: _held)),
-                    const SizedBox(height: Space.md),
-                  ],
-                ),
+            child: BoardFrame(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _held
+                        ? _panelOf(me)
+                        : SquareBoard(
+                            deck: me.deck,
+                            seats: me.seats,
+                            you: me.playerId,
+                          ),
+                  ),
+                  const SizedBox(height: Space.sm),
+                  Center(child: _note(me, pressed: _held)),
+                  const SizedBox(height: Space.md),
+                ],
               ),
             ),
           ),
@@ -185,7 +182,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The sealed note: held, the night shows on the board.
   Widget _note(GameMe me, {required bool pressed}) {
     final mine = me.seats.where((s) => s.id == me.playerId).firstOrNull;
-    return HoldToReveal(
+    final note = HoldToReveal(
       away: true,
       target: TalkCopy.myNight,
       face: me.report.myNight,
@@ -210,6 +207,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         ),
       ),
     );
+    return ChangePart(name: ScreenPart.note, child: note);
   }
 
   /// On the cobbles: the one button, with the count under its words.
@@ -230,18 +228,15 @@ class _TalkViewState extends ConsumerState<TalkView> {
             detail: count,
             onPressed: widget.onReady,
           );
-    return ChangePart(
-      name: ScreenPart.foot,
-      child: SquareFoot(
-        notice: widget.notSent && widget.onTryAgain != null
-            ? Notice(
-                message: BannerCopy.notSent,
-                action: BannerCopy.tryAgain,
-                onAction: widget.onTryAgain,
-              )
-            : null,
-        action: button,
-      ),
+    return SquareFoot(
+      notice: widget.notSent && widget.onTryAgain != null
+          ? Notice(
+              message: BannerCopy.notSent,
+              action: BannerCopy.tryAgain,
+              onAction: widget.onTryAgain,
+            )
+          : null,
+      action: button,
     );
   }
 }

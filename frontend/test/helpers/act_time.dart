@@ -140,7 +140,7 @@ abstract final class ActTime {
       ink *= switch (at) {
         RenderOpacity(:final opacity) => opacity,
         RenderAnimatedOpacity(:final opacity) => opacity.value,
-        RenderChangeBands() => at.inkOver(
+        RenderPartedScreen() => at.inkOver(
           at.globalToLocal(box.localToGlobal(Offset.zero)) & box.size,
         ),
         _ => 1.0,

@@ -27,8 +27,8 @@ part 'scene_switcher_edge.dart';
 /// no dissolve: the arriving one is a sheet of paper lowered on a hard edge
 /// over the other. A crossfade fades the new screen in over the old, which
 /// stays whole. A declared sky is drawn between the two; under both when
-/// parts fold. A change that names parts moves each screen in bands
-/// (`ChangeBands`).
+/// parts fold. A change that names parts moves each part of a screen on its
+/// own and fades the rest (`PartedScreen`).
 ///
 /// Nothing in here waits or blocks. The arriving screen is in the tree from
 /// the first frame, where it will rest (its slide does not move what a touch
@@ -147,7 +147,7 @@ class _Run<T> {
   ///
   /// - Dusk: the night sheet not yet at rest; back, the table moved or
   ///   still under the sheet.
-  /// - A change in bands (the dawn): the bands decide (`ChangeBands`: each
+  /// - A change in parts (the dawn): the parts decide (`PartedScreen`: each
   ///   part of the arriving screen once it has landed); back, as a crossfade.
   /// - A crossfade: the arriving screen not at full ink (a land beat not
   ///   done); back, the leaving screen not whole again (a beat begun). Full
@@ -488,7 +488,7 @@ class _Layer extends StatelessWidget {
                 opacity: ink,
                 alwaysIncludeSemantics: true,
                 child: RepaintBoundary(
-                  child: ChangeBands(
+                  child: PartedScreen(
                     change: change,
                     clock: clock,
                     leaving: leaving,

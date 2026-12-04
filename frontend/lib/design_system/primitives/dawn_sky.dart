@@ -45,7 +45,7 @@ class DawnSky extends StatelessWidget {
   static const _moonWidth = 144.0;
   static const _moonCorner = Offset(72, 72);
   static const _moonTurn = 18.0;
-  static const _moonSets = Interval(0, 0.4, curve: Motion.fall);
+  static const _moonSets = Interval(0, 0.33, curve: Motion.fall);
 
   /// The sun climbs from behind the roofs, turning from [_sunTurn] degrees to
   /// upright; from the hold it goes on to its place at rest, growing small.

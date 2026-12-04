@@ -70,8 +70,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       for (final count in layout.rows)
         [for (var i = 0; i < count; i++) others[at++]],
     ];
-    Widget seat(NightSeat seat) =>
-        SizedBox(width: layout.column, child: wave(_player(seat, layout)));
+    Widget seat(NightSeat seat, int row) => ChangePart(
+      name: ScreenPart.row(row),
+      child: SizedBox(width: layout.column, child: wave(_player(seat, layout))),
+    );
     // Below the board's own DressScope: `context` here is the dressed one (the
     // State's own context is above it and always reads the plain dress).
     return Builder(
@@ -91,14 +93,11 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           ),
           for (final (i, row) in rows.indexed) ...[
             if (i > 0) SizedBox(height: BoardLayout.rowGap + share),
-            ChangePart(
-              name: ScreenPart.row(i),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: BoardLayout.columnGap,
-                children: [for (final s in row) seat(s)],
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: BoardLayout.columnGap,
+              children: [for (final s in row) seat(s, i)],
             ),
           ],
           SizedBox(height: share / 2),
@@ -109,10 +108,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             child: widget.prompt.kind.seats == null ? null : _rule(context),
           ),
           SizedBox(height: share / 2),
-          ChangePart(
-            name: ScreenPart.row(rows.length),
-            child: _band(context, me, layout, wave),
-          ),
+          _band(context, me, layout, wave),
           SizedBox(height: share),
         ],
       ),
@@ -181,6 +177,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             _you(me, layout, wave, padding),
             _strip(
               context,
+              part: _bandPart(layout),
               // No padding under the cards: their cells reach into it
               // (`tapExtra`), so a tap is a thumb's height on a small card.
               padding: padding.copyWith(bottom: 0),
@@ -222,20 +219,28 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
   }
 
+  /// The band's part in a change: the row under the seats' rows.
+  Object _bandPart(BoardLayout layout) => ScreenPart.row(layout.rows.length);
+
   /// The strip of the table the centre cards lie on: plain, a panel colour;
   /// dressed up, a panel of paper (a [PaperPiece]) with its shadow.
   Widget _strip(
     BuildContext context, {
+    required Object part,
     required EdgeInsets padding,
     required BoxDecoration plain,
     required Widget child,
-  }) => context.dress.isPaper
-      ? PaperPiece(
-          part: PaperPart.panel,
-          id: #strip,
-          child: Padding(padding: padding, child: child),
-        )
-      : Container(padding: padding, decoration: plain, child: child);
+  }) => ChangePart(
+    name: part,
+    outline: deckledOutline(context, id: (#strip, PaperPart.panel)),
+    child: context.dress.isPaper
+        ? PaperPiece(
+            part: PaperPart.panel,
+            id: #strip,
+            child: Padding(padding: padding, child: child),
+          )
+        : Container(padding: padding, decoration: plain, child: child),
+  );
 
   /// A card that cannot join the pick being made sits dimmed (a sleeper's
   /// board has no pick to make: nothing dims).
@@ -295,7 +300,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     EdgeInsets padding,
   ) {
     void pick() => _tap(const SelfPick());
-    return TeachingHold(
+    final hold = TeachingHold(
       target: NightCopy.you,
       face: widget.face,
       open: _opened,
@@ -336,6 +341,13 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             ),
           ),
         ),
+      ),
+    );
+    return Builder(
+      builder: (context) => ChangePart(
+        name: _bandPart(layout),
+        outline: deckledOutline(context, id: (PaperLift.card, #card)),
+        child: hold,
       ),
     );
   }
