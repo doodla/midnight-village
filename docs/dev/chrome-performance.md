@@ -27,6 +27,7 @@ Plain `just phone-frames` builds the JavaScript build alone (dart2js, CanvasKit 
   `PHONE_FRAMES_HEADERS="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"`
 - One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS=... --head-env PHONE_FRAMES_HEADERS=...`
   with the two values above (`--base-env` sets the other side; each side gets only its own settings).
+  "Across moments": slower on 16 of 16 is a shift, not "level".
 
 The flags name the build's folder and are in its stamp; headers are not, since they do not change the build.
 `PHONE_FRAMES_FLAGS` is split at spaces, no quotes; in

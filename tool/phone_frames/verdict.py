@@ -17,13 +17,20 @@ a side a verdict called something in 87% of them, at 3 in 33%, at 4 (the default
 called every moment level. Plain non-overlap of ranges, simulated on the lab's own
 noise, called something in 93% at 3 runs a side.
 
+A small shift on every moment passes that rule every time (Flutter 3.50: head slower
+on 16 of 16, 15 called level), so `across` reads all moments together: a sign test on
+the paired medians, printed only, never a verdict.
+
 Pure: no browser, no files. `speed_verdict.py` feeds it the runs.
 """
 
+import math
 import statistics
 
 FLOOR_SHARE = 0.10
 FLOOR_MS = 50
+MIN_ACROSS = 6
+LOPSIDED = 1 / 20
 RULE = (
     "better/worse only when every run of one side beat every run of the other, by more"
     f" than either side's own spread and by at least {FLOOR_SHARE:.0%} of the base"
@@ -131,8 +138,82 @@ def _seconds(ms):
     return f"{ms / 1000:.1f} s"
 
 
+def sign_test(up, down):
+    """Two-sided exact sign test: the chance of a split at least this lopsided if
+    each moment were a coin toss (ties already dropped)."""
+    n = up + down
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, i) for i in range(min(up, down) + 1))
+    return min(1.0, 2 * tail / 2**n)
+
+
+def _one_in(chance):
+    n = 1 / chance
+    digits = max(0, len(str(round(n))) - 2)
+    return f"{round(n, -digits):,.0f}"
+
+
+def across(results):
+    """Every moment measured on both sides, read together: how many are slower on
+    head, how many faster, the median ratio, and the sign test's chance. A small
+    shift on every moment passes the per-moment rule each time; this says so."""
+    pairs = [
+        (r["base"]["median"], r["head"]["median"])
+        for r in results
+        if r["verdict"] != "not measured" and r["base"]["median"] > 0
+    ]
+    slower = sum(1 for b, h in pairs if h > b)
+    faster = sum(1 for b, h in pairs if h < b)
+    n = len(pairs)
+    out = {
+        "measured": n,
+        "slower": slower,
+        "faster": faster,
+        "equal": n - slower - faster,
+    }
+    if not n:
+        return {**out, "ratio": None, "chance": None, "direction": None, "line": None}
+    ratio = statistics.median(h / b for b, h in pairs)
+    word = "slower" if ratio > 1 else "faster"
+    typical = (
+        f"typically {abs(ratio - 1):.0%} {word}" if ratio != 1 else "typically equal"
+    )
+    ways = [("slower", slower), ("faster", faster), ("equal", out["equal"])]
+    if faster > slower:
+        ways[:2] = ways[1::-1]
+    counts = ", ".join(
+        f"{w} on {k}" + (f" of {n}" if i == 0 else "")
+        for i, (w, k) in enumerate(ways)
+        if i == 0 or k
+    )
+    out["ratio"] = round(ratio, 3)
+    out["typical"] = f"{abs(ratio - 1):.0%}"
+    if n < MIN_ACROSS:
+        line = f"head is {counts} ({typical}); too few moments for odds."
+        return {
+            **out,
+            "chance": None,
+            "direction": None,
+            "line": f"Across moments: {line}",
+        }
+    chance = sign_test(slower, faster)
+    out["chance"] = chance
+    if chance > LOPSIDED:
+        line = f"no consistent direction: {counts}."
+        return {**out, "direction": None, "line": f"Across moments: {line}"}
+    line = (
+        f"head is {counts} ({typical}). If the two builds were equal, that many the same"
+        f" way would happen by chance about 1 time in {_one_in(chance)}; moments share"
+        " runs, so read the odds as rough."
+    )
+    out["direction"] = "slower" if slower > faster else "faster"
+    return {**out, "line": f"Across moments: {line}"}
+
+
 def sentence(results):
-    """One plain sentence for the owner: what got sooner, what got later, the rest level."""
+    """One plain sentence for the owner: what got sooner, what got later, the rest
+    level; when the moments lean one way together (across), that comes first."""
     groups = {"better": {}, "worse": {}}
     for r in results:
         if r["verdict"] in groups:
@@ -144,7 +225,21 @@ def sentence(results):
                 f"{plain} answers about {_seconds(statistics.median(gaps))} {word}"
             )
     unmeasured = sum(1 for r in results if r["verdict"] == "not measured")
-    if not parts:
+    lean = across(results)
+    if lean["direction"]:
+        many = lean[lean["direction"]]
+        who = (
+            "Every measured moment is"
+            if many == lean["measured"]
+            else f"{many} of {lean['measured']} measured moments are"
+        )
+        text = f"{who} {lean['direction']}, typically {lean['typical']}; "
+        text += (
+            _join(parts) + ", beyond the noise"
+            if parts
+            else "no one moment is beyond its own noise"
+        )
+    elif not parts:
         text = "No measurable difference: everything measured is level"
     else:
         text = _join(parts)
