@@ -86,6 +86,7 @@ Future<void> _film(
   required Finder arrived,
   required Duration over,
   int frames = _frames,
+  (Duration, void Function())? midway,
 }) async {
   for (var i = 0; i < 40 && arrived.evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 5));
@@ -102,6 +103,11 @@ Future<void> _film(
     final when = _stepMs > 0
         ? Duration(milliseconds: i * _stepMs)
         : over * i ~/ (frames - 1);
+    if (midway case (final from, final act)? when from > at && from <= when) {
+      await tester.pump(from - at);
+      act();
+      at = from;
+    }
     await tester.pump(when - at);
     at = when;
     await _loadPictures(tester);
@@ -215,10 +221,10 @@ void main() {
       tester,
       'dawn-held',
       arrived: find.byType(DawnSky),
-      over: _dawn + _dawn,
-      frames: 3,
+      over: _dawn * 2 + _letGo,
+      frames: 5,
+      midway: (_dawn + _letGo, held.releaseAll),
     );
-    held.releaseAll();
     await tester.pump(const Duration(seconds: 2));
     await s.close(tester);
   });
@@ -229,3 +235,6 @@ void main() {
 /// the finished screen.
 final _scene = Motion.scene;
 final _dawn = Motion.dawn;
+
+/// How long the held dawn rests on its picture before the talk's `/me/` comes.
+const _letGo = Duration(milliseconds: 300);
