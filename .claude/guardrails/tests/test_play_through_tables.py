@@ -8,9 +8,10 @@ and the centre, the owner's fault at 4 players). Each table seats as many bots a
 has seats but the phone's, deals each game from its own deck, and names each moment
 once. Some card dealt to a player chooses at night in every game, or that night ends as
 it opens (its least window is 0) and the phone never shows it. Each night ends on the
-phone's last choice, after the bots', and that tap lasts
-until the talk has come; a phone with nothing to choose films the bots ending its night
-(one film caught the talk inside the Swap, another after it: 49% of the screen).
+phone's last choice, after the bots': its result comes up by itself and the board stays
+until a touch puts it away, and that touch lasts until the talk has come (#330); a
+phone with nothing to choose films the bots ending its night (one film caught the talk
+inside the Swap, another after it: 49% of the screen).
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
@@ -59,8 +60,8 @@ def played_nights(at, film):
         async def rest(self, name, *_a, **_k):
             log.append(("rest", name))
 
-        async def tap(self, name, _pattern, final, **k):
-            log.append(("tap", name, tuple(final), k.get("screen", False)))
+        async def tap(self, name, pattern, final, **k):
+            log.append(("tap", name, tuple(final), k.get("screen", False), pattern))
 
         async def wait(self, name, trigger, *_a, **_k):
             log.append(("moment", name))
@@ -211,7 +212,7 @@ class EachTable(unittest.TestCase):
                         " TURNS or a lone Werewolf.",
                     )
 
-    def test_the_phones_last_choice_ends_the_night_and_its_tap_waits_for_the_talk(
+    def test_the_phones_last_choice_ends_the_night_and_a_touch_puts_its_result_away(
         self,
     ):
         self.assertEqual(script.LENGTHS["night_min_window_seconds"], 0)
@@ -223,7 +224,10 @@ class EachTable(unittest.TestCase):
                     for e in log
                     if e[0] == "rest" and ": night " in e[1]
                 }:
+                    away = [e for e in log if e[1:2] == (f"{tag}: {script.AWAY}",)]
                     if mine not in script.TURNS or mine in script.FIRST_WINDOW:
+                        with self.subTest(table=name, film=film, game=tag):
+                            self.assertEqual(away, [])
                         continue
                     last = f"{tag}: night {script.TURNS[mine][-1][0]}"
                     at_tap = next(i for i, e in enumerate(log) if e[1:2] == (last,))
@@ -233,7 +237,22 @@ class EachTable(unittest.TestCase):
                             i for i, e in enumerate(before) if e == ("bots start",)
                         )
                         self.assertIn(("bots",), before[started:])
-                        self.assertEqual(log[at_tap][2:], (("Ready to vote",), True))
+                        self.assertEqual(
+                            log[at_tap][2:4], ((f"={script.RESULT}",), True)
+                        )
+                        self.assertEqual(
+                            log[at_tap + 1],
+                            (
+                                "tap",
+                                f"{tag}: {script.AWAY}",
+                                ("Ready to vote",),
+                                True,
+                                f"^{script.RESULT}$",
+                            ),
+                        )
+
+    def test_the_touch_that_puts_a_result_away_has_the_owners_words(self):
+        self.assertIn(script.AWAY, script.PLAIN)
 
     def test_phone_frames_plays_four_as_before_and_a_film_adds_the_guest(self):
         self.assertEqual(script.legs("four", False), {"join", "host"})

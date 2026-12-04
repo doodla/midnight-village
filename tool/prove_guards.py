@@ -18,7 +18,6 @@
                                          kills another guard kills too. It lists; it never
                                          deletes. Naming guard files runs only the breaks they
                                          kill (their verdict is whole); naming none runs all (80 breaks: 470 s on 2 jobs, 29 Nov 2026).
-                                         A model's verdict is never a killer.
 
 Each break (tool/breaks_server.py, breaks_tools.py, breaks_app.py) is a small realistic
 mistake, the CLAUDE.md promise it breaks, and the focused tests that must FAIL on it. Each
@@ -39,14 +38,11 @@ run prints its first error lines, then its last. `just prove-guards` fails when:
 - the list grew where it may only shrink and the pull request's description does not say
   why (tool/breaks_rules.py; elsewhere that is only said), or a break cannot run on
   GitHub (no Flutter where Flutter breaks are asked for).
-
-usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] [--jobs n] [name...]
 """
 
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -68,11 +64,13 @@ from breaks_rules import (  # noqa: E402
     guard_files,
     list_problems,
     lists_at,
-    reads,
+    proved,
+    unproved,
     was_guard_on,
 )
 from breaks_server import SERVER  # noqa: E402
 from breaks_tools import NOT_YET_PROVED, TOOLS  # noqa: E402
+from breaks_verdict import first_errors  # noqa: E402
 from change_base import change_base  # noqa: E402
 
 BREAKS: tuple[Break, ...] = SERVER + TOOLS + APP
@@ -97,9 +95,15 @@ PYTEST = [
     "addopts=",
     "--nomigrations",
     "--strict-markers",
+    "-p",
+    "randomly",
+    "--randomly-dont-reorganize",
+    "--randomly-seed=1",
 ]
 FLUTTER = ["--dart-define=ENV=dev", "--reporter", "failures-only"]
 JUNIT = "prove-guards-junit.xml"
+VENV = ROOT / "backend/.venv/bin/python"
+READY: set[Path] = set()
 TAIL = 12
 STEP = (
     "the deliberate breaks this change reaches",
@@ -116,12 +120,11 @@ def changed_files(base: str) -> list[str]:
 
 def reached(breaks, changed: list[str]):
     """The breaks whose promise, files or killers the change touches."""
-    out = []
-    for m in breaks:
-        paths = PROMISES[m.promise][1]
-        if any(c in m.files() or c.startswith(paths) for c in changed):
-            out.append(m)
-    return out
+    return [
+        m
+        for m in breaks
+        if any(c in m.files() or c.startswith(PROMISES[m.promise][1]) for c in changed)
+    ]
 
 
 def handover_steps(changed: list[str]) -> list[tuple[str, str, list[str]]]:
@@ -165,8 +168,32 @@ def make_copy(dest: Path, root: Path = ROOT) -> None:
     )
 
 
+def ready(venv: Path) -> bool:
+    try:
+        done = subprocess.run([venv, "-c", "import pytest"], capture_output=True)
+    except OSError:
+        return False
+    return done.returncode == 0
+
+
 def python() -> str:
-    return str(ROOT / "backend" / ".venv" / "bin" / "python")
+    """The backend's interpreter (a copy has none: it runs the outer's), synced while it
+    cannot import pytest: missing, or half made by a sync that failed. A failed sync stops."""
+    venv = Path(os.environ.get("PROVE_GUARDS_PYTHON") or VENV)
+    if venv not in READY and not ready(venv):
+        backend = venv.parents[2]
+        argv = ["uv", "sync", "-q", "--frozen"]
+        done = subprocess.run(argv, cwd=backend, capture_output=True, text=True)
+        if done.returncode or not ready(venv):
+            said = first_errors(done.stderr + done.stdout, 1) or [
+                "it cannot import pytest"
+            ]
+            sys.exit(
+                f"prove-guards: `uv sync --frozen` in {backend} failed ({said[0]}); the breaks"
+                " cannot run. Fix: run it there and mend what it says"
+            )
+    READY.add(venv)
+    return str(venv)
 
 
 def commands(
@@ -251,17 +278,6 @@ def resample(copy: Path, env: dict) -> str | None:
     )
 
 
-ERROR_LINE = re.compile(r"^(E {2,}\S|\w*(Error|Exception)\b|ERROR\b|error:|fatal:)")
-
-
-def first_errors(output: str, count: int = 4) -> list[str]:
-    """The first lines that say what went wrong (pytest's `E   `, an exception, `error:`),
-    or the first lines when none does: the last lines are a summary of the stop, not why."""
-    lines = [line.strip()[:200] for line in output.splitlines() if line.strip()]
-    said = [line for line in lines if ERROR_LINE.match(line)]
-    return (said or lines)[:count]
-
-
 def run_one(m: Break, copy: Path, every: bool = False) -> dict:
     started = time.monotonic()
     saved: dict[Path, str] = {}
@@ -290,9 +306,9 @@ def run_one(m: Break, copy: Path, every: bool = False) -> dict:
     own = dict(m.env)
     if "PR_BODY" in own:
         own.setdefault("GITHUB_EVENT_NAME", "pull_request")
-    env = {k: v for k, v in os.environ.items() if k not in OUTER} | own
+    defaults = {"HEAVY_SLOT": "prove-guards", "PROVE_GUARDS_PYTHON": str(VENV)}
+    env = defaults | {k: v for k, v in os.environ.items() if k not in OUTER} | own
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env.setdefault("HEAVY_SLOT", "prove-guards")
     try:
         failed = resample(copy, env) if m.resample else None
         if failed:
@@ -361,38 +377,6 @@ def verdict(m: Break, result: dict) -> str | None:
     return f"{m.name}: {status}: {result.get('why', '')}"
 
 
-def proved(breaks, results, root: Path = ROOT) -> set[str]:
-    """The guard files a run saw bite: a killer test that failed, and the helper guards
-    that test (or a conftest above it) imports."""
-    by_name = {m.name: m for m in breaks}
-    seen: set[str] = set()
-    for result in results:
-        m = by_name[result["name"]]
-        if result["status"] != "killed" or m.survives or m.proves_nothing:
-            continue
-        seen |= result["failed"]
-        for helper in m.guards:
-            if (
-                helper in result["failed"]
-                or any(reads(root, f, helper) for f in result["failed"])
-                or (m.command and helper == m.command[0] and result["failed"])
-            ):
-                seen.add(helper)
-    return seen
-
-
-def unproved(breaks, ran: set[str], seen: set[str], guards: set[str]) -> list[str]:
-    """Guard files every break of which ran, and none of which saw it bite."""
-    out = []
-    biting = [m for m in breaks if not (m.survives or m.proves_nothing)]
-    named = {k for m in biting for k in m.killers()}
-    for guard in sorted(named & guards):
-        naming = [m for m in biting if guard in m.killers()]
-        if all(m.name in ran for m in naming) and guard not in seen:
-            out.append(f"{guard}: its breaks ran and no test in it was seen to fail")
-    return out
-
-
 def run_all(breaks, jobs: int, every: bool = False) -> list[dict]:
     copies: Queue = Queue()
     scratch = Path(tempfile.mkdtemp(prefix="prove-guards-"))
@@ -401,6 +385,8 @@ def run_all(breaks, jobs: int, every: bool = False) -> list[dict]:
             folder = scratch / str(number)
             make_copy(folder)
             copies.put(folder)
+        if any(m.runner() == "backend" for m in breaks):
+            python()
 
         def work(m: Break) -> dict:
             folder = copies.get()
@@ -543,6 +529,11 @@ def main(argv: list[str]) -> int:
     )
     flags = {a for a in args if a.startswith("--")}
     names = [a for a in args if not a.startswith("--")]
+    for flag in sorted(flags - {"--list", "--redundant", "--reached"}):
+        print(
+            f"prove-guards: unknown flag {flag}; the usage:\n{__doc__.split('\n\n')[1]}"
+        )
+        return 2
     base = change_base(ROOT)
     problems = problems_before_running(base)
     for problem in problems:

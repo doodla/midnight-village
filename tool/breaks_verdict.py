@@ -135,3 +135,14 @@ def command(code: int, output: str, expect: str, killer: str):
             f"the command failed without saying {expect!r} (exit {code})",
         )
     return "killed", {killer}, ""
+
+
+ERROR_LINE = re.compile(r"^(E {2,}\S|\w*(Error|Exception)\b|ERROR\b|error:|fatal:)")
+
+
+def first_errors(output: str, count: int = 4) -> list[str]:
+    """The first lines that say what went wrong (pytest's `E   `, an exception, `error:`),
+    or the first lines when none does: the last lines are a summary of the stop, not why."""
+    lines = [line.strip()[:200] for line in output.splitlines() if line.strip()]
+    said = [line for line in lines if ERROR_LINE.match(line)]
+    return (said or lines)[:count]

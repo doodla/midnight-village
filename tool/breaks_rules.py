@@ -5,7 +5,7 @@ runs.
 - Every file marked `Guard file` is a killer of some break, or is on `NOT_YET_PROVED`.
 - A break's killers are its test files, a helper those tests import (`two_deals.py`), or,
   for a command break, the command's own file. Naming a guard proves nothing by itself:
-  the run must also see a test in it fail (prove_guards.proved).
+  the run must also see a test in it fail (`proved`, below).
 - Compared with main: `NOT_YET_PROVED` and the set of known survivors only shrink, and no
   break disappears, unless the pull request's description names it under
   "Guards changed" (`- <name>: <why>`). On a pull request's run that is a failure; where
@@ -179,15 +179,22 @@ def lists_at(base: str | None, root: Path = ROOT) -> dict | None:
         wanted = [n for n in listed if Path(n).name.startswith("breaks_")]
         if not all(f"tool/{name}" in wanted for name in LIST_FILES):
             return None
-        for name in [*wanted, "tool/guard_edits.py", "tool/change_base.py"]:
+        # laid out as in the repository: a list may read a file beside the tool folder
+        # (breaks_checks.py reads the Flutter pin from frontend/pubspec.yaml)
+        for name in [
+            *wanted,
+            "tool/guard_edits.py",
+            "tool/change_base.py",
+            "frontend/pubspec.yaml",
+        ]:
             try:
-                (Path(folder) / Path(name).name).write_text(
-                    git(root, "show", f"{base}:{name}")
-                )
+                text = git(root, "show", f"{base}:{name}")
             except subprocess.CalledProcessError:
                 continue
+            (Path(folder) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(folder) / name).write_text(text)
         done = subprocess.run(
-            [sys.executable, "-I", "-c", READ_LISTS, folder],
+            [sys.executable, "-I", "-c", READ_LISTS, str(Path(folder) / "tool")],
             capture_output=True,
             text=True,
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
@@ -243,3 +250,35 @@ def description_rule(
     if body is None:
         return [], found
     return [f"{f}; {unread}" if unread else f for f in found], []
+
+
+def proved(breaks, results, root: Path = ROOT) -> set[str]:
+    """The guard files a run saw bite: a killer test that failed, and the helper guards
+    that test (or a conftest above it) imports."""
+    by_name = {m.name: m for m in breaks}
+    seen: set[str] = set()
+    for result in results:
+        m = by_name[result["name"]]
+        if result["status"] != "killed" or m.survives or m.proves_nothing:
+            continue
+        seen |= result["failed"]
+        for helper in m.guards:
+            if (
+                helper in result["failed"]
+                or any(reads(root, f, helper) for f in result["failed"])
+                or (m.command and helper == m.command[0] and result["failed"])
+            ):
+                seen.add(helper)
+    return seen
+
+
+def unproved(breaks, ran: set[str], seen: set[str], guards: set[str]) -> list[str]:
+    """Guard files every break of which ran, and none of which saw it bite."""
+    out = []
+    biting = [m for m in breaks if not (m.survives or m.proves_nothing)]
+    named = {k for m in biting for k in m.killers()}
+    for guard in sorted(named & guards):
+        naming = [m for m in biting if guard in m.killers()]
+        if all(m.name in ran for m in naming) and guard not in seen:
+            out.append(f"{guard}: its breaks ran and no test in it was seen to fail")
+    return out
