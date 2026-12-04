@@ -57,7 +57,7 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 def load(path: Path) -> dict | None:
     try:
         return json.loads(path.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 
@@ -256,13 +256,13 @@ def stop(info: dict, lock: Path, grace: float = 10.0) -> None:
     """Stops a run and waits for it to let go of its lock."""
     try:
         pid = int(info.get("pid") or 0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         pid = 0
     # 0 or less names the caller's own group: an unreadable lock must never stop us.
     if pid > 0:
         try:
             os.killpg(pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError, OSError):
+        except ProcessLookupError, PermissionError, OSError:
             pass
     end = time.monotonic() + grace
     while holder(lock) and time.monotonic() < end:
@@ -287,7 +287,7 @@ def marked(mark: str) -> list[int]:
                 stat = (entry / "stat").read_text().rsplit(")", 1)[1].split()
                 if stat[0] != "Z":
                     found.append(int(entry.name))
-        except (OSError, IndexError):
+        except OSError, IndexError:
             continue
     return found
 
@@ -299,7 +299,7 @@ def stop_marked(mark: str, grace: float = 3.0) -> int:
         for pid in marked(mark):
             try:
                 os.kill(pid, number)
-            except (ProcessLookupError, PermissionError):
+            except ProcessLookupError, PermissionError:
                 pass
         end = time.monotonic() + grace
         while number == signal.SIGTERM and marked(mark) and time.monotonic() < end:

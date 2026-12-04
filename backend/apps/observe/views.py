@@ -72,7 +72,7 @@ class SummaryView(APIView):
             )
         try:
             kept = clean(json.loads(raw))
-        except (ValueError, UnicodeDecodeError, RecursionError):
+        except ValueError, UnicodeDecodeError, RecursionError:
             kept = None
         if kept is None:
             return Response({"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST)

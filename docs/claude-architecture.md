@@ -163,6 +163,7 @@ It goes in one change with its breaks re-pointed to the other guard.
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
 a session in `backend/` or `frontend/` must still find the script.
+They run on the machine's own `python3`, so they keep 3.12's syntax (`test_python_floor.py`).
 
 Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
 wall (GitHub is), and fails open.
