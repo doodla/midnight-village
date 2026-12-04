@@ -2,7 +2,7 @@
 // a browser with no WasmGC and a Safari engine get the JavaScript build from Flutter's
 // own loader, the WebAssembly build never fetched; a WebAssembly build that fails to
 // start gives way to the JavaScript one at once (web/flutter_bootstrap.js), never the
-// launch mark left on screen; and a phone that holds the deploy before this one (main's:
+// launch mark left on screen, and says so to the field summary (window.mvWasmStartFailed); and a phone that holds the deploy before this one (main's:
 // JavaScript only, not cross-origin isolated, its own service worker and cached page)
 // opens this build, painted, isolated, drawing on its own thread.
 'use strict';
@@ -70,6 +70,7 @@ async function rows({ browser, url, open, check, onItsThread, deployed }) {
   const onJavaScript = (seen, what) => {
     check(seen.painted && seen.errors.length === 0, `${what} paints, no page errors ${seen.errors.join(' | ')}`);
     check(seen.drawing === 'canvaskit', `${what} draws with CanvasKit (${seen.drawing})`);
+    check(!seen.startFailed, `${what} reports no failed WebAssembly start: the loader chose JavaScript`);
     check(seen.code.includes('main.dart.js') && !seen.code.includes('main.dart.wasm'),
       `${what} runs the JavaScript build, the WebAssembly one never fetched (${seen.code.join(', ')})`);
   };
@@ -94,6 +95,8 @@ async function rows({ browser, url, open, check, onItsThread, deployed }) {
     const seen = await open(broken, `${url}${p}`, `/${p} with its WebAssembly build broken`);
     check(seen.painted && seen.drawing === 'canvaskit' && seen.code.includes('main.dart.js'),
       `/${p} with its WebAssembly build broken paints the JavaScript build (painted ${seen.painted}, ${seen.drawing}, ${seen.code.join(', ')})`);
+    check(seen.startFailed && seen.isolated === true,
+      `/${p} with its WebAssembly build broken flags the failed start for the field summary (${seen.startFailed}, isolated ${seen.isolated})`);
     await seen.page.close();
   }
   await broken.close();

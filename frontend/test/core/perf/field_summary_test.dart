@@ -33,6 +33,8 @@ FieldRecorder _quiet(WidgetTester tester) {
       'agent': 'Mozilla/5.0 (Linux; Android 10; K) Chrome/131.0.0.0 Mobile',
       'pixel_ratio': 2.625,
       'renderer': 'canvaskit',
+      'isolated': true,
+      'fallback': 'wasm_start_failed',
     },
   )..install();
   Perf.recorder = recorder;
@@ -133,6 +135,8 @@ void main() {
       'agent': 'Mozilla/5.0 (Linux; Android 10; K) Chrome/131.0.0.0 Mobile',
       'pixel_ratio': 2.625,
       'renderer': 'canvaskit',
+      'isolated': true,
+      'fallback': 'wasm_start_failed',
     });
 
     final me = s.me;
@@ -177,6 +181,18 @@ void main() {
 
     await s.settle(tester);
     await s.close(tester);
+  });
+
+  test('a page that is not cross-origin isolated says so: false is sent, '
+      'not left out', () async {
+    final recorder = await recorderWithRequests(pollThenEvent);
+    final summary = fieldSummary(
+      recorder,
+      commit: 'faf62a1',
+      end: 'hidden',
+      environment: const {'renderer': 'skwasm', 'isolated': false},
+    )!;
+    expect(summary['env'], {'renderer': 'skwasm', 'isolated': false});
   });
 
   test('a leg keeps at most 16 values, the smallest and the largest among '

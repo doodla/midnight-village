@@ -6,7 +6,9 @@
   "env": {
     "agent": "Mozilla/5.0 (Linux; Android 10; K) Chrome/131.0.0.0 Mobile",
     "pixel_ratio": 2.625,
-    "renderer": "canvaskit"
+    "renderer": "canvaskit",
+    "isolated": true,
+    "fallback": "wasm_start_failed"
   },
   "taps": {
     "talk tap main_button POST /api/onuw/games/·/ready/": {

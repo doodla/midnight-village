@@ -199,6 +199,7 @@ async function open(context, url, label) {
       controlled: window.mvHeldAtOpen === true,
       worker: r?.active?.scriptURL?.split('/').pop() ?? null,
       isolated: window.crossOriginIsolated,
+      startFailed: window.mvWasmStartFailed === true,
       // CanvasKit first: a WebAssembly build that failed to start may have left its skwasm.
       drawing: window.flutterCanvasKit ? 'canvaskit'
         : skwasm && skwasm.wasmMemory && skwasm.wasmMemory.buffer instanceof SharedArrayBuffer
@@ -218,6 +219,7 @@ async function open(context, url, label) {
 function onItsThread(seen, what) {
   check(seen.isolated === true && seen.drawing === 'skwasm on its own thread',
     `${what} is cross-origin isolated and draws on its own thread (${seen.isolated}, ${seen.drawing})`);
+  check(!seen.startFailed, `${what} reports no failed WebAssembly start`);
   check(seen.code.includes('main.dart.wasm') && !seen.code.includes('main.dart.js'),
     `${what} runs the WebAssembly build, never the JavaScript one (${seen.code.join(', ')})`);
 }

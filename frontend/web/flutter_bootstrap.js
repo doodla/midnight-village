@@ -11,11 +11,13 @@ window.addEventListener('flutter-first-frame', function () {
 // Flutter's loader runs the WebAssembly build where the browser can and the
 // JavaScript one elsewhere. A WebAssembly build that fails to start, before
 // its first picture, starts the JavaScript one in its place at once, so the
-// page never stays on the launch mark.
+// page never stays on the launch mark. The flag goes in the app's field
+// summary (lib/core/perf/drawing_env.dart).
 function mvLoad(settings) {
   _flutter.loader.load(settings).catch(function (error) {
     if (!document.getElementById('launch')) return;
     console.warn('The WebAssembly build did not start; starting the JavaScript build.', error);
+    window.mvWasmStartFailed = true;
     _flutter.loader.load({ config: { renderer: 'canvaskit' } });
   });
 }

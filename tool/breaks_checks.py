@@ -176,6 +176,22 @@ CHECKS: tuple[Break, ...] = (
         expect="fails to start starts the JavaScript one",
     ),
     Break(
+        name="a_failed_webassembly_start_goes_unreported",
+        promise="the-wall",
+        why="the page starts the JavaScript build without flagging it: phones whose"
+        " WebAssembly build fails to start look, in the field report, like phones the"
+        " loader sent to JavaScript, and nobody hears of it",
+        edits=(
+            Edit(
+                "frontend/web/flutter_bootstrap.js",
+                "window.mvWasmStartFailed = true;",
+                "",
+            ),
+        ),
+        command=("frontend/tool/web_smoke/bootstrap.test.cjs",),
+        expect="flagged for the field summary",
+    ),
+    Break(
         name="the_deployed_check_takes_the_app_unisolated",
         promise="the-wall",
         why="the check after a deploy takes the app's page with no isolation headers: a"
