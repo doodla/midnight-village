@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 # Each promise is one of CLAUDE.md's, with the paths whose change can weaken what holds
 # it: a change there reaches that promise's breaks (Break.reach).
@@ -106,9 +108,10 @@ PROMISES: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
-# what reaches a break besides its own files (tool/prove_guards.py `reached`): the game's
-# breaks run when the server changes, the app's when their promise's app paths do (the
-# sealed card's when the server does too: it decides what a phone is sent), a tool's when the
+# what reaches a break besides its own files (tool/prove_guards.py `reached`): a server
+# break runs on any change of the server, an app break on any of the app or the samples its
+# tests read (the sealed card's on the server's too: it decides what a phone is sent), and
+# a game break on any file its killers import or name (Break.reads); a tool's when the
 # tools do (and every night: #364); a break of the "every" tier runs on every change
 MACHINE = (
     "tool/prove_guards.py",
@@ -124,11 +127,72 @@ REACH = {
         "tool/breaks_leaks.py",
         *MACHINE,
     ),
-    "app": ("tool/breaks_app", *MACHINE),
+    "app": ("frontend/", "contract_samples/", "tool/breaks_app", *MACHINE),
     "tool": PROMISES["the-wall"][1],
     "every": ("",),
 }
 TIERS = {"flutter": "app", "guardrails": "tool", "backend": "server", "cmd": "server"}
+ROOT = Path(__file__).resolve().parents[1]
+# where a killer's `import x` is found besides its own folder: backend's pythonpath is
+# ../tool (backend/pyproject.toml), the guardrail tests put tool/ on theirs
+IMPORTS_FROM = ("tool", "backend")
+
+
+def _in_tree(path: Path) -> str | None:
+    if len(str(path)) > 300 or not path.is_file():
+        return None
+    path = path.resolve()
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else None
+
+
+def _paths(node: ast.AST) -> list[str]:
+    """The paths a string or a `ROOT / "docs" / "x.json"` spells."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        left = _paths(node.left) or [""]
+        return [f"{a}/{b}".lstrip("/") for a in left for b in _paths(node.right)]
+    return []
+
+
+@cache
+def _named(path: str) -> frozenset[str]:
+    """The tree's files a Python file imports or spells out as a path."""
+    file = ROOT / path
+    homes = (file.parent, *(ROOT / d for d in IMPORTS_FROM))
+    found = set()
+    for node in ast.walk(ast.parse(file.read_text())):
+        modules, where = [], homes
+        if isinstance(node, ast.Import):
+            modules = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            modules = [base, *(f"{base}.{a.name}".strip(".") for a in node.names)]
+            where = (file.parents[node.level - 1],) if node.level else homes
+        for module in filter(None, modules):
+            stem = Path(*module.split("."))
+            for home in where:
+                for candidate in (home / f"{stem}.py", home / stem / "__init__.py"):
+                    found.add(_in_tree(candidate))
+        for text in _paths(node) if isinstance(node, (ast.Constant, ast.BinOp)) else []:
+            if "/" in text or "." in text:
+                for home in (ROOT, file.parent, ROOT / Path(path).parts[0]):
+                    found.add(_in_tree(home / text))
+    return frozenset(f for f in found if f)
+
+
+@cache
+def reads(killers: tuple[str, ...]) -> tuple[str, ...]:
+    """Every tree file the Python killers import or name, and what those import or name."""
+    seen: set[str] = set()
+    todo = [k for k in killers if k.endswith(".py") and (ROOT / k).is_file()]
+    while todo:
+        path = todo.pop()
+        if path not in seen:
+            seen.add(path)
+            todo += [f for f in _named(path) if f.endswith(".py")]
+            seen |= {f for f in _named(path) if not f.endswith(".py")}
+    return tuple(sorted(seen - set(killers)))
 
 
 class NoLongerApplies(Exception):
@@ -189,11 +253,11 @@ class Break:
     def reach(self) -> tuple[str, ...]:
         promise = PROMISES.get(self.promise, ("", ()))[1]
         if self.tier == "server":
-            return REACH["server"] + promise
+            return REACH["server"] + promise + reads(self.killers())
         if self.tier == "app":
-            app = tuple(p for p in promise if p.startswith("frontend/"))
             sealed = self.promise == "hidden-information"
-            return REACH["app"] + app + (REACH["server"] if sealed else ())
+            server = REACH["server"] if sealed else ()
+            return REACH["app"] + server + reads(self.killers())
         return REACH.get(self.tier, ())
 
     def runner(self) -> str:

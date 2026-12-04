@@ -111,13 +111,14 @@ STEP = (
 )
 
 
-def changed_files(base: str, root: Path = ROOT) -> list[str]:
-    """What the change touched; with nothing of its own (main, as a push to main runs),
-    what its last commit changed."""
+def changed_files(base: str, root: Path = ROOT) -> list[str] | None:
+    """What the change touched; with nothing of its own (a push to main), what its last
+    commit changed; None when that commit's parent cannot be fetched (unknown, never empty)."""
     tracked = git(root, "diff", "--name-only", "--no-renames", base).split()
     loose = git(root, "ls-files", "--others", "--exclude-standard").split()
-    parent = None if tracked or loose else last_parent(root)
-    if parent:
+    if not (tracked or loose):
+        if (parent := last_parent(root)) is None:
+            return None
         tracked = git(
             root, "diff", "--name-only", "--no-renames", parent, "HEAD"
         ).split()
@@ -133,11 +134,12 @@ def reached(breaks, changed: list[str]):
     ]
 
 
-def reached_now(breaks, base: str | None, env) -> list[Break]:
-    """`--reached`: a nightly run (GitHub's schedule) has no change and runs them all."""
-    if base is None or env.get("GITHUB_EVENT_NAME") == "schedule":
-        return list(breaks)
-    return reached(breaks, changed_files(base))
+def reached_now(breaks, base: str | None, env, root: Path = ROOT) -> list[Break]:
+    """`--reached`: a nightly run, a run by hand or an unknown change runs them all."""
+    if env.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+        base = None
+    changed = None if base is None else changed_files(base, root)
+    return list(breaks) if changed is None else reached(breaks, changed)
 
 
 def handover_steps(changed: list[str]) -> list[tuple[str, str, list[str]]]:

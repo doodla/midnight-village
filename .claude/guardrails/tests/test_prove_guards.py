@@ -233,13 +233,21 @@ class WhatAChangeReaches(unittest.TestCase):
         for path in [*BACKEND_ONLY, "backend/tests/conftest.py", *FRONTEND_ONLY]:
             self.assertEqual(names([tool], [path]), [], path)
 
-    def test_an_app_break_is_reached_by_its_promise_in_the_app_and_its_lists_only(self):
+    def test_an_app_break_is_reached_by_any_app_change_its_samples_or_its_lists_only(
+        self,
+    ):
         app = a_break(
             name="app", promise="one-look", tests=("frontend/test/x_test.dart",)
         )
-        for path in [*FRONTEND_ONLY, "frontend/test/x_test.dart", "tool/breaks_app.py"]:
+        for path in [
+            *FRONTEND_ONLY,
+            "frontend/web/x",
+            "frontend/pubspec.lock",
+            "contract_samples/x",
+            "tool/breaks_app.py",
+        ]:
             self.assertEqual(names([app], [path]), ["app"], path)
-        for path in [*BACKEND_ONLY, *TOOL_ONLY, "contract_samples/x", "frontend/web/x"]:
+        for path in [*BACKEND_ONLY, *TOOL_ONLY, "docs/x.md"]:
             self.assertEqual(names([app], [path]), [], path)
         waits = a_break(
             name="waits", promise="no-added-waits", tests=("frontend/test/x_test.dart",)
@@ -293,6 +301,33 @@ class WhatAChangeReaches(unittest.TestCase):
         reached = names(pg.BREAKS, BACKEND_ONLY)
         self.assertEqual([n for n in held if n not in reached], [])
 
+    def test_every_app_break_runs_on_any_change_of_the_app(self):
+        """Review of #364: the sealed card's breaks ran on 0 of 23 for a change to the
+        card flip, where `faceUp` is decided, or a package bump."""
+        app = {m.name for m in breaks_app.APP}
+        sealed = {m.name for m in breaks_app.APP if m.promise == "hidden-information"}
+        self.assertIn("own_night_card_face_up_at_rest", sealed)
+        for path in [
+            "frontend/lib/design_system/primitives/paper_flip.dart",
+            "frontend/lib/design_system/night/night_story.dart",
+            "frontend/lib/design_system/faces/face_night_prompt.dart",
+            "frontend/lib/features/game/presentation/live_game_state.dart",
+            "frontend/pubspec.yaml",
+            "frontend/pubspec.lock",
+        ]:
+            self.assertEqual(app - set(names(pg.BREAKS, [path])), set(), path)
+
+    def test_a_game_break_runs_when_a_file_its_killer_reads_changes(self):
+        """T4's killer imports tool/github_checks.py, which reads the ruleset; B12's
+        killer imports tool/change_base.py: a change to either can blunt it."""
+        for path, wanted in [
+            ("tool/github_checks.py", "T4_"),
+            ("docs/dev/main-ruleset.json", "T4_"),
+            ("tool/change_base.py", "B12_"),
+        ]:
+            reached = names(pg.BREAKS, [path])
+            self.assertTrue(any(n.startswith(wanted) for n in reached), path)
+
     def test_a_change_of_one_side_leaves_the_others_breaks(self):
         server = names(pg.BREAKS, BACKEND_ONLY)
         sealed = {m.name for m in breaks_app.APP if m.promise == "hidden-information"}
@@ -302,13 +337,36 @@ class WhatAChangeReaches(unittest.TestCase):
         self.assertFalse(set(tools) & set(server))
         self.assertFalse(set(tools) & set(names(pg.BREAKS, FRONTEND_ONLY)))
         app = {m.name for m in breaks_app.APP}
-        self.assertGreater(len(app & set(names(pg.BREAKS, FRONTEND_ONLY))), 45)
         self.assertFalse(app & set(names(pg.BREAKS, TOOL_ONLY)))
         self.assertTrue(set(tools) <= set(names(pg.BREAKS, TOOL_ONLY)))
 
-    def test_a_nightly_run_has_no_change_and_runs_every_break(self):
-        night = {"GITHUB_EVENT_NAME": "schedule"}
-        self.assertEqual(pg.reached_now(pg.BREAKS, "HEAD", night), list(pg.BREAKS))
+    def test_a_nightly_run_or_one_by_hand_runs_every_break(self):
+        for event in ("schedule", "workflow_dispatch"):
+            run = {"GITHUB_EVENT_NAME": event}
+            self.assertEqual(pg.reached_now(pg.BREAKS, "HEAD", run), list(pg.BREAKS))
+
+
+def git(where, *args):
+    return subprocess.run(
+        ["git", "-C", str(where), "-c", "user.email=t@t", "-c", "user.name=t", *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
+def main_after_a_merge(folder: Path) -> Path:
+    """GitHub's one-commit-deep checkout of main after merging tool/y.py."""
+    remote, clone = folder / "remote", folder / "clone"
+    remote.mkdir()
+    git(remote, "init", "-q", "-b", "main")
+    for name in ("backend/x.py", "tool/y.py"):
+        (remote / name).parent.mkdir(exist_ok=True)
+        (remote / name).write_text("x = 1\n")
+        git(remote, "add", "-A")
+        git(remote, "commit", "-q", "-m", name)
+    git(folder, "clone", "-q", "--depth=1", remote.as_uri(), str(clone))
+    return clone
 
 
 class MainAfterAMerge(unittest.TestCase):
@@ -316,35 +374,20 @@ class MainAfterAMerge(unittest.TestCase):
         """A push to main has no change of its own: it proves what the merge brought,
         in GitHub's one-commit-deep checkout."""
         with tempfile.TemporaryDirectory() as folder:
-            remote, clone = Path(folder) / "remote", Path(folder) / "clone"
-
-            def git(where, *args):
-                return subprocess.run(
-                    [
-                        "git",
-                        "-C",
-                        str(where),
-                        "-c",
-                        "user.email=t@t",
-                        "-c",
-                        "user.name=t",
-                        *args,
-                    ],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                ).stdout
-
-            remote.mkdir()
-            git(remote, "init", "-q", "-b", "main")
-            for name in ("backend/x.py", "tool/y.py"):
-                (remote / name).parent.mkdir(exist_ok=True)
-                (remote / name).write_text("x = 1\n")
-                git(remote, "add", "-A")
-                git(remote, "commit", "-q", "-m", name)
-            git(Path(folder), "clone", "-q", "--depth=1", remote.as_uri(), str(clone))
+            clone = main_after_a_merge(Path(folder))
             head = git(clone, "rev-parse", "HEAD").strip()
             self.assertEqual(pg.changed_files(head, clone), ["tool/y.py"])
+
+    def test_a_parent_that_cannot_be_fetched_proves_every_break(self):
+        """Review of #364: a failed fetch of the parent left the change empty, so the
+        push to main proved 0 breaks and stayed green."""
+        with tempfile.TemporaryDirectory() as folder:
+            clone = main_after_a_merge(Path(folder))
+            git(clone, "remote", "set-url", "origin", str(Path(folder) / "gone"))
+            head = git(clone, "rev-parse", "HEAD").strip()
+            self.assertIsNone(pg.changed_files(head, clone))
+            chosen = pg.reached_now(pg.BREAKS, head, {}, clone)
+            self.assertEqual(chosen, list(pg.BREAKS))
 
 
 if __name__ == "__main__":

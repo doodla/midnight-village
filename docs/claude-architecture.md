@@ -95,8 +95,9 @@ names its line (`expect`, backend or Flutter) is killed only by a failure that s
 not another rule's; tests run in one order, one seed; a failed `uv sync` stops the run and says why.
 The server's leaks, each caught by the two-deal test's comparison, are `tool/breaks_leaks.py`.
 Steps reading the description get `PR_BODY` (`test_workflows.py`); only pull requests fail without the line.
-A change runs the breaks it reaches (`breaks_kit.REACH`: a tool's only when tools change); all run
-nightly, a red night opening main-red's issue.
+A change runs the breaks it reaches (`breaks_kit.REACH`: a tool's only when tools change; a game
+break on any change of its side, and of any file its killers import or name); all run nightly, by hand
+or when the change cannot be known (a failed fetch), a red night opening main-red's issue.
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule

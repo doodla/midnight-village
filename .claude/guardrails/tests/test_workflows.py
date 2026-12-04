@@ -990,6 +990,13 @@ class WorkflowMainIsRed(unittest.TestCase):
         runs["schedule"] = []
         self.assertTrue(self.tool.newest_passed("Deployed Check"))
 
+    def test_a_red_night_blames_every_merge_since_the_last_green_night(self):
+        """A night proves breaks no merge ran, so no one merge is named as the cause."""
+        night, push = self.tool.opening(night=True), self.tool.opening(night=False)
+        self.assertIn("since the last green night", night)
+        self.assertNotIn("the merge named above", night)
+        self.assertIn("the merge named above", push)
+
     def test_its_one_write_is_the_issue_and_it_holds_no_secret(self):
         writes = re.findall(r"(?m)^\s+([a-z-]+): write", self.code)
         self.assertEqual(writes, ["issues"])

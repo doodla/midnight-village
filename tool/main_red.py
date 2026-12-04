@@ -13,7 +13,7 @@ until now nobody was told: the next builder met the failure as if it were theirs
 Run by .github/workflows/main-red.yml after each of main's own runs:
 - a run failed and no issue is open: open ONE issue, "main is red", naming the
   check, the run and the merge it ran on (the first bad one: the run before it
-  on main passed);
+  on main passed; for a night, any merge since the last green night);
 - a run failed and the issue is open: add a line to it;
 - a run passed and the issue is open: when the newest run of every watched
   workflow on main has passed, and its newest nightly run, close it.
@@ -37,6 +37,22 @@ def decide(conclusion: str, issue_open: bool, others_green: bool) -> str:
     if conclusion == "success" and issue_open and others_green:
         return "close"
     return "nothing"
+
+
+def opening(night: bool) -> str:
+    """What a new issue says broke main. A night runs breaks no merge ran, so any merge
+    since the last green night may have."""
+    cause = (
+        "This is the first failing night: any merge since the last green night broke it"
+        if night
+        else "This is the first failing run on main: the merge named above, or it"
+        " together with the one before it, broke it"
+    )
+    return (
+        f"{cause}. Pull requests opened or re-run since then show the same failure and"
+        " it is not theirs.\n\nThis issue closes itself when main's newest runs have"
+        " all passed."
+    )
 
 
 def gh(*args: str) -> str:
@@ -121,10 +137,7 @@ def main() -> int:
             "--title",
             f"{TITLE}: {workflow}",
             "--body",
-            f"{line}\n\nThis is the first failing run on main: the merge named above, or it"
-            " together with the one before it, broke it. Pull requests opened or re-run"
-            " since then show the same failure and it is not theirs.\n\nThis issue closes"
-            " itself when main's newest runs have all passed.",
+            f"{line}\n\n{opening(night=bool(night))}",
         )
         print(f"main is red: opened an issue for {workflow} at {merge}")
     elif action == "add":
