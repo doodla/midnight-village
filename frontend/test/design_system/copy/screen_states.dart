@@ -50,6 +50,15 @@ final _windowOne = <String, List<Object>>{
     if (value.length == 1) 'copied, then $key': [NightCopy.copied, ...value],
 };
 
+/// The team a role is told when it wakes, under its name at night (#341).
+final _team = <String, List<Object>>{
+  'Werewolves': [NightCopy.werewolvesWithYou],
+  'Minion': [NightCopy.werewolves],
+  'Minion, none': [SawCopy.noWerewolves],
+  'Masons': [NightCopy.masonsWithYou],
+  'Mason alone': [SawCopy.onlyYou],
+};
+
 /// "You" on the board, with the board's title (the prompt's): each prompt's
 /// instruction, the Doppelganger's page once her copy is back, and window
 /// 2's second page under any prompt's title.
@@ -64,6 +73,18 @@ final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'window 2 page 2, $key, ${prompt.name}': (prompt, value),
+  for (final MapEntry(key: team, value: told) in _team.entries) ...{
+    'team, $team': (NightPrompt.noChoice, [...told, NightCopy.noChoice]),
+    'copied, then team, $team': (
+      NightPrompt.noChoice,
+      [NightCopy.copied, ...told],
+    ),
+    for (final MapEntry(:key, :value) in _windowOne.entries)
+      'team, $team, window 2 page 2, $key': (
+        NightPrompt.noChoice,
+        [...told, NightCopy.noChoice, ...value],
+      ),
+  },
 };
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
