@@ -90,7 +90,7 @@ gate_extra() {
       uv --version 2>/dev/null
       backend/.venv/bin/python --version 2>/dev/null ;;
     frontend)
-      flutter_root="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)" 2>/dev/null)")")"
+      flutter_root="$(tool/flutter_root.sh 2>/dev/null)"
       cat "$flutter_root/bin/cache/flutter.version.json" 2>/dev/null
       cat "$flutter_root/bin/cache/dart-sdk/version" 2>/dev/null ;;
     guardrails)

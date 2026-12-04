@@ -28,6 +28,7 @@ Run with: uv run --no-project python .claude/guardrails/tests/test_workflows.py
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -284,6 +285,43 @@ class FlutterPin(unittest.TestCase):
     def test_the_scripts_that_fetch_flutter_use_the_reader(self):
         for script in ("frontend/tool/vercel_build.sh", "tool/bootstrap_container.sh"):
             self.assertIn("flutter_pin.sh", (ROOT / script).read_text(), script)
+
+    def test_the_sdk_root_is_the_one_flutter_runs_here(self):
+        """tool/flutter_root.sh names the SDK `flutter` runs: through the shim, the
+        pubspec's pin; a plain `flutter`, the SDK it lives in (tools read Flutter's own
+        sources and version from there)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            pinned = base / "sdks" / "9.9.9" / "bin" / "flutter"
+            plain = base / "plain" / "bin" / "flutter"
+            for sdk in (pinned, plain):
+                sdk.parent.mkdir(parents=True)
+                sdk.write_text("#!/bin/sh\n")
+                sdk.chmod(0o755)
+            (base / "shim").mkdir()
+            (base / "shim" / "flutter").symlink_to(ROOT / "tool" / "flutter_shim.sh")
+            (base / "direct").mkdir()
+            (base / "direct" / "flutter").symlink_to(plain)
+            checkout = base / "checkout" / "frontend"
+            checkout.mkdir(parents=True)
+            (checkout / "pubspec.yaml").write_text(
+                "name: app\nenvironment:\n  flutter: 9.9.9\n"
+            )
+            for path, want in (("shim", pinned), ("direct", plain)):
+                done = subprocess.run(
+                    [str(ROOT / "tool" / "flutter_root.sh")],
+                    cwd=checkout,
+                    capture_output=True,
+                    text=True,
+                    env={
+                        **os.environ,
+                        "PATH": f"{base / path}:/usr/bin:/bin",
+                        "FLUTTER_SDKS": str(base / "sdks"),
+                    },
+                )
+                self.assertEqual(
+                    done.stdout.strip(), str(want.parents[1]), f"{path}: {done.stderr}"
+                )
 
     def test_the_reader_takes_the_environment_pin_and_nothing_else(self):
         cases = {

@@ -23,6 +23,7 @@ environment's setup script does not set up this repository. At every session sta
   `flutter` and `dart` in `/usr/local/bin` are `tool/flutter_shim.sh`: each runs the version
   the nearest pubspec pins, so a worktree on another pin needs no PATH of its own; one not
   installed yet stops with the command that installs it (`tool/flutter_sdk.sh <version>`).
+  A tool that needs the SDK's folder asks `tool/flutter_root.sh`, never the path of `flutter`.
   A hand-over whose change moves the pin draws main with main's Flutter the same way.
 - Postgres 16 with user and password `postgres`/`postgres` (the image has Postgres; the
   password is set by the command). After a container restart it is down: the session-start

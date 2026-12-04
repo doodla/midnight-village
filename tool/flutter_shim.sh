@@ -5,6 +5,7 @@
 # checkout it runs /opt/flutter, the pinned one at bootstrap.
 set -euo pipefail
 name="$(basename "$0")"
+case "$name" in flutter | dart) ;; *) name=flutter ;; esac
 sdks="${FLUTTER_SDKS:-/opt/flutter-sdks}"
 dir="$PWD"
 pubspec=""
@@ -28,5 +29,10 @@ if [ -n "$pubspec" ] && grep -q '^  flutter: *[0-9]' "$pubspec"; then
   }
 else
   sdk=/opt/flutter
+fi
+# tool/flutter_root.sh asks which SDK this would run.
+if [ -n "${FLUTTER_SHIM_ROOT:-}" ]; then
+  echo "$sdk"
+  exit 0
 fi
 exec "$sdk/bin/$name" "$@"
