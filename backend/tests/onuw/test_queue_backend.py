@@ -426,18 +426,19 @@ class TestPresenceChecksOnTheQueue:
 # ── a failing job keeps its timer ────────────────────────────────────────────
 
 
-def _fail_once(real, error="transient"):
+class _FailOnce:
     """Wrap ``real`` so its first call raises and later calls really run."""
-    calls: list[int] = []
 
-    def flaky(*args, **kwargs):
-        calls.append(1)
-        if len(calls) == 1:
-            raise RuntimeError(error)
-        return real(*args, **kwargs)
+    def __init__(self, real, error="transient"):
+        self.real = real
+        self.error = error
+        self.calls: list[int] = []
 
-    flaky.calls = calls  # type: ignore[attr-defined]
-    return flaky
+    def __call__(self, *args, **kwargs):
+        self.calls.append(1)
+        if len(self.calls) == 1:
+            raise RuntimeError(self.error)
+        return self.real(*args, **kwargs)
 
 
 class TestAFailingJobKeepsItsTimer:
@@ -450,7 +451,7 @@ class TestAFailingJobKeepsItsTimer:
         n.start()
         key = key_of(n, "wave:2")
         queue.make_due(key)
-        flaky = _fail_once(night_flow.advance_wave)
+        flaky = _FailOnce(night_flow.advance_wave)
 
         with patch("apps.onuw.night_flow.advance_wave", side_effect=flaky):
             with pytest.raises(RuntimeError, match="transient"):
@@ -477,7 +478,7 @@ class TestAFailingJobKeepsItsTimer:
         )
         key = key_of(n, "voting")
         queue.make_due(key)
-        flaky = _fail_once(voting.reveal_votes)
+        flaky = _FailOnce(voting.reveal_votes)
 
         with patch("apps.onuw.voting.reveal_votes", side_effect=flaky):
             with pytest.raises(RuntimeError):
@@ -499,7 +500,7 @@ class TestAFailingJobKeepsItsTimer:
             game_presence.register_connection(n.game.id, user_id, "chan-f")
         SocketPresence.objects.update(last_seen=timezone.now() - timedelta(seconds=100))
         queue.make_due(key)
-        flaky = _fail_once(game_presence.check_game_presence)
+        flaky = _FailOnce(game_presence.check_game_presence)
 
         with patch("apps.onuw.game_presence.check_game_presence", side_effect=flaky):
             with pytest.raises(RuntimeError):
@@ -528,7 +529,7 @@ class TestAFailingJobKeepsItsTimer:
             disconnected_at=timezone.now() - timedelta(seconds=40)
         )
         queue.make_due(key)
-        flaky = _fail_once(game_presence._evaluate_presence)
+        flaky = _FailOnce(game_presence._evaluate_presence)
 
         with patch("apps.onuw.game_presence._evaluate_presence", side_effect=flaky):
             with pytest.raises(RuntimeError):
@@ -553,7 +554,7 @@ class TestAFailingJobKeepsItsTimer:
         )
         key = f"lobby:{n.game.lobby_id}:host"
         queue.make_due(key)
-        flaky = _fail_once(host._hand_over_if_due)
+        flaky = _FailOnce(host._hand_over_if_due)
 
         with patch("apps.core.host._hand_over_if_due", side_effect=flaky):
             with pytest.raises(RuntimeError):
@@ -577,7 +578,7 @@ class TestRetries:
             due_at=Now() - timedelta(seconds=1)
         )
         token = ScheduledTimer.objects.get(key=key).token
-        flaky = _fail_once(night_flow.advance_wave)
+        flaky = _FailOnce(night_flow.advance_wave)
 
         with patch("apps.onuw.night_flow.advance_wave", side_effect=flaky):
             timers._thread_fire(key, token)  # the timer thread's entry point
@@ -626,14 +627,18 @@ class TestRetries:
             def __class_getitem__(cls, item):
                 return cls
 
-        fake.Message = Message  # type: ignore[attr-defined]
-        fake.RetryAfter = RetryAfter  # type: ignore[attr-defined]
-        fake.subscribe = lambda topic: lambda func: func  # type: ignore[attr-defined]
+        monkeypatch.setattr(fake, "Message", Message, raising=False)
+        monkeypatch.setattr(fake, "RetryAfter", RetryAfter, raising=False)
+        monkeypatch.setattr(
+            fake, "subscribe", lambda topic: lambda func: func, raising=False
+        )
         monkeypatch.setitem(sys.modules, "vercel", types.ModuleType("vercel"))
         monkeypatch.setitem(sys.modules, "vercel.queue", fake)
         worker = importlib.reload(queue_worker)
         try:
-            worker.process = AsyncMock(side_effect=RuntimeError("job failed"))
+            monkeypatch.setattr(
+                worker, "process", AsyncMock(side_effect=RuntimeError("job failed"))
+            )
 
             def message(delivery_count):
                 return SimpleNamespace(

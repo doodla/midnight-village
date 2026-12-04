@@ -59,13 +59,11 @@ media/
 # Testing
 .pytest_cache/
 .coverage
+# one per test process until they are combined (pytest -n)
+.coverage.*
 htmlcov/
 coverage.xml
 *.cover
-
-# Type checking
-.pyrefly/
-.mypy_cache/
 
 # Ruff
 .ruff_cache/

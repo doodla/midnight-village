@@ -20,7 +20,7 @@ TLS handshake on every request would be most of each number.
 
 To set two runs side by side (each run's `deployed-timings` file, unzipped):
 
-    python3 tool/deployed_timing.py compare <before.json> <after.json>
+    uv run tool/deployed_timing.py compare <before.json> <after.json>
 
 Only the standard library.
 """
@@ -72,7 +72,7 @@ class KeptOpen:
                 connection.request(method, path, body=data, headers=headers or {})
                 answer = connection.getresponse()
                 raw = answer.read()
-            except (http.client.HTTPException, OSError):
+            except http.client.HTTPException, OSError:
                 self.close(who)
                 if new or attempt == 2:
                     raise

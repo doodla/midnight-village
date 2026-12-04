@@ -130,13 +130,9 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `breathe` | easeInOutSine | `Ambient`'s default curve: a breath, slow at both ends |
 | `restLeast`, `restMost` | 8 s, 16 s | How long something that idles rests, still, between bursts: a length in this range taken from its own id, the same on every phone |
 
-Every tappable part is to press through `Pressable` (`frontend/lib/design_system/feel/press.dart`: down on the pointer-down, `press` on `curve`; up over `quick` on `land`).
-(the list: `frontend/lib/design_system/README.md`).
-Everything that loops goes through `Ambient` (`frontend/lib/design_system/feel/ambient.dart`; its doc comment holds the
-rules): an effect is a small layer over a still picture, played in bursts with true rests between (`restLeast` to
-`restMost`); only a wait's sign loops without rest (`Ambient.continuous`); teaching is finite (the hold cue breathes
-three times, then stands still); a touch anywhere ends every burst at once; nothing runs hidden, covered or under
-reduce motion. Both are in `frontend/lib/design_system/README.md`, "Press and Ambient".
+Every tappable part presses through `Pressable` (`frontend/lib/design_system/feel/press.dart`), and everything that
+loops goes through `Ambient` (`frontend/lib/design_system/feel/ambient.dart`); their doc comments hold the rules, and
+`frontend/lib/design_system/README.md`, "Press and Ambient", the rest.
 
 Their own constants (not `Motion`): `PaperFlip` (`frontend/lib/design_system/primitives/paper_flip.dart`, the one card
 turn-over: turning to the face `PaperFlip.turn` = `quick` 160 ms, back to the cover

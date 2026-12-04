@@ -24,17 +24,21 @@ of the live branches, no secret but the key it pushes them with, and it runs too
 build uses.
 
 No YAML library: the workflows are plain enough to read by indentation.
-Run with: python3 .claude/guardrails/tests/test_workflows.py
+Run with: uv run --no-project python .claude/guardrails/tests/test_workflows.py
 """
 
 import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
 PUBLISHING = ["android-download.yml"]
 ALL_WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 # The merge wall's workflows: every pull request runs them, their jobs are the required checks.
@@ -126,9 +130,9 @@ def job_names():
             if not axis:
                 names.append(name)
                 continue
-            values = re.search(rf"^\s+{axis.group(1)}:\s*\[(.*?)\]", text, re.M).group(
-                1
-            )
+            listed = re.search(rf"^\s+{axis.group(1)}:\s*\[(.*?)\]", text, re.M)
+            assert listed, f"{wf}: matrix axis {axis.group(1)} lists no values"
+            values = listed.group(1)
             for v in (v.strip() for v in values.split(",")):
                 names.append(re.sub(r"\$\{\{\s*matrix\.\w+\s*\}\}", v, name))
     return names
@@ -193,7 +197,7 @@ class Gates(unittest.TestCase):
 
     def test_a_gate_always_runs_and_passes_only_on_success_of_every_part(self):
         for name, part, gate, jobs in self.gates():
-            body = "\n".join(l.split("#", 1)[0] for l in jobs[gate].splitlines())
+            body = "\n".join(line.split("#", 1)[0] for line in jobs[gate].splitlines())
             self.assertRegex(
                 body,
                 r"(?m)^    if:\s*\$\{\{\s*always\(\)\s*\}\}\s*$",
@@ -207,7 +211,7 @@ class Gates(unittest.TestCase):
             self.assertNotRegex(body, r"\|\|\s*true")
 
     def test_a_part_cannot_pass_by_being_allowed_to_fail(self):
-        for name, part, gate, jobs in self.gates():
+        for name, part, _gate, jobs in self.gates():
             self.assertNotIn("continue-on-error", jobs[part], f"{name}: {part}")
 
     def test_the_widget_tests_parts_cover_the_whole_suite(self):
@@ -229,7 +233,9 @@ class Gates(unittest.TestCase):
 class WorkflowShape(unittest.TestCase):
     def test_no_path_filters(self):
         for wf in WORKFLOWS:
-            text = "\n".join(l.split("#", 1)[0] for l in wf.read_text().splitlines())
+            text = "\n".join(
+                line.split("#", 1)[0] for line in wf.read_text().splitlines()
+            )
             self.assertIsNone(
                 re.search(r"^\s*paths(-ignore)?:", text, re.M),
                 f"{wf.name} filters on paths: a required check that does not start blocks the merge",
@@ -275,7 +281,9 @@ class WorkflowShape(unittest.TestCase):
         and the spec branch's own run after each merge sees two tickets that break each
         other, as main's does; what deploys, publishes or watches stays main's alone."""
         for wf in ALL_WORKFLOWS:
-            code = "\n".join(l.split("#", 1)[0] for l in wf.read_text().splitlines())
+            code = "\n".join(
+                line.split("#", 1)[0] for line in wf.read_text().splitlines()
+            )
             if wf in WORKFLOWS:
                 for event in ("push", "pull_request"):
                     self.assertRegex(
@@ -287,13 +295,117 @@ class WorkflowShape(unittest.TestCase):
             self.assertNotIn("spec/", code, f"{wf.name} runs for a spec branch")
 
 
+DESCRIPTION_ENV = "PR_BODY: ${{ github.event.pull_request.body }}"
+
+
+def reads_the_description(tool, seen=None):
+    """`tool/<tool>` or a tool it imports reads `PR_BODY`."""
+    seen = set() if seen is None else seen
+    found = ROOT / "tool" / tool
+    if tool in seen or not found.is_file():
+        return False
+    seen.add(tool)
+    text = found.read_text()
+    imported = re.findall(r"(?m)^\s*(?:from|import)\s+(\w+)", text)
+    return "PR_BODY" in text or any(
+        reads_the_description(f"{name}.py", seen) for name in imported
+    )
+
+
+def description_readers():
+    """The recipes that run a tool reading the pull request's description (`PR_BODY`),
+    read from the justfiles and the tools: no list here."""
+    readers = set()
+    for j in JUSTFILES:
+        recipe = None
+        for line in (ROOT / j).read_text().splitlines():
+            head = re.match(r"^@?([a-z][a-z0-9_-]*)\b[^:=]*:(?!=)", line)
+            if head:
+                recipe = head.group(1)
+            elif recipe and line[:1] in (" ", "\t"):
+                if any(
+                    reads_the_description(tool)
+                    for tool in re.findall(r"\btool/(\w+\.py)\b", line)
+                ):
+                    readers.add(recipe)
+            elif line.strip() and not line.startswith("#"):
+                recipe = None
+    return readers
+
+
+def reader_steps(text, readers):
+    """(line, recipe, code without comments) for each step that runs a reader recipe."""
+    for job in jobs_of(text).values():
+        for step in re.split(r"(?m)^(?=      - )", job):
+            code = "\n".join(line.split("#", 1)[0] for line in step.splitlines())
+            ran = re.findall(r"(?:^|[\s\"'`(])just\s+([a-z][a-z0-9_-]*)", code)
+            for recipe in sorted(set(ran) & readers):
+                yield text[: text.index(step)].count("\n") + 1, recipe, code
+
+
+def description_problems(name, text, readers):
+    """Every step that runs a recipe reading the description is given it, and the workflow
+    runs again when the description is edited (fixing it is how such a step goes green)."""
+    problems = []
+    for n, recipe, code in reader_steps(text, readers):
+        if DESCRIPTION_ENV not in code:
+            problems.append(
+                f"{name}:{n}: the step running `just {recipe}` is not given the"
+                f" description. Fix: add `env:` with `{DESCRIPTION_ENV}`"
+            )
+        types = re.search(r"(?m)^  pull_request:\n(?:    .*\n)*?    types:.*", text)
+        if not types or "edited" not in types.group(0):
+            problems.append(
+                f"{name}:{n}: `just {recipe}` reads the description, but editing it"
+                " does not run the workflow again. Fix: `types: [opened,"
+                " synchronize, reopened, edited]` under `pull_request:`"
+            )
+    return problems
+
+
+class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
+    """A step that judges a pull request by its description is given it: pull request #332
+    removed a break, named it, and failed twice, because "The guards bite" (Backend Checks)
+    and "The app's guards bite" (Analyze and Format) were never given `PR_BODY`."""
+
+    def test_the_readers_are_found_in_the_code(self):
+        self.assertLessEqual({"prove-guards", "guard-edits"}, description_readers())
+
+    def test_every_step_that_reads_the_description_is_given_it(self):
+        readers, seen = description_readers(), 0
+        for wf in ALL_WORKFLOWS:
+            text = wf.read_text()
+            seen += len(list(reader_steps(text, readers)))
+            with self.subTest(workflow=wf.name):
+                self.assertEqual(description_problems(wf.name, text, readers), [])
+        self.assertGreaterEqual(seen, 3)
+
+    def test_a_deliberate_break_is_caught_and_says_the_fix(self):
+        broken = (
+            "on:\n  pull_request:\n    branches: [main]\n"
+            "jobs:\n"
+            "  tests:\n"
+            "    name: Tests\n"
+            "    steps:\n"
+            "      - name: The guards bite\n"
+            "        run: just prove-guards --runner flutter\n"
+            "      - name: Lint\n"
+            "        run: just check\n"
+        )
+        problems = description_problems("x.yml", broken, {"prove-guards"})
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(problems[0].startswith("x.yml:8: "), problems[0])
+        self.assertIn(DESCRIPTION_ENV, problems[0])
+        self.assertIn("edited", problems[1])
+
+
 class WorkflowPublishing(unittest.TestCase):
     """The Android download: a publisher, not a check."""
 
     def setUp(self):
         self.path = ROOT / ".github" / "workflows" / PUBLISHING[0]
         self.text = self.path.read_text()
-        self.code = "\n".join(l.split("#", 1)[0] for l in self.text.splitlines())
+        self.code = "\n".join(line.split("#", 1)[0] for line in self.text.splitlines())
 
     def test_exists_and_is_set_apart(self):
         self.assertIn(self.path, ALL_WORKFLOWS)
@@ -375,9 +487,12 @@ class WorkflowPublishing(unittest.TestCase):
             "https://github.com/doodla/midnight-village/releases/download/"
             "android-latest/midnight-village.apk",
         )
-        # The single-page rewrite stays; Vercel answers redirects before rewrites.
-        (rewrite,) = cfg["rewrites"]
+        # The single-page rewrite stays, last; Vercel answers redirects before rewrites.
+        # The ones before it are the try-it links' (/next/, ...), each to its own page.
+        *tried, rewrite = cfg["rewrites"]
         self.assertEqual(rewrite["destination"], "/index.html")
+        for r in tried:
+            self.assertRegex(r["destination"], r"^/[a-z0-9-]+/index\.html$")
         # Which paths it takes (app routes only; a removed picture is a 404) is
         # judged on what Vercel compiles from the file: frontend/tool/web_smoke/
         # routes.test.cjs, run by "Web page smoke".
@@ -389,7 +504,7 @@ class WorkflowAfterMerge(unittest.TestCase):
     def setUp(self):
         self.path = ROOT / ".github" / "workflows" / AFTER_MERGE[0]
         self.text = self.path.read_text()
-        self.code = "\n".join(l.split("#", 1)[0] for l in self.text.splitlines())
+        self.code = "\n".join(line.split("#", 1)[0] for line in self.text.splitlines())
 
     def test_exists_and_is_set_apart(self):
         self.assertIn(self.path, ALL_WORKFLOWS)
@@ -490,7 +605,7 @@ def write_token_problems(name, text):
     pinned by commit (a moved tag would run new code with that token), a pin without
     its version beside it, a checkout that keeps the token on disk in a job that never
     pushes with git."""
-    code = "\n".join(l.split("#", 1)[0] for l in text.splitlines())
+    code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
     everyone_writes = bool(re.search(r": write\b", code.split("\njobs:")[0]))
     problems = []
     raw_jobs = jobs_of(text)
@@ -566,20 +681,17 @@ class WorkflowMainIsRed(unittest.TestCase):
     def setUp(self):
         self.path = ROOT / ".github" / "workflows" / WATCHING[0]
         self.text = self.path.read_text()
-        self.code = "\n".join(l.split("#", 1)[0] for l in self.text.splitlines())
-        spec = __import__("importlib.util").util.spec_from_file_location(
-            "main_red", ROOT / "tool" / "main_red.py"
-        )
-        self.tool = __import__("importlib.util").util.module_from_spec(spec)
-        spec.loader.exec_module(self.tool)
+        self.code = "\n".join(line.split("#", 1)[0] for line in self.text.splitlines())
+        self.tool = by_path.load(ROOT / "tool" / "main_red.py")
 
     def test_exists_and_is_set_apart(self):
         self.assertIn(self.path, ALL_WORKFLOWS)
         self.assertNotIn(self.path, WORKFLOWS)
 
     def test_it_watches_every_workflow_that_runs_on_main_by_its_real_name(self):
-        named = re.search(r"workflows: \[(.*?)\]", self.code).group(1)
-        watched = re.findall(r'"([^"]+)"', named)
+        named = re.search(r"workflows: \[(.*?)\]", self.code)
+        assert named, "the watcher names no workflows"
+        watched = re.findall(r'"([^"]+)"', named.group(1))
         runs_on_main = []
         for wf in ALL_WORKFLOWS:
             text = wf.read_text()
@@ -588,7 +700,9 @@ class WorkflowMainIsRed(unittest.TestCase):
             if re.search(
                 r'(?m)^  push:\s*\n    branches: \["main"(, "spec/\*\*")?\]', text
             ):
-                runs_on_main.append(re.search(r"(?m)^name:\s*(.+?)\s*$", text).group(1))
+                name = re.search(r"(?m)^name:\s*(.+?)\s*$", text)
+                assert name, f"{wf}: no name"
+                runs_on_main.append(name.group(1))
         self.assertEqual(sorted(watched), sorted(runs_on_main))
         self.assertEqual(sorted(self.tool.WATCHED), sorted(watched))
 
@@ -622,6 +736,63 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertEqual(decide("success", True, False), "nothing")
         self.assertEqual(decide("success", False, True), "nothing")
         self.assertEqual(decide("cancelled", False, False), "nothing")
+
+
+def setup_uv_versions(text: str) -> list[str | None]:
+    """The `version:` each setup-uv step asks for, None for a step that asks for none."""
+    lines = text.splitlines()
+    found: list[str | None] = []
+    for i, line in enumerate(lines):
+        if "uses: astral-sh/setup-uv@" not in line:
+            continue
+        indent = len(line) - len(line.lstrip())
+        version = None
+        for later in lines[i + 1 :]:
+            if later.strip() and len(later) - len(later.lstrip()) < indent:
+                break
+            asked = re.match(r'\s+version:\s*"?([^"\s]+)"?\s*$', later)
+            if asked:
+                version = asked.group(1)
+        found.append(version)
+    return found
+
+
+class OneUv(unittest.TestCase):
+    """Every workflow installs the same exact uv, the one the repo's uv.toml allows."""
+
+    def test_every_setup_uv_step_pins_one_exact_version(self):
+        versions = {wf.name: setup_uv_versions(wf.read_text()) for wf in ALL_WORKFLOWS}
+        asked = [v for vs in versions.values() for v in vs]
+        self.assertGreaterEqual(len(asked), 9, versions)
+        self.assertNotIn(None, asked, f"a setup-uv step pins no version: {versions}")
+        self.assertEqual(len(set(asked)), 1, f"setup-uv versions differ: {versions}")
+        self.assertRegex(asked[0] or "", r"^\d+\.\d+\.\d+$")
+
+    def test_the_pinned_uv_meets_the_repo_s_required_version(self):
+        floor = re.search(
+            r'(?m)^required-version = ">=(\d+)\.(\d+)(?:\.(\d+))?"$',
+            (ROOT / "uv.toml").read_text(),
+        )
+        assert floor, "uv.toml: no required-version floor"
+        pinned = setup_uv_versions(
+            (ROOT / ".github/workflows/backend-tests.yml").read_text()
+        )[0]
+        assert pinned, "backend-tests.yml: setup-uv pins no version"
+        least = tuple(int(n or 0) for n in floor.groups())
+        self.assertGreaterEqual(tuple(int(n) for n in pinned.split(".")), least)
+
+    def test_a_step_without_a_version_is_seen(self):
+        text = (
+            "      - name: Install uv\n"
+            "        uses: astral-sh/setup-uv@v5\n"
+            "        with:\n"
+            "          enable-cache: true\n"
+            "      - name: Next\n"
+            "        uses: astral-sh/setup-uv@v5\n"
+            "        with:\n"
+            '          version: "0.11.32"\n'
+        )
+        self.assertEqual(setup_uv_versions(text), [None, "0.11.32"])
 
 
 if __name__ == "__main__":

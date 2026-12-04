@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Rehearse the live-branch rule on a scratch branch before it guards the real ones.
 
 Run by .github/workflows/live-rehearsal.yml (a button: "Run workflow"), after the owner

@@ -10,16 +10,36 @@
 # PHONE_FRAMES_FRONTEND=<a frontend folder> measures another checkout's app, and
 # PHONE_FRAMES_BACKEND=<a checkout> serves another checkout's server
 # (`just speed-verdict` uses both: one checkout per side).
+# PHONE_FRAMES_DEFINES="NAME=value ..." adds --dart-define's, PHONE_FRAMES_FLAGS="..."
+# adds other `flutter build web` flags (e.g. --wasm; split at spaces, no quotes), and
+# PHONE_FRAMES_HEADERS="Name: value; Name: value" are sent by the app's file server on
+# every response (a value cannot hold `;`: app_server.py checks them before the build).
+# Defines and flags are in the build's stamp and name its folder
+# (frontend/build/phone_frames_<hash>/, beside the plain one); headers are not: they do
+# not change the build.
+# PHONE_FRAMES_LINK=<name> builds a try-it link as the deploy does: its flags and headers
+# from the measured checkout's frontend/tool/try_it_build.sh, --no-web-resources-cdn, no
+# service worker (served at /, not /<name>/). docs/dev/chrome-performance.md,
+# "The try-it builds": PHONE_FRAMES_LINK=next (wasm) or next-msaa just phone-frames ...
 # It stops everything it started when it ends, however it ends.
 # Not in the required checks: it needs Chrome, a web build and a few minutes.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 case " $* " in
   # The moments, from the script itself: nothing to build or serve.
-  *" --list "*) exec python3 "$root/tool/phone_frames/script.py" "$@" ;;
+  *" --list "*) exec uv run --quiet --no-project "$root/tool/phone_frames/script.py" "$@" ;;
 esac
 front=${PHONE_FRAMES_FRONTEND:-$root/frontend}
-free() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+app_server() { uv run --quiet --no-project python -I "$root/tool/phone_frames/app_server.py" "$@"; }
+link_flags=""
+headers=${PHONE_FRAMES_HEADERS:-}
+if [ -n "${PHONE_FRAMES_LINK:-}" ]; then
+  said=$(app_server link "$front/tool/try_it_build.sh" "$PHONE_FRAMES_LINK") || { echo "$said"; exit 2; }
+  link_flags="--no-web-resources-cdn ${said%%$'\n'*}"
+  headers="${said#*$'\n'}${headers:+; $headers}"
+fi
+app_server check "$headers" || exit 2
+free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 # The backend's own port, a free one, so two runs never meet on one backend
 # (the build names its server: a new port is a new build unless pinned).
 api_port=${PHONE_FRAMES_PORT:-$(free)}
@@ -63,40 +83,43 @@ set -m
 backend=$!
 set +m
 
-web="$front/build/phone_frames/web"
 # PHONE_FRAMES_DEFINES="NAME=value ...": more --dart-define's for the build, e.g.
 # FIELD_QUIET=true for the live app's quiet field recorder (a build here has no
 # commit, so it is off unless asked: lib/design_system/perf/field_start.dart).
 defines=()
 for define in ${PHONE_FRAMES_DEFINES:-}; do defines+=("--dart-define=$define"); done
+flags=()
+for flag in $link_flags ${PHONE_FRAMES_FLAGS:-}; do flags+=("$flag"); done
+kind="${PHONE_FRAMES_DEFINES:-}|${PHONE_FRAMES_LINK:+link:$PHONE_FRAMES_LINK }${PHONE_FRAMES_FLAGS:-}"
+folder=phone_frames
+if [ "$kind" != "|" ]; then folder="phone_frames_$(printf '%s' "$kind" | sha1sum | cut -c1-8)"; fi
+web="$front/build/$folder/web"
 inputs=(lib web pubspec.yaml pubspec.lock assets)
 tree=$(cd "$front" && git rev-parse "${inputs[@]/#/HEAD:./}" | sha1sum | cut -c1-12)
 # The link a table's QR carries: one origin, never visited, so two films draw one QR
 # (the page's own origin has this run's free port in it).
 link=http://phone-frames.invalid
 stamp="$tree-$(git -C "$front" status --porcelain -- "${inputs[@]}" | sha1sum | cut -c1-8)-$api_port-$link-${PHONE_FRAMES_DEFINES:-}"
+if [ -n "${PHONE_FRAMES_FLAGS:-}${PHONE_FRAMES_LINK:-}" ]; then stamp="$stamp-flags:${flags[*]}"; fi
 if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
   echo "[phone-frames] building the web app (release, as tool/vercel_build.sh) for it"
   rm -rf "$web"
-  (cd "$front" && flutter build web --release --dart-define=ENV=prod \
+  (cd "$front" && flutter build web ${flags[@]+"${flags[@]}"} --release --dart-define=ENV=prod \
     --dart-define=API_ORIGIN="http://127.0.0.1:$api_port" --dart-define=BUILD_COMMIT= \
     --dart-define=PUBLIC_ORIGIN="$link" \
     ${defines[@]+"${defines[@]}"} \
     --output "$web" > "$work/build.log" 2>&1) || { tail -30 "$work/build.log"; exit 2; }
+  if [ -n "${PHONE_FRAMES_LINK:-}" ]; then
+    # As try_it_build.sh does: the page is told there is no service worker.
+    grep -qF 'var workers = navigator.serviceWorker;' "$web/index.html" ||
+      { echo "[phone-frames] its page registers its service worker some other way: see tool/try_it_build.sh"; exit 2; }
+    sed -i 's|var workers = navigator.serviceWorker;|var workers = null;|' "$web/index.html"
+    rm -f "$web/flutter_service_worker.js"
+  fi
   echo "$stamp" > "$web/.phone_frames"
 fi
 
-python3 -I -c '
-import http.server, os, sys
-root, port = sys.argv[1], int(sys.argv[2])
-class H(http.server.SimpleHTTPRequestHandler):
-    def __init__(s, *a, **k): super().__init__(*a, directory=root, **k)
-    def send_head(s):
-        if not os.path.exists(s.translate_path(s.path)): s.path = "/index.html"
-        return super().send_head()
-    def log_message(s, *a): pass
-http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
-' "$web" "$app_port" &
+uv run --quiet --no-project python -I "$root/tool/phone_frames/app_server.py" serve "$web" "$app_port" "$headers" &
 server=$!
 
 for _ in $(seq 1 120); do
@@ -109,6 +132,6 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
   [ -x "$c" ] && chrome=$c && break
 done
 cd "$root"
-uv run --no-project --with playwright --with httpx --with pillow python tool/phone_frames/phone_frames.py \
+uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/phone_frames/phone_frames.py \
   --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"

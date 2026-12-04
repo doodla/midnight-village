@@ -43,7 +43,7 @@ class PlayerListView(APIView):
         # Look up game
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -118,9 +118,11 @@ RECENT_GAMES_MAX = 10
 
 def _recent_games_limit(raw: str | None) -> int:
     """``?limit=`` clamped to 1..10; a missing or unreadable value is the default."""
+    if raw is None:
+        return RECENT_GAMES_DEFAULT
     try:
-        return max(1, min(int(raw), RECENT_GAMES_MAX))  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+        return max(1, min(int(raw), RECENT_GAMES_MAX))
+    except ValueError:
         return RECENT_GAMES_DEFAULT
 
 
@@ -148,9 +150,10 @@ class RecentGamesView(APIView):
             outcomes = pr.game.results.get("player_outcomes", {})
             games.append(
                 {
-                    "game_id": str(pr.game_id),  # type: ignore[attr-defined]
+                    "game_id": str(pr.game_id),
                     "ended_at": wire_time(pr.game.updated_at),
-                    "player_count": pr.player_count,  # type: ignore[attr-defined]
+                    # Set by .annotate() on the query.
+                    "player_count": pr.player_count,  # ty: ignore[missing-attribute]
                     "winning_teams": list(pr.game.results.get("winning_teams", [])),
                     "you_won": outcomes.get(str(request.user.id)) == "win",
                     "token": pr.token,
@@ -179,7 +182,7 @@ class ResultsView(APIView):
         # Look up game
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,

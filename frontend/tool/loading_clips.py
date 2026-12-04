@@ -1,4 +1,10 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """Puts the frames of `test_screens/loading_clips_test.dart` together as looping
 animated WebPs (390 wide, each under 1.2 MB).
 
@@ -7,6 +13,7 @@ usage: tool/loading_clips.py <frames dir> <out dir>
 Each clip is a folder of `NNN-<ms>.png` (how long that frame stays). The
 quality is lowered until the file is under the limit.
 """
+
 import sys
 from pathlib import Path
 
@@ -32,7 +39,9 @@ def build(folder: Path, out: Path) -> None:
         )
         if target.stat().st_size < LIMIT:
             break
-    print(f"{target}  {len(images)} frames  {target.stat().st_size // 1024} KB  q{quality}")
+    print(
+        f"{target}  {len(images)} frames  {target.stat().st_size // 1024} KB  q{quality}"
+    )
 
 
 def main() -> None:

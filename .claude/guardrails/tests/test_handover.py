@@ -1,26 +1,24 @@
 """`just handover` (tool/handover.py): what it refuses, and what its file says.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
-import importlib.util
 import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location(
-        "handover", REPO / "tool" / "handover.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(REPO / "tool" / "handover.py")
     module.ROOT = root
     return module
 
@@ -268,45 +266,32 @@ class TheFile(unittest.TestCase):
         self.assertIn("**No spec file changed**", text)
         self.assertIn("owner-feedback.md` was not changed", text)
 
+    def test_a_removed_break_needs_its_line_like_a_guard(self):
+        """Off a pull request prove-guards only says it, so the builder learned it from a
+        red check on GitHub (#332): the hand-over lists it beside the guard files."""
+        gone = "the_whole_app_cross_origin_isolated"
+        found = {
+            "guards": [],
+            "breaks": [
+                [gone, f"{gone} is gone"],
+                ["x_test.dart", "x_test.dart was added to NOT_YET_PROVED"],
+            ],
+            "words": [],
+            "specs": [],
+            "screen_code": [],
+            "owner_feedback": False,
+        }
+        _, text = self.write(tip([done("analyze")], self.DRAWN, found))
+        self.assertIn("Guards changed", text)
+        self.assertIn(f"- {gone}: <why, in a sentence>   ({gone} is gone)", text)
+        self.assertIn("- x_test.dart: <why, in a sentence>", text)
+        self.assertNotIn("No guard file is edited", text)
+
 
 class Pictures(unittest.TestCase):
     """The pictures belong to their step: kept with it, drawn again with it, and READY
-    never describes contact sheets that are not there."""
-
-    def test_pictures_drawn_on_this_commit_are_not_drawn_again(self):
-        pictures = load(REPO).tool("handover_pictures")
-        drawn = []
-        pictures.draw = (
-            lambda checkout, states, w, h, out, what: drawn.append(what) or True
-        )
-        pictures.base_checkout = lambda base: Path("/nowhere")
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)
-            real_run = pictures.subprocess.run
-            pictures.subprocess.run = lambda *a, **k: type(
-                "Done",
-                (),
-                {
-                    "returncode": 0,
-                    "stdout": '{"changed": [], "new": [], "missing": [], "sheets": []}',
-                    "stderr": "",
-                },
-            )()
-            try:
-                for size in pictures.SIZES:
-                    (out / "run-aaaaaaaaaaaa" / f"{size[0]}x{size[1]}").mkdir(
-                        parents=True
-                    )
-                with contextlib.redirect_stdout(io.StringIO()):
-                    pictures.pictures(["09-vote"], "base", out, "a" * 40)
-                    first = len(drawn)
-                    pictures.pictures(["09-vote"], "base", out, "a" * 40)
-                    self.assertEqual(first, 4)
-                    self.assertEqual(len(drawn), 4, "the second run drew nothing again")
-                    pictures.pictures(["09-vote", "08-talk"], "base", out, "a" * 40)
-                    self.assertEqual(len(drawn), 8)
-            finally:
-                pictures.subprocess.run = real_run
+    never describes contact sheets that are not there (what is drawn and when:
+    test_handover_pictures.py)."""
 
     def kept(self, tmp: Path, again: bool, sheet_there: bool = True) -> dict:
         """A tip whose pictures passed and whose harness failed, as `just handover

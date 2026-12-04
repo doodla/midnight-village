@@ -53,11 +53,11 @@ _test *args:
     {{backend_just}} test-backend {{args}}
     @{{ if args == "" { "just test-guardrails" } else { "true" } }}
 
-# Run the .claude/ hook tests: guardrails (python3 >= 3.11), the workflows' recipes and the commit gate's routing.
+# Run the .claude/ hook tests: guardrails (Python 3.14 through uv), the workflows' recipes and the commit gate's routing.
 # Side by side as the commit gate runs them, without Flutter and Dart as in GitHub's "Backend Checks"
 # (which runs this): a test that fails only beside another, or needs them, fails here (tool/guardrail_run.py).
 test-guardrails:
-    python3 tool/guardrail_run.py
+    uv run --quiet tool/guardrail_run.py
 
 # When the change has a migration: the previous build's own tests on a database built by
 # this change's migrations (the live server migrates while the previous build serves).
@@ -139,7 +139,7 @@ gate-full *blocks:
 # The TLA+ model checks (docs/dev/models/README.md): each model's run script in turn, each a
 # step of one job for a helper. Needs TLA2TOOLS. Usage: just models [night2 phone/day ...]
 models *args:
-    @tool/jobs.py front models -- tool/heavy.py --name models -- python3 tool/models.py {{args}}
+    @tool/jobs.py front models -- tool/heavy.py --name models -- tool/models.py {{args}}
 
 # Re-record contract_samples/ from the real server (see backend/tests/README.md)
 samples:
@@ -169,17 +169,17 @@ phone-frames *args:
 # One bot game filmed at the owner's phone width (411), the branch (default HEAD) merged with main beside main's own film (made once per main commit, kept): strips side by side, READ-ME-FIRST.md (what differs, changed pages first), rules.md (what the play-tester judges by) and changed.json, in frontend/build/play-through/<branch>/; one slot of the heavy queue. Exit 0 filmed or nothing a player sees changed, 3 a moment lost (named), 2 not played or the merge has conflicts. Usage: just play-through [<branch>] [--always] [--table four] [--moments a,b] [--slow-at a,b] [--intent <file or words>]
 [positional-arguments]
 play-through *args:
-    tool/jobs.py front play-through -- tool/heavy.py --name play-through -- python3 tool/phone_frames/play_through.py "$@"
+    tool/jobs.py front play-through -- tool/heavy.py --name play-through -- tool/phone_frames/play_through.py "$@"
 
 # The play-tester's exam (issue #236; tool/play_exam.py): prepare plays eleven folders (about an hour), refresh rebuilds them unplayed, score judges the saved reports per model, a reader's read outside its folder voiding its report. Usage: just play-exam prepare|refresh --key-dir <dir> [--out <dir>] | just play-exam score <reports> --key-dir <dir> --transcripts <dir>
 [positional-arguments]
 play-exam *args:
-    python3 tool/play_exam.py "$@"
+    uv run --quiet tool/play_exam.py "$@"
 
 # Is a change faster or slower on a phone? <base> against <head> (default: this tree), alternated, N runs a side, one command holding every slot of the heavy queue: per moment better / level / worse with each side's median and range, a sentence for the owner, verdict.json beside it. Exit 0 when measured, whatever the verdict. It holds the whole machine about 34 min (no other heavy job runs): run it when nothing else does, never as a routine step. Usage: just speed-verdict origin/main [<head>] [--moments a,b] [--runs N] | just speed-verdict --list
 [positional-arguments]
 speed-verdict *args:
-    @tool/jobs.py front speed-verdict -- python3 tool/phone_frames/speed_verdict.py "$@"
+    @tool/jobs.py front speed-verdict -- uv run --quiet tool/phone_frames/speed_verdict.py "$@"
 
 # On the real game in Chrome, CPU 1x and 4x, idle and busy: quick touches tap, held ones hold, on every part with a hold (tool/tap_hold/parts.py); own backend. Usage: just tap-hold [part,...] [--touches n]; TAP_HOLD_BREAK=1 builds the break
 tap-hold *args:
@@ -187,11 +187,11 @@ tap-hold *args:
 
 # The live server's round trips and socket events, with three throwaway guests at one throwaway table (read-mostly, no load)
 phone-frames-live *args:
-    python3 tool/phone_frames/live_rtt.py {{args}}
+    uv run --quiet tool/phone_frames/live_rtt.py {{args}}
 
 # What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--json] [--api origin]
 field-report *args:
-    python3 tool/field_report.py {{args}}
+    uv run --quiet tool/field_report.py {{args}}
 
 # Boot the harness backend, then run the end-to-end harness (API + UI runners)
 # against it and tear it down (needs Postgres; see docs/dev/debug-harness/)
@@ -226,6 +226,7 @@ typecheck:
 
 # Every fast check GitHub's Backend Checks runs first. The backend's quality checks, the instruction files' paths and recipes,
 # that no source file has grown past what can be read whole (tool/check_file_sizes.py),
+# that nothing names a Python tool uv, ruff and ty replaced (tool/astral_only.py),
 # that no line of the notes is so long that two branches clash on it (tool/doc_lines.py),
 # that what each agent must read stays within its limit (tool/context_budget.py),
 # and that the facts the notes state about the code are what the code says (tool/gen_docs.py)
@@ -235,6 +236,7 @@ check:
     tool/copy_page.py --check-spec
     tool/check_instruction_links.sh
     tool/check_file_sizes.py
+    tool/astral_only.py
     tool/doc_lines.py
     tool/root_recipes.py
     tool/context_budget.py
@@ -533,3 +535,15 @@ check-backend *args:
 # (backend) The backend's tests; with arguments only those, without the coverage floor.
 test-backend *args:
     {{backend_just}} test-backend {{args}}
+
+# (frontend) the web smoke and the links in Chromium (tool/web_smoke/try_it_run.sh). About 12 minutes.
+try-it-check *args:
+    {{frontend_just}} try-it-check {{args}}
+
+# (frontend) Usage: just flutter-test-times [top]
+flutter-test-times *args:
+    {{frontend_just}} flutter-test-times {{args}}
+
+# (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
+test-privacy-wide *args:
+    {{backend_just}} test-privacy-wide {{args}}

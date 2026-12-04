@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """A guard counts only if a recorded deliberate break proves it bites.
 
@@ -32,8 +36,9 @@ run prints its first error lines, then its last. `just prove-guards` fails when:
   broken, so a kill that is not the promise's own assertion would be counted;
 - a file marked `Guard file` kills no break, or every break naming it ran and none saw a
   test in it fail;
-- the list grew where it may only shrink (tool/breaks_rules.py), or a break cannot run
-  on GitHub (no Flutter where Flutter breaks are asked for).
+- the list grew where it may only shrink and the pull request's description does not say
+  why (tool/breaks_rules.py; elsewhere that is only said), or a break cannot run on
+  GitHub (no Flutter where Flutter breaks are asked for).
 
 usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] [--jobs n] [name...]
 """
@@ -50,6 +55,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from queue import Queue
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -57,12 +63,12 @@ import breaks_verdict as verdicts  # noqa: E402
 from breaks_app import APP  # noqa: E402
 from breaks_kit import PROMISES, Break, NoLongerApplies, apply_edit  # noqa: E402
 from breaks_rules import (  # noqa: E402
+    description_rule,
     git,
     guard_files,
     list_problems,
     lists_at,
     reads,
-    shrink_problems,
     was_guard_on,
 )
 from breaks_server import SERVER  # noqa: E402
@@ -70,7 +76,7 @@ from breaks_tools import NOT_YET_PROVED, TOOLS  # noqa: E402
 from change_base import change_base  # noqa: E402
 
 BREAKS: tuple[Break, ...] = SERVER + TOOLS + APP
-RUNNERS = ("backend", "guardrails", "cmd", "flutter")
+RUNNERS: tuple[str, ...] = ("backend", "guardrails", "cmd", "flutter")
 # what a copy needs beyond the tracked files to run the tests
 EXTRAS = (
     "backend/.env",
@@ -135,7 +141,7 @@ def make_copy(dest: Path, root: Path = ROOT) -> None:
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
-    quiet = {"capture_output": True, "check": True, "cwd": dest}
+    quiet: dict[str, Any] = {"capture_output": True, "check": True, "cwd": dest}
     subprocess.run(["bash", "tool/ensure_env.sh"], **quiet)
     subprocess.run(["git", "init", "-q"], **quiet)
     subprocess.run(["git", "add", "-A"], **quiet)
@@ -215,7 +221,7 @@ def judge(m: Break, code: int, output: str, killer: str, folder: Path):
     if runner == "guardrails":
         return verdicts.guardrails(code, output, killer)
     if runner == "flutter":
-        return verdicts.flutter(code, output, killer)
+        return verdicts.flutter(code, output, killer, m.expect)
     return verdicts.command(code, output, m.expect, killer)
 
 
@@ -500,14 +506,20 @@ def show_list(breaks) -> None:
         print(f"{m.name:46} {m.promise:22} {', '.join(m.killers())}{mark}")
 
 
-def problems_before_running(base: str | None) -> list[str]:
-    problems = list_problems(BREAKS, guard_files(), NOT_YET_PROVED, was_guard_on(base))
-    now = {
+def lists_now() -> dict:
+    return {
         "names": [m.name for m in BREAKS],
         "survives": [m.name for m in BREAKS if m.survives],
         "debt": sorted(NOT_YET_PROVED),
     }
-    return problems + shrink_problems(now, lists_at(base), os.environ.get("PR_BODY"))
+
+
+def problems_before_running(base: str | None) -> list[str]:
+    problems = list_problems(BREAKS, guard_files(), NOT_YET_PROVED, was_guard_on(base))
+    fails, says = description_rule(lists_now(), lists_at(base), os.environ)
+    for line in says:
+        print(f"prove-guards: {line}")
+    return problems + fails
 
 
 def main(argv: list[str]) -> int:

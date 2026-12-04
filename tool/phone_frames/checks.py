@@ -10,7 +10,9 @@ it did the same, outside the timed window:
 - its actions: the requests that change something (not reads) the map pass's step sent
   at once (within ACT_SOON of the finger), e.g. `POST /onuw/games/{id}/ready/`;
 - its answer: the picture of the words the step waited for ("Ready"), cropped where the
-  map pass saw them, must be the same picture (at most ANSWER_DIFF of it differs);
+  map pass saw them, must be the same picture (at most ANSWER_DIFF of it differs); for
+  a step that brings a screen, the map pass keeps that picture only once it is drawn
+  (`drawn`: changed from before the step, and settled);
 - a hold shows something while it is held; a tap that opens a screen opens one; the
   page got the finger at all.
 
@@ -21,7 +23,6 @@ A step that fails one is lost: the run stops there and says which and why
 import base64
 import io
 import re
-
 
 # The map pass counts an action as the step's own when it left this soon after the
 # finger (s); the measured pass, slowed, gets ACT_WAIT to send it.
@@ -41,6 +42,8 @@ HOLD_SHOWS = 0.03
 HOLD_FACE = 0.5
 HOLD_SHOWS_MOST = 20.0
 HOLD_CHECKED = 0.3  # holds at least this long (s) are checked so
+# The map pass waits at most this long (s) for a step's answer to be drawn (`drawn`).
+ANSWER_DRAWN_MOST = 10.0
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _CODE = re.compile(r"/[A-Z0-9]{6}(?=/|$)")
@@ -96,7 +99,9 @@ def differs(a, b, threshold=24, blur=2, shift=2):
             there = (max(0, -dx), max(0, -dy), w + min(0, -dx), h + min(0, -dy))
             diff = ImageChops.difference(a.crop(here), b.crop(there))
             hist = diff.point(lambda v: 255 if v > threshold else 0).histogram()
-            best = min(best, hist[255] / max(1, (here[2] - here[0]) * (here[3] - here[1])))
+            best = min(
+                best, hist[255] / max(1, (here[2] - here[0]) * (here[3] - here[1]))
+            )
     return best
 
 
@@ -107,16 +112,9 @@ def png(data):
     return Image.open(io.BytesIO(data))
 
 
-def shows(answer, frame, width):
-    """Does a screencast frame (JPEG bytes, of a phone `width` CSS px wide) show the
-    answer (the map pass's PNG crop, at CSS scale) where the map pass saw it? The width
-    is the run's own: a box read at another one is read at the wrong scale (a film at
-    the owner's width was lost at "Done -> 02" with its screen there, read at the
-    speed width)."""
-    img = png(frame)
-    k = img.size[0] / width
-    box = answer["box"]
-    crop = img.crop(
+def cut(img, box, k=1.0):
+    """The part of a picture under a box in CSS px (`k`: the picture's px per CSS px)."""
+    return img.crop(
         (
             int(box["x"] * k),
             int(box["y"] * k),
@@ -124,6 +122,28 @@ def shows(answer, frame, width):
             int((box["y"] + box["h"]) * k) + 1,
         )
     )
+
+
+def drawn(before, previous, now):
+    """Is `now`, the crop of a step's answer, the answer drawn? It must differ from
+    `before` (the same box before the step) and match `previous` (the crop a moment
+    ago: it has settled). A fast page puts the words in semantics before it draws
+    them: the map pass of "Play again" cropped the vote's "4 of 4 locked", which the
+    vote's "1 of 4 locked" also matched, so the end board was "on the screen before it
+    began" and the run was lost."""
+    if differs(before, now) <= ANSWER_DIFF:
+        return False
+    return previous is not None and differs(previous, now) <= ANSWER_DIFF
+
+
+def shows(answer, frame, width):
+    """Does a screencast frame (JPEG bytes, of a phone `width` CSS px wide) show the
+    answer (the map pass's PNG crop, at CSS scale) where the map pass saw it? The width
+    is the run's own: a box read at another one is read at the wrong scale (a film at
+    the owner's width was lost at "Done -> 02" with its screen there, read at the
+    speed width)."""
+    img = png(frame)
+    crop = cut(img, answer["box"], img.size[0] / width)
     return differs(png(base64.b64decode(answer["png"])), crop) <= ANSWER_DIFF
 
 

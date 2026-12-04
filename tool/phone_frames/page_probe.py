@@ -33,11 +33,13 @@ WIDTH = 412
 FILM_WIDTH = 411
 HEIGHT = 915
 SLOWER = 24  # how many times slower the app's clock runs in a slowed moment
+_ACKS: set[asyncio.Future] = set()  # a sent ack is held until it is done
 
 
 def phone_width(asked, film):
     """The phone's width: as asked, else the owner's for a film, else the speed one."""
     return asked or (FILM_WIDTH if film else WIDTH)
+
 
 RECORDER = r"""
 (() => {
@@ -52,6 +54,9 @@ RECORDER = r"""
       .join(' / ');
   };
   R.sem = sem;
+  // One mark Chrome's trace also holds (`--trace`): it ties the page's clock to the trace's.
+  R.mark = 'pf-clock-' + Math.random().toString(36).slice(2);
+  R.markAt = performance.mark(R.mark).startTime;
   const scan = (t) => {
     if (!R.want) return;
     const text = sem();
@@ -96,6 +101,16 @@ RECORDER = r"""
   new PerformanceObserver(l => { for (const e of l.getEntries())
     R.lt.push([e.startTime, e.duration]); }).observe({type: 'longtask', buffered: true});
   window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
+  // With `--trace` only (the measured numbers' page runs no timer of the tool's):
+  // memory once a second: the script heap, and the drawing library's own (CanvasKit's
+  // wasm memory, which only grows).
+  R.mem = [];
+  if (window.__pfMem) setInterval(() => {
+    const ck = window.flutterCanvasKit;
+    R.mem.push([performance.now(),
+      performance.memory ? performance.memory.usedJSHeapSize : 0,
+      ck && ck.HEAPU8 ? ck.HEAPU8.length : 0]);
+  }, 1000);
   for (const k of ['pointerdown', 'pointerup'])
     window.addEventListener(k, e => R.touches.push([k, e.timeStamp]), true);
 })();
@@ -141,6 +156,41 @@ NODES = r"""() => Array.from(document.querySelectorAll('flt-semantics, input')).
           Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
 }).filter(n => n[0] || n[1])"""
 
+# The box of the first semantics node whose label holds `re` anywhere (FIND matches a
+# control's whole label; an answer's words may be part of a longer one).
+FIND_ANY = r"""([re, nth]) => {
+  const host = document.querySelector('flt-semantics-host');
+  if (!host) return null;
+  const rx = new RegExp(re);
+  for (const e of host.querySelectorAll('flt-semantics, input')) {
+    const label = (e.getAttribute('aria-label') || '') ||
+                  (e.childElementCount ? '' : (e.innerText || ''));
+    if (!rx.test(label.trim())) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    return {x: r.x, y: r.y, w: r.width, h: r.height, label: label.trim(),
+            role: e.getAttribute('role') || ''};
+  }
+  return null;
+}"""
+
+# Flutter's text field is a real <input> (with semantics off too): has it the keyboard,
+# and what does it hold?
+_FOCUSED = "let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;"
+TYPING = (
+    "() => { "
+    + _FOCUSED
+    + " return !!e && (e.tagName == 'INPUT' || e.tagName == 'TEXTAREA'); }"
+)
+TYPED = "() => { " + _FOCUSED + " return e && 'value' in e ? e.value : null; }"
+# What the page has instead: the focus chain and every text field, shadow roots too.
+FIELDS = r"""() => { const chain = []; let e = document.activeElement;
+  while (e) { chain.push(e.tagName.toLowerCase()); e = e.shadowRoot && e.shadowRoot.activeElement; }
+  const all = []; const walk = r => { for (const x of r.querySelectorAll('*')) {
+    if (x.tagName == 'INPUT' || x.tagName == 'TEXTAREA') all.push(x.tagName.toLowerCase() + '=' + JSON.stringify(x.value));
+    if (x.shadowRoot) walk(x.shadowRoot); } };
+  walk(document); return 'focus ' + chain.join(' > ') + '; fields ' + (all.join(', ') || 'none'); }"""
+
 
 class Page:
     """One phone: the page, its CDP session, its network log."""
@@ -183,9 +233,11 @@ class Page:
         self.shots.append((at, jpeg))
         if self.film:
             self.film.frame(jpeg, at * 1000 - self.origin_ms, "motion")
-        asyncio.ensure_future(
+        ack = asyncio.ensure_future(
             self.cdp.send("Page.screencastFrameAck", {"sessionId": f["sessionId"]})
         )
+        _ACKS.add(ack)
+        ack.add_done_callback(_ACKS.discard)
 
     async def now(self):
         return await self.page.evaluate("performance.now()")
@@ -274,10 +326,16 @@ class Page:
         await self.press(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
         end, last = time.monotonic() + most, None
         while base is not None and time.monotonic() < end:
-            after = sorted((s for s in self.shots if s[0] > pressed), key=lambda s: s[0])
+            after = sorted(
+                (s for s in self.shots if s[0] > pressed), key=lambda s: s[0]
+            )
             now = self._box(after[-1][1], box) if after else base
             up = checks.differs(base, now) >= face
-            if up and last is not None and checks.differs(last, now) <= checks.ANSWER_DIFF:
+            if (
+                up
+                and last is not None
+                and checks.differs(last, now) <= checks.ANSWER_DIFF
+            ):
                 return True
             last = now if up else None
             await asyncio.sleep(0.25)
@@ -310,6 +368,8 @@ class Page:
 
     async def still(self):
         """The film's picture of the screen at rest."""
+        if self.film is None:
+            return
         shot = await self.page.screenshot(type="jpeg", quality=60, scale="css")
         self.film.frame(shot, await self.now(), "still")
 

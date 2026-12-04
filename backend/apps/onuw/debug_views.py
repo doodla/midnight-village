@@ -42,7 +42,7 @@ class DebugStateView(APIView):
 
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -87,7 +87,7 @@ class DebugFireTimerView(APIView):
 
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,

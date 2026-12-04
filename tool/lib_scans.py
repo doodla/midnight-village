@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """The tests that read the whole app instead of one feature.
 
 A change to one file can fail a test far from it: a scan of all of `lib/` for a raw
@@ -47,7 +51,7 @@ def whole_lib_tests(root: Path = ROOT) -> list[str]:
     for path in sorted((top / "test").rglob("*_test.dart")):
         try:
             text = path.read_text()
-        except (UnicodeDecodeError, OSError):
+        except UnicodeDecodeError, OSError:
             continue
         if is_scan(text):
             found.append(str(path.relative_to(top)))

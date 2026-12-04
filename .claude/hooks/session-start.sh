@@ -23,7 +23,7 @@ want=".claude/hooks/git"
   # from this checkout: behind the branch it is built on (main, or its spec branch), they
   # are old (it once sat 69 commits behind for four days and nothing said so). Say it
   # loudly; never move it (it may hold someone's work).
-  base="$(python3 "$root/tool/change_base.py" --ref 2>/dev/null)"
+  base="$("$root/tool/change_base.py" --ref 2>/dev/null)"
   if [ -n "$base" ] && git -C "$root" rev-parse -q --verify "refs/remotes/$base" >/dev/null; then
     timeout 5 git -C "$root" fetch -q origin "${base#origin/}"
     behind=$(git -C "$root" rev-list --count "HEAD..refs/remotes/$base")

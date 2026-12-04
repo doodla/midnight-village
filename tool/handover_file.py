@@ -10,13 +10,13 @@ Its first line is one of four, and only one says READY:
   the run ended first), and why.
 """
 
-import importlib.util
 import sys
 import tempfile
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path
 from job_run import whole
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,9 +36,7 @@ PICTURES = (
 
 
 def tool(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(ROOT / "tool" / f"{name}.py")
     module.ROOT = ROOT
     return module
 
@@ -91,9 +89,11 @@ def words_changed(base: str, copy) -> list[tuple[str, str, str]]:
 
 def facts(changed: list[str], base: str) -> dict:
     guards = [path for path, _, _ in tool("guard_edits").edited_guards(base)]
-    words = tool("words_added")
+    words, rules = tool("words_added"), tool("breaks_rules")
+    now = tool("prove_guards").lists_now()
     return {
         "guards": guards,
+        "breaks": [list(m) for m in rules.shrink_moves(now, rules.lists_at(base))],
         "more_words": [
             [item["name"], item["added"]]
             for item in words.grown(
@@ -229,18 +229,32 @@ def step_rows(state: dict) -> list[str]:
 
 
 def screens(state: dict) -> list[str]:
+    unseen = state.get("not_drawable") or []
+    if not unseen:
+        return drawn(state)
+    return [
+        *drawn(state),
+        "",
+        "**Seen by players, not drawable here** (no catalogue state draws them: check"
+        " them another way, such as `just web-smoke` or playing the build): "
+        + ", ".join(f"`{f}`" for f in unseen),
+    ]
+
+
+def drawn(state: dict) -> list[str]:
     states, shots = state.get("states") or [], state.get("pictures")
-    if not states:
-        return ["No app file that a screen draws changed: nothing to look at."]
     why = state.get("why_all")
+    if not states:
+        return [f"Nothing drawn: {why}." if why else "Nothing drawn."]
     out = [
         f"{len(states)} catalogue states can be reached by this change"
         + (f" ({why})" if why else "")
         + "."
     ]
     if not shots:
-        return out + [
-            "- Not drawn yet: the contact sheets appear here when that step ends."
+        return [
+            *out,
+            "- Not drawn yet: the contact sheets appear here when that step ends.",
         ]
     out.append(
         f"- Pixels changed in {len(shots['changed'])}: "
@@ -273,13 +287,16 @@ def screens(state: dict) -> list[str]:
 
 def for_the_pull_request(found: dict) -> list[str]:
     out = []
-    if found["guards"]:
+    breaks = found.get("breaks", [])
+    if found["guards"] or breaks:
         out += [
-            "This change edits guard files. The description needs, under `Guards changed`:",
+            "This change edits guard files or the list of breaks. The description needs,"
+            " under `Guards changed`:",
             "",
             "```",
             "Guards changed",
             *[f"- {Path(g).name}: <why, in a sentence>" for g in found["guards"]],
+            *[f"- {Path(n).name}: <why, in a sentence>   ({m})" for n, m in breaks],
             "```",
         ]
     else:

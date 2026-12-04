@@ -75,7 +75,7 @@ class StreamTable(Table):
                     event = client_event(GameConsumer, message, user_id=self.pid(name))
                     self.stream[name].append({"event": event})
 
-    def request(  # type: ignore[override]
+    def request(
         self,
         method: str,
         who: str,

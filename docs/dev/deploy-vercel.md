@@ -131,6 +131,24 @@ of instances: good enough for its job, and no shared store is needed.
   from a CDN.
 * **Deployment Protection is off on both projects** so phones need no Vercel login.
 
+## The try-it links
+
+`<app origin>/next/` and `<app origin>/next-msaa/` are the same commit built another way, for
+the owner to try beside the live app: `/next/` as WebAssembly drawing on its own thread
+(cross-origin isolated: COOP `same-origin`, COEP `credentialless`), `/next-msaa/` today's
+renderer with smoothed edges (`flutter.canvaskit.msaa`). Neither is the default, registers a
+service worker or shows anything new; `/` stays byte for byte as it was
+(`.claude/guardrails/tests/test_try_it_build.py`, `test_vercel_routes.py`). The links are one
+list in `frontend/tool/try_it_build.sh`; `frontend/vercel.json` holds each one's rewrite and
+headers (`frontend/tool/web_smoke/routes.test.cjs` fails while the two disagree). To remove one:
+its line there and its rules in `frontend/vercel.json`; to remove all, also the try-it line of
+`frontend/tool/vercel_build.sh`. `just try-it-check` runs the Vercel build and opens them in Chromium.
+The links are built last, after the default is finished and checked: a link that fails to
+build, or carries the `/debug` toolbar, is left out whole and the default deploys anyway
+(`TRY-IT FAILED: <name>` in Vercel's build log). A toolbar in the default still fails the
+deploy. Each link has its own `<name>/commit.txt`; the check after each merge (below) wants
+each link's own page and that commit, so a left-out link turns it red by name.
+
 ## Android app download
 
 `.github/workflows/android-download.yml` builds the arm64 APK on every push to `main` that
@@ -152,12 +170,12 @@ The run's summary on GitHub shows a table per kind of request: the caller's time
 and the server's own `Server-Timing` header (`total`, and `connect` when it made a database connection),
 then how long after the deal and play again were sent the other guests' sockets had the event.
 The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
-`python3 tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
+`uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
 looking at a broken game, so go back (below). By hand:
-`python3 tool/deployed_check.py --api <server origin> --app <app origin>`.
+`uv run tool/deployed_check.py --api <server origin> --app <app origin>`.
 `backend/tests/core/test_deployed_check.py` and `test_deployed_sockets.py` run it against a
 local server on every pull request.
 

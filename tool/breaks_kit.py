@@ -143,7 +143,8 @@ class Break:
     # and print `expect` (what its guard says), or the run proves nothing
     command: tuple[str, ...] = ()
     # a command's: what its guard prints. A backend break's: words its killer's failing
-    # assertion says (the promise's own assertion), unless every test is `path::test`
+    # assertion says (the promise's own assertion), unless every test is `path::test`.
+    # A Flutter break's: words its failing test prints (the rule's own line)
     expect: str = ""
     env: tuple[tuple[str, str], ...] = ()
     # guard files proved besides the test files: a helper those tests import, or a
@@ -180,7 +181,7 @@ class Break:
 def _python_region(text: str, within: str, path: str) -> tuple[int, int]:
     tree = ast.parse(text)
     parts = within.split(".")
-    found: list[ast.AST] = []
+    found: list[ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef] = []
 
     def walk(nodes, depth: int) -> None:
         for node in nodes:
@@ -240,5 +241,5 @@ def apply_edit(text: str, edit: Edit) -> str:
         except SyntaxError as error:
             raise NoLongerApplies(
                 f"{edit.path}: the mutated file does not parse ({error})"
-            )
+            ) from error
     return result

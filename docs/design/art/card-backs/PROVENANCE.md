@@ -34,7 +34,7 @@ deterministically.
    - a little paper grain: fine, soft noise (2 to 3% of the range, most in the mid tones), one seed per card;
    - `eye`: the almond's amber (the primary button's hue, and ten of them on a board of ten) lowered to dusty
      gold (saturation -38%, value -20%, on the amber only), so the one amber fill on a screen is still the
-     button. The amber rule's test (`amber_rule_test.dart`) counts widgets and does not see pictures, so it passed
+     button. The amber rule (`frontend/test/helpers/amber_rule.dart`) counts widgets and does not see pictures, so it passed
      either way; this is for the eye;
    - `window`: a soft warm halo round the lit window, and the window a little brighter, so it reads at the 55 px
      card of a board of ten.

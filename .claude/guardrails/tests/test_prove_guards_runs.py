@@ -4,7 +4,7 @@ only shrinks against main; a guard is proved by a run that saw it fail.
 The three bogus breaks of the review of 28 November 2026 (scripts/fake_breaks.py) are the
 first cases: each was counted as a kill, each is "broken" now.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import shutil
@@ -12,7 +12,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
@@ -100,8 +102,32 @@ class ACatchIsAFailedAssertion(unittest.TestCase):
         self.assertEqual(v.flutter(1, "Some tests failed.", "f")[0], "broken")
         self.assertEqual(v.flutter(1, "Expected: <1>\n Actual: <2>", "f")[0], "killed")
 
+    def test_a_flutter_break_that_names_its_line_dies_only_on_it(self):
+        said = "Expected: empty\n Actual: ['at rest a face is up: ...']"
+        self.assertEqual(v.flutter(1, said, "f", "at rest a face is up")[0], "killed")
+        other = "Expected: empty\n Actual: ['takes a finger at 58x19']"
+        self.assertEqual(v.flutter(1, other, "f", "at rest a face is up")[0], "broken")
+
+    def test_a_named_line_flutter_wrapped_still_kills(self):
+        said = "Expected: empty\n Actual: ['OwnNightCard: held, the card shows no\nface. Fix']"
+        self.assertEqual(
+            v.flutter(1, said, "f", "held, the card shows no face")[0], "killed"
+        )
+
     def test_a_pass_is_a_survivor(self):
         self.assertEqual(v.backend(0, None, [KILLER])[0], "survived")
+
+    def test_the_runner_hands_a_flutter_break_its_named_line(self):
+        m = Break(
+            name="x",
+            promise="the-wall",
+            why="x",
+            edits=(),
+            tests=("frontend/test/x_test.dart",),
+            expect="at rest a face is up",
+        )
+        other = "Expected: empty\n Actual: ['takes a finger at 58x19']"
+        self.assertEqual(pg.judge(m, 1, other, "f", Path("."))[0], "broken")
 
 
 class AKillIsThePromisesOwnAssertion(unittest.TestCase):
@@ -139,8 +165,12 @@ class AKillIsThePromisesOwnAssertion(unittest.TestCase):
         x4 = next(m for m in pg.BREAKS if m.name.startswith("X4_"))
         self.assertTrue(x4.proves_nothing)
         self.assertIsNone(pg.verdict(x4, {"status": "broken"}))
-        self.assertIn("must come out broken", pg.verdict(x4, {"status": "killed"}))
-        self.assertIn("must come out broken", pg.verdict(x4, {"status": "survived"}))
+        self.assertIn(
+            "must come out broken", pg.verdict(x4, {"status": "killed"}) or ""
+        )
+        self.assertIn(
+            "must come out broken", pg.verdict(x4, {"status": "survived"}) or ""
+        )
         ran = [{"name": x4.name, "status": "killed", "failed": {KILLER}}]
         self.assertEqual(pg.proved([x4], ran), set())  # it proves no guard
 
@@ -159,8 +189,8 @@ class AKillIsThePromisesOwnAssertion(unittest.TestCase):
             found = breaks_rules.list_problems([loose], [], frozenset(), None, root)
             self.assertIn("names the failure that kills it", found[0])
             for named in (
-                Break(**{**vars(loose), "expect": "learns"}),
-                Break(**{**vars(loose), "tests": ("backend/tests/t.py::test_x",)}),
+                replace(loose, expect="learns"),
+                replace(loose, tests=("backend/tests/t.py::test_x",)),
             ):
                 self.assertEqual(
                     breaks_rules.list_problems([named], [], frozenset(), None, root), []
@@ -183,6 +213,68 @@ class TheListOnlyShrinks(unittest.TestCase):
             "- a: the tool it guards is being rewritten\n- b: merged into the break a"
         )
         self.assertEqual(breaks_rules.shrink_problems(now, self.BEFORE, body), [])
+
+    def test_only_a_pull_requests_run_fails_for_a_missing_line(self):
+        """A pull request's run reads its description; a push to main or a spec branch has
+        none (its pull request was read) and a builder's machine has none: those say the
+        line, never fail (pull request #332 failed with the line in its description)."""
+        now = {"names": ["a"], "survives": ["b"], "debt": ["x.dart"]}
+        said = "- b: merged into the break a, which holds the same promise"
+        runs = {
+            "pull request, line given": (
+                {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": said},
+                0,
+                0,
+            ),
+            "pull request, line missing": (
+                {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": ""},
+                1,
+                0,
+            ),
+            "push to main": ({"GITHUB_EVENT_NAME": "push", "PR_BODY": ""}, 0, 1),
+            "merge queue": ({"GITHUB_EVENT_NAME": "merge_group"}, 0, 1),
+            "builder's machine": ({}, 0, 1),
+            "builder's machine, line given": ({"PR_BODY": said}, 0, 0),
+        }
+        for run, (env, failing, reminding) in runs.items():
+            with self.subTest(run=run):
+                fails, says = breaks_rules.description_rule(now, self.BEFORE, env)
+                self.assertEqual((len(fails), len(says)), (failing, reminding))
+
+    def test_a_pull_requests_step_not_given_the_description_fails_and_says_the_fix(
+        self,
+    ):
+        now = {"names": ["a"], "survives": ["b"], "debt": ["x.dart"]}
+        fails, says = breaks_rules.description_rule(
+            now, self.BEFORE, {"GITHUB_EVENT_NAME": "pull_request"}
+        )
+        self.assertEqual(says, [])
+        self.assertIn("PR_BODY: ${{ github.event.pull_request.body }}", fails[0])
+
+    def test_an_unreadable_base_always_fails_as_itself(self):
+        """A tool fault, not a missing line: never only said, never told to add PR_BODY."""
+        now = {"names": ["a"], "survives": [], "debt": []}
+        broken = {"error": ["boom"]}
+        for env in (
+            {},
+            {"GITHUB_EVENT_NAME": "push"},
+            {"GITHUB_EVENT_NAME": "pull_request"},
+            {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": ""},
+        ):
+            with self.subTest(env=env):
+                fails, says = breaks_rules.description_rule(now, broken, env)
+                self.assertEqual(
+                    (fails, says),
+                    (["the base's list of breaks cannot be read: ['boom']"], []),
+                )
+
+    def test_what_the_description_must_name_is_listed_by_name(self):
+        now = {"names": ["a"], "survives": ["a"], "debt": ["x.dart", "y.dart"]}
+        self.assertEqual(
+            [name for name, _ in breaks_rules.shrink_moves(now, self.BEFORE)],
+            ["y.dart", "a", "b"],
+        )
+        self.assertEqual(breaks_rules.shrink_moves(now, {"error": ["boom"]}), [])
 
     def test_the_lists_on_main_are_read_when_they_are_there(self):
         self.assertIsNone(breaks_rules.lists_at(None))
@@ -348,7 +440,7 @@ def checkout(root: Path) -> Path:
     shutil.copy2(REPO / "tool" / "ensure_env.sh", root / "tool" / "ensure_env.sh")
     shutil.copy2(REPO / "backend" / ".env.example", root / "backend" / ".env.example")
     (root / ".gitignore").write_text("backend/.env\n")
-    quiet = {"cwd": root, "check": True, "capture_output": True}
+    quiet: dict[str, Any] = {"cwd": root, "check": True, "capture_output": True}
     subprocess.run(["git", "init", "-q"], **quiet)
     subprocess.run(["git", "add", "-A"], **quiet)
     return root
@@ -407,7 +499,7 @@ class ABrokenRunSaysItsFirstError(unittest.TestCase):
             (Path(folder) / "backend").mkdir()
             with mock.patch.object(pg, "python", return_value=str(fake)):
                 why = pg.resample(Path(folder), {})
-        self.assertIn("fe_sendauth: no password supplied", why)
+        self.assertIn("fe_sendauth: no password supplied", why or "")
 
     def test_a_broken_command_shows_its_first_error_above_its_last_lines(self):
         with tempfile.TemporaryDirectory() as folder:

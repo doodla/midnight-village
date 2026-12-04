@@ -5,16 +5,29 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 
-// What the fit sweep (test/design_system/skin/fit_sweep_test.dart) and the
-// night board's tests check on what is drawn; truncated_text.dart has the
-// third, text cut short.
+import 'truncated_text.dart';
 
-/// Every word on screen that is laid out across two lines.
-List<String> brokenWords(WidgetTester tester) {
+// What the fit sweep (test/design_system/skin/fit_sweep_test.dart), the
+// screen sweep and the night board's tests check on what is drawn;
+// truncated_text.dart has the third, text cut short.
+
+/// The screen sweep's rule (sweep_run.dart): no word a player sees is laid
+/// out across two lines, on any state, phone or text size. A name or a
+/// heading is set smaller (`FitWords`, `FitLine`) or wraps between words.
+List<String> brokenWordProblems(WidgetTester tester, Size screen) => [
+  for (final word in brokenWords(tester, seenOnly: true))
+    'a word broken across two lines: $word. Fix: set it smaller to fit '
+        '(FitWords, FitLine) or give it the room',
+];
+
+/// Every word on screen that is laid out across two lines; [seenOnly], only
+/// those a player sees (`isUnseen`).
+List<String> brokenWords(WidgetTester tester, {bool seenOnly = false}) {
   final broken = <String>[];
   for (final element in find.byType(RichText).evaluate()) {
     final paragraph = element.renderObject;
     if (paragraph is! RenderParagraph || !paragraph.hasSize) continue;
+    if (seenOnly && isUnseen(element, paragraph)) continue;
     if (!paragraph.softWrap || paragraph.maxLines == 1) continue;
     final width = paragraph.constraints.maxWidth;
     if (!width.isFinite) continue;

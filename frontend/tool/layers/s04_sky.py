@@ -1,6 +1,7 @@
 """Smooth sky model for 04 (cubic polynomial of the clean sky), used to segment & fill."""
 
 import numpy as np
+
 from lib import *
 
 I = load(WORK + "night-village.jpg")

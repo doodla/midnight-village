@@ -32,6 +32,7 @@ from .engine.validation import (
     seats_range,
     validate_onuw_settings,
 )
+from .models import Game
 
 NOT_WAITING = "Lobby is not in waiting state."
 
@@ -137,7 +138,7 @@ def _dealt_deck(lobby: Lobby) -> dict[str, int] | None:
     resized for whoever is here now."""
     if lobby.status == Lobby.Status.WAITING:
         return None
-    game = lobby.games.order_by("-created_at", "-id").first()  # type: ignore[attr-defined]
+    game = Game.objects.filter(lobby=lobby).order_by("-created_at", "-id").first()
     roles = None if game is None else (game.settings or {}).get("roles")
     if not isinstance(roles, dict):
         return None
@@ -159,7 +160,7 @@ def lobby_extras(lobby: Lobby) -> dict[str, Any]:
     - ``lengths`` and ``length_ranges``: every length as it would run, and the
       range a change of each takes now (the rule table's own ranges).
     """
-    members = list(lobby.players.all())  # type: ignore[attr-defined]
+    members = list(lobby.players.all())
     size = table_size(lobby.settings, len(members))
     dealt = _dealt_deck(lobby)
     cards = deck_cards(lobby.settings, size) if dealt is None else dealt

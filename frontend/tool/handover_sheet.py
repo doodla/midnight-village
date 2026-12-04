@@ -1,3 +1,9 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """The contact sheets of a hand-over (tool/handover.py): main | this change | changed.
 
     uv run --with pillow python tool/handover_sheet.py <run> <out> <state>...
@@ -19,8 +25,9 @@ import json
 import sys
 from pathlib import Path
 
-from look_compare import BG, GAP, changed, labelled
 from PIL import Image
+
+from look_compare import BG, GAP, changed, labelled
 
 # A page is read whole by a reviewer: rows to a page, and its width in pixels.
 ROWS_A_PAGE = 3
@@ -42,6 +49,11 @@ def main(argv: list[str]) -> int:
             if not after_file.is_file():
                 if state not in missing:
                     missing.append(state)
+                continue
+            if (
+                before_file.is_file()
+                and before_file.read_bytes() == after_file.read_bytes()
+            ):
                 continue
             after = Image.open(after_file).convert("RGB")
             if before_file.is_file():
@@ -91,12 +103,24 @@ def main(argv: list[str]) -> int:
     # the states that show more words at once than main does (the first size drawn)
     wordier = []
     for state in states:
-        now, was = (run / sizes[0] / side / f"{state}.words" for side in ("after", "before"))
-        if now.is_file() and was.is_file() and int(now.read_text()) > int(was.read_text()):
+        now, was = (
+            run / sizes[0] / side / f"{state}.words" for side in ("after", "before")
+        )
+        if (
+            now.is_file()
+            and was.is_file()
+            and int(now.read_text()) > int(was.read_text())
+        ):
             wordier.append([state, int(was.read_text()), int(now.read_text())])
     print(
         json.dumps(
-            {"changed": moved, "new": new, "missing": missing, "sheets": sheets, "wordier": wordier}
+            {
+                "changed": moved,
+                "new": new,
+                "missing": missing,
+                "sheets": sheets,
+                "wordier": wordier,
+            }
         )
     )
     return 0

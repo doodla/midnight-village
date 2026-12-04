@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Writes the facts the instructions state about the code from the code itself.
 
 A fact typed into a note goes stale ("three phones" when the sweep had four,
@@ -21,9 +25,9 @@ workflows and the ruleset, tool/github_checks.py) and the agents (their front ma
 
 import json
 import re
-import textwrap
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,6 +94,7 @@ COMMANDS = {
     ),
 }
 WIDE = 100
+SWEEP = "frontend/test/helpers/screen_sweep.dart"
 
 
 def recipes(justfile: str) -> dict:
@@ -175,27 +180,39 @@ def commands(which: str) -> str:
     )
 
 
+def found(pattern: str, text: str, where: str, flags: int = 0) -> re.Match[str]:
+    """The match a block is written from; a source that lost it fails by name."""
+    match = re.search(pattern, text, flags)
+    if match is None:
+        raise SystemExit(
+            f"{where}: no longer has {pattern!r}. Fix: tool/gen_docs.py, screens(), to read it as it is now"
+        )
+    return match
+
+
 def screens() -> str:
     table = (ROOT / "frontend/lib/features/game/domain/screen_table.dart").read_text()
     listed = ", ".join(
         f"{n} {t}" for _, n, t in re.findall(r"(\w+)\('(\d\d\w?)', '([^']+)'\)", table)
     )
-    sweep = (ROOT / "frontend/test/helpers/screen_sweep.dart").read_text()
-    sizes = re.search(r"const sweepSizes = \[(.*?)\];", sweep, re.S)[1]
+    sweep = (ROOT / SWEEP).read_text()
+    sizes = found(r"const sweepSizes = \[(.*?)\];", sweep, SWEEP, re.S)[1]
     sizes = ", ".join(
         f"{w}x{h}" for w, h in re.findall(r"Size\(([\d.]+), ([\d.]+)\)", sizes)
     )
-    scales = re.search(r"const sweepScales = \[([^\]]*)\]", sweep)[1]
+    scales = found(r"const sweepScales = \[([^\]]*)\]", sweep, SWEEP)[1]
     pictures = (ROOT / "tool/handover_pictures.py").read_text()
     drawn = ", ".join(
         f"{w}x{h}"
         for w, h in re.findall(
-            r"\((\d+), (\d+)\)", re.search(r"^SIZES = (.*)$", pictures, re.M)[1]
+            r"\((\d+), (\d+)\)",
+            found(r"^SIZES = (.*)$", pictures, "tool/handover_pictures.py", re.M)[1],
         )
     )
-    look = re.search(
+    look = found(
         r'^look state width="(\d+)" height="(\d+)"',
         (ROOT / "frontend/justfile").read_text(),
+        "frontend/justfile",
         re.M,
     )
     strict = sorted(
@@ -271,10 +288,11 @@ def dart_declarations(source: str) -> list[tuple[str, str]]:
 
 
 def kit_parts() -> str:
-    """One line per file of the kit: its public names and the first sentence of the
-    doc comment of the one named like the file (else the first with one)."""
-    rows = []
+    """Per folder of the kit, one line per file: its public names and the first sentence
+    of the doc comment of the one named like the file (else the first with one)."""
+    blocks = []
     for folder in KIT_FOLDERS:
+        rows = []
         for path in sorted((ROOT / KIT / folder).rglob("*.dart")):
             if path.name.endswith(".g.dart"):
                 continue
@@ -290,7 +308,7 @@ def kit_parts() -> str:
             said = first_sentence(main[1], PART_WIDE)
             if said.count("`") % 2:
                 said = said[: said.rfind("`")].rstrip() + " ..."
-            line = f"- `{path.relative_to(ROOT)}`: {names}"
+            line = f"- `{path.relative_to(ROOT / KIT / folder)}`: {names}"
             line += f". {said}" if said else ""
             rows += textwrap.wrap(
                 line,
@@ -299,7 +317,9 @@ def kit_parts() -> str:
                 break_long_words=False,
                 break_on_hyphens=False,
             )
-    return "\n".join(rows) + "\n"
+        if rows:
+            blocks.append(f"In `{KIT}/{folder}/`:\n\n" + "\n".join(rows))
+    return "\n\n".join(blocks) + "\n"
 
 
 BLOCKS = {
@@ -319,7 +339,7 @@ def main(argv: list[str]) -> int:
         path = ROOT / document
         text = path.read_text()
 
-        def fill(m: re.Match) -> str:
+        def fill(m: re.Match, document: str = document) -> str:
             name = m["name"]
             if name not in BLOCKS:
                 stale.append(

@@ -5,9 +5,31 @@ in a second pass (`just test-migrations`). `just test tests/path/test_x.py` runs
 pass only). Descriptive names, every random choice seeded, several players. Coverage minimum 80%
 (`pyproject.toml`). What each suite plays is in its module's docstring.
 
+- **Tiers**: a run that names nothing (`just test`, `just test-fast`) leaves out the tests of a
+  tier marker (`backend/tests/tiers.py`); naming a file, a test, `-k` or `-m` runs them. Today one:
+  `privacy_wide`, the viewers' two-deal games (`just test-privacy-wide`, a few minutes).
+  GitHub runs it as its own job that "Backend Checks" needs, `just gate-full` runs it, and
+  `just piece-check` does when a change can reach what a seat is told.
+  `backend/tests/test_left_out_runs_on_github.py` (a guard) fails if a test a plain run leaves out is
+  run by no required GitHub check.
+
 - **Scanning the repo**: a test or check that reads the repo's files takes them from
   `tool/repo_files.py` (`checkout_files`), never a folder walk, so a worktree copy under
   `.claude/worktrees/` is never read.
+- **A game to test**: `seat_game(roles, center, phase=...)` (`backend/tests/onuw/seating.py`)
+  seats a table straight into a game; `make_night` drives one through the real services. A test
+  builds a `Game` by hand only where the builder cannot fit (one user at two tables, many games
+  on one lobby, a game with no seats).
+- **Order and time**: pytest-randomly shuffles the tests; every run ends with the line
+  `shuffled: replay with --randomly-seed=N` (`says_failures.py`, since `-q` hides
+  pytest-randomly's own), and a failure that depends on the order replays with it
+  (`-p no:randomly` turns the shuffle off).
+  `random` is reseeded from that seed before every test, and a deal started with no seed draws
+  from it (`backend/tests/seeded_deals.py`). pytest-timeout stops a test that hangs and prints
+  every thread's stack (`timeout` in `pyproject.toml`). A query cut off by it keeps running
+  on the database until it ends; a run's own database is dropped by the next run.
+  A process a test forks (the socket leg's Daphne server) gets a fresh asgiref executor
+  (`backend/tests/forks.py`): the shuffle found the inherited one hangs every socket.
 
 ## Side effects after commit, and timers
 
@@ -35,7 +57,21 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what
-  the viewer must not know tell it the same bytes.
+  the viewer (seat 1) must not know tell it the same bytes; its cases are main's, kept as they
+  were. `backend/tests/privacy/test_two_deals_viewers.py` (a guard) adds to it: the viewers are
+  the host and seat 1, each holding every role (and, in one case each, at three seats; in one
+  more, a seat past them at ten seats); their cases (`backend/tests/privacy/cases.py`, made from the role registry) change every place
+  each may not know, whether each card lies in the centre, each kind of werewolf-for-villager
+  swap (seat with seat, seat with centre, centre with centre) and a vote onto the viewer; every
+  route and socket frame reaches a viewer or is listed with its reason, and each refusal the
+  game makes is asked at every stage (at night, malformed centre picks too). A case that plays the same two games as one of
+  `test_two_deals.py` is played there only. What a seat may rightly learn:
+  `backend/tests/privacy/plan.py`. A no-leak test asks `seen_by(seat)`
+  (`backend/tests/privacy/two_deals_viewers.py`) for both games' every byte, never a word scan.
+  The leaks they must catch are recorded breaks (`tool/breaks_leaks.py`, `just prove-guards`).
+- `backend/tests/privacy/test_main_privacy_tests_run.py` (a guard): every privacy test main ran
+  (`main_privacy_tests.txt`, node ids) is still collected and not skipped. A wider test replaces
+  one only with proof that it catches what the old one caught (issue #317), and takes its line off.
 - `backend/tests/core/test_channel_layer.py` runs against a real Redis (`REDIS_TEST_URL`, else a
   `redis-server` from PATH, else skipped; on CI it fails instead).
 
@@ -48,9 +84,9 @@ migration that moves or fills data. The rules: `docs/dev/deploy-vercel.md`, "Dep
 
 ## Contract samples (`backend/tests/contract`)
 
-`scenarios.py` (and `story_scenarios.py`, `asked_scenarios.py`, played after it so nothing
-earlier moves) plays real tables through the real API (`recorder.Table`: frozen clock, fixed
-ids, codes and seeds) and records what the server sends. `test_contract_samples.py` fails, with
+`scenarios.py` (and the other `*_scenarios.py`, played after it so nothing earlier moves)
+plays real tables through the real API (`recorder.Table`: frozen clock, fixed ids, codes and
+seeds) and records what the server sends. `test_contract_samples.py` fails, with
 a diff, when the committed `contract_samples/` differ; `just samples` writes them.
 
 - A new endpoint, event or situation is a `table.record(...)` / `table.record_event(...)` line,

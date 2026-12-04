@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """
 ONUW single-agent game driver — clean REST verbs over the real player API + the
 DEBUG oracle, so one agent can drive an entire multiplayer game (every player)
@@ -6,7 +10,7 @@ and verify the emergent state against the rules.
 
 This is a TEST/EXPLORATION tool, not app code. It talks to the booted harness
 backend (DEBUG=True) on 127.0.0.1:8001 by default. It is intentionally
-dependency-free (stdlib urllib) so it runs anywhere with `python3`.
+dependency-free (stdlib urllib) so it runs anywhere with `uv run`.
 
 The driver (a Claude agent or a human) calls primitives and reasons between
 them; it never needs a WebSocket — it polls `me` and advances phases with the

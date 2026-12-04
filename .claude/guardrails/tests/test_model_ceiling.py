@@ -1,6 +1,6 @@
 """A spawn may not run on a model dearer than its definition names (haiku < sonnet < opus < fable).
 
-Run with: python3 .claude/guardrails/tests/test_model_ceiling.py
+Run with: uv run --no-project python .claude/guardrails/tests/test_model_ceiling.py
 """
 
 import sys

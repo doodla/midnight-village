@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """What GitHub requires before a merge, and how much of it a local run covered.
 
 A piece twice reported "every check passed" and then failed GitHub's required checks:
@@ -74,7 +78,7 @@ def matrix_of(text: str) -> tuple[str, list[str]] | None:
 def steps_of(text: str) -> list[str]:
     """The steps of a job, each its own text."""
     body = text.split("\n    steps:", 1)[-1] if "\n    steps:" in text else ""
-    return [s for s in re.split(r"^      - ", body, flags=re.M)[1:]]
+    return list(re.split(r"^      - ", body, flags=re.M)[1:])
 
 
 def folder_of(text: str) -> str:
@@ -87,7 +91,7 @@ def recipes_of(job: str, values: dict[str, str]) -> list[tuple[str, tuple[str, .
     request and nothing has failed yet. The recipe `test` in the frontend folder is the
     frontend's own, so it is named `flutter-test`."""
     found = []
-    folder = folder_of(job)
+    folder_of(job)
     for step in steps_of(job):
         condition = re.search(r"^\s+if:\s*(.+)$", step, re.M)
         if condition and re.search(r"failure\(\)|always\(\)", condition.group(1)):
@@ -136,12 +140,11 @@ def required_checks(root: Path = ROOT) -> list[Check]:
             )
         parts = {part for needs in needed.values() for part in needs}
 
-        def expansions(job_id: str):
+        def expansions(job_id: str, jobs: dict = jobs):
             """(check name, recipes) for each value of the job's matrix, once if none."""
             text = jobs[job_id]
             matrix = matrix_of(text)
-            for value in matrix[1] if matrix else [None]:
-                values = {matrix[0]: value} if matrix else {}
+            for values in [{matrix[0]: v} for v in matrix[1]] if matrix else [{}]:
                 name = job_name(text)
                 for key, v in values.items():
                     name = re.sub(r"\$\{\{\s*matrix\." + key + r"\s*\}\}", v, name)

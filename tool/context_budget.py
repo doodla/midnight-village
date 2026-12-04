@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Fails when what an agent must read before its first edit grows past what it can hold.
 
 Too much to read is a smell: an agent told to read 108,000 tokens before a first
@@ -39,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brief_docs
+import by_path
 import skills
 from brief_docs import DOCS, tokens
 from change_base import change_base
@@ -89,12 +94,8 @@ BRIEF_WHOLE = re.compile(r"(\S+\.\w+) \(\d+ lines\)\. Read it whole")
 
 
 def load(name: str):
-    import importlib.util
 
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tool" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return by_path.load(ROOT / "tool" / f"{name}.py")
 
 
 def surface(problems: list[str] | None = None) -> list[str]:
@@ -127,7 +128,7 @@ def sentences(text: str) -> list[str]:
     """The sentences of `text`: a sentence wrapped over lines is one, a list item or
     a heading ends one."""
     out, block = [], []
-    for line in text.splitlines() + [""]:
+    for line in [*text.splitlines(), ""]:
         starts = line.lstrip().startswith(("- ", "* ", "#", "|")) or not line.strip()
         if starts and block:
             out += re.split(r"(?<=[.!?])\s+(?=[A-Z`(])", " ".join(block))
@@ -166,7 +167,7 @@ def named_reads(path: str, text: str, problems: list[str] | None = None) -> list
                         )
                     break
                 if token.endswith("/") or "." not in token.rsplit("/", 1)[-1]:
-                    under = [p for p in DOCS.glob(f"{candidate}/*.md")]
+                    under = list(DOCS.glob(f"{candidate}/*.md"))
                     if under:
                         found += under
                         break

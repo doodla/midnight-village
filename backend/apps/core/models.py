@@ -2,11 +2,15 @@
 
 import secrets
 import string
+from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
+
+if TYPE_CHECKING:
+    from django.db.models.manager import RelatedManager
 
 
 class User(AbstractUser):
@@ -66,8 +70,8 @@ class Lobby(models.Model):
     settings = models.JSONField(default=dict, blank=True)
     # The newest ``asked`` applied per settings key (and ``practice``):
     # key -> [user_id, asked] (``apps.core.asked``). Never in a response.
-    # pyrefly: ignore [no-matching-overload]  (the stubs lack JSONField db_default)
-    asked = models.JSONField(
+    # django-types has no db_default on JSONField; Django has.
+    asked: models.JSONField[dict[str, Any]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=models.Value({}, output_field=models.JSONField()),
         blank=True,
@@ -78,6 +82,7 @@ class Lobby(models.Model):
     rev = models.IntegerField(default=0, db_default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    players: RelatedManager[LobbyMember]
 
     class Meta:
         verbose_name_plural = "lobbies"
@@ -100,12 +105,12 @@ class Lobby(models.Model):
     @property
     def effective_host_id(self) -> int:
         """Who holds the host role now: the acting host if one is set, else the owner."""
-        return self.acting_host_id or self.host_id  # type: ignore[attr-defined]
+        return self.acting_host_id or self.host_id
 
     @property
     def effective_host(self):
         """The User who holds the host role now."""
-        return self.acting_host if self.acting_host_id else self.host  # type: ignore[attr-defined]
+        return self.acting_host if self.acting_host_id else self.host
 
     def is_host(self, user_id: int | None) -> bool:
         """The ONE host-permission check: is this user the effective host?"""

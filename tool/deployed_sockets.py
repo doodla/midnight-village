@@ -53,6 +53,8 @@ class Listener:
 
     def __init__(self, url: str, origin: str | None, timeout: float = 15.0):
         parts = urllib.parse.urlsplit(url)
+        if not parts.hostname:
+            raise ValueError(f"{url}: no host to connect to")
         secure = parts.scheme == "wss"
         port = parts.port or (443 if secure else 80)
         raw = socket.create_connection((parts.hostname, port), timeout=timeout)

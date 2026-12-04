@@ -35,6 +35,11 @@ jobs:
         with:
           persist-credentials: false  # main_red.py writes the issue through gh, not git
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5.4.2
+        with:
+          version: "0.11.32"
+
       - name: Open, add to or close the issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,4 +48,4 @@ jobs:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_COMMIT: ${{ github.event.workflow_run.head_commit.message }}
-        run: python3 tool/main_red.py
+        run: uv run tool/main_red.py

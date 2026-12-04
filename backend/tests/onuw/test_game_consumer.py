@@ -13,9 +13,10 @@ import pytest
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 
-from apps.core.models import Lobby, LobbyMember, User
+from apps.core.models import User
 from apps.onuw.consumers import GameConsumer
-from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
+from apps.onuw.models import SocketPresence
+from tests.onuw.seating import seat_game
 from tests.sockets import heard
 
 pytestmark = pytest.mark.integration
@@ -34,51 +35,24 @@ def _build_communicator(game_id, user):
 
 @database_sync_to_async
 def _create_game_with_players(player_count=3):
-    """Create a game with the specified number of players. Returns (game, users)."""
-    roles_config = {
-        "Werewolf": 1,
-        "Seer": 1,
-        "Villager": player_count - 2,
-        "Robber": 1,
-        "Drunk": 1,
-        "Troublemaker": 1,
-    }
-
-    host = User.objects.create_user(username="host_ws", password="pass")
-    players = [
-        User.objects.create_user(username=f"ws_p{i}", password="pass")
-        for i in range(player_count - 1)
-    ]
-    all_users = [host, *players]
-
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
-        settings={"roles": roles_config},
+    """A night game of ``player_count`` seats, the host first. Returns (game, users)."""
+    names = ["host_ws", *(f"ws_p{i}" for i in range(player_count - 1))]
+    roles = ["Werewolf", "Seer", *["Villager"] * (player_count - 2)]
+    game, users, _host = seat_game(
+        dict(zip(names, roles, strict=True)),
+        ["Drunk", "Troublemaker", "Robber"],
+        settings={
+            "roles": {
+                "Werewolf": 1,
+                "Seer": 1,
+                "Villager": player_count - 2,
+                "Robber": 1,
+                "Drunk": 1,
+                "Troublemaker": 1,
+            }
+        },
     )
-    LobbyMember.objects.create(lobby=lobby, user=host)
-    for p in players:
-        LobbyMember.objects.create(lobby=lobby, user=p)
-
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=Phase.NIGHT,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=["Drunk", "Troublemaker", "Robber"],
-    )
-
-    role_names = ["Werewolf", "Seer", "Villager"]
-    for user, role in zip(all_users, role_names, strict=False):
-        PlayerRole.objects.create(
-            game=game,
-            user=user,
-            original_role=role,
-            current_role=role,
-        )
-
-    return game, all_users
+    return game, list(users.values())
 
 
 class TestGameConsumerConnect(TransactionTestCase):

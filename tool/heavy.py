@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """The queue every heavy command goes through, so a machine is never asked for more than it has.
 
     just heavy <command...>        run it when a slot is free (waits its turn)
@@ -61,7 +65,7 @@ HISTORY_LINES = 200
 
 
 def state_dir() -> Path:
-    return Path(os.environ.get("HEAVY_DIR") or "/tmp/midnight-village-heavy")
+    return Path(os.environ.get("HEAVY_DIR") or "/tmp/midnight-village-heavy")  # noqa: S108 (one queue for every checkout on the machine)
 
 
 def memory_mb() -> int:
@@ -107,7 +111,7 @@ def open_lock(path: Path) -> int:
     """A lock file anyone may use. Not inheritable (Python's default): no child gets it."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
     try:
-        os.chmod(path, 0o666)
+        os.chmod(path, 0o666)  # noqa: S103 (every user's runs share the queue)
     except OSError:
         pass  # another user's file: the mode is theirs, the lock still works
     return fd
@@ -148,7 +152,7 @@ def is_held(path: Path) -> bool:
 def read_info(path: Path) -> dict:
     try:
         return json.loads(path.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
@@ -166,8 +170,8 @@ class Queue:
         self.waiting = root / "waiting"
         self.waiting.mkdir(parents=True, exist_ok=True)
         try:
-            os.chmod(root, 0o1777)
-            os.chmod(self.waiting, 0o1777)
+            os.chmod(root, 0o1777)  # noqa: S103 (every user's runs share the queue)
+            os.chmod(self.waiting, 0o1777)  # noqa: S103 (every user's runs share the queue)
         except OSError:
             pass
         self.gate = open_lock(root / "gate.lock")
@@ -287,7 +291,7 @@ def status_text(queue: Queue) -> str:
         out.append(
             f"  slot {number}: {who(info)}, held {span(now - info.get('since', now))}"
         )
-    for place, (path, info) in enumerate(waiting, 1):
+    for place, (_path, info) in enumerate(waiting, 1):
         out.append(
             f"  waiting {place}: {who(info)}, for {span(now - info.get('queued', now))}"
         )
@@ -314,7 +318,7 @@ def members(session: int) -> list[int]:
             fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
             if int(fields[3]) == session and fields[0] != "Z":
                 found.append(int(entry.name))
-        except (OSError, IndexError, ValueError):
+        except OSError, IndexError, ValueError:
             continue
     return found
 
@@ -332,11 +336,11 @@ def tree_memory_mb(session: int) -> int:
                 for line in text.splitlines()
                 if line.startswith("Pss:")
             )
-        except (OSError, StopIteration):
+        except OSError, StopIteration:
             try:
                 fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
                 total_kb += int(fields[21]) * (os.sysconf("SC_PAGE_SIZE") // 1024)
-            except (OSError, IndexError, ValueError):
+            except OSError, IndexError, ValueError:
                 continue
     return total_kb // 1024
 
@@ -345,7 +349,7 @@ def signal_all(session: int, number: int) -> None:
     for pid in members(session):
         try:
             os.kill(pid, number)
-        except (ProcessLookupError, PermissionError):
+        except ProcessLookupError, PermissionError:
             pass
 
 
@@ -394,7 +398,7 @@ def die_with_parent() -> None:
         ctypes.CDLL("libc.so.6", use_errno=True).prctl(
             1, signal.SIGKILL
         )  # PR_SET_PDEATHSIG
-    except (OSError, AttributeError):
+    except OSError, AttributeError:
         pass
 
 
@@ -444,10 +448,10 @@ def history(root: Path) -> list[dict]:
 
 def record(root: Path, row: dict) -> None:
     path = root / "history.jsonl"
-    rows = history(root)[-(HISTORY_LINES - 1) :] + [row]
+    rows = [*history(root)[-(HISTORY_LINES - 1) :], row]
     try:
         path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-        os.chmod(path, 0o666)
+        os.chmod(path, 0o666)  # noqa: S103 (every user's runs share the queue)
     except OSError:
         pass  # a history that cannot be kept is no reason to fail a job
 
@@ -492,11 +496,7 @@ def wait_for_slot(queue: Queue, info: dict) -> tuple[list[int], float]:
     mine_held: dict[int, int] = {}
     got = queue.try_take(place, info, mine_held)
     last_said = None
-    what = (
-        lambda: f"every slot (alone: it holds {len(mine_held)} of {queue.slots})"
-        if info.get("alone")
-        else "a slot"
-    )
+    what = "every slot (alone: it holds {} of {})" if info.get("alone") else "a slot"
     while not got:
         if last_said is None or time.monotonic() - last_said >= REPORT:
             last_said = time.monotonic()
@@ -507,7 +507,7 @@ def wait_for_slot(queue: Queue, info: dict) -> tuple[list[int], float]:
                 for _, i in others
             )
             say(
-                f"heavy: waiting for {what()} ({len(held)} of {queue.slots} busy): number {mine}"
+                f"heavy: waiting for {what.format(len(mine_held), queue.slots)} ({len(held)} of {queue.slots} busy): number {mine}"
                 f" in line, {span(time.monotonic() - queued)} so far."
                 f" Running: {running or 'nothing (your turn soon)'}."
                 "  `just heavy --status` shows it. Do not poll: `just heavy --start"

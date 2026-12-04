@@ -6,20 +6,24 @@ phone's role in some game of some table, so a role added to the server cannot be
 out of the film; the Seer among them at a table of four (her "or" between the players
 and the centre, the owner's fault at 4 players). Each table seats as many bots as it
 has seats but the phone's, deals each game from its own deck, and names each moment
-once. Each night ends on the phone's last choice, after the bots', and that tap lasts
+once. Some card dealt to a player chooses at night in every game, or that night ends as
+it opens (its least window is 0) and the phone never shows it. Each night ends on the
+phone's last choice, after the bots', and that tap lasts
 until the talk has come; a phone with nothing to choose films the bots ending its night
 (one film caught the talk inside the Swap, another after it: 49% of the screen).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import collections
-import importlib.util
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
 FRAMES = ROOT / "tool" / "phone_frames"
 ROLES = ROOT / "backend" / "apps" / "onuw" / "engine" / "roles.py"
 sys.path.insert(0, str(FRAMES))
@@ -28,10 +32,7 @@ import script  # noqa: E402
 
 def server_roles():
     """The server's role registry, loaded from its file (pure Python, no Django)."""
-    spec = importlib.util.spec_from_file_location("onuw_roles", ROLES)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    module = by_path.load(ROLES, "onuw_roles", keep=True)
     return module.ROLE_REGISTRY
 
 
@@ -193,6 +194,22 @@ class EachTable(unittest.TestCase):
                     with self.subTest(table=name, film=film, game=log[still][1]):
                         self.assertEqual(log[start - 1][0], "moment")
                         self.assertIn("night -> talk", log[start - 1][1])
+
+    def test_every_night_has_someone_who_chooses_so_it_waits_to_be_seen(self):
+        self.assertEqual(script.LENGTHS["night_min_window_seconds"], 0)
+        for name, at in script.TABLES.items():
+            for mine, theirs, _centre in at.games + ([at.guest] if at.guest else []):
+                dealt = [mine, *theirs]
+                with self.subTest(table=name, game=mine):
+                    self.assertTrue(
+                        any(r in script.TURNS for r in dealt)
+                        or dealt.count("Werewolf") == 1,
+                        f"tool/phone_frames/tables.py:{line_of('TABLES = {')}: in"
+                        f" `{name}`'s game of {mine} nobody dealt a card chooses at"
+                        " night, so the night ends as it opens (its least window is"
+                        " 0) and the phone never shows it. Fix: deal a bot a role in"
+                        " TURNS or a lone Werewolf.",
+                    )
 
     def test_the_phones_last_choice_ends_the_night_and_its_tap_waits_for_the_talk(
         self,

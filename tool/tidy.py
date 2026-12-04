@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Give the disk back: worktrees whose work is over lose their build output, or go.
 
 Each builder works in its own worktree, and each fills about a gigabyte of build
@@ -48,7 +52,10 @@ BUILD_OUTPUT = (
 
 def git(*args: str, cwd: Path | None = None, check: bool = True) -> str:
     return subprocess.run(
-        ["git", "-C", str(cwd or ROOT), *args], capture_output=True, text=True, check=check
+        ["git", "-C", str(cwd or ROOT), *args],
+        capture_output=True,
+        text=True,
+        check=check,
     ).stdout
 
 
@@ -68,7 +75,9 @@ def worktrees() -> list[tuple[Path, str]]:
 
 def remote_is_gone(branch: str) -> bool:
     """The branch tracked a remote branch that no longer exists."""
-    track = git("for-each-ref", "--format=%(upstream)|%(upstream:track)", f"refs/heads/{branch}")
+    track = git(
+        "for-each-ref", "--format=%(upstream)|%(upstream:track)", f"refs/heads/{branch}"
+    )
     upstream, _, state = track.strip().partition("|")
     return bool(upstream) and "gone" in state
 
@@ -80,7 +89,9 @@ def is_clean(folder: Path) -> bool:
 def size_of(path: Path) -> int:
     if path.is_file():
         return path.stat().st_size
-    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file() and not f.is_symlink())
+    return sum(
+        f.stat().st_size for f in path.rglob("*") if f.is_file() and not f.is_symlink()
+    )
 
 
 def busy(folder: Path) -> bool:
@@ -98,7 +109,15 @@ def busy(folder: Path) -> bool:
 
 def last_change(folder: Path) -> float:
     """When a source file in the worktree last changed (build output is not source)."""
-    names = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=folder, check=False)
+    names = git(
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        cwd=folder,
+        check=False,
+    )
     latest = 0.0
     for name in names.split("\0"):
         if not name or name.startswith(BUILD_OUTPUT):
@@ -127,7 +146,11 @@ def main(argv: list[str], now: float | None = None) -> int:
             print(f"tidy: {text}")
 
     for folder, branch in worktrees():
-        if not folder.is_dir() or folder.resolve() == here or here in folder.resolve().parents:
+        if (
+            not folder.is_dir()
+            or folder.resolve() == here
+            or here in folder.resolve().parents
+        ):
             continue  # this checkout, and what lives inside it (build/look/base)
         if busy(folder):
             continue
@@ -136,7 +159,9 @@ def main(argv: list[str], now: float | None = None) -> int:
             freed += size_of(folder)
             if not dry:
                 git("worktree", "remove", "--force", str(folder), check=False)
-            say(f"{'would remove' if dry else 'removed'} {folder} ({name}: merged, nothing uncommitted)")
+            say(
+                f"{'would remove' if dry else 'removed'} {folder} ({name}: merged, nothing uncommitted)"
+            )
             continue
         if not ((branch and remote_is_gone(branch)) or quiet_for(folder, hours, now)):
             continue
@@ -147,10 +172,14 @@ def main(argv: list[str], now: float | None = None) -> int:
                 continue
             cleared += size_of(path)
             if not dry:
-                shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
+                shutil.rmtree(
+                    path, ignore_errors=True
+                ) if path.is_dir() else path.unlink(missing_ok=True)
         if cleared:
             freed += cleared
-            say(f"{'would clear' if dry else 'cleared'} the build output of {folder} ({name}: quiet, no process in it)")
+            say(
+                f"{'would clear' if dry else 'cleared'} the build output of {folder} ({name}: quiet, no process in it)"
+            )
     if not dry:
         git("worktree", "prune", check=False)
     if freed and not (quiet and freed < 1 << 20):

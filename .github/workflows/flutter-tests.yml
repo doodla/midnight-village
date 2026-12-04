@@ -31,6 +31,8 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
+    # `edited`: the prove-guards step reads the description, so fixing it re-runs the check.
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
     inputs:
       update_goldens:
@@ -62,6 +64,11 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v2
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -89,6 +96,8 @@ jobs:
       # guard's tests (tool/breaks_app.py; the server's run in "Backend Checks").
       - name: The app's guards bite
         if: ${{ !cancelled() }}
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: just prove-guards --runner flutter
 
   # ─── Release has no debug toolbar ──────────────────────────────────────────
@@ -108,6 +117,11 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -154,6 +168,11 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -217,6 +236,11 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v2
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -236,7 +260,7 @@ jobs:
       - name: The copy page
         if: ${{ always() && matrix.width == 390 }}
         working-directory: .
-        run: python3 tool/copy_page.py --out copy.md
+        run: uv run tool/copy_page.py --out copy.md
 
       - name: Upload the copy page
         if: ${{ always() && matrix.width == 390 }}
@@ -270,6 +294,11 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -330,6 +359,11 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -439,6 +473,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
+          version: "0.11.32"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
@@ -483,7 +518,7 @@ jobs:
   web-smoke:
     name: Web page smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -494,6 +529,11 @@ jobs:
 
       - name: Install just
         uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -514,5 +554,7 @@ jobs:
       - name: Install Playwright and Chromium
         run: just web-smoke-setup
 
+      # The Vercel build itself (tool/vercel_build.sh, the try-it links too), its default
+      # app unchanged by them, then the web smoke and the links on it.
       - name: Web page smoke
-        run: just web-smoke
+        run: just try-it-check

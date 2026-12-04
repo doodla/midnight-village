@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Render only the screen states a change can reach, strict, at 360 and 390.
 
 Which states is worked out from the app itself, with nothing kept by hand:
@@ -188,7 +192,9 @@ def render(states: set[str] | None, widths: tuple[int, ...] = WIDTHS) -> int:
         if states is not None:
             # the last run's pictures go first, as `just screens` does: what is in
             # the folder afterwards is this change's states and nothing stale
-            out = frontend() / "build" / "screens" / ("" if width == 390 else f"w{width}")
+            out = (
+                frontend() / "build" / "screens" / ("" if width == 390 else f"w{width}")
+            )
             for stale in [*out.glob("*.png"), *out.glob("summary*.txt")]:
                 stale.unlink()
         print(f"screens: at {width}, strict...", flush=True)

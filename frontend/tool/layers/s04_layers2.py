@@ -118,7 +118,7 @@ _dc = cv2.distanceTransform((cast_cream <= 0).astype(np.uint8), cv2.DIST_L2, 3)
 _dd = cv2.distanceTransform((cast_dark <= 0).astype(np.uint8), cv2.DIST_L2, 3)
 valid_cream = valid_moon & (_dc < 22) & (_dd > 40)
 pc1, pc2, e1c, e2c = fit_terms(cast_cream, valid_cream, s_ext, soft_grid, hard_grid)
-print('cream-only shadow model', pc1, pc2, e1c, e2c, valid_cream.sum())
+print("cream-only shadow model", pc1, pc2, e1c, e2c, valid_cream.sum())
 S_moon_dark = model(cast_dark, pm1, pm2).astype(np.float32)
 S_moon_cream = model(cast_cream, pc1, pc2).astype(np.float32)
 # a shadow on dark sky is stronger than the same shadow on the pale moon: measured ratio ~ (1-s)^2.4
@@ -191,7 +191,7 @@ def make_paper(names_in, C_below, force_tip=False):
         a = np.where(
             tip_zone, np.where(inner, np.maximum(at, 1.0 * (a >= 0.999)), at), a
         ).astype(np.float32)
-        lum = I.mean(2)
+        I.mean(2)
         Fl = np.where(
             tip_zone[..., None],
             np.broadcast_to(Fc[None, None, :], I.shape),
@@ -206,34 +206,85 @@ a_cream, rgb_cream, C4 = make_paper(cream_names, C3)
 
 # ------------------------------------------------------------------ tips with the body's own paper
 import tips as _t
+
 _rng = np.random.default_rng(2026)
 # --- dark tip: grain and tone from the dark cloud's body
-_dbody = ero(body['rc'], 3) & ~dil(disc_hard, 4)
+_dbody = ero(body["rc"], 3) & ~dil(disc_hard, 4)
 _hp = I - gauss(I, 3.0)
 _don = _dbody
 _grain_d = grain_field(I, _don, (H, W), _rng, sigma_low=3.0, patch=12, step=6)
 _Fd = np.median(I[_dbody], axis=0)
-_pts = _t.rough_polygon([(594.5, 242.3), (606, 239.6), (614, 237.2), (622, 234.3), (632, 230.6)],
-                        [(594.5, 242.3), (606, 241.7), (614, 242.3), (622, 242.6), (632, 240.4)],
-                        _rng, amp_c=0.5, amp_f=0.2, taper_l=7, taper_r=10)
+_pts = _t.rough_polygon(
+    [(594.5, 242.3), (606, 239.6), (614, 237.2), (622, 234.3), (632, 230.6)],
+    [(594.5, 242.3), (606, 241.7), (614, 242.3), (622, 242.6), (632, 240.4)],
+    _rng,
+    amp_c=0.5,
+    amp_f=0.2,
+    taper_l=7,
+    taper_r=10,
+)
 _ta = _t.aa_poly(_pts, (H, W)).astype(np.float32)
 _zone = (xx >= 588) & (xx <= 640) & (yy >= 226) & (yy <= 248)
-_wx = smoothstep((640 - xx) / 14)            # 1 left of ~648, 0 at 662: blend into the body's own pixels
+_wx = smoothstep(
+    (640 - xx) / 14
+)  # 1 left of ~648, 0 at 662: blend into the body's own pixels
 _synth = _Fd[None, None, :] + _grain_d * 1.0
 _lip = _t.lit_edges(_ta, 85.0, -14.0)
 _synth = _synth + _lip[..., None]
 _a_old = a_dark
-_a_new = np.where(xx <= 620, _ta, np.maximum(_a_old * smoothstep((xx - 620) / 6) + _ta * (1 - smoothstep((xx - 620) / 6)), _ta))
+_a_new = np.where(
+    xx <= 620,
+    _ta,
+    np.maximum(
+        _a_old * smoothstep((xx - 620) / 6) + _ta * (1 - smoothstep((xx - 620) / 6)),
+        _ta,
+    ),
+)
 a_dark = np.where(_zone, _a_new, a_dark).astype(np.float32)
 _col = _synth * _wx[..., None] + rgb_dark * (1 - _wx[..., None])
 rgb_dark = np.where(_zone[..., None] & (_ta > 0.003)[..., None], _col, rgb_dark)
 # --- cream tail: grain and tone from the cream cloud's body
-_cbody = ero(body['cc1'] & (xx < 497) & (xx > 440), 1)
+_cbody = ero(body["cc1"] & (xx < 497) & (xx > 440), 1)
 _hpc = grain_field(I, _cbody, (H, W), _rng, sigma_low=3.0, patch=8, step=4)
 _base = pushpull(gauss(I, 2.0), _cbody, (3, 6, 12, 24))
-_ptsc = _t.rough_polygon([(477, 181.5), (480, 180), (483, 179), (486, 178), (489, 177.3), (492, 178), (495, 180), (498, 181), (502, 182), (515, 186), (530, 190.2), (545, 195), (555, 197.6)],
-                         [(477, 199), (480, 198), (483, 197), (486, 196), (489, 195), (492, 196), (495, 197), (498, 197.2), (503, 198), (515, 197.5), (526, 196.6), (536, 196.4), (546, 197.8), (555, 197.6)],
-                         _rng, amp_c=0.55, amp_f=0.25, taper_l=24, taper_r=6)
+_ptsc = _t.rough_polygon(
+    [
+        (477, 181.5),
+        (480, 180),
+        (483, 179),
+        (486, 178),
+        (489, 177.3),
+        (492, 178),
+        (495, 180),
+        (498, 181),
+        (502, 182),
+        (515, 186),
+        (530, 190.2),
+        (545, 195),
+        (555, 197.6),
+    ],
+    [
+        (477, 199),
+        (480, 198),
+        (483, 197),
+        (486, 196),
+        (489, 195),
+        (492, 196),
+        (495, 197),
+        (498, 197.2),
+        (503, 198),
+        (515, 197.5),
+        (526, 196.6),
+        (536, 196.4),
+        (546, 197.8),
+        (555, 197.6),
+    ],
+    _rng,
+    amp_c=0.55,
+    amp_f=0.25,
+    taper_l=24,
+    taper_r=6,
+)
 _tc = _t.aa_poly(_ptsc, (H, W)).astype(np.float32)
 _zc = (xx >= 481) & (xx <= 562) & (yy >= 172) & (yy <= 203)
 _wc = smoothstep((xx - 483) / 8)
@@ -245,6 +296,6 @@ rgb_cream = np.where(_zc[..., None] & (_tc > 0.003)[..., None], _colc, rgb_cream
 C3 = C2 * (1 - a_dark[..., None]) + rgb_dark * a_dark[..., None]
 C4 = C3 * (1 - a_cream[..., None]) + rgb_cream * a_cream[..., None]
 diff = np.abs(C4 - I)
-print("rest diff max %.1f mean %.3f" % (diff.max(), diff.mean()))
+print(f"rest diff max {diff.max():.1f} mean {diff.mean():.3f}")
 save_rgb(C4, WORK + "rest04_raw.png")
 save_rgb(np.clip(diff * 8, 0, 255), WORK + "diff04_x8.png")
