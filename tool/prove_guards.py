@@ -36,8 +36,9 @@ run prints its first error lines, then its last. `just prove-guards` fails when:
   broken, so a kill that is not the promise's own assertion would be counted;
 - a file marked `Guard file` kills no break, or every break naming it ran and none saw a
   test in it fail;
-- the list grew where it may only shrink (tool/breaks_rules.py), or a break cannot run
-  on GitHub (no Flutter where Flutter breaks are asked for).
+- the list grew where it may only shrink and the pull request's description does not say
+  why (tool/breaks_rules.py; elsewhere that is only said), or a break cannot run on
+  GitHub (no Flutter where Flutter breaks are asked for).
 
 usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] [--jobs n] [name...]
 """
@@ -62,12 +63,12 @@ import breaks_verdict as verdicts  # noqa: E402
 from breaks_app import APP  # noqa: E402
 from breaks_kit import PROMISES, Break, NoLongerApplies, apply_edit  # noqa: E402
 from breaks_rules import (  # noqa: E402
+    description_rule,
     git,
     guard_files,
     list_problems,
     lists_at,
     reads,
-    shrink_problems,
     was_guard_on,
 )
 from breaks_server import SERVER  # noqa: E402
@@ -512,7 +513,10 @@ def problems_before_running(base: str | None) -> list[str]:
         "survives": [m.name for m in BREAKS if m.survives],
         "debt": sorted(NOT_YET_PROVED),
     }
-    return problems + shrink_problems(now, lists_at(base), os.environ.get("PR_BODY"))
+    fails, says = description_rule(now, lists_at(base), os.environ)
+    for line in says:
+        print(f"prove-guards: {line}")
+    return problems + fails
 
 
 def main(argv: list[str]) -> int:

@@ -44,6 +44,24 @@ CHECKS: tuple[Break, ...] = (
         tests=(f"{GUARDRAILS}/test_checkout_whole.py",),
     ),
     Break(
+        name="the_guards_step_reads_no_description",
+        promise="the-wall",
+        why="the prove-guards step is not given the pull request's description: a pull"
+        " request that removes a break and says why in it still fails (#332)",
+        edits=(
+            Edit(
+                ".github/workflows/backend-tests.yml",
+                "        env:\n          PR_BODY: ${{ github.event.pull_request.body }}\n"
+                "        run: just prove-guards",
+                "        run: just prove-guards",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::TheDescriptionReachesWhatReadsIt"
+            ".test_every_step_that_reads_the_description_is_given_it",
+        ),
+    ),
+    Break(
         name="try_it_build_touches_the_default_app",
         promise="the-wall",
         why="the try-it step deletes the default app's service worker instead of its own"

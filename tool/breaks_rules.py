@@ -8,7 +8,9 @@ runs.
   the run must also see a test in it fail (prove_guards.proved).
 - Compared with main: `NOT_YET_PROVED` and the set of known survivors only shrink, and no
   break disappears, unless the pull request's description names it under
-  "Guards changed" (`- <name>: <why>`). Locally that is a reminder; on GitHub a failure.
+  "Guards changed" (`- <name>: <why>`). On a pull request's run that is a failure; where
+  there is no description (a builder's machine, a push to main or a spec branch, whose pull
+  requests were read) it is said, never failed (`description_rule`).
 """
 
 from __future__ import annotations
@@ -217,6 +219,30 @@ def shrink_problems(now: dict, before: dict | None, body: str | None) -> list[st
         name = move.split(" ", 1)[0]
         if body is not None and explained(name, body):
             continue
-        hint = "" if body is not None else " (on GitHub this fails without the line)"
+        hint = "" if body is not None else " (a pull request fails without the line)"
         out.append(f"{move}: the description needs '- {Path(name).name}: <why>'{hint}")
     return out
+
+
+UNREAD = (
+    "; this step is not given the description."
+    " Fix: its env needs `PR_BODY: ${{ github.event.pull_request.body }}`"
+)
+
+
+def description_rule(
+    now: dict, before: dict | None, env
+) -> tuple[list[str], list[str]]:
+    """(what fails, what is only said). A pull request's run (GitHub's `pull_request`
+    event) is judged by its description, `PR_BODY`; one whose step is not given it fails,
+    saying so. A GitHub run of any other event has no description: its changes came
+    through pull requests that were read, so a push to main or a spec branch only says.
+    Anywhere else `PR_BODY`, when set, stands for the description; unset, it says."""
+    event = env.get("GITHUB_EVENT_NAME")
+    if event == "pull_request":
+        found = shrink_problems(now, before, env.get("PR_BODY", ""))
+        unread = "" if "PR_BODY" in env else UNREAD
+        return [f + unread for f in found], []
+    body = env.get("PR_BODY") if event is None else None
+    found = shrink_problems(now, before, body)
+    return (found, []) if body is not None else ([], found)
