@@ -46,6 +46,9 @@ dependencies:
   # The web scanner's own decoder URL (the page's base)
   web: ^1.0.0
 
+  # Material's widgets, out of the Flutter SDK since 3.47
+  material_ui: ^1.12.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

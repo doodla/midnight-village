@@ -256,7 +256,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   bool _seatBackAtTable() {
     if (_playingAgain || !_named) return false;
     final code = _game.server.lobbyCode;
-    if (ref.exists(lobbyProvider(code))) {
+    if (ref.read(lobbyProvider(code).exists)) {
       final started = ref.read(lobbyProvider(code)).value?.startedGameId;
       if (started != null && started != gameId) return true;
     }

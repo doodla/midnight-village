@@ -18,10 +18,6 @@ analyzer:
     - android/**
     - ios/**
     - web/**
-  errors:
-    # Flutter 3.50 deprecates the material import and a few calls; the next piece
-    # (upgrades/flutter-deprecations) migrates them and removes this line.
-    deprecated_member_use: ignore
 
 linter:
   # The lint rules applied to this project can be customized in the

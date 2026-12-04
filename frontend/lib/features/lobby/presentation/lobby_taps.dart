@@ -281,7 +281,7 @@ mixin _LobbyTaps on _$LobbyNotifier {
       // is not wanted, waits for nothing.)
       // A read that is failing frees the button all the same (the screen
       // says "One moment" over the table while it is).
-      if (ref.mounted && ref.exists(myTableProvider)) {
+      if (ref.mounted && ref.read(myTableProvider.exists)) {
         await readAnswered(ref, myTableProvider);
       }
       return id;

@@ -1,5 +1,5 @@
 import '../../helpers/finger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
@@ -81,7 +81,7 @@ void main() {
       expect(cue, 1);
       expect(
         tester.getSemantics(find.byType(PrimaryButton)),
-        containsSemantics(label: 'Ready', isEnabled: false),
+        isSemantics(label: 'Ready', isEnabled: false),
       );
     });
 
@@ -188,7 +188,7 @@ void main() {
       );
       expect(
         tester.getSemantics(find.byType(PrimaryButton)),
-        containsSemantics(
+        isSemantics(
           label: 'Lock in Cleo',
           isButton: true,
           hasEnabledState: true,
@@ -235,11 +235,7 @@ void main() {
     expect(picked, 1);
     expect(
       tester.getSemantics(find.byType(PlayerRow)),
-      containsSemantics(
-        isButton: true,
-        hasSelectedState: true,
-        isSelected: true,
-      ),
+      isSemantics(isButton: true, hasSelectedState: true, isSelected: true),
     );
     semantics.dispose();
   });

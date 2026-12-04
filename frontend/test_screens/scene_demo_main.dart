@@ -6,7 +6,7 @@
 //   n  your card to the night board (a crossfade)
 //   w  the night board to the talk (dawn)
 //   r  back to the table (a crossfade)
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
