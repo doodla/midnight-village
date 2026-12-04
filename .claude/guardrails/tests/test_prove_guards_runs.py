@@ -7,11 +7,13 @@ first cases: each was counted as a kill, each is "broken" now.
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import io
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -661,24 +663,84 @@ class ACopyRunsTheOuterInterpreter(unittest.TestCase):
             self.assertEqual(result["tail"].strip(), handed)
             self.assertNotIn("sync", str(run.call_args_list))
 
-    def test_the_interpreter_handed_is_the_one_run(self):
-        with (
-            mock.patch.dict(pg.os.environ, {"PROVE_GUARDS_PYTHON": sys.executable}),
-            mock.patch.object(pg.subprocess, "run") as run,
-        ):
-            self.assertEqual(pg.python(), sys.executable)
-        run.assert_not_called()
 
-    def test_a_missing_interpreter_is_made_in_its_own_backend(self):
+def stand_ins(folder: Path, python_exits: int | None, sync: str) -> tuple[Path, dict]:
+    """A backend whose interpreter exits `python_exits` (None: none there) and a `uv` on PATH
+    that writes down its call and then, as `sync` says, fails or makes a ready interpreter."""
+    python = folder / "backend/.venv/bin/python"
+    python.parent.mkdir(parents=True)
+    ready = "#!/bin/sh\nexit 0\n"
+    if python_exits is not None:
+        python.write_text(
+            f"#!/bin/sh\necho 'No module named pytest' >&2\nexit {python_exits}\n"
+        )
+        python.chmod(0o755)
+    (folder / "bin").mkdir()
+    uv = folder / "bin/uv"
+    then = (
+        "echo 'error: Failed to fetch: network unreachable' >&2\nexit 1\n"
+        if sync == "fails"
+        else f"printf '{ready}' > {python}\nchmod +x {python}\nexit 0\n"
+    )
+    uv.write_text(f'#!/bin/sh\necho "$PWD $*" >> {folder}/uv-calls.txt\n{then}')
+    uv.chmod(0o755)
+    path = f"{folder / 'bin'}:{pg.os.environ['PATH']}"
+    return python, {"PROVE_GUARDS_PYTHON": str(python), "PATH": path}
+
+
+class TheInterpreterIsReadyOrTheRunStops(unittest.TestCase):
+    """Review 2 of #347: a failed `uv sync` left a venv with no packages; its `bin/python`
+    counted as ready, so every later run failed on "No module named pytest", unsaid."""
+
+    def test_a_ready_interpreter_is_used_as_it_is(self):
         with tempfile.TemporaryDirectory() as folder:
-            missing = Path(folder) / "backend/.venv/bin/python"
+            python, env = stand_ins(Path(folder), 0, sync="fails")
+            with mock.patch.dict(pg.os.environ, env):
+                self.assertEqual(pg.python(), str(python))
+            self.assertFalse((Path(folder) / "uv-calls.txt").exists())
+
+    def test_a_half_made_venv_is_synced_again_in_its_own_backend(self):
+        with tempfile.TemporaryDirectory() as folder:
+            python, env = stand_ins(Path(folder), 1, sync="works")
+            with mock.patch.dict(pg.os.environ, env):
+                self.assertEqual(pg.python(), str(python))
+            calls = (Path(folder) / "uv-calls.txt").read_text()
+        self.assertEqual(
+            calls, f"{Path(folder).resolve() / 'backend'} sync -q --frozen\n"
+        )
+
+    def test_a_failed_sync_stops_the_run_and_says_why(self):
+        for python_exits in (None, 1):
             with (
-                mock.patch.dict(pg.os.environ, {"PROVE_GUARDS_PYTHON": str(missing)}),
-                mock.patch.object(pg.subprocess, "run") as run,
+                tempfile.TemporaryDirectory() as folder,
+                self.subTest(python_exits=python_exits),
             ):
-                self.assertEqual(pg.python(), str(missing))
-        self.assertEqual(run.call_args.args[0][:2], ["uv", "sync"])
-        self.assertEqual(run.call_args.kwargs["cwd"], Path(folder) / "backend")
+                _, env = stand_ins(Path(folder), python_exits, sync="fails")
+                with (
+                    mock.patch.dict(pg.os.environ, env),
+                    self.assertRaises(SystemExit) as stop,
+                ):
+                    pg.python()
+                said = str(stop.exception.code)
+                self.assertIn("`uv sync --frozen`", said)
+                self.assertIn(str(Path(folder) / "backend"), said)
+                self.assertIn("network unreachable", said)
+
+
+class AnUnknownFlagRunsNothing(unittest.TestCase):
+    """Review 2 of #347: `prove_guards.py --help` ran every break."""
+
+    def test_an_unknown_flag_is_refused_with_the_usage(self):
+        for argv in (["--help"], ["B12_privacy_guard_disarmed", "--dry"]):
+            said = io.StringIO()
+            with (
+                self.subTest(argv=argv),
+                mock.patch.object(pg, "run_all", side_effect=AssertionError("ran")),
+                redirect_stdout(said),
+            ):
+                self.assertEqual(pg.main(argv), 2)
+            self.assertIn(f"unknown flag {argv[-1]}", said.getvalue())
+            self.assertIn("just prove-guards --list", said.getvalue())
 
 
 if __name__ == "__main__":
