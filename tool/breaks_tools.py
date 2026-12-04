@@ -364,7 +364,7 @@ TOOLS: tuple[Break, ...] = (
         " another (main against main: 49% of the screen, above a broken end board)",
         Edit("tool/phone_frames/script.py", "await bots", "pass", within="game"),
         "test_play_through_tables.py::EachTable"
-        ".test_the_phones_last_choice_ends_the_night_and_its_tap_waits_for_the_talk",
+        ".test_the_phones_last_choice_ends_the_night_and_a_touch_puts_its_result_away",
     ),
     _tool(
         "a_speed_verdict_runs_beside_other_heavy_jobs",
