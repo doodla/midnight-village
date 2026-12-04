@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'lobby_state.dart';
@@ -9,6 +9,7 @@ part of 'lobby_state.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -33,16 +34,21 @@ $LobbyPlayerCopyWith<LobbyPlayer> get copyWith => _$LobbyPlayerCopyWithImpl<Lobb
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LobbyPlayer&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.token, token) || other.token == token)&&(identical(other.connected, connected) || other.connected == connected)&&(identical(other.practice, practice) || other.practice == practice));
+  final _this = this as LobbyPlayer;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LobbyPlayer&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.joinedAt, _this.joinedAt) || other.joinedAt == _this.joinedAt)&&(identical(other.token, _this.token) || other.token == _this.token)&&(identical(other.connected, _this.connected) || other.connected == _this.connected)&&(identical(other.practice, _this.practice) || other.practice == _this.practice));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,displayName,joinedAt,token,connected,practice);
+int get hashCode {
+  final _this = this as LobbyPlayer;
+  return Object.hash(runtimeType,_this.id,_this.displayName,_this.joinedAt,_this.token,_this.connected,_this.practice);
+}
 
 @override
 String toString() {
-  return 'LobbyPlayer(id: $id, displayName: $displayName, joinedAt: $joinedAt, token: $token, connected: $connected, practice: $practice)';
+  final _this = this as LobbyPlayer;
+  return 'LobbyPlayer(id: ${_this.id}, displayName: ${_this.displayName}, joinedAt: ${_this.joinedAt}, token: ${_this.token}, connected: ${_this.connected}, practice: ${_this.practice})';
 }
 
 
@@ -71,7 +77,7 @@ class _$LobbyPlayerCopyWithImpl<$Res>
 /// Create a copy of LobbyPlayer
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? joinedAt = null,Object? token = freezed,Object? connected = null,Object? practice = null,}) {
-  return _then(_self.copyWith(
+  return _then(LobbyPlayer(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
@@ -247,16 +253,18 @@ _$LobbyPlayerCopyWith<_LobbyPlayer> get copyWith => __$LobbyPlayerCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LobbyPlayer&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.token, token) || other.token == token)&&(identical(other.connected, connected) || other.connected == connected)&&(identical(other.practice, practice) || other.practice == practice));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LobbyPlayer&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.token, token) || other.token == token)&&(identical(other.connected, connected) || other.connected == connected)&&(identical(other.practice, practice) || other.practice == practice));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,displayName,joinedAt,token,connected,practice);
+int get hashCode {
+    return Object.hash(runtimeType,id,displayName,joinedAt,token,connected,practice);
+}
 
 @override
 String toString() {
-  return 'LobbyPlayer(id: $id, displayName: $displayName, joinedAt: $joinedAt, token: $token, connected: $connected, practice: $practice)';
+    return 'LobbyPlayer(id: $id, displayName: $displayName, joinedAt: $joinedAt, token: $token, connected: $connected, practice: $practice)';
 }
 
 
@@ -374,16 +382,21 @@ $LobbyStateCopyWith<LobbyState> get copyWith => _$LobbyStateCopyWithImpl<LobbySt
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LobbyState&&(identical(other.code, code) || other.code == code)&&(identical(other.hostId, hostId) || other.hostId == hostId)&&const DeepCollectionEquality().equals(other.players, players)&&(identical(other.status, status) || other.status == status)&&(identical(other.gameType, gameType) || other.gameType == gameType)&&(identical(other.maxPlayers, maxPlayers) || other.maxPlayers == maxPlayers)&&const DeepCollectionEquality().equals(other.roleConfig, roleConfig)&&(identical(other.table, table) || other.table == table)&&(identical(other.startedGameId, startedGameId) || other.startedGameId == startedGameId)&&(identical(other.hostName, hostName) || other.hostName == hostName)&&(identical(other.originalHostId, originalHostId) || other.originalHostId == originalHostId)&&(identical(other.isActingHost, isActingHost) || other.isActingHost == isActingHost)&&(identical(other.briefHostNotice, briefHostNotice) || other.briefHostNotice == briefHostNotice)&&(identical(other.hostActionNotice, hostActionNotice) || other.hostActionNotice == hostActionNotice)&&(identical(other.changesNotSent, changesNotSent) || other.changesNotSent == changesNotSent)&&(identical(other.dealNotSent, dealNotSent) || other.dealNotSent == dealNotSent)&&(identical(other.dealRefused, dealRefused) || other.dealRefused == dealRefused)&&(identical(other.deckPreviewChip, deckPreviewChip) || other.deckPreviewChip == deckPreviewChip)&&(identical(other.tableClosed, tableClosed) || other.tableClosed == tableClosed)&&const DeepCollectionEquality().equals(other.deckPreview, deckPreview)&&(identical(other.deal, deal) || other.deal == deal)&&const DeepCollectionEquality().equals(other.deckCards, deckCards)&&const DeepCollectionEquality().equals(other.lengths, lengths)&&const DeepCollectionEquality().equals(other.lengthRanges, lengthRanges)&&const DeepCollectionEquality().equals(other.seatsRange, seatsRange)&&const DeepCollectionEquality().equals(other.pendingKeys, pendingKeys)&&const DeepCollectionEquality().equals(other.ownKeys, ownKeys)&&(identical(other.practiceMost, practiceMost) || other.practiceMost == practiceMost)&&(identical(other.practiceAsk, practiceAsk) || other.practiceAsk == practiceAsk)&&(identical(other.rev, rev) || other.rev == rev)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+  final _this = this as LobbyState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LobbyState&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.hostId, _this.hostId) || other.hostId == _this.hostId)&&const DeepCollectionEquality().equals(other.players, _this.players)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.gameType, _this.gameType) || other.gameType == _this.gameType)&&(identical(other.maxPlayers, _this.maxPlayers) || other.maxPlayers == _this.maxPlayers)&&const DeepCollectionEquality().equals(other.roleConfig, _this.roleConfig)&&(identical(other.table, _this.table) || other.table == _this.table)&&(identical(other.startedGameId, _this.startedGameId) || other.startedGameId == _this.startedGameId)&&(identical(other.hostName, _this.hostName) || other.hostName == _this.hostName)&&(identical(other.originalHostId, _this.originalHostId) || other.originalHostId == _this.originalHostId)&&(identical(other.isActingHost, _this.isActingHost) || other.isActingHost == _this.isActingHost)&&(identical(other.briefHostNotice, _this.briefHostNotice) || other.briefHostNotice == _this.briefHostNotice)&&(identical(other.hostActionNotice, _this.hostActionNotice) || other.hostActionNotice == _this.hostActionNotice)&&(identical(other.changesNotSent, _this.changesNotSent) || other.changesNotSent == _this.changesNotSent)&&(identical(other.dealNotSent, _this.dealNotSent) || other.dealNotSent == _this.dealNotSent)&&(identical(other.dealRefused, _this.dealRefused) || other.dealRefused == _this.dealRefused)&&(identical(other.deckPreviewChip, _this.deckPreviewChip) || other.deckPreviewChip == _this.deckPreviewChip)&&(identical(other.tableClosed, _this.tableClosed) || other.tableClosed == _this.tableClosed)&&const DeepCollectionEquality().equals(other.deckPreview, _this.deckPreview)&&(identical(other.deal, _this.deal) || other.deal == _this.deal)&&const DeepCollectionEquality().equals(other.deckCards, _this.deckCards)&&const DeepCollectionEquality().equals(other.lengths, _this.lengths)&&const DeepCollectionEquality().equals(other.lengthRanges, _this.lengthRanges)&&const DeepCollectionEquality().equals(other.seatsRange, _this.seatsRange)&&const DeepCollectionEquality().equals(other.pendingKeys, _this.pendingKeys)&&const DeepCollectionEquality().equals(other.ownKeys, _this.ownKeys)&&(identical(other.practiceMost, _this.practiceMost) || other.practiceMost == _this.practiceMost)&&(identical(other.practiceAsk, _this.practiceAsk) || other.practiceAsk == _this.practiceAsk)&&(identical(other.rev, _this.rev) || other.rev == _this.rev)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,code,hostId,const DeepCollectionEquality().hash(players),status,gameType,maxPlayers,const DeepCollectionEquality().hash(roleConfig),table,startedGameId,hostName,originalHostId,isActingHost,briefHostNotice,hostActionNotice,changesNotSent,dealNotSent,dealRefused,deckPreviewChip,tableClosed,const DeepCollectionEquality().hash(deckPreview),deal,const DeepCollectionEquality().hash(deckCards),const DeepCollectionEquality().hash(lengths),const DeepCollectionEquality().hash(lengthRanges),const DeepCollectionEquality().hash(seatsRange),const DeepCollectionEquality().hash(pendingKeys),const DeepCollectionEquality().hash(ownKeys),practiceMost,practiceAsk,rev,createdAt]);
+int get hashCode {
+  final _this = this as LobbyState;
+  return Object.hashAll([runtimeType,_this.code,_this.hostId,const DeepCollectionEquality().hash(_this.players),_this.status,_this.gameType,_this.maxPlayers,const DeepCollectionEquality().hash(_this.roleConfig),_this.table,_this.startedGameId,_this.hostName,_this.originalHostId,_this.isActingHost,_this.briefHostNotice,_this.hostActionNotice,_this.changesNotSent,_this.dealNotSent,_this.dealRefused,_this.deckPreviewChip,_this.tableClosed,const DeepCollectionEquality().hash(_this.deckPreview),_this.deal,const DeepCollectionEquality().hash(_this.deckCards),const DeepCollectionEquality().hash(_this.lengths),const DeepCollectionEquality().hash(_this.lengthRanges),const DeepCollectionEquality().hash(_this.seatsRange),const DeepCollectionEquality().hash(_this.pendingKeys),const DeepCollectionEquality().hash(_this.ownKeys),_this.practiceMost,_this.practiceAsk,_this.rev,_this.createdAt]);
+}
 
 @override
 String toString() {
-  return 'LobbyState(code: $code, hostId: $hostId, players: $players, status: $status, gameType: $gameType, maxPlayers: $maxPlayers, roleConfig: $roleConfig, table: $table, startedGameId: $startedGameId, hostName: $hostName, originalHostId: $originalHostId, isActingHost: $isActingHost, briefHostNotice: $briefHostNotice, hostActionNotice: $hostActionNotice, changesNotSent: $changesNotSent, dealNotSent: $dealNotSent, dealRefused: $dealRefused, deckPreviewChip: $deckPreviewChip, tableClosed: $tableClosed, deckPreview: $deckPreview, deal: $deal, deckCards: $deckCards, lengths: $lengths, lengthRanges: $lengthRanges, seatsRange: $seatsRange, pendingKeys: $pendingKeys, ownKeys: $ownKeys, practiceMost: $practiceMost, practiceAsk: $practiceAsk, rev: $rev, createdAt: $createdAt)';
+  final _this = this as LobbyState;
+  return 'LobbyState(code: ${_this.code}, hostId: ${_this.hostId}, players: ${_this.players}, status: ${_this.status}, gameType: ${_this.gameType}, maxPlayers: ${_this.maxPlayers}, roleConfig: ${_this.roleConfig}, table: ${_this.table}, startedGameId: ${_this.startedGameId}, hostName: ${_this.hostName}, originalHostId: ${_this.originalHostId}, isActingHost: ${_this.isActingHost}, briefHostNotice: ${_this.briefHostNotice}, hostActionNotice: ${_this.hostActionNotice}, changesNotSent: ${_this.changesNotSent}, dealNotSent: ${_this.dealNotSent}, dealRefused: ${_this.dealRefused}, deckPreviewChip: ${_this.deckPreviewChip}, tableClosed: ${_this.tableClosed}, deckPreview: ${_this.deckPreview}, deal: ${_this.deal}, deckCards: ${_this.deckCards}, lengths: ${_this.lengths}, lengthRanges: ${_this.lengthRanges}, seatsRange: ${_this.seatsRange}, pendingKeys: ${_this.pendingKeys}, ownKeys: ${_this.ownKeys}, practiceMost: ${_this.practiceMost}, practiceAsk: ${_this.practiceAsk}, rev: ${_this.rev}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -412,7 +425,7 @@ class _$LobbyStateCopyWithImpl<$Res>
 /// Create a copy of LobbyState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? code = null,Object? hostId = null,Object? players = null,Object? status = null,Object? gameType = null,Object? maxPlayers = null,Object? roleConfig = null,Object? table = null,Object? startedGameId = freezed,Object? hostName = null,Object? originalHostId = null,Object? isActingHost = null,Object? briefHostNotice = freezed,Object? hostActionNotice = freezed,Object? changesNotSent = null,Object? dealNotSent = null,Object? dealRefused = freezed,Object? deckPreviewChip = freezed,Object? tableClosed = null,Object? deckPreview = freezed,Object? deal = freezed,Object? deckCards = null,Object? lengths = null,Object? lengthRanges = null,Object? seatsRange = freezed,Object? pendingKeys = null,Object? ownKeys = null,Object? practiceMost = freezed,Object? practiceAsk = freezed,Object? rev = freezed,Object? createdAt = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(LobbyState(
 code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
 as String,hostId: null == hostId ? _self.hostId : hostId // ignore: cast_nullable_to_non_nullable
 as int,players: null == players ? _self.players : players // ignore: cast_nullable_to_non_nullable
@@ -585,7 +598,7 @@ return $default(_that.code,_that.hostId,_that.players,_that.status,_that.gameTyp
 
 
 class _LobbyState implements LobbyState {
-  const _LobbyState({required this.code, required this.hostId, required final  List<LobbyPlayer> players, required this.status, required this.gameType, required this.maxPlayers, final  Map<String, int> roleConfig = const {}, this.table = TableSettings.none, this.startedGameId, required this.hostName, required this.originalHostId, required this.isActingHost, this.briefHostNotice, this.hostActionNotice, this.changesNotSent = false, this.dealNotSent = false, this.dealRefused, this.deckPreviewChip, this.tableClosed = false, final  Map<String, int>? deckPreview, this.deal, final  Map<String, int> deckCards = const {}, final  Map<String, int> lengths = const {}, final  Map<String, List<int>> lengthRanges = const {}, final  List<int>? seatsRange, final  Set<String> pendingKeys = const {}, final  Set<String> ownKeys = const {}, this.practiceMost, this.practiceAsk, this.rev, this.createdAt}): _players = players,_roleConfig = roleConfig,_deckPreview = deckPreview,_deckCards = deckCards,_lengths = lengths,_lengthRanges = lengthRanges,_seatsRange = seatsRange,_pendingKeys = pendingKeys,_ownKeys = ownKeys;
+  const _LobbyState({required this.code, required this.hostId, required  List<LobbyPlayer> players, required this.status, required this.gameType, required this.maxPlayers,  Map<String, int> roleConfig = const {}, this.table = TableSettings.none, this.startedGameId, required this.hostName, required this.originalHostId, required this.isActingHost, this.briefHostNotice, this.hostActionNotice, this.changesNotSent = false, this.dealNotSent = false, this.dealRefused, this.deckPreviewChip, this.tableClosed = false,  Map<String, int>? deckPreview, this.deal,  Map<String, int> deckCards = const {},  Map<String, int> lengths = const {},  Map<String, List<int>> lengthRanges = const {},  List<int>? seatsRange,  Set<String> pendingKeys = const {},  Set<String> ownKeys = const {}, this.practiceMost, this.practiceAsk, this.rev, this.createdAt}): _players = players,_roleConfig = roleConfig,_deckPreview = deckPreview,_deckCards = deckCards,_lengths = lengths,_lengthRanges = lengthRanges,_seatsRange = seatsRange,_pendingKeys = pendingKeys,_ownKeys = ownKeys;
   
 
 @override final  String code;
@@ -771,16 +784,18 @@ _$LobbyStateCopyWith<_LobbyState> get copyWith => __$LobbyStateCopyWithImpl<_Lob
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LobbyState&&(identical(other.code, code) || other.code == code)&&(identical(other.hostId, hostId) || other.hostId == hostId)&&const DeepCollectionEquality().equals(other._players, _players)&&(identical(other.status, status) || other.status == status)&&(identical(other.gameType, gameType) || other.gameType == gameType)&&(identical(other.maxPlayers, maxPlayers) || other.maxPlayers == maxPlayers)&&const DeepCollectionEquality().equals(other._roleConfig, _roleConfig)&&(identical(other.table, table) || other.table == table)&&(identical(other.startedGameId, startedGameId) || other.startedGameId == startedGameId)&&(identical(other.hostName, hostName) || other.hostName == hostName)&&(identical(other.originalHostId, originalHostId) || other.originalHostId == originalHostId)&&(identical(other.isActingHost, isActingHost) || other.isActingHost == isActingHost)&&(identical(other.briefHostNotice, briefHostNotice) || other.briefHostNotice == briefHostNotice)&&(identical(other.hostActionNotice, hostActionNotice) || other.hostActionNotice == hostActionNotice)&&(identical(other.changesNotSent, changesNotSent) || other.changesNotSent == changesNotSent)&&(identical(other.dealNotSent, dealNotSent) || other.dealNotSent == dealNotSent)&&(identical(other.dealRefused, dealRefused) || other.dealRefused == dealRefused)&&(identical(other.deckPreviewChip, deckPreviewChip) || other.deckPreviewChip == deckPreviewChip)&&(identical(other.tableClosed, tableClosed) || other.tableClosed == tableClosed)&&const DeepCollectionEquality().equals(other._deckPreview, _deckPreview)&&(identical(other.deal, deal) || other.deal == deal)&&const DeepCollectionEquality().equals(other._deckCards, _deckCards)&&const DeepCollectionEquality().equals(other._lengths, _lengths)&&const DeepCollectionEquality().equals(other._lengthRanges, _lengthRanges)&&const DeepCollectionEquality().equals(other._seatsRange, _seatsRange)&&const DeepCollectionEquality().equals(other._pendingKeys, _pendingKeys)&&const DeepCollectionEquality().equals(other._ownKeys, _ownKeys)&&(identical(other.practiceMost, practiceMost) || other.practiceMost == practiceMost)&&(identical(other.practiceAsk, practiceAsk) || other.practiceAsk == practiceAsk)&&(identical(other.rev, rev) || other.rev == rev)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LobbyState&&(identical(other.code, code) || other.code == code)&&(identical(other.hostId, hostId) || other.hostId == hostId)&&const DeepCollectionEquality().equals(other.players, _players)&&(identical(other.status, status) || other.status == status)&&(identical(other.gameType, gameType) || other.gameType == gameType)&&(identical(other.maxPlayers, maxPlayers) || other.maxPlayers == maxPlayers)&&const DeepCollectionEquality().equals(other.roleConfig, _roleConfig)&&(identical(other.table, table) || other.table == table)&&(identical(other.startedGameId, startedGameId) || other.startedGameId == startedGameId)&&(identical(other.hostName, hostName) || other.hostName == hostName)&&(identical(other.originalHostId, originalHostId) || other.originalHostId == originalHostId)&&(identical(other.isActingHost, isActingHost) || other.isActingHost == isActingHost)&&(identical(other.briefHostNotice, briefHostNotice) || other.briefHostNotice == briefHostNotice)&&(identical(other.hostActionNotice, hostActionNotice) || other.hostActionNotice == hostActionNotice)&&(identical(other.changesNotSent, changesNotSent) || other.changesNotSent == changesNotSent)&&(identical(other.dealNotSent, dealNotSent) || other.dealNotSent == dealNotSent)&&(identical(other.dealRefused, dealRefused) || other.dealRefused == dealRefused)&&(identical(other.deckPreviewChip, deckPreviewChip) || other.deckPreviewChip == deckPreviewChip)&&(identical(other.tableClosed, tableClosed) || other.tableClosed == tableClosed)&&const DeepCollectionEquality().equals(other.deckPreview, _deckPreview)&&(identical(other.deal, deal) || other.deal == deal)&&const DeepCollectionEquality().equals(other.deckCards, _deckCards)&&const DeepCollectionEquality().equals(other.lengths, _lengths)&&const DeepCollectionEquality().equals(other.lengthRanges, _lengthRanges)&&const DeepCollectionEquality().equals(other.seatsRange, _seatsRange)&&const DeepCollectionEquality().equals(other.pendingKeys, _pendingKeys)&&const DeepCollectionEquality().equals(other.ownKeys, _ownKeys)&&(identical(other.practiceMost, practiceMost) || other.practiceMost == practiceMost)&&(identical(other.practiceAsk, practiceAsk) || other.practiceAsk == practiceAsk)&&(identical(other.rev, rev) || other.rev == rev)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,code,hostId,const DeepCollectionEquality().hash(_players),status,gameType,maxPlayers,const DeepCollectionEquality().hash(_roleConfig),table,startedGameId,hostName,originalHostId,isActingHost,briefHostNotice,hostActionNotice,changesNotSent,dealNotSent,dealRefused,deckPreviewChip,tableClosed,const DeepCollectionEquality().hash(_deckPreview),deal,const DeepCollectionEquality().hash(_deckCards),const DeepCollectionEquality().hash(_lengths),const DeepCollectionEquality().hash(_lengthRanges),const DeepCollectionEquality().hash(_seatsRange),const DeepCollectionEquality().hash(_pendingKeys),const DeepCollectionEquality().hash(_ownKeys),practiceMost,practiceAsk,rev,createdAt]);
+int get hashCode {
+    return Object.hashAll([runtimeType,code,hostId,const DeepCollectionEquality().hash(_players),status,gameType,maxPlayers,const DeepCollectionEquality().hash(_roleConfig),table,startedGameId,hostName,originalHostId,isActingHost,briefHostNotice,hostActionNotice,changesNotSent,dealNotSent,dealRefused,deckPreviewChip,tableClosed,const DeepCollectionEquality().hash(_deckPreview),deal,const DeepCollectionEquality().hash(_deckCards),const DeepCollectionEquality().hash(_lengths),const DeepCollectionEquality().hash(_lengthRanges),const DeepCollectionEquality().hash(_seatsRange),const DeepCollectionEquality().hash(_pendingKeys),const DeepCollectionEquality().hash(_ownKeys),practiceMost,practiceAsk,rev,createdAt]);
+}
 
 @override
 String toString() {
-  return 'LobbyState(code: $code, hostId: $hostId, players: $players, status: $status, gameType: $gameType, maxPlayers: $maxPlayers, roleConfig: $roleConfig, table: $table, startedGameId: $startedGameId, hostName: $hostName, originalHostId: $originalHostId, isActingHost: $isActingHost, briefHostNotice: $briefHostNotice, hostActionNotice: $hostActionNotice, changesNotSent: $changesNotSent, dealNotSent: $dealNotSent, dealRefused: $dealRefused, deckPreviewChip: $deckPreviewChip, tableClosed: $tableClosed, deckPreview: $deckPreview, deal: $deal, deckCards: $deckCards, lengths: $lengths, lengthRanges: $lengthRanges, seatsRange: $seatsRange, pendingKeys: $pendingKeys, ownKeys: $ownKeys, practiceMost: $practiceMost, practiceAsk: $practiceAsk, rev: $rev, createdAt: $createdAt)';
+    return 'LobbyState(code: $code, hostId: $hostId, players: $players, status: $status, gameType: $gameType, maxPlayers: $maxPlayers, roleConfig: $roleConfig, table: $table, startedGameId: $startedGameId, hostName: $hostName, originalHostId: $originalHostId, isActingHost: $isActingHost, briefHostNotice: $briefHostNotice, hostActionNotice: $hostActionNotice, changesNotSent: $changesNotSent, dealNotSent: $dealNotSent, dealRefused: $dealRefused, deckPreviewChip: $deckPreviewChip, tableClosed: $tableClosed, deckPreview: $deckPreview, deal: $deal, deckCards: $deckCards, lengths: $lengths, lengthRanges: $lengthRanges, seatsRange: $seatsRange, pendingKeys: $pendingKeys, ownKeys: $ownKeys, practiceMost: $practiceMost, practiceAsk: $practiceAsk, rev: $rev, createdAt: $createdAt)';
 }
 
 

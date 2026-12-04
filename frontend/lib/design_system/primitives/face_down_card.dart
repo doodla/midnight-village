@@ -463,7 +463,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
             children: [
               ArtPicture(context.cardBack),
               // Over the card's eye, clear of the token on its lower edge.
-              if (_hold(context, width) case final over?) over,
+              ?_hold(context, width),
             ],
           ),
         ),

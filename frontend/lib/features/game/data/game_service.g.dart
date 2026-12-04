@@ -11,7 +11,7 @@ part of 'game_service.dart';
 /// Provides the game service with an authenticated client.
 
 @ProviderFor(gameService)
-const gameServiceProvider = GameServiceProvider._();
+final gameServiceProvider = GameServiceProvider._();
 
 /// Provides the game service with an authenticated client.
 
@@ -19,7 +19,7 @@ final class GameServiceProvider
     extends $FunctionalProvider<GameService, GameService, GameService>
     with $Provider<GameService> {
   /// Provides the game service with an authenticated client.
-  const GameServiceProvider._()
+  GameServiceProvider._()
     : super(
         from: null,
         argument: null,

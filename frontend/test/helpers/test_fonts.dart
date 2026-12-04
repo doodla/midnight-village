@@ -41,7 +41,7 @@ Future<void> _load(String family, List<Future<ByteData>> fonts) {
   return loader.load();
 }
 
-const _figtree = {
+final _figtree = {
   FontWeight.w400: 'assets/fonts/figtree/Figtree-Regular.ttf',
   FontWeight.w500: 'assets/fonts/figtree/Figtree-Medium.ttf',
   FontWeight.w600: 'assets/fonts/figtree/Figtree-SemiBold.ttf',

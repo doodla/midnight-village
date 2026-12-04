@@ -333,13 +333,9 @@ void main() {
         await tester.pump();
         expect(find.byType(NightStoryView), findsNothing, reason: 'let go');
         await s.settle(tester);
-        expect(
-          _bodies(s, '/night-results/seen/'),
-          [
-            {'seen': (me['night_results'] as List).length},
-          ],
-          reason: 'the first hold is the ack, once',
-        );
+        expect(_bodies(s, '/night-results/seen/'), [
+          {'seen': (me['night_results'] as List).length},
+        ], reason: 'the first hold is the ack, once');
       }
       await s.close(tester);
     });

@@ -154,8 +154,9 @@ void main() {
     Offset board() => tester.getTopLeft(find.byType(BoardFrame));
     final settled = {
       for (final e in find.byType(BoardCard).evaluate())
-        if ((e.widget as BoardCard).name case final name?)
-          name: tester.getRect(find.byWidget(e.widget)).shift(-board()),
+        ?(e.widget as BoardCard).name: tester
+            .getRect(find.byWidget(e.widget))
+            .shift(-board()),
     };
     final day = _banner(tester);
     await _tapScrap(tester, EndCopy.whatHappened);

@@ -141,7 +141,7 @@ class NightRecord {
   /// team (Werewolves, Masons, the Minion's pack) for a player who was dealt
   /// that role (a Doppelganger's sentence is about her copy).
   List<String> get sentenceNames => [
-    if (copiedName != null) copiedName!,
+    ?copiedName,
     for (final e in acts) ...[
       if (e.type == 'peek_player' || e.type == 'swap_with_player')
         e.info['target_name'] as String,

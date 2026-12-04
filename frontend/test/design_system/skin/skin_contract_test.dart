@@ -405,11 +405,10 @@ void main() {
         final bundled = assets
             .where((path) => path.startsWith('${art.folder}/scenes/'))
             .toSet();
-        expect(
-          bundled,
-          {...declared, ...held},
-          reason: 'a picture nothing draws is dead, or held (ArtSet.held)',
-        );
+        expect(bundled, {
+          ...declared,
+          ...held,
+        }, reason: 'a picture nothing draws is dead, or held (ArtSet.held)');
         expect(CardBack.values, hasLength(5));
       });
 
