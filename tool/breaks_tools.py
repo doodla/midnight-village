@@ -58,6 +58,7 @@ TOOLS: tuple[Break, ...] = (
             Edit(NIGHT_RESULTS, 'drunk_out["nothing_chosen"] = True', "pass"),
             Edit(NIGHT_RESULTS, 'see_team_out["nothing_chosen"] = True', "pass"),
             Edit(NIGHT_RESULTS, 'return {"nothing_chosen": True}', "return {}"),
+            Edit(NIGHT_RESULTS, ' out["nothing_chosen"] = True', " pass"),
         ),
         resample=True,
         tests=(
