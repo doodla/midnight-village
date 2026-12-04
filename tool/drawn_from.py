@@ -16,20 +16,30 @@ drawing itself, never from a folder's name:
 
 A change that touches none of these draws nothing. Main's side is kept under a key made of
 exactly these files at main's commit (their git ids), the look_test.dart this change draws
-it with, the command that draws it, and the Flutter version: a merge to main that touched
-none of them keeps the key.
+it with, the command that draws it, and the Flutter that draws it: a merge to main that
+touched none of them keeps the key.
+
+Each side is drawn with the Flutter its own frontend/pubspec.yaml pins (`environment:
+flutter`): the one on PATH when it is that version, else `$FLUTTER_SDKS/<version>`
+(default /opt/flutter-sdks, where tool/flutter_sdk.sh puts it). So a change that moves
+Flutter shows on its sheets what the new Flutter draws differently.
 
     tool/drawn_from.py [<commit>]    the files, then the key
 """
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# The one reader of the Flutter pin, beside this tool whatever repository it reads.
+READER = Path(__file__).resolve().parents[1] / "frontend" / "tool" / "flutter_pin.sh"
+# The Flutter a container runs where nothing is pinned (tool/bootstrap_container.sh).
+DEFAULT_FLUTTER = Path("/opt/flutter/bin/flutter")
 FRONTEND = "frontend"
 ENTRIES = (
     "frontend/test_screens/look_test.dart",
@@ -63,8 +73,8 @@ SHIPPED = (
 )
 DIRECTIVE = re.compile(r"^\s*(?:import|export|part)\b([^;]*);", re.M)
 QUOTED = re.compile(r"""['"]([^'"]+)['"]""")
-# None until asked: `flutter --version` takes a second.
-FLUTTER: str | None = None
+# {executable: (version, revisions)}, filled when asked: `flutter --version` takes a second.
+FLUTTER: dict[str, tuple[str, str]] = {}
 
 
 def tree(root: Path, commit: str) -> dict[str, str]:
@@ -146,18 +156,73 @@ def is_drawn_from(path: str, files: set[str]) -> bool:
     return path in files or path in TOOLS or path.startswith(READ_WHILE_DRAWING)
 
 
-def flutter_version() -> str:
-    global FLUTTER
-    if FLUTTER is None:
+def flutter_info(flutter: str = "flutter") -> tuple[str, str]:
+    """(its version, its framework and engine revisions)."""
+    if flutter not in FLUTTER:
         done = subprocess.run(
-            ["flutter", "--version", "--machine"], capture_output=True, text=True
+            [flutter, "--version", "--machine"], capture_output=True, text=True
         )
         try:
             info = json.loads(done.stdout[done.stdout.find("{") :])
-            FLUTTER = f"{info['frameworkRevision']} {info['engineRevision']}"
+            FLUTTER[flutter] = (
+                info.get("frameworkVersion", ""),
+                f"{info['frameworkRevision']} {info['engineRevision']}",
+            )
         except ValueError, KeyError:
-            FLUTTER = done.stdout.strip()
-    return FLUTTER
+            FLUTTER[flutter] = ("", done.stdout.strip())
+    return FLUTTER[flutter]
+
+
+def flutter_version(flutter: str = "flutter") -> str:
+    return flutter_info(flutter)[1]
+
+
+def pinned(pubspec: str) -> str | None:
+    """The Flutter version a pubspec's text pins, read by frontend/tool/flutter_pin.sh (the
+    one reader); None when it pins none."""
+    done = subprocess.run(
+        ["bash", str(READER), "-"],
+        input=pubspec,
+        capture_output=True,
+        text=True,
+    )
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def pin_in(checkout: Path) -> str | None:
+    """The Flutter version a checkout's frontend/pubspec.yaml pins, or None."""
+    pubspec = checkout / FRONTEND / "pubspec.yaml"
+    return pinned(pubspec.read_text()) if pubspec.is_file() else None
+
+
+def pin_at(root: Path, commit: str) -> str | None:
+    done = subprocess.run(
+        ["git", "-C", str(root), "show", f"{commit}:{FRONTEND}/pubspec.yaml"],
+        capture_output=True,
+        text=True,
+    )
+    return pinned(done.stdout) if done.returncode == 0 else None
+
+
+def flutter_for(pin: str | None) -> str:
+    """The flutter that draws a checkout pinned to `pin`: the one on PATH when it is that
+    version (or nothing is pinned), else the one in FLUTTER_SDKS. Raises, naming the
+    command that installs it, when there is none."""
+    if pin is None:
+        # an unpinned side (a main from before the pin) runs the container's default;
+        # `flutter` itself would run whichever pin the current folder sits under
+        return str(DEFAULT_FLUTTER) if DEFAULT_FLUTTER.is_file() else "flutter"
+    if flutter_info()[0] == pin:
+        return "flutter"
+    sdks = Path(os.environ.get("FLUTTER_SDKS") or "/opt/flutter-sdks")
+    other = sdks / pin / "bin" / "flutter"
+    if other.is_file():
+        return str(other)
+    raise RuntimeError(
+        f"this side is pinned to Flutter {pin}, and neither `flutter` on PATH"
+        f" ({flutter_info()[0] or 'unknown'}) nor {other} is it."
+        f" Install it: tool/flutter_sdk.sh {pin}"
+    )
 
 
 def main_key(root: Path, commit: str, look: str, how: str = "") -> str:
@@ -171,7 +236,7 @@ def main_key(root: Path, commit: str, look: str, how: str = "") -> str:
             digest.update(f"{path} {files[path]}\n".encode())
     digest.update(look.encode())
     digest.update(how.encode())
-    digest.update(flutter_version().encode())
+    digest.update(flutter_version(flutter_for(pin_at(root, commit))).encode())
     return digest.hexdigest()[:16]
 
 
