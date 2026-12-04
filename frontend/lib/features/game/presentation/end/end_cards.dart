@@ -285,11 +285,7 @@ class EndCardView extends StatelessWidget {
               top: local(c.rect).dy,
               width: c.rect.width,
               height: c.rect.height,
-              child: driver == null
-                  ? face
-                  : c.noOne
-                  ? on(RevealBeat.grow, face)
-                  : revealCardTurn(driver, c, face),
+              child: driver == null ? face : revealCardTurn(driver, c, face),
             ),
             if (c.ribbonRect != null)
               Positioned(

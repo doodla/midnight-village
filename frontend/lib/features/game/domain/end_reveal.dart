@@ -310,14 +310,8 @@ EndReveal revealOf(EndBoardPlan plan) {
   }
 
   // Row by row, every card not yet face up turns where it lies; the middle
-  // cards with the last row. No one's piece is never face down: it comes in
-  // as the board settles.
-  final turned = {
-    for (final c in dead) c.id,
-    ...rising,
-    for (final c in plan.cards)
-      if (c.noOne) c.id,
-  };
+  // cards with the last row.
+  final turned = {for (final c in dead) c.id, ...rising};
   final turningRows = plan.rows
       .where((row) => row.any((i) => !turned.contains(plan.cards[i].id)))
       .length;
@@ -360,7 +354,6 @@ EndReveal revealOf(EndBoardPlan plan) {
 
   final scroll = plan.scrolls ? plan.initialScroll : 0.0;
   final backPortrait = plan.cards
-      .where((c) => !c.noOne)
       .map((c) => c.portraitWidth)
       .fold(double.infinity, math.min);
   final up = {for (final c in dead) c.id: upOf(c)};
@@ -378,10 +371,7 @@ EndReveal revealOf(EndBoardPlan plan) {
         c.id:
             (i.isEven ? -1 : 1) * RevealMetrics.bigTiltDegrees * math.pi / 180,
     },
-    backs: {
-      for (final c in plan.cards)
-        if (!c.noOne) c.id: backOf(c, backPortrait),
-    },
+    backs: {for (final c in plan.cards) c.id: backOf(c, backPortrait)},
     backPortrait: backPortrait,
   );
 }
