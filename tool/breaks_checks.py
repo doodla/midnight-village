@@ -223,7 +223,7 @@ CHECKS: tuple[Break, ...] = (
         ),
         tests=(
             f"{GUARDRAILS}/test_handover_pictures.py::DrawnFrom"
-            ".test_main_s_key_follows_the_flutter_main_pins",
+            ".test_main_keeps_its_key_until_a_file_it_is_drawn_from_changes",
         ),
     ),
     Break(
