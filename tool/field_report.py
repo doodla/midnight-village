@@ -30,8 +30,17 @@ one; without one there, the report answers 404 to everyone). It prints:
   summary's others, an instance starting; `db_wake`: its database connection was,
   Neon waking), with how long the phone had asked nothing before.
 
-usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--api ORIGIN] [--json]
+Then the same window split per build, renderer and phone (`by`: "build 14ac810 ·
+skwasm (own thread) · android chrome: 3 summaries ..."), newest group first, each with
+its screens and taps, so a change shipped in one build, or one renderer against the
+other, can be read apart. A build from before the renderer was recorded is "unknown".
 
+usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
+       [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
+
+`--commit` and `--renderer` choose the summaries first, on the server, so `--last N` is
+the last N of that build or renderer. `--groups N` is how many groups to show (6 by
+default, at most 12); the rest are counted, not dropped silently.
 `--json` prints the report as the server sent it.
 Only the standard library.
 """
@@ -43,6 +52,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -61,8 +71,22 @@ CLOSED = (
 )
 
 
-def fetch(api: str, last: int, key: str) -> dict[str, Any]:
-    url = f"{api.rstrip('/')}/api/observe/report/?last={last}"
+def fetch(
+    api: str,
+    last: int,
+    key: str,
+    commit: str = "",
+    renderer: str = "",
+    groups: int | None = None,
+) -> dict[str, Any]:
+    query: dict[str, Any] = {"last": last}
+    if commit:
+        query["commit"] = commit
+    if renderer:
+        query["renderer"] = renderer
+    if groups is not None:
+        query["groups"] = groups
+    url = f"{api.rstrip('/')}/api/observe/report/?{urllib.parse.urlencode(query)}"
     request = urllib.request.Request(
         url, headers={"Accept": "application/json", KEY_HEADER: key}
     )
@@ -88,15 +112,89 @@ def _counts(counts: dict[str, int]) -> str:
     return ", ".join(f"{name} x{n}" for name, n in counts.items()) or "-"
 
 
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def _hour(wire: str) -> str:
+    return f"{int(wire[8:10])} {MONTHS[int(wire[5:7]) - 1]} {wire[11:13]}h"
+
+
+def _span(first: str, last: str) -> str:
+    if first[:13] == last[:13]:
+        return _hour(first)
+    if first[:10] == last[:10]:
+        return f"{_hour(first)} to {last[11:13]}h"
+    return f"{_hour(first)} to {_hour(last)}"
+
+
+def _thread(group: dict[str, Any]) -> str:
+    isolated = group.get("isolated")
+    return {True: " (own thread)", False: " (same thread)"}.get(isolated, "")
+
+
+def heading(group: dict[str, Any]) -> str:
+    link = f" · opened from {group['path_kind']}" if group.get("path_kind") else ""
+    ends = f" ({group['at_game_end']} at game end)"
+    n = group["summaries"]
+    return (
+        f"build {group['commit']} · {group['renderer']}{_thread(group)} · "
+        f"{group['device']}{link}: {n} summar{'y' if n == 1 else 'ies'}{ends}, "
+        f"{_span(group['first'], group['last'])} (UTC)"
+    )
+
+
+def group_text(group: dict[str, Any]) -> list[str]:
+    out = [heading(group), "  Taps, ms median/90th: " + " ".join(LEGS)]
+    for tap in group["taps"]:
+        legs = " ".join(_spread(tap["legs"].get(leg)) for leg in LEGS)
+        idle = f" ({tap['idle']} started nothing)" if tap.get("idle") else ""
+        out.append(f"    {tap['kind']} x{tap['taps']}{idle}: {legs}")
+    out.append("  Screens: frames, over 50 ms, over 100 ms, worst")
+    for s in group["screens"]:
+        out.append(
+            f"    {s['screen']}: {s['frames']}, {s['over_50']}, {s['over_100']}, "
+            f"{_ms(s['worst'])} ms"
+        )
+    return out
+
+
+def groups_text(report: dict[str, Any]) -> list[str]:
+    by = report.get("by")
+    if not by:
+        return []
+    out = ["", "By build, renderer and phone, newest first:"]
+    for group in by:
+        out.append("")
+        out.extend(group_text(group))
+    left = report.get("groups_left_out", 0)
+    if left:
+        out.append("")
+        out.append(
+            f"{left} more group{'s' if left != 1 else ''} left out "
+            f"({report['groups']} in all): --groups N shows more, --commit or "
+            "--renderer narrows."
+        )
+    return out
+
+
+def _filtered(report: dict[str, Any]) -> str:
+    only = report.get("filter") or {}
+    if not only:
+        return ""
+    return " (only " + ", ".join(f"{k} {v}" for k, v in only.items()) + ")"
+
+
 def text(report: dict[str, Any]) -> str:
     out: list[str] = []
     rows = report.get("summaries", 0)
     if not rows:
+        if report.get("filter"):
+            return f"Field report: no summaries match{_filtered(report)}."
         return "Field report: no summaries yet (the live app sends one per game)."
     out.append(
         f"Field report: {rows} summaries ({report['at_game_end']} at a game's end, the "
         f"rest the play before a tab was hidden), {report['first'][:13]}h to "
-        f"{report['last'][:13]}h (UTC)"
+        f"{report['last'][:13]}h (UTC){_filtered(report)}"
     )
     out.append(f"  builds: {_counts(report['commits'])}")
     out.append(f"  phones: {_counts(report['devices'])}")
@@ -166,6 +264,7 @@ def text(report: dict[str, Any]) -> str:
             f"{one['path']}, round trip {_ms(one.get('round'))} ms, server "
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
+    out.extend(groups_text(report))
     return "\n".join(out)
 
 
@@ -173,6 +272,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--last", type=int, default=30, help="the last N summaries (30, at most 60)"
+    )
+    parser.add_argument(
+        "--commit", default="", help="only summaries of this build (a hex prefix)"
+    )
+    parser.add_argument(
+        "--renderer",
+        default="",
+        choices=("", "skwasm", "canvaskit", "unknown"),
+        help="only summaries of this renderer (unknown: a build that sent none)",
+    )
+    parser.add_argument(
+        "--groups", type=int, default=None, help="groups shown (6, at most 12)"
     )
     parser.add_argument("--api", default=LIVE_API, help="the server's origin")
     parser.add_argument("--json", action="store_true", help="the report as JSON")
@@ -182,7 +293,9 @@ def main(argv: list[str] | None = None) -> int:
         print(CLOSED, file=sys.stderr)
         return 2
     try:
-        report = fetch(args.api, args.last, key)
+        report = fetch(
+            args.api, args.last, key, args.commit, args.renderer, args.groups
+        )
     except urllib.error.HTTPError as error:
         print(
             CLOSED if error.code == 404 else f"field-report: answered {error.code}",

@@ -179,6 +179,8 @@ def test_of_the_phone_only_its_kind_and_coarse_numbers_are_kept() -> None:
         "main_bundle_ms",
         "engine_ms",
         "renderer",
+        "isolated",
+        "path_kind",
     }
     assert AGENT not in json.dumps(kept)
     assert kind == "android chrome"
@@ -235,3 +237,45 @@ def test_more_taps_that_started_nothing_than_taps_is_cut_to_the_taps() -> None:
     sent["taps"]["table tap other"]["idle"] = 99
 
     assert _kept(sent)["taps"]["table tap other"]["idle"] == 5
+
+
+def _with_env(**more: object) -> dict:
+    return summary(env={**summary()["env"], **more})
+
+
+def test_isolated_and_the_link_opened_from_are_kept_when_sent() -> None:
+    env = _kept(_with_env(isolated=True, path_kind="next-msaa"))["env"]
+
+    assert env["isolated"] is True
+    assert env["path_kind"] == "next-msaa"
+    assert _kept(_with_env(isolated=False))["env"]["isolated"] is False
+
+
+def test_they_are_absent_when_not_sent() -> None:
+    env = _kept(summary())["env"]
+
+    assert "isolated" not in env
+    assert "path_kind" not in env
+
+
+@pytest.mark.parametrize("word", ["default", "next", "next-msaa", "classic"])
+def test_each_link_word_is_kept(word: str) -> None:
+    assert _kept(_with_env(path_kind=word))["env"]["path_kind"] == word
+
+
+@pytest.mark.parametrize(
+    "bad", ["/join/ABCD", "/next/", "NEXT", "", "next ", 1, True, None, ["next"]]
+)
+def test_a_link_word_outside_the_fixed_ones_is_dropped_and_the_summary_kept(
+    bad: object,
+) -> None:
+    kept = _kept(_with_env(path_kind=bad))
+
+    assert "path_kind" not in kept["env"]
+    assert "/join" not in json.dumps(kept)
+    assert kept["taps"]
+
+
+@pytest.mark.parametrize("bad", ["true", 1, 0, None, "yes", [True]])
+def test_isolated_that_is_not_a_boolean_is_dropped(bad: object) -> None:
+    assert "isolated" not in _kept(_with_env(isolated=bad))["env"]

@@ -12,7 +12,9 @@ and one of the play before its tab was hidden. This keeps only:
 * at most ``MOST_ENTRIES`` labels per part and ``MOST_VALUES`` values per leg;
 * of what the phone says about itself, the kind of phone and browser (``device``,
   derived from the browser's name for itself, which is then dropped) and a few coarse
-  numbers. No graphics chip, no screen size, no full browser name: nothing that could
+  numbers, the renderer, whether the page was cross-origin isolated (``isolated``, a
+  boolean) and which build's link opened it (``path_kind``, one of ``PATH_KINDS``). No
+  graphics chip, no screen size, no full browser name: nothing that could
   tell one phone from the next.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
@@ -45,6 +47,9 @@ REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wai
 ENDS = ("end_board", "hidden")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
+# Which build's link the page was opened from: a fixed word, never the page's own path
+# (a table's link holds its code). Any other word is dropped, the summary kept.
+PATH_KINDS = ("default", "next", "next-msaa", "classic")
 ENV_NUMBERS = (
     "pixel_ratio",
     "cores",
@@ -152,6 +157,10 @@ def _env(raw: dict[str, Any]) -> dict[str, Any]:
             env[name] = number
     if raw.get("renderer") in RENDERERS:
         env["renderer"] = raw["renderer"]
+    if isinstance(raw.get("isolated"), bool):
+        env["isolated"] = raw["isolated"]
+    if raw.get("path_kind") in PATH_KINDS:
+        env["path_kind"] = raw["path_kind"]
     return env
 
 
