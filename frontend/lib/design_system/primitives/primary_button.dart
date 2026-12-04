@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../copy/copy.dart';
@@ -8,83 +10,16 @@ import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/elevation.dart';
 import '../skin/skin.dart';
-import '../skin/skin_type.dart';
 import 'busy_glow.dart';
 import 'cut_paper.dart';
 import 'fit_line.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
+import 'primary_button_kinds.dart';
 
 // A caller that makes this button can name what its label is.
 export '../copy/copy.dart' show Words;
-
-/// The mocks' button sizes, shrunk with the type (the owner's type choice of
-/// 23 November 2026); a touch target is never under 48.
-enum ButtonSize {
-  /// The screen's one big moment (S01, S04, S11 "Play again"): 50 tall.
-  large(primaryHeight: 50, secondaryHeight: 48, shadow: 1.2, minWidth: 0),
-
-  /// Everywhere else: 48 tall.
-  regular(primaryHeight: 48, secondaryHeight: 48, shadow: 1, minWidth: 0),
-
-  /// In a sheet or beside a field (S03b "Close", S01 "Join"): 48 tall, at
-  /// least 104 wide.
-  compact(primaryHeight: 48, secondaryHeight: 48, shadow: 0.8, minWidth: 104);
-
-  const ButtonSize({
-    required this.primaryHeight,
-    required this.secondaryHeight,
-    required this.shadow,
-    required this.minWidth,
-  });
-
-  /// Minimum heights; a button grows with larger text.
-  final double primaryHeight;
-  final double secondaryHeight;
-
-  /// The ground's primary shadow, times this (5,5 regular: 6,6 and 4,4).
-  final double shadow;
-  final double minWidth;
-
-  /// The primary button's label at this size.
-  TextStyle label(SkinType type) => switch (this) {
-    large => type.buttonLabelLarge,
-    regular => type.buttonLabel,
-    compact => type.buttonLabelSmall,
-  };
-}
-
-/// What a [PrimaryButton] can do now (first-time play spec, copy rule 4).
-enum ButtonPhase {
-  /// It acts: the screen's one amber fill.
-  ready,
-
-  /// Waiting for input; its label names what is missing ("Pick a name") and
-  /// its reason is spoken ([PrimaryButton.waiting]).
-  waiting,
-
-  /// A gate: it keeps the label of what it will do ("Ready", "Choose
-  /// Cleo") until the thing that unlocks it is done; a tap on it replays the
-  /// screen's cue (`TeachOnce`).
-  locked,
-
-  /// Done: its label is the state in one word ("Chosen", "Locked",
-  /// "Ready ✓"). Settled: no fill and no outline, only a check and the word
-  /// in quiet ink where the button was, so it reads neither as a [locked]
-  /// gate nor as something to tap. (08's "Ready ✓" is a toggle, [on]:
-  /// still a button, with the same check before the word.)
-  done,
-
-  /// It acts, but is never amber: a button that must not be the loudest
-  /// thing (a quiet action beside the screen's own).
-  quiet,
-
-  /// It acts, and it is on: a toggle the player has pressed (08's "Ready ✓",
-  /// tapped again to take it back). Dressed up, dark navy paper pressed a
-  /// little into the ground where the amber was, its words in bone; never
-  /// amber, never the locked form.
-  on,
-}
+export 'primary_button_kinds.dart';
 
 /// The one main action of a screen: lantern amber with a hard shadow (and an
 /// ink edge on day grounds), pressed down while held, when [phase] is ready.
@@ -120,6 +55,7 @@ class PrimaryButton extends StatefulWidget {
   }) : onLockedTap = null,
        reason = null,
        slot = false,
+       roomForDetail = false,
        _phase = ButtonPhase.ready;
 
   /// A toggle that is on ([ButtonPhase.on]): a tap takes it back.
@@ -135,6 +71,7 @@ class PrimaryButton extends StatefulWidget {
        busy = false,
        rises = false,
        slot = false,
+       roomForDetail = false,
        _phase = ButtonPhase.on;
 
   /// Nothing to do yet, and its label names what is missing ("Pick a name",
@@ -153,6 +90,7 @@ class PrimaryButton extends StatefulWidget {
        rises = false,
        slot = false,
        detail = null,
+       roomForDetail = false,
        _phase = ButtonPhase.waiting;
 
   /// A gate, locked: a tap calls [onLockedTap] (replay the cue) and does not
@@ -169,6 +107,7 @@ class PrimaryButton extends StatefulWidget {
        reason = null,
        busy = false,
        rises = false,
+       roomForDetail = false,
        _phase = ButtonPhase.locked;
 
   /// It acts, outlined: never the screen's amber.
@@ -184,6 +123,7 @@ class PrimaryButton extends StatefulWidget {
        rises = false,
        slot = false,
        detail = null,
+       roomForDetail = false,
        _phase = ButtonPhase.quiet;
 
   /// After the action: [label] says the state, and it stays disabled.
@@ -192,6 +132,7 @@ class PrimaryButton extends StatefulWidget {
     required this.label,
     this.size = ButtonSize.regular,
     this.detail,
+    this.roomForDetail = false,
   }) : onPressed = null,
        icon = null,
        onLockedTap = null,
@@ -228,13 +169,18 @@ class PrimaryButton extends StatefulWidget {
   /// Coming from a locked [slot], the amber paper rises out of it.
   final bool rises;
 
-  /// A glyph before the label (the padlock of "Lock in Cleo").
+  /// A glyph before the label.
   final IconData? icon;
 
   /// A second line under the label, smaller (08's "2 of 6 ready", 09's "1 of
-  /// 5 locked", ready, locked or done): it says something true, so it is in
+  /// 5 voted", ready, locked or done): it says something true, so it is in
   /// the label's full ink.
   final String? detail;
+
+  /// Done with no [detail], as tall as with one: the label stays centred and
+  /// the screen above does not move when a detail comes and goes (09's vote
+  /// at rest and its change).
+  final bool roomForDetail;
   final ButtonPhase _phase;
 
   ButtonPhase get phase => _phase;
@@ -297,15 +243,20 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     ButtonPhase.waiting || ButtonPhase.done => null,
   };
 
+  /// The check's size beside a label of [scaled] size: dressed up the done
+  /// mark is the paper's own (wax and a brush tick), larger.
+  double _markSize(double scaled) =>
+      context.dress.isPaper ? scaled * context.skin.parts.markScale : scaled;
+
   Widget _label(TextStyle style) {
     final label = widget.label;
     Widget words(String text) =>
         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
     final scaled = MediaQuery.textScalerOf(context).scale(style.fontSize!);
-    // Dressed up the done mark is the paper's own (wax and a brush tick).
+    final markSize = _markSize(scaled);
     final check = context.dress.isPaper
-        ? PaperMark(size: scaled * context.skin.parts.markScale)
-        : Icon(Icons.check, color: style.color, size: scaled);
+        ? PaperMark(size: markSize)
+        : Icon(Icons.check, color: style.color, size: markSize);
     final bare = label.endsWith(PrimaryButton.checkMark)
         ? label.substring(0, label.length - PrimaryButton.checkMark.length)
         : label;
@@ -517,6 +468,32 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   /// one.
   Widget _withDetail(Widget label, Color ink) {
     final detail = widget.detail;
+    final style = context.skin.typography.caption.copyWith(color: ink);
+    if (detail == null && widget.roomForDetail) {
+      final scaler = MediaQuery.textScalerOf(context);
+      double line(TextStyle style) {
+        final painter = TextPainter(
+          text: TextSpan(text: SpokenCopy.working, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final height = painter.height;
+        painter.dispose();
+        return height;
+      }
+
+      // The mark can stand taller than the label's line: it takes that much
+      // of the room.
+      final labelStyle = widget.size.label(context.skin.typography);
+      final labelLine = line(labelStyle);
+      final mark = _markSize(scaler.scale(labelStyle.fontSize!));
+      final room = line(style) - math.max(0, mark - labelLine);
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: math.max(0, room) / 2),
+        child: label,
+      );
+    }
     if (detail == null) return label;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -526,7 +503,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           detail,
           textAlign: TextAlign.center,
           maxLines: 1,
-          style: context.skin.typography.caption.copyWith(color: ink),
+          style: style,
         ),
       ],
     );

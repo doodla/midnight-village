@@ -292,27 +292,36 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
     return _submit(OutboxLane.ready, stage, ReadyRequest(stage, ready: ready));
   }
 
-  /// 09: a tap on a row picks it (nobody else hears of it).
-  Future<TapOutcome> pickVote(int targetId) => _vote(targetId, lock: false);
+  /// 09: a tap on a row picks it (nobody else hears of it); [targetId] null
+  /// is no one. Once the vote is given a pick is the screen's own until it
+  /// is given, so one sent then is declined.
+  Future<TapOutcome> pickVote(int? targetId) => _vote(targetId, lock: false);
 
-  /// 09: "Lock in {name}": final, after any pick still on its way.
-  Future<TapOutcome> lockVote(int targetId) => _vote(targetId, lock: true);
+  /// 09: "Vote for {name}", or "Change to {name}" once given: it counts,
+  /// after any pick still on its way.
+  Future<TapOutcome> lockVote(int? targetId) => _vote(targetId, lock: true);
 
-  /// Why a pick or a lock is declined right now (the vote is over, or this
-  /// phone has locked), or null when it would be taken. Read on the tap, so
-  /// a tap that is declined makes no tick and no knock.
+  /// Why a tap on the vote is declined right now (the vote is over), or null
+  /// when it would be taken. Read on the tap, so a tap that is declined makes
+  /// no tick and no knock.
   DeclineReason? get voteDeclined {
     final server = _game.server;
     if (server.phase != GamePhase.voting || server.stage == null) {
       return DeclineReason.notThisStage;
     }
-    if (_game.me.myVote?.locked ?? false) return DeclineReason.locked;
     return null;
   }
 
-  Future<TapOutcome> _vote(int targetId, {required bool lock}) async {
+  Future<TapOutcome> _vote(int? targetId, {required bool lock}) async {
     final declined = voteDeclined;
     if (declined != null) return Declined(declined);
+    final given = _game.me.myVote;
+    if (given != null && given.locked) {
+      if (!lock) return const Declined(DeclineReason.locked);
+      if (given.targetId == targetId) {
+        return const Declined(DeclineReason.unchanged);
+      }
+    }
     final stage = _game.server.stage!;
     return _submit(
       OutboxLane.vote,
