@@ -295,6 +295,110 @@ class WorkflowShape(unittest.TestCase):
             self.assertNotIn("spec/", code, f"{wf.name} runs for a spec branch")
 
 
+DESCRIPTION_ENV = "PR_BODY: ${{ github.event.pull_request.body }}"
+
+
+def reads_the_description(tool, seen=None):
+    """`tool/<tool>` or a tool it imports reads `PR_BODY`."""
+    seen = set() if seen is None else seen
+    found = ROOT / "tool" / tool
+    if tool in seen or not found.is_file():
+        return False
+    seen.add(tool)
+    text = found.read_text()
+    imported = re.findall(r"(?m)^\s*(?:from|import)\s+(\w+)", text)
+    return "PR_BODY" in text or any(
+        reads_the_description(f"{name}.py", seen) for name in imported
+    )
+
+
+def description_readers():
+    """The recipes that run a tool reading the pull request's description (`PR_BODY`),
+    read from the justfiles and the tools: no list here."""
+    readers = set()
+    for j in JUSTFILES:
+        recipe = None
+        for line in (ROOT / j).read_text().splitlines():
+            head = re.match(r"^@?([a-z][a-z0-9_-]*)\b[^:=]*:(?!=)", line)
+            if head:
+                recipe = head.group(1)
+            elif recipe and line[:1] in (" ", "\t"):
+                if any(
+                    reads_the_description(tool)
+                    for tool in re.findall(r"\btool/(\w+\.py)\b", line)
+                ):
+                    readers.add(recipe)
+            elif line.strip() and not line.startswith("#"):
+                recipe = None
+    return readers
+
+
+def reader_steps(text, readers):
+    """(line, recipe, code without comments) for each step that runs a reader recipe."""
+    for job in jobs_of(text).values():
+        for step in re.split(r"(?m)^(?=      - )", job):
+            code = "\n".join(line.split("#", 1)[0] for line in step.splitlines())
+            ran = re.findall(r"(?:^|[\s\"'`(])just\s+([a-z][a-z0-9_-]*)", code)
+            for recipe in sorted(set(ran) & readers):
+                yield text[: text.index(step)].count("\n") + 1, recipe, code
+
+
+def description_problems(name, text, readers):
+    """Every step that runs a recipe reading the description is given it, and the workflow
+    runs again when the description is edited (fixing it is how such a step goes green)."""
+    problems = []
+    for n, recipe, code in reader_steps(text, readers):
+        if DESCRIPTION_ENV not in code:
+            problems.append(
+                f"{name}:{n}: the step running `just {recipe}` is not given the"
+                f" description. Fix: add `env:` with `{DESCRIPTION_ENV}`"
+            )
+        types = re.search(r"(?m)^  pull_request:\n(?:    .*\n)*?    types:.*", text)
+        if not types or "edited" not in types.group(0):
+            problems.append(
+                f"{name}:{n}: `just {recipe}` reads the description, but editing it"
+                " does not run the workflow again. Fix: `types: [opened,"
+                " synchronize, reopened, edited]` under `pull_request:`"
+            )
+    return problems
+
+
+class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
+    """A step that judges a pull request by its description is given it: pull request #332
+    removed a break, named it, and failed twice, because "The guards bite" (Backend Checks)
+    and "The app's guards bite" (Analyze and Format) were never given `PR_BODY`."""
+
+    def test_the_readers_are_found_in_the_code(self):
+        self.assertLessEqual({"prove-guards", "guard-edits"}, description_readers())
+
+    def test_every_step_that_reads_the_description_is_given_it(self):
+        readers, seen = description_readers(), 0
+        for wf in ALL_WORKFLOWS:
+            text = wf.read_text()
+            seen += len(list(reader_steps(text, readers)))
+            with self.subTest(workflow=wf.name):
+                self.assertEqual(description_problems(wf.name, text, readers), [])
+        self.assertGreaterEqual(seen, 3)
+
+    def test_a_deliberate_break_is_caught_and_says_the_fix(self):
+        broken = (
+            "on:\n  pull_request:\n    branches: [main]\n"
+            "jobs:\n"
+            "  tests:\n"
+            "    name: Tests\n"
+            "    steps:\n"
+            "      - name: The guards bite\n"
+            "        run: just prove-guards --runner flutter\n"
+            "      - name: Lint\n"
+            "        run: just check\n"
+        )
+        problems = description_problems("x.yml", broken, {"prove-guards"})
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(problems[0].startswith("x.yml:8: "), problems[0])
+        self.assertIn(DESCRIPTION_ENV, problems[0])
+        self.assertIn("edited", problems[1])
+
+
 class WorkflowPublishing(unittest.TestCase):
     """The Android download: a publisher, not a check."""
 

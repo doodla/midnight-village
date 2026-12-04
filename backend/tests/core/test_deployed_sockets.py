@@ -6,6 +6,7 @@ check after a merge fails here first, on the pull request.
 
 import importlib.util
 import json
+import multiprocessing
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -37,6 +38,13 @@ pytestmark = [pytest.mark.integration]
 # first run on the live server was refused a length the relaxed rules accept.
 @override_settings(ONUW_ALLOW_UNTIMED_NIGHT=False)
 class TheSocketLeg(ChannelsLiveServerTestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Daphne's test server expects to be forked, and only a forked one sees this
+        # test's database: Python 3.14 starts children by forkserver on Linux.
+        multiprocessing.set_start_method("fork", force=True)
+        super().setUpClass()
+
     def test_this_server_holds_the_live_rules_for_lengths(self):
         made = deployed_check.call(
             "POST",
