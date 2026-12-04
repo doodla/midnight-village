@@ -209,14 +209,13 @@ class GameMeSerializer(serializers.Serializer):
         return 0 if player_role is None else player_role.night_results_seen
 
     def _my_vote(self, game: Game) -> dict[str, Any] | None:
-        """The caller's own pick while voting: ``{"target_player_id", "locked"}``,
-        or None (not voting, or nothing picked yet). Never anyone else's."""
+        """The caller's own vote while voting: ``{"target_player_id", "locked"}``
+        (``target_player_id`` null for no one), or None (not voting, or nothing
+        picked yet). Never anyone else's."""
         player_role = self.context.get("player_role")
-        if (
-            game.phase != Phase.VOTING
-            or player_role is None
-            or player_role.vote_target_id is None
-        ):
+        if game.phase != Phase.VOTING or player_role is None:
+            return None
+        if player_role.vote_target_id is None and not player_role.votes_for_no_one:
             return None
         return {
             "target_player_id": player_role.vote_target_id,
