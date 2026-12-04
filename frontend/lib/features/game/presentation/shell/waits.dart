@@ -130,9 +130,9 @@ class VoteWait extends StatelessWidget {
 }
 
 /// The end board before the results have loaded: the night's village as the
-/// header and the wait ([Waiting]: the lanterns, a plain line when it is
-/// slow, "One moment" while the fetch is failing; it is made again by itself
-/// until it succeeds), so the board arrives into a place.
+/// header and the wait ([Waiting]: its lantern, out while the fetch is
+/// failing; it is made again by itself until it succeeds), so the board
+/// arrives into a place.
 class EndWaiting extends StatelessWidget {
   const EndWaiting({super.key, required this.failing});
 

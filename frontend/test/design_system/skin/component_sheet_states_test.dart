@@ -24,7 +24,7 @@ void main() {
     ComponentPage.actionOneMore: [NightCopy.chooseMore],
     ComponentPage.actionTwoPicks: ['See Left, Right'],
     ComponentPage.actionChosen: [NightCopy.chosen],
-    ComponentPage.actionNotSent: [BannerCopy.notSent, BannerCopy.tryAgain],
+    ComponentPage.actionNotSent: [BannerCopy.tryAgain],
     ComponentPage.talkHeld: ["Cleo's card was the Werewolf."],
     ComponentPage.talkRobber: ["You took Ana's card, the Seer."],
     ComponentPage.talkLoneWerewolf: ['You are the only Werewolf.'],
