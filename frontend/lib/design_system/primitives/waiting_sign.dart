@@ -10,14 +10,15 @@ import 'paper_scrap.dart';
 
 /// The one body every waiting screen has (opening the app, joining, entering
 /// a game, the stage's data not here yet): one paper lantern let down on its
-/// cord from the top of where it is laid (a screen puts it under its
-/// header's edge), lit and swinging gently, after [Motion.signAfter] (an
-/// answer that comes sooner shows nothing at all, so nothing flashes).
+/// cord, lit and swinging gently, after [Motion.signAfter] (an answer that
+/// comes sooner shows nothing at all, so nothing flashes). Its cord runs up
+/// from where it is laid to the edge above it (a band's foot, the title,
+/// else the top of the screen: `LanternEdge`).
 ///
 /// While the fetch is [failing] (it is made again by itself) the lantern
-/// goes out, and beside it a pinned scrap "Try again" when [onRetry] is
-/// given; when the fetch comes back it relights. It is the screen's one
-/// lantern: the frame hangs no other while it is there (`LanternHook`).
+/// goes out, and beside it, the same frame, a pinned scrap "Try again" when
+/// [onRetry] is given; when the fetch comes back it relights. It is the
+/// screen's one lantern: no other hangs while it is there (`LanternHook`).
 ///
 /// It is laid in the frame of the screen it waits for (its ground, its
 /// header, its headline), so the answer lands on a screen already there; it

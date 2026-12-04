@@ -271,12 +271,12 @@ nothing is held back.
 | Wait so far | The player sees | Reduce motion |
 |---|---|---|
 | 0 to 300 ms | The frame only: ground, header, headline. No sign: an answer that comes now gives way with nothing having flashed | Same |
-| 300 ms on | One paper lantern let down on its cord from behind the header's edge (`settle`), lit, swinging gently about its cord (`swing`) for as long as the wait lasts; no words, however long | Hangs still, lit |
+| 300 ms on | One paper lantern let down on its cord from the edge above it (`settle`), lit, swinging gently about its cord (`swing`) for as long as the wait lasts; no words, however long | Hangs still, lit |
 | A fetch failing (offline, a 5xx) | The same lantern goes out: its light dies, the swing settles, one curl of smoke rises once (`smoke`), then nothing moves; beside it one pinned scrap "Try again" (the fetch now instead of at its next turn: the opening, 04, 08 and 09 offer it). It is made again by itself with backoff; back, the lantern relights and swings | Hangs still, out |
 | The answer | The screen's content crossfades in (`settle`) over the frame; one wait is one key, so the wait is never faded into itself | Cut |
-| Over a screen already shown, the phone loses the server | The screen's lantern (`LanternHook`, hung by `ScreenFrame` from the header's foot at the body's end) is let down and goes out; the screen and the seat stay. Back, it relights and is drawn up | Hangs still |
+| Over a screen already shown, the phone loses the server | The screen's lantern (`LanternHook`, over the screen's buttons, its cord from the body's foot or the cobbles' top) is let down, out; the screen and the seat stay. Back, it relights and is drawn up | Hangs still |
 | A tap's request in flight | The tapped control presses in and is lit from inside (`BusyGlow`, a warm light under its words) in the frame of the tap, busy until the next screen is up; the light breathes for as long as the request is on its way, with no rest: its job is to show the wait (`Ambient.continuous`); no mark at the control's end | The light still |
-| A tap's request that failed | The screen's lantern goes out and one pinned scrap "Try again" stands where the control was (it sends the same request again); or the server's reason, in words, with no button | Same |
+| A tap's request that failed | The screen's lantern, out, and one pinned scrap "Try again" hang side by side where the control was (it sends the same request again); or the server's reason, in words, with no button | Same |
 
 ### Talk (08)
 
@@ -335,7 +335,7 @@ nothing is held back.
 | A phone drops, or comes back | The token dims to 40% in the idle ring, or lifts back, at once; no words. Today a cut with no animation; animating it over `quick` is to build | `quick` | Cut | pass 6 |
 | A player leaves | Their row fades and the rows below close up. Today a cut | `settle` | Cut | no pass |
 | Host handover | That phone's layout changes in place (QR and Deal appear), no words. Today a cut | `settle` | Cut | no pass |
-| This phone loses its connection | The screen's lantern is let down from the header's foot and goes out, whenever the fetches that keep that screen true fail (the socket down or not); no words; the seat and the screen stay as they are, nothing else moves; back, it relights and is drawn up, with no welcome-back | `settle`, `smoke` | Hangs still, out | exists |
+| This phone loses its connection | The screen's lantern is let down over its buttons, out, whenever the fetches that keep that screen true fail (the socket down or not); no words; the seat and the screen stay as they are, nothing else moves; back, it relights and is drawn up, with no welcome-back | `settle`, `smoke` | Hangs still, out | exists |
 | The app comes back from the background | Any held face is gone; the screen heals from `/me/` | none | Same | exists |
 | A role sheet (03b) | Hold a portrait: the sheet rises over the scrim, closes with "Close" or a tap outside. It is Flutter's own sheet motion, not a token | framework | Framework | exists |
 | Any other change of screen | A crossfade, input live on the new screen from frame one | `settle` | Cut | exists |

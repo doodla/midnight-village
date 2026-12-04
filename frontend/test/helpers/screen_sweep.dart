@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 import 'finger.dart';
+import 'lantern_rules.dart';
 import 'name_pieces.dart';
 import 'reach.dart';
 import 'truncated_text.dart';
@@ -253,6 +254,7 @@ List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
   problems.addAll(nameProblems(tester, screen));
   problems.addAll(reachProblems(tester));
   problems.addAll(heldFaceProblems(screen));
+  problems.addAll(lanternProblems(tester, screen));
   final buttons = actingMainButtons();
   if (plan.main.required && buttons.isEmpty) {
     final shown = [

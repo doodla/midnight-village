@@ -31,10 +31,13 @@ design-system builders, so a rule that is not bold is not quoted.
 - **Every place the app waits is `Waiting`** (`frontend/lib/design_system/primitives/waiting_sign.dart`) in the frame of the screen it waits for
   (`OpeningWait`, `frontend/lib/features/game/presentation/shell/waits.dart`, `EndWaiting`):
   never a bare ground.
-- No sign for the first 300 ms (`Motion.signAfter`), then one paper lantern let down on its cord from behind the header's edge, lit and swinging gently
-  (`HangingLantern`), with no words however long; while a fetch fails the same lantern goes out beside one pinned "Try again" scrap; nothing is held back for it.
-- Lost (a tap not sent, the server out of reach) is not said in words: `Notice` with `BannerCopy.notSent` or `BannerCopy.offline` is a `LostSign`; the
-  screen's lantern (`LanternHook`, which `ScreenFrame` hangs from the header's foot) goes out, and "Try again" is a pinned scrap where a retry exists.
+- No sign for the first 300 ms (`Motion.signAfter`), then one paper lantern let down on its cord, lit and swinging gently (`HangingLantern`), with no
+  words however long; while a fetch fails the same lantern goes out beside one pinned "Try again" scrap, the same frame; nothing is held back for it.
+- The lantern's cord starts at a real edge (the screen's top, a band's foot, the title, the cobbles: `LanternEdge`), and the lantern never lies on a
+  card, a name or a control (`lantern_rules.dart`, every catalogue state at every sweep size).
+- Lost (a tap not sent, the server out of reach) is not said in words: `Notice` with `BannerCopy.notSent` or `BannerCopy.offline` is a `LostSign`.
+  Where a retry exists, the lantern, out, and its pinned "Try again" scrap hang side by side where the control was; else the screen's foot hangs the
+  lantern, out, over its buttons (`LanternHook`).
   A refusal is one quiet line of the server's reason (`Notice`), never a box.
 - A busy control presses in and is lit from inside (`BusyGlow`), so its words never move and nothing is added at its end.
 

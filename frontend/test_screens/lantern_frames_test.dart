@@ -61,7 +61,7 @@ class _StageView extends StatelessWidget {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          band,
+          LanternEdge(child: band),
           SizedBox(
             height: 110,
             child: stage.waiting.value
@@ -72,17 +72,13 @@ class _StageView extends StatelessWidget {
                   )
                 : const SizedBox.shrink(),
           ),
-          band,
+          LanternEdge(child: band),
           SizedBox(
             height: 110,
-            child: LanternHook(
-              reach: 0,
-              inset: Space.xl,
-              child: SizedBox.expand(
-                child: stage.lost.value
-                    ? LostSign(spoken: BannerCopy.notSent, onRetry: () {})
-                    : const SizedBox.shrink(),
-              ),
+            child: Center(
+              child: stage.lost.value
+                  ? LostSign(spoken: BannerCopy.notSent, onRetry: () {})
+                  : const SizedBox.shrink(),
             ),
           ),
           Padding(
@@ -201,7 +197,7 @@ void main() {
     await _wait(tester, 'wait');
   });
 
-  testWidgets('lost: let down, out, relit and drawn up', (tester) async {
+  testWidgets('lost: out beside "Try again", then gone', (tester) async {
     await _lost(tester, 'lost');
   });
 

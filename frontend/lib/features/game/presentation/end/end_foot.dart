@@ -8,6 +8,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
+import '../../../../design_system/primitives/hanging_lantern.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -94,24 +95,26 @@ class EndFootBand extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(Space.sm, top, Space.sm, bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (failure case final failure?) ...[
-                Notice(
-                  message: failure.words,
-                  action: failure.canRetry ? BannerCopy.tryAgain : null,
-                  onAction: failure.canRetry ? onTryAgain : null,
+          child: LanternHook(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (failure case final failure?) ...[
+                  Notice(
+                    message: failure.words,
+                    action: failure.canRetry ? BannerCopy.tryAgain : null,
+                    onAction: failure.canRetry ? onTryAgain : null,
+                  ),
+                  SizedBox(height: between),
+                ],
+                LayoutBuilder(
+                  builder: (context, box) => _firstRow(context, box.maxWidth),
                 ),
                 SizedBox(height: between),
+                foot.host ? _hostRow(context) : _guestRow(context),
               ],
-              LayoutBuilder(
-                builder: (context, box) => _firstRow(context, box.maxWidth),
-              ),
-              SizedBox(height: between),
-              foot.host ? _hostRow(context) : _guestRow(context),
-            ],
+            ),
           ),
         ),
         // The first time the night plays, the cue that it goes on: on the

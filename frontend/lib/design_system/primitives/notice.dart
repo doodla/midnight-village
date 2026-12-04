@@ -47,12 +47,13 @@ class Notice extends StatelessWidget {
   }
 }
 
-/// Something is lost (a tap not sent, the server out of reach): the
-/// screen's lantern goes out (`LanternHook`), and here, where the lost thing
-/// was asked for, one pinned scrap "Try again" when there is something to
-/// try ([onRetry]); else nothing here at all. A screen reader hears
-/// [spoken] as it appears, and presses the scrap as a node of its own, the
-/// scrap's size, never the whole row's.
+/// Something is lost (a tap not sent, the server out of reach). When there
+/// is something to try ([onRetry]), here, where the lost thing was asked
+/// for: the screen's lantern, out, its cord up to the edge above, and
+/// beside it one pinned scrap "Try again", the two one sign. Else nothing
+/// here at all, and the screen's foot hangs the lantern (`LanternHook`). A
+/// screen reader hears [spoken] as it appears, and presses the scrap as a
+/// node of its own, the scrap's size, never the whole row's.
 class LostSign extends StatefulWidget {
   const LostSign({super.key, required this.spoken, this.onRetry});
 
@@ -65,7 +66,10 @@ class LostSign extends StatefulWidget {
 
 class _LostSignState extends State<LostSign> with LostRegistration {
   @override
-  bool get lostNow => true;
+  bool get lostNow => widget.onRetry == null;
+
+  @override
+  bool get ownsLantern => widget.onRetry != null;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -74,9 +78,16 @@ class _LostSignState extends State<LostSign> with LostRegistration {
     label: widget.spoken,
     child: switch (widget.onRetry) {
       final retry? => Center(
-        child: Semantics(
-          container: true,
-          child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: Space.md,
+          children: [
+            const HangingLantern(lit: false, cord: Space.xs),
+            Semantics(
+              container: true,
+              child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
+            ),
+          ],
         ),
       ),
       null => const SizedBox.shrink(),

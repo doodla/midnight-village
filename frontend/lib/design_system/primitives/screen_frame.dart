@@ -34,7 +34,7 @@ enum TopArtLayout {
 
   /// A backdrop behind the whole top of the screen (S04 your card): 520 tall,
   /// the body from 52, fading from 300.
-  backdrop(height: 520, bodyTop: 52, fadeFrom: 300),
+  backdrop(height: 520, bodyTop: 52, fadeFrom: 300, edge: 322),
 
   /// A scene placed by the page alone (S01 Join and the opening wait): the
   /// whole picture at the page's width, its foot [artFoot] above the body's
@@ -57,6 +57,7 @@ enum TopArtLayout {
     required this.fadeFrom,
     this.veil = 0,
     this.artFoot = 0,
+    this.edge = 0,
   });
 
   final double height;
@@ -69,6 +70,10 @@ enum TopArtLayout {
   /// How much of the ground lies over the whole picture (0 none), for a
   /// picture that must stay behind what is written on it.
   final double veil;
+
+  /// Where the picture's lower edge stands, below the body's top (0: it has
+  /// none): a lantern hung there hangs from it (`LanternEdge`).
+  final double edge;
 }
 
 /// Marks everything built under a [ScreenFrame]: the context a sheet or a
@@ -245,7 +250,10 @@ class ScreenFrame extends StatelessWidget {
     final safeTop = MediaQuery.paddingOf(context).top;
     final art = topArt;
     final scene = topScene;
-    final slot = topSlot;
+    final slot = switch (topSlot) {
+      final slot? => LanternEdge(child: slot),
+      null => null,
+    };
 
     final padded = bleed
         ? EdgeInsets.zero
@@ -267,61 +275,51 @@ class ScreenFrame extends StatelessWidget {
       // Read above the frame's own scaffold, which takes the keyboard off
       // the height it gives the body: the page is the screen without it.
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-      // The body stands low on the picture: its lantern hangs from the top
-      // of the screen.
       return _frame(
         context,
         colors,
         LayoutBuilder(
-          builder: (context, box) => LanternHook(
-            reach: -safeTop,
-            inset: Space.gutter + Space.md,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _FillArt(
-                  art: art,
-                  width: box.maxWidth,
-                  foot: box.maxHeight + keyboard - foot,
-                  fadeTo: _fade(context, colors),
-                ),
-                _ScrollBody(
-                  fadeTo: _fade(context, colors),
-                  bottom: foot,
-                  child: _AtFoot(
-                    minHeight: box.maxHeight - foot,
-                    top: safeTop,
-                    children: [
-                      // With lines following it, the body keeps clear of the
-                      // fade that says there is more below.
-                      BodyRoom(
-                        height:
-                            box.maxHeight -
-                            safeTop -
-                            foot -
-                            (follow ? _ScrollBody.fade : 0),
-                        keyboard: keyboard > 0,
-                        child: Padding(padding: padded, child: body),
-                      ),
-                      if (follow)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.gutter,
-                            Space.md + Space.xs,
-                            Space.gutter,
-                            0,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: actionGap,
-                            children: actions,
-                          ),
+          builder: (context, box) => Stack(
+            fit: StackFit.expand,
+            children: [
+              _FillArt(
+                art: art,
+                width: box.maxWidth,
+                foot: box.maxHeight + keyboard - foot,
+                fadeTo: _fade(context, colors),
+              ),
+              _ScrollBody(
+                fadeTo: _fade(context, colors),
+                bottom: foot,
+                child: _AtFoot(
+                  minHeight: box.maxHeight - foot,
+                  top: safeTop,
+                  children: [
+                    // With lines following it, the body keeps clear of the
+                    // fade that says there is more below.
+                    BodyRoom(
+                      height:
+                          box.maxHeight -
+                          safeTop -
+                          foot -
+                          (follow ? _ScrollBody.fade : 0),
+                      keyboard: keyboard > 0,
+                      child: Padding(padding: padded, child: body),
+                    ),
+                    if (follow)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.gutter,
+                          Space.md + Space.xs,
+                          Space.gutter,
+                          0,
                         ),
-                    ],
-                  ),
+                        child: _actions,
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );
@@ -350,17 +348,25 @@ class ScreenFrame extends StatelessWidget {
               ),
             ),
           ),
+          if (layout.edge > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: layout.bodyTop + layout.edge + safeTop,
+              child: const LanternEdge(child: SizedBox.expand()),
+            ),
           if (slot == null)
             Padding(
               padding: padded.copyWith(top: layout.bodyTop + safeTop),
-              child: _hung(layout.bodyTop),
+              child: body,
             )
           else
             _slotThenBody(
               slot,
               Padding(
                 padding: padded.copyWith(top: under),
-                child: _hung(under),
+                child: body,
               ),
             ),
         ],
@@ -368,7 +374,7 @@ class ScreenFrame extends StatelessWidget {
     } else if (slot != null && fitsHeight && minBodyHeight != null) {
       final rest = Padding(
         padding: padded.copyWith(top: under),
-        child: _hung(under),
+        child: body,
       );
       return _frame(
         context,
@@ -393,13 +399,13 @@ class ScreenFrame extends StatelessWidget {
         slot,
         Padding(
           padding: padded.copyWith(top: under),
-          child: _hung(under),
+          child: body,
         ),
       );
     } else {
       top = Padding(
         padding: padded.copyWith(top: Space.screenTop + safeTop),
-        child: _hung(Space.screenTop),
+        child: body,
       );
     }
 
@@ -419,12 +425,15 @@ class ScreenFrame extends StatelessWidget {
     );
   }
 
-  /// The body under its lantern ([LanternHook]), which hangs from [reach]
-  /// above it: the band's foot, the top of the screen.
-  Widget _hung(double reach) => LanternHook(
-    reach: reach,
-    inset: bleed ? Space.gutter + Space.md : Space.md,
-    child: body,
+  /// The [actions], with the screen's lantern ([LanternHook]) over them when
+  /// something is lost and nothing else on the screen hangs one: its cord
+  /// from the body's foot, or the band's, or the top of the screen.
+  Widget get _actions => LanternHook(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: actionGap,
+      children: actions,
+    ),
   );
 
   /// The [slot], and under it [rest]: a body that sizes itself to the
@@ -474,7 +483,9 @@ class ScreenFrame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: main),
+                // The body's foot is the edge the actions' lantern hangs
+                // from.
+                Expanded(child: LanternEdge(child: main)),
                 if (actions.isNotEmpty &&
                     !(actionsFollow && topArtLayout == TopArtLayout.fill))
                   SafeArea(
@@ -486,11 +497,7 @@ class ScreenFrame extends StatelessWidget {
                         Space.gutter,
                         Space.screenBottom,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: actionGap,
-                        children: actions,
-                      ),
+                      child: _actions,
                     ),
                   ),
               ],

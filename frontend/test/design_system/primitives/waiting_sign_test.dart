@@ -108,6 +108,21 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('"Try again" never shows beside a lit lantern: it comes the '
+      'frame the light goes out, with no wait', (tester) async {
+    await pumpSkinned(tester, Waiting(onRetry: () {}));
+    await tester.pump(Motion.signAfter);
+    await tester.pump(Motion.settle);
+    expect(lit(tester), 1);
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    await pumpSkinned(tester, Waiting(failing: true, onRetry: () {}));
+    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+    expect(lit(tester), 0);
+    await pumpSkinned(tester, Waiting(onRetry: () {}));
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the fetch back, the same lantern relights and swings again', (
     tester,
   ) async {
@@ -163,9 +178,11 @@ void main() {
     Widget hooked(Widget child) => SizedBox(
       width: 300,
       height: 400,
-      child: LanternHook(
-        reach: Space.lg,
-        child: Column(children: [const SizedBox(height: 100), child]),
+      child: Column(
+        children: [
+          const SizedBox(height: 100),
+          LanternHook(child: child),
+        ],
       ),
     );
 
@@ -173,8 +190,8 @@ void main() {
     Finder lantern() =>
         find.descendant(of: hook, matching: find.byType(HangingLantern));
 
-    testWidgets('a tap not sent: no words, the lantern is let down and goes '
-        'out, and "Try again" sends again', (tester) async {
+    testWidgets('a tap not sent: no words, the lantern is let down out beside '
+        '"Try again", and "Try again" sends again', (tester) async {
       var tried = 0;
       await pumpSkinned(
         tester,
@@ -190,9 +207,21 @@ void main() {
       await tester.pump(Motion.settle);
       await tester.pump(Motion.settle);
       await tester.pump(Motion.smoke);
-      expect(lantern(), findsOneWidget);
-      expect(drop(tester, lantern()), 0);
+      expect(find.byType(HangingLantern), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(LostSign),
+          matching: find.byType(HangingLantern),
+        ),
+        findsOneWidget,
+        reason: 'the sign hangs its own, and the hook none',
+      );
+      expect(drop(tester), 0);
       expect(lit(tester), 0);
+      final beside =
+          tester.getRect(find.byType(PaperScrap)).left -
+          tester.getRect(find.byType(HangingLantern)).right;
+      expect(beside, inInclusiveRange(0, Space.md), reason: 'one sign');
       expect(find.text(BannerCopy.notSent), findsNothing);
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       expect(tried, 1);
@@ -290,7 +319,8 @@ void main() {
       await tester.pump(Motion.settle);
       await tester.pump(Motion.settle);
       expect(lantern(), findsNothing);
-      expect(LanternHook.loose.value, 0);
+      expect(LanternHook.lost.value, 0);
+      expect(LanternHook.owned.value, 0);
       await tester.pumpWidget(const SizedBox());
     });
 
