@@ -228,7 +228,7 @@ class SeatReplay {
     } else if (path.endsWith('/seen/')) {
       await notifier.acknowledgeNightResults();
     } else if (path.endsWith('/vote/')) {
-      final target = sent['target_player_id'] as int;
+      final target = sent['target_player_id'] as int?;
       await (sent['lock'] == true
           ? notifier.lockVote(target)
           : notifier.pickVote(target));

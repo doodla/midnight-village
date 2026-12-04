@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+
+import '../skin/skin_type.dart';
+
+/// The mocks' button sizes, shrunk with the type (the owner's type choice of
+/// 23 November 2026); a touch target is never under 48.
+enum ButtonSize {
+  /// The screen's one big moment (S01, S04, S11 "Play again"): 50 tall.
+  large(primaryHeight: 50, secondaryHeight: 48, shadow: 1.2, minWidth: 0),
+
+  /// Everywhere else: 48 tall.
+  regular(primaryHeight: 48, secondaryHeight: 48, shadow: 1, minWidth: 0),
+
+  /// In a sheet or beside a field (S03b "Close", S01 "Join"): 48 tall, at
+  /// least 104 wide.
+  compact(primaryHeight: 48, secondaryHeight: 48, shadow: 0.8, minWidth: 104);
+
+  const ButtonSize({
+    required this.primaryHeight,
+    required this.secondaryHeight,
+    required this.shadow,
+    required this.minWidth,
+  });
+
+  /// Minimum heights; a button grows with larger text.
+  final double primaryHeight;
+  final double secondaryHeight;
+
+  /// The ground's primary shadow, times this (5,5 regular: 6,6 and 4,4).
+  final double shadow;
+  final double minWidth;
+
+  /// The primary button's label at this size.
+  TextStyle label(SkinType type) => switch (this) {
+    large => type.buttonLabelLarge,
+    regular => type.buttonLabel,
+    compact => type.buttonLabelSmall,
+  };
+}
+
+/// What a [PrimaryButton] can do now (first-time play spec, copy rule 4).
+enum ButtonPhase {
+  /// It acts: the screen's one amber fill.
+  ready,
+
+  /// Waiting for input; its label names what is missing ("Pick a name") and
+  /// its reason is spoken ([PrimaryButton.waiting]).
+  waiting,
+
+  /// A gate: it keeps the label of what it will do ("Ready", "Choose
+  /// Cleo") until the thing that unlocks it is done; a tap on it replays the
+  /// screen's cue (`TeachOnce`).
+  locked,
+
+  /// Done: its label is the state in one word ("Chosen", "Locked",
+  /// "Ready ✓"). Settled: no fill and no outline, only a check and the word
+  /// in quiet ink where the button was, so it reads neither as a [locked]
+  /// gate nor as something to tap. (08's "Ready ✓" is a toggle, [on]:
+  /// still a button, with the same check before the word.)
+  done,
+
+  /// It acts, but is never amber: a button that must not be the loudest
+  /// thing (a quiet action beside the screen's own).
+  quiet,
+
+  /// It acts, and it is on: a toggle the player has pressed (08's "Ready ✓",
+  /// tapped again to take it back). Dressed up, dark navy paper pressed a
+  /// little into the ground where the amber was, its words in bone; never
+  /// amber, never the locked form.
+  on,
+}

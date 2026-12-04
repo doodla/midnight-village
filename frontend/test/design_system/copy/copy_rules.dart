@@ -119,6 +119,10 @@ const banned = [
   'you can',
 ];
 
+/// Lines that use a banned word and stay, each by a decision in the spec:
+/// 09's change of a given vote (issue #339), not 02's removed "Change".
+const bannedKept = <String>{'Change to {name}'};
+
 /// Rule 9: the one question.
 const onlyQuestion = 'Who dies today?';
 
@@ -151,7 +155,8 @@ List<String> lineViolations(String line, {bool isCue = false}) => [
   if (line.contains('?') && line != onlyQuestion)
     '"$line" asks a question; the only one is "$onlyQuestion"',
   for (final phrase in banned)
-    if (_contains(line, phrase)) '"$line" uses the banned "$phrase"',
+    if (_contains(line, phrase) && !bannedKept.contains(line))
+      '"$line" uses the banned "$phrase"',
   if (!isCue && !gestureKept.contains(line) && _gesture.hasMatch(line))
     '"$line" explains a gesture ("${_gesture.firstMatch(line)![0]}")',
 ];

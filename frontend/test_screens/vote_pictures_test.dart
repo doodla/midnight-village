@@ -1,5 +1,5 @@
-// The vote's locked row in pictures, for a look: the locked state, the moment
-// of the lock as four frames, and the vote at several table sizes (one long name, a large text
+// The vote's given row in pictures, for a look: the given state, the moment
+// of the vote as four frames, and the vote at several table sizes (one long name, a large text
 // size). Run it with `just vote-pictures`; it is not part of `just flutter-test`.
 // `just contact-sheet <folder>` makes one sheet of a folder.
 import '../test/helpers/finger.dart';
@@ -49,10 +49,12 @@ class _HostState extends State<_Host> {
     child: VoteView(
       me: _me,
       clock: Countdown.held(72),
-      onPick: (id) =>
-          setState(() => _me = _me.withVote(MyVote.local(id, locked: false))),
-      onLock: (id) =>
-          setState(() => _me = _me.withVote(MyVote.local(id, locked: true))),
+      onPick: (choice) => setState(
+        () => _me = _me.withVote(MyVote.local(choice.playerId, locked: false)),
+      ),
+      onLock: (choice) => setState(
+        () => _me = _me.withVote(MyVote.local(choice.playerId, locked: true)),
+      ),
     ),
   );
 }

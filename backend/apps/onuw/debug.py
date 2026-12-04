@@ -157,6 +157,7 @@ def build_debug_state(game: Game) -> dict[str, Any]:
     players: list[dict[str, Any]] = []
     votes: dict[str, int | None] = {}
     vote_locked: dict[str, bool] = {}
+    vote_no_one: dict[str, bool] = {}
     for pr in player_roles_qs:
         players.append(
             {
@@ -185,6 +186,8 @@ def build_debug_state(game: Game) -> dict[str, Any]:
         # EVERY player is a key; null = has not voted / abstained.
         votes[str(pr.user_id)] = pr.vote_target_id
         vote_locked[str(pr.user_id)] = bool(pr.has_acted)
+        # A pick or vote for no one: `votes` is null for it as for no vote.
+        vote_no_one[str(pr.user_id)] = pr.votes_for_no_one
 
     night_actions_log = _build_night_actions_log(game)
 
@@ -203,6 +206,7 @@ def build_debug_state(game: Game) -> dict[str, Any]:
         "night_actions_log": night_actions_log,
         "votes": votes,
         "vote_locked": vote_locked,
+        "vote_no_one": vote_no_one,
         "results": results,
         "pending_timers": _pending_timers(game),
     }
