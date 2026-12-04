@@ -155,7 +155,7 @@ Shared rules for every phone at night:
 
 | Moment | That phone | Every other phone | Sends |
 |---|---|---|---|
-| Socket lost | A `BannerCopy.offline` banner | No change, no name. The server waits up to 25 s grace for this phone, whatever its role. | — |
+| Socket lost | While its reads fail, the lantern goes out | No change, no name. The server waits up to 25 s grace for this phone, whatever its role. | — |
 | Back inside the same window | The same screen. Picks are kept while the app stays open. | — | `GET /me` |
 | Back after a close | The current phase (on 08, My night sealed until held). In results phase it lands on the end board, settled (the reveal plays only for a phone in the game as the results came). | — | `GET /me` |
 | Missed the close event | 2 s after the local deadline it fetches, then follows the phase | — | `GET /me` |
@@ -169,12 +169,12 @@ Shared rules for every phone at night:
 | Troublemaker | The first two picks are two other players → swap them. Otherwise → skip. |
 | Drunk | The first center card → swap. Otherwise → the server's seeded swap. |
 | Lone Werewolf | The first center card → look. Otherwise → skip. |
-| Doppelganger's look | The first other player → copy. Otherwise → no copy (handled as a timeout). |
+| Doppelganger's look | The first other player → copy. Otherwise → the server's seeded look. |
 | Doppelganger follow-up | As the copied role. A follow-up with no choice runs automatically. |
 | No choice | Sleep. |
 
 **Trade-off.** A pick that holds no valid action for your role does nothing, and My night says so (`SawCopy.didNothing`).
-A Drunk who keeps their card is still swapped, as the rules require.
+A Drunk who keeps their card is still swapped, and a Doppelganger still copies, as the rules require.
 
 ### Night instructions (face of `NightCopy.you`)
 
@@ -312,7 +312,7 @@ she looks last.
 | Minion | Minion | `SawCopy.werewolves` or `SawCopy.noWerewolves` |
 | Masons | Mason | `SawCopy.masons` or `SawCopy.onlyYou` |
 | No choice, or timeout | Moon | `NightCopy.slept` |
-| Chose, nothing happened (the viewer's own `skip`, marked `nothing_chosen`, also the Doppelganger's look with no other player; a Drunk's server-made swap and a lone Werewolf who looked at nothing keep their own rows) | Moon | `SawCopy.didNothing` |
+| Chose, nothing happened (the viewer's own `skip`, marked `nothing_chosen`; a Drunk's server-made swap and a lone Werewolf who looked at nothing keep their own rows) | Moon | `SawCopy.didNothing` |
 
 ### Per-screen sheet
 
@@ -602,9 +602,9 @@ she looks last.
 | `lobby_closed` | `BannerCopy.lobbyClosed` |
 | `already_in_lobby` | `BannerCopy.alreadyInLobby` + `BannerCopy.goThere` |
 | The table was closed | `BannerCopy.tableClosed` + `BannerCopy.goHome` |
-| A request failed | `BannerCopy.notSent` + `BannerCopy.tryAgain` |
-| This phone is offline, any phase | `BannerCopy.offline` (with `BannerCopy.tryAgain` where a load is waiting on it) |
-| A wait that has lasted 5 s, nothing failed | `BannerCopy.slow` |
+| A request failed | No words: the lantern goes out (`LostSign`, read out `BannerCopy.notSent`) beside a `BannerCopy.tryAgain` scrap |
+| This phone is offline, any phase | No words: the lantern goes out (read out `BannerCopy.offline`), with `BannerCopy.tryAgain` where a load waits on it |
+| A wait that lasts, nothing failed | No words: the lantern keeps swinging |
 | Storage was wiped mid-game | `BannerCopy.leftGame` + `BannerCopy.goHome` |
 
 ### Deck chips

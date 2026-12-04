@@ -20,6 +20,7 @@ import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/said.dart';
 
 // The results phase through the real shell: the end board in place of 10 and
 // 11. A phone that opens at the results gets the settled board; one that was
@@ -134,16 +135,16 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the results failing to load: the wait and "One moment"; '
+    testWidgets('the results failing to load: the wait, its lantern out; '
         'fetched again until they come, then the board', (tester) async {
       final results = recordedResults('results');
       final s = await _late(tester, results, before: (s) => s.failResults());
       expect(find.byType(EndWaiting), findsOneWidget);
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
       s.answerResults(results);
       await s.settle(tester);
       expect(find.byType(EndBoardView), findsOneWidget);
-      expect(find.text(BannerCopy.offline), findsNothing);
+      expect(said(BannerCopy.offline), findsNothing);
       await s.close(tester);
     });
 
@@ -236,7 +237,7 @@ void main() {
       );
       await _press(tester, find.text(EndCopy.editDeck));
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(s.screenOn(tester), AppScreen.end);
       expect(_driver(tester), isNull);
       await s.close(tester);
@@ -373,7 +374,7 @@ void main() {
       s.http.answer('POST', path, 'Server Error', status: 503);
       await _press(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(find.byType(EndBoardView), findsOneWidget);
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).busy,
@@ -420,7 +421,7 @@ void main() {
         await s.settle(tester);
         expect(s.screenOn(tester), AppScreen.join);
         expect(find.text(BannerCopy.tableClosed), findsOneWidget);
-        expect(find.text(BannerCopy.notSent), findsNothing);
+        expect(said(BannerCopy.notSent), findsNothing);
         await s.close(tester);
       });
     }

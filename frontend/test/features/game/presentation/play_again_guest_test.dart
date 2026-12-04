@@ -241,7 +241,7 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('the deal\'s /me/ failing: "One moment" and "Try again" in '
+  testWidgets('the deal\'s /me/ failing: the lantern out and "Try again" in '
       '04\'s frame', (tester) async {
     final s = await _guestAtEnd(tester);
     _playAgain(s);

@@ -12,7 +12,10 @@ final _pages06 = <ScreenEntry>[
         () => pumpNightAs(tester, 'me_choose_prompt_werewolf_lone'),
       ),
     }),
-  ..._rebuilt('06-night-board', null, {'-offline': pumpNightOffline}),
+  ..._rebuilt('06-night-board', null, {
+    '-offline': pumpNightOffline,
+    '-10-long-offline': pumpNightTenLongOffline,
+  }),
   ..._rebuilt('06-night-board', '06-night-action.png', {
     '': pumpNightBoard,
     '-sleeper': const _NoMain(

@@ -10,6 +10,7 @@ import '../skin/skin.dart';
 import 'art_picture.dart';
 import 'deckle.dart';
 import 'fit_line.dart';
+import 'hanging_lantern.dart';
 import 'one_light.dart';
 import 'paper_light.dart';
 
@@ -451,7 +452,8 @@ class _LightPainter extends CustomPainter {
 
 /// The ground under the board's foot: the cobbles, with a torn lip along the
 /// top edge and a soft shadow thrown up onto the board. [height] is the
-/// whole of it, lip included.
+/// whole of it, lip included. Its top is the edge a lantern on it hangs from
+/// ([LanternEdge]).
 class BoardFoot extends StatelessWidget {
   const BoardFoot({super.key, required this.height});
 
@@ -463,7 +465,9 @@ class BoardFoot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.dress.isPaper) return SizedBox(height: height);
+    if (!context.dress.isPaper) {
+      return LanternEdge(child: SizedBox(height: height));
+    }
     final skin = context.skin;
     final parts = skin.parts;
     const shape = DeckleBorder(
@@ -474,49 +478,51 @@ class BoardFoot extends StatelessWidget {
     );
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: SizedBox(
-          height: height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: shape,
-                  color: context.ground.ground,
-                  shadows: [
-                    BoxShadow(
-                      color: parts.boardShade.withValues(alpha: 0.55),
-                      blurRadius: 10,
-                      offset: const Offset(0, -3),
-                    ),
-                  ],
+        child: LanternEdge(
+          child: SizedBox(
+            height: height,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: shape,
+                    color: context.ground.ground,
+                    shadows: [
+                      BoxShadow(
+                        color: parts.boardShade.withValues(alpha: 0.55),
+                        blurRadius: 10,
+                        offset: const Offset(0, -3),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              DeckleClip(
-                shape: shape,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ArtPicture(
-                      skin.art.end.piece(EndPiece.cobbles),
-                      focus: Alignment.topCenter,
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            parts.boardShade.withValues(alpha: 0.45),
-                            parts.boardShade.withValues(alpha: 0.2),
-                          ],
+                DeckleClip(
+                  shape: shape,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ArtPicture(
+                        skin.art.end.piece(EndPiece.cobbles),
+                        focus: Alignment.topCenter,
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              parts.boardShade.withValues(alpha: 0.45),
+                              parts.boardShade.withValues(alpha: 0.2),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

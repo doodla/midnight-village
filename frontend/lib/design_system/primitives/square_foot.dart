@@ -9,7 +9,8 @@ import 'board_pieces.dart';
 /// wider than the skin's `squareButtonWidest` and centred under the board on
 /// any width of phone, with a failed send's quiet
 /// line ([notice], a `Notice`) above it. It keeps clear of the system bar
-/// itself. Plain, it is the same column with no cobbles under it.
+/// itself. Plain, it is the same column with no cobbles
+/// under it.
 class SquareFoot extends StatelessWidget {
   const SquareFoot({super.key, required this.action, this.notice});
 
