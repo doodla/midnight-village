@@ -71,6 +71,15 @@ class TheListsReadAsTheBases(unittest.TestCase):
             )
         self.assertEqual(done.returncode, 0, done.stderr[-800:])
 
+    def test_a_base_is_read_laid_out_as_in_the_repository(self):
+        """lists_at gives a base's lists the files around them (the pubspec a list may
+        read), so a base that reads one, like main at #349, still reads."""
+        lists = breaks_rules.lists_at("HEAD", REPO)
+        self.assertIsInstance(lists, dict)
+        assert isinstance(lists, dict)
+        self.assertNotIn("error", lists, lists)
+        self.assertGreater(len(lists["names"]), 0)
+
 
 class AnEditLandsWhereItSays(unittest.TestCase):
     def test_it_changes_only_the_function_it_names(self):
