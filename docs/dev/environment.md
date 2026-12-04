@@ -20,7 +20,8 @@ environment's setup script does not set up this repository. At every session sta
 - Flutter, the exact version pinned in `frontend/pubspec.yaml` (`environment: flutter`, read by
   CI, the Vercel build and this command through `frontend/tool/flutter_pin.sh`), unpacked to
   `/opt/flutter-sdks/<version>` by `tool/flutter_sdk.sh`; `/opt/flutter` links to it.
-  `flutter` and `dart` in `/usr/local/bin` are `tool/flutter_shim.sh`: each runs the version
+  `flutter` and `dart` in `/usr/local/bin` are a copy of `tool/flutter_shim.sh` (in
+  `/usr/local/lib/midnight-village/`, so no checkout can take them away): each runs the version
   the nearest pubspec pins, so a worktree on another pin needs no PATH of its own; one not
   installed yet stops with the command that installs it (`tool/flutter_sdk.sh <version>`).
   A tool that needs the SDK's folder asks `tool/flutter_root.sh`, never the path of `flutter`.

@@ -1,27 +1,29 @@
 #!/usr/bin/env bash
-# `flutter` and `dart` in a container (tool/bootstrap_container.sh links both here): runs the
-# Flutter that the nearest frontend/pubspec.yaml pins, from /opt/flutter-sdks/<version>
-# (FLUTTER_SDKS), so each worktree gets its own pin with no PATH set by hand. Outside any
-# checkout it runs /opt/flutter, the pinned one at bootstrap.
+# `flutter` and `dart` in a container: tool/bootstrap_container.sh copies this file to
+# /usr/local/lib/midnight-village/ and links both names to the copy, so no checkout's state
+# can take Flutter away. It runs the Flutter that the nearest checkout's
+# frontend/pubspec.yaml pins, read by that checkout's own frontend/tool/flutter_pin.sh,
+# from /opt/flutter-sdks/<version> (FLUTTER_SDKS): each worktree gets its own pin with no
+# PATH set by hand. Outside any checkout it runs /opt/flutter, the pin at bootstrap.
 set -euo pipefail
 name="$(basename "$0")"
 case "$name" in flutter | dart) ;; *) name=flutter ;; esac
 sdks="${FLUTTER_SDKS:-/opt/flutter-sdks}"
+reader=""
 dir="$PWD"
-pubspec=""
 while :; do
-  for candidate in "$dir/pubspec.yaml" "$dir/frontend/pubspec.yaml"; do
-    if [ -f "$candidate" ] && grep -q '^environment:' "$candidate"; then
-      pubspec="$candidate"
+  for frontend in "$dir" "$dir/frontend"; do
+    if [ -f "$frontend/pubspec.yaml" ] && [ -f "$frontend/tool/flutter_pin.sh" ]; then
+      reader="$frontend/tool/flutter_pin.sh"
+      pubspec="$frontend/pubspec.yaml"
       break 2
     fi
   done
   [ "$dir" = / ] && break
   dir="$(dirname "$dir")"
 done
-if [ -n "$pubspec" ] && grep -q '^  flutter: *[0-9]' "$pubspec"; then
-  here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-  version="$("$here/../frontend/tool/flutter_pin.sh" "$pubspec")"
+if [ -n "$reader" ]; then
+  version="$(bash "$reader" "$pubspec")" || exit 1
   sdk="$sdks/$version"
   [ -x "$sdk/bin/$name" ] || {
     echo "$name: $pubspec pins Flutter $version, not in $sdks. Install it: tool/flutter_sdk.sh $version" >&2

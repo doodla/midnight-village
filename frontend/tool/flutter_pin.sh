@@ -3,11 +3,17 @@
 # the one place it is written. Fails, saying why, on anything else: no pin, a range, a
 # second copy. Used by tool/vercel_build.sh, tool/bootstrap_container.sh and tool/flutter_shim.sh.
 #
-# usage: frontend/tool/flutter_pin.sh [pubspec]     (default: the pubspec beside this folder)
+# usage: frontend/tool/flutter_pin.sh [pubspec | -]   (default: the pubspec beside this
+#        folder; `-`: the pubspec's text on stdin, as tool/drawn_from.py reads a commit's)
 set -euo pipefail
 pubspec="${1:-$(dirname "${BASH_SOURCE[0]}")/../pubspec.yaml}"
-[ -f "$pubspec" ] || { echo "flutter_pin: no $pubspec" >&2; exit 1; }
-found="$(tr -d '\r' <"$pubspec" | awk '
+if [ "$pubspec" = - ]; then
+  text="$(cat)"
+else
+  [ -f "$pubspec" ] || { echo "flutter_pin: no $pubspec" >&2; exit 1; }
+  text="$(cat "$pubspec")"
+fi
+found="$(printf '%s\n' "$text" | tr -d '\r' | awk '
   /^environment:[[:space:]]*(#.*)?$/ { inside = 1; next }
   /^[^[:space:]#]/ { inside = 0 }
   inside && /^[[:space:]]+flutter:/ {
