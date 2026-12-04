@@ -476,6 +476,28 @@ TEST_TOOLS: tuple[Break, ...] = (
         ),
         expect="changed base's ['REST_FRAMEWORK'] in place",
     ),
+    Break(
+        name="T7_a_test_leaves_the_lobby_views_patched",
+        promise="guards-hold",
+        why="a test starts a patch of the lobby views' channel layer and never stops it:"
+        " every later test in that process has lobby views that send nothing, and the tap"
+        " budget fails far away, red or green by the order",
+        edits=(
+            Edit(
+                "backend/tests/core/test_lobby_settings_merge.py",
+                '            with patch("apps.core.views.get_channel_layer", return_value=None):\n',
+                '            patch("apps.core.views.get_channel_layer", return_value=None).start()\n'
+                "            if True:\n",
+                within="TestWhoAndWhen.test_two_screens_patching_at_once_both_keep_their_keys",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_lobby_settings_merge.py::TestWhoAndWhen::test_two"
+            "_screens_patching_at_once_both_keep_their_keys",
+        ),
+        guards=("backend/tests/patches_undone.py",),
+        expect="left apps.core.views.get_channel_layer changed",
+    ),
 )
 
 SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS + TEST_TOOLS

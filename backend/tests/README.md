@@ -30,6 +30,7 @@ pass only). Descriptive names, every random choice seeded, several players. Cove
   on the database until it ends; a run's own database is dropped by the next run.
   A process a test forks (the socket leg's Daphne server) gets a fresh asgiref executor
   (`backend/tests/forks.py`): the shuffle found the inherited one hangs every socket.
+  A patch left on `apps` fails its test (`patches_undone.py`): never patch inside a thread.
 
 ## Side effects after commit, and timers
 
