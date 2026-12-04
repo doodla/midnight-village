@@ -110,8 +110,6 @@ Future<void> _play(Phone r, ReferenceGame g, int seat) async {
       expect(r.board.prompt.sleeps, isTrue);
       expect(r.button.label, NightCopy.nothingToDo);
     }
-    // Her follow-up's result stays on the board past the window until she
-    // touches it.
     final followedUp = g.dealt[seat] == 'Doppelganger' && _followUp(g) != null;
     await r.tableMovesOn(broughtAResult: followedUp, () async {
       await r.everyoneElse((p) async {

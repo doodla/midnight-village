@@ -101,8 +101,6 @@ void main() {
       expect(r.button.label, NightCopy.chosen);
       await r.shoot('chosen');
 
-      // The rest of the table chooses; the window closes; her result stays
-      // on the board until she touches it; then the talk.
       await r.tableMovesOn(
         broughtAResult: true,
         () => r.everyoneElse((p) => r.choose(p, [])),
