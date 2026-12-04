@@ -276,9 +276,8 @@ Village lines (the Wins column): `RoleCopy.villageWins` / `RoleCopy.villageNoWer
 **Team tags** on the end board come from the server's `team`:
 `village` → `RoleCopy.village`, `werewolf` → the Werewolf role's name (`RoleCopy.werewolfTeam` beside a role's name), `neutral` → `RoleCopy.alone`.
 
-**Where the team shows** (issue 37): the other Werewolves, the Minion's Werewolves and the other Mason are shown only at dawn, when the talk opens, in My
-night's picture story (your card, the cards you touched, the one sentence: `NightStoryCopy.werewolves`),
-never at night; so these role texts say "At dawn", as the Insomniac's does, and a sleeper's night face says only `NightCopy.noChoice`.
+**Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when that role wakes, as the first page
+of the held `NightCopy.you`, and again at dawn in My night's picture story (`NightStoryCopy.werewolves`). These role texts still say "At dawn" until the app catches up.
 A lone Werewolf's center look is at night ("Alone at night").
 
 **Where I chose brevity over precision** (each string was checked against `roles.md` and `voting-and-resolution.md`):
@@ -658,9 +657,9 @@ where this spec says "15 s" or "30 s", read "the table's setting".
   centre look, the Doppelganger's follow-up as any of them) gets it in the choose's answer.
   It opens right after Choose, on the held `NightCopy.you` face; a touch puts it away, then
   it is on that held face like any other. A reload or a poll never reopens it.
-  Every other result (the Insomniac, team views, a Doppelganger who copied the Minion) waits
-  for the window's close, on a held face. No tell beyond section 8's. If the answer cannot be
-  built, the choose stands and the phone reads `/me/` for it.
+  A team comes when its role wakes; the Insomniac waits for the window's close, on a held
+  face. No tell beyond section 8's. If the answer cannot be built, the choose stands and the
+  phone reads `/me/` for it.
 - **The result is never lost to the dawn** (owner, 4 December 2026: "Delaying information
   is not a good thing"). A window ending while this phone's result is up or coming (1 to 2
   too) keeps the board on its turn, clock at 0, until a touch; the dawn comes as it lifts.
@@ -714,6 +713,7 @@ backstops. No animation blocks input: the end board's reveal and its night finis
 
 **Accepted tells** (the card game has them too): an actor may take a little longer than a
 sleeper; a neighbour who reads your button can see how many cards you are picking; the
-Doppelganger taps twice; who taps at night (only a phone with a choice sends one, and only
-its board has a button), never what they chose; a glance at a board's title (an actor's
+Doppelganger taps twice; a sleeper on a team holds one more page at night; who taps at
+night (only a phone with a choice sends one, and only its board has a button), never what
+they chose; a glance at a board's title (an actor's
 says what the role does tonight, a sleeper's "The village sleeps") or at the Seer's three labels. None of these is worth a wait or a wasted turn.

@@ -100,6 +100,20 @@ def test_my_night_at_dawn_is_what_the_night_told(make_night) -> None:
     }
 
 
+def test_the_team_is_listed_in_seat_order_at_night_and_at_dawn(make_night) -> None:
+    night = make_night(TABLE, CENTRE, **OPEN)
+    night.start()
+    wolves = sorted(["wolf2", "wolf1"], key=lambda n: night.role_of(n).seat or 0)
+    in_seats = [public_name(night.users[n]) for n in wolves]
+
+    (at_night,) = told(night, "minion")
+    night.host_close_window()
+    (at_dawn,) = told(night, "minion")
+
+    assert at_night["revealed_info"]["teammate_names"] == in_seats
+    assert at_dawn["revealed_info"]["teammate_names"] == in_seats
+
+
 def test_a_teammate_who_taps_anyway_keeps_what_it_was_told(make_night) -> None:
     night = make_night(TABLE, CENTRE, **OPEN)
     night.start()
@@ -231,6 +245,17 @@ def _has_no_choice(night: Night, pr: PlayerRole) -> bool:
     return acting is not None and prompt_kind(acting, lone_werewolf=lone) == "none"
 
 
+def _on_a_team(night: Night, pr: PlayerRole) -> bool:
+    acting = turns.prompt_role(pr, night.refresh().current_wave)
+    return acting in {"Werewolf", "Minion", "Mason"} and _has_no_choice(night, pr)
+
+
+def _told_at_the_opening(night: Night, names: list[str]) -> None:
+    key = turns.early_key(night.refresh().current_wave)
+    holding = {m for m in names if key in night.role_of(m).night_action_data}
+    assert holding == {m for m in names if _on_a_team(night, night.role_of(m))}
+
+
 def _views(night: Night) -> dict[str, str]:
     game = night.refresh()
     rows = list(game.player_roles.select_related("user").order_by("seat"))
@@ -273,8 +298,9 @@ def _team_entries(night: Night, name: str, window: int) -> list[dict[str, Any]]:
 
 
 def _play(rng: random.Random, make_night: Any, game: int) -> set[str]:
-    """One seeded game, every phone choosing at random. At each window's opening and
-    after each round of chooses: every phone told something without a choice to make
+    """One seeded game, every phone choosing at random. At each window's opening the
+    rows told are exactly the team rows. At the opening and after each round of
+    chooses: every phone told something without a choice to make
     was told its team, exactly what the close then writes, and every other phone's
     view is byte-for-byte the one the server gave before #341."""
     n = rng.randint(3, 8)
@@ -285,6 +311,7 @@ def _play(rng: random.Random, make_night: Any, game: int) -> set[str]:
     seen: set[str] = set()
     while night.refresh().phase == Phase.NIGHT:
         window = night.game.current_wave
+        _told_at_the_opening(night, names)
         early: dict[str, list[dict[str, Any]]] = {}
         for _ in range(3):
             if (

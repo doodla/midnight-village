@@ -25,6 +25,11 @@ const _game8Prompts = [
   'me_choose_prompt_minion',
   'me_choose_prompt_werewolf_pack',
 ];
+const _game8Teams = [
+  'me_choose_prompt_mason',
+  'me_choose_prompt_minion',
+  'me_choose_prompt_werewolf_pack',
+];
 const _game7Talks = [
   'me_discussion_choose_seer',
   'me_discussion_choose_robber',
@@ -62,9 +67,22 @@ void main() {
       );
     });
 
-    test('06: one page without a window 1, two in window 2 after one', () {
+    test('06: one page without a window 1, two in window 2 after one; '
+        'a sleeper on a team holds one more, its team (#341)', () {
       expect({for (final name in _game7Prompts) _you(name).pages.length}, {1});
-      expect({for (final name in _game8Prompts) _you(name).pages.length}, {2});
+      expect(
+        {
+          for (final name in _game8Prompts)
+            if (!_game8Teams.contains(name)) _you(name).pages.length,
+        },
+        {2},
+      );
+      expect({for (final name in _game8Teams) _you(name).pages.length}, {3});
+      final minion = _you('me_choose_prompt_minion').pages.first;
+      expect(
+        _lines(minion).join(' '),
+        allOf(contains('Cleo'), contains('Ida')),
+      );
     });
 
     test('08: the result, window 1 when it ran, then the dealt card', () {
