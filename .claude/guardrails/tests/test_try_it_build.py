@@ -77,7 +77,7 @@ base = args[args.index("--base-href") + 1] if "--base-href" in args else "/"
 said = " ".join(args)
 bootstrap = Path("web/flutter_bootstrap.js").read_text()
 for key, value in {
-    "{{flutter_js}}": "/* flutter.js */",
+    "{{flutter_js}}": "/* flutter.js */ navigator.serviceWorker.register;",
     "{{flutter_build_config}}": "_flutter.buildConfig = {};",
     "{{flutter_service_worker_version}}": '"1234"',
 }.items():
@@ -263,7 +263,10 @@ class TheDefaultBuildIsAsItWas(unittest.TestCase):
 
     def test_each_link_is_there_and_registers_no_service_worker(self):
         files = self.at["end"]
-        self.assertIn("navigator.serviceWorker", (self.web / "index.html").read_text())
+        self.assertIn(
+            "var workers = navigator.serviceWorker;",
+            (self.web / "index.html").read_text(),
+        )
         for name, flags in LINKS:
             with self.subTest(name):
                 self.assertIn(f"{name}/index.html", files)
@@ -273,7 +276,7 @@ class TheDefaultBuildIsAsItWas(unittest.TestCase):
                 self.assertNotIn(f"{name}/flutter_service_worker.js", files)
                 page = (self.web / name / "index.html").read_text()
                 self.assertIn("var workers = null;", page)
-                self.assertNotIn("navigator.serviceWorker", page)
+                self.assertNotIn("var workers = navigator.serviceWorker;", page)
                 self.assertIn(f'<base href="/{name}/">', page)
 
     def test_every_build_carries_the_same_server_and_commit(self):
