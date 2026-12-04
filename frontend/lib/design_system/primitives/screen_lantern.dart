@@ -7,8 +7,8 @@ import '../layout/space.dart';
 import 'hanging_lantern.dart';
 import 'kit_pieces.dart';
 
-/// The screen's own lantern, over [child] (the whole screen), for what is
-/// lost with nothing to try (the server out of reach): let down out, with
+/// The screen's own lantern. It hangs over [child] (the whole screen) for
+/// what is lost with nothing to try (the server out of reach): let down out, with
 /// its one curl of smoke, while anything is lost ([LostRegistration]) and no
 /// sign shows a lantern of its own (a `LostSign` with its "Try again", a
 /// `Waiting`); when nothing is lost any more it relights and is drawn up.

@@ -10,8 +10,7 @@ import '../layout/space.dart';
 import '../skin/skin.dart';
 import 'paper_lantern.dart';
 
-/// The one sign that something is on its way, or lost: a paper lantern
-/// hanging on its cord, let down when [down] turns true and drawn back up
+/// The one sign of a wait or a loss. A paper lantern hanging on its cord, let down when [down] turns true and drawn back up
 /// when it turns false.
 ///
 /// Its cord always starts at a real edge: it runs up from where the lantern

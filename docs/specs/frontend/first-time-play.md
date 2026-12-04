@@ -155,7 +155,7 @@ Shared rules for every phone at night:
 
 | Moment | That phone | Every other phone | Sends |
 |---|---|---|---|
-| Socket lost | While its reads fail, the screen's lantern goes out (spoken `BannerCopy.offline`) | No change, no name. The server waits up to 25 s grace for this phone, whatever its role. | — |
+| Socket lost | While its reads fail, the lantern goes out | No change, no name. The server waits up to 25 s grace for this phone, whatever its role. | — |
 | Back inside the same window | The same screen. Picks are kept while the app stays open. | — | `GET /me` |
 | Back after a close | The current phase (on 08, My night sealed until held). In results phase it lands on the end board, settled (the reveal plays only for a phone in the game as the results came). | — | `GET /me` |
 | Missed the close event | 2 s after the local deadline it fetches, then follows the phase | — | `GET /me` |
@@ -602,9 +602,9 @@ she looks last.
 | `lobby_closed` | `BannerCopy.lobbyClosed` |
 | `already_in_lobby` | `BannerCopy.alreadyInLobby` + `BannerCopy.goThere` |
 | The table was closed | `BannerCopy.tableClosed` + `BannerCopy.goHome` |
-| A request failed | No words: the screen's lantern goes out (`LostSign`; a screen reader hears `BannerCopy.notSent`), and one pinned scrap `BannerCopy.tryAgain` where the control was |
-| This phone is offline, any phase | No words: the screen's lantern goes out (a screen reader hears `BannerCopy.offline`), with the `BannerCopy.tryAgain` scrap where a load is waiting on it; back, it relights and is drawn up |
-| A wait that lasts, nothing failed | No words, however long: the lantern keeps swinging |
+| A request failed | No words: the lantern goes out (`LostSign`, read out `BannerCopy.notSent`) beside a `BannerCopy.tryAgain` scrap |
+| This phone is offline, any phase | No words: the lantern goes out (read out `BannerCopy.offline`), with `BannerCopy.tryAgain` where a load waits on it |
+| A wait that lasts, nothing failed | No words: the lantern keeps swinging |
 | Storage was wiped mid-game | `BannerCopy.leftGame` + `BannerCopy.goHome` |
 
 ### Deck chips

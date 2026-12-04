@@ -10,13 +10,13 @@ design-system builders, so a rule that is not bold is not quoted.
 
 - **Every request a player's tap makes goes through `playerRequest`** (`frontend/lib/core/requests/player_request.dart`), and the control that was tapped shows it:
   `Pending` (`frontend/lib/design_system/primitives/pending.dart`) is busy in the frame of the tap, cannot be sent twice, stays busy until the screen it leads to is up
-  (`settle`), and settles to done or to its own words with its own "Try again" (the very same request).
+  (`settle`), and settles to done or to its lantern out with "Try again" (the same request).
 - The door is a compile-time rule: every write (the services' write methods, `AuthenticatedClient`'s post, patch and delete, the guest account) takes a `Door`,
   and only `playerRequest((door) => ...)` makes one, so a write outside it does not build;
   a door is shut when its request is done (a kept token throws in development and tests, is logged in release).
   `player_request_test.dart` scans for a bare `ref.read(p.future)` of a provider nobody holds
   (use `whileHeld`: a read that is dropped when the screen changes failed requests that had worked).
-- A control that waits for the next screen is freed when that read fails (`readAnswered`), and the screen's lantern goes out beside "Try again".
+- A control that waits for the next screen is freed when that read fails (`readAnswered`); the lantern goes out.
 - A failure is the control's: never global state that can show up later on another screen.
 - Nothing here waits.
 - **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: "Every tap was delayed and took a second to respond"; measured,
@@ -28,19 +28,15 @@ design-system builders, so a rule that is not bold is not quoted.
 
 ## Waits: every place the app waits is `Waiting`
 
-- **Every place the app waits is `Waiting`** (`frontend/lib/design_system/primitives/waiting_sign.dart`) in the frame of the screen it waits for
-  (`OpeningWait`, `frontend/lib/features/game/presentation/shell/waits.dart`, `EndWaiting`):
+- **Every place the app waits is `Waiting`** in the frame of the screen it waits for
+  (`OpeningWait`, `EndWaiting`):
   never a bare ground.
-- No sign for the first 300 ms (`Motion.signAfter`), then one paper lantern let down on its cord, lit and swinging gently (`HangingLantern`), with no
-  words however long; while a fetch fails the same lantern goes out beside one pinned "Try again" scrap, the same frame; nothing is held back for it.
-- The lantern's cord starts at a real edge (the screen's top, a band's foot, the title, the foot of what the body shows, the cobbles:
-  `LanternEdge`), and the lantern never lies on a card, a name or a control (`lantern_rules.dart`, every catalogue state at every sweep size).
-- Lost (a tap not sent, the server out of reach) is not said in words: `Notice` with `BannerCopy.notSent` or `BannerCopy.offline` is a `LostSign`.
-  Where a retry exists, the lantern, out, and its pinned "Try again" scrap hang side by side where the control was; else the screen's own
-  lantern (`ScreenLantern`) is let down, out, from the foot of the header (`LanternPlaque`), else the top of the screen: over the screen,
-  taking no room, so nothing moves; as large as the room under it lets it be, never larger than a wait's.
-  A refusal is one quiet line of the server's reason (`Notice`), never a box.
-- A busy control presses in and is lit from inside (`BusyGlow`), so its words never move and nothing is added at its end.
+- No sign for the first 300 ms (`Motion.signAfter`), then a lantern let down on its cord, lit and swinging (`HangingLantern`), no words;
+  while a fetch fails it goes out beside a pinned "Try again".
+- Its cord starts at a real edge (`LanternEdge`); it never lies on a card, a name or a control (`lantern_rules.dart`).
+- Lost (not sent, out of reach) has no words: a `LostSign`, out, beside its "Try again" where a retry exists; else the screen's own lantern
+  (`ScreenLantern`) hangs from the header's foot over the screen, moving nothing, and is read out. A refusal is one quiet line (`Notice`).
+- A busy control presses in and is lit (`BusyGlow`): dark words from inside, light words at their edge; its words never move.
 
 ## Main buttons: a screen's main action never sits silently disabled
 

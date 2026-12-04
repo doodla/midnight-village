@@ -10,8 +10,8 @@ import 'hanging_lantern.dart';
 import 'paper_scrap.dart';
 import 'screen_lantern.dart';
 
-/// The one body every waiting screen has (opening the app, joining, entering
-/// a game, the stage's data not here yet): one paper lantern let down on its
+/// The one body every waiting screen has. Opening the app, joining, entering
+/// a game, the stage's data not here yet: one paper lantern let down on its
 /// cord, lit and swinging gently, after [Motion.signAfter] (an answer that
 /// comes sooner shows nothing at all, so nothing flashes). Its cord runs up
 /// from where it is laid to the edge above it (a band's foot, the title,

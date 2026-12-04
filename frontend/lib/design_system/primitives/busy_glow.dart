@@ -4,9 +4,8 @@ import '../feel/ambient.dart';
 import '../layout/space.dart';
 import '../skin/skin.dart';
 
-/// A control whose tap is on its way is lit: a warm light breathing for as
-/// long as the tap is on its way ([Ambient.continuous]), while the control
-/// stays pressed in (`PrimaryButton`, `SecondaryButton`, `PaperScrap`,
+/// A busy control's light. It breathes for as long as the tap is on its way
+/// ([Ambient.continuous]), while the control stays pressed in (`PrimaryButton`, `SecondaryButton`, `PaperScrap`,
 /// `TextAction`). Seen at arm's length; nothing is added beside the words, so
 /// nothing moves. With reduce motion the light burns steadily.
 ///

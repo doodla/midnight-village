@@ -113,10 +113,10 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `stagger` | 150 ms | Between one row and the next turning (the end board) |
 | `beat` | 1200 ms | Nothing today |
 | `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else: one screen moves on a paper edge for the first 85% of it, the other stays; the destination's header travels further than its screen and its layers (the moon, the clouds; the roofs, the sun, the birds) each travel their own distance |
-| `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |
-| `swing` | 1700 ms | One swing of the waiting lantern, there and back, on its cord (`HangingLantern`) |
-| `smoke` | 1300 ms | The one curl of smoke as the lantern goes out |
-| `breath` | 1200 ms | One breath of a busy control's light (`BusyGlow`) |
+| `signAfter` | 300 ms | A wait's sign comes in after this; a sooner answer shows none. It delays the sign only, never the loading |
+| `swing` | 1700 ms | One swing of the waiting lantern (`HangingLantern`) |
+| `smoke` | 1300 ms | The curl of smoke as it goes out |
+| `breath` | 1200 ms | One breath of `BusyGlow` |
 | `curve` | easeOutCubic | Everything above; inside a scene, each part runs its stretch of the 500 ms in this curve |
 | `Motion.within(context, d)` | `d`, or zero under reduce motion | The shell, the scene switcher, `CardFlight`; the rest move to it |
 | `ambient` | 4 s | One round of something that idles (`Ambient`'s default period) |
@@ -266,13 +266,13 @@ nothing is held back.
 
 | Wait so far | The player sees | Reduce motion |
 |---|---|---|
-| 0 to 300 ms | The frame only: ground, header, headline. No sign: an answer that comes now gives way with nothing having flashed | Same |
-| 300 ms on | One paper lantern let down on its cord from the edge above it (`settle`), lit, swinging gently about its cord (`swing`) for as long as the wait lasts; no words, however long | Hangs still, lit |
-| A fetch failing (offline, a 5xx) | The same lantern goes out: its light dies, the swing settles, one curl of smoke rises once (`smoke`), then nothing moves; beside it one pinned scrap "Try again" (the fetch now instead of at its next turn: the opening, 04, 08 and 09 offer it). It is made again by itself with backoff; back, the lantern relights and swings | Hangs still, out |
+| 0 to 300 ms | The frame only: ground, header, headline; no sign, so nothing flashes | Same |
+| 300 ms on | One lantern let down on its cord (`settle`), lit, swinging (`swing`) while the wait lasts; no words | Still, lit |
+| A fetch failing (offline, a 5xx) | The lantern goes out, one curl of smoke (`smoke`), then stillness; beside it a pinned "Try again" (fetch now; the opening, 04, 08, 09). Retried by itself; back, it relights | Still, out |
 | The answer | The screen's content crossfades in (`settle`) over the frame; one wait is one key, so the wait is never faded into itself | Cut |
-| Over a screen already shown, the phone loses the server | The screen's own lantern (`ScreenLantern`, its short cord from the foot of the header, else the top of the screen, over the screen and moving nothing) is let down, out; the screen and the seat stay. Back, it relights and is drawn up | Hangs still |
-| A tap's request in flight | The tapped control presses in and is lit from inside (`BusyGlow`, a warm light under its words) in the frame of the tap, busy until the next screen is up; the light breathes for as long as the request is on its way, with no rest: its job is to show the wait (`Ambient.continuous`); no mark at the control's end | The light still |
-| A tap's request that failed | The screen's lantern, out, and one pinned scrap "Try again" hang side by side where the control was (it sends the same request again); or the server's reason, in words, with no button | Same |
+| Over a screen already shown, the phone loses the server | The screen's lantern (`ScreenLantern`, from the header's foot, over the screen, moving nothing) is let down, out; back, it relights and is drawn up | Still |
+| A tap's request in flight | The control presses in and is lit (`BusyGlow`: dark words from inside, light words at their edge) in the frame of the tap, until the next screen is up; the light breathes with no rest (`Ambient.continuous`) | The light still |
+| A tap's request that failed | The lantern, out, beside a pinned "Try again" (the same request) where the control was; or the server's reason, no button | Same |
 
 ### Talk (08)
 
@@ -323,15 +323,15 @@ nothing is held back.
 | Tap target size | Chips and steppers' signs are 44 px (the quiet word and the grid card's minus 48); they become 48 px wherever the layout holds at 320 wide. One that cannot fit stays 44 and is named in the pass (decided 22 Nov 2026) | none | Same | pass 8 |
 | Release, or slide off | It comes back; sliding off cancels with no commit and no other sign; a scroll that starts on it cancels too | `press` | Same | exists |
 | A disabled tap ("Pick a name", "Need 3 players") | The button presses and returns as any does (a locked or waiting main or secondary button), no shake, no vibration; its words say what is missing | `press` | Colour only | exists |
-| Request in flight | A tap that leads to another screen (Start, Join, Deal, Leave, Play again, Edit deck): the button presses into its shadow and is lit from inside (`BusyGlow`; the words never move), in the frame of the tap, a second tap sends nothing, and it stays busy until the screen it leads to is up (never live again in the gap after the answer). A tap whose result the phone shows at once (Choose, Ready, a vote, a deck or timer change) shows its done state at once (the outbox and the settings queue). Both send through `playerRequest` | none | Same | exists |
-| An error | One quiet line of at most 6 words above the control that asked (no box), calm: no shake, no red, no vibration; where nothing the player did was wrong, no words: the screen's lantern goes out and a pinned scrap "Try again" sends the same request again; the server's own reason ("That table is playing now.") with no button where it was refused; the screen keeps its picks. The failure belongs to the control: it goes with the screen, never shows up later on another. Today it cuts in | `settle`, 8 px | Cut | no pass |
+| Request in flight | A tap that leads to another screen (Start, Join, Deal, Leave, Play again, Edit deck): the button presses in and is lit (`BusyGlow`; the words never move), in the frame of the tap, a second tap sends nothing, and it stays busy until the screen it leads to is up (never live again in the gap after the answer). A tap whose result the phone shows at once (Choose, Ready, a vote, a deck or timer change) shows its done state at once (the outbox and the settings queue). Both send through `playerRequest` | none | Same | exists |
+| An error | One quiet line of at most 6 words above the control that asked (no box), calm: no shake, no red, no vibration; where nothing the player did was wrong, no words: the lantern goes out beside "Try again" (the same request); the server's own reason ("That table is playing now.") with no button where it was refused; the screen keeps its picks. The failure belongs to the control: it goes with the screen, never shows up later on another. Today it cuts in | `settle`, 8 px | Cut | no pass |
 | Empty | The ground and the one thing to do, never a message: a nearly empty table keeps the code loudest | none | Same | exists |
-| Loading | As in "What a wait shows, over time" above: the frame at once, the one waiting body (`Waiting`) where the content will be; no time added to real content | `signAfter`, `settle` in, `swing` | The lantern hangs still, lit | exists |
+| Loading | As in "What a wait shows, over time" above: the frame at once, the one waiting body (`Waiting`) where the content will be; no time added to real content | `signAfter`, `settle` in, `swing` | Still, lit | exists |
 | A player arrives | Their row drops in on the paper and settles, the lantern in the art flickers once; no vibration, no sound. Today it appears | `settle`, `land`, 2 x `quick` | Appears | pass 6 |
 | A phone drops, or comes back | The token dims to 40% in the idle ring, or lifts back, at once; no words. Today a cut with no animation; animating it over `quick` is to build | `quick` | Cut | pass 6 |
 | A player leaves | Their row fades and the rows below close up. Today a cut | `settle` | Cut | no pass |
 | Host handover | That phone's layout changes in place (QR and Deal appear), no words. Today a cut | `settle` | Cut | no pass |
-| This phone loses its connection | The screen's lantern is let down over its buttons, out, whenever the fetches that keep that screen true fail (the socket down or not); no words; the seat and the screen stay as they are, nothing else moves; back, it relights and is drawn up, with no welcome-back | `settle`, `smoke` | Hangs still, out | exists |
+| This phone loses its connection | The screen's lantern is let down, out, while the fetches that keep the screen true fail; no words, nothing else moves; back, it relights and is drawn up | `settle`, `smoke` | Hangs still, out | exists |
 | The app comes back from the background | Any held face is gone; the screen heals from `/me/` | none | Same | exists |
 | A role sheet (03b) | Hold a portrait: the sheet rises over the scrim, closes with "Close" or a tap outside. It is Flutter's own sheet motion, not a token | framework | Framework | exists |
 | Any other change of screen | A crossfade, input live on the new screen from frame one | `settle` | Cut | exists |
