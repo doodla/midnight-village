@@ -59,6 +59,7 @@ LINKS = links()
 
 
 COPIED = (
+    "pubspec.yaml",
     "tool/vercel_build.sh",
     "tool/try_it_build.sh",
     "tool/check_release_has_no_debug.sh",

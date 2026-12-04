@@ -230,6 +230,36 @@ class Gates(unittest.TestCase):
         self.assertIn("--shard-index", recipe)
 
 
+class FlutterPin(unittest.TestCase):
+    """Flutter's version is written once, in frontend/pubspec.yaml: a second copy is
+    one an upgrade forgets, and the web app would ship on another Flutter than CI tested."""
+
+    def test_every_flutter_setup_reads_the_pubspec(self):
+        steps = 0
+        for wf in ALL_WORKFLOWS:
+            text = wf.read_text()
+            for step in re.split(r"\n\s*- ", text):
+                if "subosito/flutter-action" not in step:
+                    continue
+                steps += 1
+                self.assertIn(
+                    "flutter-version-file: frontend/pubspec.yaml", step, wf.name
+                )
+                self.assertNotRegex(step, r"flutter-version:|\b3\.\d+\.\d+\b", wf.name)
+        self.assertGreater(steps, 0)
+
+    def test_the_scripts_that_fetch_flutter_read_the_pubspec(self):
+        pin = re.search(
+            r"(?m)^  flutter: (\d+\.\d+\.\d+)$",
+            (ROOT / "frontend" / "pubspec.yaml").read_text(),
+        )
+        self.assertIsNotNone(pin, "frontend/pubspec.yaml has no `flutter: x.y.z` pin")
+        for script in ("frontend/tool/vercel_build.sh", "tool/bootstrap_container.sh"):
+            text = (ROOT / script).read_text()
+            self.assertIn("pubspec.yaml", text, script)
+            self.assertNotRegex(text, r"\b3\.\d+\.\d+\b", script)
+
+
 class WorkflowShape(unittest.TestCase):
     def test_no_path_filters(self):
         for wf in WORKFLOWS:

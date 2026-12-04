@@ -4,8 +4,8 @@
 # green, and the commit gate on a builder's machine only runs what takes seconds. So
 # this workflow runs every frontend check, as independent parallel jobs (a failure in
 # one does NOT skip the others). Each job only calls `just` recipes: the checks are
-# defined once, in frontend/justfile. Flutter is pinned to one exact version in every
-# job (see flutter-version).
+# defined once, in frontend/justfile. Flutter is the exact version in
+# frontend/pubspec.yaml (environment: flutter), in every job (flutter-version-file).
 #
 # Required checks (the job names; docs/dev/running-the-work.md has the settings call):
 #   "Analyze and Format", "Release has no debug toolbar", "Widget Tests",
@@ -70,10 +70,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -122,10 +121,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -177,10 +175,9 @@ jobs:
           # A floating "stable" moves on without warning and, once it passed what
           # the lockfile supports, failed `flutter pub get` in every job. Bump it
           # here (every job) together with the lockfile.
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -240,10 +237,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -299,10 +295,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -364,10 +359,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       # `flutter drive` on the web needs a WebDriver server listening on :4444.
       # Installing Chrome alone is not enough: without a matching chromedriver
@@ -476,10 +470,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install backend dependencies
         run: just install
@@ -534,10 +527,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Setup Node
         uses: actions/setup-node@v4
