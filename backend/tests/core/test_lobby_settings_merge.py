@@ -202,8 +202,7 @@ class TestWhoAndWhen:
                 client = APIClient()
                 client.force_authenticate(user=host)
                 barrier.wait(timeout=10)
-                with patch("apps.core.views.get_channel_layer", return_value=None):
-                    patch_settings(client, lobby.code, settings)
+                patch_settings(client, lobby.code, settings)
             finally:
                 connections.close_all()
 
@@ -218,10 +217,11 @@ class TestWhoAndWhen:
                     target=tap, args=({"voting_seconds": 50 + i}, barrier)
                 ),
             ]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join(timeout=30)
+            with patch("apps.core.views.get_channel_layer", return_value=None):
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join(timeout=30)
             now = stored(lobby)
             if (
                 now.get("discussion_seconds") != 100 + i
