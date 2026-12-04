@@ -154,20 +154,33 @@ class _TalkViewState extends ConsumerState<TalkView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _held
-                              ? _panelOf(me)
-                              : SquareBoard(
-                                  deck: me.deck,
-                                  seats: me.seats,
-                                  you: me.playerId,
-                                ),
-                        ),
-                        NightRail(deck: me.deck, you: _held ? me.dealt : null),
-                      ],
+                    child: LayoutBuilder(
+                      builder: (context, box) => Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _held
+                                ? _panelOf(me)
+                                : SquareBoard(
+                                    deck: me.deck,
+                                    seats: me.seats,
+                                    you: me.playerId,
+                                  ),
+                          ),
+                          if (SquareBoard.drawsRail(
+                            context,
+                            deck: me.deck,
+                            seats: me.seats,
+                            room: box.biggest,
+                            rail: NightRail.widthOf(context, me.deck),
+                            held: _held,
+                          ))
+                            NightRail(
+                              deck: me.deck,
+                              you: _held ? me.dealt : null,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: Space.sm),

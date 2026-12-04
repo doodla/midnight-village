@@ -134,6 +134,28 @@ class SquareBoard extends StatelessWidget {
     );
   }
 
+  /// Whether the night rail, [rail] wide, is drawn beside this board in
+  /// [room] (the board's whole width): always while My night is [held]; at
+  /// rest only where its width costs no pile the portrait the whole width
+  /// draws (the portraits outrank the rail).
+  static bool drawsRail(
+    BuildContext context, {
+    required Map<RoleId, int> deck,
+    required List<NightSeat> seats,
+    required Size room,
+    required double rail,
+    required bool held,
+  }) {
+    if (held || rail <= 0) return true;
+    bool words(double width) => _Plan.of(
+      context,
+      pilesOf(deck),
+      seats,
+      Size(width, room.height),
+    ).nameOnly;
+    return !words(room.width - rail) || words(room.width);
+  }
+
   /// A role's sheet (03b), from a tap or a hold on its pile.
   static Future<void> openRole(BuildContext context, RoleId role) =>
       showSkinSheet<void>(

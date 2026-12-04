@@ -54,6 +54,10 @@ class NightRail extends StatelessWidget {
     return '${SpokenCopy.nightOrder.fill({'roles': names.join(', ')})}';
   }
 
+  /// How wide it is on [deck] at this text size: nothing where no role wakes.
+  static double widthOf(BuildContext context, Map<RoleId, int> deck) =>
+      rolesIn(deck).isEmpty ? 0 : _Rail.of(context).width;
+
   static String _said(RoleId role, int count, {required bool mine}) {
     final name = count > 1 ? role.pluralName : role.displayName;
     return mine ? '${SpokenCopy.nightOrderYou.fill({'role': name})}' : name;
@@ -65,7 +69,7 @@ class NightRail extends StatelessWidget {
     if (roles.isEmpty) return const SizedBox.shrink();
     final rail = _Rail.of(context);
     return SizedBox(
-      width: rail.column + Space.sm,
+      width: rail.width,
       child: Semantics(
         container: true,
         label: spoken(deck, you: you),
@@ -177,6 +181,8 @@ class _Rail {
 
   /// Its width, the room to the board's edge aside.
   final double column;
+
+  double get width => column + Space.sm;
 
   /// The room the "You" tag takes under a face.
   final double tagRoom;

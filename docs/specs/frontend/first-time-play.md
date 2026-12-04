@@ -558,7 +558,9 @@ she looks last.
 - **Night order (#340):** a rail on the board's right edge: a moon, one round face per role in the deck that wakes, in the
   order they wake (a role with several cards once; the Werewolf team's red), a sun, one thread through them. No words.
   At rest nobody is marked; with My night held, the player's own role (as dealt) is lifted and outlined, `NightCopy.you`
-  under it. The cards and name tags lay out in the board minus the rail. No role that wakes: no rail. Not a control: a
+  under it. The cards and name tags lay out in the board minus the rail. The portraits outrank the rail: at rest, where
+  its width would leave the deck words alone that the whole board draws with portraits, the board takes its whole width
+  and no rail is drawn; held, it is always drawn, in its place. No role that wakes: no rail. Not a control: a
   screen reader hears `SpokenCopy.nightOrder` (the own role `SpokenCopy.nightOrderYou`). The order is the app's
   (`nightOrder`, `frontend/lib/design_system/models/role.dart`), the server sends none before the end board.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three; then the names alone):
