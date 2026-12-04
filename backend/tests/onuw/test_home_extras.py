@@ -22,6 +22,7 @@ from apps.core.throttles import OnlineStatsThrottle, SignUpThrottle
 from apps.core.views import OnlineStatsView
 from apps.core.wire import wire_time
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
+from tests.onuw.seating import seat_game
 from tests.onuw.test_play_again import Table
 
 pytestmark = pytest.mark.integration
@@ -267,12 +268,9 @@ class TestRecentGames:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_a_game_with_no_results_yet_does_not_break_the_list(self, db) -> None:
-        host = User.objects.create_user(username="odd_game", password="x")
-        lobby = Lobby.objects.create(host=host, game_type="onuw")
-        game = Game.objects.create(
-            lobby=lobby, phase=Phase.RESULTS, random_seed=1, results={}
+        _game, _users, host = seat_game(
+            {"odd_game": "Villager"}, phase=Phase.RESULTS, results={}
         )
-        sit(host.id, game, "Villager")
         client = APIClient()
         client.force_authenticate(user=host)
 

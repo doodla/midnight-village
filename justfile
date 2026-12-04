@@ -543,3 +543,7 @@ try-it-check *args:
 # (frontend) Usage: just flutter-test-times [top]
 flutter-test-times *args:
     {{frontend_just}} flutter-test-times {{args}}
+
+# (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
+test-privacy-wide *args:
+    {{backend_just}} test-privacy-wide {{args}}

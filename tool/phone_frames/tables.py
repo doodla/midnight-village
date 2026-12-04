@@ -67,8 +67,8 @@ TABLES = {
             ),
             (
                 "Villager",
-                ["Werewolf", "Werewolf", "Insomniac"],
-                ["Seer", "Troublemaker", "Drunk"],
+                ["Werewolf", "Werewolf", "Seer"],
+                ["Troublemaker", "Drunk", "Insomniac"],
             ),
             (
                 "Werewolf",

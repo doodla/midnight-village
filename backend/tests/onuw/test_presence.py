@@ -31,6 +31,7 @@ from apps.onuw import game_presence, presence, readiness, voting
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.engine.validation import validate_timer_settings
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
+from tests.onuw.seating import seat_game
 from tests.onuw.stages import staged
 from tests.onuw.test_night_windows import Night
 
@@ -806,23 +807,12 @@ class TestGraceSetting:
 
 @database_sync_to_async
 def _make_table():
-    host = User.objects.create_user(username="ws_host", password="pass")
-    other = User.objects.create_user(username="ws_other", password="pass")
-    third = User.objects.create_user(username="ws_third", password="pass")
-    lobby = Lobby.objects.create(host=host, game_type="onuw", settings={"roles": {}})
-    game = Game.objects.create(
-        lobby=lobby,
+    game, users, host = seat_game(
+        {"ws_host": "Villager", "ws_other": "Villager", "ws_third": "Villager"},
+        ["Villager", "Villager", "Villager"],
         phase=Phase.DISCUSSION,  # no timers involved
-        random_seed=1,
-        settings={"roles": {}},
-        center_cards=["Villager", "Villager", "Villager"],
     )
-    for user in (host, other, third):
-        LobbyMember.objects.create(lobby=lobby, user=user)
-        PlayerRole.objects.create(
-            game=game, user=user, original_role="Villager", current_role="Villager"
-        )
-    return game, host, other, third
+    return game, host, users["ws_other"], users["ws_third"]
 
 
 def _communicator(game_id, user):
