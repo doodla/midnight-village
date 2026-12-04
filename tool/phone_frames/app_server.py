@@ -1,13 +1,11 @@
 """The app's side of `just phone-frames` (run.sh): the one check of the headers it
-sends, a try-it link's settings, and the file server.
+sends, and the file server.
 
     app_server.py check "<headers>"              exit 2 with the reason unless valid
-    app_server.py link <try_it_build.sh> <name>  the link's flutter flags, then its headers
     app_server.py serve <web> <port> "<headers>" a missing path is index.html; every
                                                  response carries the headers
 
-Headers are "Name: value; Name: value", as frontend/tool/try_it_build.sh writes a link's:
-a name is an HTTP token, a value is not empty and holds no line break and no `;` (it
+Headers are "Name: value; Name: value": a name is an HTTP token, a value is not empty and holds no line break and no `;` (it
 separates headers, so a header whose value needs one, CSP or HSTS, cannot be sent).
 """
 
@@ -17,7 +15,6 @@ import re
 import sys
 
 TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
-LINK = re.compile(r'^\s*"([^"|]*)\|([^"|]*)\|([^"|]*)"\s*$')
 
 
 def headers(said):
@@ -38,16 +35,6 @@ def headers(said):
             raise ValueError(f"{part.strip()!r} has no value")
         out.append((name, value))
     return out
-
-
-def link(script, name):
-    """(flags, headers) of the link `name` in try_it_build.sh's `links=(...)`."""
-    with open(script) as f:
-        for line in f:
-            m = LINK.match(line)
-            if m and m[1].strip() == name:
-                return m[2].strip(), m[3].strip()
-    raise ValueError(f"{script} has no link named {name!r}")
 
 
 def serve(web, port, extra):
@@ -75,19 +62,12 @@ def main(argv):
     try:
         if argv[0] == "check":
             headers(argv[1])
-        elif argv[0] == "link":
-            print("\n".join(link(argv[1], argv[2])))
         elif argv[0] == "serve":
             serve(argv[1], int(argv[2]), headers(argv[3]))
         else:
             raise ValueError(f"no such command {argv[0]!r}")
     except ValueError as e:
-        if argv[0] == "link":
-            print(f"[phone-frames] PHONE_FRAMES_LINK: {e}")
-        else:
-            print(
-                f'[phone-frames] PHONE_FRAMES_HEADERS is "Name: value; Name: value": {e}'
-            )
+        print(f'[phone-frames] PHONE_FRAMES_HEADERS is "Name: value; Name: value": {e}')
         return 2
     return 0
 

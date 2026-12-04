@@ -17,10 +17,6 @@
 # Defines and flags are in the build's stamp and name its folder
 # (frontend/build/phone_frames_<hash>/, beside the plain one); headers are not: they do
 # not change the build.
-# PHONE_FRAMES_LINK=<name> builds a try-it link as the deploy does: its flags and headers
-# from the measured checkout's frontend/tool/try_it_build.sh, --no-web-resources-cdn, no
-# service worker (served at /, not /<name>/). docs/dev/chrome-performance.md,
-# "The try-it builds": PHONE_FRAMES_LINK=next (wasm) or next-msaa just phone-frames ...
 # It stops everything it started when it ends, however it ends.
 # Not in the required checks: it needs Chrome, a web build and a few minutes.
 set -euo pipefail
@@ -31,13 +27,7 @@ case " $* " in
 esac
 front=${PHONE_FRAMES_FRONTEND:-$root/frontend}
 app_server() { uv run --quiet --no-project python -I "$root/tool/phone_frames/app_server.py" "$@"; }
-link_flags=""
 headers=${PHONE_FRAMES_HEADERS:-}
-if [ -n "${PHONE_FRAMES_LINK:-}" ]; then
-  said=$(app_server link "$front/tool/try_it_build.sh" "$PHONE_FRAMES_LINK") || { echo "$said"; exit 2; }
-  link_flags="--no-web-resources-cdn ${said%%$'\n'*}"
-  headers="${said#*$'\n'}${headers:+; $headers}"
-fi
 app_server check "$headers" || exit 2
 free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 # The backend's own port, a free one, so two runs never meet on one backend
@@ -89,8 +79,8 @@ set +m
 defines=()
 for define in ${PHONE_FRAMES_DEFINES:-}; do defines+=("--dart-define=$define"); done
 flags=()
-for flag in $link_flags ${PHONE_FRAMES_FLAGS:-}; do flags+=("$flag"); done
-kind="${PHONE_FRAMES_DEFINES:-}|${PHONE_FRAMES_LINK:+link:$PHONE_FRAMES_LINK }${PHONE_FRAMES_FLAGS:-}"
+for flag in ${PHONE_FRAMES_FLAGS:-}; do flags+=("$flag"); done
+kind="${PHONE_FRAMES_DEFINES:-}|${PHONE_FRAMES_FLAGS:-}"
 folder=phone_frames
 if [ "$kind" != "|" ]; then folder="phone_frames_$(printf '%s' "$kind" | sha1sum | cut -c1-8)"; fi
 web="$front/build/$folder/web"
@@ -100,7 +90,7 @@ tree=$(cd "$front" && git rev-parse "${inputs[@]/#/HEAD:./}" | sha1sum | cut -c1
 # (the page's own origin has this run's free port in it).
 link=http://phone-frames.invalid
 stamp="$tree-$(git -C "$front" status --porcelain -- "${inputs[@]}" | sha1sum | cut -c1-8)-$api_port-$link-${PHONE_FRAMES_DEFINES:-}"
-if [ -n "${PHONE_FRAMES_FLAGS:-}${PHONE_FRAMES_LINK:-}" ]; then stamp="$stamp-flags:${flags[*]}"; fi
+if [ -n "${PHONE_FRAMES_FLAGS:-}" ]; then stamp="$stamp-flags:${flags[*]}"; fi
 if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
   echo "[phone-frames] building the web app (release, as tool/vercel_build.sh) for it"
   rm -rf "$web"
@@ -109,13 +99,6 @@ if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/n
     --dart-define=PUBLIC_ORIGIN="$link" \
     ${defines[@]+"${defines[@]}"} \
     --output "$web" > "$work/build.log" 2>&1) || { tail -30 "$work/build.log"; exit 2; }
-  if [ -n "${PHONE_FRAMES_LINK:-}" ]; then
-    # As try_it_build.sh does: the page is told there is no service worker.
-    grep -qF 'var workers = navigator.serviceWorker;' "$web/index.html" ||
-      { echo "[phone-frames] its page registers its service worker some other way: see tool/try_it_build.sh"; exit 2; }
-    sed -i 's|var workers = navigator.serviceWorker;|var workers = null;|' "$web/index.html"
-    rm -f "$web/flutter_service_worker.js"
-  fi
   echo "$stamp" > "$web/.phone_frames"
 fi
 

@@ -102,13 +102,13 @@ of instances: good enough for its job, and no shared store is needed.
   WebAssembly build, drawing on its own thread, and the JavaScript one. Flutter's loader picks
   WebAssembly where the browser runs it (Chrome and Edge on Android and desktop, cross-origin
   isolated: `frontend/vercel.json` gives COOP `same-origin` and COEP `credentialless` to every
-  address but the try-it links, `/.well-known/` and `/app`) and JavaScript elsewhere (Safari,
-  Firefox). A failed default build fails the deploy.
-* **`?classic`**: `<origin>/?classic` (or `/join/<code>?classic`) makes that phone use the
-  JavaScript build until `?classic=0`; it is remembered in the browser
-  (`frontend/web/flutter_bootstrap.js`), shows nothing, and works when the WebAssembly app
-  fails to start. Known risk: flutter/flutter#190039, fixed in Flutter 3.50.
-  `frontend/vercel.json` sends every path that is not under `/assets/` and has no extension to
+  address but `/.well-known/` and `/app`) and JavaScript elsewhere (Safari, Firefox, a browser
+  with no WasmGC). A WebAssembly build that fails to start, before its first picture, starts the
+  JavaScript one at once (`frontend/web/flutter_bootstrap.js`; no timer, nothing shown). A failed
+  build fails the deploy. Known risk: flutter/flutter#190039, fixed in Flutter 3.50.
+  `just web-smoke` runs the Vercel build and opens it in Chromium, those phones too; the check
+  after each merge (below) reads the live page's `_flutter.buildConfig` and fetches every file
+  of both builds it names. `frontend/vercel.json` sends every path that is not under `/assets/` and has no extension to
   `index.html` (so `<origin>/join/<code>` opens the app) and answers a missing file with a real
   404. `API_ORIGIN` is a project variable (`https://midnight-village-anthelion.vercel.app`).
   Production address `https://midnight-village-app-anthelion.vercel.app`, branch `live-app`.
@@ -140,23 +140,6 @@ of instances: good enough for its job, and no shared store is needed.
   app's own files (`frontend/web/zxing`, pinned by `frontend/tool/zxing_wasm.sh --check`), never
   from a CDN.
 * **Deployment Protection is off on both projects** so phones need no Vercel login.
-
-## The try-it links
-
-`<app origin>/classic/` is the same commit built another way, for the owner to try beside the
-live app: exactly the build the default was before WebAssembly (JavaScript only, files from
-Flutter's CDN, not isolated; byte for byte, by `.claude/guardrails/tests/test_try_it_build.py`).
-It registers no service worker and shows nothing new. `/next/...` and `/next-msaa/...` (the
-links before it) now redirect to the same place in `/`. The links are one
-list in `frontend/tool/try_it_build.sh`; `frontend/vercel.json` holds each one's rewrite and
-leaves it out of the app's headers (`frontend/tool/web_smoke/routes.test.cjs` fails while the two disagree). To remove one:
-its line there and its rules in `frontend/vercel.json`; to remove all, also the try-it line of
-`frontend/tool/vercel_build.sh`. `just try-it-check` runs the Vercel build and opens `/`, `?classic` and the links in Chromium.
-The links are built last, after the default is finished and checked: a link that fails to
-build, or carries the `/debug` toolbar, is left out whole and the default deploys anyway
-(`TRY-IT FAILED: <name>` in Vercel's build log). A toolbar in the default (in its JavaScript or
-its WebAssembly) still fails the deploy. Each link has its own `<name>/commit.txt`; the check after each merge (below) wants
-the app's two headers and its `main.dart.wasm`, and each link's own page and that commit, so a left-out link turns it red by name.
 
 ## Android app download
 

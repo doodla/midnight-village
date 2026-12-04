@@ -507,15 +507,17 @@ jobs:
         run: tool/failed_tests.py flutter frontend/build/harness-report.jsonl
 
   # ─── Web page smoke ────────────────────────────────────────────────────────
-  # The built web page in Chromium, served as Vercel serves it: a first visit
-  # loads without waiting for the service worker, a return is served by it,
-  # and a second build served in its place runs on its first open (a deploy),
-  # each drawing with WebAssembly on its own thread.
+  # The Vercel build as Vercel runs it, then the built page in Chromium, served as
+  # Vercel serves it: a first visit loads without waiting for the service worker, a
+  # return is served by it, and a second build served in its place runs on its first
+  # open (a deploy), each drawing with WebAssembly on its own thread; the JavaScript
+  # build where the WebAssembly one cannot run or fails to start; a phone on main's
+  # JavaScript-only deploy opens the new one.
   # `just web-smoke` (frontend/tool/web_smoke/), the same recipe as local.
   web-smoke:
     name: Web page smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -551,7 +553,6 @@ jobs:
       - name: Install Playwright and Chromium
         run: just web-smoke-setup
 
-      # The Vercel build itself (tool/vercel_build.sh, the try-it links too), its default
-      # app unchanged by them, then the web smoke and the links on it.
+      # The Vercel build itself (tool/vercel_build.sh), then the web smoke on what it built.
       - name: Web page smoke
-        run: just try-it-check
+        run: just web-smoke

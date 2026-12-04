@@ -7,7 +7,7 @@
 
     just speed-verdict <base> [<head>] [--moments a,b] [--runs N] [--cpu C] [--out dir]
     just speed-verdict --list                      the moments, from the script itself
-    just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_LINK=next ...
+    just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS=--wasm ...
                                                    one checkout, two builds
 
 `base` and `head` are git refs; `head` defaults to this working tree (uncommitted
@@ -76,7 +76,7 @@ def options():
             default=[],
             metavar="NAME=value",
             help=f"set for {side}'s build and runs only (again for more), e.g."
-            " PHONE_FRAMES_LINK=next (run.sh's settings)",
+            " PHONE_FRAMES_FLAGS=--wasm (run.sh's settings)",
         )
     return a
 

@@ -18,12 +18,9 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   (first visits and repeat visits, the files and bytes fetched; `--trace` says what the open was spent on).
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
 
-### The try-it builds
+### Other builds
 
-`PHONE_FRAMES_LINK=<name>` builds and serves a link with its flags and headers from the one list of links,
-`frontend/tool/try_it_build.sh`, and no service worker; the app is served at `/`, not `/<name>/`.
-It also adds `--no-web-resources-cdn`, which `/classic/`, the one link left, no longer has: plain
-`just phone-frames` is the `/classic/` build as deployed (dart2js, CanvasKit from the CDN).
+Plain `just phone-frames` builds the JavaScript build alone (dart2js, CanvasKit from the CDN).
 
 - The default app (wasm, served cross-origin isolated): `just phone-frames --cpu 4 --games 1 --out f.json` with
   `PHONE_FRAMES_FLAGS="--wasm --no-web-resources-cdn"` and
@@ -32,13 +29,13 @@ It also adds `--no-web-resources-cdn`, which `/classic/`, the one link left, no 
   with the two values above (`--base-env` sets the other side; each side gets only its own settings).
 
 The flags name the build's folder and are in its stamp; headers are not, since they do not change the build.
-A build without a link takes `PHONE_FRAMES_FLAGS` (split at spaces, no quotes) and
-`PHONE_FRAMES_HEADERS="Name: value; Name: value"` (a value cannot hold `;`).
+`PHONE_FRAMES_FLAGS` is split at spaces, no quotes; in
+`PHONE_FRAMES_HEADERS="Name: value; Name: value"` a value cannot hold `;`.
 
 The wasm build draws on a thread of its own (the drawing thread). causes.py prints
 `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
 a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
-First traced run of the wasm build (then `/next/`, now the default; 4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
+First traced run of the wasm build (now the default; 4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
 main thread 22 to 54 ms and the drawing thread 160 to 316 ms, nine tenths of it blocked on the graphics process
 (the lab's software drawing, so not a phone's number).
 
@@ -74,7 +71,7 @@ Time to Flutter's first picture, in seconds.
   1.2 s and its calls into the browser 0.9 s, the browser's own work 1.0 s, Flutter 0.9 s, Dart's library
   0.5 s, compiling 0.5 s, waiting on graphics 0.6 s.
 - The renderer is CanvasKit (the build `flutter build web --release` makes: dart2js, the `chromium` variant).
-  These numbers are that build, now `/classic/`; the default is WebAssembly on its own thread
+  These numbers are that build, now the fall-back; the default is WebAssembly on its own thread
   (`docs/dev/deploy-vercel.md`, "The app"), not yet measured here.
 
 ## In a game

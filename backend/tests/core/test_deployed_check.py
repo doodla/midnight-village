@@ -7,6 +7,7 @@ break the check after a merge fails here first, on the pull request.
 
 import http.server
 import importlib.util
+import json
 import threading
 from pathlib import Path
 
@@ -22,7 +23,7 @@ assert spec and spec.loader
 deployed_check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deployed_check)
 
-try_it = deployed_check.beside("deployed_try_it")
+drawing = deployed_check.beside("deployed_drawing_thread")
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
@@ -128,33 +129,26 @@ class AppStub(http.server.BaseHTTPRequestHandler):
     extension, a 404 for any other missing file (frontend/vercel.json)."""
 
     files: dict = {}
-    built: dict = {}  # files every deploy has: /commit.txt and each try-it link's
-    pages: dict = {}  # path prefix: the page served under it (each try-it link's own)
+    built: dict = {}  # the files every deploy has
     serve_page_for_files = False
     rewrite_app_routes = True
     headers_for: dict = {}  # path prefix: the headers vercel.json gives it, the longest wins
-    page = (
-        b'<!DOCTYPE html><html><head><base href="/"></head><body>'
-        b'<script src="flutter_bootstrap.js" async></script></body></html>'
-    )
+    page = b""
 
     def do_GET(self):
         body = self.files.get(self.path, self.built.get(self.path))
-        page = next(
-            (p for prefix, p in self.pages.items() if self.path.startswith(prefix)),
-            self.page,
-        )
         if self.path == "/":  # index.html is a real file: no rewrite needed
-            body = page
+            body = self.page
         is_route = "." not in self.path and self.rewrite_app_routes
         if body is None and (self.serve_page_for_files or is_route):
-            body = page
+            body = self.page
         if body is None:
             self.send_response(404)
             self.end_headers()
             return
         self.send_response(200)
-        self.send_header("Content-Type", "text/html" if body is page else "text/plain")
+        page = body is self.page
+        self.send_header("Content-Type", "text/html" if page else "text/plain")
         prefixes = [p for p in self.headers_for if self.path.startswith(p)]
         for key, value in self.headers_for.get(
             max(prefixes, key=len, default=""), {}
@@ -168,10 +162,37 @@ class AppStub(http.server.BaseHTTPRequestHandler):
 
 
 WASM = b"\0asm\x01\0\0\0"
+BUILDS = [
+    {
+        "compileTarget": "dart2wasm",
+        "renderer": "skwasm",
+        "mainWasmPath": "main.dart.wasm",
+        "jsSupportRuntimePath": "main.dart.mjs",
+    },
+    {
+        "compileTarget": "dart2js",
+        "renderer": "canvaskit",
+        "mainJsPath": "main.dart.js",
+    },
+]
+CONFIG = {"engineRevision": "e" * 40, "builds": BUILDS, "useLocalCanvasKit": True}
+ENGINES = (
+    "/canvaskit/skwasm",
+    "/canvaskit/skwasm_heavy",
+    "/canvaskit/canvaskit",
+    "/canvaskit/chromium/canvaskit",
+)
 
 
-def link_page(name: str) -> bytes:
-    return AppStub.page.replace(b'href="/"', f'href="/{name}/"'.encode())
+def page(config: dict) -> bytes:
+    """index.html as Flutter builds it: the bootstrap, and its build config, inline."""
+    return (
+        b'<!DOCTYPE html><html><head><base href="/"></head><body>'
+        b"<!-- flutter_bootstrap.js, inlined --><script>"
+        b"if (!window._flutter) {\n  window._flutter = {};\n}\n"
+        b"_flutter.buildConfig = " + json.dumps(config).encode() + b";\n"
+        b"_flutter.loader.load();</script></body></html>"
+    )
 
 
 @pytest.fixture
@@ -183,18 +204,26 @@ def app_stub():
     AppStub.serve_page_for_files = False
     AppStub.rewrite_app_routes = True
     AppStub.headers_for = {
-        "/": dict(try_it.ISOLATED),
-        **{f"/{name}/": h for name, h in try_it.links()},
+        "/": dict(drawing.ISOLATED),
+        "/.well-known/": {},
+        "/app": {},
     }
-    AppStub.pages = {f"/{name}/": link_page(name) for name, _ in try_it.links()}
+    AppStub.page = page(CONFIG)
     AppStub.built = {
         "/commit.txt": b"abc123\n",
         "/main.dart.wasm": WASM,
-        **{f"/{name}/commit.txt": b"abc123\n" for name, _ in try_it.links()},
+        "/main.dart.mjs": b"export async function instantiate() {}",
+        "/main.dart.js": b"(function dartProgram() {})()",
+        **{f"{name}.js": b"var engine;" for name in ENGINES},
+        **{f"{name}.wasm": WASM for name in ENGINES},
     }
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
     thread.join()
+
+
+def check(app):
+    drawing.check(app, deployed_check.call, deployed_check.Failed)
 
 
 def test_the_apps_page_served_for_commit_txt_is_not_a_commit(live_server, app_stub):
@@ -247,47 +276,8 @@ def test_the_join_link_answered_with_something_else_fails(app_stub):
         deployed_check.check_join_link(app_stub, "ABC123")
 
 
-def test_each_try_it_link_answers_with_the_headers_its_line_declares(app_stub):
-    names = [name for name, _ in try_it.links()]
-    assert "classic" in names
-    try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
-    try_it.check(app_stub, deployed_check.call, deployed_check.Failed, "abc123")
-
-
-def test_a_try_it_link_answered_with_the_default_apps_page_fails(app_stub):
-    AppStub.pages = {}  # the default's page took the link's address
-    with pytest.raises(
-        deployed_check.Failed,
-        match=r'link /classic/: GET \S+/classic/ .*<base href="/classic/">',
-    ):
-        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
-
-
-def test_a_try_it_link_whose_build_failed_fails_and_names_it(app_stub):
-    del AppStub.built["/classic/commit.txt"]
-    with pytest.raises(
-        deployed_check.Failed,
-        match=r"link /classic/: GET \S+/classic/commit.txt answered 404",
-    ):
-        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
-
-
-def test_a_try_it_link_built_from_another_commit_fails(app_stub):
-    AppStub.built["/classic/commit.txt"] = b"old456\n"
-    with pytest.raises(deployed_check.Failed, match=r"link /classic/: .*'old456'"):
-        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
-    AppStub.built["/classic/commit.txt"] = b"abc123\n"
-    with pytest.raises(deployed_check.Failed, match=r"link /classic/: .*wanted def456"):
-        try_it.check(app_stub, deployed_check.call, deployed_check.Failed, "def456")
-
-
-def test_a_try_it_link_given_the_apps_isolation_fails(app_stub):
-    del AppStub.headers_for["/classic/"]  # the default's headers rule reaches the link
-    with pytest.raises(
-        deployed_check.Failed,
-        match=r"/classic/ has the headers \{'Cross-Origin-Embedder-Policy'.*wanted \{\}",
-    ):
-        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
+def test_the_drawing_thread_passes_on_the_app_as_it_is_built(app_stub):
+    check(app_stub)
 
 
 @pytest.mark.parametrize("path", ["/", "/join/ABCD"])
@@ -296,9 +286,10 @@ def test_the_app_without_its_isolation_fails(app_stub, path):
     with pytest.raises(
         deployed_check.Failed,
         match=rf"the app: GET \S+{path} has the headers \{{'Cross-Origin-Embedder-Policy'"
-        r"[^}]*\}, wanted .*Cross-Origin-Opener-Policy.*drawing thread",
+        r"[^}]*\}, wanted .*Cross-Origin-Opener-Policy.*still draws with WebAssembly"
+        r".*main thread",
     ):
-        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
+        check(app_stub)
 
 
 @pytest.mark.parametrize("served", [None, b"<!DOCTYPE html><html>flutter</html>"])
@@ -309,9 +300,53 @@ def test_an_app_deployed_without_its_webassembly_build_fails(app_stub, served):
         AppStub.files = {"/main.dart.wasm": served}
     with pytest.raises(
         deployed_check.Failed,
-        match=r"the app's WebAssembly build: GET \S+/main.dart.wasm answered \d+",
+        match=r"the WebAssembly build: GET \S+/main.dart.wasm answered \d+ .*"
+        r"wanted WebAssembly",
     ):
-        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
+        check(app_stub)
+
+
+@pytest.mark.parametrize(
+    ("path", "who"),
+    [
+        ("/main.dart.mjs", "the WebAssembly build"),
+        ("/canvaskit/skwasm.js", "the WebAssembly build"),
+        ("/canvaskit/skwasm.wasm", "the WebAssembly build"),
+        ("/canvaskit/skwasm_heavy.js", "the WebAssembly build"),
+        ("/canvaskit/skwasm_heavy.wasm", "the WebAssembly build"),
+        ("/main.dart.js", "the JavaScript build"),
+        ("/canvaskit/canvaskit.js", "the JavaScript build"),
+        ("/canvaskit/canvaskit.wasm", "the JavaScript build"),
+        ("/canvaskit/chromium/canvaskit.js", "the JavaScript build"),
+        ("/canvaskit/chromium/canvaskit.wasm", "the JavaScript build"),
+    ],
+)
+@pytest.mark.parametrize("served", ["missing", "the page"])
+def test_each_file_the_build_config_names_must_be_served_as_itself(
+    app_stub, path, who, served
+):
+    if served == "missing":
+        del AppStub.built[path]
+    else:
+        AppStub.files = {path: AppStub.page}
+    with pytest.raises(
+        deployed_check.Failed, match=rf"{who}: GET \S+{path} answered (404|200)"
+    ):
+        check(app_stub)
+
+
+@pytest.mark.parametrize("target", ["dart2wasm", "dart2js"])
+def test_a_build_config_without_both_builds_fails(app_stub, target):
+    kept = [b for b in BUILDS if b["compileTarget"] != target]
+    AppStub.page = page({**CONFIG, "builds": kept})
+    with pytest.raises(deployed_check.Failed, match=rf"names no {target} build"):
+        check(app_stub)
+
+
+def test_a_page_without_its_build_config_fails(app_stub):
+    AppStub.page = b"<!DOCTYPE html><html><body>flutter</body></html>"
+    with pytest.raises(deployed_check.Failed, match=r"no _flutter.buildConfig"):
+        check(app_stub)
 
 
 def test_the_apps_commit_must_be_the_merged_one(live_server, app_stub, settings):
@@ -334,7 +369,6 @@ def test_a_run_probes_the_join_link_of_the_table_it_opened(
 
     AppStub.rewrite_app_routes = False
     failures = deployed_check.run(live_server.url, app_stub)
-    # the try-it links' pages are app routes too
     assert [f.split(":")[0] for f in failures] == [
         "the app and its server",
         "Start and Join",

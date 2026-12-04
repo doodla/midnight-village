@@ -47,8 +47,7 @@ function resolve(routes, url, exists) {
     if (!match) continue;
     Object.assign(headers, route.status ? {} : route.headers || {});
     if (route.status && route.headers && route.headers.Location) {
-      const location = route.headers.Location.replace(/\$(\d+)/g, (_, n) => match[Number(n)] || '');
-      return { redirect: { status: route.status, location }, headers };
+      return { redirect: { status: route.status, location: route.headers.Location }, headers };
     }
     if (route.dest) {
       at = route.dest;
@@ -60,27 +59,4 @@ function resolve(routes, url, exists) {
   return { notFound: true, headers };
 }
 
-const TRY_IT_BUILD = path.join(__dirname, '../try_it_build.sh');
-
-/// The try-it links, from the one list in tool/try_it_build.sh:
-/// `[{ name, flags: [...], headers: { Name: value } }]`.
-function tryItLinks(file = TRY_IT_BUILD) {
-  const text = fs.readFileSync(file, 'utf8');
-  const list = /^links=\(\n([\s\S]*?)^\)/m.exec(text);
-  if (!list) throw new Error(`${file} has no links=( ... ) list`);
-  return list[1].split('\n').filter((l) => l.trim()).map((line) => {
-    const [name, flags, headers] = JSON.parse(line.trim()).split('|').map((f) => f.trim());
-    return {
-      name,
-      flags: flags ? flags.split(/\s+/) : [],
-      headers: Object.fromEntries(
-        (headers || '').split(';').filter((h) => h.trim()).map((h) => {
-          const at = h.indexOf(':');
-          return [h.slice(0, at).trim(), h.slice(at + 1).trim()];
-        }),
-      ),
-    };
-  });
-}
-
-module.exports = { read, compile, compileConfig, resolve, tryItLinks };
+module.exports = { read, compile, compileConfig, resolve };

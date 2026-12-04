@@ -375,19 +375,17 @@ class WorkflowPublishing(unittest.TestCase):
 
     def test_vercel_redirects_the_short_address_to_the_asset(self):
         cfg = json.loads((ROOT / "frontend" / "vercel.json").read_text())
-        (redirect,) = [r for r in cfg["redirects"] if r["source"] == "/app"]
+        (redirect,) = cfg["redirects"]
+        self.assertEqual(redirect["source"], "/app")
         self.assertIs(redirect["permanent"], False)
         self.assertEqual(
             redirect["destination"],
             "https://github.com/doodla/midnight-village/releases/download/"
             "android-latest/midnight-village.apk",
         )
-        # The single-page rewrite stays, last; Vercel answers redirects before rewrites.
-        # The ones before it are the try-it links' (/classic/, ...), each to its own page.
-        *tried, rewrite = cfg["rewrites"]
+        # The single-page rewrite stays; Vercel answers redirects before rewrites.
+        (rewrite,) = cfg["rewrites"]
         self.assertEqual(rewrite["destination"], "/index.html")
-        for r in tried:
-            self.assertRegex(r["destination"], r"^/[a-z0-9-]+/index\.html$")
         # Which paths it takes (app routes only; a removed picture is a 404) is
         # judged on what Vercel compiles from the file: frontend/tool/web_smoke/
         # routes.test.cjs, run by "Web page smoke".

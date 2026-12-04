@@ -12,7 +12,9 @@
 // reloads itself for the new one when it is resumed (once, never in a loop,
 // even when the shell it reloads into is still the old one); and Vercel's two
 // scripts (recorded copies, vercel/) send a table link's route pattern, never
-// its code, in their bodies or their Referer.
+// its code, in their bodies or their Referer. The phones the WebAssembly build is
+// not for, a WebAssembly build that fails to start, and a phone that held main's
+// JavaScript-only deploy: fallback.cjs.
 //
 // usage: node tool/web_smoke/smoke.cjs <release build/web>
 // Needs the `playwright` package (NODE_PATH, or installed beside this file)
@@ -31,6 +33,7 @@ const { chromium } = require('playwright');
 const COMMIT_A = 'a'.repeat(40);
 const COMMIT_B = 'b'.repeat(40);
 const { compile, resolve } = require('./routes.cjs');
+const fallback = require('./fallback.cjs');
 // vercel.json as Vercel compiles and walks it (routes.cjs), not read by hand.
 const routes = compile();
 
@@ -94,6 +97,8 @@ function deploy(name, version, commit, appCommit = commit) {
 deploy('A', '1111', COMMIT_A);
 deploy('B', '2222', COMMIT_B);
 deploy('C', '3333', COMMIT_B, COMMIT_A);
+deploy('M', '5555', COMMIT_A);
+fallback.asMain(path.join(root, 'M'));
 
 let current = 'A';
 const types = {
@@ -135,6 +140,8 @@ const server = http.createServer((req, res) => {
   // Vercel's default is to revalidate every file; the routes add their own headers.
   const answer = resolve(routes, url, isFile);
   const headers = { 'Cache-Control': 'public, max-age=0, must-revalidate', ...answer.headers };
+  // main's deploy (M) was not cross-origin isolated.
+  if (current === 'M') for (const name of fallback.ISOLATION) delete headers[name];
   if (answer.redirect) {
     res.writeHead(answer.redirect.status, { Location: answer.redirect.location });
     return res.end();
@@ -167,6 +174,8 @@ async function open(context, url, label) {
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 200)));
   const logs = [];
   page.on('console', (m) => logs.push(m.text().slice(0, 120)));
+  const fetched = [];
+  page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
   // Page loads of the tab itself (the worker's own network fetch of the page,
   // which the server sees, is not one: the reload no longer drops the worker).
   const navigations = { count: 0 };
@@ -190,14 +199,18 @@ async function open(context, url, label) {
       controlled: window.mvHeldAtOpen === true,
       worker: r?.active?.scriptURL?.split('/').pop() ?? null,
       isolated: window.crossOriginIsolated,
-      drawing: skwasm && skwasm.wasmMemory && skwasm.wasmMemory.buffer instanceof SharedArrayBuffer
-        ? 'skwasm on its own thread' : skwasm ? 'skwasm' : window.flutterCanvasKit ? 'canvaskit' : 'unknown',
+      // CanvasKit first: a WebAssembly build that failed to start may have left its skwasm.
+      drawing: window.flutterCanvasKit ? 'canvaskit'
+        : skwasm && skwasm.wasmMemory && skwasm.wasmMemory.buffer instanceof SharedArrayBuffer
+          ? 'skwasm on its own thread' : skwasm ? 'skwasm' : 'unknown',
     };
   });
+  const code = ['main.dart.wasm', 'main.dart.mjs', 'main.dart.js'].filter((f) => fetched.includes(`/${f}`));
   if (process.env.WEB_SMOKE_DEBUG) console.log(JSON.stringify(state), logs.join(' | '));
   console.log(`     ${label}: ${painted ? `first frame in ${Date.now() - started} ms` : 'no first frame'}, ` +
-    `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}`);
-  return { page, painted, errors, navigations, ...state };
+    `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}, ` +
+    `code [${code.join(', ')}]`);
+  return { page, painted, errors, navigations, code, ...state };
 }
 
 // The default app: WebAssembly drawing on its own thread, which needs the page
@@ -205,6 +218,8 @@ async function open(context, url, label) {
 function onItsThread(seen, what) {
   check(seen.isolated === true && seen.drawing === 'skwasm on its own thread',
     `${what} is cross-origin isolated and draws on its own thread (${seen.isolated}, ${seen.drawing})`);
+  check(seen.code.includes('main.dart.wasm') && !seen.code.includes('main.dart.js'),
+    `${what} runs the WebAssembly build, never the JavaScript one (${seen.code.join(', ')})`);
 }
 
 // The tab comes back to the foreground: what Flutter turns into the app's
@@ -351,6 +366,7 @@ async function liveBuild(page, want, ms = 30000) {
     const fresh = await browser.newContext();
     const linked = await open(fresh, `${url}join/ABCD`, 'a first visit by a join link');
     check(linked.painted && linked.build === 'B', "a first visit by a table's link loads the app");
+    check(!linked.controlled, "a first visit by a table's link is not held by a service worker");
     onItsThread(linked, "a first visit by a table's link");
     let scope = null;
     for (let i = 0; i < 120 && scope == null; i++) {
@@ -363,6 +379,13 @@ async function liveBuild(page, want, ms = 30000) {
     check(scope === url, `that visit registers the site's service worker (scope ${scope})`);
     check(linked.errors.length === 0, `no page errors on that visit ${linked.errors.join(' | ')}`);
     await fresh.close();
+
+    // 8-10. The phones the WebAssembly build is not for, a WebAssembly build that
+    // fails to start, a phone on main's JavaScript-only deploy (fallback.cjs).
+    await fallback.rows({
+      browser, url, open, check, onItsThread, deployed: (name) => { current = name; },
+    });
+    current = 'B';
 
     // 7. What Vercel's two scripts send for a table's link: the route pattern,
     // never the code. Both scripts send nothing to a browser that says it is

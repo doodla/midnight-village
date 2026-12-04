@@ -335,15 +335,11 @@ flutter-format-check:
 check-release:
     ../tool/heavy.py -- bash tool/check_release_has_no_debug.sh
 
-# The built web page in Chromium, served as Vercel serves it: a first visit, a return,
-# and a deploy runs the new build on its first open (tool/web_smoke/). About 2 minutes.
+# The Vercel build as Vercel runs it, then the built page in Chromium, served as Vercel serves
+# it: a first visit, a return, a deploy, the JavaScript build where the WebAssembly one cannot
+# run, a phone on main's deploy (tool/web_smoke/). About 10 minutes; given a build, about 3.
 web-smoke *build:
     ../tool/heavy.py -- bash tool/web_smoke/run.sh {{build}}
-
-# The Vercel build as Vercel runs it, its default app unchanged by the try-it links, then
-# the web smoke and the links in Chromium (tool/web_smoke/try_it_run.sh). About 12 minutes.
-try-it-check:
-    ../tool/heavy.py -- bash tool/web_smoke/try_it_run.sh
 
 # Installs what `web-smoke` needs where it looks first (CI: the "Web page smoke" job)
 web-smoke-setup:

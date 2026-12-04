@@ -24,8 +24,9 @@ side by side (`tool/guardrail_run.py`); a Python file anywhere, the root `just c
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
-recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). An old recipe name stays in
-its folder as a stub in the `renamed` group, never falling back to the root's recipe of that name.
+recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). An old recipe name the root
+still has stays in its folder as a stub in the `renamed` group, never falling back to the root's recipe of that
+name; a name gone from both is gone.
 
 ## GitHub: the wall (`.github/workflows/`)
 
@@ -46,21 +47,22 @@ merge for ever) or has a job with no name or time limit.
 | `Screens strict at 390` | `just screens 390 strict` |
 | `Integration Tests` | `just test-integration-ci` |
 | `End-to-end Harness` | `just test-harness` |
-| `Web page smoke` | `just try-it-check` |
+| `Web page smoke` | `just web-smoke` |
 <!-- end generated -->
 
 Not part of the wall: the release and live-check workflows, told in `docs/dev/deploy-vercel.md` and held by
 `.claude/guardrails/tests/test_workflows.py`.
 
-**The try-it links** (`frontend/tool/try_it_build.sh`, `docs/dev/deploy-vercel.md`) leave the
-default app as it was: `test_try_it_build.py` lists every file and hash of `frontend/build/web` around
-the try-it step of `vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in
-"Web page smoke"); with the stand-in failing one link, or putting the `/debug` toolbar in one,
-the default still deploys and only that link is left out. The default is the WebAssembly build
-(`--wasm`); `/classic/` is checked byte for byte against the build the default was, a failed
-default or a toolbar in its WebAssembly alone fails the deploy. `test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own
-routing-utils: every default address answers as before with the two isolation headers, and
-each link has exactly its declared headers. `test_workflows.py` allows one `/<link>/index.html` rewrite per link before the app's.
+**The web build** (`docs/dev/deploy-vercel.md`, "The app"): `test_vercel_build.py` runs
+`frontend/tool/vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in "Web page
+smoke"): one `--wasm` build with the JavaScript one beside it; a failed build, or the `/debug` toolbar
+in either build or in the WebAssembly alone, fails the deploy. `test_vercel_routes.py` and
+`frontend/tool/web_smoke/routes.test.cjs` compile `frontend/vercel.json` with Vercel's own
+routing-utils: every address but `/.well-known/` and `/app` is cross-origin isolated.
+`frontend/tool/web_smoke/bootstrap.test.cjs` runs `frontend/web/flutter_bootstrap.js`: a WebAssembly
+build that fails to start starts the JavaScript one at once. The smoke (`just web-smoke`) opens the
+build in Chromium; after each merge `tool/deployed_drawing_thread.py` checks the live app's headers
+and every file its `_flutter.buildConfig` names.
 
 **Words added.** `tool/words_added.py` (in `just guard-edits`): a copy class with more words
 than on main needs a line under `Words added` in the pull request's description

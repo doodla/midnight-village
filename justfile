@@ -452,7 +452,7 @@ vote-pictures *args:
 watch *args:
     {{frontend_just}} watch {{args}}
 
-# (frontend) and a deploy runs the new build on its first open (tool/web_smoke/). About 2 minutes.
+# (frontend) The Vercel build, then the built page in Chromium as Vercel serves it (tool/web_smoke/). About 10 minutes; given a build, about 3.
 web-smoke *args:
     {{frontend_just}} web-smoke {{args}}
 
@@ -535,10 +535,6 @@ check-backend *args:
 # (backend) The backend's tests; with arguments only those, without the coverage floor.
 test-backend *args:
     {{backend_just}} test-backend {{args}}
-
-# (frontend) the web smoke and the links in Chromium (tool/web_smoke/try_it_run.sh). About 12 minutes.
-try-it-check *args:
-    {{frontend_just}} try-it-check {{args}}
 
 # (frontend) Usage: just flutter-test-times [top]
 flutter-test-times *args:
