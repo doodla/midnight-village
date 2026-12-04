@@ -161,3 +161,144 @@ def test_the_owners_report_merges_the_last_summaries_and_counts_them_as_such() -
 @override_settings(FIELD_REPORT_KEY=KEY)
 def test_a_report_asked_for_a_number_that_is_not_one_is_refused() -> None:
     assert read_report(last="all").status_code == 400
+
+
+def build_summary(commit: str, renderer: str | None, seed: int = 7, **env: object):
+    sent = summary(seed=seed, commit=commit)
+    sent["env"].pop("renderer")
+    if renderer:
+        sent["env"]["renderer"] = renderer
+    sent["env"].update(env)
+    return sent
+
+
+@pytest.fixture
+def two_builds_two_renderers() -> None:
+    for commit, renderer in (
+        ("aaaaaaa1c0ffee", None),
+        ("aaaaaaa1c0ffee", "canvaskit"),
+        ("bbbbbbb2c0ffee", "canvaskit"),
+        ("bbbbbbb2c0ffee", "skwasm"),
+        ("bbbbbbb2c0ffee", "skwasm"),
+    ):
+        assert beacon(build_summary(commit, renderer)) == 204
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_the_report_splits_the_window_per_build_and_renderer(
+    two_builds_two_renderers,
+) -> None:
+    got = read_report().json()
+
+    assert got["summaries"] == 5
+    assert [(g["commit"], g["renderer"], g["summaries"]) for g in got["by"]] == [
+        ("bbbbbbb", "skwasm", 2),
+        ("bbbbbbb", "canvaskit", 1),
+        ("aaaaaaa", "canvaskit", 1),
+        ("aaaaaaa", "unknown", 1),
+    ]
+    assert got["filter"] == {}
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+@pytest.mark.parametrize(
+    ("params", "groups"),
+    [
+        ({"commit": "bbbb"}, [("bbbbbbb", "skwasm"), ("bbbbbbb", "canvaskit")]),
+        ({"renderer": "skwasm"}, [("bbbbbbb", "skwasm")]),
+        (
+            {"renderer": "canvaskit"},
+            [("bbbbbbb", "canvaskit"), ("aaaaaaa", "canvaskit")],
+        ),
+        ({"renderer": "unknown"}, [("aaaaaaa", "unknown")]),
+        ({"commit": "aaaaaaa1", "renderer": "canvaskit"}, [("aaaaaaa", "canvaskit")]),
+    ],
+)
+def test_commit_and_renderer_choose_the_summaries_before_the_report_merges_them(
+    two_builds_two_renderers, params, groups
+) -> None:
+    got = read_report(**params).json()
+
+    assert [(g["commit"], g["renderer"]) for g in got["by"]] == groups
+    assert got["summaries"] == sum(g["summaries"] for g in got["by"])
+    assert got["filter"] == params
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_last_counts_the_summaries_of_that_build_only(two_builds_two_renderers) -> None:
+    assert beacon(build_summary("bbbbbbb2c0ffee", "skwasm")) == 204
+    assert beacon(build_summary("cccccc3c0ffee", "skwasm")) == 204
+
+    got = read_report(commit="aaaaaaa", last=2).json()
+
+    assert got["summaries"] == 2
+    assert got["commits"] == {"aaaaaaa": 2}
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_the_groups_asked_for_are_the_most_that_come_back(
+    two_builds_two_renderers,
+) -> None:
+    got = read_report(groups=2).json()
+
+    assert len(got["by"]) == 2
+    assert got["groups"] == 4
+    assert got["groups_left_out"] == 2
+    assert got["summaries"] == 5
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"renderer": "webgl"},
+        {"commit": "not-hex"},
+        {"commit": "g" * 7},
+        {"commit": "a" * 41},
+        {"groups": "many"},
+    ],
+)
+def test_a_filter_that_is_not_one_is_refused(params) -> None:
+    assert read_report(**params).status_code == 400
+
+
+@pytest.mark.parametrize("params", [{"commit": "aaaaaaa"}, {"renderer": "skwasm"}])
+def test_a_filtered_report_is_as_closed_as_the_report(
+    two_builds_two_renderers, params
+) -> None:
+    with override_settings(FIELD_REPORT_KEY=KEY):
+        assert read_report("a-guess", **params).status_code == 404
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_isolated_is_kept_and_shown_when_sent() -> None:
+    sent = build_summary("aaaaaaa1c0ffee", "skwasm", isolated=True)
+    assert beacon(sent) == 204
+    assert beacon(build_summary("aaaaaaa1c0ffee", "skwasm")) == 204
+
+    stored = list(FieldSummary.objects.order_by("id"))
+    got = read_report().json()
+
+    assert stored[0].body["env"]["isolated"] is True
+    assert "isolated" not in stored[1].body["env"]
+    assert [g.get("isolated") for g in got["by"]] == [None, True]
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_a_fallback_is_kept_and_shown_when_sent_and_dropped_when_not_its_word() -> None:
+    assert (
+        beacon(
+            build_summary("aaaaaaa1c0ffee", "canvaskit", fallback="wasm_start_failed")
+        )
+        == 204
+    )
+    assert (
+        beacon(build_summary("aaaaaaa1c0ffee", "canvaskit", fallback="/next/")) == 204
+    )
+
+    stored = list(FieldSummary.objects.order_by("id"))
+    got = read_report().json()
+
+    assert stored[0].body["env"]["fallback"] == "wasm_start_failed"
+    assert "fallback" not in stored[1].body["env"]
+    assert [g.get("fallback") for g in got["by"]] == [None, "wasm_start_failed"]

@@ -179,6 +179,8 @@ def test_of_the_phone_only_its_kind_and_coarse_numbers_are_kept() -> None:
         "main_bundle_ms",
         "engine_ms",
         "renderer",
+        "isolated",
+        "fallback",
     }
     assert AGENT not in json.dumps(kept)
     assert kind == "android chrome"
@@ -235,3 +237,49 @@ def test_more_taps_that_started_nothing_than_taps_is_cut_to_the_taps() -> None:
     sent["taps"]["table tap other"]["idle"] = 99
 
     assert _kept(sent)["taps"]["table tap other"]["idle"] == 5
+
+
+def _with_env(**more: object) -> dict:
+    return summary(env={**summary()["env"], **more})
+
+
+def test_isolated_is_kept_when_sent() -> None:
+    env = _kept(_with_env(isolated=True))["env"]
+
+    assert env["isolated"] is True
+    assert _kept(_with_env(isolated=False))["env"]["isolated"] is False
+
+
+def test_isolated_is_absent_when_not_sent() -> None:
+    assert "isolated" not in _kept(summary())["env"]
+
+
+def test_the_one_fallback_word_is_kept_when_sent_and_absent_when_not() -> None:
+    assert _kept(_with_env(fallback="wasm_start_failed"))["env"]["fallback"] == (
+        "wasm_start_failed"
+    )
+    assert "fallback" not in _kept(summary())["env"]
+
+
+@pytest.mark.parametrize(
+    "bad", ["WASM_START_FAILED", "wasm_start_failed ", "/join/ABCD", "", 1, True, None]
+)
+def test_any_other_fallback_is_dropped_and_the_summary_kept(bad: object) -> None:
+    kept = _kept(_with_env(fallback=bad))
+
+    assert "fallback" not in kept["env"]
+    assert kept["taps"]
+
+
+@pytest.mark.parametrize("name", ["path_kind", "path", "opened_from"])
+def test_no_field_naming_the_link_a_page_was_opened_from_lands(name: str) -> None:
+    kept = _kept(_with_env(**{name: "/join/ABCD"}))
+
+    assert name not in kept["env"]
+    assert "/join" not in json.dumps(kept)
+    assert kept["taps"]
+
+
+@pytest.mark.parametrize("bad", ["true", 1, 0, None, "yes", [True]])
+def test_isolated_that_is_not_a_boolean_is_dropped(bad: object) -> None:
+    assert "isolated" not in _kept(_with_env(isolated=bad))["env"]
