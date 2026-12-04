@@ -13,7 +13,7 @@ API; the phone opens the link, types its name, joins, and plays as a guest: the 
 name where a host's Start would be, the deck face up and not its to change, the deal
 coming to it, Leave and who deals next on the end board, the host's Play again
 bringing it back to 02. Each game: the deal, 04 (hold the card, Ready), the night (the
-phone's turn, whatever its role), the talk (hold My night, Ready to vote), the vote (a
+phone's turn, whatever its role, and a touch on its result), the talk (hold My night, Ready to vote), the vote (a
 pick, Lock in), the end board's reveal, the next game.
 
 phone-frames (no film) plays the join and host legs of `four` as it always has. A film
@@ -72,6 +72,13 @@ TURNS = {
 }
 # The roles whose turn is window 1, before the bots' (backend/apps/onuw/engine/roles.py).
 FIRST_WINDOW = {"Doppelganger"}
+# A choice in window 2 brings its result at once, up by itself over the board until a
+# touch anywhere; a window closing under it keeps the board until then (#330; spec:
+# docs/specs/frontend/first-time-play.md, "The result is never lost to the dawn"). To a
+# screen reader it is one button over the board (night_board_pieces.dart).
+RESULT = "Close"
+# The phone's touch that puts it away, timed: the talk comes as the finger lifts.
+AWAY = "night touch the result away -> talk"
 # What each night board shows first, whatever the role.
 NIGHT = [
     "Choose a card",
@@ -259,20 +266,18 @@ async def game(run, t, tag, mine, table, guest=False):
         await run.tap(f"{tag}: night {step}", control, shows, tolerate=True)
     elif turn:
         # The bots choose first, so the phone's last choice ends the night (no least
-        # window: LENGTHS) and the tap lasts until the talk has come. Timed by quiet
-        # alone, the talk fell inside the Swap's burst in one film and after it in
-        # another: 49% of the screen, ranked above a broken end board.
+        # window: LENGTHS): its tap lasts until its result is up, and the touch that
+        # puts it away until the talk has come. Timed by quiet alone, the talk fell
+        # inside the Swap's burst in one film and after it in another: 49% of the
+        # screen, ranked above a broken end board.
         bots = night()
         if bots is not None:
             await bots
         step, control, _shows = turn[-1]
         await run.tap(
-            f"{tag}: night {step}",
-            control,
-            ["Ready to vote"],
-            tolerate=True,
-            screen=True,
+            f"{tag}: night {step}", control, [RESULT], tolerate=True, screen=True
         )
+        await run.tap(f"{tag}: {AWAY}", f"^{RESULT}$", ["Ready to vote"], screen=True)
     if mine in TURNS:
         # The talk is already there (the last tap's answer): only checked here.
         await run.wait(f"{tag}: night -> talk", night, ["Ready to vote"])
@@ -492,6 +497,7 @@ PLAIN = {
     "night Swap": "Swap at night",
     "night See": "See at night",
     "night Copy": "Copy at night",
+    AWAY: "putting the night's result away",
     "night -> talk (window closes)": "the talk arriving",
     "08 hold My night": "holding My night",
     "08 Ready to vote": "Ready to vote",
