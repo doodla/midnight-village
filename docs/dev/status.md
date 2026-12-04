@@ -21,8 +21,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 ## Decided, not built (the owner said yes; nobody has built it)
 
-- Your card moves to the night board as one shared element (in progress: `card-move`).
-- One clock banner style on every timed screen (in progress: `clock-banner`).
 - Village title B on the first screen (#41; mocks on branch `mock-village-title`).
 - Press-gaps: the card, the night board's papers and Ready press on the frame the finger lands.
 - Remove the plain look (`Dress.plain`, `skin.dart`), after the design items above.
