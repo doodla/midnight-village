@@ -198,8 +198,7 @@ class TestVoting:
         assert pr.has_acted is True
         assert pr.vote_target_id == target.id
 
-    def test_player_cannot_vote_twice(self, api_client, db):
-        """A duplicate vote returns 409 Conflict so the frontend treats it as idempotent."""
+    def test_a_second_vote_moves_the_first(self, api_client, db):
         game, users, _host = seat_game(
             {
                 "host_vt": "Werewolf",
@@ -224,17 +223,16 @@ class TestVoting:
             )
             assert response.status_code == status.HTTP_200_OK
 
-            # Second vote returns 409 (not 400) for idempotent handling
             response = api_client.post(
                 _vote_url(game.id),
                 _vote(game, users["p2_vt"].id),
                 format="json",
             )
-            assert response.status_code == status.HTTP_409_CONFLICT
+            assert response.status_code == status.HTTP_200_OK
 
-            # Original vote preserved — retry didn't change the target
             pr = PlayerRole.objects.get(game=game, user=voter)
-            assert pr.vote_target_id == target.id
+            assert pr.vote_target_id == users["p2_vt"].id
+            assert pr.has_acted is True
 
     def test_player_cannot_vote_in_wrong_phase(self, api_client, db):
         """Cannot vote when game is not in voting phase."""

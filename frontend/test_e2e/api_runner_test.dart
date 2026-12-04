@@ -14,7 +14,7 @@ import 'harness/scenario_runner.dart';
 import 'harness/scenarios.dart';
 import 'harness/time_budget.dart';
 
-/// API runner: replays EVERY reference game (23 full games + 6 night-only
+/// API runner: replays EVERY reference game (24 full games + 6 night-only
 /// Doppelganger games) from `backend/tests/onuw/data/reference_games.json`.
 ///
 /// For each game: spin a fresh table with the recorded deal, play the look stage

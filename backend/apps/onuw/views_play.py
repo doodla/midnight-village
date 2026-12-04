@@ -37,6 +37,7 @@ from .view_helpers import MAX_NIGHT_RESULTS_SEEN, _bad_request, _stage_of, _wron
 from .voting import (
     READY_ERROR_CODES,
     VOTE_ERROR_CODES,
+    VOTE_GIVEN,
     end_discussion,
     reveal_votes,
     set_ready,
@@ -263,14 +264,14 @@ class VoteView(APIView):
         if body is None:
             return refuse("Body must be an object.", "bad_request", 400)
 
-        # A plain JSON integer only: a bool, float or string is never coerced.
-        target_player_id = body.get("target_player_id")
-        if target_player_id is None:
+        # A plain JSON integer, or null for no one: nothing else is coerced.
+        if "target_player_id" not in body:
             return refuse("target_player_id is required.", "bad_request", 400)
-        if type(target_player_id) is not int:
+        target_player_id = body["target_player_id"]
+        if target_player_id is not None and type(target_player_id) is not int:
             return refuse("target_player_id must be an integer.", "bad_request", 400)
 
-        # ``lock`` is required: a pick (false) or a lock (true), never guessed.
+        # ``lock`` is required: a pick (false) or a given vote (true), never guessed.
         lock = body.get("lock")
         if type(lock) is not bool:
             return refuse("lock must be true or false", "bad_request", 400)
@@ -305,11 +306,7 @@ class VoteView(APIView):
         except ask.StaleRequestError as stale:
             return ask.stale_response(stale.newest)
         except AlreadyActedError:
-            return refuse(
-                "You have already locked in your vote.",
-                "vote_locked",
-                status.HTTP_409_CONFLICT,
-            )
+            return refuse(VOTE_GIVEN, "vote_locked", status.HTTP_409_CONFLICT)
         if errors:
             # One message, a string, as every other refusal's ``detail`` is.
             return refuse(
@@ -319,8 +316,8 @@ class VoteView(APIView):
             )
 
         if lock:
-            # The stored lock and the count the table was sent (a resend of the
-            # stored lock sends nothing and answers the same, the count read again).
+            # The given vote and the count (sent to the table for a first vote;
+            # a move or a resend sends nothing and answers the count read again).
             return Response(
                 {
                     "status": "submitted",

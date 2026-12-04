@@ -1,5 +1,6 @@
 """
-Lock-in voting: a vote is *picked* (changeable, private) and then *locked* (final).
+Lock-in voting: a vote is *picked* (changeable, private) and then *locked* (given;
+moving a given vote: ``test_vote_no_one.py``).
 
 ``POST /api/onuw/games/<id>/vote/`` requires ``lock`` (true or false). A pick sends
 no socket event at all; a lock sends a count-only ``progress``, never who. At any
@@ -138,15 +139,17 @@ class TestPickAndLock:
         }
         assert stored(night, "robber") == (night.users["villager"].id, True)
 
-    def test_lock_is_final_repick_returns_409(self, vote_night) -> None:
+    def test_a_pick_after_the_lock_returns_409(self, vote_night) -> None:
         night = vote_night
         assert lock(night, "robber", "seer").status_code == status.HTTP_200_OK
 
-        for attempt in (pick(night, "robber", "wolf"), lock(night, "robber", "wolf")):
-            assert attempt.status_code == status.HTTP_409_CONFLICT
-            assert attempt.data["code"] == "vote_locked"
-            assert attempt.data["detail"] == "You have already locked in your vote."
+        attempt = pick(night, "robber", "wolf")
 
+        assert attempt.status_code == status.HTTP_409_CONFLICT
+        assert attempt.data["code"] == "vote_locked"
+        assert (
+            attempt.data["detail"] == "Your vote is given: give another to change it."
+        )
         assert stored(night, "robber") == (night.users["seer"].id, True)
 
     def test_a_vote_without_the_lock_field_is_a_bad_request(self, vote_night) -> None:
@@ -243,7 +246,7 @@ class TestPickAndLock:
         assert night.role_of("robber").vote_target_id is None
 
     @pytest.mark.parametrize(
-        "target", ["5", 5.0, True, False, None, [], {}, "", [1]], ids=repr
+        "target", ["5", 5.0, True, False, [], {}, "", [1]], ids=repr
     )
     def test_target_must_be_a_json_integer(self, vote_night, target) -> None:
         night = vote_night
