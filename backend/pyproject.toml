@@ -30,6 +30,7 @@ dev = [
     "pytest-xdist>=3.6.0",
     "pytest-timeout==2.4.0",
     "pytest-randomly==5.1.0",
+    "hypothesis==6.170.28",
 ]
 lint = [
     "ruff==0.17.6",
@@ -72,6 +73,7 @@ markers = [
     "uses_timers: opt out of the auto-mock that patches timers.schedule to a no-op",
     "migration: runs the real migrations (skipped under --nomigrations; `just test-migrations`)",
     "privacy_wide: the viewers' two-deal games; a plain run leaves them out (tests/tiers.py; `just test-privacy-wide`)",
+    "phase_machine: random long games of the phase machine; a plain run leaves them out (tests/tiers.py; `just test-phase-machine`)",
 ]
 
 [tool.coverage.run]

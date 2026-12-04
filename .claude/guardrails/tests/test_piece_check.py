@@ -192,6 +192,26 @@ class Plan(unittest.TestCase):
         for path in ("backend/tests/onuw/test_voting_api.py", "tool/x.py", "docs/x.md"):
             self.assertNotIn("the privacy cases", self.names(path), path)
 
+    def test_a_change_that_can_reach_the_phases_runs_the_phase_machine(self):
+        """The phase machine's random games leave a plain run too; a change to the game,
+        core, the table they are played through or what every test runs through brings
+        them back."""
+        for path in (
+            "backend/apps/onuw/voting.py",
+            "backend/apps/core/views.py",
+            "backend/tests/onuw/phase_machine.py",
+            "backend/tests/contract/recorder.py",
+            "backend/tests/tiers.py",
+            "backend/uv.lock",
+        ):
+            self.assertIn(
+                ("the phase machine", "backend", ["just", "test-phase-machine"]),
+                load(REPO).plan([path]),
+                path,
+            )
+        for path in ("backend/tests/core/test_x.py", "tool/x.py", "docs/x.md"):
+            self.assertNotIn("the phase machine", self.names(path), path)
+
     def test_a_migration_adds_the_migration_tests(self):
         steps = self.names("backend/apps/core/migrations/0099_x.py")
         self.assertIn("the migration tests", steps)

@@ -6,10 +6,10 @@ pass only). Descriptive names, every random choice seeded, several players. Cove
 (`pyproject.toml`). What each suite plays is in its module's docstring.
 
 - **Tiers**: a run that names nothing (`just test`, `just test-fast`) leaves out the tests of a
-  tier marker (`backend/tests/tiers.py`); naming a file, a test, `-k` or `-m` runs them. Today one:
-  `privacy_wide`, the viewers' two-deal games (`just test-privacy-wide`, a few minutes).
-  GitHub runs it as its own job that "Backend Checks" needs, `just gate-full` runs it, and
-  `just piece-check` does when a change can reach what a seat is told.
+  tier marker (`backend/tests/tiers.py`); naming a file, a test, `-k` or `-m` runs them. Today two:
+  `privacy_wide` (`just test-privacy-wide`) and `phase_machine`, random long games
+  (`backend/tests/onuw/test_phase_machine.py`, `just test-phase-machine`). GitHub runs each as a
+  job "Backend Checks" needs; so do `just gate-full` and, when a change can reach it, `just piece-check`.
   `backend/tests/test_left_out_runs_on_github.py` (a guard) fails if a test a plain run leaves out is
   run by no required GitHub check.
 

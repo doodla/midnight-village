@@ -7,13 +7,15 @@ that "Backend Checks" needs (``tests/test_left_out_runs_on_github.py`` holds tha
 
 - ``privacy_wide``: the viewers' two-deal games (``tests/privacy/test_two_deals_viewers.py``),
   about 95 games of 6-7 s each.
+- ``phase_machine``: random long games of the phase machine
+  (``tests/onuw/test_phase_machine.py``), each played twice.
 """
 
 from __future__ import annotations
 
 import pytest
 
-TIERS = ("privacy_wide",)
+TIERS = ("privacy_wide", "phase_machine")
 
 
 def leaves_tiers_out(config: pytest.Config) -> bool:

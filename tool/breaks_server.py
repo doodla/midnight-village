@@ -428,8 +428,8 @@ TEST_TOOLS: tuple[Break, ...] = (
         edits=(
             Edit(
                 ".github/workflows/backend-tests.yml",
-                "    needs: [backend, privacy-wide]\n",
-                "    needs: [backend]\n",
+                "    needs: [backend, privacy-wide, phase-machine]\n",
+                "    needs: [backend, phase-machine]\n",
                 within="  backend-checks:",
             ),
         ),
@@ -478,4 +478,30 @@ TEST_TOOLS: tuple[Break, ...] = (
     ),
 )
 
-SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS + TEST_TOOLS
+PHASES: tuple[Break, ...] = (
+    Break(
+        name="S1_the_talk_keeps_the_nights_window",
+        promise="state-machine",
+        why="the night's end moves the game to the talk but leaves the night's window"
+        " open (current_wave not set back to 0): the talk runs with a night window",
+        edits=(
+            Edit(
+                NIGHT_WINDOW,
+                "        game.current_wave = 0\n",
+                "",
+                within="transition_to_discussion",
+            ),
+        ),
+        tests=(
+            "backend/tests/onuw/test_phase_machine.py::test_random_games_keep_every"
+            "_phase_rule_and_tell_a_seat_nothing_it_cannot_see",
+        ),
+        expect="with night window",
+        guards=(
+            "backend/tests/onuw/phase_machine.py",
+            "backend/tests/onuw/phase_table.py",
+        ),
+    ),
+)
+
+SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS + TEST_TOOLS + PHASES

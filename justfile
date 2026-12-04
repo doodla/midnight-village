@@ -547,3 +547,7 @@ flutter-test-times *args:
 # (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
 test-privacy-wide *args:
     {{backend_just}} test-privacy-wide {{args}}
+
+# (backend) Random long games of the phase machine (marker `phase_machine`), on every core, no coverage
+test-phase-machine *args:
+    {{backend_just}} test-phase-machine {{args}}

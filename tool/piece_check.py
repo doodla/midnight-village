@@ -21,8 +21,9 @@ job that returns at once: `just heavy --ask` answers in pieces.
 
 - Backend: `just check`, then every backend test in parallel (a few minutes;
   choosing among them does not pay, see `plan`); the migration tests when a
-  migration changed; the viewers' privacy games (`just test-privacy-wide`, which a plain
-  run leaves out) when the change can reach what a seat is told (`reaches_privacy`).
+  migration changed; each tier a plain run leaves out (`TIERS`: the viewers' privacy
+  games, `just test-privacy-wide`; the phase machine's random games, `just
+  test-phase-machine`) when the change can reach what it holds (`reaches`).
 - Frontend: analyze and format, then `flutter test` on the affected test files;
   the generated-code check when a file with generated parts changed.
 - Guardrails: when .claude/, tool/, a justfile or a workflow changed.
@@ -74,21 +75,30 @@ FRONTEND_ALL = (
     "frontend/dart_test.yaml",
     "frontend/analysis_options.yaml",
 )
-# The tiers a plain backend run leaves out (backend/tests/tiers.py) run when a change can
-# weaken hidden information (the promise's paths, which `just handover` picks leak breaks
-# by) or is what every backend test runs through.
-PRIVACY_REACH = (
-    *PROMISES["hidden-information"][1],
-    "backend/pyproject.toml",
-    "backend/uv.lock",
+# The tiers a plain backend run leaves out (backend/tests/tiers.py): each runs when a
+# change can weaken what it holds (its promise's paths, which `just handover` picks breaks
+# by, and what its games are played through) or is what every backend test runs through.
+TIERS = (
+    ("the privacy cases", "test-privacy-wide", PROMISES["hidden-information"][1]),
+    (
+        "the phase machine",
+        "test-phase-machine",
+        (
+            *PROMISES["state-machine"][1],
+            "backend/apps/",
+            "backend/tests/contract/",
+            "backend/tests/privacy/",
+        ),
+    ),
 )
+EVERY_TEST_RUNS_THROUGH = ("backend/pyproject.toml", "backend/uv.lock")
 
 
-def reaches_privacy(path: str) -> bool:
+def reaches(path: str, reach: tuple[str, ...]) -> bool:
     shared = (
         path.startswith("backend/tests/") and "/" not in path[len("backend/tests/") :]
     )
-    return shared or path.startswith(PRIVACY_REACH)
+    return shared or path.startswith((*reach, *EVERY_TEST_RUNS_THROUGH))
 
 
 # How many changed files are listed, and how many is "did this just merge main?".
@@ -267,10 +277,9 @@ def plan(
         steps.append(
             ("all backend tests, in parallel", "backend", ["just", "test-fast"])
         )
-        if any(reaches_privacy(c) for c in changed):
-            steps.append(
-                ("the privacy cases", "backend", ["just", "test-privacy-wide"])
-            )
+        for what, recipe, reach in TIERS:
+            if any(reaches(c, reach) for c in changed):
+                steps.append((what, "backend", ["just", recipe]))
         if any("/migrations/" in c for c in backend):
             steps.append(
                 ("the migration tests", "backend", ["just", "test-migrations"])
@@ -369,6 +378,7 @@ GUESSES = (
     ("all backend tests", 210),
     ("the migration tests", 15),
     ("the privacy cases", 160),
+    ("the phase machine", 90),
     ("analyze", 10),
     ("format", 5),
     ("all frontend tests", 500),

@@ -17,8 +17,9 @@
 #                 the database this change's migrations build)
 # and, as a job of its own beside it (the tiers a plain run leaves out, backend/tests/tiers.py):
 #   just test-privacy-wide   (the viewers' two-deal games)
+#   just test-phase-machine  (random long games of the phase machine)
 #
-# Required check: "Backend Checks", which passes only when both jobs ran and passed
+# Required check: "Backend Checks", which passes only when every job ran and passed
 # (the Flutter ones are listed in flutter-tests.yml).
 # No paths filter: a required check that does not start would block the merge for ever.
 
@@ -206,21 +207,79 @@ jobs:
         if: failure()
         run: tool/failed_tests.py junit backend/build/junit.xml
 
-  # The required check: both jobs above run side by side, and this passes only when each
+  phase-machine:
+    name: Backend phase machine
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: localhost
+      DB_PORT: "5432"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Quiet the database's own log
+        run: |
+          docker exec "$(docker ps -q --filter ancestor=postgres:16)" \
+            psql -U postgres -c "ALTER SYSTEM SET log_min_messages = 'panic'" \
+            -c "SELECT pg_reload_conf()"
+
+      - name: Install just
+        uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: just install
+
+      - name: Random long games of the phase machine
+        env:
+          PYTEST_ADDOPTS: --junitxml=build/junit.xml
+        run: just test-phase-machine
+
+      - name: What failed
+        if: failure()
+        run: tool/failed_tests.py junit backend/build/junit.xml
+
+  # The required check: the jobs above run side by side, and this passes only when each
   # ran and passed (a part that failed, was cancelled or was skipped fails it; `always()`
   # makes it run when one did not, as GitHub counts a skipped required check as passed).
   backend-checks:
     name: Backend Checks
-    needs: [backend, privacy-wide]
+    needs: [backend, privacy-wide, phase-machine]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both parts ran and passed
+      - name: Every part ran and passed
         env:
           CHECKS: ${{ needs.backend.result }}
           PRIVACY: ${{ needs.privacy-wide.result }}
+          PHASES: ${{ needs.phase-machine.result }}
         run: |
-          echo "checks and tests: $CHECKS; privacy cases: $PRIVACY"
+          echo "checks and tests: $CHECKS; privacy cases: $PRIVACY; phase machine: $PHASES"
           [ "$CHECKS" = "success" ]
           [ "$PRIVACY" = "success" ]
+          [ "$PHASES" = "success" ]

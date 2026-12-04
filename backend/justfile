@@ -127,6 +127,11 @@ test-fast: _env
 test-privacy-wide: _env
     @../tool/jobs.py front test-privacy-wide -- ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider -m privacy_wide
 
+# `just piece-check` runs it when a change can reach the game's phases.
+# Random long games of the phase machine (marker `phase_machine`), on every core, no coverage
+test-phase-machine: _env
+    @../tool/jobs.py front test-phase-machine -- ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider -m phase_machine
+
 # The migration tests, against a database built by the real migrations (no coverage)
 test-migrations: _env
     ../tool/heavy.py -- uv run pytest --migrations --create-db --no-cov -m migration
