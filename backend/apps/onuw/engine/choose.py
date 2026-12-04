@@ -4,10 +4,10 @@ The night as one ``choose``: how the server reads what a phone picked.
 At night every phone with a choice sends the same thing, ``choose`` with 0 to 2
 ordered picks, whatever its role, and the server alone decides what the picks mean
 for the role the player acts as. A pick that holds no valid action for the role is
-not an error: it reads as "nothing", and the window close then gives the role its
-timeout default (a Drunk is swapped by the server, a lone Werewolf still sees that
-it is alone, a Seer / Robber / Troublemaker / Doppelganger look is skipped, team
-views and the Insomniac still happen). The phone is never told which.
+not an error: it reads as "nothing", and the role gets its timeout default (a Drunk
+is swapped by the server, the Doppelganger's look is made by the server at once, a
+lone Werewolf still sees that it is alone, a Seer / Robber / Troublemaker is
+skipped, team views and the Insomniac still happen). The phone is never told which.
 
 The reading table (``docs/specs/frontend/first-time-play.md``, "How the server reads
 a ``choose``"). The first valid action in tap order wins; "You" is never a target:
@@ -191,7 +191,8 @@ def pick_shapes(role_acting_as: str | None, *, lone_werewolf: bool = False) -> l
     without holding any game rule. A list of ALTERNATIVE shapes, each one key and a
     count: ``{"players": n}`` n distinct other players, ``{"center": n}`` n distinct
     centre cards, ``{"any": 1}`` one card of the board (a player or a centre card).
-    Picking "You" (or nothing) is always allowed and means do nothing. The server's
+    Picking "You" (or nothing) is always allowed and means the role's default (for
+    the Drunk and the Doppelganger's look: the server chooses). The server's
     reading (``interpret_choice``) stays the authority: a pick outside the shapes is
     stored and safely does nothing."""
     if role_acting_as == "Seer":

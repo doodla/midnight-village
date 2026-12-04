@@ -249,8 +249,8 @@ should still send; 0 from the start when `kind` is `none`: that phone sends noth
   everything else nothing. Her FIRST choose in window 1 is her look; her follow-up is read
   as the copied role.
 - Picks that mean nothing are no error: the window's close applies the role's default (a
-  Drunk is swapped by the server, `made_by_server`; team views and the Insomniac still
-  happen; Seer, Robber, Troublemaker and the look skip).
+  Drunk is swapped and the Doppelganger's look made by the server at once, `made_by_server`;
+  team views and the Insomniac still happen; Seer, Robber and Troublemaker skip).
 - Every choose answers `200 {"status": "submitted", "night_results": [...],
   "chooses_left": n}`: the caller's own `night_results` exactly as `/me/` lists them right
   after the choose (and any close it caused), and its prompt's `chooses_left` (0 once the
@@ -279,7 +279,7 @@ are in each phone's `/me/`; the last window's close moves the game to the talk
 **Own results** (`night_results[]`: `wave`, `action_type`, `revealed_info`): role names are
 canonical (`"Werewolf"`); a `peek_center` result carries `center_indices` (in the order of
 `roles`); a result that is the role's default because nothing chosen meant anything carries
-`"nothing_chosen": true` (the caller's own `skip` entries, the Drunk's server swap, a lone
+`"nothing_chosen": true` (the caller's own `skip` entries, a server swap or look, a lone
 Werewolf who looked at no centre card). The Doppelganger's look is listed as soon as it
 resolves. **A result settled at the choose is listed from the choose on** (in its answer
 and every `/me/` after it), not at the close: one that no step resolving before it in the

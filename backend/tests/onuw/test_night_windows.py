@@ -1060,17 +1060,6 @@ class TestFixedDoppelgangerWindow:
         ]
         assert [e["action_type"] for e in entries] == ["peek_player", "skip"]
 
-    def test_look_not_chosen_is_skipped_when_the_timer_fires(self, make_night) -> None:
-        night = self._night(
-            make_night, {"d": "Doppelganger", "s": "Seer", "v": "Villager"}
-        )
-        night.start()
-
-        night.fire_timer(1)
-
-        assert night.game.current_wave == 2
-        assert "copied_role" not in night.role_of("d").night_action_data
-
     def test_host_may_still_close_it_immediately(self, make_night) -> None:
         night = self._night(
             make_night, {"d": "Doppelganger", "s": "Seer", "v": "Villager"}

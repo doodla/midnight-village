@@ -655,7 +655,7 @@
       "method": "GET",
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
-      "description": "/me/ in the talk: she sent no look; window 1 ended on its timer and she copied nobody."
+      "description": "/me/ in the talk: she sent no look; window 1 ended on its timer and the server looked for her."
     },
     {
       "name": "http/game/me_discussion_choose_doppelganger_mason",
