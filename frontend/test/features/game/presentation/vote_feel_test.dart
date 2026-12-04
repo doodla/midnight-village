@@ -64,6 +64,8 @@ class _HostState extends State<_Host> {
   /// The screen's timer ticking: a rebuild of everything under it.
   void tick() => setState(() => _seconds--);
 
+  void heard(GameMe me) => setState(() => _me = me);
+
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: learnedOverrides(Cue.values.toSet()),
@@ -426,6 +428,29 @@ void main() {
       expect(_rowOf(tester, ben).sealed, isTrue);
       expect(_rowOf(tester, cleo).sealed, isFalse);
       expect(_rowOf(tester, cleo).picked, isFalse);
+    });
+
+    testWidgets('the slip picked to change to leaves the seats mid-vote: the '
+        'pick is let go and the plaque rests again', (tester) async {
+      final me = sheet.recordedMe('me_voting_locked');
+      await _pump(tester, me);
+      await pressLikeAFinger(tester, _row(ben));
+      await tester.pump(Motion.quick);
+      expect(find.text(VoteCopy.changeTo.fill({'name': ben})), findsOneWidget);
+      final gone = sheet.fiveSeats[1].id;
+      me['vote_targets'] = [
+        for (final id in (me['vote_targets'] as List).cast<int>())
+          if (id != gone) id,
+      ];
+      tester.state<_HostState>(find.byType(_Host)).heard(GameMe.fromJson(me));
+      await tester.pump(Motion.settle);
+      expect(tester.takeException(), isNull);
+      expect(_row(ben), findsNothing);
+      final plaque = tester.widget<PrimaryButton>(
+        find.byType(PrimaryButton).last,
+      );
+      expect(plaque.phase, ButtonPhase.done);
+      expect(_rowOf(tester, cleo).sealed, isTrue);
     });
   });
 

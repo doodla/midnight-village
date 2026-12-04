@@ -197,10 +197,11 @@ class _VoteViewState extends State<VoteView> {
     final others = VoteView.votable(me);
     final vote = me.myVote;
     final given = vote != null && vote.locked ? vote.choice : null;
-    final onBoard =
-        vote != null &&
-        (vote.targetId == null || others.any((s) => s.id == vote.targetId));
-    final pick = _changing ?? (onBoard ? vote.choice : null);
+    bool onBoard(VoteChoice? choice) =>
+        choice != null &&
+        (choice.playerId == null || others.any((s) => s.id == choice.playerId));
+    final changing = _changing, mine = vote?.choice;
+    final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
     final progress = me.progress;
     final Words? count = progress == null
         ? null
