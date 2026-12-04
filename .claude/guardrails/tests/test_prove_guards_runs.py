@@ -468,6 +468,57 @@ class ACopyReachesTheDatabase(unittest.TestCase):
         self.assertEqual(copied, "DB_NAME=mine\nDB_USER=me\n")
 
 
+class ABreakRunsAsItSaysOnEveryRun(unittest.TestCase):
+    """Main went red on #336: B12 gives an empty description, but on main's push there is
+    no pull request, so guard_edits.py only reminded and the break survived."""
+
+    def test_b12_is_killed_whatever_run_proves_it(self):
+        b12 = next(m for m in pg.BREAKS if m.name == "B12_privacy_guard_disarmed")
+        said = "Guards changed\n- test_contract_privacy.py: the line this break lacks\n"
+        runs = {
+            "push to main": {"GITHUB_EVENT_NAME": "push", "GITHUB_ACTIONS": "true"},
+            "merge queue": {"GITHUB_EVENT_NAME": "merge_group"},
+            "a pull request that explains it": {
+                "GITHUB_EVENT_NAME": "pull_request",
+                "PR_BODY": said,
+            },
+            "builder's machine": {},
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in (
+                "tool/guard_edits.py",
+                "tool/change_base.py",
+                b12.edits[0].path,
+            ):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO / name, root / name)
+            quiet: dict[str, Any] = {"cwd": root, "check": True, "capture_output": True}
+            subprocess.run(["git", "init", "-q"], **quiet)
+            subprocess.run(["git", "add", "-A"], **quiet)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@t",
+                    "commit",
+                    "-qm",
+                    "t",
+                ],
+                **quiet,
+            )
+            for run, env in runs.items():
+                outer = {"PATH": pg.os.environ["PATH"], "HOME": str(Path.home()), **env}
+                with (
+                    self.subTest(run),
+                    mock.patch.dict(pg.os.environ, outer, clear=True),
+                ):
+                    result = pg.run_one(b12, root)
+                    self.assertEqual(result["status"], "killed", result["tail"])
+
+
 RECORDED = (
     "E\nERROR tests/contract/test_contract_samples.py::test_x (in its setup)\n"
     + "    @async_unsafe\n    def ensure_connection(self):\n" * 40
