@@ -15,14 +15,15 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
 - `GET /me/` reads the Game unlocked, then `ensure_timers` schedules from that snapshot: two steps.
 - `v` drops, its grace runs out (`Tick`) and it comes back; the clock is abstracted.
 - The Doppelganger may resend her look once as if its answer was lost, then send her follow-up.
+- A given vote (or one for no one) may move until the reveal.
 
 Left out: other roles, the picks' meaning, card movements and the win; resends of anything but
 her look (`backend/tests/onuw/test_resend.py` covers every request sent twice); the queue
 backend's retries, the sweep, host handover, play again, more than one dropped phone.
 
 Rules: `ChooseLimit`, `AppliedAtMostOnce`, `AppliedExactlyOnce`, `LockedVoteKept`,
-`FollowUpFromFollowUpRequest`, `FollowUpNotRefused`, and the temporal `PhaseForward` and
-`ReachesResults` (not verified: TLC failed writing its state queue before checking them).
+`FollowUpFromFollowUpRequest`, `FollowUpNotRefused`, and the temporal `PhaseForward`,
+`VotesFinalAtReveal` and `ReachesResults` (not verified: TLC failed writing its state queue).
 
 ## Files and runs
 
