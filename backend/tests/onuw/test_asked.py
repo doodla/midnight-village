@@ -177,8 +177,8 @@ class TestVote:
         assert voted_for(night, "seer") == pid(night, "robber")
 
     def test_after_the_lock_the_old_rule_still_answers(self, voting) -> None:
-        """Locked is final whatever ``asked`` says: another pick, older or newer,
-        is ``vote_locked``; the same lock again is the same 200."""
+        """After the lock a pick, older or newer, is ``vote_locked`` whatever
+        ``asked`` says; the same lock again is the same 200."""
         night = voting
         assert vote(night, "seer", "wolf", 2000, lock=True).status_code == 200
 
