@@ -80,6 +80,7 @@ class NightBoard extends ConsumerStatefulWidget {
     this.told = false,
     required this.countdown,
     required this.onChoose,
+    this.onKeep,
     this.dress,
   });
 
@@ -104,13 +105,19 @@ class NightBoard extends ConsumerStatefulWidget {
   /// What "You" shows while held.
   final FaceContent face;
 
-  /// [face] begins with a result to read (`NightReport.readsOn`). When a
-  /// Choose of this board is taken and its answer is what brought it (it was
-  /// not there when Choose was pressed), the face opens by itself, once, as
-  /// a held one shows; the first touch anywhere (or Back) puts it away.
-  /// Held again, "You" shows it as before. A board built with the result
-  /// already there never opens it.
+  /// [face] begins with a result to read (`NightReport.readsOn`). When it
+  /// turns true on the same turn (the answer to Choose brought it, or the
+  /// view the board is kept on at the window's close), the face opens by
+  /// itself, once, as a held one shows; the first touch anywhere (or Back)
+  /// puts it away. Held again, "You" shows it as before. A board built with
+  /// the result already there never opens it.
   final bool told;
+
+  /// Told whether the board has a reason to stay up when the table moves
+  /// on: a result is open, or this turn's Choose was taken and its result
+  /// has not come (the view of the window's close may bring it). The
+  /// caller keeps the board on its turn while it is true.
+  final ValueChanged<bool>? onKeep;
 
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the
@@ -169,12 +176,12 @@ class _NightBoardState extends ConsumerState<NightBoard>
   late List<NightPick>? _sent = _usedUp(widget.prompt);
   var _failed = false;
 
-  /// [NightBoard.told] when Choose was pressed.
-  var _toldBefore = false;
+  /// Choose was pressed this turn and the result it may bring has not come:
+  /// the answer can bring it, or the view of the window's close.
+  var _awaiting = false;
 
-  /// A Choose was taken and its answer has not reached the widget yet: the
-  /// next widget it gets says whether the answer brought a result.
-  var _answered = false;
+  /// What [NightBoard.onKeep] was last told.
+  var _kept = false;
 
   /// The result is up by itself, until a touch.
   @override
@@ -207,21 +214,25 @@ class _NightBoardState extends ConsumerState<NightBoard>
       _picks = [];
       _sent = _usedUp(widget.prompt);
       _failed = false;
-      _answered = false;
+      _awaiting = false;
       _opened = false;
     } else {
       // The server counted a choose this board did not send.
       _sent ??= _usedUp(widget.prompt);
+      if (widget.told && !old.told) {
+        _opened = true;
+        _awaiting = false;
+      }
     }
-    _openResult();
   }
 
-  /// Opens the result once, when it arrived with the answer to this board's
-  /// own Choose: the first widget after the answer decides, whichever way.
-  void _openResult() {
-    if (!_answered) return;
-    _answered = false;
-    if (widget.told && !_toldBefore) _opened = true;
+  void _tellKeep() {
+    final keep = _opened || _awaiting;
+    if (keep == _kept || widget.onKeep == null) return;
+    _kept = keep;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _kept == keep) widget.onKeep?.call(keep);
+    });
   }
 
   @override
@@ -262,10 +273,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   };
 
   void _choose() {
-    setState(() {
-      _sent = _picks;
-      _toldBefore = widget.told;
-    });
+    setState(() => _sent = _picks);
     _send();
   }
 
@@ -276,36 +284,40 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   void _send() {
     final send = ++_sends;
+    _awaiting = true;
     bool current() => mounted && send == _sends;
-    void failed() {
-      if (current()) setState(() => _failed = true);
+    void back(void Function() then) {
+      if (current()) setState(then);
     }
 
     unawaited(
       widget
           .onChoose(widget.prompt.stage, _sent!)
           .then(
-            (answer) => switch (answer) {
-              ChooseAnswer.taken when current() => _taken(),
-              ChooseAnswer.notSent => failed(),
-              ChooseAnswer.refused when current() => setState(
-                () => _sent = null,
-              ),
-              _ => null,
-            },
-            onError: (Object _) => failed(),
+            (answer) => back(() {
+              switch (answer) {
+                case ChooseAnswer.taken:
+                  unawaited(
+                    ref
+                        .read(learnedCuesProvider.notifier)
+                        .learn(Cue.nightChoose),
+                  );
+                case ChooseAnswer.stale:
+                  break;
+                case ChooseAnswer.notSent:
+                  _awaiting = false;
+                  _failed = true;
+                case ChooseAnswer.refused:
+                  _awaiting = false;
+                  _sent = null;
+              }
+            }),
+            onError: (Object _) => back(() {
+              _awaiting = false;
+              _failed = true;
+            }),
           ),
     );
-  }
-
-  void _taken() {
-    if (!_opened && (widget.told && !_toldBefore)) {
-      // The answer was already in the widget when this ran.
-      setState(() => _opened = true);
-    } else {
-      _answered = true;
-    }
-    unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.nightChoose));
   }
 
   String _caption(NightPick pick) => switch (pick) {
@@ -336,6 +348,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   Widget build(BuildContext context) {
+    _tellKeep();
     final board = DressScope(
       dress: widget.dress ?? NightBoard.defaultDress,
       child: Builder(builder: _screen),

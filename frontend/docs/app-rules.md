@@ -91,7 +91,8 @@ The rules `frontend/CLAUDE.md` gives in one line, whole.
 
 - **Taps change what others can see at once, never on the response.** All taps go
   through the one `Outbox`; a choose is never sent twice for a turn; a taken choose's answer
-  carries the results (the board opens one by itself, once), and `/me/` is re-read only when a turn follows. A phone with nothing to
+  carries the results (the board opens one by itself, once; if the window closes first, the
+  board stays on its turn until the result is read: `TableShell`), and `/me/` is re-read only when a turn follows. A phone with nothing to
   choose sends no choose at all; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**
   The library is `copy.dart`, one part file per screen's words (`vote_copy.dart`, `table_copy.dart`, ...);

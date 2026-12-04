@@ -7,6 +7,7 @@ import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
+import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
 
@@ -21,17 +22,31 @@ import '../stage_seconds.dart';
 /// While this game's `/me/` has not loaded (a cold start in the night), or
 /// shows no open window, this is 05: the sleeping village under the clock
 /// banner (first-time play spec, section 7: 05 shows only while `/me/` loads).
+///
+/// [kept]: the board stays on a turn the table has moved past, drawn from
+/// that view with no clock, while it says [onKeep] (`TableShell`).
 class NightScreen extends ConsumerWidget {
-  const NightScreen({super.key, required this.gameId, required this.game});
+  const NightScreen({
+    super.key,
+    required this.gameId,
+    required this.game,
+    this.kept,
+    this.onKeep,
+  });
 
   final String gameId;
 
   /// The game as the shell has it; null while its first `/me/` loads.
   final LiveGame? game;
 
+  /// The turn the board is kept on, with the night's latest results.
+  final GameMe? kept;
+
+  final ValueChanged<bool>? onKeep;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final me = game?.me;
+    final me = kept ?? game?.me;
     final prompt = me?.prompt;
     if (me == null || !me.inWindow || prompt == null) {
       return NightWaitScreen(
@@ -47,13 +62,16 @@ class NightScreen extends ConsumerWidget {
       face: me.report.you(prompt),
       told: me.report.readsOn(prompt),
       // An untimed window (a debug setting): no number.
-      countdown: stageCountdown(
-        notifier,
-        deadline: me.deadline,
-        startedAt: me.stageStartedAt,
-      ),
+      countdown: kept != null
+          ? null
+          : stageCountdown(
+              notifier,
+              deadline: me.deadline,
+              startedAt: me.stageStartedAt,
+            ),
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
+      onKeep: onKeep,
     );
   }
 }

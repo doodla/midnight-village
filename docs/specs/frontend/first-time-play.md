@@ -663,12 +663,21 @@ where this spec says "15 s" or "30 s", read "the table's setting".
   window's close, and on a held face. It shows nothing beyond the tell section 8 already
   accepts: only phones with a choice tap at night, and the result is the tapper's own.
   If the answer cannot be built, the choose stands and the phone reads `/me/` for it.
+- **The result is never lost to the dawn (owner, 4 December 2026: "Delaying information is
+  not a good thing").** The last Choose ends the window, so the talk can reach a phone before
+  that choose's answer, or just after it. The board then stays on its turn, with no clock:
+  the result opens there by itself as soon as either brings it, and the touch that puts it
+  away lets the dawn come. If that view has nothing to read for the turn (Keep my card), the
+  dawn comes at once. The same holds when window 1 gives way to window 2 (the
+  Doppelganger's follow-up). The board waits only for what the player chose to learn; a
+  phone with no choice goes to 08 Talk with everyone else.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds. If
   it holds no other player she has not copied, and her second Choose does nothing, like
   everyone else's.
 
 **"What you saw" is not a separate screen.** When the last night window closes every phone
-goes straight to 08 Talk at the same moment. "My night" on 08 shows it (held, on the board, see 08):
+goes straight to 08 Talk at the same moment (except a phone whose own result is still up on
+the board, above). "My night" on 08 shows it (held, on the board, see 08):
 one picture of the player's own night, the same shape on every phone, no pages.
 "Ready to vote" is never locked (section 8). The results ack is
 sent the first time "My night" has been opened. Screen 07 and its copy are removed; 05 is shown only while `/me/` loads.
