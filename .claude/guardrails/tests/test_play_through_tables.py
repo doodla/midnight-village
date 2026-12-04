@@ -237,7 +237,9 @@ class EachTable(unittest.TestCase):
                             i for i, e in enumerate(before) if e == ("bots start",)
                         )
                         self.assertIn(("bots",), before[started:])
-                        self.assertEqual(log[at_tap][2:4], ((script.RESULT,), True))
+                        self.assertEqual(
+                            log[at_tap][2:4], ((f"={script.RESULT}",), True)
+                        )
                         self.assertEqual(
                             log[at_tap + 1],
                             (
