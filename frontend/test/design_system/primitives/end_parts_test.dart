@@ -180,7 +180,6 @@ void main() {
             final paper = tester.getRect(find.byType(PaperPiece));
             expect(paper.contains(light.center), isTrue);
           }
-          // Nothing dims the words.
           expect(
             find.ancestor(
               of: find.text('Edit deck'),

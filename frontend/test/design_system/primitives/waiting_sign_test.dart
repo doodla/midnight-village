@@ -15,10 +15,6 @@ import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/finger.dart';
 
-/// The one sign of a wait: one lantern, let down after the first moment, lit
-/// and swinging; out while lost, with "Try again" where a retry is; the
-/// screen's own lantern going out for a tap not sent or a server out of
-/// reach, and relit when it is back.
 void main() {
   double drop(WidgetTester tester, [Finder? within]) => tester
       .widget<SlideTransition>(

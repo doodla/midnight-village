@@ -167,7 +167,6 @@ void main() {
 
     await pressLikeAFinger(tester, find.text(CommonCopy.leave));
     await tester.pump();
-    // At once: "Leave" lit from inside, and a second tap is inert.
     expect(find.byType(BusyGlow), findsOneWidget);
     await pressLikeAFinger(tester, find.text(CommonCopy.leave));
     await tester.pump(const Duration(milliseconds: 100));
