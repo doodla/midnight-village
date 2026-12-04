@@ -34,6 +34,9 @@ Then the same window split per build, renderer and phone (`by`: "build 14ac810 �
 skwasm (own thread) · android chrome: 3 summaries ..."), newest group first, each with
 its screens and taps, so a change shipped in one build, or one renderer against the
 other, can be read apart. A build from before the renderer was recorded is "unknown".
+At the top and per group: how many phones froze for a second or more (of those
+that measured it) and the worst, and how many came back after the page died, was
+reloaded or was dropped by the browser mid-game.
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -136,6 +139,39 @@ def _fallback(group: dict[str, Any]) -> str:
     return " · WebAssembly did not start" if group.get("fallback") else ""
 
 
+CAME_BACK = (
+    ("died", "the page died"),
+    ("reloaded", "the page was reloaded"),
+    ("discarded", "the browser dropped the page"),
+)
+
+
+def _many(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def trouble(part: dict[str, Any]) -> list[str]:
+    """Phones that froze for a second or more, and pages that came back mid-game."""
+    out = []
+    stalls = part.get("stalls") or {}
+    if stalls.get("measured"):
+        line = (
+            f"  froze for a second or more: {_many(stalls['with_any'], 'phone')} "
+            f"of {stalls['measured']} measured"
+        )
+        if stalls["with_any"]:
+            line += (
+                f", worst {(stalls.get('worst') or 0) / 1000:.1f} s "
+                f"({_many(stalls['frames'], 'frame')}, {_many(stalls['tasks'], 'task')})"
+            )
+        out.append(line)
+    restarts = part.get("restarts") or {}
+    for word, what in CAME_BACK:
+        if restarts.get(word):
+            out.append(f"  came back after {what}: {restarts[word]}")
+    return out
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
@@ -147,7 +183,7 @@ def heading(group: dict[str, Any]) -> str:
 
 
 def group_text(group: dict[str, Any]) -> list[str]:
-    out = [heading(group), "  Taps, ms median/90th: " + " ".join(LEGS)]
+    out = [heading(group), *trouble(group), "  Taps, ms median/90th: " + " ".join(LEGS)]
     for tap in group["taps"]:
         legs = " ".join(_spread(tap["legs"].get(leg)) for leg in LEGS)
         idle = f" ({tap['idle']} started nothing)" if tap.get("idle") else ""
@@ -201,6 +237,7 @@ def text(report: dict[str, Any]) -> str:
     )
     out.append(f"  builds: {_counts(report['commits'])}")
     out.append(f"  phones: {_counts(report['devices'])}")
+    out.extend(trouble(report))
     out.append("")
     out.append("Taps, ms median/90th: " + " ".join(LEGS))
     for tap in report["taps"]:
