@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import gc
+import sys
 import types
+import weakref
 from unittest.mock import patch
 
 from channels.layers import get_channel_layer
@@ -12,6 +15,8 @@ from tests.patches_undone import left_behind, noted
 
 NAME = "get_channel_layer"
 LAYER = f"apps.core.views.{NAME}"
+SETTINGS = "test"
+ADDED = "a_handler_for_this_test"
 
 
 def test_two_threads_patching_one_name_leave_a_mock_behind_which_is_named_and_put_back() -> (
@@ -65,3 +70,34 @@ def test_a_patch_undone_and_a_function_made_again_are_left_alone() -> None:
         assert left_behind(before) == []
     finally:
         setattr(views, NAME, get_channel_layer)
+
+
+def test_a_module_loaded_again_is_left_alone() -> None:
+    package = sys.modules["config.settings"]
+    loaded = getattr(package, SETTINGS)
+    before = noted()
+    setattr(package, SETTINGS, types.ModuleType(loaded.__name__))
+    try:
+        assert left_behind(before) == []
+    finally:
+        setattr(package, SETTINGS, loaded)
+
+
+def test_the_watch_keeps_no_function_alive() -> None:
+    def handler() -> None:
+        return None
+
+    handler.__module__ = views.__name__
+    setattr(views, ADDED, handler)
+    try:
+        before = noted()
+        # A library that registered it by weak reference sees it go with its name.
+        registered = weakref.ref(handler)
+        del handler
+        delattr(views, ADDED)
+        gc.collect()
+        assert registered() is None
+        assert left_behind(before) == []
+    finally:
+        if hasattr(views, ADDED):
+            delattr(views, ADDED)
