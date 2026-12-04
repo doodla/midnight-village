@@ -10,11 +10,11 @@ part of 'table_screen.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(LocalStepsNotifier)
-const localStepsProvider = LocalStepsNotifierProvider._();
+final localStepsProvider = LocalStepsNotifierProvider._();
 
 final class LocalStepsNotifierProvider
     extends $NotifierProvider<LocalStepsNotifier, StepRecord> {
-  const LocalStepsNotifierProvider._()
+  LocalStepsNotifierProvider._()
     : super(
         from: null,
         argument: null,
@@ -48,8 +48,7 @@ abstract class _$LocalStepsNotifier extends $Notifier<StepRecord> {
   StepRecord build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<StepRecord, StepRecord>;
     final element =
         ref.element
@@ -59,7 +58,7 @@ abstract class _$LocalStepsNotifier extends $Notifier<StepRecord> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }
 
@@ -76,7 +75,7 @@ abstract class _$LocalStepsNotifier extends $Notifier<StepRecord> {
 /// a seat it does not name is dropped (one read spent).
 
 @ProviderFor(tableScreen)
-const tableScreenProvider = TableScreenProvider._();
+final tableScreenProvider = TableScreenProvider._();
 
 /// The one screen for this phone: `/me/table/` names the table and its game
 /// (so a new deal replaces the old game), that game's `/me/` refines it, and
@@ -109,7 +108,7 @@ final class TableScreenProvider
   /// table's lobby) goes out at the same time, so a player still there sees
   /// their screen one round trip after the app opens. `/me/table/` decides;
   /// a seat it does not name is dropped (one read spent).
-  const TableScreenProvider._()
+  TableScreenProvider._()
     : super(
         from: null,
         argument: null,

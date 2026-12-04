@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show kMinInteractiveDimension;
+import 'package:material_ui/material_ui.dart' show kMinInteractiveDimension;
 import 'package:flutter/painting.dart';
 
 import '../layout/space.dart';

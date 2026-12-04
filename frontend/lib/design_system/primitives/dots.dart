@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';

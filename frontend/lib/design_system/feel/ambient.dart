@@ -198,7 +198,7 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticking = TickerMode.of(context);
+    _ticking = TickerMode.valuesOf(context).enabled;
     _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _sync();
   }

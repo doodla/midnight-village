@@ -1,5 +1,5 @@
 import '../../../helpers/finger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
@@ -333,13 +333,9 @@ void main() {
         await tester.pump();
         expect(find.byType(NightStoryView), findsNothing, reason: 'let go');
         await s.settle(tester);
-        expect(
-          _bodies(s, '/night-results/seen/'),
-          [
-            {'seen': (me['night_results'] as List).length},
-          ],
-          reason: 'the first hold is the ack, once',
-        );
+        expect(_bodies(s, '/night-results/seen/'), [
+          {'seen': (me['night_results'] as List).length},
+        ], reason: 'the first hold is the ack, once');
       }
       await s.close(tester);
     });

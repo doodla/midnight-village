@@ -136,7 +136,7 @@ SeatSeed seatSeed(Ref ref) => SeatSeed();
 /// that moved: the new screen's socket opening reads `/me/table/`
 /// ([askWhere]), and a game that refuses this player reads it too.
 void seatFromServer(Ref ref, int userId, MyTable seat) {
-  if (!ref.exists(myTableProvider)) return;
+  if (!ref.read(myTableProvider.exists)) return;
   ref.read(seatSeedProvider)._put(userId, seat);
   ref.invalidate(myTableProvider);
 }
@@ -156,7 +156,7 @@ void seatFromServer(Ref ref, int userId, MyTable seat) {
 /// the read out is replaced by a new one (Riverpod keeps only the newest).
 /// Nothing holds `/me/table/`: nothing is asked.
 void askWhere(Ref ref, {bool Function(MyTable? table)? settledBy}) {
-  if (!ref.exists(myTableProvider)) return;
+  if (!ref.read(myTableProvider.exists)) return;
   final now = ref.read(myTableProvider);
   if (now.isLoading && settledBy != null) {
     late final ProviderSubscription<AsyncValue<MyTable?>> out;
@@ -175,7 +175,7 @@ void askWhere(Ref ref, {bool Function(MyTable? table)? settledBy}) {
 
 /// [askWhere] from a widget (no question to compare with: a host change).
 void askWhereIn(ProviderContainer container) {
-  if (container.exists(myTableProvider)) {
+  if (container.read(myTableProvider.exists)) {
     container.invalidate(myTableProvider);
   }
 }

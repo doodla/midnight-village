@@ -12,7 +12,7 @@ part of 'home_numbers.dart';
 /// answers.
 
 @ProviderFor(onlineStats)
-const onlineStatsProvider = OnlineStatsProvider._();
+final onlineStatsProvider = OnlineStatsProvider._();
 
 /// 01's "{n} at tables" (`GET /stats/online/`, no login), retried until it
 /// answers.
@@ -27,7 +27,7 @@ final class OnlineStatsProvider
     with $FutureModifier<OnlineStats>, $FutureProvider<OnlineStats> {
   /// 01's "{n} at tables" (`GET /stats/online/`, no login), retried until it
   /// answers.
-  const OnlineStatsProvider._()
+  OnlineStatsProvider._()
     : super(
         from: null,
         argument: null,
@@ -59,7 +59,7 @@ String _$onlineStatsHash() => r'605d2ef9c1938e98a3b256234ec6981446cc6347';
 /// lost last game": null when signed out or with no finished game.
 
 @ProviderFor(lastGame)
-const lastGameProvider = LastGameProvider._();
+final lastGameProvider = LastGameProvider._();
 
 /// This player's last finished game, for 01's "You won last game" / "You
 /// lost last game": null when signed out or with no finished game.
@@ -74,7 +74,7 @@ final class LastGameProvider
     with $FutureModifier<RecentGame?>, $FutureProvider<RecentGame?> {
   /// This player's last finished game, for 01's "You won last game" / "You
   /// lost last game": null when signed out or with no finished game.
-  const LastGameProvider._()
+  LastGameProvider._()
     : super(
         from: null,
         argument: null,
@@ -107,7 +107,7 @@ String _$lastGameHash() => r'0c2a882f13815d96015b753ec579fb9bb63cb5c8';
 /// elsewhere; null when neither (then the table shows its code alone).
 
 @ProviderFor(appOrigin)
-const appOriginProvider = AppOriginProvider._();
+final appOriginProvider = AppOriginProvider._();
 
 /// Where this app is served from, for the link a QR code and Share carry:
 /// the page's own address on the web; `--dart-define=PUBLIC_ORIGIN=...`
@@ -118,7 +118,7 @@ final class AppOriginProvider extends $FunctionalProvider<Uri?, Uri?, Uri?>
   /// Where this app is served from, for the link a QR code and Share carry:
   /// the page's own address on the web; `--dart-define=PUBLIC_ORIGIN=...`
   /// elsewhere; null when neither (then the table shows its code alone).
-  const AppOriginProvider._()
+  AppOriginProvider._()
     : super(
         from: null,
         argument: null,
@@ -154,12 +154,12 @@ final class AppOriginProvider extends $FunctionalProvider<Uri?, Uri?, Uri?>
 String _$appOriginHash() => r'6c280ef3459c94466b109397268aa32977f91c1e';
 
 @ProviderFor(shareLink)
-const shareLinkProvider = ShareLinkProvider._();
+final shareLinkProvider = ShareLinkProvider._();
 
 final class ShareLinkProvider
     extends $FunctionalProvider<ShareLink, ShareLink, ShareLink>
     with $Provider<ShareLink> {
-  const ShareLinkProvider._()
+  ShareLinkProvider._()
     : super(
         from: null,
         argument: null,

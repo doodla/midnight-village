@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';

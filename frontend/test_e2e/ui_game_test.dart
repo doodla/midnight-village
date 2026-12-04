@@ -214,11 +214,10 @@ void main() {
 
       final results = (await r.api(() => t.me(alice)))['night_results'] as List;
       expect(results.first['revealed_info']['target_name'], 'Bob');
-      expect(
-        (results.last['revealed_info']['roles'] as List).toSet(),
-        {'Werewolf', 'Tanner'},
-        reason: 'her copied Seer looked at Left and Right',
-      );
+      expect((results.last['revealed_info']['roles'] as List).toSet(), {
+        'Werewolf',
+        'Tanner',
+      }, reason: 'her copied Seer looked at Left and Right');
       await r.talkAndVote(t, accuse: 'Bob');
     });
   });

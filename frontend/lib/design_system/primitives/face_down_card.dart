@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../feel/card_flight.dart';
 import '../feel/press.dart';
@@ -463,7 +463,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
             children: [
               ArtPicture(context.cardBack),
               // Over the card's eye, clear of the token on its lower edge.
-              if (_hold(context, width) case final over?) over,
+              ?_hold(context, width),
             ],
           ),
         ),

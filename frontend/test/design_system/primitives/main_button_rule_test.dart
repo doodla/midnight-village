@@ -1,7 +1,7 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/nudge.dart';
@@ -164,7 +164,7 @@ void main() {
       expect(taps, 0);
       expect(
         tester.getSemantics(find.byType(PrimaryButton)),
-        containsSemantics(label: 'Pick a name', hint: 'Pick first'),
+        isSemantics(label: 'Pick a name', hint: 'Pick first'),
       );
       semantics.dispose();
     });

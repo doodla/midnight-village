@@ -2,7 +2,7 @@
 // dawn ground, the lantern as the one light. The cards are stand-ins (a paper
 // piece with a name and a portrait: the real card is piece 2's); everything
 // else is the part itself.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';

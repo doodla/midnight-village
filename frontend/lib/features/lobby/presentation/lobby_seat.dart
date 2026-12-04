@@ -78,7 +78,7 @@ mixin _LobbySeat on _$LobbyNotifier {
   /// deal, a late `game_started` for a game it is in or past) changes
   /// nothing: an event never moves the screen back (the model's `late`).
   bool _alreadyIn(String gameId) =>
-      ref.exists(myTableProvider) &&
+      ref.read(myTableProvider.exists) &&
       ref.read(myTableProvider).value?.gameId == gameId;
 
   /// Puts this phone in the game [gameId] just started: the deal's answer or
