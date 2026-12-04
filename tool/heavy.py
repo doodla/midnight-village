@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """The queue every heavy command goes through, so a machine is never asked for more than it has.
@@ -152,7 +152,7 @@ def is_held(path: Path) -> bool:
 def read_info(path: Path) -> dict:
     try:
         return json.loads(path.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
@@ -318,7 +318,7 @@ def members(session: int) -> list[int]:
             fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
             if int(fields[3]) == session and fields[0] != "Z":
                 found.append(int(entry.name))
-        except (OSError, IndexError, ValueError):
+        except OSError, IndexError, ValueError:
             continue
     return found
 
@@ -336,11 +336,11 @@ def tree_memory_mb(session: int) -> int:
                 for line in text.splitlines()
                 if line.startswith("Pss:")
             )
-        except (OSError, StopIteration):
+        except OSError, StopIteration:
             try:
                 fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
                 total_kb += int(fields[21]) * (os.sysconf("SC_PAGE_SIZE") // 1024)
-            except (OSError, IndexError, ValueError):
+            except OSError, IndexError, ValueError:
                 continue
     return total_kb // 1024
 
@@ -349,7 +349,7 @@ def signal_all(session: int, number: int) -> None:
     for pid in members(session):
         try:
             os.kill(pid, number)
-        except (ProcessLookupError, PermissionError):
+        except ProcessLookupError, PermissionError:
             pass
 
 
@@ -398,7 +398,7 @@ def die_with_parent() -> None:
         ctypes.CDLL("libc.so.6", use_errno=True).prctl(
             1, signal.SIGKILL
         )  # PR_SET_PDEATHSIG
-    except (OSError, AttributeError):
+    except OSError, AttributeError:
         pass
 
 

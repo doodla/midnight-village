@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Check only what this change touches: seconds to a couple of minutes.
@@ -144,7 +144,7 @@ def dart_imports(path: Path, lib: Path, package: str) -> set[Path]:
     """Files this Dart file imports, exports or holds as parts."""
     try:
         text = path.read_text()
-    except (UnicodeDecodeError, OSError):
+    except UnicodeDecodeError, OSError:
         return set()
     found = set()
     for target in DART_DIRECTIVE.findall(text):
@@ -217,7 +217,7 @@ def frontend_tests(
             if here not in reads_samples:
                 try:
                     reads_samples[here] = "contract_samples" in here.read_text()
-                except (UnicodeDecodeError, OSError):
+                except UnicodeDecodeError, OSError:
                     reads_samples[here] = False
             if reads_samples[here]:
                 return True

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Move the branches Vercel deploys from: only forward, only to a green main, server first.
@@ -100,7 +100,7 @@ def fetch_json(url: str, headers: dict[str, str]) -> tuple[int, object]:
             status, raw = resp.status, resp.read()
     except urllib.error.HTTPError as e:
         status, raw = e.code, e.read()
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except urllib.error.URLError, TimeoutError, OSError:
         return 0, None
     try:
         return status, json.loads(raw)

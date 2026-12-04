@@ -55,7 +55,7 @@ def redis_answers(url: str) -> bool:
     import redis  # channels_redis's own client
 
     client = redis.Redis.from_url(
-        url, socket_timeout=TIMEOUT, socket_connect_timeout=TIMEOUT
+        url, socket_timeout=TIMEOUT, socket_connect_timeout=TIMEOUT, protocol=2
     )
     try:
         return client.ping() is True

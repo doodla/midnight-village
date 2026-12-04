@@ -1,6 +1,6 @@
 [environment]
 python = "backend/.venv"
-python-version = "3.12"
+python-version = "3.14"
 root = ["backend"]
 extra-paths = ["tool", "tool/phone_frames", "tool/chrome_bench", "tool/tap_hold", "tool/phone_timing", ".claude/hooks", ".claude/hooks/lib", ".claude/guardrails", ".claude/guardrails/tests", "frontend/tool", "frontend/tool/layers"]
 
