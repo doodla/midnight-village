@@ -7,6 +7,8 @@
 
     just speed-verdict <base> [<head>] [--moments a,b] [--runs N] [--cpu C] [--out dir]
     just speed-verdict --list                      the moments, from the script itself
+    just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS=--wasm ...
+                                                   one checkout, two builds
 
 `base` and `head` are git refs; `head` defaults to this working tree (uncommitted
 changes and all). Each ref gets a checkout of its own (a cached worktree), its app built
@@ -67,7 +69,27 @@ def options():
     a.add_argument("--cpu", type=float, default=4, help="CPU slowdown (4)")
     a.add_argument("--out", default="", help="where the runs and the verdict go")
     a.add_argument("--list", action="store_true", help="print the moments and stop")
+    for side in ("base", "head"):
+        a.add_argument(
+            f"--{side}-env",
+            action="append",
+            default=[],
+            metavar="NAME=value",
+            help=f"set for {side}'s build and runs only (again for more), e.g."
+            " PHONE_FRAMES_FLAGS=--wasm (run.sh's settings)",
+        )
     return a
+
+
+def env_of(items):
+    """{NAME: value} from --base-env/--head-env's NAME=value items."""
+    out = {}
+    for item in items:
+        name, eq, value = item.partition("=")
+        if not eq or not name:
+            raise SystemExit(f"[speed-verdict] {item!r} is not NAME=value")
+        out[name] = value
+    return out
 
 
 def git(*args, cwd=ROOT):
@@ -129,19 +151,27 @@ def port_for(place):
 
 
 class Side:
-    def __init__(self, label, ref, sha, place):
+    def __init__(self, label, ref, sha, place, env=None):
+        self.env = env or {}
+        if self.env:
+            label += " with " + " ".join(f"{k}={v}" for k, v in self.env.items())
         self.label, self.ref, self.sha, self.place = label, ref, sha, place
         self.port = port_for(place)
         self.runs = []
 
     def describe(self):
-        return {"ref": self.ref, "commit": self.sha, "checkout": str(self.place)}
+        out = {"ref": self.ref, "commit": self.sha, "checkout": str(self.place)}
+        return {**out, "env": self.env} if self.env else out
+
+    def same_build(self, other):
+        return self.place == other.place and self.env == other.env
 
 
 def phone_frames(side, out, name, extra):
     """One call of run.sh for a side: (exit code, the json it wrote or None, its log)."""
     env = {
         **os.environ,
+        **side.env,
         "PHONE_FRAMES_FRONTEND": str(side.place / "frontend"),
         "PHONE_FRAMES_BACKEND": str(side.place),
         "PHONE_FRAMES_PORT": str(side.port),
@@ -216,6 +246,7 @@ def main(argv):
     if args.runs < 2:
         print("[speed-verdict] a verdict needs at least 2 runs a side", file=sys.stderr)
         return 2
+    base_env, head_env = env_of(args.base_env), env_of(args.head_env)
     if not os.environ.get("HEAVY_SLOT"):
         # Every slot of the heavy queue for the whole verdict: nothing runs beside it.
         heavy = [sys.executable, str(ROOT / "tool" / "heavy.py"), "--alone"]
@@ -226,18 +257,30 @@ def main(argv):
     started = time.monotonic()
     base_sha = commit(args.base)
     base = Side(
-        f"{args.base} ({base_sha[:7]})", args.base, base_sha, checkout(base_sha)
+        f"{args.base} ({base_sha[:7]})",
+        args.base,
+        base_sha,
+        checkout(base_sha),
+        base_env,
     )
     if args.head:
         head_sha = commit(args.head)
         head = Side(
-            f"{args.head} ({head_sha[:7]})", args.head, head_sha, checkout(head_sha)
+            f"{args.head} ({head_sha[:7]})",
+            args.head,
+            head_sha,
+            checkout(head_sha),
+            head_env,
         )
     else:
         head_sha = git("rev-parse", "HEAD")
         dirty = " + changes" if git("status", "--porcelain") else ""
         head = Side(
-            f"this tree ({head_sha[:7]}{dirty})", "working tree", head_sha, ROOT
+            f"this tree ({head_sha[:7]}{dirty})",
+            "working tree",
+            head_sha,
+            ROOT,
+            head_env,
         )
     when = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = Path(args.out or ROOT / "frontend" / "build" / "speed_verdict" / when)
@@ -255,7 +298,7 @@ def main(argv):
     # Each side once: its build (cached by content) and its map pass.
     for label, side in sides.items():
         maps = out / f"{label}.map.json"
-        if side is head and base.place == head.place:
+        if side is head and base.same_build(head):
             maps.write_text((out / "base.map.json").read_text())
             continue
         print(f"[speed-verdict] {label}: build and map pass", flush=True)

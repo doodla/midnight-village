@@ -177,6 +177,60 @@ BENCH: tuple[Break, ...] = (
             f"{BENCH_TESTS}::OpensTest.test_every_open_is_an_entry_numbered_in_the_order_opened",
         ),
     ),
+    Break(
+        name="drawing_thread_busy_is_judged_from_the_moments_start",
+        promise="the-wall",
+        why="a moment that crosses the drawing thread's last event in a cut trace gets"
+        " the busy time of only the part before it, a number too small said as fact",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "w is None or b > w.last_end()",
+                "w is None or a > w.last_end()",
+                within="drawing",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CutAnywhereTest.test_a_cut_trace_says_what_the_whole_one_says_or_that_it_does_not_know",
+        ),
+    ),
+    Break(
+        name="no_drawing_thread_is_printed_as_zero",
+        promise="the-wall",
+        why="a build that draws on the main thread is said to have a drawing thread"
+        " that did nothing (0 ms), as if the worker were idle",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                '        return {**UNKNOWN, "no_drawing_thread": True}',
+                '        return {**UNKNOWN, "worker_busy_ms": 0, "worker_kinds_ms": {},'
+                ' "worker_groups_ms": {}}',
+                within="drawing",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::CausesMainTest.test_the_drawing_thread_line_says_its_number_none_or_not_in_the_trace",
+            f"{BENCH_TESTS}::MomentsTest.test_a_build_without_a_drawing_thread_says_so_never_zero",
+        ),
+    ),
+    Break(
+        name="an_answer_is_pictured_before_it_is_drawn",
+        promise="the-wall",
+        why="the map pass keeps the screen before the step as the step's answer (its"
+        " words were in semantics, not yet drawn), so on a fast page the answer is"
+        " 'on the screen before it began' and the run is lost",
+        edits=(
+            Edit(
+                "tool/phone_frames/checks.py",
+                "    if differs(before, now) <= ANSWER_DIFF:\n        return False\n",
+                "",
+                within="drawn",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_speed_verdict.py::MapAnswers.test_an_answer_in_semantics_before_it_is_drawn_is_kept_once_drawn",
+        ),
+    ),
 )
 
 JOBS: tuple[Break, ...] = (

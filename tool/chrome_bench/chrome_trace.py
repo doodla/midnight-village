@@ -18,7 +18,8 @@ every task of every thread. This reads it without Chrome:
 - `functions(pid, tid, a, b)`: where the script time went, from the profiler's
   samples: each sampled function's own time, named through the build's source map
   (`SourceMap`) when the build has one (a release build's names are shortened), and
-  the drawing library's (CanvasKit's) own names through its `canvaskit.js.symbols`.
+  the drawing library's own names (CanvasKit's, or a --wasm build's skwasm) through
+  its `.js.symbols`; the Dart of a --wasm build is main.dart.wasm, a group of its own.
 - `gpu_busy(a, b)`: the graphics process's main thread busy time. On this machine it
   draws in software (SwiftShader), so the number says how much drawing was asked
   for, not what a phone's chip would take.
@@ -252,10 +253,14 @@ GROUPS = (
             "SkBlitter",
         ),
     ),
-    ("drawing library: the rest", ("CanvasKit: ",)),
+    ("drawing library: the rest", ("CanvasKit: ", "skwasm: ")),
     (
         "drawing library: its calls into the browser (WebGL)",
-        ("canvaskit.js", "(wasm-to-js)", "(js-to-wasm)"),
+        ("canvaskit.js", "skwasm.js", "(wasm-to-js)", "(js-to-wasm)"),
+    ),
+    (
+        "Dart compiled to wasm (the app, Flutter, its engine)",
+        ("main.dart.wasm", "main.dart.mjs"),
     ),
     ("the frame's hand-over to the graphics process", ("canvaskit/surface.dart",)),
     ("the app's own code", ("midnight_village/",)),
@@ -362,7 +367,7 @@ class Trace:
                 self.marks.append((e["name"], e["ts"], e.get("pid"), e.get("tid")))
             elif ph == "P" and e["name"] in ("Profile", "ProfileChunk"):
                 chunks[(e["pid"], e["id"])].append(e)
-        self.procs = procs
+        self.procs, self.names = procs, names
         # Chrome said its buffer filled (capture.py leaves this file beside the trace):
         # the trace stops early, and nothing after its last event is known.
         self.partial = os.path.exists(str(path) + PARTIAL)
@@ -406,8 +411,12 @@ class Trace:
         if frame.get("codeType") == "other" or not url:
             return fn if fn.startswith("(") else f"({fn or 'native'})"
         if frame.get("codeType") == "wasm" or fn.startswith("wasm-function"):
+            file = url.rsplit("/", 1)[-1]
             index = fn[len("wasm-function[") : -1]
-            return "CanvasKit: " + self.wasm.get(index, fn)
+            for lib, said in (("canvaskit", "CanvasKit: "), ("skwasm", "skwasm: ")):
+                if file.startswith(lib):
+                    return said + self.wasm.get(index, fn)
+            return f"{file} {fn}"
         if "canvaskit" in url:
             return "canvaskit.js " + fn
         if url.endswith("main.dart.js") and self.map:

@@ -10,6 +10,15 @@
 # PHONE_FRAMES_FRONTEND=<a frontend folder> measures another checkout's app, and
 # PHONE_FRAMES_BACKEND=<a checkout> serves another checkout's server
 # (`just speed-verdict` uses both: one checkout per side).
+# PHONE_FRAMES_DEFINES="NAME=value ..." adds --dart-define's, PHONE_FRAMES_FLAGS="..."
+# adds other `flutter build web` flags (e.g. --wasm), and PHONE_FRAMES_HEADERS="Name:
+# value; Name: value" are sent by the app's file server on every response. All three
+# are in the build's stamp; a build with flags or defines is kept in a folder of its
+# own (frontend/build/phone_frames_<hash>/), so each such build is kept beside the plain one.
+# The try-it builds (docs/dev/chrome-performance.md, "The try-it builds"):
+#   /next/:      PHONE_FRAMES_FLAGS="--wasm" PHONE_FRAMES_HEADERS="Cross-Origin-Opener-Policy:
+#                same-origin; Cross-Origin-Embedder-Policy: credentialless" just phone-frames ...
+#   /next-msaa/: PHONE_FRAMES_DEFINES="flutter.canvaskit.msaa=true" just phone-frames ...
 # It stops everything it started when it ends, however it ends.
 # Not in the required checks: it needs Chrome, a web build and a few minutes.
 set -euo pipefail
@@ -19,6 +28,13 @@ case " $* " in
   *" --list "*) exec uv run --quiet --no-project "$root/tool/phone_frames/script.py" "$@" ;;
 esac
 front=${PHONE_FRAMES_FRONTEND:-$root/frontend}
+IFS=';' read -ra parts <<< "${PHONE_FRAMES_HEADERS:-}"
+for part in ${parts[@]+"${parts[@]}"}; do
+  case "$part" in
+    *[![:space:]]*:*) ;;
+    *[![:space:]]*) echo "[phone-frames] PHONE_FRAMES_HEADERS is \"Name: value; Name: value\": '$part' has no ':'"; exit 2 ;;
+  esac
+done
 free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 # The backend's own port, a free one, so two runs never meet on one backend
 # (the build names its server: a new port is a new build unless pinned).
@@ -63,22 +79,29 @@ set -m
 backend=$!
 set +m
 
-web="$front/build/phone_frames/web"
 # PHONE_FRAMES_DEFINES="NAME=value ...": more --dart-define's for the build, e.g.
 # FIELD_QUIET=true for the live app's quiet field recorder (a build here has no
 # commit, so it is off unless asked: lib/design_system/perf/field_start.dart).
 defines=()
 for define in ${PHONE_FRAMES_DEFINES:-}; do defines+=("--dart-define=$define"); done
+flags=()
+for flag in ${PHONE_FRAMES_FLAGS:-}; do flags+=("$flag"); done
+headers=${PHONE_FRAMES_HEADERS:-}
+kind="${PHONE_FRAMES_DEFINES:-}|${PHONE_FRAMES_FLAGS:-}"
+folder=phone_frames
+if [ "$kind" != "|" ]; then folder="phone_frames_$(printf '%s' "$kind" | sha1sum | cut -c1-8)"; fi
+web="$front/build/$folder/web"
 inputs=(lib web pubspec.yaml pubspec.lock assets)
 tree=$(cd "$front" && git rev-parse "${inputs[@]/#/HEAD:./}" | sha1sum | cut -c1-12)
 # The link a table's QR carries: one origin, never visited, so two films draw one QR
 # (the page's own origin has this run's free port in it).
 link=http://phone-frames.invalid
 stamp="$tree-$(git -C "$front" status --porcelain -- "${inputs[@]}" | sha1sum | cut -c1-8)-$api_port-$link-${PHONE_FRAMES_DEFINES:-}"
+if [ -n "${PHONE_FRAMES_FLAGS:-}$headers" ]; then stamp="$stamp-flags:${PHONE_FRAMES_FLAGS:-}-headers:$headers"; fi
 if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
   echo "[phone-frames] building the web app (release, as tool/vercel_build.sh) for it"
   rm -rf "$web"
-  (cd "$front" && flutter build web --release --dart-define=ENV=prod \
+  (cd "$front" && flutter build web ${flags[@]+"${flags[@]}"} --release --dart-define=ENV=prod \
     --dart-define=API_ORIGIN="http://127.0.0.1:$api_port" --dart-define=BUILD_COMMIT= \
     --dart-define=PUBLIC_ORIGIN="$link" \
     ${defines[@]+"${defines[@]}"} \
@@ -89,14 +112,18 @@ fi
 uv run --quiet --no-project python -I -c '
 import http.server, os, sys
 root, port = sys.argv[1], int(sys.argv[2])
+extra = [h.split(":", 1) for h in sys.argv[3].split(";") if h.strip()]
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s, *a, **k): super().__init__(*a, directory=root, **k)
     def send_head(s):
         if not os.path.exists(s.translate_path(s.path)): s.path = "/index.html"
         return super().send_head()
+    def end_headers(s):
+        for name, value in extra: s.send_header(name.strip(), value.strip())
+        super().end_headers()
     def log_message(s, *a): pass
 http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
-' "$web" "$app_port" &
+' "$web" "$app_port" "$headers" &
 server=$!
 
 for _ in $(seq 1 120); do

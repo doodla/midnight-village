@@ -11,6 +11,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import asyncio
+import base64
 import importlib.util
 import json
 import os
@@ -295,6 +296,83 @@ class MeasuredSteps(unittest.TestCase):
         self.assertIn("it sent no POST", caught.exception.why)
 
 
+FOOTER = {"x": 146, "y": 847, "w": 258, "h": 50, "label": "Play again"}
+# The shares `checks.differs` measured on the lost run's pictures: the vote's footer at
+# "1 of 4 locked" against "4 of 4 locked" differs by 0.0146, under ANSWER_DIFF.
+SHARES = {frozenset({"1 of 4 locked", "4 of 4 locked"}): 0.0146}
+
+
+def share(a, b):
+    return 0.0 if a == b else SHARES.get(frozenset({a, b}), 0.9)
+
+
+class MapPage:
+    """A page whose screen is drawn after its semantics: each crop shows the next
+    screen (a picture here is the words it shows)."""
+
+    measuring = False
+    inflight = 0
+    sent = ()
+
+    def __init__(self, screens):
+        self.screens = list(screens)
+        page = self
+
+        class Inner:
+            async def evaluate(self, js, arg=None):
+                if js == page_probe.FIND_ANY:
+                    return {**FOOTER, "role": "button"}
+                if "window.__pf.seen" in js:
+                    return {"Play again": 1.0}
+                return 1e9
+
+            async def screenshot(self, clip=None, **_k):
+                words = page.screens[0]
+                if clip and len(page.screens) > 1:
+                    page.screens.pop(0)
+                return words.encode()
+
+        self.page = Inner()
+
+    async def want(self, markers):
+        return None
+
+    async def seen(self, *_a):
+        return "Play again"
+
+
+def mapped_end_board(after):
+    page = MapPage(["1 of 4 locked", *after])
+    r = moments.Run(Args(), page, None, {}, False)
+
+    async def trigger():
+        return None
+
+    async def no_wait(_s):
+        return None
+
+    with (
+        mock.patch.object(moments.asyncio, "sleep", no_wait),
+        mock.patch.object(checks, "png", bytes.decode),
+        mock.patch.object(checks, "cut", lambda img, box, k=1.0: img),
+        mock.patch.object(checks, "differs", share),
+    ):
+        asyncio.run(r.event("end board", trigger, ["Play again"]))
+    answer = r.expect["end board"]["answer"]
+    return answer and base64.b64decode(answer["png"]).decode()
+
+
+class MapAnswers(unittest.TestCase):
+    def test_an_answer_in_semantics_before_it_is_drawn_is_kept_once_drawn(self):
+        # g1 Drunk's end board: semantics said "Play again" while the vote still showed.
+        after = ["4 of 4 locked", "4 of 4 locked", "Play again", "Play again"]
+        self.assertEqual(mapped_end_board(after), "Play again")
+
+    def test_an_answer_that_never_changes_is_not_kept(self):
+        with mock.patch.object(checks, "ANSWER_DRAWN_MOST", 0.2):
+            self.assertIsNone(mapped_end_board(["4 of 4 locked"]))
+
+
 class TheCommand(unittest.TestCase):
     def test_list_prints_the_scripts_moments_without_a_browser(self):
         done = subprocess.run(
@@ -407,6 +485,35 @@ class TheCommand(unittest.TestCase):
                 verdict_run.wait()
                 go.write_text("x")
                 other.wait(timeout=BOUND)
+
+    def test_one_checkout_two_builds_each_side_gets_only_its_own_settings(self):
+        env = speed_verdict.env_of(["PHONE_FRAMES_FLAGS=--wasm", "X=a=b"])
+        self.assertEqual(env, {"PHONE_FRAMES_FLAGS": "--wasm", "X": "a=b"})
+        with self.assertRaises(SystemExit):
+            speed_verdict.env_of(["--wasm"])
+        base = speed_verdict.Side("main", "HEAD", "abc", ROOT)
+        head = speed_verdict.Side(
+            "main", "HEAD", "abc", ROOT, {"PHONE_FRAMES_FLAGS": "--wasm"}
+        )
+        self.assertFalse(base.same_build(head))
+        self.assertTrue(base.same_build(speed_verdict.Side("x", "HEAD", "abc", ROOT)))
+        self.assertIn("PHONE_FRAMES_FLAGS=--wasm", head.label)
+        seen = {}
+
+        def run(cmd, env, **_k):
+            seen.setdefault("envs", []).append(env)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        clean = {k: v for k, v in os.environ.items() if k != "PHONE_FRAMES_FLAGS"}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(speed_verdict.subprocess, "run", run),
+            mock.patch.dict(os.environ, clean, clear=True),
+        ):
+            for side in (base, head):
+                speed_verdict.phone_frames(side, Path(tmp), "x", [])
+        self.assertNotIn("PHONE_FRAMES_FLAGS", seen["envs"][0])
+        self.assertEqual(seen["envs"][1]["PHONE_FRAMES_FLAGS"], "--wasm")
 
     def test_the_exit_code_is_the_measurements_not_the_verdicts(self):
         better = [{"verdict": "better"}, {"verdict": "worse"}, {"verdict": "level"}]

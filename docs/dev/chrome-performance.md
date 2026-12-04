@@ -18,6 +18,20 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   (first visits and repeat visits, the files and bytes fetched; `--trace` says what the open was spent on).
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
 
+### The try-it builds
+
+Each is built and served the way its link is (both settings are in the build's stamp):
+
+- `/next/` (wasm, served cross-origin isolated):
+  `PHONE_FRAMES_FLAGS="--wasm" PHONE_FRAMES_HEADERS="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless" just phone-frames --cpu 4 --games 1 --out f.json`
+- `/next-msaa/`: `PHONE_FRAMES_DEFINES="flutter.canvaskit.msaa=true" just phone-frames --cpu 4 --games 1 --out f.json`
+- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS=--wasm --head-env "PHONE_FRAMES_HEADERS=..."`
+  (`--base-env` sets the other side; each side gets only its own settings).
+
+The wasm build draws on a thread of its own (the drawing thread). causes.py prints
+`drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
+a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
+
 ### What the lab can and cannot say
 
 The lab has no graphics chip: Chrome draws in software in its graphics process, and the page waits for it
