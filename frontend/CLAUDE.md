@@ -37,17 +37,13 @@ just flutter-golden-update          # Update the golden baselines in test/design
   owner's decision (its README says why and how to replace it).
 - **The scanner is behind `CodeScanner`**: a test or a gallery picture brings its own
   (`frontend/test/helpers/fake_code_scanner.dart`, `TableSetup.pump(scanner:)`), never the plugin.
-- **Test fonts**: real Gloock and Figtree are loaded in tests; `Roboto` is a Figtree stand-in.
 - **An app left open renews itself, assets are held to the last release, a tool reuses the web
   build**: `frontend/docs/app-rules.md`, "An app left open".
 
 ## Server payloads in tests
 
-Every mocked HTTP body and socket event is built from `contract_samples/` and checked against
-the samples of its own situation; a request with no mock fails the test; domain objects come
-from `FromSample`, never a constructor with made-up values (`fixture_sources_test.dart` fails
-any test that goes around this). Night inputs come from recorded samples (`recordedMe`). A test
-about malformed input says so (`offContract: true`). After a payload change: `just samples`,
+Built from `contract_samples/` and checked (`frontend/test/helpers/contract/README.md`;
+`fixture_sources_test.dart` fails a way around it). After a payload change: `just samples`,
 then fix the fixtures that fail.
 
 ## The app's rules (one line each; the long form: `frontend/docs/app-rules.md`)
@@ -88,6 +84,5 @@ GitHub draws every state strict at 360 and 390 wide (`just screens 360 strict`);
 
 A screen state is declared once, as a `ScreenEntry` (`frontend/test_screens/catalogue/`): from
 it come its picture in `just screens` and its sweep in the tests (nothing cut, overflows or
-overlaps; the main button reachable; every tap labelled, 48 to touch). A test presses a
-tap target with `pressLikeAFinger` (`frontend/test/helpers/finger.dart`); a plain `tester.tap`
-fails.
+overlaps; the main button reachable; every tap labelled, 48 to touch). Test rules:
+`frontend/test/README.md`.

@@ -59,7 +59,8 @@ This is **one-directional** — Werewolves do **not** know who the Minion is.
 - The Minion wins with the Werewolf team
 - If the Minion is eliminated but no Werewolf is eliminated, the Werewolf team (including the dead Minion) **still wins**
 - If there are **no Werewolves among players** (all Werewolf cards in center):
-  the Minion wins if at least one non-Minion player is eliminated.
+  the Minion wins if at least one non-Minion player is eliminated, unless the only player eliminated is the
+  Tanner: then the Tanner wins alone (voting-and-resolution.md, Minion Special Rules).
   The Minion loses if no one is eliminated or if only the Minion is eliminated.
 - If the Minion's card is swapped during the night, the player who now holds the Minion card did NOT see the Werewolves — the information is tied to the player who woke up, not the card
 
