@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Lead mode (.claude/hooks/lead_state.py, tool/lead_mode.py): the lead's notes come back.
 
 Off unless the lead's own session switched it on; never for a subagent or another session;

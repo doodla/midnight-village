@@ -105,7 +105,7 @@ class HomeGate extends ConsumerWidget {
     }
     return switch (auth) {
       // The saved account is being read back: 01's village and title, and
-      // "One moment" while a try got no answer (it is made again by itself).
+      // the lantern out while a try got no answer (made again by itself).
       // Never 01's form, whose Join would make a second account. Back leaves:
       // the seat is the server's, and reopening reads it back.
       AuthInitial(:final unanswered) => (

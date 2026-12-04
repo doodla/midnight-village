@@ -44,6 +44,7 @@ import '../helpers/fake_wakelock_service.dart';
 import '../helpers/live_game_setup.dart';
 import '../helpers/mock_http_client.dart';
 import '../helpers/mock_websocket.dart';
+import '../helpers/said.dart';
 
 /// Opening the app as a player who has a seat: how many requests go out
 /// before their screen (the floor, pinned), and that a saved account is
@@ -442,7 +443,7 @@ void main() {
       await phone.open(tester);
       await _until(
         tester,
-        () => find.text(BannerCopy.offline).evaluate().isNotEmpty,
+        () => said(BannerCopy.offline).evaluate().isNotEmpty,
       );
       expect(find.byType(OpeningWait), findsOneWidget);
       expect(find.byType(JoinView), findsNothing);
@@ -484,7 +485,7 @@ void main() {
       await phone.open(tester);
       await _until(
         tester,
-        () => find.text(BannerCopy.offline).evaluate().isNotEmpty,
+        () => said(BannerCopy.offline).evaluate().isNotEmpty,
       );
       await tester.pump(testHealTiming.maxRetry);
       await tester.pump(testHealTiming.maxRetry);
@@ -830,7 +831,7 @@ void main() {
             .any((e) => (e.widget as JoinView).name == 'Ana'),
       );
 
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       expect(phone.sent, isNot(contains('POST /auth/guest/')));
       expect(phone.sent, isNot(contains('POST /lobbies/')));
       await phone.close(tester);

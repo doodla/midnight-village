@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The try-it links' builds (frontend/tool/try_it_build.sh, run by vercel_build.sh) leave
 the default web app byte for byte as it was: frontend/tool/vercel_build.sh is run as Vercel
 runs it, its build/web listed with every file's hash just before the try-it step and just

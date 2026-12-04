@@ -14,6 +14,7 @@ import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // A tap that leads to another screen is freed when its write has been
 // answered and the read of the next screen is failing: the phone says "One
@@ -25,8 +26,8 @@ void failTable(TableSetup s) =>
     s.http.answer('GET', '/me/table/', 'Server Error', status: 503);
 
 void main() {
-  testWidgets('the app\'s first /me/table/ failing: "One moment" with "Try '
-      'again", which reads it now (signed in, no link)', (tester) async {
+  testWidgets('the app\'s first /me/table/ failing: the lantern out with '
+      '"Try again", which reads it now (signed in, no link)', (tester) async {
     late TableSetup setup;
     setup = await TableSetup.pump(
       tester,
@@ -34,7 +35,7 @@ void main() {
       before: (s) => failTable(s),
     );
     await setup.settle(tester);
-    expect(find.text(BannerCopy.offline), findsOneWidget);
+    expect(said(BannerCopy.offline), findsOneWidget);
     expect(find.text(JoinCopy.startTable), findsNothing, reason: 'not 01');
     final reads = setup.count('GET', '/me/table/');
 
@@ -43,7 +44,7 @@ void main() {
     await setup.settle(tester);
     expect(setup.count('GET', '/me/table/'), greaterThan(reads));
     expect(find.text(JoinCopy.startTable), findsOneWidget, reason: '01');
-    expect(find.text(BannerCopy.offline), findsNothing);
+    expect(said(BannerCopy.offline), findsNothing);
     await setup.close(tester);
   });
 
@@ -52,7 +53,7 @@ void main() {
     ('Join', JoinCopy.join),
   ]) {
     testWidgets('$way: answered, then the seat cannot be read: the button is '
-        'freed and the app says "One moment" with "Try again"; sent once', (
+        'freed and the lantern goes out with "Try again"; sent once', (
       tester,
     ) async {
       final start = way == 'Start a table';
@@ -82,7 +83,7 @@ void main() {
       await setup.settle(tester);
       await setup.settle(tester);
 
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
       expect(find.text(BannerCopy.tryAgain), findsOneWidget);
       expect(
         find.byType(JoinScreen),
@@ -126,14 +127,14 @@ void main() {
       isEmpty,
     );
     expect(find.text(TableCopy.start), findsNothing, reason: 'past 02');
-    expect(find.text(BannerCopy.offline), findsNothing);
+    expect(said(BannerCopy.offline), findsNothing);
     expect(setup.count('POST', '/onuw/lobbies/${setup.code}/start/'), 1);
     await setup.close(tester);
   });
 
   testWidgets('Leave at 02: busy until 01 is named (no live gap after the '
       'answer); answered, then the seat cannot be read: Leave is freed and '
-      '"One moment" with "Try again" reads again, never leaving twice', (
+      '"Try again" by the lantern reads again, never leaving twice', (
     tester,
   ) async {
     final setup = await TableSetup.pump(
@@ -166,7 +167,7 @@ void main() {
     reads.releaseAll();
     await setup.settle(tester);
     await setup.settle(tester);
-    expect(find.text(BannerCopy.offline), findsWidgets);
+    expect(said(BannerCopy.offline), findsWidgets);
     expect(find.text(BannerCopy.tryAgain), findsWidgets);
     expect(setup.count('POST', path), 1);
     await setup.close(tester);
@@ -206,7 +207,7 @@ void main() {
     s.http.answer('POST', path, s.playedAgain());
     // `/me/table/` fails from the moment the play-again reaches the server:
     // before it, the table's slow poll (50 ms here, 15 s on a phone) would
-    // fail under the finger and show "One moment" on the end board, which is
+    // fail under the finger and put the end board's lantern out, which is
     // another test's (read_failing on the end board).
     s.http.answerEach(
       method: 'POST',
@@ -228,7 +229,7 @@ void main() {
       await tester.pump(Duration.zero);
     }
     expect(s.screenOn(tester), AppScreen.table);
-    expect(find.text(BannerCopy.offline), findsNothing);
+    expect(said(BannerCopy.offline), findsNothing);
     expect(
       s.http.requests.where((r) => r.path == '/me/table/').length,
       reads,

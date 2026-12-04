@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -17,6 +18,7 @@ import 'package:midnight_village/features/game/presentation/shell/talk_square.da
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 
 import '../../../helpers/finger.dart';
+import '../../../helpers/said.dart';
 import '../../../helpers/shell_setup.dart';
 
 // No touch on the talk is lost to the dawn, and none answers later than on
@@ -192,7 +194,7 @@ void main() {
   });
 
   testWidgets('the talk\'s /me/ failing: the dawn lands on the talk\'s own '
-      'waiting frame, its wait drawn whole, "One moment" said, as on main', (
+      'waiting frame, its wait drawn whole, the lantern out, as on main', (
     tester,
   ) async {
     final s = await _atNight(tester);
@@ -215,7 +217,8 @@ void main() {
       expect(find.byType(DawnSky), findsNothing, reason: 'landed by $check');
       _whole(tester, find.byType(Waiting), '$check');
     }
-    expect(find.text(BannerCopy.offline), findsOneWidget);
+    _whole(tester, find.byType(HangingLantern), 'the end');
+    expect(said(BannerCopy.offline), findsOneWidget);
     await s.close(tester);
   });
 }

@@ -54,8 +54,8 @@ then fix the fixtures that fail.
   a choose is never sent twice for a turn.
 - **Every request a player's tap makes goes through `playerRequest`**, and the tapped control
   shows it (`Pending`); a write outside it does not build. ("Requests")
-- **Every place the app waits is `Waiting`**, in the frame of the screen it waits for; a failure
-  is one quiet line on the control (`Notice`). ("Waits")
+- **Every place the app waits is `Waiting`**, in the frame of the screen it waits for; lost is
+  the lantern out (`LostSign`), a refusal one quiet line (`Notice`). ("Waits")
 - **A screen's main action never sits silently disabled**: `.locked(onLockedTap:)`,
   `.waiting(reason:)`, or a label that says what to do (`main_button_rule_test.dart`). ("Main buttons")
 - **Every fetch a screen depends on heals**: retried with backoff or polled until its reason ends

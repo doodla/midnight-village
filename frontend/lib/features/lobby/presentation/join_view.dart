@@ -334,16 +334,18 @@ class _JoinViewState extends State<JoinView> {
                       // the picture): no second pool round the name.
                       Nudge(
                         key: _nameNudge,
-                        child: SkinField.paper(
-                          controller: _name,
-                          focusNode: _nameFocus,
-                          hint: JoinCopy.nameHint,
-                          semanticLabel: JoinCopy.nameHint,
-                          autofocus: widget.name.isEmpty,
-                          maxLength: JoinView.nameLength,
-                          inputFormatters: [_NameFormatter()],
-                          textInputAction: TextInputAction.go,
-                          onSubmitted: (_) => _nameEntered(link),
+                        child: LanternEdge(
+                          child: SkinField.paper(
+                            controller: _name,
+                            focusNode: _nameFocus,
+                            hint: JoinCopy.nameHint,
+                            semanticLabel: JoinCopy.nameHint,
+                            autofocus: widget.name.isEmpty,
+                            maxLength: JoinView.nameLength,
+                            inputFormatters: [_NameFormatter()],
+                            textInputAction: TextInputAction.go,
+                            onSubmitted: (_) => _nameEntered(link),
+                          ),
                         ),
                       ),
                       // A refusal stays where the eye is: between the name and

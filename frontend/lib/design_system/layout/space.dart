@@ -53,9 +53,6 @@ abstract final class Sizes {
   /// The scanner's window (01b), at most this wide and always square.
   static const viewfinderLargest = 320.0;
 
-  /// The busy mark standing under the code in the scanner's window.
-  static const viewfinderBusy = 32.0;
-
   /// The least room for 02's code beside its QR code; with less, they stack.
   static const joinCodeBeside = 100.0;
 
@@ -93,10 +90,14 @@ abstract final class Sizes {
   /// A card's slot in 03's count, the players' and the centre's.
   static const deckSlot = Size(12, 16);
 
-  /// The sign of life of a wait: three paper lanterns of this width, and the
-  /// gap between them.
-  static const waitLantern = 22.0;
-  static const waitGap = 18.0;
+  /// The one lantern of a wait (`HangingLantern`): its body's width, and
+  /// the cord it hangs on below the edge it comes from.
+  static const hangLantern = 30.0;
+  static const hangCord = 28.0;
+
+  /// The least a hanging lantern is, and the width of the screen's own
+  /// (`ScreenLantern`): one of the family, not a speck.
+  static const hangLanternLeast = 18.0;
 
   /// How far the eye is from the screen, for a part of it turning on its
   /// hinge (`PartedScreen`): its far edge is drawn smaller.
@@ -187,17 +188,21 @@ abstract final class Motion {
   static const groundIn = Duration(milliseconds: 2030);
   static const groundArrives = Duration(milliseconds: 170);
 
-  /// A wait's sign of life (`WaitingSign`) comes in after this: an answer
-  /// that arrives sooner shows no sign at all, so a quick load never
-  /// flashes one. It delays the sign only, never what is loading.
+  /// A wait's lantern (`Waiting`) comes down after this: an answer that
+  /// arrives sooner shows no lantern at all, so a quick load never flashes
+  /// one. It delays the lantern only, never what is loading.
   static const signAfter = Duration(milliseconds: 300);
 
-  /// A wait that has lasted this long is named once, plainly
-  /// (`BannerCopy.slow`): the server is slow, nothing is wrong.
-  static const slowAfter = Duration(seconds: 5);
+  /// One swing of a lit lantern there and back (`HangingLantern`), while
+  /// something is on its way.
+  static const swing = Duration(milliseconds: 1700);
 
-  /// One round of the sign of life: three paper lanterns lifting in turn.
-  static const waitLoop = Duration(milliseconds: 1500);
+  /// The one curl of smoke from a lantern that goes out, rising once.
+  static const smoke = Duration(milliseconds: 1300);
+
+  /// One breath of the light inside a pressed button while its tap is on
+  /// its way (`BusyGlow`).
+  static const breath = Duration(milliseconds: 1200);
 
   static const curve = Curves.easeOutCubic;
 

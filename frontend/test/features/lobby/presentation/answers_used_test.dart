@@ -9,6 +9,7 @@ import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/live_game_setup.dart' show recordedMe;
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // The requests a way in sends, counted (audit, Part 3, "Requests in a
 // row"): an answer that says where the player sits is used, never read
@@ -175,7 +176,7 @@ void main() {
 
     await pressLikeAFinger(tester, find.text(JoinCopy.join));
     await setup.settle(tester);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
 
     setup.http.answer(
       'POST',

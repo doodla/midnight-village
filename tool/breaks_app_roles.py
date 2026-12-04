@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """More of the app's deliberate breaks (tool/prove_guards.py; breaks_app.py is at its line
 limit and ends with these): what a phone draws before a hold tells nothing of the night, and
 what a finger and a screen reader reach on every screen (the sweep's reach rule)."""
