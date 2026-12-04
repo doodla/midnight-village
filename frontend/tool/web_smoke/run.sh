@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# `just web-smoke`: builds the web app for release (as tool/vercel_build.sh does, against
+# `just web-smoke`: builds the web app for release (as tool/vercel_build.sh does, WebAssembly
+# and JavaScript, against
 # a server that is not there: the page opens on 01 with nothing signed in), then opens the
 # built page in Chromium through tool/web_smoke/smoke.cjs: a first visit, a return and a
 # deploy (a second build served in the first one's place).
@@ -27,7 +28,7 @@ trap cleanup EXIT
 if [ -z "$out" ]; then
   tmp="$(mktemp -d)"
   out="$tmp/web"
-  flutter build web --release --dart-define=ENV=prod \
+  flutter build web --wasm --release --no-web-resources-cdn --dart-define=ENV=prod \
     --dart-define=API_ORIGIN=http://127.0.0.1:9 \
     --dart-define=BUILD_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --output "$out" >/dev/null
 fi

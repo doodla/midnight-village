@@ -47,7 +47,8 @@ function resolve(routes, url, exists) {
     if (!match) continue;
     Object.assign(headers, route.status ? {} : route.headers || {});
     if (route.status && route.headers && route.headers.Location) {
-      return { redirect: { status: route.status, location: route.headers.Location }, headers };
+      const location = route.headers.Location.replace(/\$(\d+)/g, (_, n) => match[Number(n)] || '');
+      return { redirect: { status: route.status, location }, headers };
     }
     if (route.dest) {
       at = route.dest;

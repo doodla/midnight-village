@@ -15,10 +15,12 @@ cd "$(dirname "$0")/.."
 # One line per link: its name (its path), its own flutter flags, the headers
 # frontend/vercel.json gives it ("Name: value; Name: value"). vercel.json must agree
 # (tool/web_smoke/routes.test.cjs). Adding or removing a link is one line here and its
-# rules there.
+# rules there. /classic/ is the app as it was built before the default became
+# WebAssembly: that command exactly, with its own base href
+# (.claude/guardrails/tests/test_try_it_build.py).
 links=(
-  "next | --wasm | Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"
-  "next-msaa | --dart-define=flutter.canvaskit.msaa=true |"
+  "classic | |"
+  "next-msaa | --no-web-resources-cdn --dart-define=flutter.canvaskit.msaa=true |"
 )
 
 # A link that fails is left out, never half there: each is built and checked in
@@ -36,8 +38,7 @@ for link in "${links[@]}"; do
   read -ra own <<<"$flags"
   work="$PWD/build/try_it/$name"
   rm -rf "$work" "build/web/$name"
-  if ! flutter build web --release --no-web-resources-cdn --base-href "/$name/" "${own[@]}" \
-    "$@" --output "$work"; then
+  if ! flutter build web --release --base-href "/$name/" "${own[@]}" "$@" --output "$work"; then
     left_out "$name" "flutter build web failed"
     continue
   fi

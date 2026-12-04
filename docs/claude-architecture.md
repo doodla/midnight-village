@@ -56,9 +56,11 @@ Not part of the wall: the release and live-check workflows, told in `docs/dev/de
 default app as it was: `test_try_it_build.py` lists every file and hash of `frontend/build/web` around
 the try-it step of `vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in
 "Web page smoke"); with the stand-in failing one link, or putting the `/debug` toolbar in one,
-the default still deploys and only that link is left out. `test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own
-routing-utils: every default address answers as before, and only a link's declared headers
-are added. `test_workflows.py` allows one `/<link>/index.html` rewrite per link before the app's.
+the default still deploys and only that link is left out. The default is the WebAssembly build
+(`--wasm`); `/classic/` is checked byte for byte against the build the default was, a failed
+default or a toolbar in its WebAssembly alone fails the deploy. `test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own
+routing-utils: every default address answers as before with the two isolation headers, and
+each link has exactly its declared headers. `test_workflows.py` allows one `/<link>/index.html` rewrite per link before the app's.
 
 **Words added.** `tool/words_added.py` (in `just guard-edits`): a copy class with more words
 than on main needs a line under `Words added` in the pull request's description

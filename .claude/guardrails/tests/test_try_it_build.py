@@ -2,11 +2,14 @@
 """The try-it links' builds (frontend/tool/try_it_build.sh, run by vercel_build.sh) leave
 the default web app byte for byte as it was: frontend/tool/vercel_build.sh is run as Vercel
 runs it, its build/web listed with every file's hash just before the try-it step and just
-after, and at the end; everything outside the links' folders (build/web/next/, ...) must be
-the same files with the same hashes. The default build's command must be today's; each
-link's the same defines with its own flags, its page must register no service worker.
+after, and at the end; everything outside the links' folders (build/web/classic/, ...) must
+be the same files with the same hashes. The default build is WebAssembly with the
+JavaScript build beside it; each link's the same defines with its own flags, its page must
+register no service worker. /classic/ is the default as it was built before: that command,
+and with the real Flutter that command's output byte for byte, apart from its base href,
+its worker and the build's random worker version.
 A link that fails to build or carries the /debug toolbar is left out whole and the default
-deploys; the toolbar in the default still fails the deploy.
+deploys; the toolbar in the default, or a default that fails to build, fails the deploy.
 
 Here (GitHub's backend job, no Flutter) `flutter` is a stand-in that records what it is
 asked and writes a build from frontend/web/ as Flutter's templating does. With
@@ -37,8 +40,10 @@ DEFINES = [
     f"--dart-define=API_ORIGIN={API}",
     f"--dart-define=BUILD_COMMIT={COMMIT}",
 ]
-TODAY = ["build", "web", "--release", *DEFINES]
-TRY_IT = ["build", "web", "--release", "--no-web-resources-cdn", "--base-href"]
+TODAY = ["build", "web", "--wasm", "--release", "--no-web-resources-cdn", *DEFINES]
+BEFORE = ["build", "web", "--release", *DEFINES]
+TRY_IT = ["build", "web", "--release", "--base-href"]
+CLASSIC = "classic"
 
 
 def links() -> list[tuple[str, list[str]]]:
@@ -84,9 +89,10 @@ if asked("STAND_IN_FAILS"):
     (out / "canvaskit").mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text("half")
     sys.exit("Target dart2wasm failed: stand-in")
+toolbar = Path("lib/features/debug/presentation/debug_toolbar_screen.dart").read_text()
+marker = re.search(r"debugToolbarShipMarker = '(.*)'", toolbar).group(1)
 if asked("STAND_IN_TOOLBAR"):
-    toolbar = Path("lib/features/debug/presentation/debug_toolbar_screen.dart").read_text()
-    said += re.search(r"debugToolbarShipMarker = '(.*)'", toolbar).group(1)
+    said += marker
 bootstrap = Path("web/flutter_bootstrap.js").read_text()
 for key, value in {
     "{{flutter_js}}": "/* flutter.js */ navigator.serviceWorker.register;",
@@ -111,7 +117,8 @@ files = {
     "assets/AssetManifest.bin.json": "[]",
 }
 if "--wasm" in args:
-    files |= {"main.dart.wasm": said, "main.dart.mjs": "mjs", "canvaskit/skwasm.wasm": "skwasm"}
+    wasm = said + (marker if asked("STAND_IN_WASM_TOOLBAR") else "")
+    files |= {"main.dart.wasm": wasm, "main.dart.mjs": "mjs", "canvaskit/skwasm.wasm": "skwasm"}
 for name, text in files.items():
     (out / name).parent.mkdir(parents=True, exist_ok=True)
     (out / name).write_text(text)
@@ -215,6 +222,36 @@ def real_home(home: Path) -> None:
     (home / "flutter").symlink_to(Path(found).resolve().parents[1])
 
 
+def without(args: list[str], *flags: str) -> list[str]:
+    """`args` with each of `flags` and the value after it taken out."""
+    kept, skip = [], False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg in flags:
+            skip = True
+        else:
+            kept.append(arg)
+    return kept
+
+
+def files_of(folder: Path) -> dict[str, bytes]:
+    return {
+        f.relative_to(folder).as_posix(): f.read_bytes()
+        for f in folder.rglob("*")
+        if f.is_file()
+    }
+
+
+def same_version(files: dict[str, bytes]) -> dict[str, bytes]:
+    """Flutter writes a random service worker version into each build's bootstrap."""
+    for name in ("index.html", "flutter_bootstrap.js"):
+        files[name] = re.sub(
+            rb'var version = "\d+";', b'var version = "";', files[name]
+        )
+    return files
+
+
 def outside_links(files: dict) -> dict:
     return {
         k: v
@@ -293,6 +330,7 @@ class TheDefaultBuildIsAsItWas(Built):
         before, after, end = self.at["before"], self.at["after"], self.at["end"]
         self.assertIn("index.html", before)
         self.assertIn("main.dart.js", before)
+        self.assertIn("main.dart.wasm", before)
         self.assertEqual(outside_links(before), before)
         changed = sorted(
             k
@@ -330,7 +368,7 @@ class TheDefaultBuildIsAsItWas(Built):
                 self.assertIn(f'<base href="/{name}/">', page)
 
     def test_every_build_carries_the_same_server_and_commit(self):
-        names = ["main.dart.js"] + [
+        names = ["main.dart.js", "main.dart.wasm"] + [
             f"{name}/main.dart.{'wasm' if '--wasm' in flags else 'js'}"
             for name, flags in LINKS
             if not (REAL and "--wasm" in flags)
@@ -353,15 +391,82 @@ class TheDefaultBuildIsAsItWas(Built):
             want = [*TRY_IT, f"/{name}/", *flags, *DEFINES, "--output"]
             self.assertEqual(asked[: len(want)], want)
 
+    @unittest.skipIf(REAL, "what the stand-in was asked")
+    def test_classic_is_asked_for_the_build_the_default_was(self):
+        builds = [a for a in self.flutter if a[:2] == ["build", "web"]]
+        names = [name for name, _ in LINKS]
+        self.assertIn(CLASSIC, names, "the list in frontend/tool/try_it_build.sh")
+        asked = builds[1 + names.index(CLASSIC)]
+        self.assertEqual(
+            without(asked, "--base-href", "--output"),
+            BEFORE,
+            "/classic/ must be built as the default was before it became WebAssembly",
+        )
 
-FAILS = [name for name, flags in LINKS if "--wasm" in flags]
+    @unittest.skipUnless(REAL, "the real Flutter's output")
+    def test_classic_is_byte_for_byte_the_build_the_default_was(self):
+        out = self.scratch / "before"
+        made = subprocess.run(
+            ["flutter", *BEFORE, "--output", str(out)],
+            cwd=self.frontend,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(made.returncode, 0, made.stderr[-3000:])
+        old = same_version(files_of(out))
+        old.pop("flutter_service_worker.js")
+        classic = same_version(files_of(self.web / CLASSIC))
+        self.assertEqual(classic.pop("commit.txt"), (COMMIT + "\n").encode())
+        classic["index.html"] = (
+            classic["index.html"]
+            .replace(f'<base href="/{CLASSIC}/">'.encode(), b'<base href="/">')
+            .replace(b"var workers = null;", b"var workers = navigator.serviceWorker;")
+        )
+        differ = sorted(
+            k for k in set(old) | set(classic) if old.get(k) != classic.get(k)
+        )
+        self.assertEqual(differ, [], f"/{CLASSIC}/ is not the build the default was")
+
+    @unittest.skipUnless(REAL, "the real Flutter's output")
+    def test_the_toolbar_check_finds_the_toolbar_in_a_debug_webassembly_build(self):
+        out = self.scratch / "dev"
+        dev = [*TODAY[: TODAY.index(DEFINES[0])], "--dart-define=ENV=dev"]
+        made = subprocess.run(
+            ["flutter", *dev, "--output", str(out)],
+            cwd=self.frontend,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(made.returncode, 0, made.stderr[-3000:])
+        toolbar = (FRONTEND / COPIED[3]).read_text()
+        found = re.search(r"debugToolbarShipMarker = '(.*)'", toolbar)
+        assert found, COPIED[3]
+        marker = found.group(1).encode()
+        for name in ("main.dart.wasm", "main.dart.js"):
+            self.assertIn(marker, (out / name).read_bytes(), name)
+        (out / "main.dart.js").write_bytes(b"")
+        checked = subprocess.run(
+            ["bash", "tool/check_release_has_no_debug.sh", str(out)],
+            cwd=self.frontend,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(checked.returncode, 0, checked.stdout)
+        self.assertIn("contains the debug toolbar", checked.stderr)
+
+
+FAILS = [LINKS[0][0]]
 NAME, FLAGS = LINKS[-1]
-OWN_FLAG = next(f for f in FLAGS if all(f not in flags for _, flags in LINKS[:-1]))
+OWN_FLAG = next(
+    f
+    for f in FLAGS
+    if f not in TODAY and all(f not in flags for _, flags in LINKS[:-1])
+)
 
 
 @unittest.skipIf(REAL, "the stand-in fails a build on purpose")
 class ALinkThatFailsToBuildIsLeftOut(Built):
-    stand_in = {"STAND_IN_FAILS": "--wasm"}
+    stand_in = {"STAND_IN_FAILS": f"/{FAILS[0]}/"}
 
     def test_the_default_deploys_without_it_and_the_other_links_with_it(self):
         self.assertTrue(FAILS and len(FAILS) < len(LINKS), FAILS)
@@ -393,6 +498,24 @@ class TheDebugToolbarInTheDefaultStopsTheDeploy(Built):
     def test_vercel_build_fails(self):
         self.assertNotEqual(self.done.returncode, 0, self.said)
         self.assertIn("contains the debug toolbar", self.said)
+
+
+@unittest.skipIf(REAL, "the stand-in ships the toolbar on purpose")
+class TheDebugToolbarInTheDefaultsWebAssemblyAloneStopsTheDeploy(Built):
+    stand_in = {"STAND_IN_WASM_TOOLBAR": "default"}
+
+    def test_vercel_build_fails(self):
+        self.assertNotEqual(self.done.returncode, 0, self.said)
+        self.assertIn("contains the debug toolbar", self.said)
+
+
+@unittest.skipIf(REAL, "the stand-in fails a build on purpose")
+class TheDefaultThatFailsToBuildStopsTheDeploy(Built):
+    stand_in = {"STAND_IN_FAILS": "default"}
+
+    def test_vercel_build_fails_before_any_link(self):
+        self.assertNotEqual(self.done.returncode, 0, self.said)
+        self.assertEqual(self.lists, [], "the try-it step ran after the default failed")
 
 
 if __name__ == "__main__":

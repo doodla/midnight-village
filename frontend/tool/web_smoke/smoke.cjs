@@ -4,7 +4,8 @@
 // rewrite, else 404; its headers on top of Vercel's default of
 // revalidating every file). A first visit loads, a return loads (from
 // Flutter's service worker), and a second build served in the first one's
-// place (a deploy) runs on its first open; a table's link
+// place (a deploy) runs on its first open, each cross-origin isolated and drawing
+// with WebAssembly on its own thread; a table's link
 // (`/join/<code>`) opens the app, as a return and as a first visit that
 // registers the whole site's worker; a made-up picture is a 404 and
 // `/commit.txt` is the commit built; and an app left open on the old build
@@ -34,36 +35,56 @@ const { compile, resolve } = require('./routes.cjs');
 const routes = compile();
 
 const build = path.resolve(process.argv[2] || 'build/web');
-if (!fs.existsSync(path.join(build, 'main.dart.js'))) {
-  console.error(`web-smoke: no build at ${build}`);
-  process.exit(2);
+// The deployed build is both: WebAssembly (main.dart.mjs loads main.dart.wasm) where
+// the browser runs it, JavaScript (main.dart.js) elsewhere (tool/vercel_build.sh).
+const CODE = ['main.dart.js', 'main.dart.mjs', 'main.dart.wasm'];
+const SCRIPTS = ['main.dart.js', 'main.dart.mjs'];
+for (const name of CODE) {
+  if (!fs.existsSync(path.join(build, name))) {
+    console.error(`web-smoke: no ${name} in ${build} (a --wasm build: tool/web_smoke/run.sh)`);
+    process.exit(2);
+  }
 }
-if (!fs.readFileSync(path.join(build, 'main.dart.js'), 'utf8').includes(COMMIT_A)) {
-  console.error(`web-smoke: the build was not made with BUILD_COMMIT=${COMMIT_A} (tool/web_smoke/run.sh)`);
-  process.exit(2);
+for (const name of ['main.dart.js', 'main.dart.wasm']) {
+  if (!fs.readFileSync(path.join(build, name)).includes(COMMIT_A)) {
+    console.error(`web-smoke: ${name} was not made with BUILD_COMMIT=${COMMIT_A} (tool/web_smoke/run.sh)`);
+    process.exit(2);
+  }
 }
 
-// Deploys of the same build, told apart by a line at the end of main.dart.js
-// (`window.mvBuild`) and the commit compiled into it. B's service worker lists
-// its main.dart.js with the new hash and its page a new worker version, as a
-// real deploy that changed the app would: the worker updates and drops the
-// old copy. `commit` is what /commit.txt says; `appCommit` the build id inside
-// the app (C: a shell that is still the old build's under the new commit.txt).
+// Deploys of the same build, told apart by a line at the end of its scripts
+// (`window.mvBuild`) and the commit compiled into it (as text in both builds, the
+// same length: the WebAssembly stays whole). B's service worker lists the changed
+// files with their new hashes and its page a new worker version, as a real deploy
+// that changed the app would: the worker updates and drops the old copy. `commit`
+// is what /commit.txt says; `appCommit` the build id inside the app (C: a shell
+// that is still the old build's under the new commit.txt).
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'web-smoke-'));
 const md5 = (file) => crypto.createHash('md5').update(fs.readFileSync(file)).digest('hex');
+function swap(bytes, from, to) {
+  const parts = [];
+  let at = 0;
+  for (let i = bytes.indexOf(from); i >= 0; i = bytes.indexOf(from, at)) {
+    parts.push(bytes.subarray(at, i), to);
+    at = i + from.length;
+  }
+  parts.push(bytes.subarray(at));
+  return Buffer.concat(parts);
+}
 function deploy(name, version, commit, appCommit = commit) {
   const dir = path.join(root, name);
   fs.cpSync(build, dir, { recursive: true });
-  const main = path.join(dir, 'main.dart.js');
-  fs.writeFileSync(main, fs.readFileSync(main, 'utf8').split(COMMIT_A).join(appCommit));
-  fs.appendFileSync(main, `\n;window.mvBuild=${JSON.stringify(name)};\n`);
-  fs.writeFileSync(path.join(dir, 'commit.txt'), `${commit}\n`);
   const worker = path.join(dir, 'flutter_service_worker.js');
-  const text = fs.readFileSync(worker, 'utf8').replace(
-    /"main\.dart\.js": "[0-9a-f]+"/,
-    `"main.dart.js": "${md5(main)}"`,
-  );
+  let text = fs.readFileSync(worker, 'utf8');
+  for (const code of CODE) {
+    const file = path.join(dir, code);
+    fs.writeFileSync(file, swap(fs.readFileSync(file), Buffer.from(COMMIT_A), Buffer.from(appCommit)));
+    if (SCRIPTS.includes(code)) fs.appendFileSync(file, `\n;window.mvBuild=${JSON.stringify(name)};\n`);
+    const key = code.replace(/\./g, '\\.');
+    text = text.replace(new RegExp(`"${key}": "[0-9a-f]+"`), `"${code}": "${md5(file)}"`);
+  }
   fs.writeFileSync(worker, text);
+  fs.writeFileSync(path.join(dir, 'commit.txt'), `${commit}\n`);
   const index = path.join(dir, 'index.html');
   fs.writeFileSync(
     index,
@@ -158,16 +179,27 @@ async function open(context, url, label) {
     .then(() => true, () => false);
   const state = await page.evaluate(async () => {
     const r = await navigator.serviceWorker.getRegistration();
+    const skwasm = window._flutter_skwasmInstance;
     return {
       build: window.mvBuild ?? null,
       controlled: navigator.serviceWorker.controller != null,
       worker: r?.active?.scriptURL?.split('/').pop() ?? null,
+      isolated: window.crossOriginIsolated,
+      drawing: skwasm && skwasm.wasmMemory && skwasm.wasmMemory.buffer instanceof SharedArrayBuffer
+        ? 'skwasm on its own thread' : skwasm ? 'skwasm' : window.flutterCanvasKit ? 'canvaskit' : 'unknown',
     };
   });
   if (process.env.WEB_SMOKE_DEBUG) console.log(JSON.stringify(state), logs.join(' | '));
   console.log(`     ${label}: ${painted ? `first frame in ${Date.now() - started} ms` : 'no first frame'}, ` +
-    `build ${state.build}, served by the worker: ${state.controlled}`);
+    `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}`);
   return { page, painted, errors, navigations, ...state };
+}
+
+// The default app: WebAssembly drawing on its own thread, which needs the page
+// cross-origin isolated (frontend/vercel.json), on every visit, worker or not.
+function onItsThread(seen, what) {
+  check(seen.isolated === true && seen.drawing === 'skwasm on its own thread',
+    `${what} is cross-origin isolated and draws on its own thread (${seen.isolated}, ${seen.drawing})`);
 }
 
 // The tab comes back to the foreground: what Flutter turns into the app's
@@ -194,13 +226,15 @@ async function liveBuild(page, want, ms = 30000) {
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://localhost:${server.address().port}/`;
-  const browser = await chromium.launch();
+  // Headless Chrome draws WebGL in software (SwiftShader).
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const context = await browser.newContext();
   try {
     // 1. A first visit: the app paints, nothing waited for.
     const first = await open(context, url, 'first visit');
     check(first.painted && first.build === 'A', 'a first visit loads the app');
     check(!first.controlled, 'a first visit is not held by a service worker');
+    onItsThread(first, 'a first visit');
     // The worker is registered once the app's own start is in.
     let registered = false;
     for (let i = 0; i < 120 && !registered; i++) {
@@ -218,6 +252,7 @@ async function liveBuild(page, want, ms = 30000) {
     const back = await open(context, url, 'return');
     check(back.painted && back.build === 'A', 'a return loads the app');
     check(back.controlled, 'a return is served by the service worker');
+    onItsThread(back, 'a return through the worker');
     check(back.errors.length === 0, `no page errors on the return ${back.errors.join(' | ')}`);
 
     await back.page.close();
@@ -227,18 +262,21 @@ async function liveBuild(page, want, ms = 30000) {
     const deployed = await open(context, url, 'first open after a deploy');
     check(deployed.painted && deployed.build === 'B', 'the first open after a deploy runs the new build');
     check(deployed.errors.length === 0, `no page errors after the deploy ${deployed.errors.join(' | ')}`);
+    onItsThread(deployed, 'the first open after a deploy');
     await deployed.page.close();
 
     // 4. And it stays the new build, served by the new worker.
     const again = await open(context, url, 'return after the deploy');
     check(again.painted && again.build === 'B', 'a return after the deploy runs the new build');
     check(again.controlled, 'the new build is served by the service worker');
+    onItsThread(again, 'a return after the deploy');
     await again.page.close();
 
     // 5. A table's link (`/join/<code>`, a path) is the app too.
     const link = await open(context, `${url}join/ABCD`, 'a join link');
     check(link.painted && link.build === 'B', "a table's link opens the app");
     check(link.controlled, "a table's link is served by the service worker");
+    onItsThread(link, "a table's link through the worker");
     await link.page.close();
 
     // 5b. A file that is not there looks missing; commit.txt names the build;
@@ -308,6 +346,7 @@ async function liveBuild(page, want, ms = 30000) {
     const fresh = await browser.newContext();
     const linked = await open(fresh, `${url}join/ABCD`, 'a first visit by a join link');
     check(linked.painted && linked.build === 'B', "a first visit by a table's link loads the app");
+    onItsThread(linked, "a first visit by a table's link");
     let scope = null;
     for (let i = 0; i < 120 && scope == null; i++) {
       scope = await linked.page.evaluate(async () => {

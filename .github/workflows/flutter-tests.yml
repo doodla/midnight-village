@@ -509,12 +509,13 @@ jobs:
   # ─── Web page smoke ────────────────────────────────────────────────────────
   # The built web page in Chromium, served as Vercel serves it: a first visit
   # loads without waiting for the service worker, a return is served by it,
-  # and a second build served in its place runs on its first open (a deploy).
+  # and a second build served in its place runs on its first open (a deploy),
+  # each drawing with WebAssembly on its own thread.
   # `just web-smoke` (frontend/tool/web_smoke/), the same recipe as local.
   web-smoke:
     name: Web page smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: frontend

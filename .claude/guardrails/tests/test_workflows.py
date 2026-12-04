@@ -375,8 +375,7 @@ class WorkflowPublishing(unittest.TestCase):
 
     def test_vercel_redirects_the_short_address_to_the_asset(self):
         cfg = json.loads((ROOT / "frontend" / "vercel.json").read_text())
-        (redirect,) = cfg["redirects"]
-        self.assertEqual(redirect["source"], "/app")
+        (redirect,) = [r for r in cfg["redirects"] if r["source"] == "/app"]
         self.assertIs(redirect["permanent"], False)
         self.assertEqual(
             redirect["destination"],
@@ -384,7 +383,7 @@ class WorkflowPublishing(unittest.TestCase):
             "android-latest/midnight-village.apk",
         )
         # The single-page rewrite stays, last; Vercel answers redirects before rewrites.
-        # The ones before it are the try-it links' (/next/, ...), each to its own page.
+        # The ones before it are the try-it links' (/classic/, ...), each to its own page.
         *tried, rewrite = cfg["rewrites"]
         self.assertEqual(rewrite["destination"], "/index.html")
         for r in tried:

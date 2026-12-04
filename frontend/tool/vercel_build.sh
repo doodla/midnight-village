@@ -22,11 +22,14 @@ flutter pub get
 BUILD_COMMIT="${VERCEL_GIT_COMMIT_SHA:-}"
 defines=(--dart-define=ENV=prod --dart-define="API_ORIGIN=$API_ORIGIN"
   --dart-define="BUILD_COMMIT=$BUILD_COMMIT")
-flutter build web --release "${defines[@]}"
+# Both builds in one: WebAssembly drawing on its own thread, which Flutter's loader picks
+# where the browser can run it (cross-origin isolated by frontend/vercel.json), and the
+# JavaScript build everywhere else and for `?classic` (web/flutter_bootstrap.js).
+flutter build web --wasm --release --no-web-resources-cdn "${defines[@]}"
 printf '%s\n' "$BUILD_COMMIT" > build/web/commit.txt
 # Fail the deploy if the toolbar slipped in.
 bash tool/check_release_has_no_debug.sh build/web
-# The try-it links /next/, /next-msaa/ (docs/dev/deploy-vercel.md, "The try-it links"),
+# The try-it links /classic/, /next-msaa/ (docs/dev/deploy-vercel.md, "The try-it links"),
 # last: each writes its own folder of build/web only, and whatever they do the default
 # deploys (a link that fails or has the toolbar is left out, by name).
 bash tool/try_it_build.sh "${defines[@]}" || echo "TRY-IT FAILED: the try-it step stopped (exit $?); the app deploys without the links it had not finished." >&2

@@ -132,7 +132,7 @@ class AppStub(http.server.BaseHTTPRequestHandler):
     pages: dict = {}  # path prefix: the page served under it (each try-it link's own)
     serve_page_for_files = False
     rewrite_app_routes = True
-    headers_for: dict = {}  # path prefix: the headers vercel.json gives it
+    headers_for: dict = {}  # path prefix: the headers vercel.json gives it, the longest wins
     page = (
         b'<!DOCTYPE html><html><head><base href="/"></head><body>'
         b'<script src="flutter_bootstrap.js" async></script></body></html>'
@@ -155,15 +155,19 @@ class AppStub(http.server.BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/html" if body is page else "text/plain")
-        for prefix, extra in self.headers_for.items():
-            if self.path.startswith(prefix):
-                for key, value in extra.items():
-                    self.send_header(key, value)
+        prefixes = [p for p in self.headers_for if self.path.startswith(p)]
+        for key, value in self.headers_for.get(
+            max(prefixes, key=len, default=""), {}
+        ).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
 
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         pass
+
+
+WASM = b"\0asm\x01\0\0\0"
 
 
 def link_page(name: str) -> bytes:
@@ -178,10 +182,14 @@ def app_stub():
     AppStub.files = {}
     AppStub.serve_page_for_files = False
     AppStub.rewrite_app_routes = True
-    AppStub.headers_for = {f"/{name}/": h for name, h in try_it.links()}
+    AppStub.headers_for = {
+        "/": dict(try_it.ISOLATED),
+        **{f"/{name}/": h for name, h in try_it.links()},
+    }
     AppStub.pages = {f"/{name}/": link_page(name) for name, _ in try_it.links()}
     AppStub.built = {
         "/commit.txt": b"abc123\n",
+        "/main.dart.wasm": WASM,
         **{f"/{name}/commit.txt": b"abc123\n" for name, _ in try_it.links()},
     }
     yield f"http://127.0.0.1:{server.server_port}"
@@ -241,7 +249,7 @@ def test_the_join_link_answered_with_something_else_fails(app_stub):
 
 def test_each_try_it_link_answers_with_the_headers_its_line_declares(app_stub):
     names = [name for name, _ in try_it.links()]
-    assert "next" in names and "next-msaa" in names
+    assert "classic" in names and "next-msaa" in names
     try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
     try_it.check(app_stub, deployed_check.call, deployed_check.Failed, "abc123")
 
@@ -250,16 +258,16 @@ def test_a_try_it_link_answered_with_the_default_apps_page_fails(app_stub):
     AppStub.pages = {}  # the default's page took the link's address
     with pytest.raises(
         deployed_check.Failed,
-        match=r'link /next/: GET \S+/next/ .*<base href="/next/">',
+        match=r'link /classic/: GET \S+/classic/ .*<base href="/classic/">',
     ):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
 
 
 def test_a_try_it_link_whose_build_failed_fails_and_names_it(app_stub):
-    del AppStub.built["/next/commit.txt"]
+    del AppStub.built["/classic/commit.txt"]
     with pytest.raises(
         deployed_check.Failed,
-        match=r"link /next/: GET \S+/next/commit.txt answered 404",
+        match=r"link /classic/: GET \S+/classic/commit.txt answered 404",
     ):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
 
@@ -269,19 +277,40 @@ def test_a_try_it_link_built_from_another_commit_fails(app_stub):
     with pytest.raises(deployed_check.Failed, match=r"link /next-msaa/: .*'old456'"):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
     AppStub.built["/next-msaa/commit.txt"] = b"abc123\n"
-    with pytest.raises(deployed_check.Failed, match=r"link /next/: .*wanted def456"):
+    with pytest.raises(deployed_check.Failed, match=r"link /classic/: .*wanted def456"):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed, "def456")
 
 
-def test_a_try_it_link_without_its_headers_fails(app_stub):
-    AppStub.headers_for = {}
-    with pytest.raises(deployed_check.Failed, match=r"/next/ has the headers \{\}"):
+def test_a_try_it_link_given_the_apps_isolation_fails(app_stub):
+    del AppStub.headers_for["/classic/"]  # the default's headers rule reaches the link
+    with pytest.raises(
+        deployed_check.Failed,
+        match=r"/classic/ has the headers \{'Cross-Origin-Embedder-Policy'.*wanted \{\}",
+    ):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
 
 
-def test_the_apps_own_page_cross_origin_isolated_fails(app_stub):
-    AppStub.headers_for["/"] = {"Cross-Origin-Embedder-Policy": "credentialless"}
-    with pytest.raises(deployed_check.Failed, match=r"GET \S+/ has the headers"):
+@pytest.mark.parametrize("path", ["/", "/join/ABCD"])
+def test_the_app_without_its_isolation_fails(app_stub, path):
+    AppStub.headers_for[path] = {"Cross-Origin-Embedder-Policy": "credentialless"}
+    with pytest.raises(
+        deployed_check.Failed,
+        match=rf"the app: GET \S+{path} has the headers \{{'Cross-Origin-Embedder-Policy'"
+        r"[^}]*\}, wanted .*Cross-Origin-Opener-Policy.*drawing thread",
+    ):
+        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
+
+
+@pytest.mark.parametrize("served", [None, b"<!DOCTYPE html><html>flutter</html>"])
+def test_an_app_deployed_without_its_webassembly_build_fails(app_stub, served):
+    if served is None:
+        del AppStub.built["/main.dart.wasm"]
+    else:
+        AppStub.files = {"/main.dart.wasm": served}
+    with pytest.raises(
+        deployed_check.Failed,
+        match=r"the app's WebAssembly build: GET \S+/main.dart.wasm answered \d+",
+    ):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
 
 
@@ -310,6 +339,6 @@ def test_a_run_probes_the_join_link_of_the_table_it_opened(
         "the app and its server",
         "Start and Join",
     ]
-    assert "/next/ answered 404" in failures[0]
+    assert "/join/ABCD answered 404" in failures[0]
     assert "the table's link" in failures[1]
     assert Lobby.objects.count() == 0  # the failed probe still left the table

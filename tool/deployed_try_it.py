@@ -1,10 +1,12 @@
-"""The try-it links on the live app, a step of tool/deployed_check.py.
+"""The app's drawing thread and the try-it links on the live app, a step of
+tool/deployed_check.py.
 
-Each link of the one list in frontend/tool/try_it_build.sh (/next/, /next-msaa/, ...)
-answers its own page (its <base href>, not the app's), and a table's link under it too,
-with exactly the headers its line declares, and its commit.txt names the deployed commit:
-a link whose build failed (the app deploys without it) fails here, by name. The app's own
-page has none of the links' headers (only /next is cross-origin isolated).
+The app's page, and a table's link, is cross-origin isolated (frontend/vercel.json), and
+the WebAssembly build is there: without both it draws on the JavaScript build. Each link
+of the one list in frontend/tool/try_it_build.sh (/classic/, /next-msaa/, ...) answers its
+own page (its <base href>, not the app's), and a table's link under it too, with exactly
+the headers its line declares, and its commit.txt names the deployed commit: a link whose
+build failed (the app deploys without it) fails here, by name.
 """
 
 import json
@@ -12,7 +14,12 @@ import re
 from pathlib import Path
 
 LIST = Path(__file__).resolve().parents[1] / "frontend" / "tool" / "try_it_build.sh"
-ISOLATION = ("Cross-Origin-Opener-Policy", "Cross-Origin-Embedder-Policy")
+ISOLATED = {
+    "Cross-Origin-Embedder-Policy": "credentialless",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+ISOLATION = tuple(ISOLATED)
+WASM = b"\0asm"
 
 
 def links(text: str | None = None) -> list[tuple[str, dict[str, str]]]:
@@ -41,7 +48,7 @@ def check(app, call, failed, commit=None):
                 f"GET {app}/commit.txt answered {status}: no commit to hold the links to"
             )
         commit = raw.decode("utf-8", "replace").strip()
-    pages = [("the app", "/", "/", {})]
+    pages = [("the app", "/", "/", ISOLATED), ("the app", "/join/ABCD", "/", ISOLATED)]
     for name, headers in links():
         link = f"the try-it link /{name}/"
         pages += [
@@ -62,10 +69,22 @@ def check(app, call, failed, commit=None):
             )
         seen = {k: got.get(k) for k in sorted(keys) if got.get(k) is not None}
         if seen != wanted:
+            why = (
+                ": without them it draws on the JavaScript build, not on its own drawing thread"
+                if wanted is ISOLATED
+                else ""
+            )
             raise failed(
                 f"{who}: GET {app}{path} has the headers {seen}, wanted {wanted}"
-                " (frontend/vercel.json against the list in frontend/tool/try_it_build.sh)"
+                f" (frontend/vercel.json against the list in frontend/tool/try_it_build.sh){why}"
             )
+    status, _, raw = call("GET", f"{app}/main.dart.wasm", headers={"Accept": "*/*"})
+    if status != 200 or not raw.startswith(WASM):
+        raise failed(
+            f"the app's WebAssembly build: GET {app}/main.dart.wasm answered {status}"
+            f" {raw[:16]!r}, wanted WebAssembly: the deploy is not `flutter build web --wasm`"
+            " (frontend/tool/vercel_build.sh), so every phone draws on the JavaScript build"
+        )
     for name, _ in links():
         status, _, raw = call("GET", f"{app}/{name}/commit.txt")
         served = raw.decode("utf-8", "replace").strip()

@@ -9,7 +9,7 @@ const { read, compile, compileConfig, resolve, tryItLinks } = require('./routes.
 const routes = compile();
 // The files a build has: the shell, the code, a picture, the commit.
 const files = new Set([
-  '/index.html', '/main.dart.js', '/commit.txt', '/flutter_bootstrap.js', '/favicon.png',
+  '/index.html', '/main.dart.js', '/main.dart.wasm', '/main.dart.mjs', '/commit.txt', '/flutter_bootstrap.js', '/favicon.png',
   '/manifest.json', '/assets/AssetManifest.bin.json',
   '/assets/assets/skins/shadow_paper/roles/werewolf_lunge.webp',
   '/canvaskit/canvaskit.wasm', '/.well-known/assetlinks.json',
@@ -129,22 +129,38 @@ test('the try-it links leave every other address answered as before', () => {
   }
 });
 
-test('only a link that declares them is cross-origin isolated (/next), nothing else', () => {
-  for (const url of DEFAULT_PATHS) {
+// The default app draws with WebAssembly on its own thread, which needs the page
+// cross-origin isolated; the Android link file and the download redirect are not the app.
+const ISOLATED = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'credentialless',
+};
+const NOT_THE_APP = ['/.well-known/assetlinks.json', '/app'];
+
+test('the default app is cross-origin isolated, everywhere but its Android files', () => {
+  for (const url of [...DEFAULT_PATHS, '/main.dart.wasm', '/main.dart.mjs', '/canvaskit/skwasm.wasm']) {
     const { headers } = resolve(routes, url, exists);
-    for (const key of ISOLATION) assert.strictEqual(headers[key], undefined, `${url} ${key}`);
+    const want = NOT_THE_APP.includes(url) ? {} : ISOLATED;
+    for (const key of ISOLATION) assert.strictEqual(headers[key], want[key], `${url} ${key}`);
   }
+});
+
+test('a try-it link has the isolation headers its line declares, no other', () => {
   for (const { name, headers: declared } of LINKS) {
     for (const url of pathsOf(name)) {
       const { headers } = resolve(routes, url, exists);
       for (const key of ISOLATION) assert.strictEqual(headers[key], declared[key], `${url} ${key}`);
     }
   }
-  const next = LINKS.find(({ name }) => name === 'next');
-  assert.deepStrictEqual(next.headers, {
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'credentialless',
-  });
+});
+
+test('an address of the old /next/ link opens the same place in the app', () => {
+  for (const [from, to] of [['/next', '/'], ['/next/', '/'], ['/next/join/ABCD', '/join/ABCD']]) {
+    const { redirect } = resolve(routes, from, exists);
+    assert.ok(redirect, from);
+    assert.strictEqual(redirect.status, 307, from);
+    assert.strictEqual(redirect.location, to, from);
+  }
 });
 
 test('each try-it link is its own app, its files served as they are, a missing one a 404', () => {

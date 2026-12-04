@@ -50,6 +50,8 @@ Time to Flutter's first picture, in seconds.
   1.2 s and its calls into the browser 0.9 s, the browser's own work 1.0 s, Flutter 0.9 s, Dart's library
   0.5 s, compiling 0.5 s, waiting on graphics 0.6 s.
 - The renderer is CanvasKit (the build `flutter build web --release` makes: dart2js, the `chromium` variant).
+  These numbers are that build, now `/classic/`; the default is WebAssembly on its own thread
+  (`docs/dev/deploy-vercel.md`, "The app"), not yet measured here.
 
 ## In a game
 
