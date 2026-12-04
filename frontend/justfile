@@ -363,6 +363,12 @@ build-ios:
 build-android:
     bash tool/build_android.sh
 
+# The release APKs build and are signed by the release key (assetlinks.json's fingerprint):
+# GitHub's "Android build" runs it on every pull request. Same addresses as build-android.
+android-check:
+    bash tool/build_android.sh
+    bash tool/apk_signed_by_release_key.sh build/app/outputs/flutter-apk/app-*-release.apk
+
 # --- Utilities ---
 
 # Get dependencies
