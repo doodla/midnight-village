@@ -117,7 +117,7 @@ Decisions that shape those screens:
      Nobody is shown a result while others are still choosing.
      A team is shown only on "My night", never when the window opens (`first-time-play.md`).
    - A window never closes sooner than the table's minimum after it opens, even if everyone has chosen, and it always runs, even if nobody at the table has a choice.
-3. **Dawn.** The Insomniac (and a Doppelganger who copied it) is shown their own card. Every phone shows a dawn screen so theirs does not stand out.
+3. **Dawn.** The Insomniac (and a Doppelganger who copied it) is shown their own card. Every phone goes to the talk (8) at once, so theirs does not stand out.
 
 Who wakes as a Werewolf or Mason is decided by the card a player was **dealt**, plus a Doppelganger who copied that role.
 A player who was handed a Werewolf card during the night does not wake as one, and a player whose Werewolf card was taken still does.
@@ -154,9 +154,8 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 Decided on 18 November 2026:
 
 - **After a game** the host's "Play again" is the only way to restart. There is no "I'm staying" button.
-- **Minion when only the Tanner dies** and no player is a Werewolf: the Tanner wins alone.
-- **A Drunk who runs out of time** (or whose phone dropped): the server swaps their card with a random center card, as the card game requires. The pick is seeded and logged.
-- **Hosting:** Vercel. The server must therefore work as short-lived copies: no countdowns or presence held in memory.
+- The Tanner-and-Minion ruling (`../onuw/voting-and-resolution.md`, "Minion Special Rules"), the Drunk who runs
+  out of time (`../onuw/night-phase.md`) and Vercel hosting (`docs/dev/deploy-vercel.md`).
 
 ## 10. What this needs from the server
 

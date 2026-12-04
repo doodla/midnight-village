@@ -1,6 +1,6 @@
 # Backend: Midnight Village
 
-Django 5, DRF, Channels, Postgres, managed with `uv`. Start with `just brief server`: the
+Django 6, DRF, Channels, Postgres, managed with `uv`. Start with `just brief server`: the
 deploy-safe rules, where each endpoint is built, the files, tests and model slice.
 
 ## Commands
@@ -49,17 +49,13 @@ serves. The rules, and what checks each: `docs/dev/deploy-vercel.md`, "Deploy-sa
   silently.
 - **Throttle rates live in test settings**; without them guest sign-up tests fail with 429s.
 - **One process for the memory timer backend** (dev, tests, harness): its timers are threads.
-- **Timers in tests**: an autouse fixture makes `timers.schedule` a no-op; `make_night`
-  records callbacks you call to run the job; real rows and threads need
-  `@pytest.mark.uses_timers` (`backend/tests/README.md`). A test waits on the timer itself
-  (`backend/tests/timer_threads.py`), never on a sleep.
+- **Timers in tests**: `backend/tests/README.md`, "Side effects after commit, and timers".
 
 ## A payload change
 
-`contract_samples/` is recorded from the real API by `backend/tests/contract/scenarios.py`; the
-suite fails while the committed files differ. A new endpoint or situation is a
-`table.record(...)` line there. After the change: `just samples`, then review every changed
-sample: a change the task did not ask for is a bug to fix, not to regenerate. The app's tests
+How `contract_samples/` are recorded: `backend/tests/README.md`, "Contract samples". After the
+change: `just samples`, then review every changed sample: a change the task did not ask for is
+a bug to fix, not to regenerate. The app's tests
 read every sample (`just piece-check` runs them); a body still written by hand
 (`frontend/integration_test/helpers/server_bodies.dart`) is this piece's to fix. An open app on
 the previous build ignores a key it does not know and fails on a missing one it needs
