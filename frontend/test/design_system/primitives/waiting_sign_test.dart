@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -30,15 +32,12 @@ void main() {
   double lit(WidgetTester tester) =>
       tester.widget<PaperLantern>(find.byType(PaperLantern)).lit;
 
-  double swing(WidgetTester tester) => tester
-      .widgetList<RotationTransition>(
-        find.descendant(
-          of: find.byType(HangingLantern),
-          matching: find.byType(RotationTransition),
-        ),
-      )
-      .map((r) => r.turns.value)
-      .fold(0.0, (a, b) => a + b);
+  double swing(WidgetTester tester) {
+    final turn = tester
+        .renderObject<RenderBox>(find.byType(PaperLantern))
+        .getTransformTo(tester.renderObject(find.byType(HangingLantern)));
+    return math.atan2(turn.entry(1, 0), turn.entry(0, 0)) / (2 * math.pi);
+  }
 
   testWidgets('shows no lantern when the answer comes within the first '
       'moment, so a quick load never flashes one', (tester) async {

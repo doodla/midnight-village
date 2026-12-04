@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -20,8 +21,9 @@ import 'paper_lantern.dart';
 /// swings again.
 ///
 /// Its cost on a frame while it swings: one turn of a picture drawn once
-/// (the lantern, in its own layer); nothing is drawn again, blurred or cut.
-/// With reduce motion it hangs still, lit or out, the smoke drawn risen.
+/// (the lantern, in its own layer), in paint only: nothing is built or laid
+/// out again, drawn again, blurred or cut. With reduce motion it hangs
+/// still, lit or out, and no smoke rises.
 class HangingLantern extends StatefulWidget {
   const HangingLantern({
     super.key,
@@ -146,8 +148,7 @@ class _HangingLanternState extends State<HangingLantern>
                     child: lantern,
                     builder: (context, loop, child) {
                       _loop = loop;
-                      return RotationTransition(
-                        alignment: Alignment.topCenter,
+                      return _Swing(
                         turns: loop.drive(const _Swinging()),
                         child: child,
                       );
@@ -178,6 +179,73 @@ class _Swinging extends Animatable<double> {
 
   @override
   double transform(double t) => _HangingLanternState._angle(t) / (2 * math.pi);
+}
+
+/// Turns its child about the top of its cord by [turns] in paint alone, so a
+/// swing's frame builds and lays out nothing (a rebuild under a
+/// `LayoutBuilder` would lay out, and so paint, the whole screen).
+class _Swing extends SingleChildRenderObjectWidget {
+  const _Swing({required this.turns, super.child});
+
+  final Animation<double> turns;
+
+  @override
+  _RenderSwing createRenderObject(BuildContext context) => _RenderSwing(turns);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSwing renderObject) =>
+      renderObject.turns = turns;
+}
+
+class _RenderSwing extends RenderProxyBox {
+  _RenderSwing(this._turns);
+
+  Animation<double> _turns;
+
+  set turns(Animation<double> value) {
+    if (value == _turns) return;
+    if (attached) {
+      _turns.removeListener(markNeedsPaint);
+      value.addListener(markNeedsPaint);
+    }
+    _turns = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _turns.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _turns.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  Matrix4 get _turn {
+    final middle = size.width / 2;
+    return Matrix4.translationValues(middle, 0, 0)
+      ..rotateZ(_turns.value * 2 * math.pi)
+      ..multiply(Matrix4.translationValues(-middle, 0, 0));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      _turn,
+      super.paint,
+      oldLayer: layer is TransformLayer ? layer! as TransformLayer : null,
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
+      transform.multiply(_turn);
 }
 
 /// Going out: from the angle it was at, a swing that dies away to hanging
