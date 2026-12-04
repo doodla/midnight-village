@@ -280,7 +280,7 @@ mixin _LobbyTaps on _$LobbyNotifier {
       // table read again; a phone that listens to no table, or a read that
       // is not wanted, waits for nothing.)
       // A read that is failing frees the button all the same (the screen
-      // says "One moment" over the table while it is).
+      // puts its lantern out over the table while it is).
       if (ref.mounted && ref.read(myTableProvider.exists)) {
         await readAnswered(ref, myTableProvider);
       }

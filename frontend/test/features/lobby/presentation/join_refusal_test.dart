@@ -6,6 +6,7 @@ import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/said.dart';
 import '../../../helpers/table_setup.dart';
 
 // A join that is refused or not sent says so on 01, pressed as a finger
@@ -88,7 +89,7 @@ void main() {
         final view = _view(tester);
         await _land(tester, held);
 
-        expect(find.text(banner), findsOneWidget);
+        expect(said(banner), findsOneWidget);
         expect(
           find.text(BannerCopy.tryAgain),
           sample == null ? findsOneWidget : findsNothing,
@@ -145,7 +146,7 @@ void main() {
         final view = _view(tester);
         await _land(tester, held);
 
-        expect(find.text(banner), findsOneWidget);
+        expect(said(banner), findsOneWidget);
         expect(_typed(tester), containsAll(['Ben', _code]));
         expect(_view(tester), same(view), reason: 'one 01 throughout');
         await setup.close(tester);
@@ -169,7 +170,7 @@ void main() {
         setup.scanners.single.see(_code);
         await _land(tester, held);
 
-        expect(find.text(banner), findsOneWidget);
+        expect(said(banner), findsOneWidget);
         expect(_typed(tester), contains(_code));
         await setup.close(tester);
       });
@@ -193,7 +194,7 @@ void main() {
         await _press(tester, find.text(JoinCopy.join));
         await _land(tester, held);
 
-        expect(find.text(banner), findsOneWidget);
+        expect(said(banner), findsOneWidget);
         expect(_view(tester), same(view), reason: 'one 01 throughout');
         await setup.close(tester);
       });

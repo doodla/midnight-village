@@ -215,7 +215,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       _leave.run(
         lobby.leave,
         // Off the table: `/me/table/` says where to go (01 Join). Busy until
-        // it does; a read that fails frees the button and says "One moment".
+        // it does; a read that fails frees the button and the lantern goes out.
         settle: (again) async {
           container.invalidate(myTableProvider);
           return readAnsweredIn(container, myTableProvider);
@@ -227,7 +227,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
 
 /// Before the table is known: 02's own frame (its ground and the lantern's
 /// light over the village, as [AtTableView] lays it), never a bare ground;
-/// "One moment" while it cannot be read (it is read again until it answers).
+/// its lantern out while it cannot be read (read again until it answers).
 class _Waiting extends StatelessWidget {
   const _Waiting({this.offline = false, this.onRetry});
 

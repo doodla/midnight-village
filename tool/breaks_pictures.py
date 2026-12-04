@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Deliberate breaks of the hand-over's pictures: main's side kept and shared
 (tool/handover_pictures.py), drawn several at once, and the contact sheets
 (frontend/tool/handover_sheet.py): part of breaks_jobs.JOBS (tool/prove_guards.py)."""

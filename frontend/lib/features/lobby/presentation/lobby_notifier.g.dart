@@ -167,7 +167,7 @@ String _$lobbyWebSocketFactoryHash() =>
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
 @ProviderFor(LobbyNotifier)
 final lobbyProvider = LobbyNotifierFamily._();
@@ -191,7 +191,7 @@ final lobbyProvider = LobbyNotifierFamily._();
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 final class LobbyNotifierProvider
     extends $AsyncNotifierProvider<LobbyNotifier, LobbyState> {
   /// Manages lobby state for a given lobby code.
@@ -213,7 +213,7 @@ final class LobbyNotifierProvider
   /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
   /// ahead of the phone asks where it sits (lobby_seat.dart).
   /// Its first read heals like every fetch a screen depends on: retried until
-  /// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+  /// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
   LobbyNotifierProvider._({
     required LobbyNotifierFamily super.from,
     required String super.argument,
@@ -271,7 +271,7 @@ String _$lobbyNotifierHash() => r'9f3b462843b19511e94d6d8c7e7c8df95eaaba7a';
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
 final class LobbyNotifierFamily extends $Family
     with
@@ -310,7 +310,7 @@ final class LobbyNotifierFamily extends $Family
   /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
   /// ahead of the phone asks where it sits (lobby_seat.dart).
   /// Its first read heals like every fetch a screen depends on: retried until
-  /// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+  /// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
   LobbyNotifierProvider call(String code) =>
       LobbyNotifierProvider._(argument: code, from: this);
@@ -338,7 +338,7 @@ final class LobbyNotifierFamily extends $Family
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
 abstract class _$LobbyNotifier extends $AsyncNotifier<LobbyState> {
   late final _$args = ref.$arg as String;

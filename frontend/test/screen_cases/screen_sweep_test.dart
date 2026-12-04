@@ -2,10 +2,13 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/paper_card.dart';
+import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
@@ -438,6 +441,35 @@ void main() {
       const SweepPlan(main: MainAction.button()),
     );
     expect(problems.join('\n'), contains('no main button acts'));
+  });
+
+  testWidgets('two lanterns at once, and "Try again" far from one, are '
+      'reported', (tester) async {
+    final problems = await sweepScreen(
+      tester,
+      (t) => pumpSkinned(
+        t,
+        _page(
+          Column(
+            children: [
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HangingLantern(lit: false),
+                  SizedBox(width: 120),
+                  HangingLantern(lit: false),
+                ],
+              ),
+              const SizedBox(height: 120),
+              PaperScrap(label: BannerCopy.tryAgain, onTap: () {}),
+            ],
+          ),
+        ),
+      ),
+      const SweepPlan(),
+    );
+    expect(problems.join('\n'), contains('more than one lantern shows'));
+    expect(problems.join('\n'), contains('one sign, one gap'));
   });
 
   testWidgets('a plain tap on a main button fails the test that does it', (

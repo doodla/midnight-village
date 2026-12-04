@@ -5,17 +5,18 @@
 # ///
 """Says when main is red, in one place, and takes it back when main is green.
 
-Every merge is checked again on main itself (the checks, the deployed check).
+Every merge is checked again on main itself (the checks, the deployed check), and
+every break once a night.
 Two pull requests that were each green can still break main between them, and
 until now nobody was told: the next builder met the failure as if it were theirs.
 
 Run by .github/workflows/main-red.yml after each of main's own runs:
 - a run failed and no issue is open: open ONE issue, "main is red", naming the
   check, the run and the merge it ran on (the first bad one: the run before it
-  on main passed);
+  on main passed; for a night, any merge since the last green night);
 - a run failed and the issue is open: add a line to it;
 - a run passed and the issue is open: when the newest run of every watched
-  workflow on main has passed, close it.
+  workflow on main has passed, and its newest nightly run, close it.
 
 usage: tool/main_red.py     (reads the run from the workflow's environment; needs `gh`)
 """
@@ -36,6 +37,22 @@ def decide(conclusion: str, issue_open: bool, others_green: bool) -> str:
     if conclusion == "success" and issue_open and others_green:
         return "close"
     return "nothing"
+
+
+def opening(night: bool) -> str:
+    """What a new issue says broke main. A night runs breaks no merge ran, so any merge
+    since the last green night may have."""
+    cause = (
+        "This is the first failing night: any merge since the last green night broke it"
+        if night
+        else "This is the first failing run on main: the merge named above, or it"
+        " together with the one before it, broke it"
+    )
+    return (
+        f"{cause}. Pull requests opened or re-run since then show the same failure and"
+        " it is not theirs.\n\nThis issue closes itself when main's newest runs have"
+        " all passed."
+    )
 
 
 def gh(*args: str) -> str:
@@ -60,7 +77,7 @@ def open_issue() -> int | None:
     return next((i["number"] for i in found if i["title"].startswith(TITLE)), None)
 
 
-def newest_passed(workflow: str) -> bool:
+def newest(workflow: str, event: str) -> dict | None:
     runs = json.loads(
         gh(
             "run",
@@ -68,7 +85,7 @@ def newest_passed(workflow: str) -> bool:
             "--branch",
             "main",
             "--event",
-            "push",
+            event,
             "--workflow",
             workflow,
             "--limit",
@@ -77,10 +94,17 @@ def newest_passed(workflow: str) -> bool:
             "conclusion,status",
         )
     )
-    return (
-        bool(runs)
-        and runs[0]["status"] == "completed"
-        and runs[0]["conclusion"] == "success"
+    return runs[0] if runs else None
+
+
+def newest_passed(workflow: str) -> bool:
+    """Its newest run after a merge passed, and its newest nightly run (every break),
+    where it has one: a red night stays red until a night passes."""
+    push, night = newest(workflow, "push"), newest(workflow, "schedule")
+    return all(
+        run is not None
+        and (run["status"], run["conclusion"]) == ("completed", "success")
+        for run in (push, *([night] if night else []))
     )
 
 
@@ -100,7 +124,12 @@ def main() -> int:
         and conclusion == "success"
         and all(newest_passed(w) for w in WATCHED),
     )
-    line = f"**{workflow}** failed on main at {merge}: {url}"
+    night = (
+        " (the nightly run of every break)"
+        if os.environ.get("RUN_EVENT") == "schedule"
+        else ""
+    )
+    line = f"**{workflow}** failed on main{night} at {merge}: {url}"
     if action == "open":
         gh(
             "issue",
@@ -108,10 +137,7 @@ def main() -> int:
             "--title",
             f"{TITLE}: {workflow}",
             "--body",
-            f"{line}\n\nThis is the first failing run on main: the merge named above, or it"
-            " together with the one before it, broke it. Pull requests opened or re-run"
-            " since then show the same failure and it is not theirs.\n\nThis issue closes"
-            " itself when main's newest runs have all passed.",
+            f"{line}\n\n{opening(night=bool(night))}",
         )
         print(f"main is red: opened an issue for {workflow} at {merge}")
     elif action == "add":

@@ -5,7 +5,7 @@ import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
-import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
+import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -64,7 +64,7 @@ void main() {
       await pump(busy: true);
       await pressLikeAFinger(tester, find.byType(PrimaryButton));
       expect(taps, 1);
-      expect(find.byType(LanternMark), findsOneWidget);
+      expect(find.byType(BusyGlow), findsOneWidget);
     });
 
     testWidgets('a locked gate keeps its label and, tapped, asks for its cue '

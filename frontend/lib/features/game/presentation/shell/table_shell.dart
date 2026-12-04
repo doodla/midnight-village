@@ -13,8 +13,6 @@ import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/scene_switcher.dart';
 import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
-import '../../../../design_system/skin/ground.dart';
-import '../../../../design_system/skin/ground_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
@@ -52,11 +50,11 @@ import 'your_card_screen.dart';
 ///   motion it is instant. The screen arriving takes touches from the first
 ///   frame; nothing waits for any of it.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
-///   it was while the saved account was read back (`OpeningWait`); "One
-///   moment" with "Try again" when that fetch fails (it is retried until it
-///   succeeds). Over a screen that is shown, "One moment" whenever the
-///   fetches that keep it true fail (the socket down or not); the seat and
-///   the screen stay.
+///   it was while the saved account was read back (`OpeningWait`), its
+///   lantern out with "Try again" when that fetch fails (it is retried until
+///   it succeeds). Over a screen that is shown, the screen's own lantern,
+///   out, whenever the fetches that keep it true fail (the socket down or
+///   not); the seat and the screen stay.
 /// - The night board stays on its turn while it keeps something for the
 ///   player ([NightBoard.onKeep]) and the table has moved on (the next
 ///   window, or the talk): a result open by itself until the touch, or a
@@ -433,43 +431,17 @@ SceneKind? _sceneBetween(_Stage from, _Stage to) =>
       _ => null,
     };
 
-/// "One moment", over the top of whatever is shown: this phone cannot reach
-/// the server. The seat and the screen stay as they are, nothing else
-/// changes; the screen heals by itself when it is back. It settles in from
-/// 8 px above over [Motion.settle] (a cut with reduce motion).
+/// This phone cannot reach the server: said by the screen's own lantern
+/// going out (`LostSign`, `ScreenLantern`), which takes no room, so the seat
+/// and the screen stay exactly as they are; it heals by itself when it is
+/// back.
 class _OfflineBanner extends StatelessWidget {
   const _OfflineBanner();
 
-  static const _from = 8.0;
-
   @override
-  Widget build(BuildContext context) => Positioned(
-    top: MediaQuery.paddingOf(context).top + Space.sm,
-    left: Space.gutter,
-    right: Space.gutter,
-    child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Motion.within(context, Motion.settle),
-      curve: Motion.curve,
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, -_from * (1 - t)),
-          child: child,
-        ),
-      ),
-      child: GroundScope(
-        ground: GroundKind.night,
-        child: Builder(
-          builder: (context) => DecoratedBox(
-            decoration: BoxDecoration(
-              color: context.ground.ground,
-              borderRadius: BorderRadius.circular(context.skin.shape.radius),
-            ),
-            child: const Notice(message: BannerCopy.offline),
-          ),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => const Positioned(
+    left: 0,
+    top: 0,
+    child: LostSign(spoken: BannerCopy.offline),
   );
 }

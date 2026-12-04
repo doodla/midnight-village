@@ -88,7 +88,7 @@ class Ambient extends StatefulWidget {
        assert(cycles > 0);
 
   /// Loops while it may, with no rest: only for something whose job is to
-  /// show that the app is waiting (the waiting sign).
+  /// show that the app is waiting (`HangingLantern`, `BusyGlow`).
   const Ambient.continuous({
     super.key,
     required this.still,

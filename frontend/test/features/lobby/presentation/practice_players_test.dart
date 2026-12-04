@@ -14,6 +14,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // Practice players (computer-filled seats) on the host's phone, every answer
 // a recorded lobby body (`http/lobby/practice_*`, `detail_practice_guest`)
@@ -395,7 +396,7 @@ void main() {
     losing();
     await toDeck(tester, setup);
     await tapIn(tester, setup, _talkRow(), Icons.add);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
     await backToTable(tester, setup);
     final held = setup.http.hold(method: 'PATCH', path: path);
     await pressLikeAFinger(
@@ -407,13 +408,13 @@ void main() {
     // length) keeps the deal back. That is the table's line, never 03's.
     await toDeck(tester, setup);
     await tapIn(tester, setup, _practiceRow(), Icons.add);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
 
     held.releaseAll();
     setup.http.stopHolding(method: 'PATCH', path: path);
     await setup.settle(tester);
     expect(table.count, 3, reason: 'the practice player, after the length');
-    expect(find.text(BannerCopy.notSent), findsOneWidget, reason: 'the length');
+    expect(said(BannerCopy.notSent), findsOneWidget, reason: 'the length');
     // 03's Try again: the length again (lost once more), never the deal
     // (the deal goes through 02's own; see settings_lane_order_test).
     final patches = setup.count('PATCH', path);
@@ -424,7 +425,7 @@ void main() {
 
     // On 02 the held deal says so, with its own Try again.
     await backToTable(tester, setup);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
     expect(setup.count('POST', start), 0);
   });
 
@@ -484,7 +485,7 @@ void main() {
       await tapIn(tester, setup, _practiceRow(), Icons.add);
       expect(table.count, 1);
       expect(practiceShown(tester), '1');
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       expect(setup.count('GET', '/lobbies/${setup.code}/'), greaterThan(reads));
     });
   }
@@ -497,7 +498,7 @@ void main() {
     final each = setup.http;
     each.answerEach(method: 'POST', path: practicePath(setup), answer: (_) {});
     await tapIn(tester, setup, _practiceRow(), Icons.add);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
     expect(table.count, 0);
     expect(practiceShown(tester), '1', reason: 'the screen shows what goes');
 
@@ -511,7 +512,7 @@ void main() {
     );
     await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
     await setup.settle(tester);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(table.count, 1);
     expect(practiceShown(tester), '1');
   });
@@ -542,18 +543,18 @@ void main() {
     // 2 does not get through: it stays shown, with "Not sent.".
     losing();
     await tapIn(tester, setup, _practiceRow(), Icons.add);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
     expect(practiceShown(tester), '2', reason: 'the screen shows what goes');
     // The minus on the 2 shown: 1 gets through.
     answering();
     await tapIn(tester, setup, _practiceRow(), Icons.remove);
     expect(table.count, 1);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     final sent = practiceSent(setup).length;
     // 0 does not get through; Try again after it.
     losing();
     await tapIn(tester, setup, _practiceRow(), Icons.remove);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
     answering();
     await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
     await setup.settle(tester);
@@ -577,7 +578,7 @@ void main() {
     setup.http.answerEach(method: 'PATCH', path: path, answer: (_) {});
     setup.http.answer('PATCH', path, 'Server Error', status: 503);
     await tapIn(tester, setup, _talkRow(), Icons.add);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
     setup.http.answerEach(
       method: 'PATCH',
       path: path,
@@ -602,7 +603,7 @@ void main() {
       find.widgetWithText(LabelledStepper, DeckCopy.players),
       Icons.add,
     );
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
     setup.http.answerEach(
       method: 'PATCH',
       path: path,

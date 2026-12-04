@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -84,11 +83,11 @@ Future<void> pumpHomeFirstFrame(WidgetTester tester) => TableSetup.pump(
   settle: false,
 );
 
-/// The opening after [Motion.slowAfter] with nothing failed: "The village is
-/// waking.".
+/// The opening after a long wait with nothing failed: the same lantern,
+/// swinging; nothing is added for a wait that lasts.
 Future<void> pumpHomeSlow(WidgetTester tester) async {
   await pumpHomeReading(tester);
-  await tester.pump(Motion.slowAfter);
+  await tester.pump(const Duration(seconds: 5));
 }
 
 /// The first `/me/table/` is slow (signed in; the player's seat is not known
@@ -554,7 +553,7 @@ Future<void> pumpTableWaiting(WidgetTester tester) async {
   addTearDown(lobby.releaseAll);
 }
 
-/// 02 while the lobby cannot be read: "One moment".
+/// 02 while the lobby cannot be read: the screen's lantern, out.
 Future<void> pumpTableOffline(WidgetTester tester) => TableSetup.pump(
   tester,
   lobby: v2Lobby('detail_auto_deck_5'),
@@ -681,7 +680,7 @@ Future<void> pumpDeckWaiting(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 100));
 }
 
-/// 03 while the lobby cannot be read: "One moment" with "Try again".
+/// 03 while the lobby cannot be read: the lantern out with "Try again".
 Future<void> pumpDeckOffline(WidgetTester tester) async {
   await TableSetup.pump(
     tester,

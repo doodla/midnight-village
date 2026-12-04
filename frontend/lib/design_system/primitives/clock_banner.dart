@@ -13,6 +13,7 @@ import 'countdown.dart';
 import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
+import 'screen_lantern.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
 export 'clock_candle.dart' show ClockCandle, ClockCandlePart;
@@ -103,6 +104,15 @@ class ClockBanner extends StatelessWidget {
         .ceilToDouble();
   }
 
+  /// From the banner's top, under the phone's inset, to its title's line:
+  /// the screen's lantern hangs there over no word
+  /// ([ScreenLantern.wordsTop]).
+  static double titleTop(String title, TextStyle style, TextScaler scaler) =>
+      math.max(
+        Space.lg + Space.sm,
+        ScreenLantern.wordsTop(title, style, scaler),
+      );
+
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: maxScale,
@@ -111,18 +121,25 @@ class ClockBanner extends StatelessWidget {
 
   Widget _banner(BuildContext context) {
     final dressed = context.dress.isPaper;
-    final top = MediaQuery.paddingOf(context).top;
+    final top =
+        MediaQuery.paddingOf(context).top +
+        titleTop(
+          title,
+          context.skin.typography.screenTitle,
+          MediaQuery.textScalerOf(context),
+        ) -
+        _paperTop;
     return GroundScope(
       ground: GroundKind.night,
       fill: !dressed,
       child: Padding(
         padding: dressed
-            ? EdgeInsets.fromLTRB(Space.md, Space.lg + top, Space.md, 0)
+            ? EdgeInsets.fromLTRB(Space.md, top, Space.md, 0)
             // Plain, there is no paper: its room is kept, so the banner is as
             // high in both dresses.
             : EdgeInsets.fromLTRB(
                 Space.gutter,
-                Space.lg + top + Space.sm,
+                top + Space.sm,
                 Space.gutter,
                 Space.md,
               ),
@@ -130,7 +147,7 @@ class ClockBanner extends StatelessWidget {
           id: #clock,
           padding: const EdgeInsets.fromLTRB(
             Space.lg,
-            Space.sm,
+            _paperTop,
             Space.lg,
             Space.md,
           ),
@@ -139,6 +156,9 @@ class ClockBanner extends StatelessWidget {
       ),
     );
   }
+
+  /// The paper above the title's line, inside [titleTop].
+  static const _paperTop = Space.sm;
 
   /// The title and the number, on one line as high as [lineHeight]; dressed
   /// up, the candle after the number, in the banner's right padding.

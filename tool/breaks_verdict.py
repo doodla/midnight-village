@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """What a break's run proved (tool/prove_guards.py): killed, survived, or broken.
 
 A break is killed only when a NAMED killer test fails an assertion, and (backend) the

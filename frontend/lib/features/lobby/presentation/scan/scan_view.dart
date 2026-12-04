@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/primitives/busy_glow.dart';
 import '../../../../design_system/primitives/faint_art.dart';
 import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
-import '../../../../design_system/primitives/secondary_button.dart';
 import '../../../../design_system/primitives/viewfinder.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
@@ -112,22 +112,19 @@ class _ScanViewState extends State<ScanView> {
       inside = ColoredBox(
         key: const ValueKey('found'),
         color: ground.paper,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(Space.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: Space.md,
-              children: [
-                FitLine(
+        child: Stack(
+          children: [
+            if (widget.joining) const Positioned.fill(child: BusyGlow()),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(Space.lg),
+                child: FitLine(
                   code,
                   style: skin.typography.heroCode.copyWith(color: paper.text),
                 ),
-                if (widget.joining)
-                  BusyMark(size: Sizes.viewfinderBusy, color: paper.text),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       );
     } else if (problem != null) {

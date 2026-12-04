@@ -1,11 +1,14 @@
 import '../../../helpers/finger.dart';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/busy_glow.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
@@ -21,6 +24,7 @@ import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
+import '../../../helpers/said.dart';
 
 // What the phone shows while something is on its way (issue 10): a tapped
 // control answers in its own frame and is not live again until the screen it
@@ -28,16 +32,17 @@ import '../../../helpers/shell_setup.dart';
 // the one waiting body in it, never a bare ground, never a flash when the
 // answer is quick; losing the server keeps the seat and says one line.
 
-/// How much of the sign is seen (the most of any: while a wait gives way to
-/// another screen, both are on screen for one crossfade).
+/// How far the lantern is let down, 0 (up behind its edge) to 1 (the most of
+/// any: while a wait gives way to another screen, both are on screen for one
+/// crossfade).
 double _sign(WidgetTester tester) => tester
-    .widgetList<AnimatedOpacity>(
+    .widgetList<SlideTransition>(
       find.descendant(
-        of: find.byType(WaitingSign),
-        matching: find.byType(AnimatedOpacity),
+        of: find.byType(HangingLantern),
+        matching: find.byType(SlideTransition),
       ),
     )
-    .fold(0.0, (most, o) => o.opacity > most ? o.opacity : most);
+    .fold(0.0, (most, s) => math.max(most, 1 + s.position.value.dy));
 
 /// The clock moves on by [d] in frames of 50 ms (a screen that arrives
 /// starts its crossfade on the frame it is built), and one frame more.
@@ -163,7 +168,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(PaperScrap),
-          matching: find.byType(BusyMark),
+          matching: find.byType(BusyGlow),
         ),
         findsOneWidget,
       );
@@ -180,7 +185,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('a refusal says why, with no "Try again"; "Not sent." with '
+    testWidgets('a refusal says why, with no "Try again"; the lantern out with '
         'one only when no answer came; the failure is the control\'s own: '
         'it is gone with the screen', (tester) async {
       final s = await _end(tester);
@@ -195,12 +200,12 @@ void main() {
       await s.settle(tester);
       expect(find.text(BannerCopy.cannotDeal), findsOneWidget);
       expect(find.text(BannerCopy.tryAgain), findsNothing);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
 
       s.http.answer('POST', path, 'Server Error', status: 503);
       await pressLikeAFinger(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(find.text(BannerCopy.tryAgain), findsOneWidget);
       expect(_posts(s, 'play-again'), 2);
 
@@ -223,7 +228,7 @@ void main() {
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       await s.settle(tester);
       expect(s.screenOn(tester), AppScreen.table);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 
@@ -253,14 +258,14 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(PaperScrap),
-          matching: find.byType(BusyMark),
+          matching: find.byType(BusyGlow),
         ),
         findsOneWidget,
         reason: 'busy on the scrap itself, in the frame of the tap',
       );
       await s.settle(tester);
       expect(find.byType(JoinScreen), findsOneWidget);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
   });
@@ -268,8 +273,8 @@ void main() {
   group('a game screen whose data is not here is its own frame, with the '
       'waiting body in it', () {
     testWidgets('08: the sky and its headline, never a bare ground; no sign '
-        'before the first moment, the lanterns after it, one line when it '
-        'is slow', (tester) async {
+        'before the first moment, the lantern after it, and no words however '
+        'long it waits', (tester) async {
       final me = recordedMe('me_discussion_choose_seer');
       final s = await ShellSetup.pump(tester, me, holdMe: true);
       for (var i = 0; i < 3; i++) {
@@ -285,10 +290,11 @@ void main() {
 
       await _wait(tester, Motion.signAfter + Motion.settle);
       expect(_sign(tester), 1);
-      expect(find.text(BannerCopy.slow), findsNothing);
+      final words = find.byType(Text).evaluate().length;
 
-      await _wait(tester, Motion.slowAfter);
-      expect(find.text(BannerCopy.slow), findsOneWidget);
+      await _wait(tester, const Duration(seconds: 6));
+      expect(find.byType(Text).evaluate().length, words);
+      expect(find.byType(HangingLantern), findsOneWidget);
 
       s.answerNightResultsSeen();
       s.meReplies!.releaseAll();
@@ -319,17 +325,17 @@ void main() {
       expect(frames * 16, lessThan(Motion.signAfter.inMilliseconds));
       expect(_sign(tester), 0, reason: 'a sign was never seen');
       await s.settle(tester);
-      expect(find.byType(WaitingSign), findsNothing);
+      expect(find.byType(HangingLantern), findsNothing);
       await s.close(tester);
     });
 
-    testWidgets('a game that cannot be read: "One moment" in the frame, '
+    testWidgets('a game that cannot be read: the lantern out in the frame, '
         'with "Try again" that reads it now', (tester) async {
       final me = recordedMe('me_discussion_choose_seer');
       final s = await ShellSetup.pump(tester, me, before: (s) => s.failMe());
       await s.settle(tester);
       expect(find.byType(TalkWait), findsOneWidget);
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
       final asked = s.http.requests
           .where((r) => r.path.endsWith('/me/') && r.method == 'GET')
           .length;
@@ -373,23 +379,23 @@ void main() {
   });
 
   group('losing the server keeps the seat and says one line', () {
-    testWidgets('fetches failing with the socket up: "One moment" over the '
+    testWidgets('fetches failing with the socket up: the lantern out over the '
         'same screen; back, it goes', (tester) async {
       final me = recordedMe('me_choose_prompt_seer');
       final s = await ShellSetup.pump(tester, me);
       await s.settle(tester);
-      expect(find.text(BannerCopy.offline), findsNothing);
+      expect(said(BannerCopy.offline), findsNothing);
       final screen = s.screenOn(tester);
 
       s.failMe();
       s.resume();
       await s.settle(tester);
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
       expect(s.screenOn(tester), screen, reason: 'the seat and the screen');
 
       s.answerMe(me);
       await s.settle(tester);
-      expect(find.text(BannerCopy.offline), findsNothing);
+      expect(said(BannerCopy.offline), findsNothing);
       await s.close(tester);
     });
 
@@ -401,11 +407,11 @@ void main() {
       await s.settle(tester);
       s.socket(connected: false);
       await s.settle(tester);
-      expect(find.text(BannerCopy.offline), findsNothing);
+      expect(said(BannerCopy.offline), findsNothing);
       await s.close(tester);
     });
 
-    testWidgets('with reduce motion the line is cut in', (tester) async {
+    testWidgets('with reduce motion the lantern is cut in', (tester) async {
       final me = recordedMe('me_choose_prompt_seer');
       final s = await ShellSetup.pump(tester, me, disableAnimations: true);
       await s.settle(tester);
@@ -414,16 +420,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 1));
-      final line = find.text(BannerCopy.offline);
-      expect(line, findsOneWidget);
-      expect(
-        tester
-            .widget<Opacity>(
-              find.ancestor(of: line, matching: find.byType(Opacity)).first,
-            )
-            .opacity,
-        1,
-      );
+      expect(said(BannerCopy.offline), findsOneWidget);
+      expect(_sign(tester), 1, reason: 'let down at once, not slid in');
       await s.close(tester);
     });
   });

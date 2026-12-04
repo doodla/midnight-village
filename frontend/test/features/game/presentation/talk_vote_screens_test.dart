@@ -26,6 +26,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
+import '../../../helpers/said.dart';
 
 // 08 Talk and 09 Vote through the real shell, on a phone of recorded game 7
 // (Ana, the Seer and the host) unless a test says: every answer a recorded
@@ -264,7 +265,7 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       expect(find.text(BannerCopy.tryAgain), findsNothing);
       await s.close(tester);
     });
@@ -281,7 +282,7 @@ void main() {
       s.failPost('/ready/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_button(tester), CommonCopy.readyDone, reason: 'still shown');
 
       s.answerPost('/ready/', 'game/ready_talk');
@@ -292,7 +293,7 @@ void main() {
       final bodies = _bodies(s, '/ready/');
       expect(bodies, hasLength(2));
       expect(bodies.last, bodies.first);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 
@@ -593,7 +594,7 @@ void main() {
       s.failPost('/vote/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_button(tester), VoteCopy.locked, reason: 'still shown');
 
       s.answerPost('/vote/', 'game/vote_locked');
@@ -602,7 +603,7 @@ void main() {
       final bodies = _bodies(s, '/vote/');
       expect(bodies, hasLength(2));
       expect(bodies.last, bodies.first);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 
