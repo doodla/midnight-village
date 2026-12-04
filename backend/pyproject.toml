@@ -60,6 +60,7 @@ addopts = [
 ]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 # A hung test is stopped with every thread's stack (pytest-timeout). The limit counts the
 # test's own setup too (the first test of a run builds its database).
 timeout = 120
