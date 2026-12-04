@@ -235,7 +235,7 @@ DOPPELGANGER_GAMES: list[tuple[str, list[dict] | None, str, str, str, str]] = [
         "",
         None,
         "look_timed_out",
-        "she sent no look; window 1 ended on its timer and she copied nobody.",
+        "she sent no look; window 1 ended on its timer and the server looked for her.",
         "Cleo",
         "",
     ),
