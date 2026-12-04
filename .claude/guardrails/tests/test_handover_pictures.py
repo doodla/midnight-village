@@ -101,7 +101,7 @@ class DrawnFrom(unittest.TestCase):
         self.repo = Repo(Path(self.tmp.name))
         self.base = self.repo.commit(APP)
         self.drawn = load("drawn_from", self.repo.root)
-        self.drawn.FLUTTER = "3.38.10"
+        self.drawn.FLUTTER = {"flutter": ("3.38.10", "rev-3.38.10")}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -156,8 +156,48 @@ class DrawnFrom(unittest.TestCase):
             key,
             "main is drawn with this change's look_test.dart: it is part of the key",
         )
-        self.drawn.FLUTTER = "3.40.0"
+        self.drawn.FLUTTER = {"flutter": ("3.40.0", "rev-3.40.0")}
         self.assertNotEqual(self.drawn.main_key(self.repo.root, self.base, look), key)
+
+    def test_each_side_is_drawn_with_the_flutter_its_pubspec_pins(self):
+        sdks = Path(self.tmp.name) / "sdks"
+        other = sdks / "3.50.1" / "bin" / "flutter"
+        other.parent.mkdir(parents=True)
+        other.write_text("")
+        with mock.patch.dict(os.environ, {"FLUTTER_SDKS": str(sdks)}):
+            self.assertEqual(self.drawn.flutter_for(None), "flutter")
+            self.assertEqual(self.drawn.flutter_for("3.38.10"), "flutter")
+            self.assertEqual(self.drawn.flutter_for("3.50.1"), str(other))
+            with self.assertRaisesRegex(RuntimeError, r"tool/flutter_sdk\.sh 3\.47\.0"):
+                self.drawn.flutter_for("3.47.0")
+
+    def test_main_s_key_follows_the_flutter_main_pins(self):
+        look = "import 'screen_catalogue.dart';\n"
+        sdks = Path(self.tmp.name) / "sdks"
+        for version in ("3.38.10", "3.50.1"):
+            flutter = sdks / version / "bin" / "flutter"
+            flutter.parent.mkdir(parents=True)
+            flutter.write_text("")
+            self.drawn.FLUTTER[str(flutter)] = (version, f"rev-{version}")
+        pinned = {
+            "frontend/pubspec.yaml": "name: app\nenvironment:\n  flutter: 3.38.10\n"
+        }
+        with mock.patch.dict(os.environ, {"FLUTTER_SDKS": str(sdks)}):
+            old = self.repo.commit(pinned)
+            key = self.drawn.main_key(self.repo.root, old, look)
+            moved = self.repo.commit(
+                {
+                    "frontend/pubspec.yaml": pinned["frontend/pubspec.yaml"].replace(
+                        "3.38.10", "3.50.1"
+                    )
+                }
+            )
+            self.assertEqual(self.drawn.pin_at(self.repo.root, moved), "3.50.1")
+            self.assertNotEqual(
+                self.drawn.main_key(self.repo.root, moved, look),
+                key,
+                "main pinned to another Flutter is drawn by it: another key",
+            )
 
 
 class Reached(unittest.TestCase):
@@ -272,7 +312,7 @@ class Reached(unittest.TestCase):
         self.assertIn("`frontend/tool/vercel_build.sh`", "\n".join(said))
 
     def test_main_s_key_holds_how_main_is_drawn(self):
-        self.pictures.drawn_from.FLUTTER = "3.38.10"
+        self.pictures.drawn_from.FLUTTER = {"flutter": ("3.38.10", "rev-3.38.10")}
         key = self.pictures.main_key(self.base)
         drawing = self.pictures.command
         self.pictures.command = lambda *a: [*drawing(*a), "--dart-define=MORE=1"]

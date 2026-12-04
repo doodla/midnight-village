@@ -18,7 +18,10 @@ environment's setup script does not set up this repository. At every session sta
 
 - `just`: `uv tool install rust-just`.
 - Flutter, the exact version pinned in `frontend/pubspec.yaml` (`environment: flutter`, read by
-  CI, the Vercel build and this command), unpacked to `/opt/flutter` and linked into `/usr/local/bin`.
+  CI, the Vercel build and this command), unpacked to `/opt/flutter-sdks/<version>` by
+  `tool/flutter_sdk.sh`; `/opt/flutter` and `/usr/local/bin` link to it. A hand-over whose
+  change moves the pin draws main with main's Flutter: `tool/flutter_sdk.sh <main's version>`
+  puts it beside (the hand-over names the command when it is missing).
 - Postgres 16 with user and password `postgres`/`postgres` (the image has Postgres; the
   password is set by the command). After a container restart it is down: the session-start
   hook starts it, or `service postgresql start`.

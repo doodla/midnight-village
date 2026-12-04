@@ -129,7 +129,9 @@ commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), th
 **The hand-over and every job** (`tool/job_run.py`) hold no one past `tool/foreground.py`'s
 bound; READY names a commit's files, a job's answer its files: no pass once changed.
 Its pictures draw only when a changed file is one they are drawn from (`tool/drawn_from.py`),
-keep main's side once per machine and draw several at once (`test_handover_pictures.py`). A
+keep main's side once per machine and draw several at once (`test_handover_pictures.py`);
+each side is drawn by the Flutter its own pubspec pins, so a Flutter upgrade's sheets show
+what the new Flutter draws differently (others in `/opt/flutter-sdks`, `tool/flutter_sdk.sh`). A
 key in use is locked, so another run's prune skips it; main's picture missing is a failure,
 never "new". Changed files players see that no state draws are named "Seen by players, not
 drawable here".

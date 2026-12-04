@@ -18,6 +18,8 @@ contact sheets of the ones that changed (frontend/tool/handover_sheet.py).
   KEEP keys stay (about 1.2 GB each for every state at both sizes) and prune skips a key
   another run holds. A killed run's `.drawing-<pid>` folder goes on the next run.
 - A part of this change's side that failed is drawn again on the next run.
+- Each side is drawn by the Flutter its frontend/pubspec.yaml pins (tool/drawn_from.py's
+  `flutter_for`), so a change that moves Flutter shows what the new one draws differently.
 - The drawing runs WORKERS Flutter processes at once, the states split between them
   (as tool/guardrail_run.py runs test files), within the heavy queue's memory per job.
 
@@ -189,10 +191,13 @@ def base_checkout(base: str) -> Path:
     return held
 
 
-def command(states: list[str], width: int, height: int, out: Path) -> list[str]:
-    """How a state is drawn; main's key holds it, so another way of drawing is another key."""
+def command(
+    states: list[str], width: int, height: int, out: Path, flutter: str = "flutter"
+) -> list[str]:
+    """How a state is drawn; main's key holds it, so another way of drawing is another key
+    (`flutter`: which Flutter draws it, the key holds its revision on its own)."""
     return [
-        "flutter",
+        flutter,
         "test",
         "test_screens/look_test.dart",
         "--reporter",
@@ -214,7 +219,13 @@ def draw(
     # full pipe nobody reads stops the run for good
     log = out.parent / f"{out.name}-{states[0]}.log"
     done = subprocess.Popen(
-        command(states, width, height, out),
+        command(
+            states,
+            width,
+            height,
+            out,
+            drawn_from.flutter_for(drawn_from.pin_in(checkout)),
+        ),
         cwd=checkout / "frontend",
         stdout=log.open("w"),
         stderr=subprocess.STDOUT,
@@ -379,6 +390,9 @@ def draw_beside_main(
 ) -> tuple[dict, list[tuple[str, str]]]:
     """The sheets, and (state, size) for each state main has but whose picture is not
     in the key."""
+    # each side's Flutter found before anything is drawn: one missing says how to get it
+    drawn_from.flutter_for(drawn_from.pin_in(ROOT))
+    drawn_from.flutter_for(drawn_from.pin_at(ROOT, base))
     passes, mains, kept_count = [], [], 0
     for width, height in SIZES:
         size = f"{width}x{height}"
