@@ -1561,6 +1561,14 @@ def _plain_choose_table(run: Recording) -> None:
         about="A vote for no one, given.",
     )
     t.record(
+        "game/me_voting_no_one",
+        "GET",
+        "Ben",
+        ME,
+        status=200,
+        about="/me/ after a vote for no one: my_vote.target_player_id is null.",
+    )
+    t.record(
         "game/vote_moved",
         "POST",
         "Ben",

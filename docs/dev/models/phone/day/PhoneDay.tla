@@ -92,7 +92,8 @@ SDeal ==
   /\ UNCHANGED <<sv, sReady, sVote, sLocked, sLast, badOrder, reqs, reps, phoneVars, ev, taps, faults>>
 
 SProcess(r) ==
-  LET ok == r.st = sv /\ table.game = 1 /\ ~(FIX_ASKED /\ r.tap < sLast[r.lane])
+  LET resent == r.lane = "vote" /\ sLocked /\ r.lock /\ r.val = sVote
+      ok == r.st = sv /\ table.game = 1 /\ (resent \/ ~(FIX_ASKED /\ r.tap < sLast[r.lane]))
       ans == IF ~ok THEN "stale"
              ELSE IF r.lane = "vote" /\ sLocked /\ ~r.lock THEN "stale"
              ELSE "taken"

@@ -199,7 +199,7 @@ The caller's own view, the same keys in every phase:
 | `action_prompt` | in an open window, for every player (section 5); otherwise null |
 | `night_results`, `night_results_seen` | the caller's own results of closed windows (and, in the open window, the Doppelganger's look and any result settled at the caller's choose), and how many the phone has shown |
 | `ready`, `progress` | the caller's own flag and `{stage, done, needed}` in the look and the talk; `progress` in the vote too |
-| `my_vote`, `vote_targets` | in the vote: `{"target_player_id", "locked"}` (own only; `null`: no one) and the ids the caller may vote for, in seat order (everyone else) |
+| `my_vote`, `vote_targets` | in the vote: `{"target_player_id", "locked"}` (own only; `target_player_id` null: no one) and the ids the caller may vote for, in seat order (everyone else) |
 
 `404` for an unknown game, `403` for someone who does not play in it.
 
@@ -326,16 +326,17 @@ server before 27 November 2026 has no `progress`: the phone then reads `/me/` as
 - The votes are revealed when every present player has given one (that request ends the vote),
   at the deadline, or on the host's `POST .../reveal-votes/ {"stage"}`. Every stored pick counts,
   given or not; no pick is a non-voter.
-  The table hears `vote_reveal {votes}` and `game_results`; each person's own view of the
-  results comes just before them, and `game_results` carries the results body (`data.results`,
-  `GET .../results/`: public at the end, sent once for the table), so nothing is asked for
-  the end board.
+  The table hears `vote_reveal {votes}` (null: no vote or no one; `voted_no_one` tells them
+  apart) and `game_results`; each person's own view of the results comes just before them,
+  and `game_results` carries the results body (`data.results`, `GET .../results/`: public at
+  the end, sent once for the table), so nothing is asked for the end board.
 
 ## 7. Results and history
 
 `GET .../results/` (results phase only; `403` before, and for someone who did not play):
 `players[]` (`token`, `seat`, `original_role`, `final_role`, `team`, `is_eliminated`,
-`elimination_reason`, `outcome`, `vote_target_id`, `voted_no_one`), `winning_teams`, `reason`,
+`elimination_reason`, `outcome`, `vote_target_id`, `voted_no_one`: a pick or vote for no one,
+`vote_target_id` then null), `winning_teams`, `reason`,
 `eliminated_players`, `center_cards`, `night_actions_log` and `night_timeline`:
 
 - `night_timeline` replays the night over the dealt cards (`backend/apps/onuw/engine/timeline.py`, pure):

@@ -193,7 +193,7 @@ def submit_vote(
         given = voter_pr.has_acted
         if given and not lock:
             raise basics.AlreadyActedError(VOTE_GIVEN)
-        stored = (voter_pr.vote_target_id, voter_pr.vote_no_one)
+        stored = (voter_pr.vote_target_id, voter_pr.votes_for_no_one)
         if given and stored == (target_player_id, no_one):
             if told is not None:  # the same answer: the vote and the count
                 told["progress"] = readiness.vote_progress(game)
@@ -368,7 +368,7 @@ def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:
     no_one = 0
 
     for pr in player_roles_qs:
-        no_one += pr.vote_no_one
+        no_one += pr.votes_for_no_one
         votes_broadcast[str(pr.user_id)] = pr.vote_target_id
         votes_dict[pr.user_id] = pr.vote_target_id
         current_roles[pr.user_id] = pr.current_role

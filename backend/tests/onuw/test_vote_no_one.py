@@ -19,7 +19,7 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.onuw.models import Game, Phase
+from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.stages import current_stage
 from tests.onuw.test_lock_in_voting import (
     fire_voting_deadline,
@@ -158,6 +158,30 @@ class TestCounting:
         fire_voting_deadline(night)
 
         assert results_players(night)["robber"]["voted_no_one"] is False
+
+    def test_a_row_naming_a_player_and_no_one_counts_once_for_the_player(
+        self, vote_night
+    ) -> None:
+        night = vote_night
+        seer = night.users["seer"].id
+        for_no_one(night, "robber", given=True)
+        PlayerRole.objects.filter(pk=night.role_of("robber").pk).update(
+            vote_target_id=seer
+        )
+
+        assert me(night, "robber")["my_vote"] == {
+            "target_player_id": seer,
+            "locked": True,
+        }
+        lock(night, "villager", "seer")
+        for_no_one(night, "wolf", given=True)
+        for_no_one(night, "hunter", given=True)
+        lock(night, "seer", "wolf")
+
+        assert night.refresh().phase == Phase.RESULTS
+        assert night.game.results["eliminated_players"] == [seer]
+        robber = results_players(night)["robber"]
+        assert (robber["vote_target_id"], robber["voted_no_one"]) == (seer, False)
 
 
 class TestAGivenVoteMoves:

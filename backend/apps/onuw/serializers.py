@@ -215,7 +215,7 @@ class GameMeSerializer(serializers.Serializer):
         player_role = self.context.get("player_role")
         if game.phase != Phase.VOTING or player_role is None:
             return None
-        if player_role.vote_target_id is None and not player_role.vote_no_one:
+        if player_role.vote_target_id is None and not player_role.votes_for_no_one:
             return None
         return {
             "target_player_id": player_role.vote_target_id,

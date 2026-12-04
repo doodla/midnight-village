@@ -1010,6 +1010,14 @@
       "description": "/me/ after locking in."
     },
     {
+      "name": "http/game/me_voting_no_one",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ after a vote for no one: my_vote.target_player_id is null."
+    },
+    {
       "name": "http/game/me_voting_picked",
       "kind": "http",
       "method": "GET",

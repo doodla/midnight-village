@@ -28,23 +28,21 @@ Players should try to determine what team they are currently on, not what team t
 
 | Rule | Detail |
 |------|--------|
-| Must vote | Every player votes: for another player or for no one |
+| Must vote | For another player or for no one; no pick is not counted |
 | No self-votes | Players cannot vote for themselves |
 | Simultaneous | All votes are revealed at the same instant |
 | Final | A vote may change until the vote ends |
 
 ### In the app: picking and giving a vote
 
-Votes stay hidden until the reveal.
 A player **picks** a row (a player or **No one**; nobody is told), then **gives** the vote (locks in).
 A later given vote replaces it until the vote ends;
 a bare pick after giving is refused (409).
 
 - The vote ends once every player the table still waits for (not gone past the grace period) has given a vote, or at the deadline.
-  The last given vote ends it in the same transaction;
-  a change after that is refused. Others see only a count:
+  A change after that is refused. Others see only a count:
   never who, at whom, or that a vote moved.
-- **At any reveal (early, the deadline, or the host's force-reveal) every stored pick counts, given or not**, a dropped player's too. No pick at all: a non-voter.
+- **At any reveal (early, the deadline, or the host's force-reveal) every stored pick counts, given or not**, a dropped player's too.
 - A pick counts for the **Hunter chain** like a given vote. A Hunter who voted for no one takes nobody.
 
 ## Resolution Phase
@@ -62,7 +60,7 @@ Count each player's votes, and the votes for no one.
 | One player has the most votes (≥ 2) | That player dies |
 | Multiple players tied for most votes (each ≥ 2) | **All** tied players die |
 | No player has more than 1 vote | **No one dies** |
-| No one has more votes than any player | **No one dies** |
+| **No one** has the most votes outright | **No one dies** |
 | No one ties with the most voted | They die; No one adds no death |
 
 ### Step 3: Apply Hunter
