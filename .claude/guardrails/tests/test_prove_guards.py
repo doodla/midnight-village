@@ -4,6 +4,7 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -48,6 +49,27 @@ def a_break(name="m", tests=("backend/tests/t.py",), survives="", promise="atomi
         survives=survives,
         expect="fails",
     )
+
+
+class TheListsReadAsTheBases(unittest.TestCase):
+    def test_this_commits_lists_of_breaks_read_alone_as_a_base_is_read(self):
+        """A pull request's break run reads its base's lists from the files alone, in a
+        temporary folder (breaks_rules.lists_at): a list that reads anything beside
+        itself at import fails every pull request built on it."""
+        with tempfile.TemporaryDirectory() as folder:
+            tool = REPO / "tool"
+            for path in [
+                *tool.glob("breaks_*.py"),
+                tool / "guard_edits.py",
+                tool / "change_base.py",
+            ]:
+                (Path(folder) / path.name).write_text(path.read_text())
+            done = subprocess.run(
+                [sys.executable, "-I", "-c", breaks_rules.READ_LISTS, folder],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(done.returncode, 0, done.stderr[-800:])
 
 
 class AnEditLandsWhereItSays(unittest.TestCase):

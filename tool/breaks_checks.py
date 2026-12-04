@@ -10,9 +10,12 @@ from breaks_kit import Break, Edit
 GUARDRAILS = ".claude/guardrails/tests"
 # Flutter's pin, read the way the guard reads it, so the break below still applies after
 # the pin moves.
+# This file is also read alone, outside the repository (tool/breaks_rules.py reads the
+# base's list of breaks from a temporary folder): no pubspec there, and no pin is needed.
+_PUBSPEC = Path(__file__).resolve().parents[1] / "frontend" / "pubspec.yaml"
 PIN = re.search(
     r"(?m)^  flutter: (\d+\.\d+\.\d+)",
-    (Path(__file__).resolve().parents[1] / "frontend" / "pubspec.yaml").read_text(),
+    _PUBSPEC.read_text() if _PUBSPEC.is_file() else "",
 )
 
 CHECKS: tuple[Break, ...] = (
