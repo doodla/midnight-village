@@ -64,9 +64,11 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
 - **Practice players** are played through the functions a phone's request calls
   (`practice.py`), never make anyone wait, and nothing they pick is sent to anyone.
-- **Leaks**: `backend/tests/privacy/test_two_deals.py` plays two games that differ only in what
-  a seat must not know and compares every byte that seat is told (`seen_by(seat)` in
-  `two_deals.py`); `test_module_directions.py` holds the layer order above.
+- **Leaks**: `backend/tests/privacy/test_two_deals.py` and `test_two_deals_viewers.py` play two
+  games that differ only in what a seat must not know and compare every byte that seat is told
+  (`seen_by(seat)` in `two_deals_viewers.py`); `backend/tests/onuw/test_payloads_no_leak.py`
+  sweeps five seats' payloads for foreign role names; `test_module_directions.py` holds the
+  layer order above.
 
 ## Debug affordances (DEBUG only)
 

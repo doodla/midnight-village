@@ -1,16 +1,23 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The server's deliberate leaks (tool/prove_guards.py; breaks_server.py ends with them):
-each one the two-deal test (backend/tests/privacy/test_two_deals.py) must see by its
-comparison failing, never by a word it looks for."""
+each one a two-deal test (backend/tests/privacy/test_two_deals.py, main's cases, or
+test_two_deals_viewers.py, the host and seat 1 holding every role) must see by its
+comparison failing, never by a word it looks for. One more a word scan catches."""
 
 from breaks_kit import Break, Edit
 
 NIGHT_WINDOW = "backend/apps/onuw/night_window.py"
 TWO_DEALS = "backend/tests/privacy/test_two_deals.py"
-# the helpers the two-deal test imports: the script and comparison, the viewer's sockets,
-# the cases, what a seat may rightly learn
+# the helpers the two-deal test imports: the script and comparison, the viewer's sockets
 TWO_DEALS_HELPERS = (
     "backend/tests/privacy/two_deals.py",
+    "backend/tests/privacy/sockets.py",
+)
+VIEWERS = "backend/tests/privacy/test_two_deals_viewers.py"
+# the helpers the viewers' test imports: the script and comparison, the viewer's
+# sockets, the cases, what a seat may rightly learn
+VIEWERS_HELPERS = (
+    "backend/tests/privacy/two_deals_viewers.py",
     "backend/tests/privacy/sockets.py",
     "backend/tests/privacy/cases.py",
     "backend/tests/privacy/plan.py",
@@ -32,22 +39,24 @@ RESULT = (
 )
 
 
-def _two_deals(name: str, why: str, *edits: Edit) -> Break:
-    """A leak the two-deal test must see (the reviews of 28 November and 3 December
-    2026 found each)."""
+def _two_deals(name: str, why: str, *edits: Edit, viewers: bool = False) -> Break:
+    """A leak a two-deal test must see (the reviews of 28 November and 3 and 4 December
+    2026 found each): main's cases, or (``viewers``) the host's and seat 1's."""
     return Break(
         name=name,
         promise="hidden-information",
         why=why,
         edits=edits,
-        tests=(TWO_DEALS,),
-        guards=TWO_DEALS_HELPERS,
+        tests=(VIEWERS,) if viewers else (TWO_DEALS,),
+        guards=VIEWERS_HELPERS if viewers else TWO_DEALS_HELPERS,
         expect=LEARNS,
     )
 
 
-def _on_me(name: str, why: str, line: str) -> Break:
-    return _two_deals(name, why, Edit(SERIALIZERS, ME_ANCHOR, ME_ANCHOR + line))
+def _on_me(name: str, why: str, line: str, *, viewers: bool = False) -> Break:
+    return _two_deals(
+        name, why, Edit(SERIALIZERS, ME_ANCHOR, ME_ANCHOR + line), viewers=viewers
+    )
 
 
 LEAKS: tuple[Break, ...] = (
@@ -199,6 +208,7 @@ LEAKS: tuple[Break, ...] = (
             'game.player_roles.filter(original_role="Werewolf")'
             '.values_list("user_id", flat=True))}',
         ),
+        viewers=True,
     ),
     _two_deals(
         "L16_the_players_list_tells_the_host_every_card",
@@ -210,6 +220,7 @@ LEAKS: tuple[Break, ...] = (
             '            players = [{**p, "x": pr.original_role} for p, pr in'
             " zip(players, all_prs)]\n" + PLAYERS,
         ),
+        viewers=True,
     ),
     _two_deals(
         "L17_the_players_list_names_a_card_to_all_but_a_villager",
@@ -222,6 +233,7 @@ LEAKS: tuple[Break, ...] = (
             '            players = [*players, {"x": [p.original_role for p in all_prs'
             " if p.seat == (_me.seat + 3) % len(all_prs)]}]\n" + PLAYERS,
         ),
+        viewers=True,
     ),
     _two_deals(
         "L18_advancing_the_wave_answers_every_card",
@@ -232,6 +244,7 @@ LEAKS: tuple[Break, ...] = (
             '                "status": "advanced",\n'
             '                "x": [p.original_role for p in game.player_roles.all()],\n',
         ),
+        viewers=True,
     ),
     _two_deals(
         "L19_a_refused_choose_names_the_hosts_card",
@@ -244,6 +257,7 @@ LEAKS: tuple[Break, ...] = (
             " + game.player_roles.get(seat=0).original_role,\n"
             '                    "code": CHOOSE_ERROR_CODES',
         ),
+        viewers=True,
     ),
     _on_me(
         "L20_the_seers_me_says_whether_a_werewolf_is_in_the_centre",
@@ -251,6 +265,7 @@ LEAKS: tuple[Break, ...] = (
         '        if self.context["player_role"].original_role == "Seer":\n'
         '            data["x"] = "Werewolf" in (instance.dealt_center_cards'
         " or instance.center_cards)\n",
+        viewers=True,
     ),
     _two_deals(
         "L21_a_refused_vote_names_a_card",
@@ -261,5 +276,57 @@ LEAKS: tuple[Break, ...] = (
             "                errors[0] + game.player_roles.get(seat=4).original_role,\n"
             "                VOTE_ERROR_CODES",
         ),
+        viewers=True,
+    ),
+    _on_me(
+        "L22_a_doppelganger_as_seer_told_whether_a_werewolf_is_in_the_centre",
+        "a Doppelganger that copied the Seer is told, on /me/, whether a werewolf is in"
+        " the centre",
+        '        if (self.context["player_role"].night_action_data or {})'
+        '.get("copied_role") == "Seer":\n'
+        '            data["x"] = "Werewolf" in (instance.dealt_center_cards'
+        " or instance.center_cards)\n",
+    ),
+    Break(
+        name="L23_a_robber_past_seat_one_shown_the_hosts_card",
+        promise="hidden-information",
+        why="a Robber at seat 2 or later is shown the host's card on the players list",
+        edits=(
+            Edit(
+                PLAYERS_LIST,
+                PLAYERS,
+                "        _me = game.player_roles.get(user=request.user)\n"
+                '        if _me.seat >= 2 and _me.original_role == "Robber":\n'
+                '            players = [*players, {"x": [p.original_role for p in all_prs'
+                " if p.seat == 0]}]\n" + PLAYERS,
+            ),
+        ),
+        tests=(
+            "backend/tests/onuw/test_payloads_no_leak.py::test_payloads_contain_no"
+            "_foreign_role_names[robber-night]",
+        ),
+        expect="names",
+    ),
+    Break(
+        name="L24_a_malformed_centre_pick_names_a_centre_card",
+        promise="hidden-information",
+        why="a choose whose centre pick is malformed is refused naming the first centre"
+        " card",
+        edits=(
+            Edit(
+                "backend/apps/onuw/choose_night.py",
+                "        if picks is None:\n            return [CHOOSE_BAD_PICKS]\n",
+                "        if picks is None:\n"
+                '            if "center_index" in str(raw_picks):\n'
+                '                return [CHOOSE_BAD_PICKS + " " + game.center_cards[0]]\n'
+                "            return [CHOOSE_BAD_PICKS]\n",
+            ),
+        ),
+        tests=(
+            VIEWERS + "::test_a_hidden_card_never_changes_what_a_seat_is_told"
+            "[host-Villager-3-cover-small]",
+        ),
+        guards=VIEWERS_HELPERS,
+        expect=LEARNS,
     ),
 )

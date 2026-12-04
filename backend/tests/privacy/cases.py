@@ -1,5 +1,5 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-"""The two-deal test's cases (test_two_deals.py), made from the engine's role table.
+"""The two-deal test's cases (test_two_deals_viewers.py), made from the engine's role table.
 
 A viewer is a seat and the role it holds: the host (seat 0, who deals and runs the night)
 and seat 1 (a phone like any other), each holding every role of ``ROLE_REGISTRY`` in turn.
@@ -13,7 +13,7 @@ can, and the next takes what is still unchanged, from a deal one step from the v
 when its own deal cannot. Anything left fails here, at collection, naming the viewer and
 what no case changes: so a new role or a new seat is never left out by a list nobody
 updated. One more case, the first of its cover, has a seat past them look on at the
-largest table (``FAR``).
+largest table (``FAR``); and one each has the viewers look on at the smallest (``SMALL``).
 
 Besides the cover, two kinds move the viewer's own night: ``hit`` (the seat whose pick
 lands on the viewer takes or moves its card in one game only) and ``blind-pick`` (the
@@ -31,7 +31,7 @@ from typing import Any
 import pytest
 
 from apps.onuw.engine.roles import ROLE_REGISTRY, ActionType, Team
-from apps.onuw.engine.validation import MAX_SEATS
+from apps.onuw.engine.validation import MAX_SEATS, MIN_SEATS
 from tests.privacy.plan import (
     CENTRE,
     Place,
@@ -44,7 +44,7 @@ from tests.privacy.plan import (
 from tests.privacy.plan import reads as reads_pick
 
 # The seats that look on: the host, and one that is not. Never the last seat, which
-# never locks its vote (two_deals.play).
+# never locks its vote (two_deals_viewers.play).
 VIEWERS = {"host": 0, "seat1": 1}
 PAIRED = ("Mason",)  # cards a deck holds two of or none (engine/validation.py)
 MOVES = {ActionType.SWAP_WITH_PLAYER, ActionType.SWAP_OTHERS}
@@ -58,6 +58,9 @@ MATTERS = tuple(sorted((Team.WEREWOLF, Team.VILLAGE)))
 # ten-seat check watched: one case, so a leak tied to a seat's number or the table's
 # size shows there too.
 FAR = (MAX_SEATS // 2, "Insomniac")
+# What each viewer holds at the smallest table: a card with no night, so its one case
+# changes every place there (the other seats and the centre), whoever deals.
+SMALL = "Villager"
 # The table size each kind is played at. No kind depends on the size (each is about
 # which card is where): the cover at the smaller table, a hit at the larger.
 SIZE = {"cover": 7, "hit": 9, "blind-pick": 7}
@@ -360,6 +363,17 @@ def changed_cards(plan: Plan) -> set[str]:
     }
 
 
+def games(plan: Any) -> tuple[Any, ...]:
+    """A case's two games: the viewer, the vote it moves and both deals. Two cases with
+    the same games are one case, whichever file plays it (test_two_deals.py's too)."""
+    one, two = plan.first(), plan.other()
+    return (
+        plan.viewer,
+        plan.wavering,
+        frozenset({(one.dealt, one.centre), (two.dealt, two.centre)}),
+    )
+
+
 def who(plan: Plan) -> str:
     names = {seat: name for name, seat in VIEWERS.items()}
     return names.get(plan.viewer, f"seat{plan.viewer}")
@@ -375,7 +389,7 @@ def case(kind: str, plan: Plan, label: str) -> Any:
 
 
 def blind_roles() -> set[str]:
-    """The roles with a pick that reads nothing (two_deals.reads)."""
+    """The roles with a pick that reads nothing (plan.reads)."""
     return {
         role
         for role in ROLE_REGISTRY
@@ -405,6 +419,11 @@ def far() -> Plan:
     return cover(*deal(role, MAX_SEATS, 0, seat), seat)[0]
 
 
+def small(seat: int) -> Plan:
+    """The first case of the cover of a viewer at the smallest table (``SMALL``)."""
+    return cover(*deal(SMALL, MIN_SEATS, 0, seat), seat)[0]
+
+
 def wavering(plan: Plan) -> Plan:
     """The case also moves a seat's first vote onto the viewer in one game only."""
     return replace(plan, wavering=(plan.viewer + 3) % len(plan.dealt))
@@ -412,7 +431,8 @@ def wavering(plan: Plan) -> Plan:
 
 def cases() -> list[Any]:
     """For each viewer: its cover (``covers``; the first case also moves a vote onto
-    the viewer) and the far seat's one case (``far``), and for the host and seat 1
+    the viewer), its one case at the smallest table (``small``: no vote moves, as the
+    third seat on is the viewer itself), the far seat's one case (``far``), and for the host and seat 1
     holding each role a hit and a blind pick where the deal allows one, and a
     Doppelganger copying each role whose pick reads nothing."""
     out = []
@@ -421,6 +441,7 @@ def cases() -> list[Any]:
             plan = wavering(plan) if n == 0 else plan
             out.append(case("cover", plan, f"{label}{n}"))
     out.append(case("cover", wavering(far()), "far"))
+    out += [case("cover", small(seat), "small") for seat in VIEWERS.values()]
     for name, seat in VIEWERS.items():
         for turn, role in enumerate(sorted(ROLE_REGISTRY)):
             for kind in ("hit", "blind-pick"):

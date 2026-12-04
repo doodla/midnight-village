@@ -47,6 +47,9 @@ addopts = [
     "-q",
     "--strict-markers",
     "--nomigrations",
+    # a worker that runs out takes queued tests from a busy one: the two-deal games are
+    # long, and the whole suite alone on 4 cores went from 677 s to 338 s (4 Dec 2026)
+    "--dist=worksteal",
     "--cov=apps",
     # the table of uncovered lines is in htmlcov/ and coverage.xml; the terminal
     # gets the one line that decides (the total against the floor)

@@ -4,7 +4,14 @@ audit's of 28 November 2026 (B1 to B12 here, F1 and F3 in breaks_app.py), kept u
 audit names."""
 
 from breaks_kit import Break, Edit
-from breaks_leaks import LEAKS, LEARNS, NIGHT_WINDOW, TWO_DEALS, TWO_DEALS_HELPERS
+from breaks_leaks import (
+    LEAKS,
+    LEARNS,
+    NIGHT_WINDOW,
+    TWO_DEALS,
+    TWO_DEALS_HELPERS,
+    VIEWERS,
+)
 
 VOTING = "backend/apps/onuw/voting.py"
 CONSUMER = "backend/apps/onuw/consumers.py"
@@ -23,7 +30,9 @@ BOGUS: tuple[Break, ...] = (
             ),
         ),
         tests=(
-            f"{TWO_DEALS}::test_a_hidden_card_never_changes_what_a_seat_is_told"
+            f"{TWO_DEALS}::test_another_seats_vote_before_the_reveal_never_changes_what"
+            "_a_seat_is_told[villager-at-7]",
+            f"{VIEWERS}::test_a_hidden_card_never_changes_what_a_seat_is_told"
             "[seat1-Villager-7-cover-0]",
         ),
         expect=LEARNS,
@@ -391,6 +400,25 @@ TEST_TOOLS: tuple[Break, ...] = (
             "backend/tests/core/test_forked_servers.py::test_a_forked_child_runs_thread"
             "_sensitive_work_after_the_parent_started_its_thread",
         ),
+    ),
+    Break(
+        name="T3_a_case_main_ran_dropped_from_the_two_deal_list",
+        promise="guards-hold",
+        why="a two-deal case main ran (the lone werewolf's look at the centre) is dropped"
+        " from the generated list, with no proof a wider case catches what it caught",
+        edits=(
+            Edit(
+                TWO_DEALS,
+                '    cases.append(_case("centre-reorder", lone, label="lone"))\n',
+                "",
+                within="_cases",
+            ),
+        ),
+        tests=(
+            "backend/tests/privacy/test_main_privacy_tests_run.py::test_every_privacy"
+            "_test_main_ran_still_runs",
+        ),
+        expect="no longer run",
     ),
 )
 

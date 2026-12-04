@@ -1229,6 +1229,15 @@ class TestNightUniformity:
 
         assert len(set(shapes.values())) == 1
 
+    def test_nothing_about_other_roles_is_in_a_seats_payloads(self, make_p2) -> None:
+        night = make_p2(TEN)
+        night.start()
+        finish_window_two(night, {"seer": [player(night, "wolf1")]})
+        # The sleeping Insomniac's page names no role but its own and its own card.
+        text = repr(me(night, "insomniac"))
+        for foreign in ("Seer", "Robber", "Troublemaker", "Drunk", "Minion", "Mason"):
+            assert foreign not in text.replace("Insomniac", "")
+
     def test_a_choice_that_did_nothing_is_told_only_to_its_own_phone(
         self, make_p2
     ) -> None:

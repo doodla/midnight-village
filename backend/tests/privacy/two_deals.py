@@ -9,7 +9,18 @@ the server refuses, or a case whose two games do not differ as it says, is a
 ``ScriptError``: the script could not play, which is not the comparison failing (a break
 that only does that proves nothing, tool/breaks_verdict.py).
 
-What a seat may rightly learn, and the pair of games of one table: plan.py.
+What a seat may rightly learn is what its own night reads, and nothing else, decided by
+the ACTION TYPE of each pick (``reads``): a look (``PEEK_PLAYER``, ``PEEK_CENTER``, the
+lone werewolf's look at the centre) reads the card it looks at, a robbery
+(``SWAP_WITH_PLAYER``) the card it takes; a swap of two others (``SWAP_OTHERS``) and a
+blind take from the centre (``SWAP_WITH_CENTER``) read nothing. Besides: the seats holding
+its kin when its role wakes to see its team (werewolves for a werewolf-team role, its own
+role otherwise), and its own card at the end when its role wakes and picks nothing (the
+Insomniac). A Doppelganger reads the card it copies, then acts as it. ``Plan`` keeps every
+variation outside that: a pick that reads avoids the changed places (and what the changed
+seats' own picks touch); a pick that reads nothing goes where it would anyway, so a case
+can change exactly the card it lands on; a variation that moves the viewer's kin is not
+made, and nobody picks a viewer who reads its own card.
 
 What the viewer is told: every answer to a request it makes (status, headers, body), and
 every frame its lobby and game sockets send. Those are the viewer's REAL consumers
@@ -17,9 +28,8 @@ every frame its lobby and game sockets send. Those are the viewer's REAL consume
 sends at once, the first beat), every group message the layer carries to a group they
 joined, through their own handlers, and one heartbeat at each stage. They run in the
 test's own thread and database connection (``ViewerSocket``), so they see the test's
-transaction. At each stage, an answer from every route of the urlconf: GET, and each write
-its view takes (while voting, every write), each in a savepoint undone after; so the
-host's own routes (advance the wave) answer the host where they work.
+transaction. At each stage, an answer from every route of the urlconf (GET; while voting
+also POST, PATCH and DELETE, each in a savepoint undone after).
 """
 
 from __future__ import annotations
@@ -27,21 +37,20 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from django.db import transaction
 from django.test import override_settings
-from django.urls import URLPattern, URLResolver, get_resolver, resolve
-
-import pytest
+from django.urls import URLPattern, URLResolver, get_resolver
 
 from apps.core.consumers import LobbyConsumer
 from apps.onuw.consumers import GameConsumer
+from apps.onuw.engine.choose import pick_shapes
+from apps.onuw.engine.roles import ROLE_REGISTRY, ActionType, Team
 from apps.onuw.models import Game, PlayerRole
 from tests.contract.recorder import Recording, Table, recording
-from tests.privacy.plan import Place, Plan, reads
 from tests.privacy.sockets import ViewerSocket
 
 ME = "/onuw/games/{game_id}/me/"
@@ -50,24 +59,19 @@ ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
 SEEN = "/onuw/games/{game_id}/night-results/seen/"
+CENTRE = 3
 # Server-Timing's only noise: the measured times of the connection and of the whole answer
 TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
-# Requests a game refuses whoever sends them, at any stage: bodies of the wrong type,
-# refused by the views' own checks. The game's own refusals: ``ViewerTable.refusals``.
+# Requests a game refuses whoever sends them, at any stage: bodies of the wrong type.
 REFUSED = (
     (ACTION, {"action_type": "choose", "picks": "x"}),
     (ACTION, {"action_type": "choose", "picks": [{"player_id": "x"}]}),
     (VOTE, {"target_player_id": "x", "lock": False}),
     (READY, {"ready": "x"}),
 )
-NOBODY = 0  # a player id no account has
 # Routes that mint accounts and tokens, random by design and blind to any game: asked
 # with GET only.
 MINTS = ("/auth/",)
-WRITES = ("POST", "PATCH", "DELETE")
-# The host's one write whose answer is the end: from the reveal every card is public,
-# so the comparison stops before it (the vote's last lock, likewise).
-ENDS = "/reveal-votes/"
 SETTINGS = Path(__file__).resolve().parents[2] / "config" / "settings"
 
 
@@ -82,6 +86,66 @@ def live_setting(name: str) -> Any:
     raise LookupError(name)
 
 
+def deck_pool() -> list[str]:
+    """Every role of the engine's table once, and a second of each role that wakes to see
+    its own kind (a pack of werewolves, two masons): a new role is dealt by existing."""
+    pool = []
+    for role in ROLE_REGISTRY.values():
+        pool.append(role.name)
+        if ActionType.SEE_TEAM in role.action_types and role.max_count >= 2:
+            pool.append(role.name)
+    return pool
+
+
+def kin_of(role: str) -> set[str]:
+    """Who a role that wakes to see its team sees (nobody, for any other role)."""
+    found = ROLE_REGISTRY[role]
+    if ActionType.SEE_TEAM not in found.action_types:
+        return set()
+    if found.team == Team.WEREWOLF:
+        return {
+            r.name
+            for r in ROLE_REGISTRY.values()
+            if r.team == Team.WEREWOLF
+            and ActionType.SEE_TEAM in r.action_types
+            and r.max_count >= 2
+        }
+    return {role}
+
+
+def reads_own_card(role: str) -> bool:
+    found = ROLE_REGISTRY[role]
+    return found.wave is not None and found.action_types == (ActionType.NONE,)
+
+
+def copies(role: str) -> bool:
+    return ROLE_REGISTRY[role].wave == 1
+
+
+# The action types whose pick of a seat reads the card picked: a look, a robbery.
+SEAT_READS = {ActionType.PEEK_PLAYER, ActionType.SWAP_WITH_PLAYER}
+
+
+def reads(role: str, kind: str) -> bool:
+    """Whether a pick by ``role`` of a seat (``kind`` "players") or of a centre card
+    ("center") reads the card picked, from the role's action types. A swap of two others
+    and a blind take from the centre read nothing. The one centre pick a team-seeing role
+    makes is the lone werewolf's look (engine/choose.pick_shapes), which reads."""
+    found = ROLE_REGISTRY[role]
+    types = set(found.action_types)
+    if kind == "players":
+        return bool(types & SEAT_READS)
+    return ActionType.PEEK_CENTER in types or (
+        ActionType.SEE_TEAM in types and found.team == Team.WEREWOLF
+    )
+
+
+def first_shape(role: str, *, lone: bool = False) -> tuple[str, int]:
+    """The pick a phone acting as ``role`` makes: its prompt's first shape (``_picks``)."""
+    ((kind, want),) = pick_shapes(role, lone_werewolf=lone)[0].items()
+    return kind, want
+
+
 class ScriptError(Exception):
     """The script could not play as written: a move refused, a pick off the prompt, a
     case whose two games do not differ as it says. Not an AssertionError on purpose:
@@ -93,16 +157,124 @@ def script_check(ok: object, why: str) -> None:
         raise ScriptError(f"the script could not play: {why}")
 
 
-def route_of(path: str) -> str:
-    """The urlconf's pattern that answers an app path (``api/lobbies/<str:code>/``)."""
-    return resolve("/api" + path).route
+Place = int | str  # a seat, or "c0".."c2" for a centre card
 
 
-def methods_of(path: str) -> list[str]:
-    """The methods a route's view has a handler for (any other is a bare 405)."""
-    view = resolve("/api" + path).func
-    cls = getattr(view, "view_class", None) or getattr(view, "cls", None)
-    return [m for m in ("GET", *WRITES) if hasattr(cls, m.lower())]
+@dataclass(frozen=True)
+class Plan:
+    """One table: the cards by seat, the centre, the viewer's seat, and what the second
+    game changes: two places' cards (``swap``), or one seat's first vote (``wavering``,
+    onto the viewer in one game and elsewhere in the other)."""
+
+    dealt: tuple[str, ...]
+    centre: tuple[str, ...]
+    viewer: int
+    swap: tuple[Place, Place] | None = None
+    wavering: int | None = None
+    second: bool = False  # this is the second game of the pair
+
+    @property
+    def names(self) -> list[str]:
+        return [f"Seat{n}" for n in range(len(self.dealt))]
+
+    def card(self, place: Place) -> str:
+        return (
+            self.centre[int(place[1])] if isinstance(place, str) else self.dealt[place]
+        )
+
+    def other(self) -> Plan:
+        """The second game."""
+        dealt, centre = list(self.dealt), list(self.centre)
+        if self.swap:
+            one, two = self.swap
+            a, b = self.card(one), self.card(two)
+            for place, card in ((one, b), (two, a)):
+                if isinstance(place, str):
+                    centre[int(place[1])] = card
+                else:
+                    dealt[place] = card
+        return replace(self, dealt=tuple(dealt), centre=tuple(centre), second=True)
+
+    def first(self) -> Plan:
+        return replace(self, second=False)
+
+    def changed(self) -> set[Place]:
+        return set(self.swap or ())
+
+    def viewer_role(self) -> str:
+        """The role the viewer acts as: a Doppelganger is the card its own pick copies."""
+        role = self.dealt[self.viewer]
+        picks = self.seat_picks(self.viewer, 1, protect=False)
+        return self.dealt[picks[0]] if copies(role) and picks else role
+
+    def protected(self) -> set[int]:
+        """Seats nobody else picks: a viewer that reads its own card at the end."""
+        return {self.viewer} if reads_own_card(self.viewer_role()) else set()
+
+    def order(self, seat: int) -> list[int]:
+        count = len(self.dealt)
+        return [(seat - step) % count for step in range(1, count)]
+
+    def seat_picks(
+        self, seat: int, want: int, *, protect: bool = True, reading: bool = True
+    ) -> list[int]:
+        """The seats a seat's picks name: its neighbours to the left, in order. A
+        viewer's pick that reads skips the changed places and what the changed seats'
+        own picks name; one that reads nothing skips nothing."""
+        skip = (self.protected() if protect and seat != self.viewer else set()) | {seat}
+        if seat == self.viewer and reading:
+            changed = {p for p in self.changed() if isinstance(p, int)}
+            skip |= changed | {s for c in changed for s in self.order(c)[:2]}
+        return [s for s in self.order(seat) if s not in skip][:want]
+
+    def centre_picks(self, seat: int, want: int, *, reading: bool = True) -> list[int]:
+        """The viewer picks from the centre's far end, a look past the changed cards;
+        the others from its near end."""
+        if seat != self.viewer:
+            return list(range(CENTRE))[:want]
+        changed = {int(p[1]) for p in self.changed() if isinstance(p, str)}
+        skip = changed if reading else set()
+        return [i for i in reversed(range(CENTRE)) if i not in skip][:want]
+
+    def blind_landing(self) -> list[Place]:
+        """Where the viewer's pick that reads nothing lands (a Troublemaker's two seats,
+        the Drunk's centre card, a Doppelganger's once it acts as either): [] for a
+        viewer whose picks all read."""
+        acting = self.viewer_role()
+        kind, want = first_shape(acting)
+        if kind not in ("players", "center") or reads(acting, kind):
+            return []
+        if kind == "players":
+            return list(self.seat_picks(self.viewer, want, reading=False))
+        return [f"c{i}" for i in self.centre_picks(self.viewer, want, reading=False)]
+
+    def looks_at_centre(self) -> bool:
+        acting = self.viewer_role()
+        return first_shape(acting, lone=not self.kin_seats())[0] == "center"
+
+    def effective(self, seat: int) -> str:
+        """The role a seat acts as: a Doppelganger is the card its first pick copies."""
+        if seat == self.viewer:
+            return self.viewer_role()
+        role = self.dealt[seat]
+        return self.dealt[self.seat_picks(seat, 1)[0]] if copies(role) else role
+
+    def kin_seats(self) -> set[int]:
+        kin = kin_of(self.effective(self.viewer))
+        return {
+            s
+            for s in range(len(self.dealt))
+            if s != self.viewer and self.effective(s) in kin
+        }
+
+    def hidden_from_viewer(self) -> bool:
+        """The rule above, checked on both games of the pair."""
+        two = self.other()
+        if self.viewer in self.changed():
+            return False
+        if self.kin_seats() != two.kin_seats():
+            return False
+        return self.effective(self.viewer) == two.effective(self.viewer)
 
 
 def routes(code: str, game_id: str, player_ids: list[int]) -> list[str]:
@@ -147,8 +319,6 @@ class ViewerTable(Table):
     told: list[Any]
     seen_messages: int
     sockets: list[ViewerSocket]
-    heard: set[str]  # the channel messages the viewer's consumers handled
-    chose: dict[str, Any] | None  # the viewer's last choose, sent again as a refusal
 
     def request(self, method: str, who: str, path: str, *args: Any, **kw: Any):
         status, body = super().request(method, who, path, *args, **kw)
@@ -192,72 +362,31 @@ class ViewerTable(Table):
             group, message = self.layer.sent[index]
             self.seen_messages += 1
             for socket in self.sockets:
-                if socket.deliver(index, group, message):
-                    handler = message["type"].replace(".", "_")
-                    self.heard.add(f"{socket.kind}.{handler}")
+                socket.deliver(index, group, message)
 
     def beat(self) -> None:
         for socket in self.sockets:
             socket.beat()
         self.drain()
 
-    def undone(self, method: str, path: str, body: Any) -> None:
-        """The viewer's write, answered, then undone."""
-        try:
-            with transaction.atomic():
-                self.request(method, self.viewer, path, body)
-                raise _UndoError
-        except _UndoError:
-            pass
-
     def sweep(self, *, every_method: bool = False) -> None:
-        """A beat of each of the viewer's sockets, then the viewer asks every route,
-        and sends it each write its view takes (``every_method``: every write); a write
-        is undone after it is answered. So the host's own routes (advance the wave, end
-        the talk) answer the host at the stage they work in. At every stage the viewer
-        also marks its night results seen, the one write a phone sends at any stage."""
+        """A beat of each of the viewer's sockets, then the viewer asks every route; a
+        write is undone after it is answered."""
         self.beat()
         ids = [self.pid(n) for n in self.players]
-        host = self.viewer == next(iter(self.players))
         for path in routes(self.code, self.game_id, [self.pid(self.viewer), *ids]):
             self.request("GET", self.viewer, path)
-            if path.startswith(MINTS) or (host and path.endswith(ENDS)):
-                continue
-            takes = [m for m in methods_of(path) if m != "GET"]
-            for method in WRITES if every_method else takes:
-                self.undone(method, path, {})
-        if self.game_id:
-            self.undone("POST", SEEN, {"seen": 1})
-            self.refused()
-
-    def refusals(self, *, again: bool) -> list[tuple[str, dict[str, Any]]]:
-        """What the viewer may send that a game refuses: ``REFUSED``, and what the
-        game's own rules refuse: a vote for itself or for nobody at the table, its lock
-        once locked, ready false at the look, a choose naming nobody, and (``again``)
-        its last choose once more after it was taken."""
-        names = list(self.players)
-        own = self.pid(self.viewer)
-        to = self.pid(names[(names.index(self.viewer) + 1) % len(names)])
-        out = [
-            *REFUSED,
-            (VOTE, {"target_player_id": own, "lock": False}),
-            (VOTE, {"target_player_id": NOBODY, "lock": False}),
-            (VOTE, {"target_player_id": to, "lock": True}),
-            (READY, {"ready": False}),
-            (ACTION, {"action_type": "choose", "picks": [{"player_id": NOBODY}]}),
-        ]
-        if again and self.chose is not None:
-            out.append((ACTION, self.chose))
-        return out
-
-    def refused(self, *, again: bool = True) -> None:
-        """Each of ``refusals``, answered and undone: what a refusal says must not
-        depend on anyone's card. Where the game takes one (a lock before the viewer's
-        own, ready false in the talk) its answer is compared all the same. Also sent at
-        night while the viewer's own choice is still open, so a choose is refused by
-        its own checks, not the stage's."""
-        for path, body in self.refusals(again=again):
-            self.undone("POST", path, body)
+            writes = every_method and not path.startswith(MINTS)
+            for method in ("POST", "PATCH", "DELETE") if writes else ():
+                try:
+                    with transaction.atomic():
+                        self.request(method, self.viewer, path, {})
+                        raise _UndoError
+                except _UndoError:
+                    pass
+        if self.game_id:  # and is refused, which must not depend on anyone's card
+            for path, body in REFUSED:
+                self.request("POST", self.viewer, path, body)
 
 
 def _picks(t: ViewerTable, plan: Plan, seat: int, prompt: dict[str, Any]) -> list[dict]:
@@ -289,10 +418,8 @@ def _act(t: ViewerTable, plan: Plan, seat: int) -> None:
         prompt = (t.call("GET", who, ME) or {}).get("action_prompt")
         if not prompt or prompt.get("chooses_left", 0) <= 0:
             return
-        body = {"action_type": "choose", "picks": _picks(t, plan, seat, prompt)}
-        t.call("POST", who, ACTION, body)
-        if seat == plan.viewer:
-            t.chose = body
+        picks = _picks(t, plan, seat, prompt)
+        t.call("POST", who, ACTION, {"action_type": "choose", "picks": picks})
 
 
 def _facts(game_id: str) -> dict[str, Any]:
@@ -320,15 +447,14 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
         next(run.codes),
     )
     t.viewer, t.told, t.seen_messages = plan.names[plan.viewer], [], 0
-    t.sockets, t.heard, t.chose = [], set(), None
+    t.sockets = []
     names, count = plan.names, len(plan.dealt)
     for name in names:
         t.guest(name)
     t.call("POST", names[0], "/lobbies/", {"game_type": "onuw", "defaults": "v2"})
-    for name in names:
-        if name != names[0]:
-            t.clock.advance(30)
-            t.call("POST", name, "/lobbies/{code}/join/")
+    for name in names[1:]:
+        t.clock.advance(30)
+        t.call("POST", name, "/lobbies/{code}/join/")
         if name == t.viewer:
             t.connect_lobby(name)
     deck: dict[str, int] = {}
@@ -352,8 +478,6 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
             break
         wave = game.current_wave
         for seat in range(count):
-            if seat == plan.viewer:
-                t.refused(again=False)
             _act(t, plan, seat)
         t.sweep()
         game.refresh_from_db()
@@ -381,7 +505,6 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
         target = t.pid(names[(seat + 1) % count])
         t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
     t.sweep()
-    facts["heard"] = t.heard
     return t.recorder._apply(t.told), facts
 
 
@@ -409,66 +532,3 @@ def first_difference(a: list[Any], b: list[Any]) -> str | None:
     if len(a) != len(b):
         return f"one game told {len(a)} things, the other {len(b)}"
     return None
-
-
-@dataclass(frozen=True)
-class Seen:
-    """The two games of a pair as one seat was told them, and what the database held."""
-
-    first: list[Any]
-    second: list[Any]
-    first_facts: dict[str, Any]
-    second_facts: dict[str, Any]
-
-    @property
-    def difference(self) -> str | None:
-        """None when the seat was told the same bytes in both games."""
-        return first_difference(self.first, self.second)
-
-
-@dataclass(frozen=True)
-class Seat:
-    """One seat at a scripted table (``seen_by``)."""
-
-    seat: int
-    capture: Callable[..., Any]
-
-    def plan(
-        self,
-        dealt: tuple[str, ...],
-        centre: tuple[str, ...],
-        *,
-        cycles: tuple[tuple[Place, ...], ...] = (),
-        wavering: int | None = None,
-    ) -> Plan:
-        return Plan(
-            tuple(dealt), tuple(centre), self.seat, cycles=cycles, wavering=wavering
-        )
-
-    def told(self, dealt: tuple[str, ...], centre: tuple[str, ...]) -> list[Any]:
-        """Everything the seat is told over one game of this deal."""
-        return told(self.capture, self.plan(dealt, centre))[0]
-
-    def games(
-        self,
-        dealt: tuple[str, ...],
-        centre: tuple[str, ...],
-        *,
-        cycles: tuple[tuple[Place, ...], ...] = (),
-        wavering: int | None = None,
-    ) -> Seen:
-        """The deal played twice, the second game with each of ``cycles``' cards moved
-        on by one place, or ``wavering``'s first vote moved onto the seat."""
-        plan = self.plan(dealt, centre, cycles=cycles, wavering=wavering)
-        first, first_facts = told(self.capture, plan.first())
-        second, second_facts = told(self.capture, plan.other())
-        return Seen(first, second, first_facts, second_facts)
-
-
-@pytest.fixture
-def seen_by(django_capture_on_commit_callbacks: Any) -> Callable[[int], Seat]:
-    """``seen_by(seat).games(dealt, centre, cycles=...)``: what one seat is told in two
-    games that differ only in what it must not know (``.difference`` is None when the
-    bytes match). Every route of the urlconf at every stage, and every frame of its
-    real sockets (the module's docstring)."""
-    return lambda seat: Seat(seat, django_capture_on_commit_callbacks)

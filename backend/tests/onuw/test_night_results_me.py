@@ -178,6 +178,11 @@ class TestNightResultsInMe:
         # The Seer's list is only the Seer's own result, nothing of the wolf's
         # team view or the Robber's swap.
         assert [r["action_type"] for r in seer] == ["peek_player"]
+        text = str(seer)
+        wolf_name = public_name(night.users["wolf"])
+        assert wolf_name not in text
+        assert "teammate_names" not in text
+        assert "new_role" not in text
 
     def test_the_list_is_available_in_discussion_voting_and_results(
         self, make_night
