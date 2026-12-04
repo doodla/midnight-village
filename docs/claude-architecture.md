@@ -24,8 +24,8 @@ side by side (`tool/guardrail_run.py`); a Python file anywhere, the root `just c
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
-recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). A folder's old recipe name
-the root still has stays there as a stub in the `renamed` group, never running the root's recipe.
+recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). An old recipe name the root has stays in
+its folder as a stub in the `renamed` group, never falling back to the root's recipe of that name.
 
 ## GitHub: the wall (`.github/workflows/`)
 
@@ -57,14 +57,10 @@ Not part of the wall: the release and live-check workflows, told in `docs/dev/de
 
 **The web build** (`docs/dev/deploy-vercel.md`, "The app"): `test_vercel_build.py` runs
 `frontend/tool/vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in "Web page
-smoke"): one `--wasm` build with the JavaScript one beside it; a failed build, or the `/debug` toolbar
-in either build, fails the deploy. `test_vercel_routes.py` and
-`frontend/tool/web_smoke/routes.test.cjs` compile `frontend/vercel.json` with Vercel's own
-routing-utils: every address but `/.well-known/` and `/app` is cross-origin isolated.
-`frontend/tool/web_smoke/bootstrap.test.cjs` runs `frontend/web/flutter_bootstrap.js`: a WebAssembly
-build that fails to start starts the JavaScript one at once. The smoke (`just web-smoke`) opens the
-build in Chromium; after each merge `tool/deployed_drawing_thread.py` checks the live app's headers
-and every file its `_flutter.buildConfig` names.
+smoke"): a failed build, no `--wasm` build, or the `/debug` toolbar in either build fails the deploy.
+`test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own routing-utils: every address
+but `/.well-known/` and `/app` is cross-origin isolated. After each merge
+`tool/deployed_drawing_thread.py` checks the live app's headers and every file its `_flutter.buildConfig` names.
 
 **Words added.** `tool/words_added.py` (in `just guard-edits`): a copy class with more words
 than on main needs a line under `Words added` in the pull request's description
@@ -107,6 +103,7 @@ rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library).
 names its line (`expect`, backend or Flutter) is killed only by a failure that says it: a
 failure of some other rule proves nothing about the one the break is for. The server's
 leaks, each one the two-deal test must catch by its comparison, are `tool/breaks_leaks.py`.
+Steps reading the description get `PR_BODY` (`test_workflows.py`); only pull requests fail without the line.
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule

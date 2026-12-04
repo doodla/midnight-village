@@ -35,12 +35,14 @@ const WASM_ONLY = ['main.dart.wasm', 'main.dart.mjs'];
 // and what it fetches on install). smoke.cjs serves it without ISOLATION.
 function asMain(dir) {
   const index = path.join(dir, 'index.html');
+  let builds = [];
   const html = fs.readFileSync(index, 'utf8').replace(/_flutter\.buildConfig = (\{.*?\});/, (_, json) => {
     const config = JSON.parse(json);
     config.builds = config.builds.filter((b) => b.compileTarget === 'dart2js');
+    builds = config.builds;
     return `_flutter.buildConfig = ${JSON.stringify(config)};`;
   });
-  if (!html.includes('"dart2js"') || html.includes('"dart2wasm"')) throw new Error('web-smoke: no buildConfig to make main\'s');
+  if (builds.length !== 1) throw new Error(`web-smoke: ${index} has no buildConfig with one JavaScript build to make main's`);
   fs.writeFileSync(index, html);
   const worker = path.join(dir, 'flutter_service_worker.js');
   const text = fs.readFileSync(worker, 'utf8')

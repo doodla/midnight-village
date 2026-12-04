@@ -31,7 +31,7 @@ e.g. `opened as: main.dart.wasm, drawing with skwasm, cross-origin isolated`.
 The wasm build draws on a thread of its own (the drawing thread); the run's frame times are the main thread's only.
 causes.py prints `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
 a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
-First traced run of the wasm build (now the default; 4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
+First traced run of the wasm build (4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
 main thread 22 to 54 ms and the drawing thread 160 to 316 ms, nine tenths of it blocked on the graphics process
 (the lab's software drawing, so not a phone's number).
 

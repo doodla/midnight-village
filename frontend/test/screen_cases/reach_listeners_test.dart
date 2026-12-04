@@ -19,6 +19,9 @@ void main() {
               'a touch anywhere lands a card in flight; the page, no part',
           'lib/features/game/presentation/end/end_board_view.dart':
               'a touch anywhere settles the end board\'s reveal; the page',
+          'lib/design_system/night/night_board.dart':
+              'the finger that put a result away lifts before the dawn; the '
+              'page, no part',
         },
       ))
         if (listener.hasMatch(file.code)) file.path,

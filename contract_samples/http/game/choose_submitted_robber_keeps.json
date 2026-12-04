@@ -1,0 +1,13 @@
+{
+  "status": "submitted",
+  "night_results": [
+    {
+      "wave": 2,
+      "action_type": "skip",
+      "revealed_info": {
+        "nothing_chosen": true
+      }
+    }
+  ],
+  "chooses_left": 0
+}
