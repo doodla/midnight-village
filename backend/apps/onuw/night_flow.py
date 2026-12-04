@@ -144,11 +144,10 @@ def advance_wave(game: Game) -> None:
         start_night_phase(game)
         return
     basics._cancel_after_commit(basics._window_timer_key(game, window))
-    if window == 1 and night_window._doppelganger_look_submitted(game):
-        # A look that is stored but not resolved yet (the window job got the lock
-        # first, or the step after the submission failed): resolve it now, so her
-        # copied role is known and an unsubmitted follow-up (a Drunk must swap, a
-        # Minion still looks) gets the same default as any other timeout.
+    if window == 1:
+        # A Doppelganger always copies: her stored look, else the server's seeded
+        # one, resolved before the rest, so an unsubmitted follow-up (a Drunk must
+        # swap, a Minion still looks) gets the same default as any other timeout.
         night_window._resolve_doppelganger_look(game)
     state = basics.build_game_state(game)
     night_actions = night_window._collect_window_actions(game, window)

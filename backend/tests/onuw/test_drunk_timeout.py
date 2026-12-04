@@ -340,16 +340,27 @@ class TestDoppelgangerAsDrunk:
             [night.users["d"].id, night.users["dr"].id]
         )
 
-    def test_a_doppelganger_who_never_looked_copies_nothing_and_swaps_nothing(
+    def test_a_doppelganger_who_never_looked_and_is_given_the_drunk_still_swaps(
         self, make_night
     ) -> None:
         night = make_night(self.DOPPEL, CENTER, night_wave_seconds=60)
+        her = night.users["d"].id
+        others = [u.id for n, u in night.users.items() if n != "d"]
+        target = night_window.doppelganger_timeout_player_id(SEED, her, others)
+        rows = PlayerRole.objects.filter(game=night.game)
+        swapped = rows.get(user_id=target).original_role
+        rows.filter(user=night.users["dr"]).update(
+            original_role=swapped, current_role=swapped
+        )
+        rows.filter(user_id=target).update(original_role="Drunk", current_role="Drunk")
         night.start()
+        idx = night_window.drunk_timeout_center_index(SEED, her, 3)
 
         night.host_close_window()  # window 1 ends with no look
 
         assert night.refresh().current_wave == 2
-        assert [
-            e for e in log_for(night, "d") if e["action_type"] == "swap_with_center"
-        ] == []
-        assert night.role_of("d").current_role == "Doppelganger"
+        look, swap = log_for(night, "d")
+        assert look["targets"] == {"player_id": target}
+        assert look["made_by_server"] is True
+        assert swap["made_by_server"] is True
+        assert night.role_of("d").current_role == CENTER[idx]

@@ -169,12 +169,12 @@ Shared rules for every phone at night:
 | Troublemaker | The first two picks are two other players → swap them. Otherwise → skip. |
 | Drunk | The first center card → swap. Otherwise → the server's seeded swap. |
 | Lone Werewolf | The first center card → look. Otherwise → skip. |
-| Doppelganger's look | The first other player → copy. Otherwise → no copy (handled as a timeout). |
+| Doppelganger's look | The first other player → copy. Otherwise → the server's seeded look. |
 | Doppelganger follow-up | As the copied role. A follow-up with no choice runs automatically. |
 | No choice | Sleep. |
 
 **Trade-off.** A pick that holds no valid action for your role does nothing, and My night says so (`SawCopy.didNothing`).
-A Drunk who keeps their card is still swapped, as the rules require.
+A Drunk who keeps their card is still swapped, and a Doppelganger still copies, as the rules require.
 
 ### Night instructions (face of `NightCopy.you`)
 
@@ -312,7 +312,7 @@ she looks last.
 | Minion | Minion | `SawCopy.werewolves` or `SawCopy.noWerewolves` |
 | Masons | Mason | `SawCopy.masons` or `SawCopy.onlyYou` |
 | No choice, or timeout | Moon | `NightCopy.slept` |
-| Chose, nothing happened (the viewer's own `skip`, marked `nothing_chosen`, also the Doppelganger's look with no other player; a Drunk's server-made swap and a lone Werewolf who looked at nothing keep their own rows) | Moon | `SawCopy.didNothing` |
+| Chose, nothing happened (the viewer's own `skip`, marked `nothing_chosen`; a Drunk's server-made swap and a lone Werewolf who looked at nothing keep their own rows) | Moon | `SawCopy.didNothing` |
 
 ### Per-screen sheet
 

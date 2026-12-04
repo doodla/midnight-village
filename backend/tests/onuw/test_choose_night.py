@@ -1589,14 +1589,19 @@ class TestShapes:
         assert after["shapes"] == [{"players": 1}, {"center": 2}]
         assert after["chosen"] == 1 and after["max_chooses"] == 2
 
-    def test_a_doppelganger_who_copied_nobody_has_nothing_more_to_pick(
+    def test_a_doppelganger_whose_look_holds_nobody_copies_the_seeded_player(
         self, make_p2
     ) -> None:
         night = make_p2(DOPPEL)
         night.start()
+        others = [u.id for n, u in night.users.items() if n != "dop"]
+        target = night_window.doppelganger_timeout_player_id(
+            night.game.random_seed, pid(night, "dop"), others
+        )
         choose(night, "dop", [SELF])
 
-        assert me(night, "dop")["action_prompt"]["shapes"] == [{"any": 1}]
+        copied = PlayerRole.objects.get(game=night.game, user_id=target).original_role
+        assert me(night, "dop")["action_prompt"]["role_acting_as"] == copied
 
     def test_the_shapes_cover_exactly_the_picks_the_server_reads(self, make_p2) -> None:
         """A pick that fits a shape does something; the prompt's board is the same
