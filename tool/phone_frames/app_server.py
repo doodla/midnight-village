@@ -6,7 +6,6 @@ serves, and the file server.
     app_server.py serve <web> <port> <rules.json>  a missing path is index.html; each
                                                  response carries its path's headers
     app_server.py check "<headers>"              exit 2 with the reason unless valid
-    app_server.py link <try_it_build.sh> <name>  the link's flutter flags, then its headers
 
 The build (`plan`) is the default as the deploy makes it, from the measured checkout's
 own files, never a copy: the flags of the one `flutter build web` line of
@@ -17,9 +16,9 @@ PHONE_FRAMES_FLAGS / PHONE_FRAMES_HEADERS, when set, replace the flags / the hea
 PHONE_FRAMES_HEADERS= is the JavaScript build with CanvasKit, not isolated.
 A line or a path pattern it cannot read cleanly stops the run with the reason.
 
-Headers are "Name: value; Name: value", as frontend/tool/try_it_build.sh writes a link's:
-a name is an HTTP token, a value is not empty and holds no line break and no `;` (it
-separates headers, so a header whose value needs one, CSP or HSTS, cannot be sent).
+Headers are "Name: value; Name: value": a name is an HTTP token, a value is not empty
+and holds no line break and no `;` (it separates headers, so a header whose value needs
+one, CSP or HSTS, cannot be sent).
 """
 
 import http.server
@@ -30,7 +29,6 @@ import shlex
 import sys
 
 TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
-LINK = re.compile(r'^\s*"([^"|]*)\|([^"|]*)\|([^"|]*)"\s*$')
 BUILD = re.compile(r"^\s*flutter build web(\s.*)?$")
 DEFINES = "${defines[@]}"
 EVERY = "/(.*)"
@@ -54,16 +52,6 @@ def headers(said):
             raise ValueError(f"{part.strip()!r} has no value")
         out.append((name, value))
     return out
-
-
-def link(script, name):
-    """(flags, headers) of the link `name` in try_it_build.sh's `links=(...)`."""
-    with open(script) as f:
-        for line in f:
-            m = LINK.match(line)
-            if m and m[1].strip() == name:
-                return m[2].strip(), m[3].strip()
-    raise ValueError(f"{script} has no link named {name!r}")
 
 
 def deployed_flags(script):
@@ -217,8 +205,6 @@ def main(argv, env=os.environ):
     try:
         if argv[0] == "check":
             headers(argv[1])
-        elif argv[0] == "link":
-            print("\n".join(link(argv[1], argv[2])))
         elif argv[0] == "plan":
             flags, rules, what = plan(argv[1], env)
             save_rules(rules, argv[2])

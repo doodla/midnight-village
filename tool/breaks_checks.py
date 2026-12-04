@@ -44,32 +44,10 @@ CHECKS: tuple[Break, ...] = (
         tests=(f"{GUARDRAILS}/test_checkout_whole.py",),
     ),
     Break(
-        name="try_it_build_touches_the_default_app",
-        promise="the-wall",
-        why="the try-it step deletes the default app's service worker instead of its own"
-        " copy's: the live app changes for a link nobody opened",
-        edits=(
-            Edit(
-                "frontend/tool/try_it_build.sh",
-                'rm -f "$work/flutter_service_worker.js"',
-                "rm -f build/web/flutter_service_worker.js",
-            ),
-        ),
-        tests=(f"{GUARDRAILS}/test_try_it_build.py",),
-    ),
-    Break(
-        name="classic_cross_origin_isolated",
-        promise="the-wall",
-        why="vercel.json gives /classic/ the default app's COOP and COEP headers: the"
-        " build as it was is no longer served as it was",
-        edits=(Edit("frontend/vercel.json", '"/((?!classic/|classic$|', '"/((?!'),),
-        tests=(f"{GUARDRAILS}/test_vercel_routes.py",),
-    ),
-    Break(
         name="the_default_app_not_cross_origin_isolated",
         promise="the-wall",
-        why="vercel.json drops the default app's COOP header: the page is not isolated, so"
-        " every phone draws on the JavaScript build, never on its own thread",
+        why="vercel.json drops the app's COOP header: the page is not isolated, so"
+        " every phone draws on the page's main thread, never on its own drawing thread",
         edits=(
             Edit(
                 "frontend/vercel.json",
@@ -82,7 +60,7 @@ CHECKS: tuple[Break, ...] = (
     Break(
         name="the_default_built_without_webassembly",
         promise="the-wall",
-        why="the deploy builds the default as JavaScript only: nobody draws with"
+        why="the deploy builds the app as JavaScript only: nobody draws with"
         " WebAssembly on its own thread",
         edits=(
             Edit(
@@ -92,40 +70,23 @@ CHECKS: tuple[Break, ...] = (
             ),
         ),
         tests=(
-            f"{GUARDRAILS}/test_try_it_build.py::TheDefaultBuildIsAsItWas"
-            ".test_flutter_is_asked_for_todays_default_build_then_each_link",
-        ),
-    ),
-    Break(
-        name="classic_is_not_the_build_it_was",
-        promise="the-wall",
-        why="/classic/ is built with the files served from the app (no CDN): not the"
-        " build the default was",
-        edits=(
-            Edit(
-                "frontend/tool/try_it_build.sh",
-                '"classic | |"',
-                '"classic | --no-web-resources-cdn |"',
-            ),
-        ),
-        tests=(
-            f"{GUARDRAILS}/test_try_it_build.py::TheDefaultBuildIsAsItWas"
-            ".test_classic_is_asked_for_the_build_the_default_was",
+            f"{GUARDRAILS}/test_vercel_build.py::TheDefaultBuild"
+            ".test_flutter_is_asked_for_one_webassembly_build_with_the_javascript_beside_it",
         ),
     ),
     Break(
         name="a_failed_default_build_still_deploys",
         promise="the-wall",
-        why="the deploy script carries on after a failed step: a default that failed to"
-        " build deploys whatever is left, with the links",
+        why="the deploy script carries on after a failed step: an app that failed to"
+        " build deploys whatever is left",
         edits=(
             Edit(
                 "frontend/tool/vercel_build.sh", "set -euo pipefail", "set -uo pipefail"
             ),
         ),
         tests=(
-            f"{GUARDRAILS}/test_try_it_build.py::TheDefaultThatFailsToBuildStopsTheDeploy"
-            ".test_vercel_build_fails_before_any_link",
+            f"{GUARDRAILS}/test_vercel_build.py::ABuildThatFailsStopsTheDeploy"
+            ".test_vercel_build_fails_and_names_no_commit",
         ),
     ),
     Break(
@@ -141,87 +102,35 @@ CHECKS: tuple[Break, ...] = (
             ),
         ),
         tests=(
-            f"{GUARDRAILS}/test_try_it_build.py"
-            "::TheDebugToolbarInTheDefaultsWebAssemblyAloneStopsTheDeploy.test_vercel_build_fails",
+            f"{GUARDRAILS}/test_vercel_build.py"
+            "::TheDebugToolbarInTheWebAssemblyAloneStopsTheDeploy.test_vercel_build_fails",
         ),
     ),
     Break(
-        name="a_failed_try_it_link_stops_the_deploy",
+        name="a_failed_webassembly_start_stays_on_the_launch_mark",
         promise="the-wall",
-        why="a try-it link that fails to build stops the whole deploy: the default app,"
-        " already built, never reaches the players",
+        why="the page no longer starts the JavaScript build when the WebAssembly one"
+        " fails to start: a phone whose browser cannot run it sees the launch mark forever",
         edits=(
             Edit(
-                "frontend/tool/try_it_build.sh",
-                'left_out "$name" "flutter build web failed"\n    continue',
-                "exit 1",
-            ),
-            Edit("frontend/tool/vercel_build.sh", ' || echo "TRY-IT FAILED:', ' #"'),
-        ),
-        tests=(
-            f"{GUARDRAILS}/test_try_it_build.py::ALinkThatFailsToBuildIsLeftOut"
-            ".test_the_default_deploys_without_it_and_the_other_links_with_it",
-        ),
-    ),
-    Break(
-        name="a_try_it_link_ships_the_debug_toolbar",
-        promise="the-wall",
-        why="a try-it link built with the /debug toolbar is served to anyone who opens it",
-        edits=(
-            Edit(
-                "frontend/tool/try_it_build.sh",
-                'if ! bash tool/check_release_has_no_debug.sh "$work"; then',
-                "if false; then",
+                "frontend/web/flutter_bootstrap.js",
+                "_flutter.loader.load({ config: { renderer: 'canvaskit' } });",
+                "",
             ),
         ),
-        tests=(
-            f"{GUARDRAILS}/test_try_it_build.py::ALinkWithTheDebugToolbarIsLeftOut"
-            ".test_the_default_deploys_without_it",
-        ),
-    ),
-    Break(
-        name="the_try_it_check_takes_the_default_page",
-        promise="the-wall",
-        why="the check after a deploy passes a try-it link whose address answers the"
-        " default app's page: a link that was never built looks fine",
-        edits=(
-            Edit(
-                "tool/deployed_try_it.py",
-                "if f'<base href=\"{base}\">'.encode() not in raw:",
-                "if False:",
-            ),
-        ),
-        tests=(
-            "backend/tests/core/test_deployed_check.py"
-            "::test_a_try_it_link_answered_with_the_default_apps_page_fails",
-        ),
-    ),
-    Break(
-        name="the_try_it_check_ignores_the_links_commit",
-        promise="the-wall",
-        why="the check after a deploy passes a try-it link built from another commit",
-        edits=(
-            Edit(
-                "tool/deployed_try_it.py",
-                "if status != 200 or served != commit:",
-                "if status != 200:",
-            ),
-        ),
-        tests=(
-            "backend/tests/core/test_deployed_check.py"
-            "::test_a_try_it_link_built_from_another_commit_fails",
-        ),
+        command=("frontend/tool/web_smoke/bootstrap.test.cjs",),
+        expect="fails to start starts the JavaScript one",
     ),
     Break(
         name="the_deployed_check_takes_the_app_unisolated",
         promise="the-wall",
-        why="the check after a deploy wants the app's page with no isolation headers: a"
-        " live app drawing on the JavaScript build for everyone passes",
+        why="the check after a deploy takes the app's page with no isolation headers: a"
+        " live app drawing on the page's main thread for everyone passes",
         edits=(
             Edit(
-                "tool/deployed_try_it.py",
-                'pages = [("the app", "/", "/", ISOLATED), ("the app", "/join/ABCD", "/", ISOLATED)]',
-                'pages = [("the app", "/", "/", {}), ("the app", "/join/ABCD", "/", {})]',
+                "tool/deployed_drawing_thread.py",
+                "if seen != ISOLATED:",
+                'if "Cross-Origin-Embedder-Policy" not in seen:',
                 within="check",
             ),
         ),
@@ -236,15 +145,33 @@ CHECKS: tuple[Break, ...] = (
         " main.dart.wasm as the WebAssembly build",
         edits=(
             Edit(
-                "tool/deployed_try_it.py",
-                "if status != 200 or not raw.startswith(WASM):",
-                "if status != 200:",
+                "tool/deployed_drawing_thread.py",
+                "if wasm and (status != 200 or not raw.startswith(WASM)):",
+                "if wasm and status != 200:",
                 within="check",
             ),
         ),
         tests=(
             "backend/tests/core/test_deployed_check.py"
             "::test_an_app_deployed_without_its_webassembly_build_fails",
+        ),
+    ),
+    Break(
+        name="the_deployed_check_skips_the_drawing_engines",
+        promise="the-wall",
+        why="the check after a deploy reads only main.dart.* from the build config: a"
+        " deploy missing skwasm or CanvasKit, which no phone can draw without, passes",
+        edits=(
+            Edit(
+                "tool/deployed_drawing_thread.py",
+                'for name in ENGINE.get(build.get("renderer"), ()):',
+                "for name in ():",
+                within="files",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_deployed_check.py"
+            "::test_each_file_the_build_config_names_must_be_served_as_itself",
         ),
     ),
 )

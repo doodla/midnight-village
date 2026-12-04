@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = ["playwright==1.65.3", "pillow==12.3.0"]
 # ///
 """How long the app takes to open in Chrome on a phone, and what it fetches to do so.

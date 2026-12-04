@@ -7,7 +7,7 @@
 # The check looks for ONE marker, `debugToolbarShipMarker`, a constant that lives in the
 # toolbar's source and ships only with it; env_default_test.dart keeps it there. It is in
 # every file of the output, main.dart.js and main.dart.wasm alike: a debug build has it in
-# both (.claude/guardrails/tests/test_try_it_build.py, with the real Flutter).
+# both (.claude/guardrails/tests/test_vercel_build.py, with the real Flutter).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MARKER="$(sed -n "s/^const String debugToolbarShipMarker = '\\(.*\\)';/\\1/p" \

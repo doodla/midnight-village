@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """What each moment of a traced game was spent on: `tool/chrome_bench/causes.py <raw.json> <trace.json>`.

@@ -1,10 +1,8 @@
 # Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """frontend/vercel.json as Vercel compiles it (frontend/tool/web_smoke/routes.test.cjs,
 with Vercel's own `@vercel/routing-utils`), on every pull request: app routes get the app,
-a missing file is a 404, the try-it links (frontend/tool/try_it_build.sh) leave every other
-address answered as before, each has its rewrite and only its declared headers, the default
-app is cross-origin isolated everywhere but its Android files, and an old /next/ address
-redirects to the same place in the app.
+a missing file is a 404, only /app redirects, and the app is cross-origin isolated
+everywhere but its Android files.
 
 routing-utils comes from frontend/tool/web_smoke/node_modules (`just web-smoke-setup`) or,
 when that is not there, is installed once at the version that recipe pins into a cache

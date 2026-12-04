@@ -8,45 +8,30 @@ The speed spec is issue #268; the real phones' own numbers come from `just field
 All of it is headless Chrome on this machine: a phone-sized screen (411 or 412 wide, 2.625 device
 pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms added, 9 Mbit/s down, 3 up).
 
-- **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
+- **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json`.
 - **What each moment was spent on**: add `--trace t.json`, then
   `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`
-  (the JavaScript build: `--map <build>/main.dart.js.map --wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`;
-  `--wasm-symbols` once per drawing library, each naming only its own).
-  It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
-  functions by name, the drawing thread, and the graphics process's time. A JavaScript build has a map when made with `--source-maps`.
-  The WebAssembly build's `main.dart.wasm` has no names and no map here: its time is one part
-  (the app, Flutter and the engine together), and causes.py says so; so is a drawing library run without its symbols.
+  (the JavaScript build: `--map <build>/main.dart.js.map --wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`).
+  It reads Chrome's own trace: the main thread by kind of work and part of the app, functions by name,
+  the drawing thread, the graphics process. What it cannot name it says (`main.dart.wasm` keeps no names: one part).
   A traced run is slower: take names and shares from it, times from an untraced run.
 - **Opening the app**: `tool/chrome_bench/start.py --app <origin> --cpu 4 --runs 5`
-  (first visits and repeat visits, the files and bytes fetched, which build each open ran; `--trace` says what the open was spent on).
+  (first and repeat visits, files and bytes fetched, which build ran; `--trace` says what the open was spent on).
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
 
 ### The builds
 
-Plain `just phone-frames` builds and serves the default as deployed, read from the measured checkout's own
-files and never copied: the flags of the `flutter build web` line of `frontend/tool/vercel_build.sh`
-(today `--wasm --no-web-resources-cdn`) and each path's headers from `frontend/vercel.json` (today
-cross-origin isolated). It says which build before building; a line or a path pattern it cannot read stops it with the reason.
-The run then prints what the page opened as, from the files it fetched, e.g.
-`opened as: main.dart.wasm, drawing with skwasm, cross-origin isolated`.
+Plain `just phone-frames` measures the default as deployed: flags from `frontend/tool/vercel_build.sh`,
+headers from `frontend/vercel.json` (how: `tool/phone_frames/app_server.py`). It prints what the page opened as,
+e.g. `opened as: main.dart.wasm, drawing with skwasm, cross-origin isolated`.
 
-- **The JavaScript build with CanvasKit**, for comparison: `PHONE_FRAMES_FLAGS= PHONE_FRAMES_HEADERS= just phone-frames ...`
-  (set empty: no flags, no headers; it prints `opened as: main.dart.js, drawing with CanvasKit, not cross-origin isolated`).
-- **Other settings**: `PHONE_FRAMES_FLAGS` (split at spaces, no quotes) and
-  `PHONE_FRAMES_HEADERS="Name: value; Name: value"` (a value cannot hold `;`; sent on every response)
-  replace the deploy's flags or headers when set.
-- **One checkout, two builds, a verdict**: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS= --head-env PHONE_FRAMES_HEADERS=`
-  (the default against the JavaScript build; `--base-env` sets the other side; each side gets only its own settings).
+- **The JavaScript build with CanvasKit**: `PHONE_FRAMES_FLAGS= PHONE_FRAMES_HEADERS= just phone-frames ...` (empty means none).
+- **Default against JavaScript, a verdict**: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS= --head-env PHONE_FRAMES_HEADERS=`.
 
-The flags name the build's folder (`frontend/build/phone_frames_<hash>/`) and are in its stamp, so the two builds
-are kept apart; headers are not, since they do not change the build.
-
-The wasm build draws on a thread of its own (the drawing thread). The run's frame times are the page's
-main thread only, and it says so; the drawing thread's time is in a trace. causes.py prints
-`drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
+The wasm build draws on a thread of its own (the drawing thread); the run's frame times are the main thread's only.
+causes.py prints `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
 a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
-First traced run of the wasm build (then a try-it link, now the default; 4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
+First traced run of the wasm build (now the default; 4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
 main thread 22 to 54 ms and the drawing thread 160 to 316 ms, nine tenths of it blocked on the graphics process
 (the lab's software drawing, so not a phone's number).
 
@@ -58,8 +43,7 @@ and every lab frame is over 50 ms even with the processor not slowed.
 
 - **Carries over to a phone**: the processor time on the page's main thread outside that wait (the app's
   code, Flutter, the drawing library when it draws there, garbage collection), how many frames a screen draws, what
-  is fetched at the start, memory. The default build's drawing library, skwasm, works on its own thread:
-  its processor time outside the wait carries over too.
+  is fetched at the start, memory; so does skwasm's own thread outside the wait.
 - **Needs the owner's phone**: how long a frame waits on a real graphics chip, and so the share of frames
   over 50 ms. The lab's graphics time only says how much drawing was asked for.
 
@@ -83,7 +67,7 @@ Time to Flutter's first picture, in seconds.
   1.2 s and its calls into the browser 0.9 s, the browser's own work 1.0 s, Flutter 0.9 s, Dart's library
   0.5 s, compiling 0.5 s, waiting on graphics 0.6 s.
 - The renderer is CanvasKit (the build `flutter build web --release` makes: dart2js, the `chromium` variant).
-  These numbers are that build, which the default no longer is; the default is WebAssembly on its own thread
+  These numbers are that build, now the fall-back; the default is WebAssembly on its own thread
   (`docs/dev/deploy-vercel.md`, "The app"), not yet measured here ("The builds" says how).
 
 ## In a game

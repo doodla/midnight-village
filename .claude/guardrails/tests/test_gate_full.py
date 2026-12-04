@@ -164,11 +164,12 @@ class OneNameOneMeaning(unittest.TestCase):
         self.assertGreater(seen, 0, "no folder justfile has a `renamed` group")
 
     def test_no_name_a_folder_had_falls_back_to_the_roots_recipe(self):
+        top = set(recipes("justfile"))
         for path in fallback_justfiles():
             before = recipes_at_base(path)
             if before is None:
                 self.skipTest("no main to compare with")
-            gone = sorted(before - set(recipes(path)))
+            gone = sorted((before - set(recipes(path))) & top)
             self.assertEqual(
                 gone,
                 [],

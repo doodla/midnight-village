@@ -394,9 +394,9 @@ class MapAnswers(unittest.TestCase):
 
 
 class AppServer(unittest.TestCase):
-    """app_server.py: the one check of PHONE_FRAMES_HEADERS, and a link's settings."""
+    """app_server.py: the one check of PHONE_FRAMES_HEADERS."""
 
-    def test_headers_as_a_try_it_link_writes_them(self):
+    def test_headers_as_run_sh_is_given_them(self):
         said = "Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"
         self.assertEqual(
             app_server.headers(said),
@@ -422,28 +422,8 @@ class AppServer(unittest.TestCase):
             self.assertIn(why, str(e.exception))
         with mock.patch("sys.stdout"):
             self.assertEqual(app_server.main(["check", "Bad"]), 2)
-
-    def test_a_links_flags_and_headers_come_from_the_deploys_own_list(self):
-        script = ROOT / "frontend" / "tool" / "try_it_build.sh"
-        self.assertEqual(app_server.link(script, "classic"), ("", ""))
-        with self.assertRaises(ValueError):
-            app_server.link(script, "nope")
-        with tempfile.TemporaryDirectory() as tmp:
-            written = Path(tmp) / "try_it_build.sh"
-            written.write_text(
-                "links=(\n"
-                '  "classic | |"\n'
-                '  "wasm | --wasm | Cross-Origin-Opener-Policy: same-origin;'
-                ' Cross-Origin-Embedder-Policy: credentialless"\n'
-                ")\n"
-            )
-            flags, headers = app_server.link(written, "wasm")
-            self.assertEqual(flags, "--wasm")
-            self.assertIn(
-                ("Cross-Origin-Opener-Policy", "same-origin"),
-                app_server.headers(headers),
-            )
-            self.assertEqual(app_server.link(written, "classic"), ("", ""))
+        with mock.patch("sys.stdout"):
+            self.assertEqual(app_server.main(["link", "x", "y"]), 2)
 
 
 class TheCommand(unittest.TestCase):
