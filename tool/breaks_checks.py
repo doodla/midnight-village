@@ -180,12 +180,12 @@ CHECKS: tuple[Break, ...] = (
         edits=(
             Edit(
                 "frontend/web/flutter_bootstrap.js",
-                "_flutter.loader.load({ config: { renderer: 'canvaskit' } });",
+                "mvLoad({ config: MV_JS }, version);",
                 "",
             ),
         ),
         command=("frontend/tool/web_smoke/bootstrap.test.cjs",),
-        expect="fails to start starts the JavaScript one",
+        expect="fails to load starts the JavaScript one",
     ),
     Break(
         name="the_deployed_check_takes_the_app_unisolated",

@@ -103,8 +103,10 @@ of instances: good enough for its job, and no shared store is needed.
   WebAssembly where the browser runs it (Chrome and Edge on Android and desktop, cross-origin
   isolated: `frontend/vercel.json` gives COOP `same-origin` and COEP `credentialless` to every
   address but `/.well-known/` and `/app`) and JavaScript elsewhere (Safari, Firefox, a browser
-  with no WasmGC). A WebAssembly build that fails to start, before its first picture, starts the
-  JavaScript one at once (`frontend/web/flutter_bootstrap.js`; no timer, nothing shown). A failed
+  with no WasmGC). A WebAssembly build that fails to start (its load or its engine's start),
+  before its first picture, starts the JavaScript one at once (`frontend/web/flutter_bootstrap.js`;
+  no timer, nothing shown), and that phone opens the same build in JavaScript until the next
+  deploy. A start that hangs without failing is not caught (that needs a timer). A failed
   build fails the deploy. Known risk: flutter/flutter#190039, fixed in Flutter 3.50.
   `just web-smoke` runs the Vercel build and opens it in Chromium, those phones too; the check
   after each merge (below) reads the live page's `_flutter.buildConfig` and fetches every file

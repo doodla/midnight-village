@@ -54,13 +54,7 @@ void main() {
   test('the page\'s start sets the flag the app reads, as it starts the '
       'JavaScript build in place of the WebAssembly one', () {
     final bootstrap = File('web/flutter_bootstrap.js').readAsStringSync();
-    expect(
-      bootstrap,
-      contains(
-        'window.$wasmStartFailedFlag = true;\n'
-        "    _flutter.loader.load({ config: { renderer: 'canvaskit' } });",
-      ),
-    );
+    expect(bootstrap, contains('window.$wasmStartFailedFlag = true;'));
   });
 
   test('off the web nothing is said of the page: no isolation, no '
