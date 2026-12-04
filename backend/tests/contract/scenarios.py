@@ -1506,7 +1506,7 @@ def _plain_choose_table(run: Recording) -> None:
         VOTE,
         {"target_player_id": t.pid("Cleo"), "lock": True},
         status=200,
-        about="Locking in: final.",
+        about="Giving the vote (locking in): the count goes up.",
     )
     t.record_event(
         "game/progress_vote",
@@ -1532,7 +1532,7 @@ def _plain_choose_table(run: Recording) -> None:
         VOTE,
         {"target_player_id": t.pid("Dev"), "lock": False},
         status=409,
-        about="A pick or lock after locking in.",
+        about="A pick after the vote is given: the given vote counts.",
     )
     t.record(
         "game/me_voting_locked",
@@ -1550,6 +1550,24 @@ def _plain_choose_table(run: Recording) -> None:
         status=200,
         about="The oracle with per-player ready and vote_locked.",
         debug=True,
+    )
+    t.record(
+        "game/vote_no_one",
+        "POST",
+        "Ben",
+        VOTE,
+        {"target_player_id": None, "lock": True},
+        status=200,
+        about="A vote for no one, given.",
+    )
+    t.record(
+        "game/vote_moved",
+        "POST",
+        "Ben",
+        VOTE,
+        {"target_player_id": t.pid("Cleo"), "lock": True},
+        status=200,
+        about="Another given vote replaces the first: the same count, nothing sent.",
     )
     vote_stage = t.stage_now()
     for name in names[1:]:

@@ -1,4 +1,4 @@
-"""The 29 reference games, played through the real API the app speaks.
+"""The 30 reference games, played through the real API the app speaks.
 
 ``test_reference_games.py`` checks the rules on the pure engine; this plays the
 same games (``data/reference_games.json``) end to end through the HTTP API, the
@@ -213,12 +213,12 @@ class Table:
     def day(self) -> None:
         """The host ends the talk; everyone votes as recorded; the host reveals."""
         self.staged(0, "end-discussion", {})
+        no_one = self.game.get("no_one", [])
         for voter, target in self.game["votes"].items():
-            if target is not None:
+            if target is not None or int(voter) in no_one:
+                chosen = None if target is None else self.ids[target]
                 self.staged(
-                    int(voter),
-                    "vote",
-                    {"target_player_id": self.ids[target], "lock": True},
+                    int(voter), "vote", {"target_player_id": chosen, "lock": True}
                 )
         if self.phase() == Phase.VOTING:
             self.staged(0, "reveal-votes", {})

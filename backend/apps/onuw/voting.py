@@ -78,7 +78,7 @@ def transition_to_voting(game: Game) -> None:
         )
 
         # Reset has_acted for all players (tracks vote submission)
-        game.player_roles.update(has_acted=False, vote_target=None)
+        game.player_roles.update(has_acted=False, vote_target=None, vote_no_one=False)
 
     if voting_seconds > 0:
         basics._schedule_after_commit(
@@ -128,6 +128,9 @@ VOTE_BAD_TARGET = "Invalid vote target."
 VOTE_NOT_A_PLAYER = "You are not a player in this game."
 
 
+VOTE_GIVEN = "Your vote is given: give another to change it."
+
+
 VOTE_ERROR_CODES = {
     VOTE_SELF: "invalid_target",
     VOTE_BAD_TARGET: "invalid_target",
@@ -138,7 +141,7 @@ VOTE_ERROR_CODES = {
 def submit_vote(
     game: Game,
     voter_id: int,
-    target_player_id: int,
+    target_player_id: int | None,
     *,
     lock: bool = True,
     stage: str | None = None,
@@ -146,30 +149,36 @@ def submit_vote(
     told: dict[str, Any] | None = None,
 ) -> list[str]:
     """
-    Pick (``lock=False``) or lock in (``lock=True``) a vote. Returns the list of
-    errors (empty = success); ``VOTE_ERROR_CODES`` maps each to its API code.
-    A lock that is stored puts the count it sends in ``told["progress"]`` (when
-    ``told`` is given), for the answer: the tapper's phone needs no read.
+    Pick (``lock=False``) or give (``lock=True``) a vote for a player, or for no
+    one (``target_player_id`` None). Returns the list of errors (empty = success);
+    ``VOTE_ERROR_CODES`` maps each to its API code. A given vote puts the count in
+    ``told["progress"]`` (when ``told`` is given), for the answer: the tapper's
+    phone needs no read.
 
-    A vote is *picked* (``vote_target`` set, changeable, never announced) and then
-    *locked* (``has_acted``, final: ``AlreadyActedError``). Everything happens in
+    A vote is *picked* (changeable, never announced, counted at the reveal if
+    nothing is given) and then *given* (``has_acted``). A given vote is replaced
+    by a later given vote until the vote ends; a pick after it raises
+    ``AlreadyActedError`` (the given vote is what counts). Everything happens in
     ONE transaction taking the Game row lock first and the voter's PlayerRole
     second (the project's lock order), so the phase cannot change between the
-    check and the write and two last locks cannot both reveal.
+    check and the write and two last votes cannot both reveal.
 
     Validates: the game is in VOTING (re-read under the lock), the voter plays in
-    it, has not locked, does not vote for themselves, and the target plays in it.
+    it, does not vote for themselves, and the target plays in it.
 
-    A pick sends nothing. A lock sends the count-only ``progress`` after the
-    commit (never who locked) and reveals the vote when everyone being waited for
-    has locked (``_votes_ready``). The request names its ``stage`` (compared under
-    the Game lock: a pick or lock for a stage that is over, a late lock after the
-    reveal, raises ``WrongStageError`` and stores nothing), and a lock that repeats
-    the stored locked vote (a resend whose answer was lost) succeeds again doing
-    nothing. ``asked`` (the phone's tap time, ``apps.core.asked``) is checked
-    last, under the same locks: a pick or lock tapped before the newest one
-    applied in this stage raises ``StaleRequestError`` and stores nothing.
+    A pick sends nothing, and neither does moving a given vote (the count is the
+    same, and nobody learns who moved). A first given vote sends the count-only
+    ``progress`` after the commit (never who) and reveals the vote when everyone
+    being waited for has given one (``_votes_ready``). The request names its
+    ``stage`` (compared under the Game lock: a vote for a stage that is over, a
+    move after the reveal, raises ``WrongStageError`` and stores nothing), and a
+    given vote that repeats the stored one (a resend whose answer was lost)
+    succeeds again doing nothing. ``asked`` (the phone's tap time,
+    ``apps.core.asked``) is checked last, under the same locks: a vote tapped
+    before the newest one applied in this stage raises ``StaleRequestError`` and
+    stores nothing.
     """
+    no_one = target_player_id is None
     with transaction.atomic():
         game = Game.objects.select_for_update().get(id=game.id)
         require_stage(game, stage, expected=(VOTE,))  # the vote stage: VOTING
@@ -181,34 +190,36 @@ def submit_vote(
         except PlayerRole.DoesNotExist:
             return [VOTE_NOT_A_PLAYER]
 
-        if voter_pr.has_acted:
-            # The SAME lock again is a resend whose answer was lost: the answer the
-            # original got, and nothing stored or sent. Any other pick or lock after
-            # locking in is refused.
-            if lock and voter_pr.vote_target_id == target_player_id:
-                if told is not None:  # the same answer: the lock and the count
-                    told["progress"] = readiness.vote_progress(game)
-                return []
-            raise basics.AlreadyActedError("You have already locked in your vote.")
+        given = voter_pr.has_acted
+        if given and not lock:
+            raise basics.AlreadyActedError(VOTE_GIVEN)
+        stored = (voter_pr.vote_target_id, voter_pr.vote_no_one)
+        if given and stored == (target_player_id, no_one):
+            if told is not None:  # the same answer: the vote and the count
+                told["progress"] = readiness.vote_progress(game)
+            return []
 
-        # No self-votes per spec
         if voter_id == target_player_id:
             return [VOTE_SELF]
         game_player_ids = set(game.player_roles.values_list("user_id", flat=True))
-        if target_player_id not in game_player_ids:
+        if not no_one and target_player_id not in game_player_ids:
             return [VOTE_BAD_TARGET]
         newest = ask.newer(voter_pr.asked, "vote", stage, asked)
         if newest is not None:
             raise ask.StaleRequestError(newest)
         voter_pr.vote_target_id = target_player_id
+        voter_pr.vote_no_one = no_one
         voter_pr.asked = ask.noted(voter_pr.asked, ["vote"], stage, asked)
+        voter_pr.has_acted = lock
         noted = [] if asked is None else ["asked"]
+        voter_pr.save(update_fields=["vote_target", "vote_no_one", "has_acted", *noted])
         if not lock:
-            voter_pr.save(update_fields=["vote_target", *noted])
+            return []
+        if given:
+            if told is not None:
+                told["progress"] = readiness.vote_progress(game)
             return []
 
-        voter_pr.has_acted = True
-        voter_pr.save(update_fields=["vote_target", "has_acted", *noted])
         # Every row once, after the write: the count, the reveal check and the
         # reveal itself read the same rows.
         prs = readiness._player_roles(game)
@@ -218,8 +229,9 @@ def submit_vote(
         basics._send_after_commit(
             [(f"game_{game.id}", {"type": "progress", **progress})]
         )
-        # Reveal once everyone has locked, or everyone still being waited for has
-        # (a player gone past the grace period is a non-voter at the deadline too).
+        # Reveal once everyone has given a vote, or everyone still being waited
+        # for has (a player gone past the grace period is a non-voter at the
+        # deadline too).
         if readiness._votes_ready(game, prs):
             reveal_votes(game, prs)
 
@@ -334,7 +346,8 @@ def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:
     Reveal all votes simultaneously, compute win conditions, and
     transition to results.
 
-    Collects all votes (including None for abstainers).
+    Collects all votes (None for abstainers and for a vote for no one, which
+    is counted apart: it can save the most voted, and a Hunter's takes nobody).
     Broadcasts vote_reveal event with full vote data.
     Computes elimination and win conditions.
     Stores results in game.results.
@@ -352,8 +365,10 @@ def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:
     votes_dict: dict[int, int | None] = {}
     current_roles: dict[int, str] = {}
     doppelganger_copied: dict[int, str] = {}
+    no_one = 0
 
     for pr in player_roles_qs:
+        no_one += pr.vote_no_one
         votes_broadcast[str(pr.user_id)] = pr.vote_target_id
         votes_dict[pr.user_id] = pr.vote_target_id
         current_roles[pr.user_id] = pr.current_role
@@ -368,7 +383,7 @@ def reveal_votes(game: Game, prs: list[PlayerRole] | None = None) -> None:
 
     # Compute elimination
     vote_counts = count_votes(votes_dict)
-    vote_eliminated = determine_elimination(vote_counts)
+    vote_eliminated = determine_elimination(vote_counts, no_one)
 
     # Apply Hunter chain — adds hunter targets on top of vote-eliminated
     eliminated = apply_hunter(

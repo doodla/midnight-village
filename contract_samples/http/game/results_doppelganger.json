@@ -23,7 +23,8 @@
       "is_eliminated": false,
       "elimination_reason": null,
       "outcome": "win",
-      "vote_target_id": 9
+      "vote_target_id": 9,
+      "voted_no_one": false
     },
     {
       "player_id": 8,
@@ -36,7 +37,8 @@
       "is_eliminated": false,
       "elimination_reason": null,
       "outcome": "win",
-      "vote_target_id": 9
+      "vote_target_id": 9,
+      "voted_no_one": false
     },
     {
       "player_id": 9,
@@ -49,7 +51,8 @@
       "is_eliminated": true,
       "elimination_reason": "vote",
       "outcome": "lose",
-      "vote_target_id": null
+      "vote_target_id": null,
+      "voted_no_one": false
     },
     {
       "player_id": 10,
@@ -62,7 +65,8 @@
       "is_eliminated": false,
       "elimination_reason": null,
       "outcome": "lose",
-      "vote_target_id": null
+      "vote_target_id": null,
+      "voted_no_one": false
     },
     {
       "player_id": 11,
@@ -75,7 +79,8 @@
       "is_eliminated": false,
       "elimination_reason": null,
       "outcome": "win",
-      "vote_target_id": null
+      "vote_target_id": null,
+      "voted_no_one": false
     },
     {
       "player_id": 12,
@@ -88,7 +93,8 @@
       "is_eliminated": false,
       "elimination_reason": null,
       "outcome": "win",
-      "vote_target_id": null
+      "vote_target_id": null,
+      "voted_no_one": false
     },
     {
       "player_id": 13,
@@ -101,7 +107,8 @@
       "is_eliminated": false,
       "elimination_reason": null,
       "outcome": "lose",
-      "vote_target_id": null
+      "vote_target_id": null,
+      "voted_no_one": false
     },
     {
       "player_id": 14,
@@ -114,7 +121,8 @@
       "is_eliminated": false,
       "elimination_reason": null,
       "outcome": "win",
-      "vote_target_id": null
+      "vote_target_id": null,
+      "voted_no_one": false
     }
   ],
   "center_cards": [

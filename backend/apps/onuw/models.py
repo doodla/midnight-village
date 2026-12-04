@@ -133,6 +133,11 @@ class PlayerRole(models.Model):
         related_name="voted_by",
     )
     has_acted = models.BooleanField(default=False)
+    vote_no_one = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="The vote is for no one (vote_target is then null)",
+    )
     # Table identity, copied from the LobbyMember at the deal and never changed,
     # so a game stays stable even if the member later leaves the lobby.
     token = models.CharField(max_length=16, blank=True, default="", db_default="")

@@ -1503,7 +1503,7 @@
       "method": "POST",
       "path": "/onuw/games/{game_id}/vote/",
       "status": 409,
-      "description": "A pick or lock after locking in."
+      "description": "A pick after the vote is given: the given vote counts."
     },
     {
       "name": "http/game/vote_bad_target_type",
@@ -1543,7 +1543,23 @@
       "method": "POST",
       "path": "/onuw/games/{game_id}/vote/",
       "status": 200,
-      "description": "Locking in: final."
+      "description": "Giving the vote (locking in): the count goes up."
+    },
+    {
+      "name": "http/game/vote_moved",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/vote/",
+      "status": 200,
+      "description": "Another given vote replaces the first: the same count, nothing sent."
+    },
+    {
+      "name": "http/game/vote_no_one",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/vote/",
+      "status": 200,
+      "description": "A vote for no one, given."
     },
     {
       "name": "http/game/vote_not_a_player",
