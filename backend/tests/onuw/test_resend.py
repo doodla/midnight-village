@@ -453,22 +453,22 @@ class TestOtherRequestsResent:
         assert snapshot(night) == before
         assert len(night.recorder.events) == events  # no second progress
 
-    def test_after_locking_any_other_vote_is_still_refused(self, make_p2) -> None:
+    def test_after_locking_a_pick_is_refused_and_a_lock_moves_it(self, make_p2) -> None:
         night = make_p2(LONE)
         night.start()
         to_vote(night)
         lock = staged(night, {"target_player_id": pid(night, "wolf"), "lock": True})
         send(night, "seer", "onuw:vote", lock)
 
-        other = staged(night, {"target_player_id": pid(night, "robber"), "lock": True})
         same_pick = staged(
             night, {"target_player_id": pid(night, "wolf"), "lock": False}
         )
-        for body in (other, same_pick):
-            reply = send(night, "seer", "onuw:vote", body)
-            assert reply.status_code == status.HTTP_409_CONFLICT
-            assert reply.data["code"] == "vote_locked"
-        assert night.role_of("seer").vote_target_id == pid(night, "wolf")
+        reply = send(night, "seer", "onuw:vote", same_pick)
+        assert reply.status_code == status.HTTP_409_CONFLICT
+        assert reply.data["code"] == "vote_locked"
+        other = staged(night, {"target_player_id": pid(night, "robber"), "lock": True})
+        assert send(night, "seer", "onuw:vote", other).status_code == status.HTTP_200_OK
+        assert night.role_of("seer").vote_target_id == pid(night, "robber")
 
     def test_a_resent_pick_stores_the_same_pick(self, make_p2) -> None:
         night = make_p2(LONE)
