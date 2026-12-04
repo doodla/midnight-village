@@ -416,6 +416,9 @@ class TheDefaultBuildIsAsItWas(Built):
         old = same_version(files_of(out))
         old.pop("flutter_service_worker.js")
         classic = same_version(files_of(self.web / CLASSIC))
+        for files in (old, classic):
+            # Flutter's build-cache key: a hash that includes the output folder.
+            files.pop(".last_build_id")
         self.assertEqual(classic.pop("commit.txt"), (COMMIT + "\n").encode())
         classic["index.html"] = (
             classic["index.html"]
