@@ -1,6 +1,6 @@
 // The waiting lantern in motion: let down and lit, out with "Try again",
-// relit and drawn up, a busy button pressed in and lit, and 09 losing the
-// server and getting it back (the screen's own lantern), one PNG per
+// relit and drawn up, every busy control lit (in both dresses), and 09
+// losing the server and getting it back (the screen's own lantern), one PNG per
 // 34 ms into a folder, for a recording. Run it with
 // `../tool/heavy.py -- flutter test test_screens/lantern_frames_test.dart --dart-define=ENV=dev`;
 // it is not part of `just flutter-test`.
@@ -14,7 +14,10 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
+import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
@@ -99,6 +102,38 @@ class _StageView extends StatelessWidget {
   }
 }
 
+class _ButtonsView extends StatelessWidget {
+  const _ButtonsView(this.stage);
+
+  final _Stage stage;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: stage.busy,
+    builder: (context, busy, _) => Padding(
+      padding: const EdgeInsets.all(Space.lg),
+      child: Column(
+        spacing: Space.lg,
+        children: [
+          PrimaryButton(label: TableCopy.start, busy: busy, onPressed: () {}),
+          SecondaryButton(
+            label: EndCopy.playAgain,
+            busy: busy,
+            onPressed: () {},
+          ),
+          PaperScrap(
+            label: BannerCopy.tryAgain,
+            sends: true,
+            busy: busy,
+            onTap: () {},
+          ),
+          TextAction(label: CommonCopy.leave, busy: busy, onPressed: () {}),
+        ],
+      ),
+    ),
+  );
+}
+
 class _Film {
   _Film(this.name) {
     final folder = Directory('$_dir/$name');
@@ -132,7 +167,12 @@ class _Film {
   }
 }
 
-Future<_Stage> _pump(WidgetTester tester, {bool still = false}) async {
+Future<_Stage> _pump(
+  WidgetTester tester, {
+  bool still = false,
+  bool buttons = false,
+  Dress dress = Dress.paper,
+}) async {
   tester.view.physicalSize = const Size(_width * _ratio, _height * _ratio);
   tester.view.devicePixelRatio = _ratio;
   addTearDown(tester.view.reset);
@@ -155,7 +195,10 @@ Future<_Stage> _pump(WidgetTester tester, {bool still = false}) async {
           body: GroundScope(
             ground: GroundKind.night,
             fill: true,
-            child: DressScope(dress: Dress.paper, child: _StageView(stage)),
+            child: DressScope(
+              dress: dress,
+              child: buttons ? _ButtonsView(stage) : _StageView(stage),
+            ),
           ),
         ),
       ),
@@ -205,17 +248,21 @@ void main() {
     await _lost(tester, 'lost');
   });
 
-  testWidgets('button: pressed in and lit while its tap is on its way', (
-    tester,
-  ) async {
-    final s = await _pump(tester);
-    final film = _Film('button');
-    await film.frame(tester, 'rest');
-    s.busy.value = true;
-    await film.run(tester, const Duration(milliseconds: 2400), 'busy');
-    s.busy.value = false;
-    await film.run(tester, const Duration(milliseconds: 300), 'done');
-  });
+  for (final (name, dress) in [
+    ('button', Dress.paper),
+    ('button-plain', Dress.plain),
+  ]) {
+    testWidgets('$name: pressed in and lit while its tap is on its way, '
+        'light words lit at their edge', (tester) async {
+      final s = await _pump(tester, buttons: true, dress: dress);
+      final film = _Film(name);
+      await film.frame(tester, 'rest');
+      s.busy.value = true;
+      await film.run(tester, const Duration(milliseconds: 2400), 'busy');
+      s.busy.value = false;
+      await film.run(tester, const Duration(milliseconds: 300), 'done');
+    });
+  }
 
   testWidgets('reduce motion: the wait and the lost sign hang still', (
     tester,
