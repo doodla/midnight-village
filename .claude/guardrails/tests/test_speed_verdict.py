@@ -310,7 +310,7 @@ def share(a, b):
 class MapPage:
     """A page whose screen is drawn after its semantics: each crop shows the next
     screen (a picture here is the words it shows); `there`: the words in semantics;
-    `ys`: where they are, one per look (the last one stays)."""
+    `ys`: where they are, one per crop (the last one stays)."""
 
     measuring = False
     inflight = 0
@@ -325,8 +325,7 @@ class MapPage:
                 if js == page_probe.FIND_ANY:
                     if not page.there:
                         return None
-                    y = page.ys.pop(0) if len(page.ys) > 1 else page.ys[0]
-                    return {**FOOTER, "y": y, "role": "button"}
+                    return {**FOOTER, "y": page.ys[0], "role": "button"}
                 if "window.__pf.seen" in js:
                     return {"Play again": 1.0}
                 return 1e9
@@ -335,6 +334,8 @@ class MapPage:
                 words = page.screens[0]
                 if clip and len(page.screens) > 1:
                     page.screens.pop(0)
+                if clip and len(page.ys) > 1:
+                    page.ys.pop(0)
                 return words.encode()
 
         self.page = Inner()
@@ -389,7 +390,7 @@ class MapAnswers(unittest.TestCase):
 
     def test_an_answer_whose_box_still_moves_is_kept_where_it_stops(self):
         frames = ["1 of 4 locked", "Play again"]
-        self.assertEqual(mapped(frames, ys=[900, 870, 847])[1], 847)
+        self.assertEqual(mapped(frames, ys=[900, 870, 860, 847])[1], 847)
 
 
 class AppServer(unittest.TestCase):

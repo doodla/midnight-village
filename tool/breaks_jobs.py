@@ -315,6 +315,25 @@ BENCH: tuple[Break, ...] = (
             f"{BENCH_TESTS}::DrawingTest.test_a_drawing_thread_that_did_nothing_says_0_not_unknown",
         ),
     ),
+    Break(
+        name="a_night_nobody_chooses_in_is_played",
+        promise="the-wall",
+        why="a game where no dealt card chooses ends its night as it opens, so the phone"
+        " never shows the night and every multi-game run stops at game 3",
+        edits=(
+            Edit(
+                "tool/phone_frames/tables.py",
+                '["Werewolf", "Werewolf", "Seer"],\n'
+                '                ["Troublemaker", "Drunk", "Insomniac"],',
+                '["Werewolf", "Werewolf", "Insomniac"],\n'
+                '                ["Seer", "Troublemaker", "Drunk"],',
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_play_through_tables.py::EachTable"
+            ".test_every_night_has_someone_who_chooses_so_it_waits_to_be_seen",
+        ),
+    ),
 )
 
 JOBS: tuple[Break, ...] = (
