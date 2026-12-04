@@ -1,4 +1,5 @@
-"""A Robber who keeps her card: her pass, its answer and her talk.
+"""A Robber who keeps her card: her pass, its answer and her talk, beside a
+Villager's talk at the same table.
 
 One three-player table, recorded after every other table (``record_all`` calls
 it last), so no earlier sample's ids, codes or clocks move.
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 from .recorder import Recording
 from .scenarios import ACTION, CREATE, ME, _deal_table, _join, _rest_choose, _sign_in
+from .story_scenarios import _beside_me
 
 THREE = ["Ana", "Ben", "Cleo"]
 
@@ -55,3 +57,4 @@ def pass_table(run: Recording) -> None:
         status=200,
         about="/me/ in the talk for a Robber who kept her card.",
     )
+    _beside_me(t, "Cleo", "robber_keeps")
