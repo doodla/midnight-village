@@ -249,7 +249,7 @@ def test_the_join_link_answered_with_something_else_fails(app_stub):
 
 def test_each_try_it_link_answers_with_the_headers_its_line_declares(app_stub):
     names = [name for name, _ in try_it.links()]
-    assert "classic" in names and "next-msaa" in names
+    assert "classic" in names
     try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
     try_it.check(app_stub, deployed_check.call, deployed_check.Failed, "abc123")
 
@@ -273,10 +273,10 @@ def test_a_try_it_link_whose_build_failed_fails_and_names_it(app_stub):
 
 
 def test_a_try_it_link_built_from_another_commit_fails(app_stub):
-    AppStub.built["/next-msaa/commit.txt"] = b"old456\n"
-    with pytest.raises(deployed_check.Failed, match=r"link /next-msaa/: .*'old456'"):
+    AppStub.built["/classic/commit.txt"] = b"old456\n"
+    with pytest.raises(deployed_check.Failed, match=r"link /classic/: .*'old456'"):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
-    AppStub.built["/next-msaa/commit.txt"] = b"abc123\n"
+    AppStub.built["/classic/commit.txt"] = b"abc123\n"
     with pytest.raises(deployed_check.Failed, match=r"link /classic/: .*wanted def456"):
         try_it.check(app_stub, deployed_check.call, deployed_check.Failed, "def456")
 

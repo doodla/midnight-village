@@ -3,8 +3,8 @@
 // default of revalidating every file):
 // (i) each try-it link (<app origin>/<name>/, the list in tool/try_it_build.sh) loads on
 // a first visit, with the renderer and headers its line declares (/classic/: the
-// JavaScript build on CanvasKit, not isolated, no multisampling; the msaa define:
-// CanvasKit drawing into a multisampled WebGL context), and registers no service worker;
+// JavaScript build on CanvasKit, not isolated, no multisampling), and registers no
+// service worker;
 // (ii) the same after the default app at / has installed its worker;
 // (iii) / and a table's link: cross-origin isolated, WebAssembly drawing on its own
 // thread, the worker registered, and the same on a second visit through the worker;
@@ -28,7 +28,6 @@ const { compile, resolve, tryItLinks } = require('./routes.cjs');
 
 const routes = compile();
 const LINKS = tryItLinks();
-const MSAA = '--dart-define=flutter.canvaskit.msaa=true';
 const build = path.resolve(process.argv[2] || 'build/web');
 const shots = process.env.TRY_IT_SHOTS ? path.resolve(process.env.TRY_IT_SHOTS) : null;
 for (const file of ['main.dart.wasm', ...LINKS.map(({ name }) => `${name}/index.html`)]) {
@@ -210,10 +209,7 @@ function judgeLink(link, seen, url, workers) {
   check(seen.isolated === isolated, `${url} cross-origin isolated: ${seen.isolated}, wanted ${isolated}`);
   check(seen.renderer === (wasm ? 'skwasm' : 'canvaskit'), `${url} draws with ${seen.renderer}`);
   if (wasm) check(seen.ownThread, `${url} draws on its own thread`);
-  if (link.flags.includes(MSAA)) {
-    check(seen.contexts.length > 0 && seen.contexts.every((c) => c.antialias && c.samples > 0),
-      `${url} draws into a multisampled WebGL context`);
-  } else if (!wasm) {
+  if (!wasm) {
     check(seen.contexts.length > 0 && seen.contexts.every((c) => !c.antialias && c.samples === 0),
       `${url} draws into WebGL with no multisampling (0 samples)`);
   }

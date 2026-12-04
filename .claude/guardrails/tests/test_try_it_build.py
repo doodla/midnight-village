@@ -456,12 +456,7 @@ class TheDefaultBuildIsAsItWas(Built):
 
 
 FAILS = [LINKS[0][0]]
-NAME, FLAGS = LINKS[-1]
-OWN_FLAG = next(
-    f
-    for f in FLAGS
-    if f not in TODAY and all(f not in flags for _, flags in LINKS[:-1])
-)
+NAME = LINKS[-1][0]
 
 
 @unittest.skipIf(REAL, "the stand-in fails a build on purpose")
@@ -469,7 +464,7 @@ class ALinkThatFailsToBuildIsLeftOut(Built):
     stand_in = {"STAND_IN_FAILS": f"/{FAILS[0]}/"}
 
     def test_the_default_deploys_without_it_and_the_other_links_with_it(self):
-        self.assertTrue(FAILS and len(FAILS) < len(LINKS), FAILS)
+        self.assertEqual(len(FAILS), 1, FAILS)
         self.assert_the_default_deploys()
         for name, _ in LINKS:
             with self.subTest(name):
@@ -481,7 +476,7 @@ class ALinkThatFailsToBuildIsLeftOut(Built):
 
 @unittest.skipIf(REAL, "the stand-in ships the toolbar on purpose")
 class ALinkWithTheDebugToolbarIsLeftOut(Built):
-    stand_in = {"STAND_IN_TOOLBAR": OWN_FLAG}
+    stand_in = {"STAND_IN_TOOLBAR": f"/{NAME}/"}
 
     def test_the_default_deploys_without_it(self):
         self.assert_the_default_deploys()

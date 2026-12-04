@@ -12,7 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# One line per link: its name (its path), its own flutter flags, the headers
+# One line per link: its name (its path), its flutter flags after `build web --release
+# --base-href /<name>/` (nothing else is added but the defines), the headers
 # frontend/vercel.json gives it ("Name: value; Name: value"). vercel.json must agree
 # (tool/web_smoke/routes.test.cjs). Adding or removing a link is one line here and its
 # rules there. /classic/ is the app as it was built before the default became
@@ -20,7 +21,6 @@ cd "$(dirname "$0")/.."
 # (.claude/guardrails/tests/test_try_it_build.py).
 links=(
   "classic | |"
-  "next-msaa | --no-web-resources-cdn --dart-define=flutter.canvaskit.msaa=true |"
 )
 
 # A link that fails is left out, never half there: each is built and checked in

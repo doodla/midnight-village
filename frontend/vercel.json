@@ -11,16 +11,17 @@
       "source": "/next{/(.*)}?",
       "destination": "/$1",
       "permanent": false
+    },
+    {
+      "source": "/next-msaa{/(.*)}?",
+      "destination": "/$1",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
       "source": "/classic{/((?!assets/|.*\\.[A-Za-z0-9]+$).*)}?",
       "destination": "/classic/index.html"
-    },
-    {
-      "source": "/next-msaa{/((?!assets/|.*\\.[A-Za-z0-9]+$).*)}?",
-      "destination": "/next-msaa/index.html"
     },
     {
       "source": "/((?!assets/|.*\\.[A-Za-z0-9]+$).*)",
@@ -37,7 +38,7 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
-      "source": "/((?!classic/|classic$|next-msaa/|next-msaa$|\\.well-known/|app$).*)",
+      "source": "/((?!classic/|classic$|\\.well-known/|app$).*)",
       "headers": [
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" }

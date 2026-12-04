@@ -143,14 +143,13 @@ of instances: good enough for its job, and no shared store is needed.
 
 ## The try-it links
 
-`<app origin>/classic/` and `<app origin>/next-msaa/` are the same commit built another way, for
-the owner to try beside the live app: `/classic/` exactly the build the default was before
-WebAssembly (JavaScript only, files from Flutter's CDN, not isolated; byte for byte, by
-`.claude/guardrails/tests/test_try_it_build.py`), `/next-msaa/` that renderer with smoothed
-edges (`flutter.canvaskit.msaa`). Neither registers a service worker or shows anything new;
-`/next/...` now redirects to the same place in `/`. The links are one
+`<app origin>/classic/` is the same commit built another way, for the owner to try beside the
+live app: exactly the build the default was before WebAssembly (JavaScript only, files from
+Flutter's CDN, not isolated; byte for byte, by `.claude/guardrails/tests/test_try_it_build.py`).
+It registers no service worker and shows nothing new. `/next/...` and `/next-msaa/...` (the
+links before it) now redirect to the same place in `/`. The links are one
 list in `frontend/tool/try_it_build.sh`; `frontend/vercel.json` holds each one's rewrite and
-leaves them out of the app's headers (`frontend/tool/web_smoke/routes.test.cjs` fails while the two disagree). To remove one:
+leaves it out of the app's headers (`frontend/tool/web_smoke/routes.test.cjs` fails while the two disagree). To remove one:
 its line there and its rules in `frontend/vercel.json`; to remove all, also the try-it line of
 `frontend/tool/vercel_build.sh`. `just try-it-check` runs the Vercel build and opens `/`, `?classic` and the links in Chromium.
 The links are built last, after the default is finished and checked: a link that fails to

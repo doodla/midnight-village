@@ -154,8 +154,11 @@ test('a try-it link has the isolation headers its line declares, no other', () =
   }
 });
 
-test('an address of the old /next/ link opens the same place in the app', () => {
-  for (const [from, to] of [['/next', '/'], ['/next/', '/'], ['/next/join/ABCD', '/join/ABCD']]) {
+test('an address of the old /next/ and /next-msaa/ links opens the same place in the app', () => {
+  for (const [from, to] of [
+    ['/next', '/'], ['/next/', '/'], ['/next/join/ABCD', '/join/ABCD'],
+    ['/next-msaa', '/'], ['/next-msaa/', '/'], ['/next-msaa/join/ABCD', '/join/ABCD'],
+  ]) {
     const { redirect } = resolve(routes, from, exists);
     assert.ok(redirect, from);
     assert.strictEqual(redirect.status, 307, from);

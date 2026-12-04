@@ -3,7 +3,7 @@ tool/deployed_check.py.
 
 The app's page, and a table's link, is cross-origin isolated (frontend/vercel.json), and
 the WebAssembly build is there: without both it draws on the JavaScript build. Each link
-of the one list in frontend/tool/try_it_build.sh (/classic/, /next-msaa/, ...) answers its
+of the one list in frontend/tool/try_it_build.sh (/classic/ today) answers its
 own page (its <base href>, not the app's), and a table's link under it too, with exactly
 the headers its line declares, and its commit.txt names the deployed commit: a link whose
 build failed (the app deploys without it) fails here, by name.
