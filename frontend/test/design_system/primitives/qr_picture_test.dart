@@ -36,7 +36,10 @@ void main() {
     final (width, data) = bytes;
 
     final code = QrImage(
-      QrCode.fromData(data: link, errorCorrectLevel: QrErrorCorrectLevel.M),
+      QrCode(
+        payload: QrPayload.fromString(link),
+        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      ),
     );
     final count = code.moduleCount + 2 * QrPicture.quietModules;
     final module = width / count;

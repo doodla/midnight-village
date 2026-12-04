@@ -31,7 +31,10 @@ class QrPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = QrImage(
-      QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
+      QrCode(
+        payload: QrPayload.fromString(data),
+        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      ),
     );
     return Semantics(
       image: true,

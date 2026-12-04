@@ -156,8 +156,8 @@ ROLES: tuple[Break, ...] = (
         "    return ScreenFrame(",
         Edit(
             TALK,
-            "import 'package:flutter/material.dart';\n",
-            "import 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n",
+            "import 'package:material_ui/material_ui.dart';\n",
+            "import 'package:material_ui/material_ui.dart';\nimport 'package:flutter/services.dart';\n",
         ),
     ),
     _talk_leak(
