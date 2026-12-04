@@ -16,19 +16,27 @@ export PATH="$HOME/.local/bin:$PATH"
 command -v just >/dev/null || uv tool install rust-just
 ln -sf "$(command -v just)" /usr/local/bin/just
 
-# Each Flutter lives in /opt/flutter-sdks/<version> (tool/flutter_sdk.sh), the pinned one
-# fetched and checked first; only then is a Flutter unpacked straight into /opt/flutter
-# before moved beside it, and /opt/flutter linked to the pinned one.
-pinned="$("$root/tool/flutter_sdk.sh" "$FLUTTER_VERSION")"
+# Each Flutter lives in /opt/flutter-sdks/<version> (tool/flutter_sdk.sh: fetched, checked,
+# kept); /opt/flutter links to the pinned one. A Flutter unpacked straight into /opt/flutter
+# before is moved there first, never removed, so one already pinned is not fetched again.
+mkdir -p /opt/flutter-sdks
 if [ -d /opt/flutter ] && [ ! -L /opt/flutter ]; then
-  old="$(git -c safe.directory=/opt/flutter -C /opt/flutter describe --tags --exact-match 2>/dev/null || echo unknown)"
-  if [ -e "/opt/flutter-sdks/$old" ]; then rm -rf /opt/flutter; else mv /opt/flutter "/opt/flutter-sdks/$old"; fi
+  old="$(git -c safe.directory=/opt/flutter -C /opt/flutter describe --tags --exact-match 2>/dev/null || echo "unknown-$(date +%s)")"
+  if [ ! -e "/opt/flutter-sdks/$old" ]; then
+    mv /opt/flutter "/opt/flutter-sdks/$old"
+    git config --global --add safe.directory "/opt/flutter-sdks/$old"
+  fi
 fi
+pinned="$("$root/tool/flutter_sdk.sh" "$FLUTTER_VERSION")"
+[ -d /opt/flutter ] && [ ! -L /opt/flutter ] && mv /opt/flutter "/opt/flutter-sdks/.old-$(date +%s)"
 ln -sfn "$pinned" /opt/flutter
 # `flutter` and `dart` run the version the nearest pubspec pins (tool/flutter_shim.sh), so a
-# worktree on another pin needs no PATH of its own.
-ln -sf "$root/tool/flutter_shim.sh" /usr/local/bin/flutter
-ln -sf "$root/tool/flutter_shim.sh" /usr/local/bin/dart
+# worktree on another pin needs no PATH of its own. A copy, not a link into this checkout:
+# no checkout's state can take Flutter away.
+mkdir -p /usr/local/lib/midnight-village
+install -m 755 "$root/tool/flutter_shim.sh" /usr/local/lib/midnight-village/flutter_shim.sh
+ln -sf /usr/local/lib/midnight-village/flutter_shim.sh /usr/local/bin/flutter
+ln -sf /usr/local/lib/midnight-village/flutter_shim.sh /usr/local/bin/dart
 
 service postgresql start
 su postgres -c "psql -qc \"ALTER USER postgres PASSWORD 'postgres'\""

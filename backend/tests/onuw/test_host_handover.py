@@ -29,6 +29,7 @@ from apps.onuw import game_presence, presence, recovery, services
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.engine.validation import validate_timer_settings
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.seating import seat_game
 from tests.onuw.stages import staged
 from tests.onuw.test_night_windows import Night
 from tests.sockets import heard
@@ -945,24 +946,10 @@ class TestRestart:
 
 @database_sync_to_async
 def _table():
-    host_user = User.objects.create_user(username="hc_host", password="x")
-    guest = User.objects.create_user(username="hc_guest", password="x")
-    lobby = Lobby.objects.create(
-        host=host_user, game_type="onuw", settings={"roles": {}}
+    game, users, host_user = seat_game(
+        {"hc_host": "Villager", "hc_guest": "Villager"}, phase=Phase.RESULTS
     )
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=Phase.RESULTS,
-        random_seed=1,
-        settings={},
-        center_cards=[],
-    )
-    for user in (host_user, guest):
-        LobbyMember.objects.create(lobby=lobby, user=user)
-        PlayerRole.objects.create(
-            game=game, user=user, original_role="Villager", current_role="Villager"
-        )
-    return lobby, game, host_user, guest
+    return game.lobby, game, host_user, users["hc_guest"]
 
 
 @database_sync_to_async
@@ -1013,12 +1000,12 @@ class TestConsumersDriveHandover(TransactionTestCase):
         assert (await rejected.connect())[0] is False
         await rejected.disconnect()
 
-        assert (await _lobby_counts(lobby.id))["hc_host"] == 2
+        assert (await _lobby_counts(lobby.id))["nw_hc_host"] == 2
         await first.disconnect()
-        assert (await _lobby_counts(lobby.id))["hc_host"] == 1
+        assert (await _lobby_counts(lobby.id))["nw_hc_host"] == 1
         await second.disconnect()
-        assert (await _lobby_counts(lobby.id))["hc_host"] == 0
-        assert (await _lobby_counts(lobby.id))["hc_guest"] == 0
+        assert (await _lobby_counts(lobby.id))["nw_hc_host"] == 0
+        assert (await _lobby_counts(lobby.id))["nw_hc_guest"] == 0
 
     @pytest.mark.asyncio
     async def test_the_owner_coming_back_is_announced_to_lobby_and_game_sockets(self):

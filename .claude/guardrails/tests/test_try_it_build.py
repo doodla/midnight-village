@@ -211,10 +211,12 @@ def stand_in_home(home: Path, scratch: Path) -> None:
 
 
 def real_home(home: Path) -> None:
-    found = shutil.which("flutter")
-    if not found:
+    done = subprocess.run(
+        [str(ROOT / "tool" / "flutter_root.sh")], capture_output=True, text=True
+    )
+    if done.returncode != 0:
         raise RuntimeError("TRY_IT_REAL_FLUTTER=1 needs flutter on PATH")
-    (home / "flutter").symlink_to(Path(found).resolve().parents[1])
+    (home / "flutter").symlink_to(Path(done.stdout.strip()))
 
 
 def outside_links(files: dict) -> dict:

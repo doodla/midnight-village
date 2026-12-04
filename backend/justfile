@@ -121,6 +121,12 @@ _test-backend:
 test-fast: _env
     @../tool/jobs.py front test-fast -- ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider
 
+# A plain run leaves them out (tests/tiers.py). GitHub runs them as a job of their own
+# beside the rest; `just piece-check` when a change can reach what a seat is told.
+# The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
+test-privacy-wide: _env
+    @../tool/jobs.py front test-privacy-wide -- ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider -m privacy_wide
+
 # The migration tests, against a database built by the real migrations (no coverage)
 test-migrations: _env
     ../tool/heavy.py -- uv run pytest --migrations --create-db --no-cov -m migration

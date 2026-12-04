@@ -36,6 +36,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# The one reader of the Flutter pin, beside this tool whatever repository it reads.
+READER = Path(__file__).resolve().parents[1] / "frontend" / "tool" / "flutter_pin.sh"
 FRONTEND = "frontend"
 ENTRIES = (
     "frontend/test_screens/look_test.dart",
@@ -71,7 +73,6 @@ DIRECTIVE = re.compile(r"^\s*(?:import|export|part)\b([^;]*);", re.M)
 QUOTED = re.compile(r"""['"]([^'"]+)['"]""")
 # {executable: (version, revisions)}, filled when asked: `flutter --version` takes a second.
 FLUTTER: dict[str, tuple[str, str]] = {}
-PIN = re.compile(r"\s+flutter:\s*[\"']?(\d+\.\d+\.\d+)[\"']?\s*(#.*)?$")
 
 
 def tree(root: Path, commit: str) -> dict[str, str]:
@@ -175,17 +176,15 @@ def flutter_version(flutter: str = "flutter") -> str:
 
 
 def pinned(pubspec: str) -> str | None:
-    """The Flutter version a pubspec pins under `environment:` (`flutter: x.y.z`), or None
-    (as frontend/tool/flutter_pin.sh reads it)."""
-    inside = False
-    for line in pubspec.replace("\r", "").splitlines():
-        if re.match(r"environment:\s*(#.*)?$", line):
-            inside = True
-        elif re.match(r"[^\s#]", line):
-            inside = False
-        elif inside and (found := PIN.match(line)):
-            return found.group(1)
-    return None
+    """The Flutter version a pubspec's text pins, read by frontend/tool/flutter_pin.sh (the
+    one reader); None when it pins none."""
+    done = subprocess.run(
+        ["bash", str(READER), "-"],
+        input=pubspec,
+        capture_output=True,
+        text=True,
+    )
+    return done.stdout.strip() if done.returncode == 0 else None
 
 
 def pin_in(checkout: Path) -> str | None:

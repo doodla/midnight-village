@@ -90,7 +90,7 @@ gate_extra() {
       uv --version 2>/dev/null
       backend/.venv/bin/python --version 2>/dev/null ;;
     frontend)
-      flutter_root="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)" 2>/dev/null)")")"
+      flutter_root="$(tool/flutter_root.sh 2>/dev/null)"
       cat "$flutter_root/bin/cache/flutter.version.json" 2>/dev/null
       cat "$flutter_root/bin/cache/dart-sdk/version" 2>/dev/null ;;
     guardrails)
@@ -159,7 +159,7 @@ gate_run_blocks() {
         # the root `just check`: every step of GitHub's first backend step, not the
         # backend's own four (`check-backend`)
         backend:fast) steps="just check" ; dir=. ;;
-        backend:full) steps="just check && just test-backend && just previous-build-check && just guard-edits && just prove-guards --runner backend,guardrails,cmd" ; dir=. ;;
+        backend:full) steps="just check && just test-backend && just test-privacy-wide && just previous-build-check && just guard-edits && just prove-guards --runner backend,guardrails,cmd" ; dir=. ;;
         frontend:fast) steps="just analyze && just flutter-format-check" ; dir=frontend ;;
         # every frontend job of GitHub's but those in GATE_FULL_SKIPS
         frontend:full) steps="just analyze && just flutter-format-check && just gen-check && just flutter-test && just check-release && just screens 360 strict && just screens 390 strict && just test-harness && just prove-guards --runner flutter" ; dir=frontend ;;

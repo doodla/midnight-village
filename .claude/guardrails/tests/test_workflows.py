@@ -28,6 +28,7 @@ Run with: uv run --no-project python .claude/guardrails/tests/test_workflows.py
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -267,7 +268,10 @@ class FlutterPin(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         pin = done.stdout.strip()
         found = subprocess.run(
-            ["git", "-C", str(ROOT), "grep", "-n", "-F", "-w", pin, "--", "."]
+            # the version wherever it stands, `v<pin>` and `flutter_linux_<pin>-` too,
+            # but not inside a longer version
+            ["git", "-C", str(ROOT), "grep", "-n", "-P"]
+            + [rf"(?<![\d.]){re.escape(pin)}(?![\d])", "--", "."]
             + [f":!frontend/pubspec.{end}" for end in ("yaml", "lock")],
             capture_output=True,
             text=True,
@@ -284,6 +288,93 @@ class FlutterPin(unittest.TestCase):
     def test_the_scripts_that_fetch_flutter_use_the_reader(self):
         for script in ("frontend/tool/vercel_build.sh", "tool/bootstrap_container.sh"):
             self.assertIn("flutter_pin.sh", (ROOT / script).read_text(), script)
+
+    def test_the_sdk_root_is_the_one_flutter_runs_here(self):
+        """tool/flutter_root.sh names the SDK `flutter` runs: through the shim, the
+        pubspec's pin; a plain `flutter`, the SDK it lives in (tools read Flutter's own
+        sources and version from there)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            pinned = base / "sdks" / "9.9.9" / "bin" / "flutter"
+            plain = base / "plain" / "bin" / "flutter"
+            for sdk in (pinned, plain):
+                sdk.parent.mkdir(parents=True)
+                sdk.write_text("#!/bin/sh\n")
+                sdk.chmod(0o755)
+            (base / "shim").mkdir()
+            (base / "shim" / "flutter").symlink_to(ROOT / "tool" / "flutter_shim.sh")
+            (base / "direct").mkdir()
+            (base / "direct" / "flutter").symlink_to(plain)
+            checkout = base / "checkout" / "frontend"
+            checkout.mkdir(parents=True)
+            (checkout / "pubspec.yaml").write_text(
+                "name: app\nenvironment:\n  flutter: 9.9.9\n"
+            )
+            (checkout / "tool").mkdir()
+            shutil.copy2(self.READER, checkout / "tool" / "flutter_pin.sh")
+            for path, want in (("shim", pinned), ("direct", plain)):
+                done = subprocess.run(
+                    [str(ROOT / "tool" / "flutter_root.sh")],
+                    cwd=checkout,
+                    capture_output=True,
+                    text=True,
+                    env={
+                        **os.environ,
+                        "PATH": f"{base / path}:/usr/bin:/bin",
+                        "FLUTTER_SDKS": str(base / "sdks"),
+                    },
+                )
+                self.assertEqual(
+                    done.stdout.strip(), str(want.parents[1]), f"{path}: {done.stderr}"
+                )
+
+    def test_the_shim_runs_the_checkouts_pin_and_refuses_a_bad_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            sdk = base / "sdks" / "9.9.9" / "bin"
+            sdk.mkdir(parents=True)
+            (sdk / "flutter").write_text('#!/bin/sh\necho "9.9.9 ran $*"\n')
+            (sdk / "flutter").chmod(0o755)
+            (base / "bin").mkdir()
+            (base / "bin" / "flutter").symlink_to(ROOT / "tool" / "flutter_shim.sh")
+            frontend = base / "checkout" / "frontend"
+            (frontend / "tool").mkdir(parents=True)
+            shutil.copy2(self.READER, frontend / "tool" / "flutter_pin.sh")
+            env = {**os.environ, "FLUTTER_SDKS": str(base / "sdks")}
+
+            def run(pin: str) -> subprocess.CompletedProcess:
+                (frontend / "pubspec.yaml").write_text(
+                    f"name: app\nenvironment:\n  flutter: {pin}\n"
+                )
+                return subprocess.run(
+                    [str(base / "bin" / "flutter"), "test", "x"],
+                    cwd=frontend / "tool",
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+
+            self.assertEqual(run('"9.9.9"').stdout.strip(), "9.9.9 ran test x")
+            missing = run("9.9.8")
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("tool/flutter_sdk.sh 9.9.8", missing.stderr)
+            ranged = run('">=9.9.0"')
+            self.assertNotEqual(ranged.returncode, 0)
+            self.assertIn("must pin one exact Flutter", ranged.stderr)
+
+    def test_an_sdk_already_in_place_is_not_fetched_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdk = Path(tmp) / "9.9.9" / "bin" / "flutter"
+            sdk.parent.mkdir(parents=True)
+            sdk.write_text("#!/bin/sh\n")
+            sdk.chmod(0o755)
+            done = subprocess.run(
+                ["bash", str(ROOT / "tool" / "flutter_sdk.sh"), "9.9.9"],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "FLUTTER_SDKS": tmp, "PATH": "/usr/bin:/bin"},
+            )
+            self.assertEqual(done.stdout.strip(), str(sdk.parents[1]), done.stderr)
 
     def test_the_reader_takes_the_environment_pin_and_nothing_else(self):
         cases = {
@@ -312,6 +403,47 @@ class FlutterPin(unittest.TestCase):
                     self.assertEqual(
                         done.stdout.strip(), want, f"{name}: {done.stderr}"
                     )
+
+
+class ApkSignature(unittest.TestCase):
+    """frontend/tool/apk_signed_by_release_key.sh ("Android build"): an APK passes only
+    when its one signer is the key assetlinks.json names."""
+
+    CHECK = ROOT / "frontend" / "tool" / "apk_signed_by_release_key.sh"
+
+    def verdict(self, *signers: str) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            printed = "".join(
+                f"Signer #{n} certificate SHA-256 digest: {s}\\n"
+                for n, s in enumerate(signers, 1)
+            )
+            fake = Path(tmp) / "apksigner"
+            fake.write_text(f'#!/bin/sh\nprintf "{printed}"\n')
+            fake.chmod(0o755)
+            return subprocess.run(
+                ["bash", str(self.CHECK), "app.apk"],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "PATH": f"{tmp}:/usr/bin:/bin"},
+            )
+
+    def release_key(self) -> str:
+        links = json.loads(
+            (ROOT / "frontend" / "web" / ".well-known" / "assetlinks.json").read_text()
+        )
+        return (
+            links[0]["target"]["sha256_cert_fingerprints"][0].replace(":", "").lower()
+        )
+
+    def test_the_release_key_alone_passes(self):
+        done = self.verdict(self.release_key())
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_another_key_or_a_second_signer_fails(self):
+        self.assertNotEqual(self.verdict("ab" * 32).returncode, 0)
+        both = self.verdict(self.release_key(), "ab" * 32)
+        self.assertNotEqual(both.returncode, 0)
+        self.assertIn("not the release key", both.stderr)
 
 
 class WorkflowShape(unittest.TestCase):
