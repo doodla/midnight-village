@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Every import between the tools resolves: `uv run tool/tool_imports.py [root]`.
@@ -26,7 +26,7 @@ def _value(node, env):
     try:
         code = compile(ast.Expression(node), "<path>", "eval")
         return eval(code, {"__builtins__": {}}, env)  # noqa: S307
-    except (NameError, AttributeError, TypeError, IndexError, KeyError, ValueError):
+    except NameError, AttributeError, TypeError, IndexError, KeyError, ValueError:
         return None
 
 

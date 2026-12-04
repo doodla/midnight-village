@@ -39,6 +39,10 @@ class GuardEdits(unittest.TestCase):
         self.git("checkout", "-q", "-b", "change")
         self.check = load(self.root)
         self.addCleanup(os.environ.pop, "PR_BODY", None)
+        self.addCleanup(os.environ.pop, "GITHUB_EVENT_NAME", None)
+        event = os.environ.pop("GITHUB_EVENT_NAME", None)
+        if event is not None:
+            self.addCleanup(os.environ.__setitem__, "GITHUB_EVENT_NAME", event)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -53,11 +57,12 @@ class GuardEdits(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
-    def run_check(self, body: str | None) -> int:
-        if body is None:
-            os.environ.pop("PR_BODY", None)
-        else:
-            os.environ["PR_BODY"] = body
+    def run_check(self, body: str | None, event: str | None = None) -> int:
+        for name, value in (("PR_BODY", body), ("GITHUB_EVENT_NAME", event)):
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
         return self.check.main(["--base", "main"])
 
     def test_a_changed_picture_is_not_read_as_text(self):
@@ -111,6 +116,41 @@ class GuardEdits(unittest.TestCase):
     def test_off_github_it_reminds_and_passes(self):
         self.put("test/type_guard_test.dart", GUARD.replace("14", "12"))
         self.assertEqual(self.run_check(None), 0)
+
+    def test_a_pull_requests_step_not_given_the_description_fails(self):
+        """Read as "not on GitHub" it passed, so a step that lost its `PR_BODY` let an
+        edited guard through (the review of #336)."""
+        self.put("test/type_guard_test.dart", GUARD.replace("14", "12"))
+        self.assertEqual(self.run_check(None, event="pull_request"), 1)
+
+    def test_a_push_has_no_description_and_only_reminds(self):
+        self.put("test/type_guard_test.dart", GUARD.replace("14", "12"))
+        self.assertEqual(self.run_check("", event="push"), 0)
+
+    def test_one_decision_reads_the_description_for_every_run(self):
+        said = "- a: a reason long enough"
+        not_given = self.check.NOT_GIVEN
+        runs = {
+            "pull request": (
+                {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": said},
+                (said, ""),
+            ),
+            "pull request, empty": (
+                {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": ""},
+                ("", ""),
+            ),
+            "pull request, not given": (
+                {"GITHUB_EVENT_NAME": "pull_request"},
+                ("", not_given),
+            ),
+            "push": ({"GITHUB_EVENT_NAME": "push", "PR_BODY": ""}, (None, "")),
+            "by hand": ({"GITHUB_EVENT_NAME": "workflow_dispatch"}, (None, "")),
+            "builder's machine": ({}, (None, "")),
+            "builder's machine, given": ({"PR_BODY": said}, (said, "")),
+        }
+        for run, (env, read) in runs.items():
+            with self.subTest(run=run):
+                self.assertEqual(self.check.description(env), read)
 
     def test_this_repo_has_guards_and_the_check_runs_on_it(self):
         real = load(REPO)

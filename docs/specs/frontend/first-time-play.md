@@ -655,20 +655,22 @@ where this spec says "15 s" or "30 s", read "the table's setting".
 - **A settled result opens by itself, once (owner, 25 November 2026: "The seer thing is
   actually weird. It should show when the person selects").** A role whose result is fixed the
   moment it chooses (the Seer, the Robber, the Troublemaker, the Drunk, a lone Werewolf's
-  centre look, the Doppelganger's follow-up as any of them) gets the result in the choose's
-  answer. The board opens it by itself once, right after Choose, on the held `NightCopy.you` face; a touch puts it away, and
-  from then on it is on that held face like any other. A reload or a new poll builds a board that does not open it again. This
-  replaces "a result only ever appears on a held face" for these roles; every other result
-  (the Insomniac, team views, a Doppelganger who copied the Minion) still waits for the
-  window's close, and on a held face. It shows nothing beyond the tell section 8 already
-  accepts: only phones with a choice tap at night, and the result is the tapper's own.
-  If the answer cannot be built, the choose stands and the phone reads `/me/` for it.
+  centre look, the Doppelganger's follow-up as any of them) gets it in the choose's answer.
+  It opens right after Choose, on the held `NightCopy.you` face; a touch puts it away, then
+  it is on that held face like any other. A reload or a poll never reopens it.
+  Every other result (the Insomniac, team views, a Doppelganger who copied the Minion) waits
+  for the window's close, on a held face. No tell beyond section 8's. If the answer cannot be
+  built, the choose stands and the phone reads `/me/` for it.
+- **The result is never lost to the dawn** (owner, 4 December 2026: "Delaying information
+  is not a good thing"). A window ending while this phone's result is up or coming (1 to 2
+  too) keeps the board on its turn, clock at 0, until a touch; the dawn comes as it lifts.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds. If
   it holds no other player she has not copied, and her second Choose does nothing, like
   everyone else's.
 
 **"What you saw" is not a separate screen.** When the last night window closes every phone
-goes straight to 08 Talk at the same moment. "My night" on 08 shows it (held, on the board, see 08):
+goes straight to 08 Talk at the same moment (see above). "My night" on
+08 shows it (held, on the board, see 08):
 one picture of the player's own night, the same shape on every phone, no pages.
 "Ready to vote" is never locked (section 8). The results ack is
 sent the first time "My night" has been opened. Screen 07 and its copy are removed; 05 is shown only while `/me/` loads.

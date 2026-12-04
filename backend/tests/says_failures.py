@@ -3,6 +3,8 @@
 A whole run takes minutes; a helper that asked for it as a job (tool/jobs.py) hears of a
 `FAILED <test>` line as soon as it is printed (tool/job_run.py), instead of at the end.
 With `-n auto` the main process hears every worker's reports, so it says it once.
+The run's last lines say the shuffle's seed (`-q` drops pytest-randomly's own header line),
+so a red run, a builder's or GitHub's, plays again with `--randomly-seed=N`.
 """
 
 _CONFIG = []
@@ -26,3 +28,9 @@ def say(report, terminal) -> None:
 def pytest_runtest_logreport(report):
     if _CONFIG:
         say(report, _CONFIG[0].pluginmanager.get_plugin("terminalreporter"))
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    seed = getattr(config.option, "randomly_seed", None)
+    if seed is not None:
+        terminalreporter.write_line(f"shuffled: replay with --randomly-seed={seed}")

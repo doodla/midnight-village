@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """A pull request that adds words a player reads says so, and why.
@@ -16,9 +16,9 @@ it had, the pull request's description must hold a line for it:
     Words added
     - TalkCopy: the button now says what it does, the owner asked on 23 November
 
-Fewer words, or the same number, needs nothing. On GitHub (`PR_BODY` is set) a
-missing line fails the check; locally it prints the line the description will
-need, with the words before and after, and passes.
+Fewer words, or the same number, needs nothing. On a pull request's run a missing
+line fails the check; anywhere else it prints the line the description will need,
+with the words before and after, and passes (guard_edits.description decides).
 
 A word is a piece with a letter in it; a `{gap}` filled when the line is shown
 is not one. The shapes a line must keep (a headline's length, a button's, a
@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import base_ref, change_base  # noqa: E402
 from copy_page import COPY, all_copy, parse  # noqa: E402
+from guard_edits import description  # noqa: E402
 
 MIN_REASON = 10
 GAP = re.compile(r"\{\w+\}")
@@ -123,7 +124,7 @@ def main(argv: list[str]) -> int:
     if not more:
         print("words added: no copy class has more words than it had.")
         return 0
-    body = os.environ.get("PR_BODY")
+    body, unread = description()
     missing = []
     for item in more:
         said = body is not None and explained(item["name"], body)
@@ -146,7 +147,7 @@ def main(argv: list[str]) -> int:
         + "".join(f"- {name}: <why, in a sentence>\n" for name in missing)
     )
     if body is None:
-        print(needs + "(not on GitHub: this is a reminder, not a failure)")
+        print(needs + "(no pull request's description here: a reminder, not a failure)")
         return 0
     if os.environ.get("GITHUB_ACTIONS"):
         for name in missing:
@@ -155,7 +156,8 @@ def main(argv: list[str]) -> int:
             )
     print(
         needs
-        + "\nThe game says little: say why this screen says more. Editing the description runs this check again.",
+        + "\nThe game says little: say why this screen says more. Editing the description runs this check again."
+        + (f"\nBut {unread}" if unread else ""),
         file=sys.stderr,
     )
     return 1

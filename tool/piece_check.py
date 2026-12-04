@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Check only what this change touches: seconds to a couple of minutes.
@@ -21,7 +21,8 @@ job that returns at once: `just heavy --ask` answers in pieces.
 
 - Backend: `just check`, then every backend test in parallel (a few minutes;
   choosing among them does not pay, see `plan`); the migration tests when a
-  migration changed.
+  migration changed; the viewers' privacy games (`just test-privacy-wide`, which a plain
+  run leaves out) when the change can reach what a seat is told (`reaches_privacy`).
 - Frontend: analyze and format, then `flutter test` on the affected test files;
   the generated-code check when a file with generated parts changed.
 - Guardrails: when .claude/, tool/, a justfile or a workflow changed.
@@ -61,6 +62,7 @@ from change_base import base_ref, change_base, fetch  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
+from breaks_kit import PROMISES  # noqa: E402
 
 DART_DIRECTIVE = re.compile(r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""", re.M)
 GENERATED_PART = re.compile(r"""^\s*part\s+['"][^'"]+\.(?:g|freezed)\.dart['"]""", re.M)
@@ -72,6 +74,23 @@ FRONTEND_ALL = (
     "frontend/dart_test.yaml",
     "frontend/analysis_options.yaml",
 )
+# The tiers a plain backend run leaves out (backend/tests/tiers.py) run when a change can
+# weaken hidden information (the promise's paths, which `just handover` picks leak breaks
+# by) or is what every backend test runs through.
+PRIVACY_REACH = (
+    *PROMISES["hidden-information"][1],
+    "backend/pyproject.toml",
+    "backend/uv.lock",
+)
+
+
+def reaches_privacy(path: str) -> bool:
+    shared = (
+        path.startswith("backend/tests/") and "/" not in path[len("backend/tests/") :]
+    )
+    return shared or path.startswith(PRIVACY_REACH)
+
+
 # How many changed files are listed, and how many is "did this just merge main?".
 SHOWN_CHANGES = 12
 MANY_CHANGES = 60
@@ -115,7 +134,7 @@ def dart_imports(path: Path, lib: Path, package: str) -> set[Path]:
     """Files this Dart file imports, exports or holds as parts."""
     try:
         text = path.read_text()
-    except (UnicodeDecodeError, OSError):
+    except UnicodeDecodeError, OSError:
         return set()
     found = set()
     for target in DART_DIRECTIVE.findall(text):
@@ -188,7 +207,7 @@ def frontend_tests(
             if here not in reads_samples:
                 try:
                     reads_samples[here] = "contract_samples" in here.read_text()
-                except (UnicodeDecodeError, OSError):
+                except UnicodeDecodeError, OSError:
                     reads_samples[here] = False
             if reads_samples[here]:
                 return True
@@ -248,6 +267,10 @@ def plan(
         steps.append(
             ("all backend tests, in parallel", "backend", ["just", "test-fast"])
         )
+        if any(reaches_privacy(c) for c in changed):
+            steps.append(
+                ("the privacy cases", "backend", ["just", "test-privacy-wide"])
+            )
         if any("/migrations/" in c for c in backend):
             steps.append(
                 ("the migration tests", "backend", ["just", "test-migrations"])
@@ -345,6 +368,7 @@ GUESSES = (
     ("checks", 15),
     ("all backend tests", 210),
     ("the migration tests", 15),
+    ("the privacy cases", 160),
     ("analyze", 10),
     ("format", 5),
     ("all frontend tests", 500),
