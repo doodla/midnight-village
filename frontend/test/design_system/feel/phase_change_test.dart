@@ -90,17 +90,6 @@ BandLook _look(WidgetTester tester, String screen, Object part) {
   return bands.lookAt(centre.dy);
 }
 
-/// Whether [screen] is kept as one picture now.
-bool _snapshot(WidgetTester tester, String screen) => tester
-    .widget<SnapshotWidget>(
-      find.ancestor(
-        of: find.byKey(Key('$screen-board')),
-        matching: find.byType(SnapshotWidget),
-      ),
-    )
-    .controller
-    .allowSnapshotting;
-
 /// How much of [part] of [screen] is seen: every fade, and hidden, above it,
 /// and its band.
 double _shown(WidgetTester tester, String screen, Object part) {
@@ -239,8 +228,8 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('a part folds up into place about its bottom edge, the '
-      'screen kept as one picture only while it moves', (tester) async {
+  testWidgets('a part stands up about its bottom edge as its paper back and '
+      'inks in upright; no picture of the screen is taken', (tester) async {
     const fold = PhaseChange(
       'fold',
       beats: [
@@ -252,16 +241,19 @@ void main() {
       ],
     );
     await _change(tester, fold);
-    await tester.pump(_ms(100));
+    await tester.pump(_ms(50));
     final look = _look(tester, 'to', 'foot');
     expect(look.turn, isNot(0), reason: 'leaning back');
     expect(look.alpha, 1, reason: 'a fold is not a fade');
-    expect(_snapshot(tester, 'to'), isTrue, reason: 'one picture, moving');
-    await tester.pump(_ms(101));
+    expect(look.face, isFalse, reason: 'its back, turning');
+    await tester.pump(_ms(100));
+    final inking = _look(tester, 'to', 'foot');
+    expect(inking.turn, 0, reason: 'upright as its face inks in');
+    expect(inking.shade, inExclusiveRange(0, 1));
+    expect(find.byType(SnapshotWidget), findsNothing);
+    await tester.pump(_ms(51));
     expect(_look(tester, 'to', 'foot').turn, 0, reason: 'upright at rest');
-    expect(_snapshot(tester, 'to'), isFalse, reason: 'dropped at its end');
-    await tester.pump();
-    expect(_snapshot(tester, 'to'), isFalse);
+    expect(_look(tester, 'to', 'foot').shade, 0);
   });
 
   testWidgets('stays: a part drawn once, by the arriving screen, at rest '

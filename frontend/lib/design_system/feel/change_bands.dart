@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -41,15 +40,16 @@ class RenderPartMark extends RenderProxyBox {
 
 /// One screen in a change, cut in bands at the parts it marks and moved by
 /// the change's beats ([PhaseChange.runs]): a band folds down flat where it
-/// stands (about its bottom edge, in perspective; leaving, its plain paper
-/// back darkens it as it turns, to three quarters), stands up where it
-/// will sit, or fades. At rest, and in a change that names no parts, the
-/// screen is painted as it is.
+/// stands (about its bottom edge, in perspective), stands up where it will
+/// sit, or fades. At rest, and in a change that names no parts, the screen is
+/// painted as it is.
 ///
-/// The screen is kept as one picture (a [SnapshotWidget]) only while a band
-/// of it moves: taken on the frame a band starts moving, drawn band by band
-/// with no layer and no filter, dropped on the frame none moves (a hold, the
-/// end). Between, the screen paints live, clipped to the bands that stand.
+/// A folding band turns as its plain paper back, a flat rectangle, so no
+/// picture of the screen is ever taken: leaving, the back covers its face in
+/// the first half (it does not turn there) and then folds away; landing, the
+/// back stands up and the face inks in under it, upright, over the last 60%.
+/// The faces paint live, clipped to the bands that show them; no filter, and
+/// no layer but a band that fades.
 /// Landing, a band takes touches from its start, where it will rest; a touch
 /// on one not yet landing is held here and presses nothing under it (the
 /// switcher settles the change on it), so the next touch presses.
@@ -75,37 +75,21 @@ class ChangeBands extends StatefulWidget {
 
 class _ChangeBandsState extends State<ChangeBands> {
   final _roll = PartRoll();
-  final _snapshot = SnapshotController();
-  final _painter = _BandPainter();
-
-  @override
-  void dispose() {
-    _snapshot.dispose();
-    _painter.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => _Frame(
     roll: _roll,
-    snapshot: _snapshot,
-    painter: _painter,
     change: widget.change,
     clock: widget.clock,
     leaving: widget.leaving,
-    back: context.skin.night.shadow,
-    child: SnapshotWidget(
-      controller: _snapshot,
-      mode: SnapshotMode.permissive,
-      painter: _painter,
-      child: ChangeScope(
-        change: widget.change,
-        clock: widget.clock,
-        leaving: widget.leaving,
-        live: widget.live,
-        roll: _roll,
-        child: widget.child,
-      ),
+    back: context.skin.night.panel,
+    child: ChangeScope(
+      change: widget.change,
+      clock: widget.clock,
+      leaving: widget.leaving,
+      live: widget.live,
+      roll: _roll,
+      child: widget.child,
     ),
   );
 }
@@ -113,8 +97,6 @@ class _ChangeBandsState extends State<ChangeBands> {
 class _Frame extends SingleChildRenderObjectWidget {
   const _Frame({
     required this.roll,
-    required this.snapshot,
-    required this.painter,
     required this.change,
     required this.clock,
     required this.leaving,
@@ -123,8 +105,6 @@ class _Frame extends SingleChildRenderObjectWidget {
   });
 
   final PartRoll roll;
-  final SnapshotController snapshot;
-  final _BandPainter painter;
   final PhaseChange? change;
   final Animation<double> clock;
   final bool leaving;
@@ -132,7 +112,7 @@ class _Frame extends SingleChildRenderObjectWidget {
 
   @override
   RenderChangeBands createRenderObject(BuildContext context) =>
-      RenderChangeBands._(roll, snapshot, painter)
+      RenderChangeBands._(roll)
         ..change = change
         ..clock = clock
         ..leaving = leaving
@@ -169,12 +149,15 @@ class BandLook {
   final double turn;
   final double alpha;
 
-  /// How much of its face is covered by its plain paper back.
+  /// How much of its face is covered by its plain paper back: at 1 there
+  /// is no face, only the back.
   final double shade;
   final bool moving;
 
+  bool get face => shade < 1;
+
   /// How much a control in it can be read and used: standing still, all.
-  double get ink => moving ? (turn == 0 ? alpha : 0) : alpha;
+  double get ink => face && turn == 0 ? alpha * (1 - shade) : 0;
 }
 
 class _Band {
@@ -189,13 +172,9 @@ class _Band {
 /// The render side of [ChangeBands]: where the bands are, how each looks
 /// now, which take touches. Tests and the act-time measure read [inkOver].
 class RenderChangeBands extends RenderProxyBox {
-  RenderChangeBands._(this._roll, this._snapshot, this._painter) {
-    _painter.frame = this;
-  }
+  RenderChangeBands._(this._roll);
 
   final PartRoll _roll;
-  final SnapshotController _snapshot;
-  final _BandPainter _painter;
 
   PhaseChange? _change;
   set change(PhaseChange? change) {
@@ -220,9 +199,14 @@ class RenderChangeBands extends RenderProxyBox {
     _review();
   }
 
-  Color back = const Color(0xFF000000);
+  Color _back = const Color(0xFF000000);
+  set back(Color back) {
+    if (back == _back) return;
+    _back = back;
+    markNeedsPaint();
+  }
 
-  /// What the bands looked like at the last review: a new picture when it
+  /// What the bands looked like at the last review: painted again when it
   /// changes.
   List<(double, double, BandLook)>? _drawn;
 
@@ -311,10 +295,15 @@ class RenderChangeBands extends RenderProxyBox {
       if (p <= 0 || beat.move == PartMove.stay) return BandLook.up;
       final e = beat.curve.transform(p);
       return switch (beat.move) {
+        PartMove.fold when p < _inkOut => BandLook(
+          shown: 1 - e,
+          shade: p / _inkOut,
+          moving: true,
+        ),
         PartMove.fold => BandLook(
           shown: 1 - e,
           turn: e,
-          shade: 0.75 * e,
+          shade: 1,
           moving: true,
         ),
         _ => BandLook(shown: 1 - e, alpha: 1 - e, moving: true),
@@ -325,39 +314,41 @@ class RenderChangeBands extends RenderProxyBox {
     if (p >= 1) return BandLook.up;
     final e = beat.curve.transform(p);
     return switch (beat.move) {
-      PartMove.fold => BandLook(
+      PartMove.fold when p > 1 - _inkIn => BandLook(
         shown: e,
-        turn: 1 - e,
-        shade: (1 - math.min(1, 1.3 * p)) * 0.7,
+        shade: (1 - p) / _inkIn,
         moving: true,
       ),
+      PartMove.fold => BandLook(shown: e, turn: 1 - e, shade: 1, moving: true),
       _ => BandLook(shown: e, alpha: e, moving: true),
     };
   }
 
-  /// Takes the snapshot while a band moves and drops it when none does; a
-  /// new picture when what is drawn changes. From the clock and from layout,
-  /// never from paint.
+  /// The share of a fold its face takes to ink out, leaving (it has turned
+  /// an eighth of the way by then), and to ink in, landing (nearly upright).
+  static const _inkOut = 0.5;
+  static const _inkIn = 0.6;
+
+  /// Paints again while a band moves, and when what is drawn changes. From
+  /// the clock and from layout, never from paint.
   void _review() {
     if (!attached) return;
     if (!_active) {
-      _snapshot.allowSnapshotting = false;
       if (_drawn != null) {
         _drawn = null;
-        _painter.repaint();
+        markNeedsPaint();
       }
       return;
     }
     final bands = _bands();
     final moving = bands.any((band) => band.look.moving);
-    _snapshot.allowSnapshotting = moving;
     final drawn = [
       for (final band in bands)
         (band.top, band.bottom, band.look.moving ? band.look : _still(band)),
     ];
     if (moving || !_same(drawn, _drawn)) {
       _drawn = drawn;
-      _painter.repaint();
+      markNeedsPaint();
     }
   }
 
@@ -412,81 +403,95 @@ class RenderChangeBands extends RenderProxyBox {
     }
     return super.hitTest(result, position: position);
   }
-}
-
-/// Draws one screen band by band ([RenderChangeBands]).
-class _BandPainter extends SnapshotPainter {
-  RenderChangeBands? frame;
 
   /// The depth of the perspective, as a share of the screen's height (the
   /// mock's 1100 over 844): never nearer than the tallest band.
   static const _depth = 1.3;
 
-  void repaint() => notifyListeners();
-
   @override
-  void paint(
-    PaintingContext context,
-    Offset offset,
-    Size size,
-    PaintingContextCallback painter,
-  ) {
-    final drawn = frame?._drawn;
-    if (drawn == null) {
-      painter(context, offset);
+  void paint(PaintingContext context, Offset offset) {
+    final drawn = _drawn;
+    final child = this.child;
+    if (drawn == null || child == null) {
+      super.paint(context, offset);
       return;
     }
-    // Live: the bands that stand, as runs of one clip each.
+    void face(PaintingContext context, Offset offset) =>
+        context.paintChild(child, offset);
+    final runs = <Rect>[];
     double? from;
-    double to = 0;
+    var to = 0.0;
     void flush() {
-      if (from == null) return;
-      final clip = Rect.fromLTRB(0, from!, size.width, to);
-      if (from == 0 && to >= size.height) {
-        painter(context, offset);
-      } else {
-        context.pushClipRect(true, offset, clip, painter);
-      }
+      final top = from;
+      if (top == null) return;
       from = null;
+      runs.add(Rect.fromLTRB(0, top, size.width, to));
     }
 
     for (final (top, bottom, look) in drawn) {
-      if (look.alpha > 0) {
+      if (!look.face || look.alpha <= 0) {
+        flush();
+      } else if (look.alpha >= 1) {
         from ??= top;
         to = bottom;
       } else {
         flush();
+        context.pushOpacity(
+          offset,
+          (look.alpha * 255).round(),
+          (context, offset) => context.pushClipRect(
+            needsCompositing,
+            offset,
+            Rect.fromLTRB(0, top, size.width, bottom),
+            face,
+          ),
+        );
       }
     }
     flush();
+    _paintFaces(context, offset, runs, face);
+    _paintBacks(context.canvas, offset, drawn);
   }
 
-  @override
-  void paintSnapshot(
+  /// The screen painted once, clipped to the bands that show their faces: a
+  /// part's own layer can sit in one place only.
+  void _paintFaces(
     PaintingContext context,
     Offset offset,
-    Size size,
-    ui.Image image,
-    Size sourceSize,
-    double pixelRatio,
+    List<Rect> runs,
+    PaintingContextCallback face,
   ) {
-    final drawn = frame?._drawn;
-    final canvas = context.canvas;
-    final paint = Paint()..filterQuality = FilterQuality.low;
-    final colour = frame?.back ?? const Color(0xFF000000);
-    final back = Paint();
+    if (runs.isEmpty) return;
+    if (runs.length == 1) {
+      final run = runs.single;
+      if (run.top <= 0 && run.bottom >= size.height) {
+        face(context, offset);
+      } else {
+        context.pushClipRect(needsCompositing, offset, run, face);
+      }
+      return;
+    }
+    context.pushClipPath(
+      needsCompositing,
+      offset,
+      Offset.zero & size,
+      runs.fold(Path(), (path, run) => path..addRect(run)),
+      face,
+    );
+  }
+
+  /// Each band's paper back: over its face as it inks, or turning alone.
+  void _paintBacks(
+    Canvas canvas,
+    Offset offset,
+    List<(double, double, BandLook)> drawn,
+  ) {
+    final paint = Paint();
     final depth = size.height * _depth;
     final centre = size.center(Offset.zero);
-    for (final (top, bottom, look)
-        in drawn ?? const <(double, double, BandLook)>[]) {
-      if (look.alpha <= 0 || bottom <= top) continue;
-      final dst = Rect.fromLTRB(0, top, size.width, bottom);
-      final src = Rect.fromLTRB(
-        0,
-        top * pixelRatio,
-        sourceSize.width,
-        bottom * pixelRatio,
-      );
+    for (final (top, bottom, look) in drawn) {
+      if (look.shade <= 0 || look.alpha <= 0 || bottom <= top) continue;
+      paint.color = _back.withValues(alpha: look.shade * look.alpha);
       canvas.save();
       canvas.translate(offset.dx, offset.dy);
       if (look.turn != 0) {
@@ -506,18 +511,8 @@ class _BandPainter extends SnapshotPainter {
               .storage,
         );
       }
-      if (look.shade < 1) {
-        paint.color = Color.fromRGBO(0, 0, 0, look.alpha);
-        canvas.drawImageRect(image, src, dst, paint);
-      }
-      if (look.shade > 0) {
-        back.color = colour.withValues(alpha: look.shade * look.alpha);
-        canvas.drawRect(dst, back);
-      }
+      canvas.drawRect(Rect.fromLTRB(0, top, size.width, bottom), paint);
       canvas.restore();
     }
   }
-
-  @override
-  bool shouldRepaint(_BandPainter oldPainter) => oldPainter != this;
 }

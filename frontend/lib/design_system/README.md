@@ -70,7 +70,8 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 - The dawn (06 to 08) is the one change that folds: the night's parts fold flat where they stand, top down, the talk's stand up bottom first,
   over its own stage (`DawnSky`, a `ChangeSky` on the change's one clock); held for the talk's data, it rests on the stage with nothing standing.
   The talk keeps the sun the dawn brought, still, in its header (`ClockBanner(sunUp:)`); reduce motion: a crossfade straight to it.
-- A screen is one picture (`SnapshotWidget`) only while a band of it moves: taken on the frame one starts, dropped on the frame none moves (a hold, the end).
+- A fold never takes a picture of the screen (on the web a picture is read back to the processor and kept there): a folding band turns as its plain paper back, a flat rectangle;
+  its face, live and upright, inks out under the back in the first half of a fold, or in over the last 60%.
 - A full-screen tap that only finishes a motion (10, 11) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder
