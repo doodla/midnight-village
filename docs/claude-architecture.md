@@ -53,12 +53,11 @@ side: "Backend Checks" needs its tests' job and the privacy cases' job (the tier
 Not part of the wall: the release and live-check workflows, told in `docs/dev/deploy-vercel.md` and held by
 `.claude/guardrails/tests/test_workflows.py`.
 
-**The web build** (`docs/dev/deploy-vercel.md`, "The app"): `test_vercel_build.py` runs
-`frontend/tool/vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in "Web page
-smoke"): a failed build, no `--wasm` build, or the `/debug` toolbar in either build fails the deploy.
-`test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own routing-utils: every address
-but `/.well-known/` and `/app` is cross-origin isolated. After each merge
-`tool/deployed_drawing_thread.py` checks the live app's headers and every file its `_flutter.buildConfig` names.
+**The web build** (`docs/dev/deploy-vercel.md`, "The app") is held by `test_vercel_build.py`
+(`frontend/tool/vercel_build.sh` with a stand-in Flutter in "Backend Checks", the real one in "Web
+page smoke": a failed build, no `--wasm` build or the `/debug` toolbar fails the deploy),
+`test_vercel_routes.py` (Vercel's own routing-utils on `frontend/vercel.json`: isolated but for
+`/.well-known/` and `/app`) and, after each merge, `tool/deployed_drawing_thread.py`.
 
 **Words added.** `tool/words_added.py` (in `just guard-edits`): a copy class with more words
 than on main needs a line under `Words added` in the pull request's description
