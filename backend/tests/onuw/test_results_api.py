@@ -11,8 +11,9 @@ from django.urls import reverse
 import pytest
 from rest_framework import status
 
-from apps.core.models import Lobby, LobbyMember, User
-from apps.onuw.models import Game, Phase, PlayerRole
+from apps.core.models import Lobby, User
+from apps.onuw.models import Phase, PlayerRole
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
 
@@ -23,49 +24,12 @@ def _create_game_in_results(
     votes: dict[str, str] | None = None,
     host_username: str | None = None,
 ):
-    """
-    Create a game already in RESULTS phase with win conditions computed.
-
-    players_roles: username -> role
-    votes: voter_username -> target_username (optional)
-    Returns (game, users_dict, host_user).
-    """
-    usernames = list(players_roles.keys())
-    users = {}
-    for uname in usernames:
-        users[uname] = User.objects.create_user(
-            username=uname, password="pass", display_name=uname
-        )
-
-    host_key = host_username or usernames[0]
-    host = users[host_key]
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
-        settings={"roles": {}},
+    """A game seated by ``seat_game``, its votes cast and revealed: RESULTS, with
+    the win conditions computed. ``votes``: voter name to target name.
+    Returns (game, users_dict, host_user)."""
+    game, users, host = seat_game(
+        players_roles, center_cards, phase=Phase.VOTING, host=host_username
     )
-    for user in users.values():
-        LobbyMember.objects.create(lobby=lobby, user=user)
-    lobby.status = Lobby.Status.IN_GAME
-    lobby.save()
-
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=Phase.VOTING,
-        current_wave=0,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=center_cards,
-    )
-
-    for uname, role in players_roles.items():
-        PlayerRole.objects.create(
-            game=game,
-            user=users[uname],
-            original_role=role,
-            current_role=role,
-        )
 
     # Submit votes and trigger reveal (which computes win conditions)
     if votes:
@@ -138,38 +102,10 @@ class TestResultsEndpoint:
 
     def test_results_returns_403_before_results_phase(self, api_client, db):
         """Cannot access results before game is in RESULTS phase."""
-        users = {}
-        for uname in ["host_403", "p1_403"]:
-            users[uname] = User.objects.create_user(username=uname, password="pass")
-
-        host = users["host_403"]
-        lobby = Lobby.objects.create(
-            host=host,
-            game_type="onuw",
-            max_players=10,
-            settings={"roles": {}},
-        )
-        for user in users.values():
-            LobbyMember.objects.create(lobby=lobby, user=user)
-        lobby.status = Lobby.Status.IN_GAME
-        lobby.save()
-
-        game = Game.objects.create(
-            lobby=lobby,
+        game, _, host = seat_game(
+            {"host_403": "Werewolf", "p1_403": "Seer"},
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.VOTING,
-            current_wave=0,
-            random_seed=42,
-            settings=lobby.settings,
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
-        )
-        PlayerRole.objects.create(
-            game=game, user=host, original_role="Werewolf", current_role="Werewolf"
-        )
-        PlayerRole.objects.create(
-            game=game,
-            user=users["p1_403"],
-            original_role="Seer",
-            current_role="Seer",
         )
 
         api_client.force_authenticate(user=host)
@@ -294,7 +230,7 @@ class TestResultsEndpoint:
 
         ww_entry = next(e for e in eliminated if e["player_id"] == users["host_ep"].id)
         assert ww_entry["role"] == "Werewolf"
-        assert ww_entry["display_name"] == "host_ep"
+        assert ww_entry["display_name"] == "Named host_ep"
 
     def test_players_include_team_field(self, api_client, db):
         """Each player in results includes their effective team."""
