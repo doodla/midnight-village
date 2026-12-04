@@ -35,24 +35,40 @@ class DawnSky extends StatelessWidget {
   static const _roofsScale = 1.1;
   static const _roofs = ['roofs_mid', 'roofs_near'];
 
+  /// Below this line the roofs cover the stage from side to side: a picture
+  /// whose box lies under it is out of sight.
+  static const roofLine = 512.0;
+
+  /// One disc at a time: the moon is under the [roofLine] when it is gone,
+  /// the sun under it when it starts, and the sun starts as the moon goes.
+  static const moonGone = 0.33;
+
+  /// How far under the [roofLine] a disc's box is where its path ends or
+  /// starts: out of sight for a frame (16 ms) either side of [moonGone].
+  static const _behind = 120.0;
+
   /// The moon sinks along this path, this wide, its top left this far up and
   /// left of its point, turning [_moonTurn] degrees as it goes.
   static const _moonPath = [
     Offset(292, 150),
     Offset(350, 190),
-    Offset(372, 470),
+    Offset(372, roofLine + 72 + _behind),
   ];
   static const _moonWidth = 144.0;
   static const _moonCorner = Offset(72, 72);
   static const _moonTurn = 18.0;
-  static const _moonSets = Interval(0, 0.33, curve: Motion.fall);
+  static const _moonSets = Interval(0, moonGone, curve: Motion.fall);
 
   /// The sun climbs from behind the roofs, turning from [_sunTurn] degrees to
   /// upright; from the hold it goes on to its place at rest, growing small.
-  static const _sunPath = [Offset(40, 470), Offset(70, 120), Offset(205, 104)];
+  static const _sunPath = [
+    Offset(40, roofLine + _sunWidth / 2 + _behind),
+    Offset(70, 120),
+    Offset(205, 104),
+  ];
   static const _sunWidth = 164.0;
   static const _sunTurn = -24.0;
-  static const _sunRises = Interval(0.33, 1, curve: Motion.climb);
+  static const _sunRises = Interval(moonGone, 1, curve: Motion.climb);
   static const _sunSettles = Interval(
     Motion.dawnHold,
     1,
@@ -187,8 +203,9 @@ class DawnSky extends StatelessWidget {
     (ArtImage, Size) moon,
     Rect Function(Rect) place,
   ) sync* {
-    final u = _moonSets.transform(clock.value.clamp(0, 1));
-    if (u >= 1) return;
+    final t = clock.value.clamp(0.0, 1.0);
+    if (t >= moonGone) return;
+    final u = _moonSets.transform(t);
     final at = _bezier(_moonPath, u) - _moonCorner;
     yield Positioned.fromRect(
       rect: place(at & moon.$2),
@@ -205,7 +222,7 @@ class DawnSky extends StatelessWidget {
     Rect rest,
   ) sync* {
     final t = clock.value.clamp(0.0, 1.0);
-    if (t < _sunRises.begin) return;
+    if (t < moonGone) return;
     final u = _sunRises.transform(t);
     final k = _sunSettles.transform(t);
     final path = [

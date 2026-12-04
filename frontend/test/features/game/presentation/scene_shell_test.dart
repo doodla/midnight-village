@@ -1,10 +1,13 @@
 import '../../../helpers/finger.dart';
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
@@ -20,12 +23,13 @@ import 'package:midnight_village/features/game/presentation/shell/end_screen.dar
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
-import '../../../helpers/act_time.dart';
 import '../../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../../helpers/frame_pixels.dart';
+import '../../../helpers/mock_http_client.dart' show HeldReplies;
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 
@@ -191,6 +195,123 @@ Future<bool> _asked(
   return PaintingBinding.instance.imageCache.statusForKey(key!).tracked;
 }
 
+/// The dawn's discs drawn now, by name, each with where its box's top is
+/// against the line under which the roofs hide everything (above it: less
+/// than 0).
+Map<String, double> _discs(WidgetTester tester) {
+  final stage = find.byType(DawnSky);
+  if (stage.evaluate().isEmpty) return {};
+  final art = DawnSky.art(SkinId.fallback.skin);
+  final names = {art[2].$1.path: 'moon', art[3].$1.path: 'sun'};
+  final box = tester.getRect(stage);
+  final scale = math.max(
+    box.width / DawnSky.design.width,
+    box.height / DawnSky.design.height,
+  );
+  final line = box.bottom - (DawnSky.design.height - DawnSky.roofLine) * scale;
+  return {
+    for (final element
+        in find
+            .descendant(of: stage, matching: find.byType(ArtPicture))
+            .evaluate())
+      if (names[(element.widget as ArtPicture).image.path] case final name?)
+        name:
+            tester.getCenter(find.byWidget(element.widget)).dy -
+            (element.renderObject! as RenderBox).size.height / 2 -
+            line,
+  };
+}
+
+/// How each part of the arriving talk (its wait, then itself) looks now,
+/// by name and place.
+Map<String, PartLook> _arriving(WidgetTester tester) {
+  final talk = find.byWidgetPredicate((w) => w is TalkScreen || w is TalkWait);
+  if (talk.evaluate().isEmpty) return {};
+  final (screen, _) = _screenOf(tester, talk);
+  final looks = <String, PartLook>{};
+  void visit(RenderObject node) {
+    if (node is RenderPartMark && node.hasSize) {
+      final at = screen.globalToLocal(
+        node.localToGlobal(node.size.center(Offset.zero)),
+      );
+      looks['${node.name} at ${at.dy.round()}'] = screen.lookAt(at);
+    }
+    node.visitChildren(visit);
+  }
+
+  screen.visitChildren(visit);
+  return looks;
+}
+
+/// Walks the dawn begun now to its end, [step] a frame, the talk's `/me/`
+/// let go after [release] when held: one disc at a time, each out of sight
+/// behind the roofs for a 60 fps frame before it goes and after it comes,
+/// and no part of the talk is there whole in a frame it was not there at all
+/// in the one before.
+Future<void> _walkDawn(
+  WidgetTester tester, {
+  HeldReplies? held,
+  Duration release = Duration.zero,
+  Duration step = const Duration(milliseconds: 4),
+}) async {
+  const frame = Duration(milliseconds: 16);
+  var before = _arriving(tester);
+  var discs = _discs(tester);
+  var at = Duration.zero;
+  var seen = <String>{};
+  final stood = <String>{};
+  final drawn = <(Duration, String, double)>[];
+  final turns = <(String, Duration, Duration)>[];
+  bool whole(PartLook look) =>
+      !look.moving && look.face && look.height >= 1 && look.alpha >= 1;
+  bool absent(PartLook? look) =>
+      look == null || look.height <= 0 || look.alpha <= 0;
+  while (find.byType(DawnSky).evaluate().isNotEmpty) {
+    if (held != null && at >= release) {
+      held.releaseAll();
+      held = null;
+    }
+    await tester.pump(step);
+    at += step;
+    final now = _discs(tester);
+    seen = {...seen, ...now.keys};
+    expect(now.length, lessThanOrEqualTo(1), reason: '$at: $now');
+    if (find.byType(DawnSky).evaluate().isNotEmpty) {
+      for (final MapEntry(key: name, value: edge) in now.entries) {
+        drawn.add((at, name, edge));
+      }
+      for (final name in {...discs.keys, ...now.keys}) {
+        if (!discs.containsKey(name)) turns.add((name, at, at + frame));
+        if (!now.containsKey(name)) turns.add((name, at - frame, at));
+      }
+    }
+    discs = now;
+    final looks = _arriving(tester);
+    for (final MapEntry(key: part, value: look) in looks.entries) {
+      if (look.moving) stood.add(part.split(' at ').first);
+      if (absent(before[part])) {
+        expect(whole(look), isFalse, reason: '$part cuts in at $at');
+      }
+    }
+    before = looks;
+    expect(at, lessThan(Motion.dawn * 4), reason: 'the dawn ends');
+  }
+  expect(seen, {'moon', 'sun'}, reason: 'both discs were drawn');
+  expect(turns, hasLength(2), reason: 'the moon goes, the sun comes');
+  for (final (name, from, to) in turns) {
+    for (final (time, disc, edge) in drawn) {
+      if (disc == name && time >= from && time <= to) {
+        expect(edge, greaterThanOrEqualTo(0), reason: '$name at $time');
+      }
+    }
+  }
+  expect(
+    stood,
+    containsAll(['${ScreenPart.foot}', '${ScreenPart.header}']),
+    reason: 'the talk\'s button and header were seen standing',
+  );
+}
+
 void main() {
   group('the headers\' layers are decoded before their scenes', () {
     testWidgets('the shell asks for the village', (tester) async {
@@ -276,9 +397,9 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the talk\'s button is usable where it rests once it has '
-        'stood, whole and at rest, by main\'s act time, while the talk\'s '
-        'other parts still stand', (tester) async {
+    testWidgets('the talk\'s button stands once the night\'s has folded, and '
+        'is usable where it rests once it has stood, whole and at rest, '
+        'while the talk\'s other parts still stand', (tester) async {
       _phone(tester);
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_seer'));
@@ -301,12 +422,11 @@ void main() {
         await tester.pump(_ms);
         ms++;
       }
-      expect(ms, greaterThan(Motion.footFirst.inMilliseconds));
+      expect(ms, greaterThan(Motion.fold.inMilliseconds));
       expect(
         ms,
-        lessThanOrEqualTo((Motion.footFirst + Motion.standUp).inMilliseconds),
+        lessThanOrEqualTo((Motion.fold + Motion.standUp).inMilliseconds),
       );
-      expect(ms, lessThanOrEqualTo(ActTime.main()['dawn']!));
       expect(tester.getRect(ready), rest, reason: 'a part stands in place');
       expect(_inkOf(tester, ready), 1, reason: 'standing, all ink');
       expect(
@@ -429,6 +549,24 @@ void main() {
       await _noGaps(tester, Motion.dawn);
       await s.close(tester);
     });
+
+    for (final held in [false, true]) {
+      testWidgets('one disc at a time, each behind the roofs when it goes or '
+          'comes, and no part of the talk cuts in '
+          '(${held ? 'held, then let go' : 'not held'})', (tester) async {
+        _phone(tester);
+        final s = await _atNight(tester);
+        final hold = held
+            ? s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/')
+            : null;
+        s.answerMe(recordedMe('me_discussion_choose_seer'));
+        s.resume();
+        await _begun(tester, held ? _talkBanner() : find.byType(TalkScreen));
+        await _walkDawn(tester, held: hold, release: Motion.dawn + _ms * 300);
+        expect(find.byType(TalkScreen), findsOneWidget);
+        await s.close(tester);
+      });
+    }
 
     testWidgets('with reduce motion it is one crossfade, ending on the talk '
         'with its still sun', (tester) async {

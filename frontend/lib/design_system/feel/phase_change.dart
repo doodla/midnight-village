@@ -126,6 +126,10 @@ class PartRun {
   final double start;
   final double end;
 
+  /// The same stretch starting no earlier than [floor].
+  PartRun from(double floor) =>
+      floor <= start ? this : PartRun(beat, floor, floor + end - start);
+
   /// How far through its own stretch it is at [clock], 0 to 1.
   double at(double clock) {
     if (end <= start) return clock >= end ? 1 : 0;

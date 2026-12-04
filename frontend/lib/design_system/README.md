@@ -71,6 +71,8 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
   which fades (`ScreenPart.ground`), with the sky showing between the parts.
 - The dawn (06 to 08) is the one change that folds: the night's parts fold flat where they stand, top down, the talk's stand up bottom first,
   over its own stage (`DawnSky`, a `ChangeSky` on the change's one clock); held for the talk's data, it rests on the stage with nothing standing.
+  One disc at a time: the moon is behind the roofs (`DawnSky.roofLine`) when it goes, the sun when it comes, at `DawnSky.moonGone`.
+  No part cuts in: an arriving part stands no sooner than the leaving part of its name has folded (`PartRoll.gone`), nor than it is laid out.
   The talk keeps the sun the dawn brought, still, in its header (`ClockBanner(sunUp:)`); reduce motion: a crossfade straight to it.
 - A fold never takes a picture of the screen (on the web a picture is read back to the processor and kept there): a folding part's
   height scales to nothing toward its own bottom edge, its face cut to its paper back (`PaperPart.partBack`, in its outline,
