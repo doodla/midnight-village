@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Python tooling is Astral's: uv runs it, ruff lints and formats, ty checks types.
@@ -110,7 +110,7 @@ def findings(root: Path, base: str | None = None) -> list[str]:
             continue
         try:
             text = (root / path).read_text()
-        except (UnicodeDecodeError, IsADirectoryError, FileNotFoundError):
+        except UnicodeDecodeError, IsADirectoryError, FileNotFoundError:
             continue
         lines: dict[int, str] = {}
         low = text.lower()

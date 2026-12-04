@@ -159,6 +159,10 @@ It goes in one change with its breaks re-pointed to the other guard.
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
 a session in `backend/` or `frontend/` must still find the script.
+The Python hooks run on the machine's own `python3`, whatever version it is, while the rest
+of the code is Python 3.14: they and every file they import keep 3.12's syntax (ruff.toml's
+`per-file-target-version`; `.claude/guardrails/tests/test_python_floor.py` follows their
+imports and fails on one left out).
 
 Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
 wall (GitHub is), and fails open.

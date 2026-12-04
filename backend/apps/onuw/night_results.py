@@ -208,7 +208,7 @@ def _visible_result_entries(
             continue
         try:
             window = window_for_order_group(entry["wave"])
-        except (KeyError, ValueError):
+        except KeyError, ValueError:
             continue
         is_early_look = (
             early_look

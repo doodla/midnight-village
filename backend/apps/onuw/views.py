@@ -90,7 +90,7 @@ class GameStartView(APIView):
         )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    def _deal(self, request: Request, lobby: Lobby) -> "Response | Game":
+    def _deal(self, request: Request, lobby: Lobby) -> Response | Game:
         """Validate and create the game. The caller holds the lobby row lock
         inside an atomic block. Returns an error Response or the new Game."""
         # Host-only check
@@ -209,7 +209,7 @@ class GameMeView(APIView):
         # Look up game
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
