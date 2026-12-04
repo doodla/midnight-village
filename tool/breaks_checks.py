@@ -288,8 +288,8 @@ CHECKS: tuple[Break, ...] = (
         edits=(
             Edit(
                 "frontend/tool/apk_signed_by_release_key.sh",
-                'if [ "$got" != "$want" ] || [ "$signers" != 1 ]; then',
-                'if [ "$got" != "$want" ]; then',
+                "| tr 'A-F' 'a-f' | sort -u)\"",
+                "| tr 'A-F' 'a-f' | sort -u | head -1)\"",
             ),
         ),
         tests=(
