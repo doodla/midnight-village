@@ -65,4 +65,71 @@ CHECKS: tuple[Break, ...] = (
         edits=(Edit("frontend/vercel.json", '"/next{/(.*)}?"', '"/(.*)"'),),
         tests=(f"{GUARDRAILS}/test_vercel_routes.py",),
     ),
+    Break(
+        name="a_failed_try_it_link_stops_the_deploy",
+        promise="the-wall",
+        why="a try-it link that fails to build stops the whole deploy: the default app,"
+        " already built, never reaches the players",
+        edits=(
+            Edit(
+                "frontend/tool/try_it_build.sh",
+                'left_out "$name" "flutter build web failed"\n    continue',
+                "exit 1",
+            ),
+            Edit("frontend/tool/vercel_build.sh", ' || echo "TRY-IT FAILED:', ' #"'),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_try_it_build.py::ALinkThatFailsToBuildIsLeftOut"
+            ".test_the_default_deploys_without_it_and_the_other_links_with_it",
+        ),
+    ),
+    Break(
+        name="a_try_it_link_ships_the_debug_toolbar",
+        promise="the-wall",
+        why="a try-it link built with the /debug toolbar is served to anyone who opens it",
+        edits=(
+            Edit(
+                "frontend/tool/try_it_build.sh",
+                'if ! bash tool/check_release_has_no_debug.sh "$work"; then',
+                "if false; then",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_try_it_build.py::ALinkWithTheDebugToolbarIsLeftOut"
+            ".test_the_default_deploys_without_it",
+        ),
+    ),
+    Break(
+        name="the_try_it_check_takes_the_default_page",
+        promise="the-wall",
+        why="the check after a deploy passes a try-it link whose address answers the"
+        " default app's page: a link that was never built looks fine",
+        edits=(
+            Edit(
+                "tool/deployed_try_it.py",
+                "if f'<base href=\"{base}\">'.encode() not in raw:",
+                "if False:",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_deployed_check.py"
+            "::test_a_try_it_link_answered_with_the_default_apps_page_fails",
+        ),
+    ),
+    Break(
+        name="the_try_it_check_ignores_the_links_commit",
+        promise="the-wall",
+        why="the check after a deploy passes a try-it link built from another commit",
+        edits=(
+            Edit(
+                "tool/deployed_try_it.py",
+                "if status != 200 or served != commit:",
+                "if status != 200:",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_deployed_check.py"
+            "::test_a_try_it_link_built_from_another_commit_fails",
+        ),
+    ),
 )

@@ -55,7 +55,8 @@ Not part of the wall: the release and live-check workflows, told in `docs/dev/de
 **The try-it links** (`frontend/tool/try_it_build.sh`, `docs/dev/deploy-vercel.md`) leave the
 default app as it was: `test_try_it_build.py` lists every file and hash of `frontend/build/web` around
 the try-it step of `vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in
-"Web page smoke"), and `test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own
+"Web page smoke"); with the stand-in failing one link, or putting the `/debug` toolbar in one,
+the default still deploys and only that link is left out. `test_vercel_routes.py` compiles `frontend/vercel.json` with Vercel's own
 routing-utils: every default address answers as before, and only a link's declared headers
 are added. `test_workflows.py` allows one `/<link>/index.html` rewrite per link before the app's.
 

@@ -143,6 +143,11 @@ list in `frontend/tool/try_it_build.sh`; `frontend/vercel.json` holds each one's
 headers (`frontend/tool/web_smoke/routes.test.cjs` fails while the two disagree). To remove one:
 its line there and its rules in `frontend/vercel.json`; to remove all, also the try-it line of
 `frontend/tool/vercel_build.sh`. `just try-it-check` runs the Vercel build and opens them in Chromium.
+The links are built last, after the default is finished and checked: a link that fails to
+build, or carries the `/debug` toolbar, is left out whole and the default deploys anyway
+(`TRY-IT FAILED: <name>` in Vercel's build log). A toolbar in the default still fails the
+deploy. Each link has its own `<name>/commit.txt`; the check after each merge (below) wants
+each link's own page and that commit, so a left-out link turns it red by name.
 
 ## Android app download
 

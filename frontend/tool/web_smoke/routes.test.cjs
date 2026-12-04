@@ -77,7 +77,7 @@ const before = compileConfig({
 });
 const linkFiles = (name) => [
   'index.html', 'main.dart.js', 'main.dart.wasm', 'main.dart.mjs', 'canvaskit/skwasm.wasm',
-  'canvaskit/skwasm.js', 'canvaskit/canvaskit.wasm', 'assets/x.png',
+  'canvaskit/skwasm.js', 'canvaskit/canvaskit.wasm', 'assets/x.png', 'commit.txt',
 ].map((f) => `/${name}/${f}`);
 const built = new Set([
   ...files, '/assets/x.png', '/flutter_service_worker.js', '/version.json',
@@ -95,7 +95,8 @@ const DEFAULT_PATHS = [
 const pagesOf = (name) => [`/${name}`, `/${name}/`, `/${name}/join/ABCD`, `/${name}/join/ABCD/`];
 const pathsOf = (name) => [
   ...pagesOf(name), `/${name}/index.html`, `/${name}/main.dart.js`, `/${name}/main.dart.wasm`,
-  `/${name}/canvaskit/skwasm.wasm`, `/${name}/assets/x.png`, `/${name}/gone.png`,
+  `/${name}/canvaskit/skwasm.wasm`, `/${name}/assets/x.png`, `/${name}/commit.txt`,
+  `/${name}/gone.png`,
 ];
 
 test('vercel.json has each try-it link of tool/try_it_build.sh, and no other', () => {
@@ -151,9 +152,14 @@ test('each try-it link is its own app, its files served as they are, a missing o
     for (const url of pagesOf(name)) {
       assert.strictEqual(resolve(routes, url, exists).file, `/${name}/index.html`, url);
     }
-    for (const url of [`/${name}/main.dart.js`, `/${name}/canvaskit/skwasm.wasm`, `/${name}/assets/x.png`]) {
+    for (const url of [
+      `/${name}/main.dart.js`, `/${name}/canvaskit/skwasm.wasm`, `/${name}/assets/x.png`, `/${name}/commit.txt`,
+    ]) {
       assert.strictEqual(resolve(routes, url, exists).file, url, url);
     }
+    const unbuilt = (p) => exists(p) && !p.startsWith(`/${name}/`);
+    assert.strictEqual(resolve(routes, `/${name}/commit.txt`, unbuilt).notFound, true,
+      `/${name}/commit.txt of a link that was not built is a 404, never a page`);
     for (const f of ['gone.png', 'canvaskit/gone.wasm', 'flutter_service_worker.js']) {
       assert.strictEqual(resolve(routes, `/${name}/${f}`, exists).notFound, true, `/${name}/${f}`);
     }
