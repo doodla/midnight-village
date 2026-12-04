@@ -53,9 +53,11 @@ import 'your_card_screen.dart';
 ///   `SceneSwitcher`) and the night to the talk (dawn, [Motion.dawn]: the
 ///   night folds away over its own stage and the talk stands up, its button
 ///   first); 04 to the board carries the card. With reduce motion it is
-///   instant, the dawn one crossfade. The screen arriving takes touches as its parts land; nothing
-///   waits for any of it. A screen whose `/me/` is loading is the change's
-///   destination, held: its data swaps in in place.
+///   instant, the dawn one crossfade. No one presses a control they have not
+///   seen: a touch before the screen arriving is drawn whole there settles
+///   the change and presses nothing; nothing waits for any of it. A screen
+///   whose `/me/` is loading is the change's destination, held: its data
+///   swaps in in place.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`); "One
 ///   moment" with "Try again" when that fetch fails (it is retried until it

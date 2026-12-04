@@ -222,6 +222,8 @@ void main() {
         recordedResults('results'),
         viewer: 'Ana',
       );
+      await tester.pump(Motion.settle);
+      expect(_driver(tester), isNotNull, reason: 'the board whole, mid-reveal');
       await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
       await s.settle(tester);
       expect(_driver(tester), isNull);

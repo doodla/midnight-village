@@ -50,9 +50,10 @@ class RenderPartMark extends RenderProxyBox {
 /// back stands up and the face inks in under it, upright, over the last 60%.
 /// The faces paint live, clipped to the bands that show them; no filter, and
 /// no layer but a band that fades.
-/// Landing, a band takes touches from its start, where it will rest; a touch
-/// on one not yet landing is held here and presses nothing under it (the
-/// switcher settles the change on it), so the next touch presses.
+/// No one presses a control they have not seen: the arriving screen takes
+/// touches once every band has landed, whole and at rest; a touch before
+/// that is held here and presses nothing under it (the switcher settles the
+/// change on it), so the next touch presses.
 class ChangeBands extends StatefulWidget {
   const ChangeBands({
     super.key,
@@ -247,6 +248,7 @@ class RenderChangeBands extends RenderProxyBox {
         : [for (final t in tops) t.$2];
     final runs = change.runs(names, leaving: _leaving);
     final t = _clock.value;
+    final landed = runs.every((run) => run == null || t >= run.end);
     return [
       for (var i = 0; i < names.length; i++)
         _Band(
@@ -254,8 +256,8 @@ class RenderChangeBands extends RenderProxyBox {
           i + 1 < tops.length ? tops[i + 1].$1 : size.height,
           _look(runs[i], t),
           switch (runs[i]) {
-            null => true,
-            final run => _leaving ? t < run.end : t >= run.start,
+            null => _leaving || landed,
+            final run => _leaving ? t < run.end : landed,
           },
         ),
     ];

@@ -2,7 +2,7 @@
 // `SceneSwitcher` on toy screens of three named parts: what stays, the beats
 // at their offsets with a stagger, the hold on the server's word (or on
 // another screen it names) and the run back on its refusal, a phone that comes late, a change cut short by a touch
-// or the next change, a control live when it lands, a change played
+// or the next change, a control live once its screen is whole, a change played
 // backwards, and reduce motion's one crossfade. The carried card's verbs are
 // in `card_flight_carry_test.dart`.
 
@@ -132,6 +132,15 @@ const _beats = PhaseChange(
       parts: _parts,
       stagger: Duration(milliseconds: 50),
     ),
+  ],
+);
+
+/// The whole screen lands over 0 to 100 ms while a card is carried to 300.
+const _whole = PhaseChange(
+  'whole',
+  beats: [
+    Beat.land(length: Duration(milliseconds: 100)),
+    Beat.carry(length: Duration(milliseconds: 300)),
   ],
 );
 
@@ -365,14 +374,19 @@ void main() {
       expect(_shown(tester, 'from', 'board'), 1);
     });
 
-    testWidgets('refused mid-move, the leaving screen takes touches again '
-        'at once', (tester) async {
+    testWidgets('refused mid-move, the first touch settles it back and '
+        'presses nothing (the arriving screen is still over the leaving '
+        'one); the next one presses', (tester) async {
       final taps = <String>[];
       await _change(tester, halfway, taps: taps, held: true);
       await tester.pump(_ms(60));
       await tester.pumpWidget(_app('from', halfway, taps: taps));
       await tester.pump();
-      await pressLikeAFinger(tester, find.byKey(const Key('from-board')));
+      final board = tester.getCenter(find.byKey(const Key('from-board')));
+      await pressAtLikeAFinger(tester, board);
+      expect(taps, isEmpty);
+      expect(_there('to'), isFalse, reason: 'settled back');
+      await pressAtLikeAFinger(tester, board);
       expect(taps, ['from-board']);
     });
   });
@@ -402,11 +416,12 @@ void main() {
   });
 
   group('cut short', () {
-    testWidgets('a tap on a landed control is taken, and settles the change '
-        'at once', (tester) async {
+    testWidgets('a tap on the arriving screen once it is whole is taken, and '
+        'settles the change at once', (tester) async {
       final taps = <String>[];
-      await _change(tester, _beats, taps: taps);
-      await tester.pump(_ms(260));
+      await _change(tester, _whole, taps: taps);
+      await tester.pump(_ms(150));
+      expect(_there('from'), isTrue, reason: 'the carry is still going');
       await pressLikeAFinger(tester, find.byKey(const Key('to-header')));
       expect(taps, ['to-header']);
       expect(_there('from'), isFalse);
@@ -429,12 +444,17 @@ void main() {
     });
   });
 
-  for (final (at, taken) in [(225, false), (251, true)]) {
-    testWidgets('act time: a control is live from the moment it lands, not '
-        'before: $at ms in, the board (landing from 250 ms) '
+  for (final (change, at, taken) in [
+    (_whole, 80, false),
+    (_whole, 95, true),
+    (_beats, 351, false),
+  ]) {
+    testWidgets('act time: a control is live once its screen is at full ink '
+        '(within half a step of 255), not before: ${change.name}, $at ms in, '
+        'the board '
         '${taken ? 'takes' : 'does not take'} a tap', (tester) async {
       final taps = <String>[];
-      await _change(tester, _beats, taps: taps);
+      await _change(tester, change, taps: taps);
       await tester.pump(_ms(at));
       final board = tester.getCenter(find.byKey(const Key('to-board')));
       await pressAtLikeAFinger(tester, board);

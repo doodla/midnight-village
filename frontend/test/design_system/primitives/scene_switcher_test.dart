@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/scene_arrival.dart';
 import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
@@ -33,8 +34,47 @@ class _Screen extends StatelessWidget {
 
 const _dusk = PhaseChange('deal', scene: SceneKind.dusk, beats: []);
 
+/// The dawn's kind: parts on their own beats, as `TableChanges.dawn`.
+const _dawn = PhaseChange(
+  'dawn',
+  lasts: Motion.dawn,
+  holdAt: Motion.dawnHold,
+  reduced: Motion.settle,
+  beats: [
+    Beat.leave(
+      length: Motion.fold,
+      parts: ['foot'],
+      move: PartMove.fold,
+      curve: Motion.fall,
+    ),
+    Beat.leave(
+      at: Motion.foldStagger,
+      length: Motion.fold,
+      parts: [Marked()],
+      stagger: Motion.foldStagger,
+      move: PartMove.fold,
+      curve: Motion.fall,
+    ),
+    Beat.land(
+      at: Motion.footFirst,
+      length: Motion.standUp,
+      parts: ['foot'],
+      move: PartMove.fold,
+      curve: Motion.stand,
+    ),
+    Beat.land(
+      at: Motion.dawnStand,
+      length: Motion.standUp,
+      parts: [Marked(upward: true, within: Motion.standWithin)],
+      move: PartMove.fold,
+      curve: Motion.stand,
+    ),
+  ],
+);
+
 PhaseChange _between(String from, String to) => switch ((from, to)) {
   ('table', 'night') || ('wait', 'night') => _dusk,
+  ('night', 'talk') => _dawn,
   _ => PhaseChange.crossfade,
 };
 
@@ -300,6 +340,96 @@ void main() {
         await pressAtLikeAFinger(tester, rest);
         expect(taps, {to: 1});
       });
+    }
+  });
+
+  group('no one presses a control they have not seen: 17 ms into a change, '
+      'or into its run back, a press goes only to the control drawn whole '
+      'where the finger lands, and the next press to the screen shown', () {
+    const colours = {
+      'table': [Color(0xFF800000), Color(0xFF008000)],
+      'night': [Color(0xFF000080), Color(0xFF808000)],
+      'talk': [Color(0xFF800080), Color(0xFF008080)],
+      'vote': [Color(0xFF404040), Color(0xFFC0C0C0)],
+    };
+    const places = ['top', 'foot'];
+    Widget blocks(String stage, Map<String, int> taps) => Material(
+      type: MaterialType.transparency,
+      child: Column(
+        children: [
+          for (final (i, at) in places.indexed)
+            Expanded(
+              child: ChangePart(
+                name: at,
+                child: SizedBox.expand(
+                  child: TextButton(
+                    key: Key('$stage-$at'),
+                    style: TextButton.styleFrom(
+                      backgroundColor: colours[stage]![i],
+                      shape: const RoundedRectangleBorder(),
+                    ),
+                    onPressed: () => taps.update(
+                      '$stage-$at',
+                      (n) => n + 1,
+                      ifAbsent: () => 1,
+                    ),
+                    child: const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    String? drawnAt(int pixel) {
+      for (final MapEntry(key: stage, value: inks) in colours.entries) {
+        for (final (i, ink) in inks.indexed) {
+          if (ink.toARGB32() == pixel) return '$stage-${places[i]}';
+        }
+      }
+      return null;
+    }
+
+    for (final (from, to) in [
+      ('table', 'night'),
+      ('night', 'talk'),
+      ('talk', 'vote'),
+    ]) {
+      for (final back in [false, true]) {
+        for (final at in places) {
+          testWidgets('$from to $to${back ? ', refused at 150 ms' : ''}, at '
+              'the $at', (tester) async {
+            phone(tester);
+            final taps = <String, int>{};
+            Widget app(String stage) =>
+                _app(stage, taps, build: (stage) => blocks(stage, taps));
+            await tester.pumpWidget(app(from));
+            final rest = tester.getCenter(find.byKey(Key('$from-$at')));
+            await tester.pumpWidget(app(to));
+            await tester.pump();
+            if (back) {
+              await tester.pump(ms * 150);
+              await tester.pumpWidget(app(from));
+              await tester.pump();
+            }
+            await tester.pump(ms * 17);
+            expect(tester.hasRunningAnimations, isTrue, reason: 'moving');
+            final drawn = drawnAt(
+              (await FramePixels.of(tester)).at(rest.dx, rest.dy),
+            );
+            await pressAtLikeAFinger(tester, rest);
+            expect(
+              taps.keys,
+              drawn == null ? isEmpty : everyElement(drawn),
+              reason: 'drawn there: ${drawn ?? 'no control whole'}',
+            );
+            expect(tester.hasRunningAnimations, isFalse, reason: 'settled');
+            taps.clear();
+            await pressAtLikeAFinger(tester, rest);
+            expect(taps, {'${back ? from : to}-$at': 1});
+          });
+        }
+      }
     }
   });
 
