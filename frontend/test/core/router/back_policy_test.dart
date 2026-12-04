@@ -129,7 +129,7 @@ void main() {
     var leaving = 0;
     Widget at(String stage) => SceneSwitcher<String>(
       stage: stage,
-      sceneBetween: (_, _) => null,
+      changeBetween: (_, _) => PhaseChange.crossfade,
       child: stage == 'a'
           ? BackHandler(onBack: () => leaving++, child: const SizedBox())
           : const SizedBox(),

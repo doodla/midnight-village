@@ -31,16 +31,20 @@ class _Screen extends StatelessWidget {
   );
 }
 
-SceneKind? _between(String from, String to) => switch ((from, to)) {
-  ('table', 'night') => SceneKind.dusk,
-  ('night', 'talk') || ('wait', 'talk') => SceneKind.dawn,
-  _ => null,
+const _dusk = PhaseChange('deal', scene: SceneKind.dusk, beats: []);
+const _dawn = PhaseChange('dawn', scene: SceneKind.dawn, beats: []);
+
+PhaseChange _between(String from, String to) => switch ((from, to)) {
+  ('table', 'night') => _dusk,
+  ('night', 'talk') || ('wait', 'talk') => _dawn,
+  _ => PhaseChange.crossfade,
 };
 
 Widget _app(
   String stage,
   Map<String, int> taps, {
   bool still = false,
+  bool held = false,
   Widget Function(String stage)? build,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
@@ -51,7 +55,8 @@ Widget _app(
   ),
   home: SceneSwitcher<String>(
     stage: stage,
-    sceneBetween: _between,
+    held: held,
+    changeBetween: _between,
     child: build?.call(stage) ?? _Screen(stage, taps),
   ),
 );
@@ -268,9 +273,10 @@ void main() {
     });
   });
 
-  group('a tap in the scene lands on the arriving screen at once', () {
+  group('a tap before the arriving screen has landed settles the scene and '
+      'presses nothing; the next tap presses at once', () {
     for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
-      for (final at in [0, 60, 250, 480]) {
+      for (final at in [0, 17, 60, 250]) {
         testWidgets('$from to $to, $at ms in', (tester) async {
           final taps = <String, int>{};
           await tester.pumpWidget(_app(from, taps));
@@ -280,11 +286,153 @@ void main() {
           if (at > 0) await tester.pump(ms * at);
           expect(find.byKey(Key('button-$from')), findsOneWidget);
           await pressAtLikeAFinger(tester, rest);
-          await tester.pump();
-          expect(taps[to], 1, reason: 'the new screen took the tap');
-          expect(taps[from], isNull, reason: 'the old one is for the eyes');
-          await tester.pump(scene);
+          expect(taps, isEmpty, reason: 'its control was not in sight');
+          expect(find.byKey(Key('button-$from')), findsNothing);
+          expect(_edge, findsNothing, reason: 'settled');
+          await pressAtLikeAFinger(tester, rest);
+          expect(taps, {to: 1}, reason: 'a fresh tap, with no wait');
         });
+      }
+    }
+  });
+
+  group('a tap once the arriving screen has landed presses it', () {
+    for (final (from, to) in [('table', 'night'), ('night', 'talk')]) {
+      testWidgets('$from to $to', (tester) async {
+        final taps = <String, int>{};
+        await tester.pumpWidget(_app(from, taps));
+        final rest = tester.getCenter(find.byKey(Key('button-$from')));
+        await tester.pumpWidget(_app(to, taps));
+        await tester.pump();
+        await tester.pump(scene * SceneSwitcher.move + ms * 10);
+        expect(find.byKey(Key('button-$from')), findsOneWidget);
+        await pressAtLikeAFinger(tester, rest);
+        expect(taps, {to: 1});
+      });
+    }
+  });
+
+  testWidgets('in the dawn, a control the night has already sunk off takes '
+      'the tap before the scene ends; one still under it does not', (
+    tester,
+  ) async {
+    final taps = <String, int>{};
+    Widget build(String stage) => Material(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (final at in ['top', 'foot'])
+            TextButton(
+              key: Key('$stage-$at'),
+              onPressed: () =>
+                  taps.update('$stage-$at', (n) => n + 1, ifAbsent: () => 1),
+              child: Text('$stage $at'),
+            ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(_app('night', taps, build: build));
+    final top = tester.getCenter(find.byKey(const Key('night-top')));
+    final foot = tester.getCenter(find.byKey(const Key('night-foot')));
+    await tester.pumpWidget(_app('talk', taps, build: build));
+    await tester.pump();
+    await tester.pump(ms * 200);
+    expect(_edge, findsOneWidget, reason: 'the dawn is still running');
+    await pressAtLikeAFinger(tester, foot);
+    expect(taps, isEmpty, reason: 'the foot was under the night');
+    await tester.pumpWidget(_app('night', taps, build: build));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_app('talk', taps, build: build));
+    await tester.pump();
+    await tester.pump(ms * 200);
+    expect(_edge, findsOneWidget, reason: 'the dawn is still running');
+    await pressAtLikeAFinger(tester, top);
+    expect(taps, {'talk-top': 1}, reason: 'the night had uncovered the top');
+  });
+
+  group('no one presses a control they have not seen: 17 ms into a change, '
+      'or into its run back, a press goes only to the control drawn whole '
+      'where the finger lands, and the next press to the screen shown', () {
+    const colours = {
+      'table': [Color(0xFF800000), Color(0xFF008000)],
+      'night': [Color(0xFF000080), Color(0xFF808000)],
+      'talk': [Color(0xFF800080), Color(0xFF008080)],
+      'vote': [Color(0xFF404040), Color(0xFFC0C0C0)],
+    };
+    const places = ['top', 'foot'];
+    Widget blocks(String stage, Map<String, int> taps) => Material(
+      type: MaterialType.transparency,
+      child: Column(
+        children: [
+          for (final (i, at) in places.indexed)
+            Expanded(
+              child: SizedBox.expand(
+                child: TextButton(
+                  key: Key('$stage-$at'),
+                  style: TextButton.styleFrom(
+                    backgroundColor: colours[stage]![i],
+                    shape: const RoundedRectangleBorder(),
+                  ),
+                  onPressed: () => taps.update(
+                    '$stage-$at',
+                    (n) => n + 1,
+                    ifAbsent: () => 1,
+                  ),
+                  child: const SizedBox.shrink(),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    String? drawnAt(int pixel) {
+      for (final MapEntry(key: stage, value: inks) in colours.entries) {
+        for (final (i, ink) in inks.indexed) {
+          if (ink.toARGB32() == pixel) return '$stage-${places[i]}';
+        }
+      }
+      return null;
+    }
+
+    for (final (from, to) in [
+      ('table', 'night'),
+      ('night', 'talk'),
+      ('talk', 'vote'),
+    ]) {
+      for (final back in [false, true]) {
+        for (final at in places) {
+          testWidgets('$from to $to${back ? ', refused at 150 ms' : ''}, at '
+              'the $at', (tester) async {
+            phone(tester);
+            final taps = <String, int>{};
+            Widget app(String stage) =>
+                _app(stage, taps, build: (stage) => blocks(stage, taps));
+            await tester.pumpWidget(app(from));
+            final rest = tester.getCenter(find.byKey(Key('$from-$at')));
+            await tester.pumpWidget(app(to));
+            await tester.pump();
+            if (back) {
+              await tester.pump(ms * 150);
+              await tester.pumpWidget(app(from));
+              await tester.pump();
+            }
+            await tester.pump(ms * 17);
+            expect(tester.hasRunningAnimations, isTrue, reason: 'moving');
+            final drawn = drawnAt(
+              (await FramePixels.of(tester)).at(rest.dx, rest.dy),
+            );
+            await pressAtLikeAFinger(tester, rest);
+            expect(
+              taps.keys,
+              drawn == null ? isEmpty : everyElement(drawn),
+              reason: 'drawn there: ${drawn ?? 'no control whole'}',
+            );
+            expect(tester.hasRunningAnimations, isFalse, reason: 'settled');
+            taps.clear();
+            await pressAtLikeAFinger(tester, rest);
+            expect(taps, {'${back ? from : to}-$at': 1});
+          });
+        }
       }
     }
   });
@@ -348,46 +496,41 @@ void main() {
     });
   });
 
-  testWidgets('a change while a scene runs swaps the arriving screen in '
-      'place and lets the scene finish', (tester) async {
+  testWidgets('held, the scene lands on the arriving screen\'s frame and '
+      'its data swaps in in place: one scene, no second fade', (tester) async {
     final taps = <String, int>{};
-    await change(tester, 'table', 'night', taps);
+    Widget night(String stage) => _Screen(stage, taps);
+    Widget card(String stage) => _Screen('$stage-card', taps);
+    await tester.pumpWidget(_app('table', taps));
+    await tester.pumpWidget(_app('night', taps, held: true, build: night));
     await tester.pump();
-    await tester.pump(ms * 100);
-    await tester.pumpWidget(_app('night-card', taps));
+    await tester.pump(scene + ms * 100);
+    expect(
+      find.byKey(const Key('button-table')),
+      findsNothing,
+      reason: 'the scene does not wait for the data: it lands on the frame',
+    );
+    await tester.pumpWidget(_app('night', taps, build: card));
     await tester.pump();
-    expect(find.byKey(const Key('button-night')), findsNothing);
     expect(find.byKey(const Key('button-night-card')), findsOneWidget);
-    expect(find.byKey(const Key('button-table')), findsOneWidget);
-    await tester.pump(scene - ms * 150);
-    expect(find.byKey(const Key('button-table')), findsOneWidget);
-    await tester.pump(ms * 200);
-    await tester.pump();
-    expect(find.byKey(const Key('button-table')), findsNothing);
-    expect(find.byKey(const Key('button-night-card')), findsOneWidget);
+    expect(_edge, findsNothing, reason: 'swapped in place, no second scene');
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('a scene that cuts a crossfade short takes both of its screens '
-      'in the sheet: nothing pops, and they go on fading inside it', (
-    tester,
-  ) async {
-    phone(tester);
-    // blue (night) fades to green (wait); 100 ms in, the dawn (red) begins.
-    await tester.pumpWidget(_app('night', {}, build: _flatScreen));
-    await tester.pumpWidget(_app('wait', {}, build: _flatScreen));
+  testWidgets('the next change cuts the running one short: it settles at '
+      'once and the next one plays from the settled screen', (tester) async {
+    await tester.pumpWidget(_app('night', {}));
+    await tester.pumpWidget(_app('wait', {}));
     await tester.pump();
     await tester.pump(ms * 100);
-    final before = (await FramePixels.of(tester)).at(100, 380);
-    await tester.pumpWidget(_app('talk', {}, build: _flatScreen));
+    await tester.pumpWidget(_app('talk', {}));
     await tester.pump();
-    final after = (await FramePixels.of(tester)).at(100, 380);
-    expect(after, before, reason: 'the same mix of the two, not a cut');
-    // The fade goes on inside the sheet: 200 ms on (the crossfade is long
-    // over) the lower part of the screen, still the sheet, is all green.
-    await tester.pump(ms * 200);
-    final later = await FramePixels.of(tester);
-    expect(FramePixels.green(later.at(100, 395)), 255);
-    expect(FramePixels.red(later.at(100, 395)), 0);
-    await tester.pump(scene);
+    expect(find.byKey(const Key('button-night')), findsNothing);
+    expect(find.byKey(const Key('button-wait')), findsOneWidget);
+    expect(_edge, findsOneWidget, reason: 'the dawn, from the wait');
+    await tester.pump(scene + ms * 3);
+    await tester.pump();
+    expect(find.byKey(const Key('button-wait')), findsNothing);
+    expect(find.byKey(const Key('button-talk')), findsOneWidget);
   });
 }

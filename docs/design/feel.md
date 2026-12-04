@@ -15,9 +15,12 @@ and 8 first); a difference found later is put to the owner. Status: **exists** i
 1. **Every touch answers in the first frame.** Anything tappable shows a press the frame the
    finger lands; the commit happens on release, on the same frame. A touch that is ignored still
    answers (it presses and returns); its words already say what is missing.
-2. **Motion never blocks and never waits.** A new screen takes touches from its first frame; any
-   tap finishes a running motion; nothing is locked behind an animation. Every stage length is
-   the table's setting.
+2. **Motion never blocks and never waits.** Any tap finishes a running motion. No one presses a
+   control they have not seen: a screen takes touches where it is drawn whole and at rest (a
+   crossfade: at full ink; the dusk: its sheet at rest; the dawn: where the night has sunk off;
+   a change the server refused, running back: the screen it went back to, whole again). A touch
+   anywhere else finishes the motion and presses nothing; the next touch presses at once. Every
+   stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers,
    flips and breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound
@@ -108,11 +111,11 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `press` | 90 ms | A button going down and coming back; a quiet word dimming; your card turning back to its cover and dipping under a finger (04) |
 | `quick` | 160 ms | A pick: card, row or chip lifts (4 to 8 px) and its outline; a row or card dimming; your card turning to its face (04) |
 | `settle` | 260 ms | A part of a screen arriving: the shell's crossfade; a count row or night step landing |
-| `carry` | 450 ms | 04's card to "You" (`CardFlight`) |
+| `carry` | 450 ms | 04's card to "You" (`CardFlight`, the carry of `TableChanges.nightFalls`) |
 | `reveal` | 400 ms | The end board's held beats |
 | `stagger` | 150 ms | Between one row and the next turning (the end board) |
 | `beat` | 1200 ms | Nothing today |
-| `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else: one screen moves on a paper edge for the first 85% of it, the other stays; the destination's header travels further than its screen and its layers (the moon, the clouds; the roofs, the sun, the birds) each travel their own distance |
+| `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else (`TableChanges`): one screen moves on a paper edge for the first 85% of it, the other stays. The dusk: 04 comes down, its header picture further than the sheet, the clouds drift in and the moon comes last. The dawn: the night sinks away and the talk stays still; in its header the hills, the roofs and the gallows rise into place from below, the sun comes up its arc behind them and the birds drift in |
 | `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |
 | `slowAfter` | 5 s | A wait that has lasted this long is named once, plainly: "Still on its way." (issue 10) |
 | `waitLoop` | 1500 ms | One round of the sign of life: three paper lanterns lit one after another (issue 10) |
@@ -218,7 +221,7 @@ One row per moment ("Today": what the code does where it is not yet the target).
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| The deal commits (02 or 03 to 04, on every phone together) | The dusk, 500 ms: the night falls. The card's screen is lowered over the table's from above on a paper lip with a hard shadow that shortens as it lands, over the first 425 ms; the table under it dims to half; the header (the layered village) comes down 30% further than the sheet, and in it, each in its own window of the 500 ms and on the same curve: the clouds drift 16 px (canvas px; 8 on the phone) into place from 150 to 425 ms (the dark ones from the left, the cream from the right, their shadows with them), and last, from 250 to 500 ms, the moon is lowered into its sky from above the top edge, 220 px (110 on the phone), when the sheet is already down to the eye (within 2 px of rest from about 370 ms), its paper shadow and the clouds' shadows sliding over it. Nothing is faded through anything. The Ready button is on screen from 35 ms (7% of the scene). 04 takes touches from frame one, where it rests, even while it is still above the screen. While `/me/` loads, the card's own frame (village and headline) is what is lowered. No vibration. A change that comes mid-scene swaps in place | `scene` | Cut | exists |
+| The deal commits (02 or 03 to 04, on every phone together) | The dusk, 500 ms: the night falls. The card's screen is lowered over the table's from above on a paper lip with a hard shadow that shortens as it lands, over the first 425 ms; the table under it dims to half; the header (the layered village) comes down 30% further than the sheet, and in it, each in its own window of the 500 ms and on the same curve: the clouds drift 16 px (canvas px; 8 on the phone) into place from 150 to 425 ms (the dark ones from the left, the cream from the right, their shadows with them), and last, from 250 to 500 ms, the moon is lowered into its sky from above the top edge, 220 px (110 on the phone), when the sheet is already down to the eye (within 2 px of rest from about 370 ms), its paper shadow and the clouds' shadows sliding over it. Nothing is faded through anything. The Ready button is on screen from 35 ms (7% of the scene). A touch before the sheet is at rest (within half a pixel, about 407 ms) brings it to rest and presses nothing; then 04 takes touches. While `/me/` loads, the card's own frame (village and headline) is what is lowered. No vibration. A change that comes mid-scene swaps in place | `scene` | Cut | exists |
 | The village at rest (04) | The layered village is the picture it always was, and nothing in it idles: no drifting cloud, no flicker, nothing that moves for one player's action or draws an eye to a neighbour (principle 4). Only the dusk moves it | none | Same | exists |
 | The card arrives | A face-down card as large as the room under the headline allows, 3 by 4: its width is the smaller of the room's width and three quarters of its height; in a first game the ring breathes with "Hold" | breath 1400 ms | Ring still | exists |
 
@@ -233,7 +236,7 @@ One row per moment ("Today": what the code does where it is not yet the target).
 | The card arrives (first game) | The `hold` ring breathes three times (1.4 s each), then stands still on the card: the same ring and word, nothing drawing. A touch ends a breath under way (the ring is still at once) | 3 × 1400 ms | Ring still, visible | exists |
 | A tap on "Ready" before holding | The ring breathes once more, then rests; on a phone that has learned it, "Ready" shows the ring for 3 s; the button does not move | 1400 ms; 3 s | Ring still, visible | exists |
 | "Ready" tapped | "Ready ✓", settled (no fill or outline), the pips count up on the tap, not on the answer. No vibration | `press` | Cut | exists |
-| Everyone ready, or the backstop | All phones go to the board together; night to night, so a plain crossfade, no wipe | `settle` | Cut | exists |
+| Everyone ready, or the backstop | All phones go to the board together (`TableChanges.nightFalls`): the board fades in over 04 while 04's card, face down, flies to "You" and shrinks to its size there; no wipe | `settle`; the card `carry` | Cut, the card in its place | exists |
 
 ### Night action (06)
 
@@ -273,7 +276,7 @@ nothing is held back.
 | 300 ms to 5 s | Three paper lanterns hung from the header's edge, coming in over `settle`, lit one after another over `waitLoop` | Burning steadily, in view |
 | 5 s on | The same, with "Still on its way." under them (its place kept from the first frame), fading in; nothing on the screen moves | Cut in |
 | A fetch failing (offline, a 5xx) | "One moment" with "Try again" (the fetch now instead of at its next turn: the opening, 04, 08 and 09 offer it), alone on one line where the lanterns hung; it is made again by itself with backoff | Same |
-| The answer | The screen's content crossfades in (`settle`) over the frame; one wait is one key, so the wait is never faded into itself | Cut |
+| The answer | 04, the board, 08 and 09: the content takes the frame's place where it stands, with no fade; a change that brought the frame waits on it (held) and finishes when the answer comes. The end board's results crossfade in (`settle`); one wait is one key, so the wait is never faded into itself | Cut |
 | Over a screen already shown, the phone loses the server | "One moment" settles in over the top; the screen and the seat stay | Cut in |
 | A tap's request in flight | The tapped control's busy mark in the frame of the tap, busy until the next screen is up; its flame breathes for as long as the request is on its way, with no rest: its job is to show the wait (`Ambient.continuous`) | Same |
 | A tap's request that failed | Words and "Try again" above the control, nothing else moves; or the server's reason with no button | Same |
@@ -282,7 +285,7 @@ nothing is held back.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Dawn (night to talk, all phones together) | 500 ms: the day breaks. The night sinks off the phone on its top edge over the first 425 ms (its lip's shadow thins as it goes); the talk, whole and live underneath, is uncovered with its clock banner, My night sealed (owner, 29 November 2026: "Hide it until I hold") and Ready still. Ready is uncovered at 285 ms (57% of the scene) and takes touches from frame one. No vibration | `scene` | Cut | exists |
+| Dawn (night to talk, all phones together) | 500 ms: the day breaks. The night sinks off the phone on its top edge over the first 425 ms (its lip's shadow thins as it goes); the talk, whole and live underneath, is uncovered with its clock banner, My night sealed (owner, 29 November 2026: "Hide it until I hold") and Ready still. Ready is uncovered at 285 ms (57% of the scene) and takes touches from then; a touch where the night still is finishes the dawn and presses nothing, the next one presses. No vibration | `scene` | Cut | exists |
 | The timer | The banner's digits tick each second and its line steps with them, a jump with no tween (as on 06 and 09). While `/me/` loads the banner has no number | 1 s | Same | exists |
 | My night, hold not yet learned | Never opens by itself: the seal lifts and settles once as the talk opens, for every role alike | `SealedNote.stirTime` | None | exists |
 | Hold "My night" | The night shows on the board, from its top, only while held | 120 ms | Same | exists |
@@ -313,7 +316,7 @@ nothing is held back.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Host taps "Play again" | The busy mark on that button only ("Edit deck" and "Leave" dim and take nothing), until 02 is up; every phone then takes the same dusk as the first deal | the dusk (the deal's first row) | Cut | exists |
+| Host taps "Play again" | The busy mark on that button only ("Edit deck" and "Leave" dim and take nothing), until 02 is up; every phone then crossfades to it, as every change not declared otherwise | `settle` | Cut | exists |
 | Guest waits | "{host} deals next." and a quiet "Leave" word that dims while pressed; no button | `press` | Same | exists |
 
 ### Everywhere
@@ -338,7 +341,7 @@ nothing is held back.
 | This phone loses its connection | "One moment" over the top of the screen it is on, whenever the fetches that keep that screen true fail (the socket down or not); the seat and the screen stay as they are, nothing else moves; it goes when the phone is back, with no welcome-back. It comes in over `settle` and 8 px | `settle`, 8 px | Cut | exists |
 | The app comes back from the background | Any held face is gone; the screen heals from `/me/` | none | Same | exists |
 | A role sheet (03b) | Hold a portrait: the sheet rises over the scrim, closes with "Close" or a tap outside. It is Flutter's own sheet motion, not a token | framework | Framework | exists |
-| Any other change of screen | A crossfade, input live on the new screen from frame one | `settle` | Cut | exists |
+| Any other change of screen | A crossfade; the new screen takes touches at full ink (within half a step, about 240 ms); a touch before finishes the fade and presses nothing | `settle` | Cut | exists |
 | Progress pips advance | The pip fills, a small settle. Today a cut | `quick` | Cut | no pass |
 | Reduce motion: button press | A cut: the pressed shadow or fill on the frame the finger lands, gone on the lift; nothing moves (`Pressable`, `PressSink`) | the helper | Cut | exists |
 | Reduce motion: quiet word and chip | The quiet word's dim and a chip's lift and outline still tween. They should cut | the helper | Cut | pass 8 |
@@ -360,8 +363,9 @@ frontend rules say; the owner sees them before the pass merges.
 1. The touch answers in the first frame (press), and the commit lands on release in one frame.
 2. Every duration and curve is a token in section 2 (or a new one added to this page and to
    `Motion` in the same change).
-3. Nothing waits: the new screen takes touches at frame one; any tap finishes the motion; no
-   minimum time was added.
+3. Nothing waits: any tap finishes the motion; no one presses a control they have not seen (a
+   screen takes touches where it is drawn whole and at rest, a touch elsewhere presses nothing);
+   no minimum time was added.
 4. With reduce motion the same information shows at once, with no movement.
 5. Night: no vibration, no sound but what every phone plays alike, same layout and motion on every role's phone; faces held above
    the thumb are cut in and out, never faded half-seen.

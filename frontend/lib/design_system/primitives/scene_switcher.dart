@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/perf/perf.dart';
 import '../../core/router/back_policy.dart';
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
@@ -11,60 +14,60 @@ import 'layered_art.dart';
 import 'scene_arrival.dart';
 import 'screen_frame.dart';
 
-/// The two scene changes of the game, the moments every phone at a table
-/// shares. A scene is made of nothing but the two screens and a paper edge.
-enum SceneKind {
-  /// The deal to the night: the night comes down. The card's screen, a sheet
-  /// of paper, is lowered over the table's from above on a lip and its
-  /// shadow while the table dims; its own header picture comes down further
-  /// than the sheet, so the moon arrives last.
-  dusk,
+export '../feel/phase_change.dart' show PhaseChange, SceneKind;
 
-  /// The night to the talk: the day breaks. The night sheet sinks away down
-  /// the screen on its lip; the talk, whole and live underneath, has its own
-  /// header rise from below into its window, the sun with it, while the text
-  /// under it does not move.
-  dawn,
-}
+part 'scene_switcher_edge.dart';
 
-/// Shows [child] and, when [stage] changes, takes the change over: a crossfade
-/// ([Motion.settle]) unless [sceneBetween] names a [SceneKind] for it, then
-/// that scene ([Motion.scene]). Reduce motion ([Motion.within]): an instant
-/// cut.
+/// Shows [child] and, when [stage] changes, plays the change
+/// [changeBetween] declares ([PhaseChange]): by default a crossfade
+/// ([Motion.settle]); the dusk and the dawn are scenes ([Motion.scene]).
 ///
 /// A scene is made of nothing but the two screens, no picture of its own and
 /// no dissolve: one of them is a sheet of paper that moves on a hard edge,
 /// the other stays in place under (dawn) or over (dusk) it. No screen is ever
 /// seen through another. A crossfade fades the new screen in over the old,
-/// which stays whole.
+/// which stays whole. A declared sky is drawn between the two.
 ///
-/// Nothing in here waits or blocks. The arriving screen is in the tree and
-/// takes touches from the first frame, where it will rest (its slide does not
-/// move what a touch lands on), even while the other still covers it; the
-/// leaving screen and the edge are for the eyes only (no touch, no
-/// semantics), and everything that moves is a slide or one fade of a layer
-/// already painted.
+/// Nothing in here waits or blocks. The arriving screen is in the tree from
+/// the first frame, where it will rest (its slide does not move what a touch
+/// lands on); the leaving screen and the edge are for the eyes only (no
+/// touch, no semantics), and everything that moves is a slide or one fade of
+/// a layer already painted.
 ///
-/// A change that comes while a scene runs (the night's "village sleeps" wait
-/// giving way to the card) swaps the arriving screen in place and lets the
-/// scene finish; it never restarts it. A change that cuts a crossfade short
-/// by starting a scene takes the screens of that crossfade into the scene's
-/// sheet, which finish fading inside it.
+/// - [held]: the arriving screen's data is not there yet. Its frame is what
+///   arrives; the change goes to its `holdAt` and finishes when [held] goes,
+///   the data swapping in place (no second fade). The data naming another
+///   screen than the one held for, the change goes on and lands on that one
+///   when the change to it is the same; else it settles on the frame and
+///   plays the change from there to that screen. At rest, held, the data
+///   naming another screen comes in in place too.
+/// - The stage going back to the screen the change left (the server
+///   refusing): the change runs back from where it is.
+/// - [late]: how far into this change the table already is; a phone that
+///   comes late plays only the landing, or past its end shows the screen.
+/// - A touch during the change, or the next change, settles it at once. No
+///   one presses a control they have not seen: a touch where the screen
+///   shown is not drawn whole and at rest presses nothing in it; the next
+///   one does. The next change plays from the settled screen.
+/// - Reduce motion ([Motion.within]): one crossfade of the change's
+///   `reduced` (none: a cut).
 class SceneSwitcher<T> extends StatefulWidget {
   const SceneSwitcher({
     super.key,
     required this.stage,
     required this.child,
-    required this.sceneBetween,
+    required this.changeBetween,
+    this.held = false,
+    this.late = Duration.zero,
   });
 
   /// Which screen [child] is: a change is a new screen (equal stages are the
   /// same screen, whose [child] only has new values).
   final T stage;
   final Widget child;
-
-  /// The scene for a change from one stage to the next; null is a crossfade.
-  final SceneKind? Function(T from, T to) sceneBetween;
+  final PhaseChange Function(T from, T to) changeBetween;
+  final bool held;
+  final Duration late;
 
   /// The share of a scene the sheet takes to land (the rest it holds still):
   /// the arriving screen's primary button is on show by 60% of
@@ -94,23 +97,141 @@ class SceneSwitcher<T> extends StatefulWidget {
   State<SceneSwitcher<T>> createState() => _SceneSwitcherState<T>();
 }
 
-/// One change in motion: its own controller, so a change that comes while
-/// another runs never moves the other's animations.
-class _Run {
-  _Run(TickerProvider vsync, Duration duration)
-    : controller = AnimationController(vsync: vsync, duration: duration);
+/// One change in motion, in its forward form: [from]'s screen leaves, [to]'s
+/// arrives. [back]: it plays from its end, [from]'s screen the one shown.
+class _Run<T> {
+  _Run(
+    TickerProvider vsync,
+    this.change, {
+    required Duration length,
+    required this.from,
+    required this.to,
+    required this.fromKey,
+    required this.toKey,
+    required this.back,
+    this.plain = false,
+  }) : controller = AnimationController(vsync: vsync, duration: length) {
+    _motions();
+  }
 
+  final PhaseChange change;
   final AnimationController controller;
-  final _curves = <CurvedAnimation>[];
+  final T from;
+  T to;
+  final GlobalKey fromKey;
+  GlobalKey toKey;
+  bool back;
 
-  /// [from] to [to] of the change, [Motion.curve] over that stretch.
-  Animation<double> span(double from, double to) {
-    final curved = CurvedAnimation(
-      parent: controller,
-      curve: Interval(from, to, curve: Motion.curve),
-    );
+  /// One crossfade of the whole screen (reduce motion): no scene, no beats.
+  final bool plain;
+
+  /// The screen not shown now, as it was when it was left.
+  Widget? kept;
+
+  final _curves = <CurvedAnimation>[];
+  Animation<double> toInk = kAlwaysCompleteAnimation;
+  Animation<double> fromInk = kAlwaysCompleteAnimation;
+  Animation<Offset> toSlide = const AlwaysStoppedAnimation(Offset.zero);
+  Animation<Offset> fromSlide = const AlwaysStoppedAnimation(Offset.zero);
+  Animation<double>? arrival;
+  Animation<double> dim = kAlwaysDismissedAnimation;
+
+  SceneKind? get scene => plain ? null : change.scene;
+
+  static const _inked = 254.5 / 255;
+
+  /// Whether the screen shown is not what is drawn, at rest, at [at] in a
+  /// switcher of [size]; a touch there presses nothing.
+  ///
+  /// - Dusk: the night sheet not yet at rest; back, the table moved or
+  ///   still under the sheet.
+  /// - Dawn: the night still over that point; back, the night not yet at
+  ///   rest.
+  /// - A crossfade: the arriving screen not at full ink (a land beat not
+  ///   done); back, the leaving screen not whole again (a beat begun). Full
+  ///   ink is within half a step of 255, as the eye and the no-added-wait
+  ///   measure see it. Reduce motion's one fade is the whole change.
+  bool unseen(Offset at, Size size) {
+    if (plain) return true;
+    final height = size.height;
+    bool moved(Beat beat, bool Function(double done) test) => [
+      if (beat.parts.isEmpty) null else ...beat.parts,
+    ].any((part) => test(change.span(beat, part).transform(controller.value)));
+    return switch ((change.scene, back)) {
+      (SceneKind.dusk, false) => toSlide.value.dy.abs() * height > 0.5,
+      (SceneKind.dusk, true) =>
+        fromSlide.value.dy * height > 0.5 ||
+            at.dy < (1 + toSlide.value.dy) * height,
+      (SceneKind.dawn, false) => at.dy >= fromSlide.value.dy * height,
+      (SceneKind.dawn, true) => fromSlide.value.dy * height > 0.5,
+      (null, false) => change.beats.any(
+        (beat) =>
+            beat.kind == BeatKind.land && moved(beat, (done) => done < _inked),
+      ),
+      (null, true) => change.beats.any(
+        (beat) =>
+            beat.kind != BeatKind.carry &&
+            moved(beat, (done) => done > 1 - _inked),
+      ),
+    };
+  }
+
+  T get shown => back ? from : to;
+  T get other => back ? to : from;
+
+  Animation<double> _span(Curve curve) {
+    final curved = CurvedAnimation(parent: controller, curve: curve);
     _curves.add(curved);
     return curved;
+  }
+
+  void _motions() {
+    if (plain) {
+      toInk = _span(Motion.curve);
+      return;
+    }
+    switch (change.scene) {
+      case null:
+        if (change.beat(BeatKind.land) case final land?) {
+          toInk = _span(change.span(land));
+        }
+        if (change.beat(BeatKind.leave) case final leave?) {
+          fromInk = ReverseAnimation(_span(change.span(leave)));
+        }
+      case SceneKind.dusk:
+        final landing = arrival = _span(
+          const Interval(0, SceneSwitcher.move, curve: Motion.curve),
+        );
+        toSlide = landing.drive(
+          Tween(begin: const Offset(0, -1), end: Offset.zero),
+        );
+        fromSlide = landing.drive(
+          Tween(begin: Offset.zero, end: const Offset(0, 0.03)),
+        );
+        dim = landing.drive(Tween<double>(begin: 0, end: SceneSwitcher.dusk));
+      case SceneKind.dawn:
+        final landing = arrival = _span(
+          const Interval(0, SceneSwitcher.move, curve: Motion.curve),
+        );
+        fromSlide = landing.drive(
+          Tween(begin: Offset.zero, end: const Offset(0, 1)),
+        );
+    }
+  }
+
+  /// To the end of the way it is going, or to its hold while [held].
+  void go({required bool held}) {
+    final hold = back ? 1 - change.holdAt : change.holdAt;
+    switch ((back, held)) {
+      case (false, false):
+        controller.forward();
+      case (false, true):
+        controller.animateTo(hold);
+      case (true, false):
+        controller.reverse();
+      case (true, true):
+        controller.animateBack(hold);
+    }
   }
 
   void dispose() {
@@ -121,244 +242,273 @@ class _Run {
   }
 }
 
-/// A screen on its way out.
-class _Old {
-  const _Old(this.key, this.child, this.opacity);
-
-  final GlobalKey key;
-  final Widget child;
-
-  /// 1 unless the screen was itself still fading in when it was left.
-  final Animation<double> opacity;
-}
-
 class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     with TickerProviderStateMixin {
-  final _runs = <_Run>[];
-  _Run? _latest;
+  _Run<T>? _run;
 
-  /// The arriving screen's own key: it keeps its state from arriving to
+  /// The shown screen's own key at rest: it keeps its state from arriving to
   /// leaving, in whatever layer it is then in.
   var _key = GlobalKey();
-  var _old = <_Old>[];
 
-  /// The scene running, null for a crossfade or when nothing runs.
-  SceneKind? _scene;
-
-  Animation<double> _in = kAlwaysCompleteAnimation;
-  Animation<Offset> _inSlide = const AlwaysStoppedAnimation(Offset.zero);
-  Animation<double>? _arrival;
-  Animation<double>? _clock;
-  Animation<Offset> _oldSlide = const AlwaysStoppedAnimation(Offset.zero);
-  Animation<double> _dim = kAlwaysDismissedAnimation;
+  /// This switcher's own record of its moves ([Perf.recorder]).
+  final _moves = Object();
 
   @override
   void dispose() {
-    for (final run in _runs) {
-      run.dispose();
-    }
+    if (_run != null) Perf.recorder.moving(_moves, null);
+    _run?.dispose();
     super.dispose();
   }
 
-  void _resting() {
-    for (final run in _runs) {
-      run.dispose();
-    }
-    _runs.clear();
-    _latest = null;
-    _old = [];
-    _scene = null;
-    _in = kAlwaysCompleteAnimation;
-    _inSlide = const AlwaysStoppedAnimation(Offset.zero);
-    _arrival = null;
-    _clock = null;
-    _oldSlide = const AlwaysStoppedAnimation(Offset.zero);
-    _dim = kAlwaysDismissedAnimation;
+  /// Ends the change at once on the screen shown: its key.
+  GlobalKey _settle() {
+    final run = _run;
+    if (run == null) return _key;
+    _run = null;
+    _key = run.back ? run.fromKey : run.toKey;
+    Perf.recorder.moving(_moves, null);
+    // Not from inside the controller's own notification.
+    scheduleMicrotask(run.dispose);
+    return _key;
   }
 
-  void _finished(_Run run, AnimationStatus status) {
-    // Only the last change finishing clears the stage: an earlier one has
-    // finished before it (a crossfade is shorter than a scene).
-    if (status != AnimationStatus.completed || run != _latest) return;
-    final done = [..._runs];
-    setState(() {
-      _runs.clear();
-      _latest = null;
-      _old = [];
-      _scene = null;
-      _in = kAlwaysCompleteAnimation;
-      _inSlide = const AlwaysStoppedAnimation(Offset.zero);
-      _arrival = null;
-      _clock = null;
-      _oldSlide = const AlwaysStoppedAnimation(Offset.zero);
-      _dim = kAlwaysDismissedAnimation;
-    });
-    // Not from inside the controller's own notification.
-    scheduleMicrotask(() {
-      for (final run in done) {
-        run.dispose();
-      }
-    });
+  void _status(_Run<T> run, AnimationStatus status) {
+    if (run != _run) return;
+    // A hold reached also says completed (or dismissed): only the end is.
+    final value = run.controller.value;
+    final done = run.back
+        ? status == AnimationStatus.dismissed && value == 0
+        : status == AnimationStatus.completed && value == 1;
+    if (done) setState(_settle);
+  }
+
+  void _touched() {
+    if (_run != null) setState(_settle);
   }
 
   @override
-  void didUpdateWidget(SceneSwitcher<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.stage == widget.stage) return;
-    final scene = Motion.within(context, Motion.scene);
-    final settle = Motion.within(context, Motion.settle);
-    if (settle == Duration.zero) {
-      _resting();
+  void didUpdateWidget(SceneSwitcher<T> old) {
+    super.didUpdateWidget(old);
+    final run = _run;
+    if (old.stage == widget.stage) {
+      if (old.held && !widget.held && run != null && !run.plain) {
+        run.go(held: false);
+      }
+      return;
+    }
+    if (run != null &&
+        !run.plain &&
+        old.stage == run.shown &&
+        widget.stage == run.other) {
+      run
+        ..kept = old.child
+        ..back = !run.back
+        ..go(held: widget.held);
+      return;
+    }
+    if (run != null &&
+        !run.plain &&
+        !run.back &&
+        old.held &&
+        old.stage == run.to &&
+        widget.changeBetween(run.from, widget.stage).name == run.change.name) {
+      run
+        ..to = widget.stage
+        ..toKey = GlobalKey()
+        ..go(held: widget.held);
+      return;
+    }
+    if (run == null && old.held && !widget.held) {
       _key = GlobalKey();
       return;
     }
-    if (_scene != null) {
-      // The scene goes on; the screen it arrives on is another one now.
+    final leaving = _settle();
+    final change = widget.changeBetween(old.stage, widget.stage);
+    final reduce = Motion.within(context, Motion.settle) == Duration.zero;
+    final late = widget.late;
+    if ((reduce && change.reduced == Duration.zero) ||
+        change.length == Duration.zero ||
+        (!reduce && late >= change.length) ||
+        (!reduce && late > Duration.zero && change.backwards)) {
       _key = GlobalKey();
       return;
     }
-    final kind = widget.sceneBetween(oldWidget.stage, widget.stage);
-    // The screen that was arriving leaves from where its fade had got to.
-    _old = [..._old, _Old(_key, oldWidget.child, _in)];
-    _key = GlobalKey();
-    final run = _Run(this, kind == null ? settle : scene);
-    run.controller.addStatusListener((status) => _finished(run, status));
-    _runs.add(run);
-    _latest = run;
-    _scene = kind;
-    switch (kind) {
-      case null:
-        _in = run.span(0, 1);
-        _inSlide = const AlwaysStoppedAnimation(Offset.zero);
-        _arrival = null;
-        _clock = null;
-        _oldSlide = const AlwaysStoppedAnimation(Offset.zero);
-        _dim = kAlwaysDismissedAnimation;
-      case SceneKind.dusk:
-        final landing = run.span(0, SceneSwitcher.move);
-        _in = kAlwaysCompleteAnimation;
-        _inSlide = landing.drive(
-          Tween(begin: const Offset(0, -1), end: Offset.zero),
-        );
-        _arrival = landing;
-        _clock = run.controller;
-        _oldSlide = landing.drive(
-          Tween(begin: Offset.zero, end: const Offset(0, 0.03)),
-        );
-        _dim = landing.drive(Tween<double>(begin: 0, end: SceneSwitcher.dusk));
-      case SceneKind.dawn:
-        final landing = run.span(0, SceneSwitcher.move);
-        _in = kAlwaysCompleteAnimation;
-        _inSlide = const AlwaysStoppedAnimation(Offset.zero);
-        _arrival = landing;
-        _clock = run.controller;
-        _oldSlide = landing.drive(
-          Tween(begin: Offset.zero, end: const Offset(0, 1)),
-        );
-        _dim = kAlwaysDismissedAnimation;
+    final forward = change.backwards ? change.reversed : change;
+    final arriving = GlobalKey();
+    final next = _Run<T>(
+      this,
+      forward,
+      length: reduce ? change.reduced : forward.length,
+      from: change.backwards ? widget.stage : old.stage,
+      to: change.backwards ? old.stage : widget.stage,
+      fromKey: change.backwards ? arriving : leaving,
+      toKey: change.backwards ? leaving : arriving,
+      back: change.backwards && !reduce,
+      plain: reduce,
+    )..kept = old.child;
+    _run = next;
+    Perf.recorder.moving(_moves, change.name);
+    next.controller.addStatusListener((status) => _status(next, status));
+    if (next.back) {
+      next.controller.value = 1;
+    } else if (late > Duration.zero) {
+      next.controller.value =
+          forward.landsAt.inMicroseconds / forward.length.inMicroseconds;
     }
-    run.controller.forward(from: 0);
+    next.go(held: widget.held && !reduce);
   }
 
   @override
   Widget build(BuildContext context) {
-    final arriving = _Layer(
-      key: _key,
-      opacity: _in,
-      slide: _inSlide,
-      arrival: _arrival,
-      clock: _clock,
-      leaving: false,
-      child: widget.child,
-    );
-    final old = _Group(
-      key: const ValueKey('old'),
-      slide: _oldSlide,
-      dim: _dim,
-      children: [
-        for (final gone in _old)
+    final run = _run;
+    if (run == null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
           _Layer(
-            key: gone.key,
-            opacity: gone.opacity,
+            key: _key,
+            live: true,
+            leaving: false,
+            change: null,
+            clock: kAlwaysCompleteAnimation,
+            ink: kAlwaysCompleteAnimation,
             slide: const AlwaysStoppedAnimation(Offset.zero),
             arrival: null,
-            clock: null,
-            leaving: true,
-            child: gone.child,
+            onTouch: null,
+            unseen: null,
+            child: widget.child,
           ),
-      ],
+        ],
+      );
+    }
+    final change = run.plain ? null : run.change;
+    final from = _Layer(
+      key: run.fromKey,
+      live: run.back,
+      leaving: true,
+      change: change,
+      clock: run.controller,
+      ink: run.fromInk,
+      slide: run.fromSlide,
+      arrival: null,
+      onTouch: run.back ? _touched : null,
+      unseen: run.back ? run.unseen : null,
+      child: run.back ? widget.child : run.kept!,
     );
+    final to = _Layer(
+      key: run.toKey,
+      live: !run.back,
+      leaving: false,
+      change: change,
+      clock: run.controller,
+      ink: run.toInk,
+      slide: run.toSlide,
+      arrival: run.arrival,
+      onTouch: run.back ? null : _touched,
+      unseen: run.back ? null : run.unseen,
+      child: run.back ? run.kept! : widget.child,
+    );
+    final dim = _Dim(
+      key: const ValueKey('dim'),
+      slide: run.fromSlide,
+      dim: run.dim,
+    );
+    final sky = switch (change?.sky) {
+      final sky? => IgnorePointer(
+        key: const ValueKey('sky'),
+        child: ExcludeSemantics(
+          child: Builder(builder: (context) => sky(context, run.controller)),
+        ),
+      ),
+      null => null,
+    };
+    final scene = run.scene;
+    final edge = scene == null
+        ? null
+        : _Edge(
+            key: const ValueKey('scene'),
+            kind: scene,
+            slide: scene == SceneKind.dusk ? run.toSlide : run.fromSlide,
+          );
     return Stack(
       fit: StackFit.expand,
-      children: switch (_scene) {
-        // The day breaks under the night sheet sinking off it.
-        SceneKind.dawn => [
-          arriving,
-          old,
-          _Edge(
-            key: const ValueKey('scene'),
-            kind: SceneKind.dawn,
-            slide: _oldSlide,
-          ),
-        ],
-        // The night sheet is lowered over the table.
-        SceneKind.dusk => [
-          old,
-          arriving,
-          _Edge(
-            key: const ValueKey('scene'),
-            kind: SceneKind.dusk,
-            slide: _inSlide,
-          ),
-        ],
-        // The new screen fades in over the old, which stays whole.
-        null => [old, arriving],
-      },
+      children: [
+        ...switch (scene) {
+          // The day breaks under the night sheet sinking off it.
+          SceneKind.dawn => [to, ?sky, from],
+          // The night sheet is lowered over the table, which dims.
+          SceneKind.dusk => [from, dim, ?sky, to],
+          // The new screen fades in over the old, which stays whole.
+          null => [from, ?sky, to],
+        },
+        ?edge,
+      ],
     );
   }
 }
 
 /// One screen in the switcher: always the same shape of widgets, so a screen
-/// keeps its state from arriving to leaving. A [leaving] layer is for the
-/// eyes only. The arriving one is never behind anything that stops a touch,
-/// its semantics are in from the first frame, and what it slides does not
-/// move where a touch lands.
+/// keeps its state from arriving to leaving. The [live] one is the screen
+/// shown: never behind anything that stops a touch, its semantics in from
+/// the first frame, and what it slides does not move where a touch lands; a
+/// touch on it while it moves settles the change ([onTouch]), and reaches
+/// nothing in it where it is [unseen]. The other is for the eyes only.
 class _Layer extends StatelessWidget {
   const _Layer({
     super.key,
-    required this.opacity,
+    required this.live,
+    required this.leaving,
+    required this.change,
+    required this.clock,
+    required this.ink,
     required this.slide,
     required this.arrival,
-    required this.clock,
-    required this.leaving,
+    required this.onTouch,
+    required this.unseen,
     required this.child,
   });
 
-  final Animation<double> opacity;
+  final bool live;
+  final bool leaving;
+  final PhaseChange? change;
+  final Animation<double> clock;
+  final Animation<double> ink;
   final Animation<Offset> slide;
   final Animation<double>? arrival;
-  final Animation<double>? clock;
-  final bool leaving;
+  final VoidCallback? onTouch;
+  final bool Function(Offset at, Size size)? unseen;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    ignoring: leaving,
+    ignoring: !live,
     child: BackMute(
-      muted: leaving,
+      muted: !live,
       child: ExcludeSemantics(
-        excluding: leaving,
-        child: SlideTransition(
-          position: slide,
-          transformHitTests: leaving,
-          child: FadeTransition(
-            opacity: opacity,
-            alwaysIncludeSemantics: true,
-            child: RepaintBoundary(
-              child: SceneArrival(
-                progress: arrival,
-                scene: clock,
-                child: child,
+        excluding: !live,
+        child: Listener(
+          onPointerDown: onTouch == null ? null : (_) => onTouch!(),
+          child: _Unseen(
+            unseen: unseen,
+            child: SlideTransition(
+              position: slide,
+              transformHitTests: !live,
+              child: FadeTransition(
+                opacity: ink,
+                alwaysIncludeSemantics: true,
+                child: RepaintBoundary(
+                  child: ChangeScope(
+                    change: change,
+                    clock: clock,
+                    leaving: leaving,
+                    live: live,
+                    child: SceneArrival(
+                      progress: arrival,
+                      scene: arrival == null ? null : clock,
+                      child: child,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -368,117 +518,31 @@ class _Layer extends StatelessWidget {
   );
 }
 
-/// The screens that are leaving, as one sheet: they slide together, and the
-/// dusk darkens them together.
-class _Group extends StatelessWidget {
-  const _Group({
-    super.key,
-    required this.slide,
-    required this.dim,
-    required this.children,
-  });
+/// Takes a touch where [unseen] says the screen has not landed, and passes
+/// it to nothing under it.
+class _Unseen extends SingleChildRenderObjectWidget {
+  const _Unseen({required this.unseen, super.child});
 
-  final Animation<Offset> slide;
-  final Animation<double> dim;
-  final List<Widget> children;
+  final bool Function(Offset at, Size size)? unseen;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: BackMute(
-      muted: true,
-      child: ExcludeSemantics(
-        child: SlideTransition(
-          position: slide,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ...children,
-              FadeTransition(
-                opacity: dim,
-                child: ColoredBox(color: context.skin.night.shadow),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderUnseen(unseen);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderUnseen renderObject) {
+    renderObject.unseen = unseen;
+  }
 }
 
-/// The paper edge of the sheet that moves, and the hard shadow it casts, which
-/// grows with the sheet's height above what it is over: the dawn's night
-/// sheet, its top edge sinking, shadows the day; the dusk's, its foot coming
-/// down, shadows the table.
-class _Edge extends StatelessWidget {
-  const _Edge({super.key, required this.kind, required this.slide});
+class _RenderUnseen extends RenderProxyBox {
+  _RenderUnseen(this.unseen);
 
-  final SceneKind kind;
-  final Animation<Offset> slide;
+  bool Function(Offset at, Size size)? unseen;
 
   @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final night = skin.night;
-    final lip = skin.shape.paperLip;
-    final widest = skin.shape.paperShadow;
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: LayoutBuilder(
-          builder: (context, box) => AnimatedBuilder(
-            animation: slide,
-            builder: (context, _) {
-              final dy = slide.value.dy;
-              final children = switch (kind) {
-                // Above the top edge of the sinking night: its shadow thins
-                // as the night goes.
-                SceneKind.dawn => () {
-                  final top = box.maxHeight * dy;
-                  final shadow = widest * (1 - 0.75 * dy);
-                  return [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: top - shadow,
-                      height: shadow,
-                      child: ColoredBox(color: night.shadow),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: top,
-                      height: lip,
-                      child: ColoredBox(color: night.paperEdge),
-                    ),
-                  ];
-                }(),
-                // Below the foot of the sheet coming down: the shadow
-                // shortens as it lands.
-                SceneKind.dusk => () {
-                  final foot = box.maxHeight * (1 + dy);
-                  final shadow = widest * (0.25 - 0.75 * dy);
-                  return [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: foot,
-                      height: lip,
-                      child: ColoredBox(color: night.paperEdge),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: foot + lip,
-                      height: shadow,
-                      child: ColoredBox(color: night.shadow),
-                    ),
-                  ];
-                }(),
-              };
-              return Stack(children: children);
-            },
-          ),
-        ),
-      ),
-    );
-  }
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      (unseen?.call(position, size) ?? false)
+      ? size.contains(position)
+      : super.hitTest(result, position: position);
 }

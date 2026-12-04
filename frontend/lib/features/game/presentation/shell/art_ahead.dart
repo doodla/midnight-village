@@ -11,18 +11,20 @@ import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
+import 'table_changes.dart';
 
 /// What the next screen of a game will draw, decoded while the screen before
 /// it is up, one picture at a time (`precacheArt(paced: true)`, started by
 /// `TableShell`), so the next screen's first frame is whole (#265). Declared
-/// per screen: [of] is what to decode while [AppScreen] is up. A phone that
-/// lands mid-game (a join, a restart) starts from the screen it lands on:
-/// that screen's own pictures first (already being drawn, so they cost
-/// nothing more), then the next one's.
+/// per change ([TableChanges], each change's `ready`): [of] is what to
+/// decode while an [AppScreen] is up. A phone that lands mid-game (a join, a
+/// restart) starts from the screen it lands on: that screen's own pictures
+/// first (already being drawn, so they cost nothing more), then the next
+/// one's.
 ///
 /// - The night board (06): the dawn's talk (08) and the vote's sigils (09).
 /// - The talk (08): the same, for a phone that arrives at the talk.
-/// - The vote (09): the end board, which the vote warms itself
+/// - The vote (09): its sigils; the end board the vote warms itself
 ///   (`EndBoardArt.warm`: its art is cut and layered pictures, not only
 ///   `ArtImage`s).
 /// - The deal (04) and every screen before the game: nothing; the start
@@ -33,11 +35,7 @@ abstract final class ArtAhead {
     GameMe me,
     Skin skin,
     WerewolfPortrait wolf,
-  ) => switch (screen) {
-    AppScreen.nightBoard ||
-    AppScreen.talk => [...talk(me, skin, wolf), ...voteSigils(me, skin)],
-    _ => const [],
-  };
+  ) => TableChanges.ready(screen, me, skin, wolf);
 
   /// The talk's square: this game's deck ([deckArt]), then each seated
   /// player's sigil on their tag, and your seal on your tag and on
