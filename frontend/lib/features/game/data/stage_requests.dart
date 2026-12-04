@@ -63,7 +63,7 @@ sealed class StageRequest {
   /// The stage it names (null: not stage-bound, the results ack).
   String? get stage;
 
-  Map<String, Object> toJson();
+  Map<String, Object?> toJson();
 }
 
 /// `POST /onuw/games/<id>/action/`: one `choose`,
@@ -98,7 +98,7 @@ final class ChooseRequest extends StageRequest {
   final List<NightPick> picks;
 
   @override
-  Map<String, Object> toJson() => {
+  Map<String, Object?> toJson() => {
     'action_type': 'choose',
     'picks': [for (final pick in picks) pick.toJson()],
     'stage': stage,
@@ -116,7 +116,7 @@ final class ReadyRequest extends StageRequest {
   final bool ready;
 
   @override
-  Map<String, Object> toJson() => {'ready': ready, 'stage': stage};
+  Map<String, Object?> toJson() => {'ready': ready, 'stage': stage};
 
   @override
   bool operator ==(Object other) =>
@@ -126,18 +126,21 @@ final class ReadyRequest extends StageRequest {
   int get hashCode => Object.hash(stage, ready);
 }
 
-/// `POST .../vote/`: a pick (`lock: false`) or locking in (final). Locking
-/// carries the target, so a lost pick can never lock the wrong name.
+/// `POST .../vote/`: a pick (`lock: false`) or giving the vote (`lock: true`,
+/// which also moves a vote already given). Giving carries the target, so a
+/// lost pick can never give the wrong name.
 final class VoteRequest extends StageRequest {
   const VoteRequest(this.stage, {required this.targetId, required this.lock});
 
   @override
   final String stage;
-  final int targetId;
+
+  /// The player; null for no one.
+  final int? targetId;
   final bool lock;
 
   @override
-  Map<String, Object> toJson() => {
+  Map<String, Object?> toJson() => {
     'target_player_id': targetId,
     'lock': lock,
     'stage': stage,
@@ -165,7 +168,7 @@ final class AckRequest extends StageRequest {
   String? get stage => null;
 
   @override
-  Map<String, Object> toJson() => {'seen': seen};
+  Map<String, Object?> toJson() => {'seen': seen};
 
   @override
   bool operator ==(Object other) => other is AckRequest && other.seen == seen;

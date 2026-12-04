@@ -637,6 +637,36 @@ class TestDebugStateOracle:
         }
 
     @override_settings(DEBUG=True)
+    def test_vote_no_one_tells_a_vote_for_no_one_from_no_vote(self, api_client, db):
+        """votes is null for both; vote_no_one says which chose no one."""
+        game, users, host = seat_game(
+            {"alice": "Villager", "bob": "Werewolf", "carol": "Seer", "dan": "Robber"},
+            ["Drunk", "Tanner", "Villager"],
+            phase=Phase.VOTING,
+            wave=0,
+        )
+        PlayerRole.objects.filter(game=game, user=users["alice"]).update(
+            vote_no_one=True, has_acted=True
+        )
+        PlayerRole.objects.filter(game=game, user=users["bob"]).update(vote_no_one=True)
+        PlayerRole.objects.filter(game=game, user=users["carol"]).update(
+            vote_target=users["bob"], has_acted=True
+        )
+        api_client.force_authenticate(user=host)
+
+        body = api_client.get(_debug_state_url(game.id)).data
+
+        ids = {name: str(user.id) for name, user in users.items()}
+        assert body["votes"][ids["alice"]] is None
+        assert body["votes"][ids["dan"]] is None
+        assert body["vote_no_one"] == {
+            ids["alice"]: True,
+            ids["bob"]: True,
+            ids["carol"]: False,
+            ids["dan"]: False,
+        }
+
+    @override_settings(DEBUG=True)
     def test_current_wave_is_zero_outside_night(self, api_client, db):
         """current_wave is an int 0 outside the night phase (never null)."""
         game, _users, host = seat_game(
