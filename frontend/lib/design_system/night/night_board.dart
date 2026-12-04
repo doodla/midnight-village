@@ -245,12 +245,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
     if (_opened) setState(() => _opened = false);
   }
 
-  @override
   void _fingerDown() {
     if (_opened) _lifting = true;
   }
 
-  @override
   void _fingerUp() {
     if (_lifting) setState(() => _lifting = false);
   }
@@ -368,7 +366,12 @@ class _NightBoardState extends ConsumerState<NightBoard>
       dress: widget.dress ?? NightBoard.defaultDress,
       child: Builder(builder: _screen),
     );
-    return _withResult(board);
+    return Listener(
+      onPointerDown: (_) => _fingerDown(),
+      onPointerUp: (_) => _fingerUp(),
+      onPointerCancel: (_) => _fingerUp(),
+      child: _withResult(board),
+    );
   }
 
   Widget _screen(BuildContext context) {

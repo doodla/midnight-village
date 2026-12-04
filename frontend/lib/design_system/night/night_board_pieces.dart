@@ -10,8 +10,6 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   abstract List<NightPick> _picks;
   bool get _opened;
   void _putAway();
-  void _fingerDown();
-  void _fingerUp();
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
 
@@ -21,31 +19,26 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   Widget _withResult(Widget board) => BackHandler(
     open: _opened,
     onBack: _putAway,
-    child: Listener(
-      onPointerDown: (_) => _fingerDown(),
-      onPointerUp: (_) => _fingerUp(),
-      onPointerCancel: (_) => _fingerUp(),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          board,
-          if (_opened)
-            Positioned.fill(
-              child: UntilTouched(
-                child: Semantics(
-                  button: true,
-                  label: RoleSheetCopy.close,
-                  onTap: _putAway,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    excludeFromSemantics: true,
-                    onTapDown: (_) => _putAway(),
-                  ),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        board,
+        if (_opened)
+          Positioned.fill(
+            child: UntilTouched(
+              child: Semantics(
+                button: true,
+                label: RoleSheetCopy.close,
+                onTap: _putAway,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapDown: (_) => _putAway(),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     ),
   );
 
