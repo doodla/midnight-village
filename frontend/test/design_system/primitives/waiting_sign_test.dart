@@ -228,6 +228,11 @@ void main() {
           tester.getRect(find.byType(PaperScrap)).left -
           tester.getRect(find.byType(HangingLantern)).right;
       expect(beside, inInclusiveRange(0, Space.md), reason: 'one sign');
+      expect(
+        tester.getSize(find.byType(LostSign)).height,
+        lessThanOrEqualTo(PaperScrap.touchHeight),
+        reason: 'no taller than the line it stands for: nothing above shrinks',
+      );
       expect(find.text(BannerCopy.notSent), findsNothing);
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       expect(tried, 1);

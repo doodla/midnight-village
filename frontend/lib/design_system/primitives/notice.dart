@@ -51,7 +51,8 @@ class Notice extends StatelessWidget {
 /// Something is lost (a tap not sent, the server out of reach). When there
 /// is something to try ([onRetry]), here, where the lost thing was asked
 /// for: the screen's lantern, out, its cord up to the edge above, and
-/// beside it one pinned scrap "Try again", the two one sign. Else nothing
+/// beside it one pinned scrap "Try again", the two one sign, no taller than
+/// the scrap's tap. Else nothing
 /// here at all, and the screen hangs its own lantern ([ScreenLantern]). A
 /// screen reader hears [spoken] as it appears, and presses the scrap as a
 /// node of its own, the scrap's size, never the whole row's.
@@ -83,7 +84,14 @@ class _LostSignState extends State<LostSign> with LostRegistration {
           mainAxisSize: MainAxisSize.min,
           spacing: Space.md,
           children: [
-            const HangingLantern(lit: false, cord: Space.xs),
+            HangingLantern(
+              lit: false,
+              cord: Space.xs,
+              size: HangingLantern.widthIn(
+                PaperScrap.touchHeight,
+                cord: Space.xs,
+              ),
+            ),
             Semantics(
               container: true,
               child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),

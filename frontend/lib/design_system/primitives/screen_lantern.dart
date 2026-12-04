@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 import 'hanging_lantern.dart';
 import 'kit_pieces.dart';
-import 'paper_lantern.dart';
 
 /// The screen's own lantern, over [child] (the whole screen), for what is
 /// lost with nothing to try (the server out of reach): let down out, with
@@ -148,7 +147,6 @@ class _ScreenLanternState extends State<ScreenLantern> {
     List<Rect> keepOff,
   ) {
     const widest = Sizes.hangLantern;
-    final perWidth = PaperLantern.heightFor(1, 0);
     double room(double x) {
       final left = x - widest / 2 - Space.xs;
       final right = x + widest / 2 + Space.xs;
@@ -163,7 +161,7 @@ class _ScreenLanternState extends State<ScreenLantern> {
     }
 
     double sizeIn(double room) =>
-        ((room - Space.xs - ScreenLantern.cord) / perWidth).clamp(0.0, widest);
+        HangingLantern.widthIn(room - Space.xs, cord: ScreenLantern.cord);
 
     final middle = along.center.dx;
     final reach = along.width / 2 - Space.gutter - widest / 2;

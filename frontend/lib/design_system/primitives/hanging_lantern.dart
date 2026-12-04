@@ -61,6 +61,13 @@ class HangingLantern extends StatefulWidget {
   static double heightOn(double cord, {double size = Sizes.hangLantern}) =>
       PaperLantern.heightFor(size, cord);
 
+  /// The widest it is on a [cord] in [height], never wider than a wait's.
+  static double widthIn(double height, {required double cord}) =>
+      ((height - cord) / PaperLantern.heightFor(1, 0)).clamp(
+        0.0,
+        Sizes.hangLantern,
+      );
+
   /// How far above the top of its box its cord starts, for a test.
   @visibleForTesting
   static double reachOf(Element element) =>
