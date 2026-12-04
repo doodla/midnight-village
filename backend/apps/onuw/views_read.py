@@ -43,7 +43,7 @@ class PlayerListView(APIView):
         # Look up game
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -182,7 +182,7 @@ class ResultsView(APIView):
         # Look up game
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
