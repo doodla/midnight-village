@@ -46,7 +46,9 @@ def test_the_settings_come_from_the_environment(monkeypatch):
         s.CHANNEL_LAYERS["default"]["BACKEND"]
         == "apps.core.channel_layer.BatchingRedisChannelLayer"
     )
-    assert s.CHANNEL_LAYERS["default"]["CONFIG"]["hosts"] == [ENV["REDIS_URL"]]
+    assert s.CHANNEL_LAYERS["default"]["CONFIG"]["hosts"] == [
+        {"address": ENV["REDIS_URL"], "protocol": 2}
+    ]
     assert s.ALLOWED_HOSTS == [
         "api.example.com",
         "other.example.com",
