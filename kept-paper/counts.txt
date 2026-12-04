@@ -1,0 +1,8 @@
+torn-edge-at-rest at 2.625: 12482 pixels, 0 over 8 of 255, worst 0
+torn-edge-at-rest at 3.0: 16200 pixels, 0 over 8 of 255, worst 0
+tilted-piece-corner at 2.625: 16590 pixels, 0 over 8 of 255, worst 4
+tilted-piece-corner at 3.0: 21600 pixels, 1 over 8 of 255, worst 28
+small-disc at 2.625: 9975 pixels, 0 over 8 of 255, worst 5
+small-disc at 3.0: 12960 pixels, 0 over 8 of 255, worst 7
+round-sigil-edge at 2.625: 13755 pixels, 2 over 8 of 255, worst 11
+round-sigil-edge at 3.0: 18000 pixels, 2 over 8 of 255, worst 14
