@@ -5,12 +5,14 @@ import 'package:flutter/widgets.dart';
 import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
+import '../skin/dress.dart';
+import '../skin/dress_style.dart';
 import '../skin/paper_parts.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
 import 'art_picture.dart';
-import 'deckle.dart';
 import 'paper_light.dart';
+import 'paper_piece.dart';
 import 'twine.dart';
 import 'you_tag.dart';
 
@@ -22,10 +24,12 @@ import 'you_tag.dart';
 /// lifted and outlined, a "You" tag under it; at rest it marks nobody.
 ///
 /// Not a control: a screen reader hears one line, the roles in order. The
-/// faces never grow with the text; it is as wide at rest as held (wide enough
-/// for the tag), so nothing moves when the note is held. It sits at the top
-/// of its room; where that is short, the gaps close first, then the faces
-/// shrink. Nothing in it moves.
+/// faces never grow with the text, nor does its width: the tag is set
+/// smaller where large text would make it wider than an outlined face (never
+/// under the label floor), so it is as wide at rest as held and nothing
+/// moves when the note is held. It sits at the top of its room; where that
+/// is short, the gaps close first, then the faces shrink. Nothing in it
+/// moves.
 class NightRail extends StatelessWidget {
   const NightRail({super.key, required this.deck, this.you});
 
@@ -53,14 +57,6 @@ class NightRail extends StatelessWidget {
   static String _said(RoleId role, int count, {required bool mine}) {
     final name = count > 1 ? role.pluralName : role.displayName;
     return mine ? '${SpokenCopy.nightOrderYou.fill({'role': name})}' : name;
-  }
-
-  /// How wide the rail is at this text size (0 with no role that wakes):
-  /// the widest of an outlined face and the "You" tag, and the room to the
-  /// board's edge.
-  static double widthOf(BuildContext context, Map<RoleId, int> deck) {
-    if (rolesIn(deck).isEmpty) return 0;
-    return _Rail.of(context).column + Space.sm;
   }
 
   @override
@@ -158,7 +154,7 @@ class NightRail extends StatelessWidget {
                 ),
                 _at(faces[i], outline, _Ring(ground.selection, face / 2)),
               ],
-              _at(faces[i], face, _Face(role, mine: i == mine)),
+              _at(faces[i], face, RailFace(role, mine: i == mine)),
             ],
           ],
         ),
@@ -195,20 +191,16 @@ class _Rail {
       maxLines: 1,
     )..layout();
     final ring = parts.railHalo + skin.shape.selectedRing;
-    final tag = words.width + 2 * parts.backingBleed.dx;
     final tagRoom = ring + words.height + parts.backingBleed.dy;
     words.dispose();
-    return _Rail(
-      column: math.max(parts.railFace + 2 * ring, tag),
-      tagRoom: tagRoom,
-    );
+    return _Rail(column: parts.railFace + 2 * ring, tagRoom: tagRoom);
   }
 }
 
-/// One role's face, cut round, in its team's paper (the Werewolf team's red):
-/// lifted higher when it is [mine].
-class _Face extends StatelessWidget {
-  const _Face(this.role, {required this.mine});
+/// One role's face on 08's rail, cut round, on a disc of its team's paper
+/// (the Werewolf team's red, as its card's): lifted when it is [mine].
+class RailFace extends StatelessWidget {
+  const RailFace(this.role, {super.key, required this.mine});
 
   final RoleId role;
   final bool mine;
@@ -216,24 +208,12 @@ class _Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parts = context.skin.parts;
-    final ground = context.ground;
-    final shape = DeckleBorder(
-      seed: deckleSeed('rail ${role.name}'),
-      depth: parts.discDepth,
-      step: parts.discStep,
-      round: true,
-    );
+    final paper = role.team == TeamId.werewolf
+        ? parts.werewolfLostPaper
+        : parts.winnerPaper;
     return LayoutBuilder(
-      builder: (context, box) => DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: shape,
-          color: role.team == TeamId.werewolf
-              ? parts.werewolfLostPaper
-              : parts.winnerPaper,
-          shadows: (mine ? ground.elevation.selected : ground.elevation.badge)
-              .litBy(context),
-        ),
-        child: Padding(
+      builder: (context, box) {
+        final picture = Padding(
           padding: EdgeInsets.all(
             parts.railRim * box.maxWidth / parts.railFace,
           ),
@@ -243,8 +223,21 @@ class _Face extends StatelessWidget {
               decodeAt: Size.square(parts.railFace),
             ),
           ),
-        ),
-      ),
+        );
+        if (!context.dress.isPaper) {
+          return DecoratedBox(
+            decoration: BoxDecoration(color: paper, shape: BoxShape.circle),
+            child: picture,
+          );
+        }
+        return PaperPiece(
+          part: PaperPart.disc,
+          id: role,
+          fill: paper,
+          lifted: mine,
+          child: picture,
+        );
+      },
     );
   }
 }

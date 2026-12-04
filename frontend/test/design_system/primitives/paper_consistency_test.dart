@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
+import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/primitives/twine.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
@@ -215,14 +216,16 @@ void main() {
         final w = a.widget;
         // A card of the Werewolf team in the deck in play (08) is cut from
         // the team's red, as its tag is.
-        // So is a face-up Werewolf-team card of a night's story (08, held).
+        // So is a face-up Werewolf-team card of a night's story (08, held),
+        // and a Werewolf-team face on the night order's rail (08).
         // And the owner's one other red: a vote's slip once it is LOCKED
         // (22 November 2026, "red row and seal"), never a slip at rest,
         // picked or dimmed.
         if (w is TagChip ||
             (w is VoteSlip && w.sealed) ||
             (w is DeckPile && w.role.team == TeamId.werewolf) ||
-            (w is StoryCardFace && w.role?.team == TeamId.werewolf)) {
+            (w is StoryCardFace && w.role?.team == TeamId.werewolf) ||
+            (w is RailFace && w.role.team == TeamId.werewolf)) {
           found = true;
         }
         return !found;
