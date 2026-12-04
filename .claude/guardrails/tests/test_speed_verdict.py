@@ -141,6 +141,117 @@ class Comparing(unittest.TestCase):
         self.assertIn("by more than either side's own spread", verdict.RULE)
 
 
+# Flutter 3.50 against main, 4 runs a side: head's median higher on every moment.
+PAIRS = [
+    (678, 888),
+    (1770, 2189),
+    (9940, 10774),
+    (500, 597),
+    (1000, 1100),
+    (2000, 2200),
+    (800, 870),
+    (1200, 1300),
+    (3000, 3150),
+    (700, 780),
+    (900, 1000),
+    (1500, 1600),
+    (4000, 4300),
+    (600, 650),
+    (1100, 1220),
+    (2500, 2750),
+]
+ROLE = 3
+
+
+def wide(ms):
+    return [round(ms * 0.8), ms - 30, ms + 30, round(ms * 1.3)]
+
+
+def across_runs(pairs, unmeasured=False):
+    moments, base, head = [], [], []
+    for i, (b, h) in enumerate(pairs):
+        plain = "adding a role" if i == ROLE else f"moment {i}"
+        moments.append({"name": f"m{i}", "kind": "tap", "plain": plain})
+        tight = i == ROLE and b < h
+        base.append([490, 495, 505, 510] if tight else wide(b))
+        head.append([590, 594, 600, 605] if tight else wide(h))
+    if unmeasured:
+        moments.append({"name": "lost", "kind": "tap", "plain": "lost"})
+    runs = [
+        (
+            run({m["name"]: base[i][k] for i, m in enumerate(moments[: len(pairs)])}),
+            run({m["name"]: head[i][k] for i, m in enumerate(moments[: len(pairs)])}),
+        )
+        for k in range(4)
+    ]
+    for k, (b, _) in enumerate(runs):
+        if unmeasured:
+            b["values"]["lost"] = 700 + k
+    return verdict.compare(moments, [b for b, _ in runs], [h for _, h in runs], 4)
+
+
+class AcrossMoments(unittest.TestCase):
+    def test_a_small_shift_on_every_moment_is_named_not_called_level(self):
+        rows = across_runs(PAIRS, unmeasured=True)
+        self.assertEqual(
+            [r["verdict"] for r in rows].count("level"), 15, [r["why"] for r in rows]
+        )
+        got = verdict.across(rows)
+        self.assertEqual((got["slower"], got["faster"], got["equal"]), (16, 0, 0))
+        self.assertEqual(
+            got["line"],
+            "Across moments: head is slower on 16 of 16 (typically 10% slower)."
+            " If the two builds were equal, that many the same way would happen by"
+            " chance about 1 time in 33,000; moments share runs, so read the odds as"
+            " rough.",
+        )
+        self.assertEqual(
+            verdict.sentence(rows),
+            "Every measured moment is slower, typically 10%; adding a role answers"
+            " about 0.1 s later, beyond the noise (1 moment could not be measured).",
+        )
+        self.assertEqual(speed_verdict.exit_code(rows), 1)
+
+    def test_the_other_way_says_faster(self):
+        rows = across_runs([(h, b) for b, h in PAIRS])
+        line = verdict.across(rows)["line"]
+        self.assertTrue(
+            line.startswith(
+                "Across moments: head is faster on 16 of 16 (typically 9% faster)."
+            ),
+            line,
+        )
+        self.assertTrue(
+            verdict.sentence(rows).startswith("Every measured moment is faster")
+        )
+
+    def test_no_consistent_direction_is_said_plainly_and_the_rest_stays_level(self):
+        pairs = PAIRS[:9] + [(h, b) for b, h in PAIRS[9:]]
+        rows = across_runs(pairs)
+        self.assertEqual(
+            verdict.across(rows)["line"],
+            "Across moments: no consistent direction: slower on 9 of 16, faster on 7.",
+        )
+        self.assertEqual(
+            verdict.sentence(rows),
+            "Adding a role answers about 0.1 s later; everything else is level.",
+        )
+
+    def test_under_six_moments_gives_the_counts_without_odds(self):
+        got = verdict.across(across_runs(PAIRS[:5]))
+        self.assertEqual(
+            got["line"],
+            "Across moments: head is slower on 5 of 5 (typically 19% slower);"
+            " too few moments for odds.",
+        )
+        self.assertIsNone(got["chance"])
+
+    def test_the_sign_test_is_exact_and_drops_ties(self):
+        self.assertEqual(verdict.sign_test(16, 0), 2 / 2**16)
+        self.assertEqual(verdict.sign_test(0, 0), 1.0)
+        self.assertAlmostEqual(verdict.sign_test(9, 7), 2 * 26333 / 2**16)
+
+
 class TheScriptNamesItsMoments(unittest.TestCase):
     def test_the_list_comes_from_the_script_and_holds_every_timed_moment(self):
         names = [m["name"] for m in script.names(1) if m["kind"] in script.TIMED]
