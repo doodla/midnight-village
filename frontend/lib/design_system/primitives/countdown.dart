@@ -40,6 +40,9 @@ class Countdown {
       _heldSeconds = seconds,
       _heldShare = share;
 
+  /// A stage the table has moved past: its clock run out.
+  static const over = Countdown.held(0, share: 0);
+
   final DateTime? deadline;
   final Duration Function(DateTime moment)? until;
   final DateTime? startedAt;

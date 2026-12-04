@@ -7,6 +7,8 @@ import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/until_touched.dart';
+import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
 import 'end_of_game.dart';
@@ -308,6 +310,31 @@ class Phone {
     });
     await ui.settle();
     expect(myNightUp, isFalse, reason: 'My night is away once let go');
+  }
+
+  /// A night result up by itself, until a touch.
+  bool get resultUp => find.byType(UntilTouched).evaluate().isNotEmpty;
+
+  /// The board kept on a turn the table has moved past.
+  bool get boardKept =>
+      shows<NightScreen>() &&
+      tester.widget<NightScreen>(find.byType(NightScreen)).kept != null;
+
+  /// [rest] (the rest of the table, through the API) ends the window. When
+  /// the phone's Choose [broughtAResult], it is up by itself, and the board
+  /// stays, the result still up, until the player touches it away.
+  Future<void> tableMovesOn(
+    Future<void> Function() rest, {
+    required bool broughtAResult,
+  }) async {
+    if (!broughtAResult) return api(rest);
+    await ui.pumpUntil(() => resultUp, reason: 'the result, up by itself');
+    await api(rest);
+    await ui.pumpUntil(() => boardKept, reason: 'the board kept at dawn');
+    expect(resultUp, isTrue, reason: 'the result stays until touched');
+    await shoot('kept-at-dawn');
+    await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
+    await tester.pump();
   }
 
   /// The screen's primary button (it sends a request: a real-zone tap).

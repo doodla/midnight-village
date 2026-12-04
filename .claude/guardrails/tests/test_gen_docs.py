@@ -30,7 +30,7 @@ class TheKitsMap(unittest.TestCase):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(source)
 
-    def test_a_part_is_its_path_its_names_and_its_own_first_sentence(self):
+    def test_a_part_is_its_file_its_names_and_its_own_first_sentence(self):
         self.part(
             "primitives/vote_slip.dart",
             "/// How a slip lies.\nenum SlipPose { flat, lifted }\n\n"
@@ -41,15 +41,26 @@ class TheKitsMap(unittest.TestCase):
         )
         self.assertEqual(
             self.tool.kit_parts(),
-            "- `frontend/lib/design_system/primitives/vote_slip.dart`: `SlipPose`,"
-            " `VoteSlip`. A player on the vote's board (09).\n",
+            "In `frontend/lib/design_system/primitives/`:\n\n"
+            "- `vote_slip.dart`: `SlipPose`, `VoteSlip`. A player on the vote's board (09).\n",
         )
 
     def test_a_part_with_no_doc_comment_is_only_its_names_and_path(self):
         self.part("night/seat.dart", "class Seat {}\nvoid seatOf(int at) {}\n")
         self.assertEqual(
             self.tool.kit_parts(),
-            "- `frontend/lib/design_system/night/seat.dart`: `Seat`, `seatOf`\n",
+            "In `frontend/lib/design_system/night/`:\n\n- `seat.dart`: `Seat`, `seatOf`\n",
+        )
+
+    def test_each_folder_is_named_once_above_its_files(self):
+        self.part("night/seat.dart", "class Seat {}\n")
+        self.part("night/deep/well.dart", "class Well {}\n")
+        self.part("primitives/slip.dart", "class Slip {}\n")
+        self.assertEqual(
+            self.tool.kit_parts(),
+            "In `frontend/lib/design_system/primitives/`:\n\n- `slip.dart`: `Slip`\n\n"
+            "In `frontend/lib/design_system/night/`:\n\n"
+            "- `deep/well.dart`: `Well`\n- `seat.dart`: `Seat`\n",
         )
 
     def test_generated_code_and_the_copy_library_are_not_parts(self):
@@ -61,9 +72,9 @@ class TheKitsMap(unittest.TestCase):
         names = "\n".join(f"class Piece{i} {{}}" for i in range(30))
         self.part("skin/pieces.dart", names)
         lines = self.tool.kit_parts().splitlines()
-        self.assertGreater(len(lines), 1)
+        self.assertGreater(len(lines), 3)
         self.assertTrue(all(len(line) <= self.tool.LONG for line in lines))
-        self.assertTrue(all(line.startswith("  ") for line in lines[1:]))
+        self.assertTrue(all(line.startswith("  ") for line in lines[3:]))
 
 
 if __name__ == "__main__":

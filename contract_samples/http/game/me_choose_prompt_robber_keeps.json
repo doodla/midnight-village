@@ -1,0 +1,91 @@
+{
+  "game_id": "00000000-0000-4000-a000-000000000035",
+  "lobby_code": "K5NW2Y",
+  "phase": "night",
+  "current_wave": 2,
+  "deadline": "2024-03-07T23:35:48Z",
+  "your_role": {
+    "original_role": "Robber"
+  },
+  "is_host": true,
+  "host_id": 114,
+  "players": [
+    {
+      "player_id": 114,
+      "display_name": "Ana",
+      "token": "bell",
+      "seat": 0
+    },
+    {
+      "player_id": 115,
+      "display_name": "Ben",
+      "token": "crow",
+      "seat": 1
+    },
+    {
+      "player_id": 116,
+      "display_name": "Cleo",
+      "token": "thorn",
+      "seat": 2
+    }
+  ],
+  "action_prompt": {
+    "window": 2,
+    "kind": "robber",
+    "shapes": [
+      {
+        "players": 1
+      }
+    ],
+    "role_acting_as": "Robber",
+    "action_types": [
+      "choose"
+    ],
+    "max_picks": 2,
+    "max_chooses": 1,
+    "chosen": 0,
+    "chooses_left": 1,
+    "valid_targets": {
+      "player_ids": [
+        115,
+        116
+      ],
+      "center_indices": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  "roles_in_game": [
+    {
+      "role": "Seer",
+      "count": 1
+    },
+    {
+      "role": "Robber",
+      "count": 1
+    },
+    {
+      "role": "Villager",
+      "count": 2
+    },
+    {
+      "role": "Werewolf",
+      "count": 1
+    },
+    {
+      "role": "Troublemaker",
+      "count": 1
+    }
+  ],
+  "night_results": [],
+  "night_results_seen": 0,
+  "player_id": 114,
+  "my_vote": null,
+  "ready": null,
+  "progress": null,
+  "stage": "w2.000000000035",
+  "stage_started_at": "2024-03-07T23:35:18Z",
+  "vote_targets": null
+}

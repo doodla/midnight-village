@@ -20,8 +20,9 @@ request's description must hold a line for it:
     Guards changed
     - type_guard_test.dart: the discussion clock gets its own role, others keep the floor
 
-On GitHub (`PR_BODY` is set) a missing line fails the check. Locally it prints
-what the description will need and passes.
+On a pull request's run a missing line fails the check; anywhere else it prints
+what the description will need and passes (`description`, which words_added.py and
+breaks_rules.py read it through too).
 
 usage: tool/guard_edits.py [--base <ref>]
 """
@@ -83,6 +84,25 @@ def explained(path: str, body: str) -> bool:
     )
 
 
+NOT_GIVEN = (
+    "this step is not given the description."
+    " Fix: its env needs `PR_BODY: ${{ github.event.pull_request.body }}`"
+)
+
+
+def description(env=None) -> tuple[str | None, str]:
+    """(the pull request's description, what kept it from this step). A pull request's
+    run (GitHub's `pull_request` event) is judged by `PR_BODY`; a step not given it reads
+    an empty one and says NOT_GIVEN. A GitHub run of any other event has none (None): its
+    changes came through pull requests that were read. Anywhere else `PR_BODY` stands for
+    it when set. None: a missing line is said, never failed."""
+    env = os.environ if env is None else env
+    event = env.get("GITHUB_EVENT_NAME")
+    if event == "pull_request":
+        return env.get("PR_BODY", ""), "" if "PR_BODY" in env else NOT_GIVEN
+    return (env.get("PR_BODY") if event is None else None), ""
+
+
 def main(argv: list[str]) -> int:
     wanted = argv[argv.index("--base") + 1] if "--base" in argv else None
     base = change_base(ROOT, wanted)
@@ -95,7 +115,7 @@ def main(argv: list[str]) -> int:
     if not guards:
         print("guard edits: no guard file is edited.")
         return 0
-    body = os.environ.get("PR_BODY")
+    body, unread = description()
     missing = []
     for path, added, removed in guards:
         said = body is not None and explained(path, body)
@@ -111,7 +131,7 @@ def main(argv: list[str]) -> int:
             NEEDS
             + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
         )
-        print("(not on GitHub: this is a reminder, not a failure)")
+        print("(no pull request's description here: a reminder, not a failure)")
         return 0
     if os.environ.get("GITHUB_ACTIONS"):
         # shown on the run's own page, above the log
@@ -126,7 +146,7 @@ def main(argv: list[str]) -> int:
         NEEDS
         + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
         + "\nA guard holds a rule for the whole app: say why it moves. Editing the"
-        " description runs this check again.",
+        " description runs this check again." + (f"\nBut {unread}" if unread else ""),
         file=sys.stderr,
     )
     return 1
