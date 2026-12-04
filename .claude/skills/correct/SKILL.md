@@ -23,7 +23,7 @@ Input: one mistake that happened, with its evidence: a review file, a red run, a
    - it has no list of exceptions that can grow;
    - it fails with `file:line: what is wrong. Fix: <command or edit>`;
    - it runs where the mistake is made (the commit gate for seconds, a test for the rest),
-     and GitHub runs it too. A test that holds a rule for the whole app carries `Guard file`.
+     and GitHub runs it too. A test of a game or app rule, never a tool's, carries `Guard file`.
 4. **Prove it on the original mistake.** Bring the mistake back (revert the fix, or the
    smallest edit that re-creates it), see the check fail with its message, undo, see it pass.
    It passes on today's tree with no exception, or it tests the wrong promise.

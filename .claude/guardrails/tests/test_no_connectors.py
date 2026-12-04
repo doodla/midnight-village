@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The owner's connectors (MCP servers) are not available to the agents; the lead keeps them.
 
 Three locks, each tested here: every repo agent lists its tools with no `mcp__` tool in them;

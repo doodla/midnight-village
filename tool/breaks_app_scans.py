@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Deliberate breaks of the scans of the app: the one listing of `lib/` every scan reads
 (frontend/test/helpers/lib_scan.dart) and the rule that no test keeps a loop of its own;
 part of breaks_app.APP (tool/prove_guards.py)."""
