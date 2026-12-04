@@ -208,7 +208,7 @@ def _take_choose(
         # follow-up and to the close): the one role-dependent step of a request.
         if window == 1 and acting == "Doppelganger" and reading is not None:
             night_window._resolve_doppelganger_look(game)
-            settled.tell_at_opening(game, window)
+            settled.tell_after_the_look(game)
         if readiness._night_ready_to_close(game):
             night_flow._close_or_defer(game)
         return []

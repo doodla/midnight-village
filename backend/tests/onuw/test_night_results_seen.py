@@ -134,25 +134,26 @@ class TestSeenCount:
     def test_an_ack_cannot_cover_a_result_that_is_not_visible_yet(
         self, make_night
     ) -> None:
-        """The Doppelganger's look is listed while window 1 is open; as the Minion
-        her follow-up (no choice: the close runs it) only once it closes: an ack
-        sent before that is clamped to what she can see, so the follow-up is still
-        shown after a restart."""
+        """The Doppelganger's look is listed from window 1; as the Insomniac her
+        look at her own card only once window 2 closes: an ack sent before that is
+        clamped to what she can see, so the dawn look is still shown after a
+        restart."""
         night = make_night(
-            {"d": "Doppelganger", "m": "Minion", "w": "Werewolf", "v": "Villager"},
+            {"d": "Doppelganger", "i": "Insomniac", "w": "Werewolf", "v": "Villager"},
             ["Robber", "Tanner", "Hunter"],
             night_min_window_seconds=5,
         )
         night.start()
-        night.post("d", "peek_player", {"player_id": night.users["m"].id})
-        assert night.refresh().current_wave == 1  # it waits out its minimum
+        night.post("d", "peek_player", {"player_id": night.users["i"].id})
+        night.fire_timer(1)
+        assert night.refresh().current_wave == 2
         assert len(me(night, "d")["night_results"]) == 1  # the look only
 
         early = ack(night, "d", {"seen": 2})
 
         assert early.data == {"night_results_seen": 1}
-        night.fire_timer(1)
-        assert night.refresh().current_wave == 2
+        night.fire_timer(2)
+        assert night.refresh().phase == Phase.DISCUSSION
         assert len(me(night, "d")["night_results"]) == 2
         assert me(night, "d")["night_results_seen"] == 1  # the follow-up is unseen
         assert ack(night, "d", {"seen": 2}).data == {"night_results_seen": 2}

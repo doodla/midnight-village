@@ -24,7 +24,7 @@ from django.urls import reverse
 
 import pytest
 
-from apps.onuw import choose_night, night_window
+from apps.onuw import choose_night, night_window, settled
 from apps.onuw.engine.night import settled_at_choose
 from apps.onuw.models import Phase
 from tests.onuw.night_rules_reference import POOL
@@ -272,7 +272,7 @@ def test_a_resent_followup_of_a_doppelganger_gets_the_same_result(make_night) ->
     assert night.role_of("dop").night_action_data == stored
 
 
-def test_a_phone_with_nothing_to_choose_that_chooses_anyway_learns_nothing(
+def test_a_phone_with_nothing_to_choose_that_chooses_anyway_changes_nothing(
     make_night,
 ) -> None:
     night = make_night(
@@ -291,14 +291,15 @@ def test_a_phone_with_nothing_to_choose_that_chooses_anyway_learns_nothing(
     picks = [{"player_id": night.users["seer"].id}]
     for name in ("wolf", "wolf2", "minion", "mason", "mason2", "insomniac"):
         assert not night.turn_open(name), name
+        told = night.me(name)["night_results"]
+        early = night.role_of(name).night_action_data.get("early_2")
         reply = night.choose(name, picks)
         assert reply.status_code == 200, name
-        assert reply.json()["night_results"] == [], name
+        assert reply.json()["night_results"] == told, name
         assert reply.json()["chooses_left"] == 0, name
-        assert night.me(name)["night_results"] == [], name
-        assert not any(
-            k.startswith("early_") for k in night.role_of(name).night_action_data
-        )
+        assert night.me(name)["night_results"] == told, name
+        assert night.role_of(name).night_action_data.get("early_2") == early, name
+    assert night.me("insomniac")["night_results"] == []
     assert night.refresh().phase == Phase.NIGHT  # the Seer has not chosen yet
 
 
@@ -331,7 +332,7 @@ def test_a_result_that_cannot_be_settled_early_is_logged_not_swallowed(
     def broken(*_: Any, **__: Any) -> Any:
         raise RuntimeError("cannot resolve")
 
-    monkeypatch.setattr(choose_night, "resolve_wave", broken)
+    monkeypatch.setattr(settled, "resolve_wave", broken)
     with caplog.at_level(logging.ERROR):
         reply = night.choose("seer", [{"player_id": night.users["wolf"].id}])
 

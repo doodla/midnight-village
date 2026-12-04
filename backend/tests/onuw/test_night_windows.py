@@ -368,11 +368,13 @@ class TestResultsOnlyWhenTheWindowCloses:
         night.post("insomniac", "none")
         night.post("villager", "none")
 
-        # The Robber has not chosen: the window is open. Only the Seer's look,
-        # settled at her choose, shows; nothing is resolved or logged.
+        # The Robber has not chosen: the window is open. Only what is settled
+        # shows (the Seer's look from her choose, the pack from the opening);
+        # nothing is resolved or logged.
         assert night.refresh().phase == Phase.NIGHT
-        for name in ("wolf_a", "wolf_b", "insomniac"):
-            assert night.results(name) == [], name
+        assert night.results("insomniac") == []
+        for name in ("wolf_a", "wolf_b"):
+            assert [r["action_type"] for r in night.results(name)] == ["see_team"]
         assert [r["action_type"] for r in night.results("seer")] == ["peek_player"]
         for name in ("wolf_a", "wolf_b", "seer", "insomniac"):
             assert "wave_2_result" not in night.role_of(name).night_action_data

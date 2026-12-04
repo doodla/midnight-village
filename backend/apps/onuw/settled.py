@@ -7,7 +7,7 @@ it from then on. Two moments fix one:
 
 * a choose (``choose_night``): the Seer, the Robber, the Troublemaker, the Drunk, a
   lone Werewolf's centre look, the Doppelganger's follow-up as any of them;
-* the opening of a turn that has nothing to choose (``tell_at_opening``): the teams.
+* the opening of a turn that has nothing to choose (``tell``): the teams.
   A Werewolf in a pack, the Minion and a Mason see their team when window 2 opens; a
   Doppelganger who copied one of them when that role wakes (window 2, or right after
   her look for the Minion, whose turn is hers alone in window 1). The teams come from
@@ -65,12 +65,10 @@ def entry(
     return resolved.action_log[-1].to_dict()
 
 
-def tell_at_opening(game: Game, window: int) -> None:
-    """Every phone with nothing to choose in ``window`` whose result is settled is
-    given it now: called when a window opens, and in window 1 once the
-    Doppelganger's look has given her a role. The Game row is locked. One read, and
-    one write when anyone is told."""
-    rows = list(PlayerRole.objects.filter(game=game))
+def tell(game: Game, window: int, rows: list[PlayerRole]) -> list[PlayerRole]:
+    """Every phone of ``rows`` (the whole table) with nothing to choose in
+    ``window`` whose result is settled is given it, in memory: the rows told,
+    for the caller to write."""
     state = basics.game_state_from(game, rows)
     key = turns.early_key(window)
     told: list[PlayerRole] = []
@@ -85,5 +83,12 @@ def tell_at_opening(game: Game, window: int) -> None:
         if settled is not None:
             pr.night_action_data = {**pr.night_action_data, key: settled}
             told.append(pr)
-    if told:
+    return told
+
+
+def tell_after_the_look(game: Game) -> None:
+    """In window 1, once the Doppelganger's look has given her a role: her copy of
+    the Minion is told its team. The Game row is locked."""
+    rows = list(PlayerRole.objects.filter(game=game))
+    if told := tell(game, 1, rows):
         PlayerRole.objects.bulk_update(told, ["night_action_data"])
