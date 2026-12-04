@@ -95,8 +95,9 @@ class SkinField extends StatelessWidget {
       minHeight: _paper ? paperHeight : codeHeight,
     );
     final hintColor = _paper ? skin.paper.quietText : ground.quietText;
-    // The cursor blinks twice a second while the field has the focus: in its
-    // own repaint boundary, a blink repaints the field and not the screen.
+    // The cursor blinks twice a second while the field has the focus. In its
+    // own repaint boundary a blink repaints the field alone in the phone apps;
+    // on the web every frame draws the whole screen, boundary or not.
     final field = RepaintBoundary(
       child: TextField(
         controller: controller,
