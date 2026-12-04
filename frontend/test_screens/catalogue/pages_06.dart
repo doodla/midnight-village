@@ -34,6 +34,15 @@ final _pages06 = <ScreenEntry>[
     '-follow-up': pumpNightFollowUp,
     '-chosen-seen': const _NoMain(_done, pumpNightChosenSeen),
     '-robber-chosen-seen': const _NoMain(_done, pumpNightRobberChosenSeen),
+    '-robber-kept-at-dawn': const _KeptAtDawn(pumpNightRobberKeptAtDawn),
+    '-robber-kept-at-dawn-x1.6': const _KeptAtDawn(
+      pumpNightRobberKeptAtDawn,
+      scale: 1.6,
+    ),
+    '-robber-kept-at-dawn-still': const _KeptAtDawn(
+      pumpNightRobberKeptAtDawnStill,
+    ),
+    '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
     '-3': pumpNightThree,
     '-4': pumpNightFour,
     '-9': pumpNightNine,
