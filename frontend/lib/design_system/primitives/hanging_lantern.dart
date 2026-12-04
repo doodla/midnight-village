@@ -477,7 +477,8 @@ class _Smoke extends CustomPainter {
 /// a control. It is let down out, with its one curl of smoke, while
 /// anything is lost ([LostRegistration]) and no [LostSign] with its "Try
 /// again", nor a `Waiting`, shows a lantern; when nothing is lost any more
-/// it relights and is drawn up, and only then gives its room back.
+/// it relights and is drawn up, and only then gives its room back. It never
+/// widens [child]: the foot's own alignment still places its buttons.
 class LanternHook extends StatefulWidget {
   const LanternHook({super.key, required this.child});
 
@@ -533,19 +534,15 @@ class _LanternHookState extends State<LanternHook> {
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (_shown)
         Padding(
           padding: const EdgeInsets.only(bottom: Space.sm),
-          child: Center(
-            heightFactor: 1,
-            child: HangingLantern(
-              lit: !_down,
-              down: _down,
-              cord: Space.xs,
-              onUp: () => setState(() => _shown = false),
-            ),
+          child: HangingLantern(
+            lit: !_down,
+            down: _down,
+            cord: Space.xs,
+            onUp: () => setState(() => _shown = false),
           ),
         ),
       widget.child,
