@@ -170,6 +170,7 @@ def _vote_moved(plan: Plan, off: dict[str, Any], onto: dict[str, Any]) -> None:
     script_check(off["first_votes"][plan.wavering] != viewer, "it always did")
 
 
+@pytest.mark.privacy_wide
 @pytest.mark.parametrize(("kind", "plan"), CASES)
 def test_a_hidden_card_never_changes_what_a_seat_is_told(
     kind: str, plan: Plan, seen_by: Callable[[int], Seat]
@@ -206,6 +207,7 @@ def test_a_hidden_card_never_changes_what_a_seat_is_told(
     assert difference is None, f"seat {viewer} learns {what}: {difference}"
 
 
+@pytest.mark.privacy_wide
 @pytest.mark.parametrize("seat", sorted(VIEWERS.values()))
 def test_the_comparison_sees_what_the_viewer_may_know(
     seat: int, seen_by: Callable[[int], Seat]
@@ -277,6 +279,7 @@ def _routes() -> set[str]:
     return {f"{m} {route_of(path)}" for path in paths for m in methods_of(path)}
 
 
+@pytest.mark.privacy_wide
 def test_every_route_and_frame_reaches_a_viewer_or_says_why_it_carries_no_card(
     seen_by: Callable[[int], Seat],
 ) -> None:

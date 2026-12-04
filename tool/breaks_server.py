@@ -420,6 +420,25 @@ TEST_TOOLS: tuple[Break, ...] = (
         ),
         expect="no longer run",
     ),
+    Break(
+        name="T4_the_privacy_cases_job_dropped_from_the_wall",
+        promise="guards-hold",
+        why="the viewers' games, which a plain run leaves out, keep their own job but"
+        " 'Backend Checks' stops needing it, so no required check runs them",
+        edits=(
+            Edit(
+                ".github/workflows/backend-tests.yml",
+                "    needs: [backend, privacy-wide]\n",
+                "    needs: [backend]\n",
+                within="  backend-checks:",
+            ),
+        ),
+        tests=(
+            "backend/tests/test_left_out_runs_on_github.py::test_every_test_a_plain_run"
+            "_leaves_out_is_run_by_a_required_github_check",
+        ),
+        expect="run by no required GitHub check",
+    ),
 )
 
 SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS + TEST_TOOLS
