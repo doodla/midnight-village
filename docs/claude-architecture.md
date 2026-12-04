@@ -103,7 +103,8 @@ failure of some other rule proves nothing about the one the break is for.
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule
-stands pictures in as words (`test_speed_verdict.py`'s `MapAnswers`); a Pillow test is skipped and proves no break.
+stands pictures in as words (`test_speed_verdict.py`'s `MapAnswers`), and a trace as a few fake threads
+(`test_chrome_bench.py`'s `DrawingTest`); a Pillow test is skipped and proves no break.
 
 **As GitHub's backend job runs it.** That job has no Flutter, so `tool/guardrail_run.py` runs its tests with Flutter and Dart
 off PATH (`tool/path_without.py`; `.claude/guardrails/tests/test_guardrail_run.py`): a test that runs them fails on a builder's

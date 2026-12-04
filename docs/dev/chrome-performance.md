@@ -20,13 +20,18 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
 
 ### The try-it builds
 
-Each is built and served the way its link is (both settings are in the build's stamp):
+`PHONE_FRAMES_LINK=<name>` builds and serves a link the way the deploy does. Its flags and headers
+come from the one list of links, `frontend/tool/try_it_build.sh`. Like the deploy, it adds `--no-web-resources-cdn`
+and no service worker; unlike it, the app is served at `/`, not `/<name>/`.
 
-- `/next/` (wasm, served cross-origin isolated):
-  `PHONE_FRAMES_FLAGS="--wasm" PHONE_FRAMES_HEADERS="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless" just phone-frames --cpu 4 --games 1 --out f.json`
-- `/next-msaa/`: `PHONE_FRAMES_DEFINES="flutter.canvaskit.msaa=true" just phone-frames --cpu 4 --games 1 --out f.json`
-- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS=--wasm --head-env "PHONE_FRAMES_HEADERS=..."`
+- `/next/` (wasm, served cross-origin isolated): `PHONE_FRAMES_LINK=next just phone-frames --cpu 4 --games 1 --out f.json`
+- `/next-msaa/`: `PHONE_FRAMES_LINK=next-msaa just phone-frames --cpu 4 --games 1 --out f.json`
+- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_LINK=next`
   (`--base-env` sets the other side; each side gets only its own settings).
+
+The flags name the build's folder and are in its stamp; headers are not, since they do not change the build.
+A build without a link takes `PHONE_FRAMES_FLAGS` (split at spaces, no quotes) and
+`PHONE_FRAMES_HEADERS="Name: value; Name: value"` (a value cannot hold `;`).
 
 The wasm build draws on a thread of its own (the drawing thread). causes.py prints
 `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);

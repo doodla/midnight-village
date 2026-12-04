@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
 sys.path.insert(0, str(FRAMES))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_server  # noqa: E402
 import checks  # noqa: E402
 import moments  # noqa: E402
 import page_probe  # noqa: E402
@@ -308,20 +309,24 @@ def share(a, b):
 
 class MapPage:
     """A page whose screen is drawn after its semantics: each crop shows the next
-    screen (a picture here is the words it shows); `there`: the words in semantics."""
+    screen (a picture here is the words it shows); `there`: the words in semantics;
+    `ys`: where they are, one per look (the last one stays)."""
 
     measuring = False
     inflight = 0
     sent = ()
 
-    def __init__(self, screens, there):
-        self.screens, self.there = list(screens), there
+    def __init__(self, screens, there, ys):
+        self.screens, self.there, self.ys = list(screens), there, list(ys)
         page = self
 
         class Inner:
             async def evaluate(self, js, arg=None):
                 if js == page_probe.FIND_ANY:
-                    return {**FOOTER, "role": "button"} if page.there else None
+                    if not page.there:
+                        return None
+                    y = page.ys.pop(0) if len(page.ys) > 1 else page.ys[0]
+                    return {**FOOTER, "y": y, "role": "button"}
                 if "window.__pf.seen" in js:
                     return {"Play again": 1.0}
                 return 1e9
@@ -341,8 +346,9 @@ class MapPage:
         return "Play again"
 
 
-def mapped(screens, there=False, how="event"):
-    page = MapPage(screens, there)
+def mapped(screens, there=False, how="event", ys=(FOOTER["y"],)):
+    """The answer the map pass keeps: (the words its picture shows, its box's y)."""
+    page = MapPage(screens, there, ys)
     r = moments.Run(Args(), page, None, {}, False)
 
     async def trigger():
@@ -359,14 +365,14 @@ def mapped(screens, there=False, how="event"):
     ):
         asyncio.run(getattr(r, how)("end board", trigger, ["Play again"]))
     answer = r.expect["end board"]["answer"]
-    return answer and base64.b64decode(answer["png"]).decode()
+    return answer and (base64.b64decode(answer["png"]).decode(), answer["box"]["y"])
 
 
 class MapAnswers(unittest.TestCase):
     def test_an_answer_in_semantics_before_it_is_drawn_is_kept_once_drawn(self):
         # g1 Drunk's end board: semantics said "Play again" while the vote still showed.
         after = ["4 of 4 locked", "4 of 4 locked", "Play again", "Play again"]
-        self.assertEqual(mapped(["1 of 4 locked", *after]), "Play again")
+        self.assertEqual(mapped(["1 of 4 locked", *after])[0], "Play again")
 
     def test_an_answer_that_never_changes_is_not_kept(self):
         with mock.patch.object(checks, "ANSWER_DRAWN_MOST", 0.2):
@@ -374,7 +380,61 @@ class MapAnswers(unittest.TestCase):
 
     def test_an_answer_already_on_the_screen_before_the_step_is_kept(self):
         # g1 Drunk's "night -> talk": a wait that checks the talk its last tap brought.
-        self.assertEqual(mapped(["Play again"], there=True, how="wait"), "Play again")
+        got = mapped(["Play again"], there=True, how="wait")
+        self.assertEqual(got[0], "Play again")
+
+    def test_an_answer_still_moving_is_kept_only_once_it_has_settled(self):
+        frames = ["1 of 4 locked", "Play again, moving", "Play again", "Play again"]
+        self.assertEqual(mapped(frames)[0], "Play again")
+
+    def test_an_answer_whose_box_still_moves_is_kept_where_it_stops(self):
+        frames = ["1 of 4 locked", "Play again"]
+        self.assertEqual(mapped(frames, ys=[900, 870, 847])[1], 847)
+
+
+class AppServer(unittest.TestCase):
+    """app_server.py: the one check of PHONE_FRAMES_HEADERS, and a link's settings."""
+
+    def test_headers_as_a_try_it_link_writes_them(self):
+        said = "Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"
+        self.assertEqual(
+            app_server.headers(said),
+            [
+                ("Cross-Origin-Opener-Policy", "same-origin"),
+                ("Cross-Origin-Embedder-Policy", "credentialless"),
+            ],
+        )
+        self.assertEqual(app_server.headers(" ; "), [])
+
+    def test_bad_headers_are_refused_before_anything_is_sent(self):
+        for said, why in (
+            ("A: b\nX-Bad: c", "line break"),
+            ("A: b\n; Bad", "line break"),
+            ("A: b\r", "line break"),
+            ("CSP: default-src 'self'; connect-src http://x", "no header name"),
+            (": v", "no header name"),
+            ("A:  ", "no value"),
+            ("Bad", "no ':'"),
+        ):
+            with self.subTest(said=said), self.assertRaises(ValueError) as e:
+                app_server.headers(said)
+            self.assertIn(why, str(e.exception))
+        with mock.patch("sys.stdout"):
+            self.assertEqual(app_server.main(["check", "Bad"]), 2)
+
+    def test_a_links_flags_and_headers_come_from_the_deploys_own_list(self):
+        script = ROOT / "frontend" / "tool" / "try_it_build.sh"
+        flags, headers = app_server.link(script, "next")
+        self.assertEqual(flags, "--wasm")
+        self.assertIn(
+            ("Cross-Origin-Opener-Policy", "same-origin"), app_server.headers(headers)
+        )
+        self.assertEqual(
+            app_server.link(script, "next-msaa"),
+            ("--dart-define=flutter.canvaskit.msaa=true", ""),
+        )
+        with self.assertRaises(ValueError):
+            app_server.link(script, "nope")
 
 
 class TheCommand(unittest.TestCase):

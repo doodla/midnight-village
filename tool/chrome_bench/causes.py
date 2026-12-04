@@ -141,12 +141,16 @@ def worker_said(part):
         return "no drawing thread"
     if part["worker_busy_ms"] is None:
         return "drawing thread busy NOT IN THE TRACE"
-    return (
-        f"drawing thread busy {part['worker_busy_ms']} ms: by kind "
-        + "; ".join(f"{k} {v}" for k, v in part["worker_kinds_ms"].items())
-        + "; by part "
-        + "; ".join(f"{k} {round(v)}" for k, v in part["worker_groups_ms"].items())
-    )
+    said = [f"drawing thread busy {part['worker_busy_ms']} ms"]
+    for label, values in (
+        ("by kind", part["worker_kinds_ms"]),
+        ("by part", part["worker_groups_ms"]),
+    ):
+        if values:
+            said.append(
+                f"{label} " + "; ".join(f"{k} {round(v)}" for k, v in values.items())
+            )
+    return ": ".join(said[:2]) + "".join(f"; {s}" for s in said[2:])
 
 
 def show(rows):

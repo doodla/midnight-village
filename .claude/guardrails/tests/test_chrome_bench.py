@@ -457,6 +457,56 @@ class MomentsTest(unittest.TestCase):
         self.assertEqual(row["worker_busy_ms"], 100)
 
 
+class Worker:
+    def __init__(self, end):
+        self.end = end
+
+    def last_end(self):
+        return self.end
+
+
+class TwoWorkers:
+    """A trace of two drawing threads in the page's process (pid 1), ending at
+    `ends` µs, each busy 100 ms and sampled 2 ms in one part."""
+
+    def __init__(self, ends, partial=True):
+        self.partial = partial
+        self.names = {(1, t): "DedicatedWorker thread" for t in range(5, 5 + len(ends))}
+        self.threads = {k: Worker(e) for k, e in zip(self.names, ends, strict=True)}
+
+    def kinds(self, w, a, b):
+        return {"running the app's code": 100_000.0}
+
+    def groups(self, pid, tid, a, b):
+        return {"drawing library: the rest": 2.0}
+
+    def functions(self, pid, tid, a, b, top):
+        return []
+
+
+class DrawingTest(unittest.TestCase):
+    """causes.drawing and its line: every drawing thread counts, a 0 is a 0."""
+
+    def drawing(self, trace):
+        causes = by_path.load(BENCH / "causes.py")
+        return causes, causes.drawing(trace, 1, 0, 1000, 5)
+
+    def test_one_drawing_thread_ending_early_makes_the_number_unknown(self):
+        _, got = self.drawing(TwoWorkers([5000, 500]))
+        self.assertIsNone(got["worker_busy_ms"])
+        _, got = self.drawing(TwoWorkers([5000, 500], partial=False))
+        self.assertEqual(got["worker_busy_ms"], 200)
+
+    def test_every_drawing_threads_parts_are_added_up(self):
+        _, got = self.drawing(TwoWorkers([5000, 5000]))
+        self.assertEqual(got["worker_groups_ms"], {"drawing library: the rest": 4.0})
+
+    def test_a_drawing_thread_that_did_nothing_says_0_not_unknown(self):
+        causes, _ = self.drawing(TwoWorkers([5000]))
+        idle = {"worker_busy_ms": 0, "worker_kinds_ms": {}, "worker_groups_ms": {}}
+        self.assertEqual(causes.worker_said(idle), "drawing thread busy 0 ms")
+
+
 class CausesMainTest(unittest.TestCase):
     """causes.main on a tiny trace and raw json: its exit code and what it says."""
 

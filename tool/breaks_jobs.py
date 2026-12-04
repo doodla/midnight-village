@@ -231,6 +231,90 @@ BENCH: tuple[Break, ...] = (
             f"{GUARDRAILS}/test_speed_verdict.py::MapAnswers.test_an_answer_in_semantics_before_it_is_drawn_is_kept_once_drawn",
         ),
     ),
+    Break(
+        name="an_answer_is_kept_while_it_still_moves",
+        promise="the-wall",
+        why="the map pass keeps the first picture that differs from before the step,"
+        " mid-animation, so the measured pass never sees that picture again",
+        edits=(
+            Edit(
+                "tool/phone_frames/checks.py",
+                "    return previous is not None and differs(previous, now) <= ANSWER_DIFF",
+                "    return True",
+                within="drawn",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_speed_verdict.py::MapAnswers.test_an_answer_still_moving_is_kept_only_once_it_has_settled",
+        ),
+    ),
+    Break(
+        name="a_moved_answer_box_counts_as_settled",
+        promise="the-wall",
+        why="the crop at one place is compared with the crop at another, so an answer"
+        " still sliding in is kept where it was a moment ago",
+        edits=(
+            Edit(
+                "tool/phone_frames/moments.py",
+                "then = then if was == box else None",
+                "then = then",
+                within="Run._answer",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_speed_verdict.py::MapAnswers.test_an_answer_whose_box_still_moves_is_kept_where_it_stops",
+        ),
+    ),
+    Break(
+        name="one_drawing_thread_speaks_for_all",
+        promise="the-wall",
+        why="in a cut trace a drawing thread that ended early is counted as idle while"
+        " another still runs, a number too small said as fact",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "any(w is None or b > w.last_end() for w in workers)",
+                "all(w is None or b > w.last_end() for w in workers)",
+                within="drawing",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::DrawingTest.test_one_drawing_thread_ending_early_makes_the_number_unknown",
+        ),
+    ),
+    Break(
+        name="a_drawing_threads_parts_are_dropped",
+        promise="the-wall",
+        why="the drawing thread's parts (app, drawing library, browser calls) are"
+        " always empty, so its line never says what the time went to",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                "            groups[g] += ms",
+                "            pass",
+                within="drawing",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::DrawingTest.test_every_drawing_threads_parts_are_added_up",
+        ),
+    ),
+    Break(
+        name="a_true_zero_is_said_not_in_the_trace",
+        promise="the-wall",
+        why="a drawing thread that really did nothing is reported as unknown",
+        edits=(
+            Edit(
+                "tool/chrome_bench/causes.py",
+                '    if part["worker_busy_ms"] is None:',
+                '    if not part["worker_busy_ms"]:',
+                within="worker_said",
+            ),
+        ),
+        tests=(
+            f"{BENCH_TESTS}::DrawingTest.test_a_drawing_thread_that_did_nothing_says_0_not_unknown",
+        ),
+    ),
 )
 
 JOBS: tuple[Break, ...] = (
