@@ -6,6 +6,7 @@ no part covers. Its hold time is read from the code (`hold_ms`), never typed her
 """
 
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,14 +106,15 @@ PARTS = [
 
 
 def flutter_root():
-    import shutil
 
-    flutter = shutil.which("flutter")
-    if not flutter:
+    done = subprocess.run(
+        [str(ROOT / "tool" / "flutter_root.sh")], capture_output=True, text=True
+    )
+    if done.returncode != 0:
         raise LookupError(
             "no flutter on PATH: the Flutter SDK's hold time cannot be read"
         )
-    return Path(flutter).resolve().parents[1]
+    return Path(done.stdout.strip())
 
 
 def hold_ms(part):
