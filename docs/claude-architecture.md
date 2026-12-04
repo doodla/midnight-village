@@ -137,7 +137,7 @@ Its pictures draw only when a changed file is one they are drawn from (`tool/dra
 keep main's side once per machine and draw several at once (`test_handover_pictures.py`). A
 key in use is locked, so another run's prune skips it; main's picture missing is a failure,
 never "new". Changed files players see that no state draws are named "Seen by players, not
-drawable here".
+drawable here". Its sheets hold a page in memory at a time (`test_handover_sheet.py`).
 
 ## Adding a check
 
