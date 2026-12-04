@@ -11,8 +11,8 @@
 #                 samples being up to date, then the migration tests against the
 #                 real migrations, then the .claude/ guardrail, gate-routing and
 #                 workflow tests)
-#   just prove-guards   (each deliberate break of the server and the tools, in a copy of
-#                 the tree, fails the tests of the guard that holds its promise)
+#   just prove-guards --reached   (each deliberate break of the server and the tools the
+#                 change reaches, every one at night, fails its guard's tests)
 #   just previous-build-check   (when a migration is in the change: main's tests on
 #                 the database this change's migrations build)
 # and, as a job of its own beside it (the tiers a plain run leaves out, backend/tests/tiers.py):
@@ -33,6 +33,9 @@ on:
     # re-runs the check (test_workflows.py).
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
+  # every break once a night, not only those a change reaches (main-red.yml says a failure)
+  schedule:
+    - cron: "17 3 * * *"
 
 # A newer push to the same pull request cancels the run still in progress (never on main).
 concurrency:
@@ -115,14 +118,14 @@ jobs:
           PYTEST_ADDOPTS: --junitxml=build/junit.xml
         run: just test
 
-      # Each of the server's and the tools' deliberate breaks, in a copy of the tree,
-      # must fail its guard's tests; every guard file must kill one (tool/prove_guards.py).
+      # Each deliberate break of the server and the tools this change reaches (every one
+      # at night), in a copy of the tree, must fail its guard's tests (tool/prove_guards.py).
       # It reads the description too: a break removed or left surviving is named there.
       - name: The guards bite
         if: ${{ !cancelled() }}
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-        run: just prove-guards --runner backend,guardrails,cmd
+        run: just prove-guards --runner backend,guardrails,cmd --reached
 
       # A pull request that edits a guard test (a rule held for the whole app) must
       # say so and why in its description. Does nothing on a push to main.

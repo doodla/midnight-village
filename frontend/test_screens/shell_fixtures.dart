@@ -528,8 +528,8 @@ Future<void> pumpVoteWaiting(WidgetTester tester) => _shell(
   holdMe: true,
 );
 
-/// 08 while its `/me/` cannot be read: "One moment" with "Try again", in the
-/// talk's own frame.
+/// 08 while its `/me/` cannot be read: the lantern out with "Try again", in
+/// the talk's own frame.
 Future<void> pumpTalkWaitFailing(WidgetTester tester) async {
   final setup = await ShellSetup.pump(
     tester,
@@ -540,10 +540,10 @@ Future<void> pumpTalkWaitFailing(WidgetTester tester) async {
   await setup.settle(tester);
 }
 
-/// A game on screen when the phone loses the server: "One moment" over the
-/// top, the seat and the screen as they were (the socket down, the fetches
-/// failing).
-Future<void> _offline(WidgetTester tester, ShellSetup setup) async {
+/// A game on screen when the phone loses the server: the screen's own
+/// lantern let down, out, at the top in the middle, the seat and the screen
+/// as they were (the socket down, the fetches failing).
+Future<void> goOffline(WidgetTester tester, ShellSetup setup) async {
   setup.socket(connected: false);
   setup.failMe();
   setup.resume();
@@ -553,19 +553,100 @@ Future<void> _offline(WidgetTester tester, ShellSetup setup) async {
 /// 06 with the phone offline.
 Future<void> pumpNightOffline(WidgetTester tester) async {
   final setup = await _shell(tester, sheet.recordedMe('me_choose_prompt_seer'));
-  await _offline(tester, setup);
+  await goOffline(tester, setup);
 }
 
 /// 08 with the phone offline.
 Future<void> pumpTalkOffline(WidgetTester tester) async {
   final setup = await pumpTalkSeer(tester);
-  await _offline(tester, setup);
+  await goOffline(tester, setup);
 }
 
 /// 09 with the phone offline.
 Future<void> pumpVoteOffline(WidgetTester tester) async {
   final setup = await pumpVoteOpen(tester);
-  await _offline(tester, setup);
+  await goOffline(tester, setup);
+}
+
+/// 04 with the phone offline, as the deal lands.
+Future<void> pumpYourCardOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_look_stage'),
+    learned: const {},
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpNightTenLongOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.tableOf(
+      sheet.recordedMe('me_choose_prompt_drunk'),
+      add: 1,
+      rename: sheet.longNames,
+    ),
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpTalkResultsSeenOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_talk_results_seen'),
+    learned: Cue.values.toSet(),
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpTalkTenLongOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.tableOf(
+      sheet.recordedMe('me_discussion_choose_drunk'),
+      add: 1,
+      rename: sheet.longNames,
+    ),
+    learned: Cue.values.toSet(),
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpVoteTenLongOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.tableOf(
+      sheet.recordedMe('me_voting_unpicked'),
+      add: 5,
+      rename: _tenLongNames,
+    ),
+    learned: Cue.values.toSet(),
+  );
+  await goOffline(tester, setup);
+}
+
+/// 08's wait, its `/me/` not yet answered, with the game's socket down:
+/// the wait's own lantern, lit, and no other.
+Future<void> pumpTalkWaitingSocketDown(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_discussion_choose_seer'),
+    learned: Cue.values.toSet(),
+    holdMe: true,
+  );
+  await goOffline(tester, setup);
+}
+
+/// 09's wait, its `/me/` not yet answered, with the game's socket down:
+/// the wait's own lantern, lit, and no other.
+Future<void> pumpVoteWaitingSocketDown(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_voting_unpicked'),
+    learned: Cue.values.toSet(),
+    holdMe: true,
+  );
+  await goOffline(tester, setup);
 }
 
 /// 04 when "Ready" got no answer: "Not sent." with "Try again".
@@ -617,6 +698,6 @@ void _noRetry() {}
 Future<void> pumpYourCardWaiting(WidgetTester tester) =>
     _pumpFrame(tester, const CardWait(failing: false, onRetry: _noRetry));
 
-/// 04's wait while the game cannot be read: "One moment" with "Try again".
+/// 04's wait while the game cannot be read: the lantern out, "Try again".
 Future<void> pumpYourCardWaitFailing(WidgetTester tester) =>
     _pumpFrame(tester, const CardWait(failing: true, onRetry: _noRetry));

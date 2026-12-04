@@ -329,24 +329,41 @@ const inventory = <PartEntry>[
   ),
   // ---- Waiting
   PartEntry(
-    'Pending / BusyMark',
-    'primitives/pending.dart',
-    plain: 'the control sinks with a small lantern in its padding',
+    'BusyGlow',
+    'primitives/busy_glow.dart',
+    plain:
+        'the control sinks and is lit from inside, a warm light under its words',
     paper: 'the same, on the control\'s own paper',
+  ),
+  PartEntry(
+    'HangingLantern',
+    'primitives/hanging_lantern.dart',
+    built: ['PaperLantern'],
+    plain:
+        'a paper lantern on its cord from behind the edge above; lit, '
+        'it swings gently; out, one curl of smoke, then still',
+    paper: 'the same',
   ),
   PartEntry(
     'Waiting',
     'primitives/waiting_sign.dart',
-    built: ['PaperLantern'],
-    plain: 'three paper lanterns on cords, lit one after another',
+    built: ['HangingLantern'],
+    plain: 'one paper lantern let down on its cord, lit and swinging gently',
+    paper: 'the same; failing, it goes out beside a pinned "Try again" scrap',
+  ),
+  PartEntry(
+    'LostSign',
+    'primitives/notice.dart',
+    built: ['HangingLantern', 'PaperScrap'],
+    plain:
+        'the screen\'s lantern goes out; a "Try again" scrap where a retry is',
     paper: 'the same',
   ),
   PartEntry(
     'PaperLantern',
     'primitives/paper_lantern.dart',
     plain: 'a cut-paper lantern with a warm glow',
-    paper:
-        'cut from paper: a cord strip, filled ribs, no outline; the busy mark a punched lantern whose flame is a hole',
+    paper: 'cut from paper: a cord strip, filled ribs, no outline',
   ),
   // ---- Scanner
   PartEntry(
@@ -480,6 +497,9 @@ const inventory = <PartEntry>[
 /// Files in `primitives/` that are not a component a player sees as one: what
 /// they are, so a new file must say.
 const notAComponent = <String, String>{
+  'primitives/pending.dart':
+      'what a tapped control is doing (busy, done, its own words): the control '
+      'draws it with BusyGlow, it draws nothing of its own',
   'primitives/countdown.dart':
       'what a clock counts and its tick (Countdown and the tick that reads it): the clock '
       'primitives draw it, it draws nothing of its own',
@@ -503,7 +523,11 @@ const notAComponent = <String, String>{
   'primitives/fit_line.dart': 'text fitting; draws only words',
   'primitives/finger_hold.dart':
       'a hold timed from the finger; a gesture, draws nothing',
+  'primitives/kit_pieces.dart':
+      'which widgets are pieces of the kit; draws nothing',
   'primitives/lantern_pool.dart': 'the lantern\'s light on the ground',
+  'primitives/screen_lantern.dart':
+      'where the screen\'s own lantern hangs, over the screen; what it lets down is HangingLantern',
   'primitives/layered_art.dart': 'the layered village art',
   'primitives/mood.dart': 'the dressed screen\'s light behind everything',
   'primitives/nudge.dart': 'a short shake; draws nothing',

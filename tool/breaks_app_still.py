@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The app's deliberate breaks of the promise that a screen stands still unless it is touched
 (tool/prove_guards.py; the rest of the app's are in breaks_app.py, which ends with these)."""
 

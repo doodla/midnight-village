@@ -30,6 +30,7 @@ import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/truncated_text.dart';
+import '../../../helpers/said.dart';
 
 // 09 choosing and giving (feel.md, "Vote (09)"): a finger on a slip sinks it
 // the frame it lands, a pick lifts it, a vote stamps a seal on it and turns its
@@ -555,12 +556,12 @@ void main() {
       s.failPost('/vote/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       s.answerPost('/vote/', 'game/vote_self', status: 400);
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       await s.settle(tester);
       expectChoosable(tester);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
   });

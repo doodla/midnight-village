@@ -10,12 +10,12 @@ import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/elevation.dart';
 import '../skin/skin.dart';
+import 'busy_glow.dart';
 import 'cut_paper.dart';
 import 'fit_line.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
 import 'primary_button_kinds.dart';
-import 'secondary_button.dart' show BusyMark;
 
 // A caller that makes this button can name what its label is.
 export '../copy/copy.dart' show Words;
@@ -28,7 +28,8 @@ export 'primary_button_kinds.dart';
 /// screen is a button that acts, and a finished step never looks like a gate
 /// or a thing to tap. A label ending in [checkMark] is drawn with the check
 /// before the words, in every phase. [busy] keeps a ready button filled and
-/// readable but shows that the action is on its way and ignores more taps.
+/// readable, pressed in and lit from inside ([BusyGlow]) while the action is
+/// on its way, and ignores more taps.
 ///
 /// The night board's Choose waits as a slot ([PrimaryButton.locked] with
 /// `slot`): the spec's outline with no fill (copy rule 10), cut into the
@@ -371,6 +372,10 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
+                    if (widget.busy)
+                      Positioned.fill(
+                        child: BusyGlow(colour: context.ground.paper),
+                      ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: Space.xl,
@@ -395,14 +400,6 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                         ),
                       ),
                     ),
-                    // Busy: the mark turns in the button's own end padding, so
-                    // the label keeps its place and its line (it never wraps
-                    // for the mark).
-                    if (widget.busy)
-                      PositionedDirectional(
-                        end: Space.sm,
-                        child: BusyMark(size: Space.xl, color: ink),
-                      ),
                   ],
                 ),
               ),

@@ -13,10 +13,12 @@ import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'art_picture.dart';
 import 'cut_title.dart';
+import 'hanging_lantern.dart';
 import 'layered_art.dart';
 import 'mood.dart';
 import 'paper_light.dart';
 import 'scene_arrival.dart';
+import 'screen_lantern.dart';
 
 part 'screen_frame_layout.dart';
 
@@ -33,7 +35,7 @@ enum TopArtLayout {
 
   /// A backdrop behind the whole top of the screen (S04 your card): 520 tall,
   /// the body from 52, fading from 300.
-  backdrop(height: 520, bodyTop: 52, fadeFrom: 300),
+  backdrop(height: 520, bodyTop: 52, fadeFrom: 300, edge: 322),
 
   /// A scene placed by the page alone (S01 Join and the opening wait): the
   /// whole picture at the page's width, its foot [artFoot] above the body's
@@ -56,6 +58,7 @@ enum TopArtLayout {
     required this.fadeFrom,
     this.veil = 0,
     this.artFoot = 0,
+    this.edge = 0,
   });
 
   final double height;
@@ -68,6 +71,10 @@ enum TopArtLayout {
   /// How much of the ground lies over the whole picture (0 none), for a
   /// picture that must stay behind what is written on it.
   final double veil;
+
+  /// Where the picture's lower edge stands, below the body's top (0: it has
+  /// none): a lantern hung there hangs from it (`LanternEdge`).
+  final double edge;
 }
 
 /// Marks everything built under a [ScreenFrame]: the context a sheet or a
@@ -244,7 +251,10 @@ class ScreenFrame extends StatelessWidget {
     final safeTop = MediaQuery.paddingOf(context).top;
     final art = topArt;
     final scene = topScene;
-    final slot = topSlot;
+    final slot = switch (topSlot) {
+      final slot? => LanternEdge(child: slot),
+      null => null,
+    };
 
     final padded = bleed
         ? EdgeInsets.zero
@@ -305,11 +315,7 @@ class ScreenFrame extends StatelessWidget {
                           Space.gutter,
                           0,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: actionGap,
-                          children: actions,
-                        ),
+                        child: _actions,
                       ),
                   ],
                 ),
@@ -343,6 +349,14 @@ class ScreenFrame extends StatelessWidget {
               ),
             ),
           ),
+          if (layout.edge > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: layout.bodyTop + layout.edge + safeTop,
+              child: const LanternEdge(child: SizedBox.expand()),
+            ),
           if (slot == null)
             Padding(
               padding: padded.copyWith(top: layout.bodyTop + safeTop),
@@ -402,15 +416,21 @@ class ScreenFrame extends StatelessWidget {
       fitsHeight
           ? Padding(
               padding: EdgeInsets.only(bottom: bottom),
-              child: top,
+              child: LanternEdge(child: top),
             )
           : _ScrollBody(
               fadeTo: _fade(context, colors),
               bottom: bottom,
-              child: top,
+              child: LanternEdge(child: top),
             ),
     );
   }
+
+  Widget get _actions => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: actionGap,
+    children: actions,
+  );
 
   /// The [slot], and under it [rest]: a body that sizes itself to the
   /// height is given what is left under the slot.
@@ -433,56 +453,56 @@ class ScreenFrame extends StatelessWidget {
 
   Widget _scaffold(BuildContext context, Ground colors, Widget main) {
     final light = _moodKind(context);
-    final stack = Stack(
-      fit: StackFit.expand,
-      children: [
-        if (light != null)
-          Mood(
-            kind: light,
-            // A screen with a picture of its own has no need of the village
-            // behind it.
-            scene: topArt == null && topScene == null,
-            light: moodLight,
-          ),
-        if (backdrop case final backdrop?)
+    final stack = ScreenLantern(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (light != null)
+            Mood(
+              kind: light,
+              // A screen with a picture of its own has no need of the village
+              // behind it.
+              scene: topArt == null && topScene == null,
+              light: moodLight,
+            ),
+          if (backdrop case final backdrop?)
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: maxWidth),
+                child: IgnorePointer(child: backdrop),
+              ),
+            ),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: maxWidth),
-              child: IgnorePointer(child: backdrop),
-            ),
-          ),
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: maxWidth),
-            // The top runs under the status bar: each kind of top clears it
-            // by itself (above).
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: main),
-                if (actions.isNotEmpty &&
-                    !(actionsFollow && topArtLayout == TopArtLayout.fill))
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.gutter,
-                        Space.xs,
-                        Space.gutter,
-                        Space.screenBottom,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: actionGap,
-                        children: actions,
+              // The top runs under the status bar: each kind of top clears it
+              // by itself (above).
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // A lost sign among the actions hangs from the foot of what
+                  // the body shows, or where the body is cut off when it runs on.
+                  Expanded(child: LanternEdge(child: main)),
+                  if (actions.isNotEmpty &&
+                      !(actionsFollow && topArtLayout == TopArtLayout.fill))
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.gutter,
+                          Space.xs,
+                          Space.gutter,
+                          Space.screenBottom,
+                        ),
+                        child: _actions,
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
     return Scaffold(
       backgroundColor: colors.ground,

@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The server's deliberate breaks (tool/prove_guards.py). The first sixteen are the correctness
 audit's of 28 November 2026 (B1 to B12 here, F1 and F3 in breaks_app.py), kept under their
 audit names."""
@@ -400,6 +399,7 @@ TEST_TOOLS: tuple[Break, ...] = (
             "backend/tests/core/test_forked_servers.py::test_a_forked_child_runs_thread"
             "_sensitive_work_after_the_parent_started_its_thread",
         ),
+        tier="tool",
     ),
     Break(
         name="T3_a_case_main_ran_dropped_from_the_two_deal_list",
@@ -475,6 +475,7 @@ TEST_TOOLS: tuple[Break, ...] = (
             "_leaves_base_as_it_was",
         ),
         expect="changed base's ['REST_FRAMEWORK'] in place",
+        tier="tool",
     ),
 )
 
