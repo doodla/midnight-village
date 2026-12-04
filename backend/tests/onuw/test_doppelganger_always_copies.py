@@ -12,13 +12,17 @@ she then owes follows that role's own out-of-time rule. Nobody else learns anyth
 """
 
 import json
+import logging
+import re
 from typing import Any
 
+from django.db import connection
 from django.urls import reverse
 
 import pytest
 from rest_framework import status
 
+from apps.core.models import User
 from apps.onuw import night_results, night_window
 from apps.onuw.models import Phase, PlayerRole
 from tests.onuw.stages import staged
@@ -44,8 +48,20 @@ def uid(night: Night, name: str) -> int:
 
 
 def seeded_target(night: Night, seed: int = SEED, her: str = "d") -> int:
-    others = [u.id for n, u in night.users.items() if n != her]
-    return night_window.doppelganger_timeout_player_id(seed, uid(night, her), others)
+    """The player the server looks at for her: a seat drawn from the seed and her
+    seat (``night.users`` is in seat order)."""
+    seated = list(night.users)
+    seat = night_window.doppelganger_timeout_seat(seed, seated.index(her), len(seated))
+    return uid(night, seated[seat])
+
+
+def ids_from(first: int) -> None:
+    """The next players made get ids from ``first`` on."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT setval(pg_get_serial_sequence(%s, 'id'), %s, false)",
+            [User._meta.db_table, first],
+        )
 
 
 def name_of(night: Night, user_id: int) -> str:
@@ -73,10 +89,10 @@ def holder(night: Night, role: str) -> str:
     )
 
 
-def her_log(night: Night) -> list[dict[str, Any]]:
+def her_log(night: Night, her: str = "d") -> list[dict[str, Any]]:
     night.refresh()
     return [
-        e for e in night.game.night_actions_log if e["player_id"] == uid(night, "d")
+        e for e in night.game.night_actions_log if e["player_id"] == uid(night, her)
     ]
 
 
@@ -94,24 +110,38 @@ def table(make_night):
 
 
 class TestTheSeededPick:
-    def test_the_same_seed_and_player_always_give_the_same_player(self) -> None:
-        picks = {
-            night_window.doppelganger_timeout_player_id(7, 3, [9, 1, 5, 4])
-            for _ in range(20)
-        }
+    def test_the_same_seed_and_seat_always_give_the_same_seat(self) -> None:
+        picks = {night_window.doppelganger_timeout_seat(7, 3, 6) for _ in range(20)}
         assert len(picks) == 1
 
-    def test_the_order_the_others_are_listed_in_changes_nothing(self) -> None:
-        first = night_window.doppelganger_timeout_player_id(7, 3, [9, 1, 5, 4])
-        assert night_window.doppelganger_timeout_player_id(7, 3, [4, 5, 1, 9]) == first
-
-    def test_it_is_always_another_player_and_reaches_every_one(self) -> None:
-        others = [11, 12, 13, 14, 15]
+    def test_it_is_always_another_seat_and_reaches_every_one(self) -> None:
         picks = {
-            night_window.doppelganger_timeout_player_id(seed, 10, others)
-            for seed in range(80)
+            night_window.doppelganger_timeout_seat(seed, 2, 6) for seed in range(80)
         }
-        assert picks == set(others)
+        assert picks == {0, 1, 3, 4, 5}
+
+    def test_the_same_seats_copy_the_same_seat_whatever_the_player_ids(
+        self, make_night
+    ) -> None:
+        def copied_seat(first: int, tag: str) -> int:
+            ids_from(first)
+            night = make_night(
+                {f"{n}{tag}": role for n, role in TABLE.items()},
+                CENTER,
+                night_wave_seconds=60,
+            )
+            night.start()
+            night.host_close_window()
+            target = her_log(night, her=f"d{tag}")[0]["targets"]["player_id"]
+            seat = night.role_of(name_of(night, target)).seat
+            assert seat is not None
+            return seat
+
+        seats = [
+            copied_seat(first, tag)
+            for first, tag in ((1000, "A"), (2097, "B"), (5201, "C"), (7003, "D"))
+        ]
+        assert seats == [seats[0]] * 4
 
 
 class TestHerTimeRunsOut:
@@ -132,6 +162,17 @@ class TestHerTimeRunsOut:
         assert look["made_by_server"] is True
         copied = night.role_of(name_of(night, target)).original_role
         assert night.role_of("d").night_action_data["copied_role"] == copied
+
+    def test_the_pick_is_written_to_the_server_log_too(self, table, caplog) -> None:
+        night = table()
+        night.start()
+        target = seeded_target(night)
+
+        with caplog.at_level(logging.INFO, logger="apps.onuw.night_window"):
+            night.fire_timer(1)
+
+        said = f"the Doppelganger {uid(night, 'd')} at player {target} "
+        assert [r for r in caplog.records if said in r.getMessage()]
 
     def test_she_is_shown_whom_she_copied_and_that_the_server_chose(
         self, table
@@ -287,6 +328,22 @@ class TestALookThatHoldsNoOtherPlayer:
 
         assert night.results("d")[1]["revealed_info"]["role"] == "Werewolf"
 
+    def test_with_window_one_not_fixed_a_copied_seer_holds_it_for_her_follow_up(
+        self, make_night
+    ) -> None:
+        # Window 1 closes when she is done (no fixed length): as after a chosen
+        # look at a Seer, she now owes the Seer's look, and the window waits for it.
+        night = make_night(TABLE, CENTER, night_wave_seconds=60)
+        deal_target(night, "Seer")
+        night.start()
+
+        night.choose("d", [])
+
+        assert night.refresh().current_wave == 1
+        assert night.prompt("d")["role_acting_as"] == "Seer"
+        night.choose("d", [{"player_id": uid(night, holder(night, "Werewolf"))}])
+        assert night.refresh().current_wave == 2
+
 
 class TestNoCopyIsLost:
     def test_a_look_sent_after_window_one_closed_is_refused_and_she_has_copied(
@@ -312,41 +369,84 @@ class TestNoCopyIsLost:
         assert "copied_role" in night.role_of("d").night_action_data
 
 
+TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?")
+
+
+def as_seats(night: Night, said: Any) -> str:
+    """``said`` as JSON with everything that names this run in place of the seats:
+    player ids, names, tokens, socket groups, the game and the lobby (a run is made
+    with its own accounts), and every time (the runs are not made at the same
+    moment)."""
+    text = TIME.sub("<time>", json.dumps(said, sort_keys=True, default=str))
+    game_id = str(night.game.id)
+    marks = {game_id: "<game>", night.game.id.hex[:12]: "<game>"}
+    marks[night.game.lobby.code] = "<lobby>"
+    marks[f"game_{game_id}"] = "<the table's group>"
+    for seat, name in enumerate(night.users):
+        user, row = night.users[name], night.role_of(name)
+        marks[f"game_{game_id}_player_{user.id}"] = f"<the group of seat {seat}>"
+        for mark in (user.display_name, user.username, row.token, str(user.id)):
+            if mark:
+                marks[mark] = f"<seat {seat}>"
+    for mark in sorted(marks, key=len, reverse=True):
+        text = re.sub(rf"(?<![\w-]){re.escape(mark)}(?![\w-])", marks[mark], text)
+    return text
+
+
 class TestNobodyElseLearnsIt:
-    def test_the_others_see_and_hear_what_they_would_after_a_chosen_look(
+    """Her copy reaches another phone only as the card game says it does (a
+    Werewolf, Minion or Mason sees her as a teammate). Whether she chose it, sent a
+    look that held nobody, or ran out of time, every other phone reads and hears
+    the same, to the last byte, through the whole night and into the talk."""
+
+    def play(self, make_night: Any, path: str, tag: str, first: int) -> str:
+        ids_from(first)
+        # No Drunk: the server's swap for a Drunk is seeded by player id.
+        table = {
+            f"{name}{tag}": "Robber" if role == "Drunk" else role
+            for name, role in TABLE.items()
+        }
+        night = make_night(
+            table,
+            CENTER,
+            night_wave_seconds=60,
+            night_doppelganger_window_seconds=15,
+        )
+        her = f"d{tag}"
+        others = [n for n in night.users if n != her]
+        group = f"game_{night.game.id}_player_{uid(night, her)}"
+        target = deal_target(night, "Werewolf", her=her)
+        said: list[Any] = []
+        heard = len(night.recorder.events)  # one recorder for every run
+
+        def look() -> None:
+            said.append([night.me(n) for n in others])
+
+        night.start()
+        if path == "she chose":
+            night.choose(her, [{"player_id": uid(night, target)}])
+        elif path == "her look held nobody":
+            night.choose(her, [])
+        look()
+        night.fire_timer(1)
+        assert night.refresh().current_wave == 2
+        look()
+        night.choose(f"seer{tag}", [{"player_id": uid(night, her)}])
+        night.choose(f"drunk{tag}", [{"player_id": uid(night, her)}])
+        if night.refresh().phase == Phase.NIGHT:
+            night.fire_timer(2)
+        assert night.refresh().phase == Phase.DISCUSSION
+        look()
+        said.append([(g, e) for g, e in night.recorder.events[heard:] if g != group])
+        return as_seats(night, said)
+
+    def test_the_others_read_and_hear_the_same_whoever_made_her_look(
         self, make_night
     ) -> None:
-        def play(chosen: bool, tag: str) -> str:
-            # No Drunk: the server's swap for one is seeded by player id.
-            table = {
-                f"{name}{tag}": "Robber" if role == "Drunk" else role
-                for name, role in TABLE.items()
-            }
-            night = make_night(table, CENTER, night_wave_seconds=60)
-            her = night.users[f"d{tag}"].id
-            target = uid(night, deal_target(night, "Werewolf", her=f"d{tag}"))
-            before = len(night.recorder.events)
-            night.start()
-            if chosen:
-                night.choose(f"d{tag}", [{"player_id": target}])
-            if night.refresh().current_wave == 1:
-                night.host_close_window()
-            assert night.refresh().current_wave == 2
-            heard = [
-                e["type"]
-                for g, e in night.recorder.events[before:]
-                if not g.endswith(f"_{her}")
-            ]
-            # Each player by the card they were dealt: the seeded pick differs.
-            dealt = {n: night.role_of(n).original_role for n in night.users}
-            seen = {
-                dealt[n]: night.results(n)
-                for n in night.users
-                if dealt[n] != "Doppelganger"
-            }
-            said = json.dumps([heard, seen], sort_keys=True)
-            for name in sorted(dealt, key=len, reverse=True):
-                said = said.replace(night.display_name(name), dealt[name])
-            return said
+        chose = self.play(make_night, "she chose", "Q", 1000)
+        nobody = self.play(make_night, "her look held nobody", "Z", 3000)
+        ran_out = self.play(make_night, "her time ran out", "X", 6000)
 
-        assert play(chosen=False, tag="Q") == play(chosen=True, tag="Z")
+        assert '"teammate_names": ["<seat 0>"]' in chose  # a teammate sees her
+        assert nobody == chose
+        assert ran_out == chose

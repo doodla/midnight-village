@@ -90,11 +90,11 @@ def center(index: int) -> dict[str, int]:
 
 def seeded_copy(night: Night, her: str = "dop") -> PlayerRole:
     """The player the server looks at for her when her look holds no other player."""
-    others = [u.id for n, u in night.users.items() if n != her]
-    target = night_window.doppelganger_timeout_player_id(
-        night.game.random_seed, pid(night, her), others
+    seated = list(night.users)  # in seat order
+    seat = night_window.doppelganger_timeout_seat(
+        night.game.random_seed, seated.index(her), len(seated)
     )
-    return PlayerRole.objects.get(game=night.game, user_id=target)
+    return PlayerRole.objects.get(game=night.game, user=night.users[seated[seat]])
 
 
 SELF = {"self": True}

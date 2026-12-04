@@ -125,17 +125,15 @@ def drunk_timeout_center_index(
     return rng.randrange(center_size)
 
 
-def doppelganger_timeout_player_id(
-    random_seed: int, player_id: int, other_ids: list[int]
-) -> int:
-    """The player whose card the server looks at for a Doppelganger who did not.
+def doppelganger_timeout_seat(random_seed: int, her_seat: int, players: int) -> int:
+    """The seat whose card the server looks at for a Doppelganger who did not.
 
-    Seeded like the Drunk's (``drunk_timeout_center_index``): the game seed, a
-    fixed label and her id, over the other players in id order, so a replay of
-    the same game picks the same player.
+    Drawn from the game seed, a fixed label and her seat, over the other seats in
+    seat order: like a practice player's draw (``engine.practice``), a replay of
+    the same game, even with other accounts in the same seats, picks the same seat.
     """
-    rng = random.Random(f"{random_seed}:doppelganger-timeout:{player_id}")  # noqa: S311 (seeded, not secret)
-    return rng.choice(sorted(other_ids))
+    rng = random.Random(f"{random_seed}:doppelganger-timeout:{her_seat}")  # noqa: S311 (seeded, not secret)
+    return rng.choice([seat for seat in range(players) if seat != her_seat])
 
 
 def _timeout_action(game: Game, player_id: int, role_acting_as: str) -> NightAction:
@@ -150,12 +148,15 @@ def _timeout_action(game: Game, player_id: int, role_acting_as: str) -> NightAct
     or skipped default.
     """
     if role_acting_as == "Doppelganger":
-        others = [
-            pid
-            for pid in game.player_roles.values_list("user_id", flat=True)
-            if pid != player_id
-        ]
-        target = doppelganger_timeout_player_id(game.random_seed, player_id, others)
+        seated = list(
+            game.player_roles.order_by("seat", "user_id").values_list(
+                "user_id", flat=True
+            )
+        )
+        seat = doppelganger_timeout_seat(
+            game.random_seed, seated.index(player_id), len(seated)
+        )
+        target = seated[seat]
         return NightAction(
             player_id=player_id,
             role_acting_as=role_acting_as,
@@ -333,6 +334,14 @@ def _resolve_doppelganger_look(game: Game) -> bool:
     with transaction.atomic():
         persist_wave_results(game, new_state, results, 1)
     copied = new_state.doppelganger_copied_role.get(pr.user_id)
+    if look.made_by_server:
+        logger.info(
+            "game %s: the server looks for the Doppelganger %s at player %s "
+            "(a seat drawn from the game seed)",
+            game.id,
+            pr.user_id,
+            look.targets.get("player_id"),
+        )
     return copied is not None and get_doppelganger_followup_wave(copied) == 1
 
 
@@ -348,8 +357,10 @@ def _collect_window_actions(game: Game, window: int) -> list[NightAction]:
     for pid in get_wave_actors(game, window):
         pr = player_roles[pid]
         role_acting_as = _determine_acting_role(pr, window)
-        if role_acting_as is None:
-            continue  # Already fully resolved earlier (the Doppelganger's look).
+        if role_acting_as in (None, "Doppelganger"):
+            # Nothing to do in this window, or her look: that is
+            # ``_resolve_doppelganger_look``'s alone, made before the close collects.
+            continue
         data = pr.night_action_data
         if (
             pr.has_acted

@@ -235,6 +235,10 @@ The swap resolves when the window closes, exactly where a chosen swap would, and
 (the center slot, never the card). It is logged in the night actions log as an ordinary `swap_with_center` entry carrying `"made_by_server": true`.
 The action prompt never offers the Drunk a "skip" (`action_types` is only `swap_with_center`) and the server refuses one.
 
+**Doppelganger's look on timeout.** The player is drawn by a dedicated RNG seeded from the game seed, the fixed label `doppelganger-timeout`
+and her seat, over the other seats in seat order: a replay with other accounts in the same seats copies the same seat.
+It is logged in the night actions log (`peek_player`, `"made_by_server": true`) and in the server log.
+
 ## Timer Model (Digital Implementation)
 
 In the physical game, the narrator counts to approximately 10 after each role call. In the digital app:

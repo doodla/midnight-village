@@ -345,8 +345,11 @@ class TestDoppelgangerAsDrunk:
     ) -> None:
         night = make_night(self.DOPPEL, CENTER, night_wave_seconds=60)
         her = night.users["d"].id
-        others = [u.id for n, u in night.users.items() if n != "d"]
-        target = night_window.doppelganger_timeout_player_id(SEED, her, others)
+        seated = list(night.users)  # in seat order
+        seat = night_window.doppelganger_timeout_seat(
+            SEED, seated.index("d"), len(seated)
+        )
+        target = night.users[seated[seat]].id
         rows = PlayerRole.objects.filter(game=night.game)
         swapped = rows.get(user_id=target).original_role
         rows.filter(user=night.users["dr"]).update(
