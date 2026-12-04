@@ -31,6 +31,8 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
+    # `edited`: the prove-guards step reads the description, so fixing it re-runs the check.
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
     inputs:
       update_goldens:
@@ -93,6 +95,8 @@ jobs:
       # guard's tests (tool/breaks_app.py; the server's run in "Backend Checks").
       - name: The app's guards bite
         if: ${{ !cancelled() }}
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: just prove-guards --runner flutter
 
   # ─── Release has no debug toolbar ──────────────────────────────────────────

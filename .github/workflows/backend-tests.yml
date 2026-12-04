@@ -29,7 +29,8 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
-    # `edited`: the guard-edits step reads the description, so fixing it re-runs the check.
+    # `edited`: the guard-edits and prove-guards steps read the description, so fixing it
+    # re-runs the check (test_workflows.py).
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
@@ -116,8 +117,11 @@ jobs:
 
       # Each of the server's and the tools' deliberate breaks, in a copy of the tree,
       # must fail its guard's tests; every guard file must kill one (tool/prove_guards.py).
+      # It reads the description too: a break removed or left surviving is named there.
       - name: The guards bite
         if: ${{ !cancelled() }}
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: just prove-guards --runner backend,guardrails,cmd
 
       # A pull request that edits a guard test (a rule held for the whole app) must
