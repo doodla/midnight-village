@@ -16,9 +16,10 @@
 BACKEND_TEST_INPUTS="docs/specs/onuw/recommended-setups.md"   # tests/onuw/test_auto_deck.py
 
 # GitHub's required checks that `just gate-full` does not run, and why: they need a
-# browser driver or packages set up only there. Every other check's recipes are in the
-# full steps below (guardrails/tests/test_gate_full.py holds both against the workflows).
-GATE_FULL_SKIPS="Integration Tests|Web page smoke"
+# browser driver, packages or (Android build) the Android SDK set up only there. Every
+# other check's recipes are in the full steps below (guardrails/tests/test_gate_full.py
+# holds both against the workflows).
+GATE_FULL_SKIPS="Integration Tests|Web page smoke|Android build"
 
 # The functions a hook needs; a hook that sourced this file checks they exist
 # (gate_require) and blocks if not, so a broken gate never lets a commit through.
@@ -89,7 +90,7 @@ gate_extra() {
       uv --version 2>/dev/null
       backend/.venv/bin/python --version 2>/dev/null ;;
     frontend)
-      flutter_root="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)" 2>/dev/null)")")"
+      flutter_root="$(tool/flutter_root.sh 2>/dev/null)"
       cat "$flutter_root/bin/cache/flutter.version.json" 2>/dev/null
       cat "$flutter_root/bin/cache/dart-sdk/version" 2>/dev/null ;;
     guardrails)

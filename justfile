@@ -540,6 +540,10 @@ test-backend *args:
 flutter-test-times *args:
     {{frontend_just}} flutter-test-times {{args}}
 
+# (frontend) GitHub's "Android build" runs it on every pull request. Same addresses as build-android.
+android-check *args:
+    {{frontend_just}} android-check {{args}}
+
 # (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
 test-privacy-wide *args:
     {{backend_just}} test-privacy-wide {{args}}

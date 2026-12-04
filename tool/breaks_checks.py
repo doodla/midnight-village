@@ -2,9 +2,18 @@
 """Deliberate breaks of the fast checks `just check` runs (tool/check_file_sizes.py,
 astral_only.py): part of breaks_tools.TOOLS (tool/prove_guards.py)."""
 
+import re
+from pathlib import Path
+
 from breaks_kit import Break, Edit
 
 GUARDRAILS = ".claude/guardrails/tests"
+# Flutter's pin, read the way the guard reads it, so the break below still applies after
+# the pin moves.
+PIN = re.search(
+    r"(?m)^  flutter: (\d+\.\d+\.\d+)",
+    (Path(__file__).resolve().parents[1] / "frontend" / "pubspec.yaml").read_text(),
+)
 
 CHECKS: tuple[Break, ...] = (
     Break(
@@ -242,6 +251,125 @@ CHECKS: tuple[Break, ...] = (
         tests=(
             "backend/tests/core/test_deployed_check.py"
             "::test_each_file_the_build_config_names_must_be_served_as_itself",
+        ),
+    ),
+    Break(
+        name="a_flutter_setup_with_its_own_version",
+        promise="the-wall",
+        why="a workflow sets up Flutter from its own version instead of the pubspec's pin:"
+        " that job tests another Flutter than the app ships on",
+        edits=(
+            Edit(
+                ".github/workflows/android-download.yml",
+                "flutter-version-file: frontend/pubspec.yaml",
+                'flutter-version: "stable"',
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_every_flutter_setup_reads_the_pubspec",
+        ),
+    ),
+    Break(
+        name="the_web_build_reads_the_pin_its_own_way",
+        promise="the-wall",
+        why="the Vercel build reads Flutter's version with its own line instead of"
+        " flutter_pin.sh: the first `flutter:` line of the pubspec, which may not be the pin",
+        edits=(
+            Edit(
+                "frontend/tool/vercel_build.sh",
+                "bash tool/flutter_pin.sh pubspec.yaml",
+                "sed -n 's/^  flutter: *//p' pubspec.yaml",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_the_scripts_that_fetch_flutter_use_the_reader",
+        ),
+    ),
+    Break(
+        name="the_pin_reader_takes_any_flutter_line",
+        promise="the-wall",
+        why="flutter_pin.sh reads a `flutter:` line outside `environment:` (the SDK"
+        " dependency's): the pin it hands Vercel and the bootstrap may be no version",
+        edits=(
+            Edit(
+                "frontend/tool/flutter_pin.sh",
+                "inside && /^[[:space:]]+flutter:/",
+                "/^[[:space:]]+flutter:/",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_the_reader_takes_the_environment_pin_and_nothing_else",
+        ),
+    ),
+    Break(
+        name="the_sdk_root_skips_the_shim",
+        promise="the-wall",
+        why="tool/flutter_root.sh takes the shim's own folder for the SDK: the commit"
+        " gate keys a pass on no Flutter, the tap/hold check reads no hold time",
+        edits=(
+            Edit(
+                "tool/flutter_root.sh",
+                'if [ "$(basename "$real")" = flutter_shim.sh ]; then',
+                "if false; then",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_the_sdk_root_is_the_one_flutter_runs_here",
+        ),
+    ),
+    Break(
+        name="mains_pictures_kept_across_flutters",
+        promise="the-wall",
+        why="main's pictures are kept under a key without its Flutter: a branch that"
+        " moves Flutter compares against pictures another Flutter drew",
+        edits=(
+            Edit(
+                "tool/drawn_from.py",
+                "    digest.update(flutter_version(flutter_for(pin_at(root, commit))).encode())\n",
+                "",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_handover_pictures.py::DrawnFrom"
+            ".test_main_keeps_its_key_until_a_file_it_is_drawn_from_changes",
+        ),
+    ),
+    Break(
+        name="an_apk_with_a_second_signer_passes",
+        promise="the-wall",
+        why="the Android build's signature check accepts an APK that a second key also"
+        " signed",
+        edits=(
+            Edit(
+                "frontend/tool/apk_signed_by_release_key.sh",
+                "| tr 'A-F' 'a-f' | sort -u)\"",
+                "| tr 'A-F' 'a-f' | sort -u | head -1)\"",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::ApkSignature"
+            ".test_another_key_or_a_second_signer_fails",
+        ),
+    ),
+    Break(
+        name="flutters_version_written_twice",
+        promise="the-wall",
+        why="a doc states the Flutter version beside the pin: the next upgrade moves the"
+        " pin and leaves the doc saying the old one",
+        edits=(
+            Edit(
+                "docs/dev/environment.md",
+                None,
+                f"\nThe container runs Flutter {PIN.group(1) if PIN else 'unknown'}.\n",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_the_pin_is_written_in_no_other_tracked_file",
         ),
     ),
 )
