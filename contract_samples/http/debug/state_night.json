@@ -133,6 +133,14 @@
     "5": false,
     "6": false
   },
+  "vote_no_one": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": false,
+    "5": false,
+    "6": false
+  },
   "results": null,
   "pending_timers": [
     "wave:2"

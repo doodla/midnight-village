@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
+import '../../../../design_system/primitives/coiled_rope.dart';
 import '../../../../design_system/primitives/death_mark.dart';
 import '../../../../design_system/primitives/one_light.dart';
 import '../../../../design_system/primitives/paper_pin.dart';
@@ -29,6 +30,14 @@ BoardPaper paperOf(EndCardLook look) => switch (look) {
 /// What a screen reader says for a card: the name (and that it is you, or the
 /// Hunter's pick), the role (and the dealt one), won, hanged, the votes.
 String spokenCard(EndCard c, EndBoardPlan plan) {
+  if (c.noOne) {
+    return [
+      EndCopy.cardName.fill({'name': c.name}),
+      EndCopy.votes.fill({
+        'names': c.tags.map((t) => t.name).join(EndCopy.listComma),
+      }),
+    ].join(' ');
+  }
   final hunter = plan.picks.where((p) => p.pickId == c.id).firstOrNull;
   final words = [
     if (c.you)
@@ -169,7 +178,27 @@ class EndCardView extends StatelessWidget {
   /// filling a card of [up]'s size (as wide as the card, the art as wide as
   /// the paper lets it), untilted (the twin turns it).
   static Widget faceOf(EndCard c, EndBoardPlan plan, {Rect? up, Rect? litAt}) =>
-      up != null
+      c.noOne
+      ? BoardCard(
+          name: c.name,
+          role: c.face,
+          strip: '',
+          paper: BoardPaper.noOne,
+          size: c.rect.size,
+          portraitWidth: c.portraitWidth,
+          rect: litAt ?? c.rect,
+          angle: c.angle,
+          headerHeight: c.header,
+          stripHeight: c.stripHeight,
+          semantics: spokenCard(c, plan),
+          picture: Center(
+            child: CoiledRope(
+              size:
+                  EndMetrics.portraitHeight(c.portraitWidth) * EndMetrics.rope,
+            ),
+          ),
+        )
+      : up != null
       ? BoardCard(
           name: c.name,
           role: c.face,
@@ -256,7 +285,11 @@ class EndCardView extends StatelessWidget {
               top: local(c.rect).dy,
               width: c.rect.width,
               height: c.rect.height,
-              child: driver == null ? face : revealCardTurn(driver, c, face),
+              child: driver == null
+                  ? face
+                  : c.noOne
+                  ? on(RevealBeat.grow, face)
+                  : revealCardTurn(driver, c, face),
             ),
             if (c.ribbonRect != null)
               Positioned(

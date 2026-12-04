@@ -11,7 +11,7 @@ import 'paper_light.dart';
 /// ([EndPiece.seal]) pressed with YOUR OWN sigil, in grey, as if the wax had
 /// taken it. It is [size] across (30 on the end board), and the one thing on
 /// the board that differs from phone to phone. Plain, it is the sigil alone.
-/// (Not [PaperSeal]: that one is the padlock stamped on a locked vote.)
+/// (Not [PaperSeal]: that one is the red seal stamped on a given vote.)
 class YouSeal extends StatelessWidget {
   const YouSeal({super.key, required this.token, this.size = 30});
 

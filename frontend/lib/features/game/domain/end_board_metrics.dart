@@ -54,6 +54,9 @@ abstract final class EndMetrics {
   static const tagRoom = 28.0;
 
   static double portraitHeight(double width) => width * 3 / 4;
+
+  /// No one's coiled rope, as a share of its portrait's height.
+  static const rope = 0.82;
   static double cardHeight(
     double portraitWidth, {
     double header = headerHeight,

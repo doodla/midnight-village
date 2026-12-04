@@ -7,6 +7,7 @@ import '../skin/art_set.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
+import 'coiled_rope.dart';
 import 'fit_line.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
@@ -26,15 +27,18 @@ import 'you_tag.dart';
 ///   frame it lands ([Pressable], by paint alone).
 /// - [picked]: lifted, with the paper mark on its corner (in a picked tag's
 ///   navy wax, so it stands off the bone): chosen, not yet final (the amber
-///   plaque under the board still asks to lock it).
-/// - [sealed]: the vote locked on this player (the owner's red row and seal,
+///   plaque under the board still asks to give it).
+/// - [sealed]: the vote given to this row (the owner's red row and seal,
 ///   22 November 2026): the slip is cut in dried-blood red with bone words,
 ///   and a [PaperSeal] lands on the sigil's lower corner (in place at once on
 ///   a slip that opened sealed). The one red here that is not the Werewolf
-///   team's, and only on a locked vote.
-/// - [dimmed]: once locked, every other slip lies down into the felt (the
-///   paper solid, its shadow gone) and its sigil and name dim alike.
+///   team's, and only on a given vote.
+/// - [dimmed]: lies down into the felt (the paper solid, its shadow gone)
+///   and its sigil and name dim alike.
 /// - [practice]: "Practice" after the name, on its line.
+///
+/// [VoteSlip.noOne] is the board's last row: night-blue paper with bone
+/// words, "No one", and a [CoiledRope] where the sigil sits.
 class VoteSlip extends StatefulWidget {
   const VoteSlip({
     super.key,
@@ -47,7 +51,20 @@ class VoteSlip extends StatefulWidget {
     this.dimmed = false,
     this.practice = false,
     this.onTap,
-  });
+  }) : noOne = false;
+
+  const VoteSlip.noOne({
+    super.key,
+    this.size = PlayerRowSize.compact,
+    this.stretch = 0,
+    this.picked = false,
+    this.sealed = false,
+    this.dimmed = false,
+    this.onTap,
+  }) : token = null,
+       name = VoteCopy.noOne,
+       practice = false,
+       noOne = true;
 
   final TokenId? token;
   final String name;
@@ -59,6 +76,7 @@ class VoteSlip extends StatefulWidget {
   final bool sealed;
   final bool dimmed;
   final bool practice;
+  final bool noOne;
   final VoidCallback? onTap;
 
   /// The seal's width as a share of the sigil's ([PlayerRow]'s).
@@ -100,14 +118,22 @@ class _VoteSlipState extends State<VoteSlip> {
     final skin = context.skin;
     final ground = context.ground;
     const part = PaperPart.scrap;
-    final ink = w.sealed ? ground.onDanger : PaperPiece.inkOf(context, part);
+    final night = w.noOne && !w.sealed;
+    final ink = w.sealed
+        ? ground.onDanger
+        : night
+        ? skin.night.text
+        : PaperPiece.inkOf(context, part);
     final style = w.size.nameStyle(skin.typography).copyWith(color: ink);
     final tokenSize = w.size.token.size;
     final seal = tokenSize * VoteSlip.sealShare;
     final sigil = Stack(
       clipBehavior: Clip.none,
       children: [
-        PlayerToken(w.token, size: w.size.token, ringColor: ink),
+        if (w.noOne)
+          CoiledRope(size: tokenSize)
+        else
+          PlayerToken(w.token, size: w.size.token, ringColor: ink),
         // Stamped inside the sigil's lower right corner, so it never hangs
         // below the paper or reaches the name.
         if (w.sealed)
@@ -155,7 +181,11 @@ class _VoteSlipState extends State<VoteSlip> {
       pressed: w.dimmed,
       press: press,
       lifted: w.picked,
-      fill: w.sealed ? ground.danger : null,
+      fill: w.sealed
+          ? ground.danger
+          : night
+          ? skin.night.panel
+          : null,
       duration: Motion.within(context, Motion.quick),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: w.size.height + w.stretch),
@@ -174,7 +204,7 @@ class _VoteSlipState extends State<VoteSlip> {
     );
     return Semantics(
       label: w.name,
-      value: w.sealed ? VoteCopy.locked : null,
+      value: w.sealed ? VoteCopy.voted : null,
       button: _tappable ? true : null,
       selected: _tappable || w.sealed ? w.picked || w.sealed : null,
       enabled: w.dimmed ? false : null,

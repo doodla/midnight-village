@@ -1,0 +1,342 @@
+{
+  "winning_teams": [
+    "werewolf"
+  ],
+  "reason": "No Werewolf was eliminated. Werewolves win!",
+  "eliminated_players": [
+    {
+      "player_id": 120,
+      "display_name": "Dev",
+      "role": "Villager",
+      "elimination_reason": "vote"
+    }
+  ],
+  "players": [
+    {
+      "player_id": 117,
+      "display_name": "Ana",
+      "token": "thorn",
+      "seat": 0,
+      "original_role": "Seer",
+      "final_role": "Seer",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "lose",
+      "vote_target_id": null,
+      "voted_no_one": true
+    },
+    {
+      "player_id": 118,
+      "display_name": "Ben",
+      "token": "spindle",
+      "seat": 1,
+      "original_role": "Robber",
+      "final_role": "Robber",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "lose",
+      "vote_target_id": 121,
+      "voted_no_one": false
+    },
+    {
+      "player_id": 119,
+      "display_name": "Cleo",
+      "token": "hare",
+      "seat": 2,
+      "original_role": "Werewolf",
+      "final_role": "Werewolf",
+      "team": "werewolf",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 120,
+      "voted_no_one": false
+    },
+    {
+      "player_id": 120,
+      "display_name": "Dev",
+      "token": "moth",
+      "seat": 3,
+      "original_role": "Villager",
+      "final_role": "Villager",
+      "team": "village",
+      "is_eliminated": true,
+      "elimination_reason": "vote",
+      "outcome": "lose",
+      "vote_target_id": null,
+      "voted_no_one": true
+    },
+    {
+      "player_id": 121,
+      "display_name": "Esme",
+      "token": "lantern",
+      "seat": 4,
+      "original_role": "Werewolf",
+      "final_role": "Werewolf",
+      "team": "werewolf",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 120,
+      "voted_no_one": false
+    },
+    {
+      "player_id": 122,
+      "display_name": "Fin",
+      "token": "scythe",
+      "seat": 5,
+      "original_role": "Villager",
+      "final_role": "Villager",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "lose",
+      "vote_target_id": 117,
+      "voted_no_one": false
+    }
+  ],
+  "center_cards": [
+    "Villager",
+    "Troublemaker",
+    "Insomniac"
+  ],
+  "night_actions_log": [
+    {
+      "wave": 2,
+      "result": {
+        "werewolves": [
+          121
+        ]
+      },
+      "targets": {},
+      "player_id": 119,
+      "action_type": "see_team",
+      "role_acting_as": "Werewolf",
+      "timestamp_order": 0
+    },
+    {
+      "wave": 2,
+      "result": {
+        "werewolves": [
+          119
+        ]
+      },
+      "targets": {},
+      "player_id": 121,
+      "action_type": "see_team",
+      "role_acting_as": "Werewolf",
+      "timestamp_order": 1
+    },
+    {
+      "wave": 3,
+      "result": {},
+      "targets": {},
+      "player_id": 117,
+      "action_type": "skip",
+      "role_acting_as": "Seer",
+      "timestamp_order": 0
+    },
+    {
+      "wave": 3,
+      "result": {},
+      "targets": {},
+      "player_id": 118,
+      "action_type": "skip",
+      "role_acting_as": "Robber",
+      "timestamp_order": 1
+    }
+  ],
+  "night_timeline": {
+    "seats": [
+      117,
+      118,
+      119,
+      120,
+      121,
+      122
+    ],
+    "cards": [
+      {
+        "card_id": "k0",
+        "role": "Seer",
+        "werewolf": false
+      },
+      {
+        "card_id": "k1",
+        "role": "Robber",
+        "werewolf": false
+      },
+      {
+        "card_id": "k2",
+        "role": "Werewolf",
+        "werewolf": true
+      },
+      {
+        "card_id": "k3",
+        "role": "Villager",
+        "werewolf": false
+      },
+      {
+        "card_id": "k4",
+        "role": "Werewolf",
+        "werewolf": true
+      },
+      {
+        "card_id": "k5",
+        "role": "Villager",
+        "werewolf": false
+      },
+      {
+        "card_id": "k6",
+        "role": "Villager",
+        "werewolf": false
+      },
+      {
+        "card_id": "k7",
+        "role": "Troublemaker",
+        "werewolf": false
+      },
+      {
+        "card_id": "k8",
+        "role": "Insomniac",
+        "werewolf": false
+      }
+    ],
+    "dealt": {
+      "players": {
+        "117": "k0",
+        "118": "k1",
+        "119": "k2",
+        "120": "k3",
+        "121": "k4",
+        "122": "k5"
+      },
+      "center": [
+        "k6",
+        "k7",
+        "k8"
+      ]
+    },
+    "steps": [
+      {
+        "step": 1,
+        "window": 2,
+        "order_group": 2,
+        "role": "Werewolf",
+        "actors": [
+          119,
+          121
+        ],
+        "doppelganger_actors": [],
+        "action": "see_team",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [
+          119,
+          121
+        ],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "117": "k0",
+            "118": "k1",
+            "119": "k2",
+            "120": "k3",
+            "121": "k4",
+            "122": "k5"
+          },
+          "center": [
+            "k6",
+            "k7",
+            "k8"
+          ]
+        }
+      },
+      {
+        "step": 2,
+        "window": 2,
+        "order_group": 3,
+        "role": "Seer",
+        "actors": [
+          117
+        ],
+        "doppelganger_actors": [],
+        "action": "skip",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "117": "k0",
+            "118": "k1",
+            "119": "k2",
+            "120": "k3",
+            "121": "k4",
+            "122": "k5"
+          },
+          "center": [
+            "k6",
+            "k7",
+            "k8"
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "window": 2,
+        "order_group": 3,
+        "role": "Robber",
+        "actors": [
+          118
+        ],
+        "doppelganger_actors": [],
+        "action": "skip",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "117": "k0",
+            "118": "k1",
+            "119": "k2",
+            "120": "k3",
+            "121": "k4",
+            "122": "k5"
+          },
+          "center": [
+            "k6",
+            "k7",
+            "k8"
+          ]
+        }
+      }
+    ],
+    "final": {
+      "players": {
+        "117": "k0",
+        "118": "k1",
+        "119": "k2",
+        "120": "k3",
+        "121": "k4",
+        "122": "k5"
+      },
+      "center": [
+        "k6",
+        "k7",
+        "k8"
+      ]
+    },
+    "center_moved": [
+      false,
+      false,
+      false
+    ]
+  }
+}

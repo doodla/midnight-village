@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/coiled_rope.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/count_badge.dart';
 import 'package:midnight_village/design_system/primitives/cut_title.dart';
@@ -78,8 +79,9 @@ final List<PartSample> partsCatalogue = [
           label: Words.forTest('Ready'),
           onLockedTap: () {},
         ),
-        PartState.picked => const PrimaryButton.done(
-          label: Words.forTest('Locked'),
+        PartState.picked => PrimaryButton.done(
+          label: Words.forTest('1 of 5 voted'),
+          mark: (size) => PaperSeal(size: size, lands: false),
         ),
         _ => PrimaryButton(
           label: Words.forTest('Start the game'),
@@ -483,6 +485,7 @@ final List<PartSample> partsCatalogue = [
     PartState.rest,
     (c) => const PaperSeal(size: 34, lands: false),
   ),
+  PartSample('CoiledRope', PartState.rest, (c) => const CoiledRope(size: 40)),
   PartSample(
     'PaperPin',
     PartState.rest,

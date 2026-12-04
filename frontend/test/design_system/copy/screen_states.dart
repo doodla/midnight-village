@@ -436,22 +436,38 @@ final screens = <String, Screen>{
   ),
   '09 Vote': (
     states: {
+      // No one is always the last row.
       for (final label in <Object>[
         VoteCopy.pickName,
-        VoteCopy.lockIn,
-        VoteCopy.locked,
+        VoteCopy.voteFor,
+        VoteCopy.changeTo,
       ])
         '$label': [
           headline(VoteCopy.headline),
           button(label),
           text(VoteCopy.progress),
+          text(VoteCopy.noOne),
         ],
+      // "No one" stands in the button's name, as a player's name does.
+      'no one picked': [
+        headline(VoteCopy.headline),
+        button(VoteCopy.voteFor),
+        text(VoteCopy.progress),
+        text(VoteCopy.noOne),
+      ],
+      // Given: the plaque rests as the seal and the count, no button.
+      'given': [
+        headline(VoteCopy.headline),
+        text(VoteCopy.progress),
+        text(VoteCopy.noOne),
+      ],
       // Practice players among the rows, each tagged.
       'practice players at the table': [
         headline(VoteCopy.headline),
-        button(VoteCopy.lockIn),
+        button(VoteCopy.voteFor),
         text(VoteCopy.progress),
         text(TableCopy.practice),
+        text(VoteCopy.noOne),
       ],
     },
   ),
@@ -587,6 +603,9 @@ final spoken = [
   EndCopy.wonWord,
   EndCopy.votes,
   EndCopy.middle,
+  // 09's given row, and its button's name when it is no one.
+  VoteCopy.voted,
+  VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,
   NightStoryCopy.cardDown,

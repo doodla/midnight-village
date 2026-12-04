@@ -2726,9 +2726,16 @@ def record_all(run: Recording) -> None:
     gone_account(run)
     practice_table(run)
     # Last, in order, so nothing above moves (imported here: they use this module).
-    from . import asked_scenarios, pass_scenarios, story_scenarios, stream_scenarios
+    from . import (
+        asked_scenarios,
+        no_one_scenarios,
+        pass_scenarios,
+        story_scenarios,
+        stream_scenarios,
+    )
 
     story_scenarios.story_tables(run)
     asked_scenarios.asked_table(run)
     stream_scenarios.stream_table(run)
     pass_scenarios.pass_table(run)
+    no_one_scenarios.no_one_table(run)

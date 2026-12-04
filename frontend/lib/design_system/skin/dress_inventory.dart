@@ -310,8 +310,16 @@ const inventory = <PartEntry>[
   PartEntry(
     'PaperSeal',
     'primitives/paper_seal.dart',
-    plain: 'a scalloped seal with a padlock',
-    paper: 'a disc of red wax with the padlock in bone, no ring',
+    plain: 'a scalloped bone seal with a red impression',
+    paper:
+        'a scalloped disc of red wax with its impression (a ring and a dot) pressed in bone, no padlock, no stroke',
+  ),
+  PartEntry(
+    'CoiledRope',
+    'primitives/coiled_rope.dart',
+    plain: 'the same rope (it stands for no one, as a sigil does)',
+    paper:
+        'a rope coiled flat and never used, cut from paper: hemp a little warmer than bone, its twists cut darker, its free end frayed, one shadow away from the light; filled shapes only',
   ),
   PartEntry(
     'PaperPin',
@@ -419,7 +427,7 @@ const inventory = <PartEntry>[
     'primitives/board_pieces.dart',
     plain: 'a card is its words alone; the rest draw nothing',
     paper:
-        'a player\'s card pinned on the board: bone paper for a winner, dull for a loser (portrait darkened and drained), the Werewolf team\'s red, a name header, a 4:3 portrait with the role on a strip across its foot, a little darker the further it is from the lantern, its shadow away from it and bigger when raised; the small older sepia card tucked behind its corner; the lantern\'s warm pool on the living winners (screen blend) with the two darkenings; the cobbles with a torn lip and a shadow thrown up onto the board',
+        'a player\'s card pinned on the board: bone paper for a winner, dull for a loser (portrait darkened and drained), the Werewolf team\'s red, No one\'s night blue with the coiled rope for a portrait and no strip, a name header, a 4:3 portrait with the role on a strip across its foot, a little darker the further it is from the lantern, its shadow away from it and bigger when raised; the small older sepia card tucked behind its corner; the lantern\'s warm pool on the living winners (screen blend) with the two darkenings; the cobbles with a torn lip and a shadow thrown up onto the board',
   ),
   PartEntry(
     'NameTag',
@@ -456,9 +464,9 @@ const inventory = <PartEntry>[
     'primitives/vote_slip.dart',
     part: PaperPart.scrap,
     plain:
-        'the vote\'s `PlayerRow` (picked: lift and outline; locked: red with a seal)',
+        'the vote\'s `PlayerRow` (picked: lift and outline; given: red with a seal)',
     paper:
-        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, locked it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others lie down and dim',
+        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; `VoteSlip.noOne`, the last row, is night-blue paper with the night\'s words and the coiled rope for a sigil',
   ),
   PartEntry(
     'EndLantern',

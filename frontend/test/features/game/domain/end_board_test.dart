@@ -140,6 +140,52 @@ void main() {
       );
     });
 
+    test('no one wins the count: nobody hanged, the No one piece takes the '
+        'hanged card\'s place with its four tags, no ribbon', () {
+      // results_no_one_wins: Ana, Ben, Cleo and Dev voted for no one; Esme
+      // for Dev, Fin for Cleo.
+      final plan = endPlan(recordedResults('results_no_one_wins'));
+      expect(plan.nobodyHanged, isTrue);
+      final noOne = plan.cards.singleWhere((c) => c.noOne);
+      expect(noOne.name, 'No one');
+      expect(noOne.hanged, isFalse);
+      expect(noOne.ribbonRect, isNull);
+      expect(noOne.sealRect, isNull);
+      expect(noOne.tags.map((t) => t.name).toSet(), {
+        'Ana',
+        'Ben',
+        'Cleo',
+        'Dev',
+      });
+      expect(plan.cards.last.noOne, isTrue, reason: 'in the dead\'s place');
+      expect(plan.rows.last.first, plan.cards.length - 1, reason: 'left');
+      // A vote for no one is no tag on any player.
+      final tags = [
+        for (final c in plan.cards)
+          if (!c.noOne) ...c.tags.map((t) => t.name),
+      ];
+      expect(tags..sort(), ['Esme', 'Fin']);
+    });
+
+    test('no one tied with the top player: the player is hanged, the No one '
+        'piece is placed last with its tags', () {
+      // results_no_one_ties: Dev is hanged by Cleo and Esme; Ana and Dev
+      // voted for no one; Ben for Esme, Fin for Ana.
+      final plan = endPlan(recordedResults('results_no_one_ties'));
+      expect(plan.nobodyHanged, isFalse);
+      expect(plan.cards.where((c) => c.hanged).map((c) => c.name), ['Dev']);
+      expect(plan.cards.last.noOne, isTrue);
+      expect(plan.cards.last.ribbonRect, isNull);
+      expect(plan.cards.last.tags.map((t) => t.name).toSet(), {'Ana', 'Dev'});
+    });
+
+    test('nobody voted for no one: no No one piece', () {
+      for (final name in ['results', 'results_tie', 'results_nobody_dies']) {
+        final plan = endPlan(recordedResults(name));
+        expect(plan.cards.any((c) => c.noOne), isFalse, reason: name);
+      }
+    });
+
     test('a player who did not vote has no tag', () {
       final plan = endPlan(recordedResults('results_doppelganger'));
       // Dev, Esme, Fin, Gus and Hana did not vote: only Ana and Ben did.

@@ -510,9 +510,9 @@ class _EndBoardViewState extends State<EndBoardView>
           );
     _plan = (key, plan);
     _planned(plan);
-    if (!identical(_night.laidOut.value, plan)) {
+    if (!identical(_night.laidOut.value, plan.atNight)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _night.laidOut.value = plan;
+        if (mounted) _night.laidOut.value = plan.atNight;
       });
     }
     return _still(
