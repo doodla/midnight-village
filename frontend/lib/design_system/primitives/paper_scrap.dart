@@ -43,8 +43,9 @@ class PaperScrap extends StatelessWidget {
   final bool sends;
 
   /// Its request is on its way: as on `PrimaryButton` and `SecondaryButton`,
-  /// the paper is pressed in and lit from inside ([BusyGlow]), the words stay
-  /// in their place in their full ink, and a tap does nothing.
+  /// the paper is pressed in and lit from inside (bare words on the ground
+  /// are lit at their edge, [BusyGlow.around]), the words stay in their place
+  /// in their full ink, and a tap does nothing.
   final bool busy;
 
   /// Seeds the tear and the tilt (the label when null).
@@ -71,11 +72,13 @@ class PaperScrap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = _lit(
+      context,
       busy,
       _Words(
         label,
         pinned: pinned && context.dress.isPaper,
         endRoom: sends ? busyRoom : Space.md,
+        lit: busy,
       ),
     );
     final tap = busy ? null : onTap;
@@ -121,15 +124,17 @@ class PaperScrap extends StatelessWidget {
   }
 }
 
-/// While busy: lit from inside, the light under its words.
-Widget _lit(bool busy, Widget words) => busy
-    ? Stack(
-        children: [
-          const Positioned.fill(child: BusyGlow()),
-          words,
-        ],
-      )
-    : words;
+/// While busy: paper is lit from inside, under its dark ink (light words on
+/// the ground are lit at their edge, by [_Words]).
+Widget _lit(BuildContext context, bool busy, Widget words) {
+  if (!busy || !context.dress.isPaper) return words;
+  return Stack(
+    children: [
+      const Positioned.fill(child: BusyGlow()),
+      words,
+    ],
+  );
+}
 
 /// A slip of bone paper that says something and is no control: the words of a
 /// step, "{host} deals next.", a number on a twine. Pinned when it is on a
@@ -184,11 +189,15 @@ class _Words extends StatelessWidget {
     required this.pinned,
     this.maxLines,
     this.endRoom = Space.md,
+    this.lit = false,
   });
 
   final String label;
   final bool pinned;
   final int? maxLines;
+
+  /// Busy: bare on the ground, its words are lit at their edge.
+  final bool lit;
 
   /// The padding at its end: more on a scrap that sends.
   final double endRoom;
@@ -204,6 +213,12 @@ class _Words extends StatelessWidget {
           : context.ground.text,
     );
     final pin = context.skin.parts.pinSize;
+    final text = FitWords(
+      label,
+      style: style,
+      textAlign: TextAlign.center,
+      maxLines: lines,
+    );
     final body = ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: drawn > 1
@@ -220,12 +235,7 @@ class _Words extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: FitWords(
-            label,
-            style: style,
-            textAlign: TextAlign.center,
-            maxLines: lines,
-          ),
+          child: lit && !paper ? BusyGlow.around(child: text) : text,
         ),
       ),
     );

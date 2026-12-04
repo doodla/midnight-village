@@ -81,8 +81,9 @@ class SecondaryButton extends StatefulWidget {
   final ButtonSize size;
   final bool _paper;
 
-  /// Tapped and on its way (02's "Leave"): pressed in and lit from inside
-  /// ([BusyGlow]), the label in its ink, and a second tap does nothing.
+  /// Tapped and on its way (02's "Leave"): pressed in and lit, the label in
+  /// its ink ([BusyGlow.around] its words on the ground; [BusyGlow] from
+  /// inside a scrap), and a second tap does nothing.
   final bool busy;
 
   @override
@@ -138,6 +139,12 @@ class _SecondaryButtonState extends State<SecondaryButton> {
           .copyWith(color: enabled ? ground.text : ground.faintText);
     }
 
+    final words = FitWords(
+      widget.label,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      style: style,
+    );
     return Semantics(
       button: true,
       enabled: enabled,
@@ -167,27 +174,16 @@ class _SecondaryButtonState extends State<SecondaryButton> {
               onTap: busy ? null : _onTap,
               highlightColor: Colors.transparent,
               borderRadius: radius,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (busy) const Positioned.fill(child: BusyGlow()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Space.lg,
-                      vertical: Space.sm,
-                    ),
-                    child: Center(
-                      heightFactor: 1,
-                      widthFactor: 1,
-                      child: FitWords(
-                        widget.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: style,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.lg,
+                  vertical: Space.sm,
+                ),
+                child: Center(
+                  heightFactor: 1,
+                  widthFactor: 1,
+                  child: busy ? BusyGlow.around(child: words) : words,
+                ),
               ),
             ),
           ),

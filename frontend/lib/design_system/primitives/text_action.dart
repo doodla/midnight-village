@@ -27,8 +27,8 @@ class TextAction extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
 
-  /// Tapped and on its way: the words keep their ink, lit from behind
-  /// ([BusyGlow]).
+  /// Tapped and on its way: the words keep their ink, lit round their edge
+  /// ([BusyGlow.around]).
   final bool busy;
 
   /// Quieter still, to sit beside a line of text (01's "Get the app" beside
@@ -61,6 +61,7 @@ class _TextActionState extends State<TextAction> {
             decoration: TextDecoration.underline,
             decorationColor: enabled ? ground.quietText : null,
           );
+    final words = FitWords(widget.label, maxLines: 1, style: style);
     return Semantics(
       container: true,
       button: true,
@@ -90,21 +91,7 @@ class _TextActionState extends State<TextAction> {
                   opacity: press.drive(
                     Tween(begin: 1, end: context.skin.dimmed),
                   ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      if (busy)
-                        const Positioned(
-                          left: -Space.sm,
-                          right: -Space.sm,
-                          top: -Space.sm,
-                          bottom: -Space.sm,
-                          child: BusyGlow(),
-                        ),
-                      FitWords(widget.label, maxLines: 1, style: style),
-                    ],
-                  ),
+                  child: busy ? BusyGlow.around(child: words) : words,
                 ),
               ),
             ),
