@@ -85,21 +85,10 @@
       "wave": 1,
       "action_type": "peek_player",
       "revealed_info": {
-        "target_name": "Fin",
-        "role": "Mason",
-        "copied_role": "Mason",
+        "target_name": "Esme",
+        "role": "Villager",
+        "copied_role": "Villager",
         "nothing_chosen": true
-      }
-    },
-    {
-      "wave": 2,
-      "action_type": "see_team",
-      "revealed_info": {
-        "teammate_names": [
-          "Fin",
-          "Gus"
-        ],
-        "role_acting_as": "Mason"
       }
     }
   ],
