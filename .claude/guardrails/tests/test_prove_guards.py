@@ -16,6 +16,7 @@ import breaks_app  # noqa: E402,F401  (each file of the harness is a guard this 
 import breaks_app_roles  # noqa: E402,F401
 import breaks_app_scans  # noqa: E402,F401
 import breaks_app_still  # noqa: E402,F401
+import breaks_bench  # noqa: E402,F401
 import breaks_checks  # noqa: E402,F401
 import breaks_jobs  # noqa: E402,F401
 import breaks_leaks  # noqa: E402,F401

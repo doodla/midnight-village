@@ -176,6 +176,19 @@ class Plan(unittest.TestCase):
             ISOLATED,
         )
 
+    def test_plain_follows_the_checkouts_own_files_whatever_they_say(self):
+        own = {
+            "headers": [
+                {"source": "/(.*)", "headers": [{"key": "X-Own", "value": "1"}]}
+            ]
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            front = a_frontend(tmp, "flutter build web --source-maps --release", own)
+            flags, rules, said = app_server.plan(front, {})
+            self.assertEqual(flags, "--source-maps")
+            self.assertEqual(app_server.headers_for(rules, "/"), [("X-Own", "1")])
+            self.assertIn("as deployed", said)
+
     def test_flags_and_headers_set_replace_the_deploys_own(self):
         with tempfile.TemporaryDirectory() as tmp:
             front = self.front(tmp)
