@@ -100,7 +100,7 @@ class Plan:
     viewer: int
     cycles: tuple[tuple[Place, ...], ...] = ()
     wavering: int | None = None
-    second: bool = False  # this is the second game of the pair
+    second: bool = False
 
     @property
     def names(self) -> list[str]:
