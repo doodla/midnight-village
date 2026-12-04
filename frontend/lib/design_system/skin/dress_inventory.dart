@@ -512,7 +512,11 @@ const notAComponent = <String, String>{
   'primitives/fit_line.dart': 'text fitting; draws only words',
   'primitives/finger_hold.dart':
       'a hold timed from the finger; a gesture, draws nothing',
+  'primitives/kit_pieces.dart':
+      'which widgets are pieces of the kit; draws nothing',
   'primitives/lantern_pool.dart': 'the lantern\'s light on the ground',
+  'primitives/screen_lantern.dart':
+      'where the screen\'s own lantern hangs, over the screen; what it lets down is HangingLantern',
   'primitives/layered_art.dart': 'the layered village art',
   'primitives/mood.dart': 'the dressed screen\'s light behind everything',
   'primitives/nudge.dart': 'a short shake; draws nothing',

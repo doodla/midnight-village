@@ -1,5 +1,6 @@
 // The waiting lantern in motion: let down and lit, out with "Try again",
-// relit and drawn up, and a busy button pressed in and lit, one PNG per
+// relit and drawn up, a busy button pressed in and lit, and 09 losing the
+// server and getting it back (the screen's own lantern), one PNG per
 // 34 ms into a folder, for a recording. Run it with
 // `../tool/heavy.py -- flutter test test_screens/lantern_frames_test.dart --dart-define=ENV=dev`;
 // it is not part of `just flutter-test`.
@@ -21,6 +22,9 @@ import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
+
+import '../test/helpers/sheet/sheet_data.dart' as sheet;
+import 'shell_fixtures.dart';
 
 const _dir = String.fromEnvironment(
   'LANTERN_FRAMES_DIR',
@@ -221,5 +225,21 @@ void main() {
 
   testWidgets('reduce motion: lost', (tester) async {
     await _lost(tester, 'lost-still', still: true);
+  });
+
+  testWidgets('09 offline: the connection drops, then heals', (tester) async {
+    final setup = await pumpVoteOpen(tester);
+    final film = _Film('offline-09');
+    await film.frame(tester, 'before');
+    setup
+      ..socket(connected: false)
+      ..failMe()
+      ..resume();
+    await film.run(tester, const Duration(milliseconds: 2400), 'offline');
+    setup
+      ..answerMe(sheet.recordedMe('me_voting_unpicked'))
+      ..socket(connected: true)
+      ..resume();
+    await film.run(tester, const Duration(milliseconds: 1400), 'back');
   });
 }

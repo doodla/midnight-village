@@ -500,9 +500,9 @@ Future<void> pumpTalkWaitFailing(WidgetTester tester) async {
   await setup.settle(tester);
 }
 
-/// A game on screen when the phone loses the server: "One moment" over the
-/// top, the seat and the screen as they were (the socket down, the fetches
-/// failing).
+/// A game on screen when the phone loses the server: the screen's own
+/// lantern let down, out, from the header's foot, the seat and the screen
+/// as they were (the socket down, the fetches failing).
 Future<void> _offline(WidgetTester tester, ShellSetup setup) async {
   setup.socket(connected: false);
   setup.failMe();
