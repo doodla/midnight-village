@@ -42,8 +42,7 @@ import pytest
 OURS = ("apps.", "config.")
 _MISSING = object()
 _NOTED = pytest.StashKey[dict[str, dict[str, Any]]]()
-# After its fixtures: what the test itself changed fails the test, not its teardown.
-_SET_UP = pytest.StashKey[dict[str, dict[str, Any]]]()
+_AFTER_FIXTURES = pytest.StashKey[dict[str, dict[str, Any]]]()
 
 Names = dict[str, dict[str, Any]]
 
@@ -184,14 +183,14 @@ def pytest_runtest_setup(item: pytest.Item) -> Generator[None]:
         item.session.stash[_NOTED] = {}
     item.stash[_NOTED] = noted()
     result = yield
-    item.stash[_SET_UP] = noted()
+    item.stash[_AFTER_FIXTURES] = noted()
     return result
 
 
 @pytest.hookimpl(wrapper=True, trylast=True)
 def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     result = yield
-    _check(item, _SET_UP)
+    _check(item, _AFTER_FIXTURES)
     return result
 
 
