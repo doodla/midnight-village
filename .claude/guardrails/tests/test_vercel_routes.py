@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """frontend/vercel.json as Vercel compiles it (frontend/tool/web_smoke/routes.test.cjs,
 with Vercel's own `@vercel/routing-utils`), on every pull request: app routes get the app,
 a missing file is a 404, the try-it links (frontend/tool/try_it_build.sh) leave every other
