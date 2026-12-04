@@ -72,7 +72,6 @@ function check(ok, what) {
   if (!ok) failures.push(what);
 }
 
-// Every WebGL context a page makes, with what it asked for and what it got.
 function recordContexts() {
   window.mvContexts = [];
   for (const Kind of [window.HTMLCanvasElement, window.OffscreenCanvas]) {
