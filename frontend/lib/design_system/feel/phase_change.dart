@@ -364,8 +364,8 @@ class ChangeScope extends InheritedWidget {
 /// foot), marked where it stands: a change whose beats name parts cuts the
 /// screen into bands at the tops of its parts and moves each band by the
 /// beat that names its part (`ChangeBands`); each part takes touches once it
-/// is at full ink and at rest. Nothing is drawn or moved here,
-/// and [child] is the same, in a change or not.
+/// is at full ink and at rest. Nothing is drawn or moved here, and [child]
+/// is the same, in a change or not.
 class ChangePart extends SingleChildRenderObjectWidget {
   const ChangePart({super.key, required this.name, super.child});
 
