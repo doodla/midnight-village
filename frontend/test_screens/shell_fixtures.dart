@@ -185,13 +185,7 @@ Future<void> pumpNightChosenSeen(
   await pumpNightChosen(tester, robber: robber);
   await pressAtLikeAFinger(tester, const Offset(8, 300));
   await tester.pump();
-  await holdDown(
-    tester,
-    find.ancestor(
-      of: find.text(NightCopy.you),
-      matching: find.byType(FaceDownCard),
-    ),
-  );
+  await _holdYou(tester);
 }
 
 /// 06, the Doppelganger's follow-up: her look is back with `/me/`, the board
@@ -210,13 +204,7 @@ Future<void> pumpNightFollowUp(WidgetTester tester) async {
   await tester.pump();
   await plainTap(tester, find.byType(PrimaryButton).last, why: timed);
   await setup.settle(tester);
-  await holdDown(
-    tester,
-    find.ancestor(
-      of: find.text(NightCopy.you),
-      matching: find.byType(FaceDownCard),
-    ),
-  );
+  await _holdYou(tester);
 }
 
 /// 06 on the phone of a role told its team when it woke (#341: a Werewolf
@@ -240,13 +228,18 @@ Future<void> pumpNightTeamHeld(
     }
   }
   await _shell(tester, me);
-  await holdDown(
-    tester,
-    find.ancestor(
-      of: find.text(NightCopy.you),
-      matching: find.byType(FaceDownCard),
-    ),
+  await _holdYou(tester);
+}
+
+/// Holds the board's "You" card down, when the board drew one: a board with
+/// no own card is the sweep's own-card rule to name, not a setup error.
+Future<void> _holdYou(WidgetTester tester) async {
+  final you = find.ancestor(
+    of: find.text(NightCopy.you),
+    matching: find.byType(FaceDownCard),
   );
+  if (you.evaluate().isEmpty) return;
+  await holdDown(tester, you);
 }
 
 /// Game 8's long names, the team's at the server's 20 characters.

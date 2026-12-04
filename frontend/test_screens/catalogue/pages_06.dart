@@ -1,7 +1,5 @@
 part of '../screen_catalogue.dart';
 
-/// Screen 06's states (one file per screen, so two screens' work never
-/// meets in one file). In the gallery's order within the screen.
 /// The roles told their team when they wake (#341), by their recorded
 /// prompts: all three sleep through the window.
 const _teams = [
@@ -11,6 +9,8 @@ const _teams = [
 ];
 const _asleep = 'nothing to do tonight: the board waits for the day';
 
+/// Screen 06's states (one file per screen, so two screens' work never
+/// meets in one file). In the gallery's order within the screen.
 final _pages06 = <ScreenEntry>[
   // The Werewolf in a game, each of its three portraits (the gallery pins one
   // for every other picture, so a missing or wrong one would hide behind it).
