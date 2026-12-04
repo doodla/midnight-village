@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
@@ -36,23 +35,20 @@ part 'scene_switcher_edge.dart';
 /// touch, no semantics), and everything that moves is a slide or one fade of
 /// a layer already painted.
 ///
-/// - [held]: the arriving screen's data is not there yet. Its frame is what
-///   arrives; the change goes to its `holdAt` and finishes when [held] goes,
-///   the data swapping in place (no second fade). The data naming another
-///   screen than the one held for, the change goes on and lands on that one
-///   when the change to it is the same; else it settles on the frame and
+/// - [held]: the arriving screen's data is not there yet. Its waiting frame
+///   is what arrives, and the data swaps in place (no second fade). The data
+///   naming another screen than the one held for, the change lands on that
+///   one when the change to it is the same; else it settles on the frame and
 ///   plays the change from there to that screen. At rest, held, the data
 ///   naming another screen comes in in place too.
 /// - The stage going back to the screen the change left (the server
 ///   refusing): the change runs back from where it is.
 /// - [late]: how far into this change the table already is; a phone that
 ///   comes late plays only the landing, or past its end shows the screen.
-/// - A touch during the change, or the next change, settles it at once. No
-///   one presses a control they have not seen: a touch where the screen
-///   shown is not drawn whole and at rest presses nothing in it; the next
-///   one does. The next change plays from the settled screen.
-/// - Reduce motion ([Motion.within]): one crossfade of the change's
-///   `reduced` (none: a cut).
+/// - A touch during the change, or the next change, settles it at once; the
+///   touch is the press of what it lands on, now drawn whole. The next change
+///   plays from the settled screen.
+/// - Reduce motion ([Motion.within]): a cut.
 class SceneSwitcher<T> extends StatefulWidget {
   const SceneSwitcher({
     super.key,
@@ -111,7 +107,6 @@ class _Run<T> {
     required this.fromKey,
     required this.toKey,
     required this.back,
-    this.plain = false,
   }) : controller = AnimationController(vsync: vsync, duration: length) {
     _motions();
   }
@@ -124,8 +119,8 @@ class _Run<T> {
   GlobalKey toKey;
   bool back;
 
-  /// One crossfade of the whole screen (reduce motion): no scene, no beats.
-  final bool plain;
+  /// Its two screens, each told the other (a part that reshapes).
+  final pair = PartPair();
 
   /// The screen not shown now, as it was when it was left.
   Widget? kept;
@@ -138,45 +133,6 @@ class _Run<T> {
   Animation<double>? arrival;
   Animation<double> dim = kAlwaysDismissedAnimation;
 
-  SceneKind? get scene => plain ? null : change.scene;
-
-  static const _inked = 254.5 / 255;
-
-  /// Whether the screen shown is not what is drawn, at rest, at [at] in a
-  /// switcher of [size]; a touch there presses nothing.
-  ///
-  /// - Dusk: the night sheet not yet at rest; back, the table moved or
-  ///   still under the sheet.
-  /// - A change in parts (the dawn): the parts decide (`PartedScreen`: each
-  ///   part of the arriving screen once it has landed); back, as a crossfade.
-  /// - A crossfade: the arriving screen not at full ink (a land beat not
-  ///   done); back, the leaving screen not whole again (a beat begun). Full
-  ///   ink is within half a step of 255, as the eye and the no-added-wait
-  ///   measure see it. Reduce motion's one fade is the whole change.
-  bool unseen(Offset at, Size size) {
-    if (plain) return true;
-    final height = size.height;
-    bool moved(Beat beat, bool Function(double done) test) => [
-      if (beat.parts.isEmpty) null else ...beat.parts,
-    ].any((part) => test(change.span(beat, part).transform(controller.value)));
-    return switch ((change.scene, back)) {
-      (SceneKind.dusk, false) => toSlide.value.dy.abs() * height > 0.5,
-      (SceneKind.dusk, true) =>
-        fromSlide.value.dy * height > 0.5 ||
-            at.dy < (1 + toSlide.value.dy) * height,
-      (null, false) when change.parted => false,
-      (null, false) => change.beats.any(
-        (beat) =>
-            beat.kind == BeatKind.land && moved(beat, (done) => done < _inked),
-      ),
-      (null, true) => change.beats.any(
-        (beat) =>
-            beat.kind != BeatKind.carry &&
-            moved(beat, (done) => done > 1 - _inked),
-      ),
-    };
-  }
-
   T get shown => back ? from : to;
   T get other => back ? to : from;
 
@@ -187,10 +143,6 @@ class _Run<T> {
   }
 
   void _motions() {
-    if (plain) {
-      toInk = _span(Motion.curve);
-      return;
-    }
     switch (change.scene) {
       case null when change.parted:
         break;
@@ -215,20 +167,8 @@ class _Run<T> {
     }
   }
 
-  /// To the end of the way it is going, or to its hold while [held].
-  void go({required bool held}) {
-    final hold = back ? 1 - change.holdAt : change.holdAt;
-    switch ((back, held)) {
-      case (false, false):
-        controller.forward();
-      case (false, true):
-        controller.animateTo(hold);
-      case (true, false):
-        controller.reverse();
-      case (true, true):
-        controller.animateBack(hold);
-    }
-  }
+  /// To the end of the way it is going.
+  void go() => back ? controller.reverse() : controller.forward();
 
   void dispose() {
     for (final curve in _curves) {
@@ -270,11 +210,9 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 
   void _status(_Run<T> run, AnimationStatus status) {
     if (run != _run) return;
-    // A hold reached also says completed (or dismissed): only the end is.
-    final value = run.controller.value;
     final done = run.back
-        ? status == AnimationStatus.dismissed && value == 0
-        : status == AnimationStatus.completed && value == 1;
+        ? status == AnimationStatus.dismissed
+        : status == AnimationStatus.completed;
     if (done) setState(_settle);
   }
 
@@ -286,32 +224,22 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
     final run = _run;
-    if (old.stage == widget.stage) {
-      if (old.held && !widget.held && run != null && !run.plain) {
-        run.go(held: false);
-      }
-      return;
-    }
-    if (run != null &&
-        !run.plain &&
-        old.stage == run.shown &&
-        widget.stage == run.other) {
+    if (old.stage == widget.stage) return;
+    if (run != null && old.stage == run.shown && widget.stage == run.other) {
       run
         ..kept = old.child
         ..back = !run.back
-        ..go(held: widget.held);
+        ..go();
       return;
     }
     if (run != null &&
-        !run.plain &&
         !run.back &&
         old.held &&
         old.stage == run.to &&
         widget.changeBetween(run.from, widget.stage).name == run.change.name) {
       run
         ..to = widget.stage
-        ..toKey = GlobalKey()
-        ..go(held: widget.held);
+        ..toKey = GlobalKey();
       return;
     }
     if (run == null && old.held && !widget.held) {
@@ -322,10 +250,10 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     final change = widget.changeBetween(old.stage, widget.stage);
     final reduce = Motion.within(context, Motion.settle) == Duration.zero;
     final late = widget.late;
-    if ((reduce && change.reduced == Duration.zero) ||
+    if (reduce ||
         change.length == Duration.zero ||
-        (!reduce && late >= change.length) ||
-        (!reduce && late > Duration.zero && change.backwards)) {
+        late >= change.length ||
+        (late > Duration.zero && change.backwards)) {
       _key = GlobalKey();
       return;
     }
@@ -334,13 +262,12 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     final next = _Run<T>(
       this,
       forward,
-      length: reduce ? change.reduced : forward.length,
+      length: forward.length,
       from: change.backwards ? widget.stage : old.stage,
       to: change.backwards ? old.stage : widget.stage,
       fromKey: change.backwards ? arriving : leaving,
       toKey: change.backwards ? leaving : arriving,
-      back: change.backwards && !reduce,
-      plain: reduce,
+      back: change.backwards,
     )..kept = old.child;
     _run = next;
     Perf.recorder.moving(_moves, change.name);
@@ -351,7 +278,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       next.controller.value =
           forward.landsAt.inMicroseconds / forward.length.inMicroseconds;
     }
-    next.go(held: widget.held && !reduce);
+    next.go();
   }
 
   @override
@@ -367,28 +294,28 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
             leaving: false,
             change: null,
             clock: kAlwaysCompleteAnimation,
+            pair: null,
             ink: kAlwaysCompleteAnimation,
             slide: const AlwaysStoppedAnimation(Offset.zero),
             arrival: null,
             onTouch: null,
-            unseen: null,
             child: widget.child,
           ),
         ],
       );
     }
-    final change = run.plain ? null : run.change;
+    final change = run.change;
     final from = _Layer(
       key: run.fromKey,
       live: run.back,
       leaving: true,
       change: change,
       clock: run.controller,
+      pair: run.pair,
       ink: run.fromInk,
       slide: run.fromSlide,
       arrival: null,
       onTouch: run.back ? _touched : null,
-      unseen: run.back ? run.unseen : null,
       child: run.back ? widget.child : run.kept!,
     );
     final to = _Layer(
@@ -397,11 +324,11 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       leaving: false,
       change: change,
       clock: run.controller,
+      pair: run.pair,
       ink: run.toInk,
       slide: run.toSlide,
       arrival: run.arrival,
       onTouch: run.back ? null : _touched,
-      unseen: run.back ? null : run.unseen,
       child: run.back ? run.kept! : widget.child,
     );
     final dim = _Dim(
@@ -409,7 +336,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       slide: run.fromSlide,
       dim: run.dim,
     );
-    final sky = switch (change?.sky) {
+    final sky = switch (change.sky) {
       final sky? => IgnorePointer(
         key: const ValueKey('sky'),
         child: ExcludeSemantics(
@@ -418,7 +345,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       ),
       null => null,
     };
-    final scene = run.scene;
+    final scene = change.scene;
     final edge = scene == null
         ? null
         : _Edge(key: const ValueKey('scene'), slide: run.toSlide);
@@ -428,7 +355,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         ...switch (scene) {
           // The night sheet is lowered over the table, which dims.
           SceneKind.dusk => [from, dim, ?sky, to],
-          null when change?.folds ?? false => [?sky, from, to],
+          null when change.folds => [?sky, from, to],
           // The new screen fades in over the old, which stays whole.
           null => [from, ?sky, to],
         },
@@ -442,8 +369,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 /// keeps its state from arriving to leaving. The [live] one is the screen
 /// shown: never behind anything that stops a touch, its semantics in from
 /// the first frame, and what it slides does not move where a touch lands; a
-/// touch on it while it moves settles the change ([onTouch]), and reaches
-/// nothing in it where it is [unseen]. The other is for the eyes only.
+/// touch on it while it moves settles the change ([onTouch]) and presses what
+/// it lands on. The other is for the eyes only.
 class _Layer extends StatelessWidget {
   const _Layer({
     super.key,
@@ -451,11 +378,11 @@ class _Layer extends StatelessWidget {
     required this.leaving,
     required this.change,
     required this.clock,
+    required this.pair,
     required this.ink,
     required this.slide,
     required this.arrival,
     required this.onTouch,
-    required this.unseen,
     required this.child,
   });
 
@@ -463,11 +390,11 @@ class _Layer extends StatelessWidget {
   final bool leaving;
   final PhaseChange? change;
   final Animation<double> clock;
+  final PartPair? pair;
   final Animation<double> ink;
   final Animation<Offset> slide;
   final Animation<double>? arrival;
   final VoidCallback? onTouch;
-  final bool Function(Offset at, Size size)? unseen;
   final Widget child;
 
   @override
@@ -479,25 +406,22 @@ class _Layer extends StatelessWidget {
         excluding: !live,
         child: Listener(
           onPointerDown: onTouch == null ? null : (_) => onTouch!(),
-          child: _Unseen(
-            unseen: unseen,
-            child: SlideTransition(
-              position: slide,
-              transformHitTests: !live,
-              child: FadeTransition(
-                opacity: ink,
-                alwaysIncludeSemantics: true,
-                child: RepaintBoundary(
-                  child: PartedScreen(
-                    change: change,
-                    clock: clock,
-                    leaving: leaving,
-                    live: live,
-                    child: SceneArrival(
-                      progress: arrival,
-                      scene: arrival == null ? null : clock,
-                      child: child,
-                    ),
+          child: SlideTransition(
+            position: slide,
+            transformHitTests: !live,
+            child: FadeTransition(
+              opacity: ink,
+              alwaysIncludeSemantics: true,
+              child: RepaintBoundary(
+                child: PartedScreen(
+                  change: change,
+                  clock: clock,
+                  leaving: leaving,
+                  pair: pair,
+                  child: SceneArrival(
+                    progress: arrival,
+                    scene: arrival == null ? null : clock,
+                    child: child,
                   ),
                 ),
               ),
@@ -507,33 +431,4 @@ class _Layer extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Takes a touch where [unseen] says the screen has not landed, and passes
-/// it to nothing under it.
-class _Unseen extends SingleChildRenderObjectWidget {
-  const _Unseen({required this.unseen, super.child});
-
-  final bool Function(Offset at, Size size)? unseen;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderUnseen(unseen);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderUnseen renderObject) {
-    renderObject.unseen = unseen;
-  }
-}
-
-class _RenderUnseen extends RenderProxyBox {
-  _RenderUnseen(this.unseen);
-
-  bool Function(Offset at, Size size)? unseen;
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
-      (unseen?.call(position, size) ?? false)
-      ? size.contains(position)
-      : super.hitTest(result, position: position);
 }

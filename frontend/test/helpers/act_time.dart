@@ -91,18 +91,20 @@ abstract final class ActTime {
   );
 
   /// Ms from the change to the control being usable for good, frame by
-  /// frame (one ms each). [switcher] is the switcher showing a stage.
+  /// frame (one ms each). [switcher] is the switcher showing a stage;
+  /// [still], with reduce motion.
   static Future<int> measure(
     WidgetTester tester,
     Widget Function(String stage) switcher, {
     int most = 2000,
+    bool still = false,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(app(switcher(from)));
+    await tester.pumpWidget(app(switcher(from), still: still));
     await tester.pumpAndSettle();
-    await tester.pumpWidget(app(switcher(to)));
+    await tester.pumpWidget(app(switcher(to), still: still));
     final frames = <(Rect, bool, double, bool)>[];
     for (var ms = 0; ms <= most; ms++) {
       frames.add(_look(tester));

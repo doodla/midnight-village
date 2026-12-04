@@ -156,8 +156,9 @@ def _end() -> None:
 
 # The dawn's own pieces (docs/design/art/dawn/*.png; PROVENANCE.md there) ->
 # assets/skins/shadow_paper/dawn/<name>.webp at the master's size: the sun is
-# drawn up to 164 design pixels wide, the sky 610. (master, alpha kept, quality)
-DAWN = [("sun_warm", True, LAYER_QUALITY), ("sky_night", False, QUALITY)]
+# drawn up to a quarter of the 390 design pixels wide. (master, alpha kept,
+# quality)
+DAWN = [("sun_warm", True, LAYER_QUALITY)]
 
 
 def _dawn() -> None:

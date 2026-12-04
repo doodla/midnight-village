@@ -153,23 +153,26 @@ class _TalkViewState extends ConsumerState<TalkView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: BoardFrame(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _held
-                        ? _panelOf(me)
-                        : SquareBoard(
-                            deck: me.deck,
-                            seats: me.seats,
-                            you: me.playerId,
-                          ),
-                  ),
-                  const SizedBox(height: Space.sm),
-                  Center(child: _note(me, pressed: _held)),
-                  const SizedBox(height: Space.md),
-                ],
+            child: ChangePart(
+              name: ScreenPart.board,
+              child: BoardFrame(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _held
+                          ? _panelOf(me)
+                          : SquareBoard(
+                              deck: me.deck,
+                              seats: me.seats,
+                              you: me.playerId,
+                            ),
+                    ),
+                    const SizedBox(height: Space.sm),
+                    Center(child: _note(me, pressed: _held)),
+                    const SizedBox(height: Space.md),
+                  ],
+                ),
               ),
             ),
           ),

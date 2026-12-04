@@ -64,10 +64,7 @@ enum Scene {
 /// its stage is the layered scenes'.
 enum DawnPiece {
   /// The sun, rays and all, cut from paper.
-  sun('sun_warm', Size(420, 420)),
-
-  /// The night's sky, three bands of blue.
-  nightSky('sky_night', Size(1024, 768));
+  sun('sun_warm', Size(420, 420));
 
   const DawnPiece(this.file, this.pixels);
 

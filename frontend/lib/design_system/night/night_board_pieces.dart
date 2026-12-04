@@ -232,7 +232,6 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     required Widget child,
   }) => ChangePart(
     name: part,
-    outline: deckledOutline(context, id: (#strip, PaperPart.panel)),
     child: context.dress.isPaper
         ? PaperPiece(
             part: PaperPart.panel,
@@ -343,12 +342,6 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         ),
       ),
     );
-    return Builder(
-      builder: (context) => ChangePart(
-        name: _bandPart(layout),
-        outline: deckledOutline(context, id: (PaperLift.card, #card)),
-        child: hold,
-      ),
-    );
+    return ChangePart(name: _bandPart(layout), child: hold);
   }
 }

@@ -196,31 +196,34 @@ Future<bool> _asked(
   return PaintingBinding.instance.imageCache.statusForKey(key!).tracked;
 }
 
-/// The dawn's discs drawn now, by name, each with where its box's top is
-/// against the line under which the roofs hide everything (above it: less
-/// than 0).
-Map<String, double> _discs(WidgetTester tester) {
+/// Every sun and moon drawn now anywhere in the window (the stage's and a
+/// header's still sun; a disc's paper shadow is not one), by name, each
+/// with where its box's top is against the line under which the roofs hide
+/// everything (above it: less than 0).
+List<(String, double)> _discs(WidgetTester tester) {
   final stage = find.byType(DawnSky);
-  if (stage.evaluate().isEmpty) return {};
+  if (stage.evaluate().isEmpty) return [];
   final art = DawnSky.art(SkinId.fallback.skin);
-  final names = {art[2].$1.path: 'moon', art[3].$1.path: 'sun'};
+  final names = {art[0].$1.path: 'moon', art[1].$1.path: 'sun'};
   final box = tester.getRect(stage);
   final scale = math.max(
     box.width / DawnSky.design.width,
     box.height / DawnSky.design.height,
   );
   final line = box.bottom - (DawnSky.design.height - DawnSky.roofLine) * scale;
-  return {
-    for (final element
-        in find
-            .descendant(of: stage, matching: find.byType(ArtPicture))
-            .evaluate())
-      if (names[(element.widget as ArtPicture).image.path] case final name?)
-        name:
-            tester.getCenter(find.byWidget(element.widget)).dy -
-            (element.renderObject! as RenderBox).size.height / 2 -
-            line,
-  };
+  return [
+    for (final element in find.byType(ArtPicture).evaluate())
+      if ((element.widget as ArtPicture).tint == null)
+        if (names[(element.widget as ArtPicture).image.path] case final name?)
+          (
+            name,
+            MatrixUtils.transformRect(
+                  (element.renderObject! as RenderBox).getTransformTo(null),
+                  Offset.zero & (element.renderObject! as RenderBox).size,
+                ).top -
+                line,
+          ),
+  ];
 }
 
 /// How each part of the arriving talk (its wait, then itself) looks now,
@@ -248,7 +251,8 @@ Map<String, PartLook> _arriving(WidgetTester tester) {
 /// let go after [release] when held: one disc at a time, each out of sight
 /// behind the roofs for a 60 fps frame before it goes and after it comes,
 /// and no part of the talk is there whole in a frame it was not there at all
-/// in the one before.
+/// in the one before; its header stands, and its button if it came by the
+/// end (its waiting frame has none), after the sun has come to rest.
 Future<void> _walkDawn(
   WidgetTester tester, {
   HeldReplies? held,
@@ -257,14 +261,16 @@ Future<void> _walkDawn(
 }) async {
   const frame = Duration(milliseconds: 16);
   var before = _arriving(tester);
-  var discs = _discs(tester);
+  var discs = {for (final (name, _) in _discs(tester)) name};
   var at = Duration.zero;
   var seen = <String>{};
   final stood = <String>{};
   final drawn = <(Duration, String, double)>[];
   final turns = <(String, Duration, Duration)>[];
+  var talk = false;
+  Duration? headerUp;
   bool whole(PartLook look) =>
-      !look.moving && look.face && look.height >= 1 && look.alpha >= 1;
+      !look.moving && look.height >= 1 && look.alpha >= 1;
   bool absent(PartLook? look) =>
       look == null || look.height <= 0 || look.alpha <= 0;
   while (find.byType(DawnSky).evaluate().isNotEmpty) {
@@ -274,22 +280,27 @@ Future<void> _walkDawn(
     }
     await tester.pump(step);
     at += step;
-    final now = _discs(tester);
-    seen = {...seen, ...now.keys};
-    expect(now.length, lessThanOrEqualTo(1), reason: '$at: $now');
+    final drawnNow = _discs(tester);
+    final now = {for (final (name, _) in drawnNow) name};
+    seen = {...seen, ...now};
+    expect(drawnNow.length, lessThanOrEqualTo(1), reason: '$at: $drawnNow');
     if (find.byType(DawnSky).evaluate().isNotEmpty) {
-      for (final MapEntry(key: name, value: edge) in now.entries) {
+      for (final (name, edge) in drawnNow) {
         drawn.add((at, name, edge));
       }
-      for (final name in {...discs.keys, ...now.keys}) {
-        if (!discs.containsKey(name)) turns.add((name, at, at + frame));
-        if (!now.containsKey(name)) turns.add((name, at - frame, at));
+      for (final name in {...discs, ...now}) {
+        if (!discs.contains(name)) turns.add((name, at, at + frame));
+        if (!now.contains(name)) turns.add((name, at - frame, at));
       }
     }
     discs = now;
     final looks = _arriving(tester);
+    talk |= find.byType(TalkScreen).evaluate().isNotEmpty;
     for (final MapEntry(key: part, value: look) in looks.entries) {
       if (look.moving) stood.add(part.split(' at ').first);
+      if (look.moving && part.startsWith('${ScreenPart.header}')) {
+        headerUp ??= at;
+      }
       if (absent(before[part])) {
         expect(whole(look), isFalse, reason: '$part cuts in at $at');
       }
@@ -306,10 +317,20 @@ Future<void> _walkDawn(
       }
     }
   }
+  final sun = [
+    for (final (time, disc, edge) in drawn)
+      if (disc == 'sun') (time, edge),
+  ];
+  final sunStill = sun.lastWhere((frame) => frame.$2 != sun.last.$2).$1;
+  expect(
+    sunStill,
+    lessThan(headerUp!),
+    reason: 'the sun is at rest before the header stands',
+  );
   expect(
     stood,
-    containsAll(['${ScreenPart.foot}', '${ScreenPart.header}']),
-    reason: 'the talk\'s button and header were seen standing',
+    containsAll([if (talk) '${ScreenPart.foot}', '${ScreenPart.header}']),
+    reason: 'the talk\'s button (once it is there) and header stood',
   );
 }
 
@@ -388,7 +409,15 @@ void main() {
       expect(foot.height, lessThan(header.height), reason: 'its button first');
       final row = _look(tester, part(night, ScreenPart.row(0)));
       expect(header.height, lessThan(row.height), reason: 'then top down');
-      await tester.pump(Motion.dawnStand - Motion.foldStagger + _ms * 60);
+      await tester.pump(Motion.dawnStand - Motion.foldStagger);
+      expect(
+        _look(tester, part(talk, ScreenPart.board)).height,
+        greaterThan(0),
+        reason: 'the board stands first, as one piece',
+      );
+      expect(_look(tester, part(talk, ScreenPart.board)).alpha, 1);
+      expect(_look(tester, part(talk, ScreenPart.row(0))).height, 0);
+      await tester.pump(Motion.dawnCards - Motion.dawnStand + _ms * 60);
       expect(
         _look(tester, banner(talk)).height,
         lessThan(_look(tester, part(talk, ScreenPart.row(0))).height),
@@ -398,9 +427,9 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the talk\'s button is usable where it rests once it has '
-        'stood, whole and at rest, by main\'s act time, while the talk\'s '
-        'other parts still stand', (tester) async {
+    testWidgets('the talk\'s button takes a touch from the dawn\'s first '
+        'frame, and has stood where it rests, whole, by main\'s act time, '
+        'while the talk\'s other parts still stand', (tester) async {
       _phone(tester);
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_seer'));
@@ -412,23 +441,13 @@ void main() {
       );
       final rest = tester.getRect(ready);
       final box = tester.renderObject<RenderBox>(ready);
-      bool takes() {
-        final hit = HitTestResult();
-        tester.binding.hitTestInView(hit, rest.center, tester.view.viewId);
-        return hit.path.any((entry) => entry.target == box);
-      }
-
-      var ms = 0;
-      while (!takes() && ms < Motion.dawn.inMilliseconds) {
-        await tester.pump(_ms);
-        ms++;
-      }
-      expect(ms, greaterThan(Motion.footFirst.inMilliseconds));
-      expect(
-        ms,
-        lessThanOrEqualTo((Motion.footFirst + Motion.standUp).inMilliseconds),
-      );
-      expect(ms, lessThanOrEqualTo(ActTime.main()['dawn']!));
+      final hit = HitTestResult();
+      tester.binding.hitTestInView(hit, rest.center, tester.view.viewId);
+      expect(hit.path.any((entry) => entry.target == box), isTrue);
+      final stood = Motion.footFirst + Motion.standUp;
+      expect(stood.inMilliseconds, lessThanOrEqualTo(ActTime.main()['dawn']!));
+      await tester.pump(stood);
+      expect(_look(tester, ready).height, 1, reason: 'stood');
       expect(tester.getRect(ready), rest, reason: 'a part stands in place');
       expect(_inkOf(tester, ready), 1, reason: 'standing, all ink');
       expect(
@@ -444,9 +463,7 @@ void main() {
     });
 
     testWidgets('a tap on the talk\'s button before it has stood settles the '
-        'dawn and presses nothing; the next tap reaches it at once', (
-      tester,
-    ) async {
+        'dawn and is its press', (tester) async {
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_villager'));
       s.resume();
@@ -466,17 +483,15 @@ void main() {
         reason: 'the touch settled the dawn',
       );
       expect(find.byType(DawnSky), findsNothing);
-      expect(s.posts('/ready/'), 0, reason: 'its button had not stood');
-      await pressAtLikeAFinger(tester, at);
       expect(tester.widget<PrimaryButton>(ready).label, CommonCopy.readyDone);
       await tester.pump(_ms * 20);
-      expect(s.posts('/ready/'), 1);
+      expect(s.posts('/ready/'), 1, reason: 'no tap is lost');
       await s.close(tester);
     });
 
-    testWidgets('the table answering before /me/: the dawn holds on its '
-        'picture (moon gone, sun mid-arc) on the talk\'s own frame, and goes '
-        'on when the talk arrives', (tester) async {
+    testWidgets('the table answering before /me/: the dawn plays through '
+        'onto the talk\'s own waiting frame, whole, and the talk comes in '
+        'place', (tester) async {
       _phone(tester);
       final s = await _atNight(tester);
       final held = s.http.hold(
@@ -491,27 +506,16 @@ void main() {
       await _begun(tester, _talkBanner());
       expect(find.byType(TalkScreen), findsNothing, reason: '/me/ is held');
       expect(find.byType(NightBoard), findsOneWidget, reason: 'leaving');
-      double clock() =>
-          tester.widget<DawnSky>(find.byType(DawnSky)).clock.value;
-      await tester.pump(Motion.dawn);
-      expect(clock(), Motion.dawnHold, reason: 'held');
-      await tester.pump(_ms * 300);
-      expect(clock(), Motion.dawnHold, reason: 'still held');
-      expect(
-        _look(tester, _talkBanner()).height,
-        0,
-        reason: 'the held picture: nothing standing on the stage',
-      );
+      await tester.pump(Motion.dawn + _ms);
+      await tester.pump();
+      expect(find.byType(DawnSky), findsNothing, reason: 'never waits');
+      expect(find.byType(NightBoard), findsNothing);
+      expect(find.byType(TalkWait), findsOneWidget);
+      expect(_look(tester, _talkBanner()).height, 1, reason: 'whole');
+      expect(_stillSun(), findsOneWidget, reason: 'the sun at rest');
       held.releaseAll();
       await tester.pump(_ms * 60);
-      expect(find.byType(TalkScreen), findsOneWidget, reason: 'arrived');
-      await tester.pump(_ms * 60);
-      expect(clock(), greaterThan(Motion.dawnHold), reason: 'goes on');
-      await tester.pump(Motion.dawn);
-      await tester.pump();
-      expect(find.byType(NightBoard), findsNothing);
-      expect(find.byType(DawnSky), findsNothing);
-      expect(find.byType(TalkScreen), findsOneWidget);
+      expect(find.byType(TalkScreen), findsOneWidget, reason: 'in place');
       await s.close(tester);
     });
 
@@ -552,35 +556,38 @@ void main() {
       await s.close(tester);
     });
 
-    for (final held in [false, true]) {
+    for (final late in [null, _ms * 201, _ms * 600, _ms * 3000]) {
       testWidgets('one disc at a time, each behind the roofs when it goes or '
           'comes, and no part of the talk cuts in '
-          '(${held ? 'held, then let go' : 'not held'})', (tester) async {
+          '(${late == null ? 'the talk with the table\'s word' : 'the talk '
+                    '${late.inMilliseconds} ms late'})', (tester) async {
         _phone(tester);
         final s = await _atNight(tester);
-        final hold = held
+        final hold = late != null
             ? s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/')
             : null;
         s.answerMe(recordedMe('me_discussion_choose_seer'));
         s.resume();
-        await _begun(tester, held ? _talkBanner() : find.byType(TalkScreen));
-        await _walkDawn(tester, held: hold, release: Motion.dawn + _ms * 300);
+        await _begun(
+          tester,
+          late != null ? _talkBanner() : find.byType(TalkScreen),
+        );
+        await _walkDawn(tester, held: hold, release: late ?? Duration.zero);
+        hold?.releaseAll();
+        await tester.pump(_ms * 60);
         expect(find.byType(TalkScreen), findsOneWidget);
         await s.close(tester);
       });
     }
 
-    testWidgets('with reduce motion it is one crossfade, ending on the talk '
-        'with its still sun', (tester) async {
+    testWidgets('with reduce motion it is a cut to the talk with its still '
+        'sun', (tester) async {
       final s = await _atNight(tester, still: true);
       s.answerMe(recordedMe('me_discussion_choose_villager'));
       s.resume();
       await _begun(tester, find.byType(TalkScreen));
       expect(find.byType(DawnSky), findsNothing, reason: 'no stage');
-      expect(find.byType(NightBoard), findsOneWidget, reason: 'fading');
-      await tester.pump(Motion.settle + _ms * 3);
-      await tester.pump();
-      expect(find.byType(NightBoard), findsNothing);
+      expect(find.byType(NightBoard), findsNothing, reason: 'a cut');
       expect(_stillSun(), findsOneWidget);
       await s.close(tester);
     });

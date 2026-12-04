@@ -1,10 +1,10 @@
 // The verbs of a declared change of phase (`PhaseChange`), each played by
 // `SceneSwitcher` on toy screens of three named parts: what stays, the beats
-// at their offsets with a stagger, the hold on the server's word (or on
-// another screen it names) and the run back on its refusal, a phone that comes late, a change cut short by a touch
-// or the next change, a control live once its screen is whole, a change played
-// backwards, and reduce motion's one crossfade. The carried card's verbs are
-// in `card_flight_carry_test.dart`.
+// at their offsets with a stagger, the arriving screen's data late (or
+// naming another screen) and the run back on a refusal, a phone that comes
+// late, a change cut short by a touch (its press) or the next change, a
+// change played backwards, and reduce motion's cut. The carried card's verbs
+// are in `card_flight_carry_test.dart`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -237,9 +237,8 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('a part stands up from its bottom edge as its paper back and '
-      'cuts to its face for the last quarter; no picture of the screen is '
-      'taken', (tester) async {
+  testWidgets('a part stands up on its bottom edge, its own face the whole '
+      'way; no picture of the screen is taken', (tester) async {
     const fold = PhaseChange(
       'fold',
       beats: [
@@ -255,20 +254,19 @@ void main() {
     final look = _look(tester, 'to', 'foot');
     expect(look.height, inExclusiveRange(0, 1), reason: 'part way up');
     expect(look.alpha, 1, reason: 'a fold is not a fade');
-    expect(look.face, isFalse, reason: 'its back, standing');
-    expect(look.ink, 0, reason: 'nothing on its back to read or press');
+    expect(look.tilt, greaterThan(0), reason: 'turned back on its hinge');
+    expect(look.ink, lessThan(1), reason: 'not yet there to read or press');
     await tester.pump(_ms(110));
-    final face = _look(tester, 'to', 'foot');
-    expect(face.face, isTrue, reason: 'its face for the last quarter');
-    expect(face.height, greaterThan(look.height));
+    final later = _look(tester, 'to', 'foot');
+    expect(later.height, greaterThan(look.height));
     expect(find.byType(SnapshotWidget), findsNothing);
     await tester.pump(_ms(41));
     final rest = _look(tester, 'to', 'foot');
-    expect((rest.height, rest.face, rest.ink), (1, true, 1), reason: 'at rest');
+    expect((rest.height, rest.tilt, rest.ink), (1, 0, 1), reason: 'at rest');
   });
 
-  testWidgets('a part folds down toward its bottom edge, its face cut to its '
-      'back after the first quarter', (tester) async {
+  testWidgets('a part folds down on its bottom edge, turning further back '
+      'the whole way', (tester) async {
     const fold = PhaseChange(
       'fold',
       beats: [
@@ -286,12 +284,12 @@ void main() {
     await _change(tester, fold);
     await tester.pump(_ms(20));
     final early = _look(tester, 'from', 'header');
-    expect((early.face, early.alpha), (true, 1), reason: 'its face, folding');
+    expect(early.alpha, 1, reason: 'a fold is not a fade');
     expect(early.height, inExclusiveRange(0, 1));
     await tester.pump(_ms(80));
     final late = _look(tester, 'from', 'header');
-    expect(late.face, isFalse, reason: 'its back');
     expect(late.height, lessThan(early.height));
+    expect(late.tilt, greaterThan(early.tilt));
   });
 
   testWidgets('stays: a part drawn once, by the arriving screen, at rest '
@@ -315,31 +313,26 @@ void main() {
     }
   });
 
-  group('hold', () {
+  group('the data late', () {
     const halfway = PhaseChange(
       'held',
       beats: [Beat.land(length: Duration(milliseconds: 200))],
-      holdAt: 0.5,
     );
 
-    testWidgets('it goes to its hold on the arriving frame and stays there '
-        'as long as the data does not come; the server\'s word finishes it', (
-      tester,
-    ) async {
+    testWidgets('it plays through onto the arriving frame, which waits; the '
+        'data comes in in place', (tester) async {
       await _change(tester, halfway, held: true);
       await tester.pump(_ms(100));
-      final held = _shown(tester, 'to', 'board');
-      expect(held, inExclusiveRange(0, 1));
-      await tester.pump(const Duration(seconds: 5));
-      expect(_shown(tester, 'to', 'board'), held, reason: 'holding, still');
-      expect(_there('from'), isTrue);
-      expect(tester.hasRunningAnimations, isFalse);
-      await tester.pumpWidget(_app('to', halfway));
-      await tester.pump();
+      expect(_shown(tester, 'to', 'board'), inExclusiveRange(0, 1));
       await tester.pump(_ms(101));
       await tester.pump();
       expect(_there('from'), isFalse);
       expect(_shown(tester, 'to', 'board'), 1);
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpWidget(_app('to', halfway));
+      await tester.pump();
+      expect(_shown(tester, 'to', 'board'), 1);
+      expect(tester.hasRunningAnimations, isFalse);
     });
 
     testWidgets('the server\'s word naming another screen: the change goes '
@@ -404,8 +397,7 @@ void main() {
     });
 
     testWidgets('refused mid-move, the first touch settles it back and '
-        'presses nothing (the arriving screen is still over the leaving '
-        'one); the next one presses', (tester) async {
+        'presses what it lands on', (tester) async {
       final taps = <String>[];
       await _change(tester, halfway, taps: taps, held: true);
       await tester.pump(_ms(60));
@@ -413,10 +405,8 @@ void main() {
       await tester.pump();
       final board = tester.getCenter(find.byKey(const Key('from-board')));
       await pressAtLikeAFinger(tester, board);
-      expect(taps, isEmpty);
-      expect(_there('to'), isFalse, reason: 'settled back');
-      await pressAtLikeAFinger(tester, board);
       expect(taps, ['from-board']);
+      expect(_there('to'), isFalse, reason: 'settled back');
     });
   });
 
@@ -473,22 +463,21 @@ void main() {
     });
   });
 
-  for (final (change, at, part, taken) in [
-    (_whole, 80, 'board', false),
-    (_whole, 95, 'board', true),
-    (_beats, 351, 'foot', false),
-    (_beats, 351, 'board', true),
+  for (final (change, at, part) in [
+    (_whole, 10, 'board'),
+    (_beats, 120, 'foot'),
+    (_beats, 351, 'foot'),
   ]) {
-    testWidgets('act time: a control is live once its part is at full ink '
-        '(within half a step of 255) and at rest, not before: '
-        '${change.name}, $at ms in, the $part '
-        '${taken ? 'takes' : 'does not take'} a tap', (tester) async {
+    testWidgets('act time: a touch at any moment is the press of what it '
+        'lands on, the change settled under it: ${change.name}, $at ms in, '
+        'the $part', (tester) async {
       final taps = <String>[];
       await _change(tester, change, taps: taps);
       await tester.pump(_ms(at));
       final there = tester.getCenter(find.byKey(Key('to-$part')));
       await pressAtLikeAFinger(tester, there);
-      expect(taps, taken ? ['to-$part'] : isEmpty);
+      expect(taps, ['to-$part']);
+      expect(_there('from'), isFalse);
     });
   }
 
@@ -510,33 +499,10 @@ void main() {
     expect(_shown(tester, 'to', 'header'), 1);
   });
 
-  group('reduce motion', () {
-    testWidgets('one crossfade of the whole screen to the settled screen', (
-      tester,
-    ) async {
-      const reduced = PhaseChange(
-        'reduced',
-        beats: [
-          Beat.leave(length: Duration(milliseconds: 400), parts: _parts),
-          Beat.land(length: Duration(milliseconds: 400), parts: _parts),
-        ],
-        reduced: Duration(milliseconds: 100),
-      );
-      await _change(tester, reduced, still: true);
-      await tester.pump(_ms(50));
-      final shown = [for (final p in _parts) _shown(tester, 'to', p)];
-      expect(shown.toSet(), hasLength(1), reason: 'one fade, no beats');
-      expect(shown.first, inExclusiveRange(0, 1));
-      expect([for (final p in _parts) _shown(tester, 'from', p)], [1, 1, 1]);
-      await tester.pump(_ms(51));
-      await tester.pump();
-      expect(_there('from'), isFalse);
-    });
-
-    testWidgets('none declared: a cut', (tester) async {
-      await _change(tester, _beats, still: true);
-      expect(_there('from'), isFalse);
-      expect(tester.hasRunningAnimations, isFalse);
-    });
+  testWidgets('reduce motion: every change is a cut', (tester) async {
+    await _change(tester, _beats, still: true);
+    expect(_there('from'), isFalse);
+    expect([for (final p in _parts) _shown(tester, 'to', p)], [1, 1, 1]);
+    expect(tester.hasRunningAnimations, isFalse);
   });
 }

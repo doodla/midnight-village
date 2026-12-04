@@ -100,11 +100,11 @@ class TalkWait extends StatelessWidget {
     fitsHeight: true,
     minBodyHeight: context.skin.parts.squareLeastBody,
     // On the board, where the square will be.
-    body: BoardFrame(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ChangePart(
-          name: ScreenPart.board,
+    body: ChangePart(
+      name: ScreenPart.board,
+      child: BoardFrame(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: Waiting(failing: failing, onRetry: onRetry, centred: true),
         ),
       ),

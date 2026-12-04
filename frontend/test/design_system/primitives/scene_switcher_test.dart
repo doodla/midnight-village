@@ -38,8 +38,6 @@ const _dusk = PhaseChange('deal', scene: SceneKind.dusk, beats: []);
 const _dawn = PhaseChange(
   'dawn',
   lasts: Motion.dawn,
-  holdAt: Motion.dawnHold,
-  reduced: Motion.settle,
   beats: [
     Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
     Beat.land(
@@ -52,9 +50,9 @@ const _dawn = PhaseChange(
       parts: ['foot'],
       move: PartMove.fold,
       curve: Motion.fall,
+      reshape: true,
     ),
     Beat.leave(
-      at: Motion.foldStagger,
       length: Motion.fold,
       parts: [Marked()],
       stagger: Motion.foldStagger,
@@ -70,7 +68,14 @@ const _dawn = PhaseChange(
     ),
     Beat.land(
       at: Motion.dawnStand,
-      length: Motion.standUp,
+      length: Motion.fold,
+      parts: ['board'],
+      move: PartMove.fold,
+      curve: Motion.climb,
+    ),
+    Beat.land(
+      at: Motion.dawnCards,
+      length: Motion.cardStand,
       parts: [Marked(upward: true, within: Motion.standWithin)],
       move: PartMove.fold,
       curve: Motion.stand,
@@ -311,7 +316,7 @@ void main() {
   });
 
   group('a tap before the arriving screen has landed settles the scene and '
-      'presses nothing; the next tap presses at once', () {
+      'is the press of what it lands on', () {
     for (final (from, to) in [('table', 'night')]) {
       for (final at in [0, 17, 60, 250]) {
         testWidgets('$from to $to, $at ms in', (tester) async {
@@ -323,11 +328,9 @@ void main() {
           if (at > 0) await tester.pump(ms * at);
           expect(find.byKey(Key('button-$from')), findsOneWidget);
           await pressAtLikeAFinger(tester, rest);
-          expect(taps, isEmpty, reason: 'its control was not in sight');
+          expect(taps, {to: 1}, reason: 'no tap is lost');
           expect(find.byKey(Key('button-$from')), findsNothing);
           expect(_edge, findsNothing, reason: 'settled');
-          await pressAtLikeAFinger(tester, rest);
-          expect(taps, {to: 1}, reason: 'a fresh tap, with no wait');
         });
       }
     }
@@ -349,31 +352,21 @@ void main() {
     }
   });
 
-  group('no one presses a control they have not seen: 17 ms into a change, '
-      'or into its run back, a press goes only to the control drawn whole '
-      'where the finger lands, and the next press to the screen shown', () {
-    const colours = {
-      'table': [Color(0xFF800000), Color(0xFF008000)],
-      'night': [Color(0xFF000080), Color(0xFF808000)],
-      'talk': [Color(0xFF800080), Color(0xFF008080)],
-      'vote': [Color(0xFF404040), Color(0xFFC0C0C0)],
-    };
+  group('no tap is lost: 17 ms into a change, or into its run back, a '
+      'press settles it and goes to the screen shown where the finger '
+      'lands', () {
     const places = ['top', 'foot'];
     Widget blocks(String stage, Map<String, int> taps) => Material(
       type: MaterialType.transparency,
       child: Column(
         children: [
-          for (final (i, at) in places.indexed)
+          for (final at in places)
             Expanded(
               child: ChangePart(
                 name: at,
                 child: SizedBox.expand(
                   child: TextButton(
                     key: Key('$stage-$at'),
-                    style: TextButton.styleFrom(
-                      backgroundColor: colours[stage]![i],
-                      shape: const RoundedRectangleBorder(),
-                    ),
                     onPressed: () => taps.update(
                       '$stage-$at',
                       (n) => n + 1,
@@ -387,13 +380,33 @@ void main() {
         ],
       ),
     );
-    String? drawnAt(int pixel) {
-      for (final MapEntry(key: stage, value: inks) in colours.entries) {
-        for (final (i, ink) in inks.indexed) {
-          if (ink.toARGB32() == pixel) return '$stage-${places[i]}';
-        }
+
+    Future<void> pressed(
+      WidgetTester tester, {
+      required String from,
+      required String to,
+      required String at,
+      required Duration after,
+      bool back = false,
+    }) async {
+      phone(tester);
+      final taps = <String, int>{};
+      Widget app(String stage) =>
+          _app(stage, taps, build: (stage) => blocks(stage, taps));
+      await tester.pumpWidget(app(from));
+      final rest = tester.getCenter(find.byKey(Key('$from-$at')));
+      await tester.pumpWidget(app(to));
+      await tester.pump();
+      if (back) {
+        await tester.pump(ms * 150);
+        await tester.pumpWidget(app(from));
+        await tester.pump();
       }
-      return null;
+      await tester.pump(after);
+      expect(tester.hasRunningAnimations, isTrue, reason: 'moving');
+      await pressAtLikeAFinger(tester, rest);
+      expect(taps, {'${back ? from : to}-$at': 1});
+      expect(find.byKey(Key('${back ? to : from}-$at')), findsNothing);
     }
 
     for (final (from, to) in [
@@ -405,111 +418,32 @@ void main() {
         for (final at in places) {
           testWidgets('$from to $to${back ? ', refused at 150 ms' : ''}, at '
               'the $at', (tester) async {
-            phone(tester);
-            final taps = <String, int>{};
-            Widget app(String stage) =>
-                _app(stage, taps, build: (stage) => blocks(stage, taps));
-            await tester.pumpWidget(app(from));
-            final rest = tester.getCenter(find.byKey(Key('$from-$at')));
-            await tester.pumpWidget(app(to));
-            await tester.pump();
-            if (back) {
-              await tester.pump(ms * 150);
-              await tester.pumpWidget(app(from));
-              await tester.pump();
-            }
-            await tester.pump(ms * 17);
-            expect(tester.hasRunningAnimations, isTrue, reason: 'moving');
-            final drawn = drawnAt(
-              (await FramePixels.of(tester)).at(rest.dx, rest.dy),
+            await pressed(
+              tester,
+              from: from,
+              to: to,
+              at: at,
+              after: ms * 17,
+              back: back,
             );
-            await pressAtLikeAFinger(tester, rest);
-            expect(
-              taps.keys,
-              drawn == null ? isEmpty : everyElement(drawn),
-              reason: 'drawn there: ${drawn ?? 'no control whole'}',
-            );
-            expect(tester.hasRunningAnimations, isFalse, reason: 'settled');
-            taps.clear();
-            await pressAtLikeAFinger(tester, rest);
-            expect(taps, {'${back ? from : to}-$at': 1});
           });
         }
       }
     }
 
-    group('the dawn: each part of the talk presses once it has stood, while '
-        'the others still stand; a part still standing presses nothing', () {
-      final stood = {
-        'foot': Motion.footFirst + Motion.standUp,
-        'top': Motion.dawnStand + Motion.standUp,
-      };
-      for (final at in places) {
-        for (final ms in [17, 150, 310, 600, 860]) {
-          final whole = ms >= stood[at]!.inMilliseconds;
-          testWidgets(
-            'at the $at, $ms ms in: ${whole ? 'presses' : 'nothing'}',
-            (tester) async {
-              phone(tester);
-              final taps = <String, int>{};
-              Widget app(String stage) =>
-                  _app(stage, taps, build: (stage) => blocks(stage, taps));
-              await tester.pumpWidget(app('night'));
-              final rest = tester.getCenter(find.byKey(Key('night-$at')));
-              await tester.pumpWidget(app('talk'));
-              await tester.pump();
-              await tester.pump(const Duration(milliseconds: 1) * ms);
-              expect(tester.hasRunningAnimations, isTrue, reason: 'moving');
-              final drawn = drawnAt(
-                (await FramePixels.of(tester)).at(rest.dx, rest.dy),
-              );
-              await pressAtLikeAFinger(tester, rest);
-              expect(taps, whole ? {'talk-$at': 1} : isEmpty);
-              if (whole) expect(drawn, 'talk-$at', reason: 'it was in sight');
-              expect(
-                find.byKey(Key('night-$at')),
-                findsNothing,
-                reason: 'settled',
-              );
-            },
+    for (final at in places) {
+      for (final after in [17, 150, 310, 600, 860]) {
+        testWidgets('the dawn, at the $at, $after ms in', (tester) async {
+          await pressed(
+            tester,
+            from: 'night',
+            to: 'talk',
+            at: at,
+            after: ms * after,
           );
-        }
+        });
       }
-    });
-
-    testWidgets('the dusk run back: where the night\'s sheet still lies over '
-        'the table, a press presses nothing, though the table has not moved', (
-      tester,
-    ) async {
-      phone(tester);
-      final taps = <String, int>{};
-      Widget app(String stage) =>
-          _app(stage, taps, build: (stage) => blocks(stage, taps));
-      await tester.pumpWidget(app('table'));
-      final top = find.byKey(const Key('table-top'));
-      final at = tester.getTopLeft(top) + const Offset(100, 4);
-      await tester.pumpWidget(app('night'));
-      await tester.pump();
-      await tester.pump(ms * 150);
-      await tester.pumpWidget(app('table'));
-      await tester.pump();
-      double sheet() => tester
-          .getRect(find.byKey(const Key('night-foot'), skipOffstage: false))
-          .bottom;
-      var steps = 0;
-      while (tester.getTopLeft(top).dy > 0.5 && steps++ < 300) {
-        await tester.pump(ms);
-      }
-      expect(tester.getTopLeft(top).dy, lessThanOrEqualTo(0.5));
-      expect(sheet(), greaterThan(at.dy + 1), reason: 'the sheet over it');
-      final drawn = drawnAt((await FramePixels.of(tester)).at(at.dx, at.dy));
-      expect(drawn, isNot('table-top'), reason: 'the sheet is drawn there');
-      await pressAtLikeAFinger(tester, at);
-      expect(taps, isEmpty, reason: 'drawn there: $drawn');
-      expect(tester.hasRunningAnimations, isFalse, reason: 'settled');
-      await pressAtLikeAFinger(tester, at);
-      expect(taps, {'table-top': 1});
-    });
+    }
   });
 
   group('with reduce motion the change is a cut', () {

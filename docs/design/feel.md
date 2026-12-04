@@ -15,12 +15,9 @@ and 8 first); a difference found later is put to the owner. Status: **exists** i
 1. **Every touch answers in the first frame.** Anything tappable shows a press the frame the
    finger lands; the commit happens on release, on the same frame. A touch that is ignored still
    answers (it presses and returns); its words already say what is missing.
-2. **Motion never blocks and never waits.** Any tap finishes a running motion. No one presses a
-   control they have not seen: a screen takes touches where it is drawn whole and at rest (a
-   crossfade: at full ink; the dusk: its sheet at rest; the dawn: each part once it has stood;
-   a change the server refused, running back: the screen it went back to, whole again). A touch
-   anywhere else finishes the motion and presses nothing; the next touch presses at once. Every
-   stage length is the table's setting.
+2. **Motion never blocks and never waits.** The arriving screen takes every touch from its
+   first frame, where things rest: a touch finishes the motion and is that control's press.
+   Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers,
    flips and breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound
@@ -116,11 +113,11 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `stagger` | 150 ms | Between one row and the next turning (the end board) |
 | `beat` | 1200 ms | Nothing today |
 | `scene` | 500 ms | The dusk (deal to night), nothing else (`TableChanges`): one screen moves on a paper edge for the first 85% of it, the other stays. 04 comes down, its header picture further than the sheet, the clouds drift in and the moon comes last |
-| `dawn`, `dawnHold` | 1000 ms, 0.56 | The dawn (night to talk) on its own stage (`DawnSky`): the moon sinks behind the roofs over 0 to 330 ms, the day's sky shows through over 210 to 500 ms, the sun climbs its arc from 330 ms and settles small in the talk's header. Held for the talk's data at 0.56: moon gone, sky turned, sun mid-arc, nothing standing |
-| `fold`, `foldStagger` | 240 ms, 36 ms | A leaving part (the header strip, each card, the tray, the foot) folding flat toward its own bottom edge (`fall`), top down: its face for the first quarter, then its pale paper back in its own outline |
-| `standUp`, `standWithin` | 270 ms, 140 ms | An arriving part standing up from its own bottom edge where it will sit (`stand`: its height overshoots a little) as its paper back, its face for the last quarter; the parts standing together within 140 ms |
+| `dawn` | 1000 ms | The dawn (night to talk) on its own stage (`DawnSky`): the moon sinks behind the roofs over 0 to 330 ms, the painted sky turns to day from the bottom up over 180 to 520 ms, the sun climbs from 330 ms and rests small in the talk's header by 760 ms. The talk's data late: it lands on the talk's waiting frame |
+| `fold`, `foldStagger` | 200 ms, 30 ms | A leaving part (the header strip, each card, the tray, the foot) tipping flat on its own bottom edge (`fall`), top down, its face shown the whole way |
+| `standUp`, `standWithin` | 270 ms, 100 ms | An arriving part standing up from its own bottom edge where it will sit (`stand`: its height overshoots a little), face shown; the parts standing together within 100 ms |
 | `groundFade`, `groundIn` | 220 ms, 780 ms | What no part holds (the felt, the cobbles) fades: the night's from 0 ms, the talk's in from 780 ms, so the sky shows between the parts |
-| `footFirst`, `dawnStand` | 30 ms, 580 ms | The talk's button stands first, so it is seen first; its other parts stand from 580 ms, bottom first; each part takes touches once it has stood, Ready from 300 ms |
+| `footFirst`, `dawnStand`, `dawnCards`, `dawnHeader` | 30, 580, 690, 790 ms | The talk's button stands first, by 300 ms; its board from 580 ms as one piece, its cards from 690 ms bottom first, its header from 790 ms |
 | `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |
 | `slowAfter` | 5 s | A wait that has lasted this long is named once, plainly: "Still on its way." (issue 10) |
 | `waitLoop` | 1500 ms | One round of the sign of life: three paper lanterns lit one after another (issue 10) |
@@ -286,7 +283,7 @@ nothing is held back.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Dawn (night to talk, all phones together) | 1000 ms: the day breaks. The night's button folds flat first, then its banner and each row of cards, top down, over the dawn's stage: the moon sinks behind the roofs, the sky turns to day, the sun climbs. The talk's Ready stands up where it rests first, then its board and banner, bottom first, and the sun settles small behind the banner's top edge, where it stays, still. My night is sealed (owner, 29 November 2026: "Hide it until I hold"). Each part of the talk takes touches once it has stood, Ready first (300 ms), while the rest still stands; a touch on a part still moving finishes the dawn and presses nothing; the next one presses. No vibration | `dawn`, `fold`, `standUp` | One crossfade (`settle`) to the talk with its still sun | exists |
+| Dawn (night to talk, all phones together) | 1000 ms: the day breaks. The night's button folds flat first, then its banner and each row of cards, top down, over the dawn's stage: the moon sinks behind the roofs, the sky turns to day, the sun climbs. The talk's Ready stands up where it rests first, then its board and banner, bottom first, and the sun settles small behind the banner's top edge, where it stays, still. My night is sealed (owner, 29 November 2026: "Hide it until I hold"). The talk takes touches from its first frame; a touch finishes the dawn and presses. No vibration | `dawn`, `fold`, `standUp` | Cut to the talk with its still sun | exists |
 | The timer | The banner's digits tick each second and its line steps with them, a jump with no tween (as on 06 and 09). While `/me/` loads the banner has no number | 1 s | Same | exists |
 | My night, hold not yet learned | Never opens by itself: the seal lifts and settles once as the talk opens, for every role alike | `SealedNote.stirTime` | None | exists |
 | Hold "My night" | The night shows on the board, from its top, only while held | 120 ms | Same | exists |
@@ -364,9 +361,8 @@ frontend rules say; the owner sees them before the pass merges.
 1. The touch answers in the first frame (press), and the commit lands on release in one frame.
 2. Every duration and curve is a token in section 2 (or a new one added to this page and to
    `Motion` in the same change).
-3. Nothing waits: any tap finishes the motion; no one presses a control they have not seen (a
-   screen takes touches where it is drawn whole and at rest, a touch elsewhere presses nothing);
-   no minimum time was added.
+3. Nothing waits: a tap finishes the motion and presses what it lands on; no minimum time was
+   added.
 4. With reduce motion the same information shows at once, with no movement.
 5. Night: no vibration, no sound but what every phone plays alike, same layout and motion on every role's phone; faces held above
    the thumb are cut in and out, never faded half-seen.

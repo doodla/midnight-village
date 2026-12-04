@@ -6,7 +6,8 @@ import '../layout/space.dart';
 import 'part_mark.dart';
 
 export 'part_mark.dart' show PartRoll;
-export 'parted_screen.dart' show PartLook, PartedScreen, RenderPartedScreen;
+export 'parted_screen.dart'
+    show PartLook, PartPair, PartedScreen, RenderPartedScreen;
 
 /// The scene change of the game the whole table shares as one sheet of
 /// paper. A scene is made of nothing but the two screens and a paper edge.
@@ -44,6 +45,11 @@ abstract final class ScreenPart {
   static const foot = #foot;
   static const tag = #tag;
   static const note = #note;
+
+  /// What a screen draws that no other part holds (`ScreenFrame` marks it).
+  static const body = #body;
+
+  /// A screen's paper and light: faded in its own paint, never a layer.
   static const ground = #ground;
 
   /// The [index]th row of cards on a board.
@@ -66,7 +72,9 @@ class Marked {
 /// [parts] coming in ([BeatKind.land]). It starts [at] into the change and
 /// lasts [length] on [curve]; each part after the first starts [stagger]
 /// after the one before. No parts: the whole screen. A part is a name a
-/// screen marks (`ChangePart`), or [Marked].
+/// screen marks (`ChangePart`), or [Marked]. A leaving part that [reshape]s
+/// takes the outline of the arriving screen's one part of its name as it
+/// goes, over [Motion.reshape]: the two are seen as one thing.
 class Beat {
   const Beat.leave({
     this.at = Duration.zero,
@@ -75,6 +83,7 @@ class Beat {
     this.stagger = Duration.zero,
     this.move = PartMove.fade,
     this.curve = Motion.curve,
+    this.reshape = false,
   }) : kind = BeatKind.leave;
 
   const Beat.carry({this.at = Duration.zero, required this.length})
@@ -82,7 +91,8 @@ class Beat {
       parts = const [],
       stagger = Duration.zero,
       move = PartMove.stay,
-      curve = Motion.curve;
+      curve = Motion.curve,
+      reshape = false;
 
   const Beat.land({
     this.at = Duration.zero,
@@ -91,7 +101,8 @@ class Beat {
     this.stagger = Duration.zero,
     this.move = PartMove.fade,
     this.curve = Motion.curve,
-  }) : kind = BeatKind.land;
+  }) : kind = BeatKind.land,
+       reshape = false;
 
   final BeatKind kind;
   final Duration at;
@@ -100,6 +111,7 @@ class Beat {
   final Duration stagger;
   final PartMove move;
   final Curve curve;
+  final bool reshape;
 
   bool moves(Object? part) =>
       parts.isEmpty ? part == null : part != null && parts.contains(part);
@@ -149,7 +161,7 @@ class Carry {
 }
 
 /// The sky between the leaving and the arriving screen: drawn on the
-/// change's one clock, 0 to 1, which holds where the change holds.
+/// change's one clock, 0 to 1.
 typedef ChangeSky =
     Widget Function(BuildContext context, Animation<double> clock);
 
@@ -167,15 +179,13 @@ typedef ChangeSky =
 ///   none is all ground, moved by the first beat of its kind that names
 ///   parts. A part or a ground no beat names stays as it is.
 ///
-/// - Hold: the arriving screen's data not yet there, the change goes to
-///   [holdAt] of its length on that screen's own frame, and finishes when
-///   the data comes; refused, it runs back from where it is.
+/// - The arriving screen's data not yet there: the change lands on that
+///   screen's own frame, waiting; refused, it runs back from where it is.
 /// - Late: a phone that comes to the change [late] plays only its landing,
 ///   or past its end lands whole.
 /// - Cut short: a touch on the arriving screen, or the next change, settles
-///   it at once.
-/// - Reduce motion: one crossfade of [reduced] to the settled screen (none,
-///   a cut).
+///   it at once; the touch is the press of what it lands on.
+/// - Reduce motion: a cut.
 /// - [backwards]: the declaration played from its end to its start (the
 ///   leaving screen is the forward change's arriving one).
 class PhaseChange {
@@ -187,8 +197,6 @@ class PhaseChange {
     this.stays = const [],
     this.sky,
     this.lasts,
-    this.holdAt = 1,
-    this.reduced = Duration.zero,
     this.backwards = false,
   });
 
@@ -206,8 +214,6 @@ class PhaseChange {
   final List<Object> stays;
   final ChangeSky? sky;
   final Duration? lasts;
-  final double holdAt;
-  final Duration reduced;
   final bool backwards;
 
   /// The same change played the other way: from the arriving screen back to
@@ -220,8 +226,6 @@ class PhaseChange {
     stays: stays,
     sky: sky,
     lasts: lasts,
-    holdAt: holdAt,
-    reduced: reduced,
     backwards: !backwards,
   );
 
@@ -360,15 +364,14 @@ class PhaseChange {
 }
 
 /// Told to a screen in a change (`SceneSwitcher`): the change, its clock,
-/// whether the screen is the forward change's leaving one, whether it is
-/// the one shown now (takes touches), and the [roll] its parts are marked on.
+/// whether the screen is the forward change's leaving one, and the [roll]
+/// its parts are marked on.
 class ChangeScope extends InheritedWidget {
   const ChangeScope({
     super.key,
     required this.change,
     required this.clock,
     required this.leaving,
-    required this.live,
     this.roll,
     required super.child,
   });
@@ -376,44 +379,56 @@ class ChangeScope extends InheritedWidget {
   final PhaseChange? change;
   final Animation<double> clock;
   final bool leaving;
-  final bool live;
   final PartRoll? roll;
 
   static ChangeScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChangeScope>();
+
+  /// How much of the screen's ground ([ScreenPart.ground]) is drawn now;
+  /// null: all of it.
+  Animation<double>? get ground {
+    final change = this.change;
+    if (change == null || !change.parted) return null;
+    final run = change.groundRun(leaving: leaving);
+    return run == null ? null : clock.drive(_GroundInk(run, leaving));
+  }
 
   @override
   bool updateShouldNotify(ChangeScope old) =>
       change != old.change ||
       clock != old.clock ||
       leaving != old.leaving ||
-      live != old.live ||
       roll != old.roll;
 }
 
-/// A named part of a screen ([name]: the header, a card of a row, a tag,
-/// the foot), a real thing with its own [outline] (none: the skin's
-/// rounded corner), marked where it stands: a change whose beats name parts
-/// moves it on its own by the beat that names it (`PartedScreen`), as its
-/// face kept as it is drawn and its plain paper back in its outline; it
-/// takes touches once it is at full ink and at rest. [child] is drawn on a
-/// layer of its own, in a change or not, and is the same either way.
+class _GroundInk extends Animatable<double> {
+  const _GroundInk(this.run, this.leaving);
+
+  final PartRun run;
+  final bool leaving;
+
+  @override
+  double transform(double t) {
+    final e = run.beat.curve.transform(run.at(t));
+    return leaving ? 1 - e : e;
+  }
+}
+
+/// A named part of a screen ([name]: the header, the board, a card of a
+/// row, a tag, the foot), marked where it stands: a change whose beats name
+/// parts moves it by the beat that names it (`PartedScreen`), its face kept
+/// as drawn and turned on its hinge. A part inside another (a card on the
+/// board) moves on its own, and its face is drawn without it. [child] is
+/// drawn on a layer of its own, in a change or not, the same either way.
 class ChangePart extends StatelessWidget {
-  const ChangePart({
-    super.key,
-    required this.name,
-    this.outline,
-    required this.child,
-  });
+  const ChangePart({super.key, required this.name, required this.child});
 
   final Object name;
-  final ShapeBorder? outline;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => PartMark(
     name: name,
-    outline: outline,
     roll: ChangeScope.maybeOf(context)?.roll,
     child: RepaintBoundary(child: child),
   );

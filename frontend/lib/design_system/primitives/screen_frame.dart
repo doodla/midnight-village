@@ -434,6 +434,7 @@ class ScreenFrame extends StatelessWidget {
 
   Widget _scaffold(BuildContext context, Ground colors, Widget main) {
     final light = _moodKind(context);
+    final ink = ChangeScope.maybeOf(context)?.ground;
     final stack = Stack(
       fit: StackFit.expand,
       children: [
@@ -444,7 +445,10 @@ class ScreenFrame extends StatelessWidget {
             // behind it.
             scene: topArt == null && topScene == null,
             light: moodLight,
-          ),
+            ink: ink,
+          )
+        else if (ink != null)
+          CustomPaint(painter: _GroundPaint(colors.ground, ink)),
         if (backdrop case final backdrop?)
           Center(
             child: ConstrainedBox(
@@ -460,7 +464,9 @@ class ScreenFrame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: main),
+                Expanded(
+                  child: ChangePart(name: ScreenPart.body, child: main),
+                ),
                 if (actions.isNotEmpty &&
                     !(actionsFollow && topArtLayout == TopArtLayout.fill))
                   SafeArea(
@@ -489,7 +495,7 @@ class ScreenFrame extends StatelessWidget {
       ],
     );
     return Scaffold(
-      backgroundColor: colors.ground,
+      backgroundColor: ink == null ? colors.ground : Colors.transparent,
       body: GroundScope(
         ground: ground,
         child: light == null

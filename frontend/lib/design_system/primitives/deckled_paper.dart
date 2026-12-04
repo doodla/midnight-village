@@ -63,30 +63,6 @@ Decoration deckledPaper(
   );
 }
 
-/// The outline of a [deckledPaper] of the same [id], [torn], [depth] and
-/// [step]: its deckle dressed up, the skin's rounded corner plain (the back
-/// a change draws of a part, `ChangePart.outline`).
-ShapeBorder deckledOutline(
-  BuildContext context, {
-  required Object id,
-  bool torn = false,
-  double? depth,
-  double? step,
-}) {
-  final skin = context.skin;
-  if (!context.dress.isPaper) {
-    return RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(skin.shape.radius),
-    );
-  }
-  return DeckleBorder(
-    seed: deckleSeed(id),
-    depth: depth ?? skin.parts.deckleDepth,
-    step: step ?? skin.parts.deckleStep,
-    torn: torn,
-  );
-}
-
 /// A ring drawn along the torn edge of a [deckledPaper] of the same [id] (and
 /// [depth] and [step]): the pick's outline, the viewer's own row's. Never a
 /// rounded ring over torn paper; paint it as a foreground decoration. On a

@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 
 import '../../../helpers/shell_setup.dart';
 
@@ -149,7 +150,8 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('held for the talk, the dawn draws nothing new', (tester) async {
+  testWidgets('the talk\'s data late: the dawn lands on the talk\'s waiting '
+      'frame, no clip in it', (tester) async {
     final s = await _atNight(tester);
     final held = s.http.hold(
       method: 'GET',
@@ -158,15 +160,14 @@ void main() {
     s.answerMe(recordedMe('me_discussion_choose_seer'));
     s.resume();
     await tester.pump(_ms * 40);
-    await tester.pump(Motion.dawn);
-    expect(find.byType(DawnSky), findsOneWidget);
-    final before = _Frame(tester);
-    await tester.pump(_ms * 16);
-    final after = _Frame(tester);
-    expect(after.fresh(before), isEmpty, reason: 'held: nothing drawn again');
-    expect(after.clips, 0);
+    await tester.pump(Motion.dawn + _ms);
+    expect(find.byType(DawnSky), findsNothing);
+    expect(find.byType(TalkWait), findsOneWidget);
+    final landed = _Frame(tester);
+    expect(landed.count('clipPath'), 0);
+    expect(landed.count('mask'), 0);
     // ignore: avoid_print
-    print('held at ${Motion.dawnHold}: $after');
+    print('held, landed on the wait: $landed');
     held.releaseAll();
     await tester.pump(Motion.dawn * 2);
     await s.close(tester);

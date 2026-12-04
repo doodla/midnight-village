@@ -12,7 +12,6 @@ import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
 import 'dawn_sky.dart';
-import 'deckled_paper.dart';
 import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
@@ -60,7 +59,8 @@ class ClockBanner extends StatelessWidget {
   final String? semanticLabel;
 
   /// The day's: dressed up, the sun the dawn brought (`DawnSky`) stands
-  /// still behind the paper's top edge, peeking over it.
+  /// still behind the paper's top edge, peeking over it; not while a change
+  /// with a sky of its own runs (the dawn's sun is that sun).
   final bool sunUp;
 
   /// The title grows with the text size up to this: the banner is the same
@@ -121,17 +121,19 @@ class ClockBanner extends StatelessWidget {
     final dressed = context.dress.isPaper;
     final top = MediaQuery.paddingOf(context).top;
     final banner = _paper(context, dressed, top);
+    final skyUp = ChangeScope.maybeOf(context)?.change?.sky != null;
     return sunUp && dressed
         ? Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned(
-                top: DawnSky.sunAtRest(0, top).top,
-                left: 0,
-                right: 0,
-                height: Sizes.stillSun,
-                child: Center(child: DawnSky.stillSun(context)),
-              ),
+              if (!skyUp)
+                Positioned(
+                  top: DawnSky.sunAtRest(0, top).top,
+                  left: 0,
+                  right: 0,
+                  height: Sizes.stillSun,
+                  child: Center(child: DawnSky.stillSun(context)),
+                ),
               banner,
             ],
           )
@@ -155,13 +157,6 @@ class ClockBanner extends StatelessWidget {
               ),
         child: ChangePart(
           name: ScreenPart.header,
-          outline: deckledOutline(
-            context,
-            id: #clock,
-            torn: true,
-            depth: context.skin.parts.bannerDepth,
-            step: context.skin.parts.bannerStep,
-          ),
           child: PaperBanner(
             id: #clock,
             padding: const EdgeInsets.fromLTRB(

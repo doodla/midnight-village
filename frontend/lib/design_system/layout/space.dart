@@ -100,6 +100,10 @@ abstract final class Sizes {
 
   /// The talk's still sun, peeking over its header's paper (`DawnSky`).
   static const stillSun = 56.0;
+
+  /// How far the eye is from the screen, for a part of it turning on its
+  /// hinge (`PartedScreen`): its far edge is drawn smaller.
+  static const eye = 800.0;
 }
 
 /// How long things take to move: the same in every skin.
@@ -134,33 +138,41 @@ abstract final class Motion {
   static const scene = Duration(milliseconds: 500);
 
   /// The dawn (the night to the talk): the moon sets, the sky turns to day,
-  /// the sun climbs; it holds at [dawnHold] of it when the talk is not there
-  /// yet.
+  /// the sun climbs and comes to rest. It never waits for the talk's data.
   static const dawn = Duration(milliseconds: 1000);
-  static const dawnHold = 0.56;
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will
   /// sit ([stand]), the parts that stand together within [standWithin].
-  static const fold = Duration(milliseconds: 240);
-  static const foldStagger = Duration(milliseconds: 36);
+  static const fold = Duration(milliseconds: 200);
+  static const foldStagger = Duration(milliseconds: 30);
   static const standUp = Duration(milliseconds: 270);
-  static const standWithin = Duration(milliseconds: 140);
+  static const standWithin = Duration(milliseconds: 100);
 
-  /// The talk's parts stand from here, just after the hold ([dawnHold] of
-  /// [dawn]), so the held picture is the stage with nothing standing on it.
+  /// A part folding away that the arriving screen has too (its foot) takes
+  /// the arriving one's outline in this long, on [climb], as it folds: the
+  /// two are seen as one.
+  static const reshape = Duration(milliseconds: 100);
+
+  /// The talk's board stands from here, once the stage has shown the moon
+  /// gone and the sun high; its cards stand on it from [dawnCards], its
+  /// header from [dawnHeader], once the sun is at rest; each over
+  /// [cardStand].
   static const dawnStand = Duration(milliseconds: 580);
+  static const dawnCards = Duration(milliseconds: 690);
+  static const dawnHeader = Duration(milliseconds: 790);
+  static const cardStand = Duration(milliseconds: 210);
 
   /// A screen's ground (all it does not mark as parts) fading while its
-  /// parts tip or stand; the talk's comes in from [groundIn], so the sun
-  /// is seen to climb over the sky before the talk's felt lies under it.
+  /// parts tip or stand; the talk's comes in from [groundIn], behind its
+  /// standing board, once the sun is at rest.
   static const groundFade = Duration(milliseconds: 220);
   static const groundIn = Duration(milliseconds: 780);
 
-  /// The arriving screen's foot (its one button) stands this soon, before
-  /// the hold, so it is seen first and takes touches first, once it has
-  /// stood ([footFirst] and [standUp]: 300 ms), while the rest still stands.
-  /// A part stands no sooner than it is laid out (after a hold, from there).
+  /// The arriving screen's foot (its one button) stands this soon, so it is
+  /// seen first, standing by 300 ms ([footFirst] and [standUp]) while the
+  /// rest still stands. A part stands no sooner than it is laid out (data
+  /// that comes late: from there).
   static const footFirst = Duration(milliseconds: 30);
 
   /// A wait's sign of life (`WaitingSign`) comes in after this: an answer
@@ -190,9 +202,10 @@ abstract final class Motion {
   /// ([standUp]), under a twentieth.
   static const stand = StandBack(1.1);
 
-  /// The sun's climb and the sky's turn at the dawn.
+  /// The sun's climb and the sky's turn at the dawn: the sky's colours move
+  /// evenly, never in one frame's jump.
   static const climb = Curves.easeOutCubic;
-  static const turnOfSky = Curves.easeInOutCubic;
+  static const turnOfSky = Curves.easeInOutSine;
 
   /// One round of something that idles (`Ambient`): a lantern's breath, a
   /// window's glow; and the curve that breathes it, slow at both ends.

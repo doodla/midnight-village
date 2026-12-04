@@ -56,15 +56,15 @@ abstract final class TableChanges {
   );
 
   /// The night (04 or the board) to the talk: the day breaks. The night's
-  /// parts tip flat where they stand, top down, as its felt fades from over
-  /// the dawn's stage (`DawnSky`); the talk's button stands first, then its
-  /// parts from the bottom up once the held picture is left, and its felt
-  /// comes in under them as the sun comes to rest.
+  /// parts tip flat on their hinges, top down, as its felt fades from over
+  /// the dawn's stage (`DawnSky`), its button taking the talk's button's
+  /// outline; the talk's button stands first. The talk's board stands as one
+  /// piece, then its cards on it from the bottom up, the header last, once
+  /// the sun is at rest; its felt comes in behind them. The talk's data late,
+  /// its waiting frame stands instead and the talk comes in place.
   static const dawn = PhaseChange(
     'dawn',
     lasts: Motion.dawn,
-    holdAt: Motion.dawnHold,
-    reduced: Motion.settle,
     sky: _dawnSky,
     beats: [
       Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
@@ -78,9 +78,9 @@ abstract final class TableChanges {
         parts: [ScreenPart.foot],
         move: PartMove.fold,
         curve: Motion.fall,
+        reshape: true,
       ),
       Beat.leave(
-        at: Motion.foldStagger,
         length: Motion.fold,
         parts: [Marked()],
         stagger: Motion.foldStagger,
@@ -96,8 +96,22 @@ abstract final class TableChanges {
       ),
       Beat.land(
         at: Motion.dawnStand,
-        length: Motion.standUp,
+        length: Motion.fold,
+        parts: [ScreenPart.board],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
+      Beat.land(
+        at: Motion.dawnCards,
+        length: Motion.cardStand,
         parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.dawnHeader,
+        length: Motion.cardStand,
+        parts: [ScreenPart.header],
         move: PartMove.fold,
         curve: Motion.stand,
       ),

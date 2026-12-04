@@ -56,4 +56,18 @@ void main() {
     );
     expect(now, lessThanOrEqualTo(main[TableChanges.dawn.name]!));
   });
+
+  testWidgets('with reduce motion the dawn is a cut: usable on its first '
+      'frame', (tester) async {
+    final now = await ActTime.measure(
+      tester,
+      (stage) => SceneSwitcher<String>(
+        stage: stage,
+        changeBetween: (_, _) => TableChanges.dawn,
+        child: ActTime.screen(stage),
+      ),
+      still: true,
+    );
+    expect(now, 0);
+  });
 }

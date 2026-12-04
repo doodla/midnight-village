@@ -3,40 +3,35 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../skin/skin.dart';
+import '../layout/space.dart';
 import 'part_mark.dart';
 import 'phase_change.dart';
 
 /// One screen in a change, its parts ([ChangePart]) moved by the change's
-/// beats ([PhaseChange.runs]) and the rest, its ground, faded
-/// ([PhaseChange.groundRun]). A part folds flat where it stands (its height
-/// to nothing toward its own bottom edge), stands up there, or fades; the
-/// ground fades. At rest, and in a change that names no parts, the screen
-/// is painted as it is.
+/// beats ([PhaseChange.runs]). A part folds flat where it stands, turning
+/// back on its bottom edge as a hinge, its far edge drawn smaller
+/// ([Sizes.eye]); stands up there; or fades. The ground fades in its own
+/// paint (`ChangeScope.ground`). At rest, and in a change that names no
+/// parts, the screen is painted as it is.
 ///
-/// Nothing that moves is drawn again: a part's face is its own kept layer
-/// and its back a kept picture of its outline in plain paper, both only
-/// moved and scaled. Leaving, the face cuts to the back a quarter into the
-/// fold; landing, the back stands and cuts to the face for the last quarter.
-/// No one presses a control they have not seen: each part of the arriving
-/// screen takes touches once it has landed, whole and at rest, even while
-/// later parts still stand up; a touch on a part still moving is held here
-/// and presses nothing under it (the switcher settles the change on it), so
-/// the next touch presses.
+/// Nothing that moves is drawn again: a part's face is its own kept layer,
+/// only moved and turned, its face shown the whole way. A leaving part whose
+/// beat [Beat.reshape]s takes the outline of the arriving screen's part of
+/// its name ([pair]) as it folds. A touch lands where things rest.
 class PartedScreen extends StatefulWidget {
   const PartedScreen({
     super.key,
     required this.change,
     required this.clock,
     required this.leaving,
-    required this.live,
+    this.pair,
     required this.child,
   });
 
   final PhaseChange? change;
   final Animation<double> clock;
   final bool leaving;
-  final bool live;
+  final PartPair? pair;
   final Widget child;
 
   @override
@@ -48,26 +43,17 @@ class _PartedScreenState extends State<PartedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
     return _Frame(
       roll: _roll,
       change: widget.change,
       clock: widget.clock,
       leaving: widget.leaving,
-      back: (
-        RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(skin.shape.radius),
-        ),
-        skin.parts.partBack,
-        skin.parts.partBackEdge,
-        skin.shape.edgeWidth,
-      ),
+      pair: widget.pair,
       child: RepaintBoundary(
         child: ChangeScope(
           change: widget.change,
           clock: widget.clock,
           leaving: widget.leaving,
-          live: widget.live,
           roll: _roll,
           child: widget.child,
         ),
@@ -76,9 +62,29 @@ class _PartedScreenState extends State<PartedScreen> {
   }
 }
 
-/// A part's back: its outline when it names none, its paper, its edge line
-/// and that line's width.
-typedef PartBack = (ShapeBorder, Color, Color, double);
+/// The two screens of one change, each told the other: a leaving part
+/// that reshapes finds its arriving twin here.
+class PartPair {
+  final _screens = <RenderPartedScreen>{};
+
+  /// The other screen's one part named [name] and its place in [screen],
+  /// laid out; null when it has none, or more than one.
+  Rect? twin(RenderPartedScreen screen, Object name) {
+    for (final other in _screens) {
+      if (other == screen || !other.attached || !other.hasSize) continue;
+      final marks = [
+        for (final mark in other._roll.marks)
+          if (mark.name == name && mark.attached && mark.hasSize) mark,
+      ];
+      if (marks.length != 1) return null;
+      return MatrixUtils.transformRect(
+        marks.single.getTransformTo(screen),
+        Offset.zero & marks.single.size,
+      );
+    }
+    return null;
+  }
+}
 
 class _Frame extends SingleChildRenderObjectWidget {
   const _Frame({
@@ -86,7 +92,7 @@ class _Frame extends SingleChildRenderObjectWidget {
     required this.change,
     required this.clock,
     required this.leaving,
-    required this.back,
+    required this.pair,
     super.child,
   });
 
@@ -94,7 +100,7 @@ class _Frame extends SingleChildRenderObjectWidget {
   final PhaseChange? change;
   final Animation<double> clock;
   final bool leaving;
-  final PartBack back;
+  final PartPair? pair;
 
   @override
   RenderPartedScreen createRenderObject(BuildContext context) =>
@@ -102,7 +108,7 @@ class _Frame extends SingleChildRenderObjectWidget {
         ..change = change
         ..clock = clock
         ..leaving = leaving
-        ..back = back;
+        ..pair = pair;
 
   @override
   void updateRenderObject(
@@ -112,17 +118,12 @@ class _Frame extends SingleChildRenderObjectWidget {
     ..change = change
     ..clock = clock
     ..leaving = leaving
-    ..back = back;
+    ..pair = pair;
 }
 
 /// How a part, or the ground, looks at a moment of its change.
 class PartLook {
-  const PartLook({
-    this.height = 1,
-    this.alpha = 1,
-    this.face = true,
-    this.moving = false,
-  });
+  const PartLook({this.height = 1, this.alpha = 1, this.moving = false});
 
   static const up = PartLook();
   static const gone = PartLook(height: 0, alpha: 0);
@@ -131,13 +132,16 @@ class PartLook {
   /// standing (standing up passes 1 a little).
   final double height;
   final double alpha;
-
-  /// Its face shows; else its paper back.
-  final bool face;
   final bool moving;
 
   /// How much a control in it can be read and used: standing still, all.
-  double get ink => face ? alpha * (1 - (height - 1).abs()).clamp(0, 1) : 0;
+  double get ink => alpha * (1 - (height - 1).abs()).clamp(0, 1);
+
+  /// How far it is turned back on its hinge from upright, in radians, for
+  /// it to stand [height] of its own: flat at a right angle, and leaning
+  /// toward the eye a little while it stands past upright.
+  double get tilt =>
+      height <= 1 ? math.acos(height.clamp(0, 1)) : -(height - 1) * math.pi / 2;
 }
 
 class _Part {
@@ -146,30 +150,37 @@ class _Part {
     this.transform,
     this.rect,
     this.alpha,
+    this.depth,
     this.look,
-    this.live,
+    this.twin,
   );
 
   final RenderPartMark mark;
   final Matrix4 transform;
   final Rect rect;
   final double alpha;
+
+  /// How many parts it sits in: drawn over them.
+  final int depth;
   final PartLook look;
-  final bool live;
+
+  /// Where it goes as it folds (its twin's place) and how far it is there.
+  final (Rect, double)? twin;
 }
 
 class _Parts {
-  const _Parts(this.parts, this.ground, this.groundLive);
+  const _Parts(this.parts, this.ground);
 
   final List<_Part> parts;
   final PartLook ground;
-  final bool groundLive;
 }
 
 /// The render side of [PartedScreen]: where the parts are, how each looks
-/// now, which take touches. Tests and the act-time measure read [inkOver].
+/// now. Tests and the act-time measure read [inkOver].
 class RenderPartedScreen extends RenderProxyBox {
-  RenderPartedScreen._(this._roll);
+  RenderPartedScreen._(this._roll) {
+    _roll.apart = _apart;
+  }
 
   final PartRoll _roll;
 
@@ -203,21 +214,30 @@ class RenderPartedScreen extends RenderProxyBox {
     _review();
   }
 
-  PartBack? _back;
-  set back(PartBack back) {
-    if (back == _back) return;
-    _back = back;
-    markNeedsPaint();
+  PartPair? _pair;
+  set pair(PartPair? pair) {
+    if (pair == _pair) return;
+    if (attached) _pair?._screens.remove(this);
+    _pair = pair;
+    if (attached) _pair?._screens.add(this);
   }
 
   /// What was drawn at the last review: painted again when it changes.
   _Parts? _drawn;
+
+  /// The marks drawn apart at the last review.
+  var _marksApart = <RenderPartMark>{};
+
+  bool _apart(RenderPartMark mark) =>
+      _marksApart.contains(mark) && _placed(mark);
+
+  static bool _placed(RenderPartMark mark) =>
+      mark.attached && mark.hasSize && mark.child != null;
   final _layers =
       <
         RenderPartMark,
         (LayerHandle<TransformLayer>, LayerHandle<OpacityLayer>)
       >{};
-  final _groundLayer = LayerHandle<OpacityLayer>();
 
   bool get _active => _change?.parted ?? false;
 
@@ -225,11 +245,13 @@ class RenderPartedScreen extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _clock.addListener(_review);
+    _pair?._screens.add(this);
   }
 
   @override
   void detach() {
     _clock.removeListener(_review);
+    _pair?._screens.remove(this);
     super.detach();
   }
 
@@ -245,7 +267,6 @@ class RenderPartedScreen extends RenderProxyBox {
       opacity.layer = null;
     }
     _layers.clear();
-    _groundLayer.layer = null;
   }
 
   @override
@@ -258,17 +279,17 @@ class RenderPartedScreen extends RenderProxyBox {
   _Parts _parts() {
     final change = _change;
     if (change == null || !hasSize || !_active) {
-      return const _Parts([], PartLook.up, true);
+      return const _Parts([], PartLook.up);
     }
-    final placed = <(RenderPartMark, Matrix4, Rect, double)>[];
+    final placed = <(RenderPartMark, Matrix4, Rect, double, int)>[];
     for (final mark in _roll.marks) {
-      if (!mark.attached || !mark.hasSize || mark.child == null) continue;
-      if (_place(mark) case (final transform, final alpha)) {
+      if (!_placed(mark)) continue;
+      if (_place(mark) case (final transform, final alpha, final depth)) {
         final rect = MatrixUtils.transformRect(
           transform,
           Offset.zero & mark.size,
         );
-        placed.add((mark, transform, rect, alpha));
+        placed.add((mark, transform, rect, alpha, depth));
       }
     }
     placed.sort((a, b) {
@@ -277,7 +298,7 @@ class RenderPartedScreen extends RenderProxyBox {
     });
     final groups = <(Object, double)>[];
     final groupOf = <int>[];
-    for (final (mark, _, rect, _) in placed) {
+    for (final (mark, _, rect, _, _) in placed) {
       var at = groups.indexWhere(
         (group) => group.$1 == mark.name && (group.$2 - rect.top).abs() <= 1,
       );
@@ -302,41 +323,53 @@ class RenderPartedScreen extends RenderProxyBox {
         (groups.isEmpty
             ? change.runs(const [null], leaving: _leaving).single
             : null);
-    return _Parts(
-      [
-        for (final (i, (mark, transform, rect, alpha)) in placed.indexed)
-          _Part(
-            mark,
-            transform,
-            rect,
-            alpha,
-            _look(runs[groupOf[i]], t, ground: false),
-            _live(runs[groupOf[i]], t),
-          ),
-      ],
-      _look(groundRun, t, ground: true),
-      _live(groundRun, t),
-    );
+    return _Parts([
+      for (final (i, (mark, transform, rect, alpha, depth)) in placed.indexed)
+        _Part(
+          mark,
+          transform,
+          rect,
+          alpha,
+          depth,
+          _look(runs[groupOf[i]], t, ground: false),
+          _twin(mark, runs[groupOf[i]], t, change),
+        ),
+    ], _look(groundRun, t, ground: true));
   }
 
-  bool _live(PartRun? run, double t) => switch (run) {
-    null => true,
-    final run => _leaving ? t < run.end : t >= run.end,
-  };
+  /// A leaving part that reshapes: its twin's place, and how far toward it
+  /// it is ([Motion.reshape] from the start of its run, on [Motion.climb]).
+  (Rect, double)? _twin(
+    RenderPartMark mark,
+    PartRun? run,
+    double t,
+    PhaseChange change,
+  ) {
+    if (!_leaving || run == null || !run.beat.reshape) return null;
+    final place = _pair?.twin(this, mark.name);
+    if (place == null) return null;
+    final whole = change.length.inMicroseconds;
+    final span = Motion.reshape.inMicroseconds / whole;
+    final k = span <= 0 ? 1.0 : ((t - run.start) / span).clamp(0.0, 1.0);
+    return (place, Motion.climb.transform(k));
+  }
 
-  /// How [mark] is drawn from this box: the transform to its place and the
-  /// share of ink what it sits in leaves it. Null when it is not drawn on
-  /// its own: under another part, a mask, or a clip that cuts it, or not
+  /// How [mark] is drawn from this box: the transform to its place, the
+  /// share of ink what it sits in leaves it, and how many parts it sits in
+  /// (each moves on its own, drawn over the part it sits in). Null when it
+  /// is not drawn on its own: under a mask or a clip that cuts it, or not
   /// shown at all.
-  (Matrix4, double)? _place(RenderPartMark mark) {
+  (Matrix4, double, int)? _place(RenderPartMark mark) {
     final transform = Matrix4.identity();
     var alpha = 1.0;
+    var depth = 0;
     RenderObject child = mark;
     while (child != this) {
       final parent = child.parent;
       if (parent == null) return null;
       switch (parent) {
         case RenderPartMark() when _roll.holds(parent):
+          depth++;
         case RenderShaderMask():
         case RenderOffstage(offstage: true):
           return null;
@@ -371,7 +404,7 @@ class RenderPartedScreen extends RenderProxyBox {
       }
       child = parent;
     }
-    return (transform, alpha);
+    return (transform, alpha, depth);
   }
 
   PartLook _look(PartRun? run, double t, {required bool ground}) {
@@ -384,7 +417,7 @@ class RenderPartedScreen extends RenderProxyBox {
       if (p <= 0 || beat.move == PartMove.stay) return PartLook.up;
       final e = beat.curve.transform(p);
       return fold
-          ? PartLook(height: 1 - e, face: p < _cut, moving: true)
+          ? PartLook(height: 1 - e, moving: true)
           : PartLook(alpha: 1 - e, moving: true);
     }
     if (beat.move == PartMove.stay) return p > 0 ? PartLook.up : PartLook.gone;
@@ -392,22 +425,16 @@ class RenderPartedScreen extends RenderProxyBox {
     if (p >= 1) return PartLook.up;
     final e = beat.curve.transform(p);
     return fold
-        ? PartLook(height: e, face: p >= 1 - _cut, moving: true)
+        ? PartLook(height: e, moving: true)
         : PartLook(alpha: e, moving: true);
   }
-
-  /// The share of a fold its face shows, leaving (the first) and landing
-  /// (the last): the rest of it is its back.
-  static const _cut = 0.25;
 
   /// Paints again while a part moves, and when what is drawn changes. From
   /// the clock and from layout, never from paint.
   void _review() {
     if (!attached) return;
     if (!_active) {
-      for (final mark in _roll.marks) {
-        mark.apart = false;
-      }
+      _apartNow(const {});
       if (_drawn != null) {
         _drawn = null;
         _dropLayers();
@@ -416,21 +443,25 @@ class RenderPartedScreen extends RenderProxyBox {
       return;
     }
     final now = _parts();
-    final apart = {for (final part in now.parts) part.mark};
-    for (final mark in _roll.marks) {
-      mark.apart = apart.contains(mark);
-    }
-    final moving =
-        now.ground.moving || now.parts.any((part) => part.look.moving);
+    _apartNow({for (final part in now.parts) part.mark});
+    final moving = now.parts.any((part) => part.look.moving);
     if (moving || !_same(now, _drawn)) {
       _drawn = now;
       markNeedsPaint();
     }
   }
 
+  void _apartNow(Set<RenderPartMark> apart) {
+    for (final mark in {..._marksApart, ...apart}) {
+      if (apart.contains(mark) != _marksApart.contains(mark) && mark.attached) {
+        mark.markNeedsPaint();
+      }
+    }
+    _marksApart = apart;
+  }
+
   static bool _same(_Parts a, _Parts? b) {
     if (b == null || a.parts.length != b.parts.length) return false;
-    if (!_still(a.ground, b.ground)) return false;
     for (var i = 0; i < a.parts.length; i++) {
       final (x, y) = (a.parts[i], b.parts[i]);
       if (x.mark != y.mark ||
@@ -444,25 +475,27 @@ class RenderPartedScreen extends RenderProxyBox {
   }
 
   static bool _still(PartLook a, PartLook b) =>
-      a.height == b.height && a.alpha == b.alpha && a.face == b.face;
+      a.height == b.height && a.alpha == b.alpha;
 
   /// How much a control at [rect] (in this box) is there to read and use
-  /// now: the least of the parts it is on, and of the ground unless one
-  /// part holds it all.
+  /// now: as the innermost part that holds it all; held by none, the least
+  /// of the parts it is on and of the ground.
   double inkOver(Rect rect) {
     if (!_active) return 1;
     final now = _parts();
-    var ink = 1.0;
-    var held = false;
+    _Part? holder;
+    var ink = now.ground.ink;
     for (final part in now.parts) {
       if (!part.rect.overlaps(rect)) continue;
       ink = math.min(ink, part.look.ink * part.alpha);
-      held =
-          held ||
-          part.rect.inflate(0.5).contains(rect.topLeft) &&
-              part.rect.inflate(0.5).contains(rect.bottomRight);
+      final room = part.rect.inflate(0.5);
+      if (room.contains(rect.topLeft) &&
+          room.contains(rect.bottomRight) &&
+          part.depth >= (holder?.depth ?? 0)) {
+        holder = part;
+      }
     }
-    return held ? ink : math.min(ink, now.ground.ink);
+    return holder == null ? ink : holder.look.ink * holder.alpha;
   }
 
   /// How the part at [point] (in this box) looks now, or the ground.
@@ -476,18 +509,6 @@ class RenderPartedScreen extends RenderProxyBox {
   }
 
   @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (_active) {
-      final now = _parts();
-      final part = now.parts.reversed
-          .where((part) => part.rect.contains(position))
-          .firstOrNull;
-      if (!(part?.live ?? now.groundLive)) return size.contains(position);
-    }
-    return super.hitTest(result, position: position);
-  }
-
-  @override
   void paint(PaintingContext context, Offset offset) {
     final drawn = _drawn;
     final child = this.child;
@@ -495,23 +516,16 @@ class RenderPartedScreen extends RenderProxyBox {
       super.paint(context, offset);
       return;
     }
-    final ground = drawn.ground.alpha;
-    if (ground >= 1) {
-      _groundLayer.layer = null;
-      context.paintChild(child, offset);
-    } else if (ground > 0) {
-      _groundLayer.layer = context.pushOpacity(
-        offset,
-        (ground * 255).round(),
-        (context, offset) => context.paintChild(child, offset),
-        oldLayer: _groundLayer.layer,
-      );
-    } else {
-      _groundLayer.layer = null;
-    }
+    context.paintChild(child, offset);
     final kept = <RenderPartMark>{};
-    for (final part in drawn.parts) {
-      if (_paintPart(context, offset, part)) kept.add(part.mark);
+    final deepest = drawn.parts.fold(
+      0,
+      (most, part) => math.max(most, part.depth),
+    );
+    for (var depth = 0; depth <= deepest; depth++) {
+      for (final part in drawn.parts.where((part) => part.depth == depth)) {
+        if (_paintPart(context, offset, part)) kept.add(part.mark);
+      }
     }
     _layers.removeWhere((mark, handles) {
       if (kept.contains(mark)) return false;
@@ -521,46 +535,56 @@ class RenderPartedScreen extends RenderProxyBox {
     });
   }
 
-  /// One part, its face or its back, moved to where it is and scaled to
-  /// its height toward its bottom edge. False: nothing of it shows.
+  /// One part's face, moved to where it is (toward its twin's place) and
+  /// turned back on its bottom edge. False: nothing of it shows.
   bool _paintPart(PaintingContext context, Offset offset, _Part part) {
     final look = part.look;
     final alpha = look.alpha * part.alpha;
-    final back = _back;
     final face = part.mark.child;
-    if (alpha <= 0 || look.height < 1e-3 || back == null || face == null) {
+    if (!_placed(part.mark) ||
+        alpha <= 0 ||
+        look.height < 1e-3 ||
+        face == null) {
       return false;
     }
-    final bottom = part.mark.size.height;
-    final transform = Matrix4.translationValues(offset.dx, offset.dy, 0)
+    final size = part.mark.size;
+    final transform = Matrix4.translationValues(offset.dx, offset.dy, 0);
+    if (part.twin case (final place, final k)) {
+      final to = Rect.lerp(part.rect, place, k)!;
+      transform
+        ..translateByDouble(to.left, to.top, 0, 1)
+        ..scaleByDouble(
+          to.width / part.rect.width,
+          to.height / part.rect.height,
+          1,
+          1,
+        )
+        ..translateByDouble(-part.rect.left, -part.rect.top, 0, 1);
+    }
+    final turn = Matrix4.identity()
+      ..setEntry(3, 2, 1 / Sizes.eye)
+      ..rotateX(-look.tilt);
+    transform
       ..multiply(part.transform)
-      ..multiply(Matrix4.translationValues(0, bottom, 0))
-      ..multiply(Matrix4.diagonal3Values(1, look.height, 1))
-      ..multiply(Matrix4.translationValues(0, -bottom, 0));
+      ..translateByDouble(size.width / 2, size.height, 0, 1)
+      ..multiply(turn)
+      ..translateByDouble(-size.width / 2, -size.height, 0, 1);
     final (moved, faded) = _layers.putIfAbsent(
       part.mark,
       () => (LayerHandle<TransformLayer>(), LayerHandle<OpacityLayer>()),
     );
-    void draw(PaintingContext context, Offset offset) {
-      if (look.face) {
-        context.paintChild(face, offset);
-      } else {
-        context.addLayer(part.mark.back(back.$1, back.$2, back.$3, back.$4));
-      }
-    }
-
     moved.layer = context.pushTransform(true, Offset.zero, transform, (
       context,
       offset,
     ) {
       if (alpha >= 1) {
         faded.layer = null;
-        draw(context, offset);
+        context.paintChild(face, offset);
       } else {
         faded.layer = context.pushOpacity(
           offset,
           (alpha * 255).round(),
-          draw,
+          (context, offset) => context.paintChild(face, offset),
           oldLayer: faded.layer,
         );
       }

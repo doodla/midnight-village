@@ -54,30 +54,20 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
   The shell plays it (`SceneSwitcher`, `CardFlight`);
   a screen never times its own arrival. The game's are in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`);
   a change not there is the crossfade.
-- Nothing in a change waits: a touch, or the next change, settles the change at once.
-  No one presses a control they have not seen: the screen shown takes touches where it is drawn
-  whole and at rest (a crossfade: at full ink; the dusk: its sheet at rest; the dawn: each part
-  once it has stood; a refused change running back: the screen it went back to, whole again).
-  A touch elsewhere settles the change and presses nothing; the next one presses.
-  A change into a screen still loading holds on that screen's frame and finishes there;
-  it is never a second fade. `frontend/test/features/game/presentation/act_time_test.dart` fails a declared change that makes a control usable later than main does.
-- A change moves only what is already painted:
-  a slide, a fold, one fade of a layer. No blur, no filter, no saveLayer, no new full-screen layer, no torn path cut again per frame.
-  Reduce motion: one crossfade of `reduced` (none: a cut) to the settled screen.
+- Nothing in a change waits. The screen arriving takes every touch from its first frame, where things rest:
+  a touch on it settles the change at once and is that control's press. A change into a screen still loading
+  plays through onto that screen's waiting frame, and the screen comes in place. Reduce motion: a cut.
+  `frontend/test/features/game/presentation/act_time_test.dart` and `dawn_taps_test.dart` fail a control that answers later than on main.
+- A change moves only what is already painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer,
+  new full-screen layer, or clip, mask or path cut per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame (`CardFlight`); what a change brings is decoded while the screen before it is up (`TableChanges.ready`, `ArtAhead`).
-- A screen marks its parts where they stand (`ChangePart`, each with its own outline): `ClockBanner`'s strip is the header,
-  `ScreenFrame`'s pinned actions and `SquareFoot`'s button the foot, each seat card and each deck pile its row, the centre tray,
-  the talk's name tags and "My night" note. Each part is a thing of its own; what no part holds is the screen's ground,
-  which fades (`ScreenPart.ground`), with the sky showing between the parts.
-- The dawn (06 to 08) is the one change that folds: the night's parts fold flat where they stand, top down, the talk's stand up bottom first,
-  over its own stage (`DawnSky`, a `ChangeSky` on the change's one clock); held for the talk's data, it rests on the stage with nothing standing.
-  One disc at a time: the moon is behind the roofs (`DawnSky.roofLine`) when it goes, the sun when it comes, at `DawnSky.moonGone`.
-  No part cuts in: an arriving part stands no sooner than it is laid out, so one that comes after the hold stands from there, never whole at once.
-  The talk keeps the sun the dawn brought, still, in its header (`ClockBanner(sunUp:)`); reduce motion: a crossfade straight to it.
-- A fold never takes a picture of the screen (on the web a picture is read back to the processor and kept there): a folding part's
-  height scales to nothing toward its own bottom edge, its face cut to its paper back (`PaperPart.partBack`, in its outline,
-  a picture kept once) after the first quarter; standing up, it is its back until the last quarter. Face and back are kept
-  layers, only moved and scaled: no clip, mask or path is cut per frame.
+- A screen marks its parts where they stand (`ChangePart`): `ClockBanner`'s strip is the header, `ScreenFrame`'s pinned actions and
+  `SquareFoot`'s button the foot, the talk's board, each seat card and deck pile its row, the tray, the name tags and "My night".
+  What no part holds is the screen's ground, which fades in its own paint (`ScreenPart.ground`).
+- The dawn (06 to 08) folds: the night's parts tip flat on their bottom edges, top down, their faces shown the whole way, its foot
+  narrowing to the talk's as it goes; the talk's foot stands first, then its board as one piece, its cards bottom up, its header
+  once the sun is at rest. Under them `DawnSky` paints the sky from night to day and moves one disc at a time, each behind the roofs
+  (`DawnSky.roofLine`) when it goes or comes. The talk's header keeps the sun still (`ClockBanner(sunUp:)`), hidden while a sky is drawn.
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder
@@ -107,7 +97,7 @@ In `frontend/lib/design_system/primitives/`:
 - `death_mark.dart`: `DeathMark`, `DeathRibbon`, `InkStamp`. How death is marked on the end board, and how much of a card's portrait a mark ...
 - `deck_pile.dart`: `DeckPile`. One role of the deck in play (08's square): its card cut from paper, the ...
 - `deckle.dart`: `DeckleBorder`. The edge of a piece of paper that was torn, not cut: a rectangle whose four ...
-- `deckled_paper.dart`: `deckledPaper`, `deckledOutline`, `deckledRing`, `DeckledPicture`. Torn paper on the current ground: `fill`, the grain, a deckled edge seeded by ...
+- `deckled_paper.dart`: `deckledPaper`, `deckledRing`, `DeckledPicture`. Torn paper on the current ground: `fill`, the grain, a deckled edge seeded by ...
 - `dots.dart`: `SeatDot`, `SlotMark`. One place at a table set for a number (02, 03): taken, a filled disc in `ink`; ...
 - `drawn.dart`: `DrawnKind`, `Drawn`, `RenderDrawn`. Marks `child` as a drawing of `kind`: it paints as it always did, and the ...
 - `end_lantern.dart`: `EndLantern`. The end board's one light, as an object: the paper lantern hung from the ...
@@ -210,7 +200,7 @@ In `frontend/lib/design_system/feel/`:
   (the ...
 - `haptics.dart`: `Haptics`, `OpenDay`. The game's touch feedback (`docs/design/feel.md`, section 3): the only place ...
 - `part_mark.dart`: `PartRoll`, `PartMark`, `RenderPartMark`. Where a part of a screen stands, and its kept face (`child`, a layer of its ...
-- `parted_screen.dart`: `PartedScreen`, `PartBack`, `PartLook`, `RenderPartedScreen`. One screen in a change, its parts (`ChangePart`) moved by the change's beats ...
+- `parted_screen.dart`: `PartedScreen`, `PartPair`, `PartLook`, `RenderPartedScreen`. One screen in a change, its parts (`ChangePart`) moved by the change's beats ...
 - `phase_change.dart`: `SceneKind`, `PartMove`, `BeatKind`, `ScreenPart`, `Marked`, `Beat`, `PartRun`, `Carry`, `ChangeSky`, `PhaseChange`, `ChangeScope`, `ChangePart`. One change of phase, declared
   once and played by the shell (`SceneSwitcher` and ...
 - `press.dart`: `PressBuilder`, `Pressable`, `PressLayer`, `RenderPressLayer`, `PressScope`, `PressFade`, `RenderPressFade`, `PressSink`, `RenderPressSink`. Draws a part's own answer to a finger:
