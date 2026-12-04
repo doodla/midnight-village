@@ -10,7 +10,9 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+// Widgets only: main's pictures are drawn with this file too (tool/drawn_from.py), and
+// main may have another Flutter, without the packages this change adds.
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'screen_catalogue.dart';
