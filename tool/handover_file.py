@@ -89,9 +89,11 @@ def words_changed(base: str, copy) -> list[tuple[str, str, str]]:
 
 def facts(changed: list[str], base: str) -> dict:
     guards = [path for path, _, _ in tool("guard_edits").edited_guards(base)]
-    words = tool("words_added")
+    words, rules = tool("words_added"), tool("breaks_rules")
+    now = tool("prove_guards").lists_now()
     return {
         "guards": guards,
+        "breaks": [list(m) for m in rules.shrink_moves(now, rules.lists_at(base))],
         "more_words": [
             [item["name"], item["added"]]
             for item in words.grown(
@@ -285,13 +287,16 @@ def drawn(state: dict) -> list[str]:
 
 def for_the_pull_request(found: dict) -> list[str]:
     out = []
-    if found["guards"]:
+    breaks = found.get("breaks", [])
+    if found["guards"] or breaks:
         out += [
-            "This change edits guard files. The description needs, under `Guards changed`:",
+            "This change edits guard files or the list of breaks. The description needs,"
+            " under `Guards changed`:",
             "",
             "```",
             "Guards changed",
             *[f"- {Path(g).name}: <why, in a sentence>" for g in found["guards"]],
+            *[f"- {Path(n).name}: <why, in a sentence>   ({m})" for n, m in breaks],
             "```",
         ]
     else:

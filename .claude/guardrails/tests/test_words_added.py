@@ -3,9 +3,11 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -81,6 +83,26 @@ class WordsAdded(unittest.TestCase):
         self.assertFalse(
             said("TalkCopy", "Words added\n- VoteCopy: the lock says its name now\n")
         )
+
+    def test_a_pull_requests_step_not_given_the_description_fails(self):
+        """The same decision as guard_edits.py's: a pull request's run with no `PR_BODY` is
+        not "not on GitHub" (the review of #336)."""
+        item = {"name": "TalkCopy", "added": 2, "keys": [("go", "Go", "Go on now")]}
+        self.tool.change_base = lambda *_: "base"
+        self.tool.copy_at = lambda _: {}
+        self.tool.all_copy = lambda: []
+        self.tool.grown = lambda *_: [item]
+        runs = {
+            "pull_request": ({}, 1),
+            "push": ({"PR_BODY": ""}, 0),
+        }
+        for event, (extra, status) in runs.items():
+            env = {"GITHUB_EVENT_NAME": event, **extra}
+            with (
+                self.subTest(event=event),
+                mock.patch.dict(os.environ, env, clear=True),
+            ):
+                self.assertEqual(self.tool.main([]), status)
 
     def test_the_copy_on_main_has_not_grown_against_itself(self):
         now = self.tool.by_class(self.tool.all_copy())

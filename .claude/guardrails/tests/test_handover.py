@@ -266,6 +266,27 @@ class TheFile(unittest.TestCase):
         self.assertIn("**No spec file changed**", text)
         self.assertIn("owner-feedback.md` was not changed", text)
 
+    def test_a_removed_break_needs_its_line_like_a_guard(self):
+        """Off a pull request prove-guards only says it, so the builder learned it from a
+        red check on GitHub (#332): the hand-over lists it beside the guard files."""
+        gone = "the_whole_app_cross_origin_isolated"
+        found = {
+            "guards": [],
+            "breaks": [
+                [gone, f"{gone} is gone"],
+                ["x_test.dart", "x_test.dart was added to NOT_YET_PROVED"],
+            ],
+            "words": [],
+            "specs": [],
+            "screen_code": [],
+            "owner_feedback": False,
+        }
+        _, text = self.write(tip([done("analyze")], self.DRAWN, found))
+        self.assertIn("Guards changed", text)
+        self.assertIn(f"- {gone}: <why, in a sentence>   ({gone} is gone)", text)
+        self.assertIn("- x_test.dart: <why, in a sentence>", text)
+        self.assertNotIn("No guard file is edited", text)
+
 
 class Pictures(unittest.TestCase):
     """The pictures belong to their step: kept with it, drawn again with it, and READY
