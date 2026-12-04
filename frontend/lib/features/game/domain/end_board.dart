@@ -24,7 +24,9 @@ export 'end_board_cards.dart';
 // night faces, hidden tags and the reveal never move a card. Nothing here
 // draws; `presentation/end/` does, from this plan.
 //
-// What it decides: the order (living winners, living losers, the dead), rows
+// What it decides: the order (living winners, living losers, the dead, and
+// No one's piece when a vote went to no one: in the hanged card's place when
+// nobody hanged, else last), rows
 // of two, a name too long for its slot alone on its row, sizes (a winner's
 // portrait 90, a loser's 64; with five players or fewer each row grows up to
 // 1.3 times while it keeps its cards and the board still fits; never
@@ -69,11 +71,18 @@ EndBoardPlan planEndBoard({
     for (final s in seats)
       if (!s.died && !s.won) s,
   ];
-  final dead = deaths.all;
+  // No one (null in the order) is a piece only when a vote went to no one.
+  final noOneVoters = [
+    for (final s in seats)
+      if (s.votedNoOne) s,
+  ];
+  final noOne = noOneVoters.isNotEmpty;
+  final dead = <EndSeat?>[...deaths.all, if (noOne && nobody) null];
   // A single living card joins the dead in the last row, the dead on the left.
   if (living.length.isOdd && dead.isNotEmpty) dead.add(living.removeLast());
   final firstDead = living.length;
-  final order = [...living, ...dead];
+  final order = <EndSeat?>[...living, ...dead, if (noOne && !nobody) null];
+  int idOf(EndSeat? s) => s?.seat.id ?? EndCard.noOneId;
 
   // Who each Hunter took: the vote's dead Hunter whose vote was for them.
   final hunters = <(EndSeat, EndSeat)>[
@@ -84,9 +93,10 @@ EndBoardPlan planEndBoard({
         (hunter, chosen),
   ];
 
-  Iterable<EndSeat> votersOf(EndSeat s) =>
-      seats.where((v) => v.votedFor == s.seat.id);
-  bool tagged(EndSeat s) => nobody || s.diedBy == EliminationReason.vote;
+  Iterable<EndSeat> votersOf(EndSeat? s) =>
+      s == null ? noOneVoters : seats.where((v) => v.votedFor == s.seat.id);
+  bool tagged(EndSeat? s) =>
+      s == null || nobody || s.diedBy == EliminationReason.vote;
 
   // A card with more than three tags beside one with none hangs its strand
   // across the whole row (set once the rows are known), unless the other is
@@ -97,26 +107,33 @@ EndBoardPlan planEndBoard({
     final s = order[index];
     final isWide = wide.containsKey(index);
     return sizeCard(
-      id: s.seat.id,
+      id: idOf(s),
       pw:
-          (s.won ? EndMetrics.winnerPortrait : EndMetrics.loserPortrait) *
+          (s?.won ?? false
+              ? EndMetrics.winnerPortrait
+              : EndMetrics.loserPortrait) *
           growth,
-      name: s.seat.name,
+      name: s?.seat.name ?? VoteCopy.noOne,
       stripWords: [
-        _roleWords(_heldFace(s).strip),
-        if (s.moved) _roleWords(s.dealt),
-        if (story != null)
-          for (final faces in [story.dealt, ...story.steps.map((t) => t.after)])
-            if (faces.players[s.seat.id] case final f?) _roleWords(f.strip),
+        if (s != null) ...[
+          _roleWords(_heldFace(s).strip),
+          if (s.moved) _roleWords(s.dealt),
+          if (story != null)
+            for (final faces in [
+              story.dealt,
+              ...story.steps.map((t) => t.after),
+            ])
+              if (faces.players[s.seat.id] case final f?) _roleWords(f.strip),
+        ],
       ],
       tagNames: tagged(s) ? [for (final v in votersOf(s)) v.seat.name] : [],
-      dealt: s.moved,
-      you: s.seat.id == viewerId,
-      hanged: s.died,
+      dealt: s?.moved ?? false,
+      you: s != null && s.seat.id == viewerId,
+      hanged: s?.died ?? false,
       maxWidth: boardWidth - 2 * EndMetrics.insetX - 2 * EndMetrics.clear,
       header: EndMetrics.headerFor(nameLine),
       tagHeight: tagHeight,
-      angle: EndMetrics.angleOf(s.seat.id, hanged: s.died),
+      angle: EndMetrics.angleOf(idOf(s), hanged: s?.died ?? false),
       slot: isWide ? slot * 2 + 2 * EndMetrics.clear : slot,
       wideStrand: isWide,
       across: fit.across,
@@ -147,7 +164,7 @@ EndBoardPlan planEndBoard({
       // Beside the Hunter's pick only when the board must close up: the slip
       // then hangs between the two cards, where it costs no height.
       final pick = row.any(
-        (i) => order[i].diedBy == EliminationReason.hunterChain,
+        (i) => order[i]?.diedBy == EliminationReason.hunterChain,
       );
       if (pick && !fit.besidePick) continue;
       const most = EndMetrics.mostTagColumns;
@@ -271,7 +288,7 @@ EndBoardPlan planEndBoard({
     }
     // Back in the order of [order] (rows are in it already, left to right).
     final byId = {for (final c in placed) c.id: c};
-    final cardsInOrder = [for (final s in order) byId[s.seat.id]!];
+    final cardsInOrder = [for (final s in order) byId[idOf(s)]!];
 
     final picks = [
       for (final (hunter, chosen) in hunters)
@@ -293,38 +310,52 @@ EndBoardPlan planEndBoard({
     ];
 
     final boardHeight = scrolls ? content : view;
-    return EndBoardPlan(
-      banner: banner,
-      cards: cardsInOrder,
-      rows: [
-        for (final row in rows.rows)
-          [
-            for (final i in row)
-              cardsInOrder.indexWhere((c) => c.id == cards[i].id),
+    EndBoardPlan planOf(List<EndCard> laid, {EndBoardPlan? nightOnly}) =>
+        EndBoardPlan(
+          banner: banner,
+          cards: laid,
+          rows: [
+            for (final row in rows.rows)
+              if (row.any((i) => laid.any((c) => c.id == cards[i].id)))
+                [
+                  for (final i in row)
+                    if (laid.indexWhere((c) => c.id == cards[i].id)
+                        case final at when at >= 0)
+                      at,
+                ],
           ],
-      ],
-      picks: picks,
-      centre: outcome.result.centerCards,
-      foot: EndFoot(
-        host: isHost,
-        whatHappened: outcome.timeline != null,
-        hostName: hostName,
-      ),
-      screen: screen,
-      boardWidth: boardWidth,
-      boardTop: boardTop,
-      viewHeight: view,
-      boardHeight: boardHeight,
-      scrolls: scrolls,
-      growth: growths.fold(1.0, math.max),
-      lantern: lantern,
-      light: light,
-      nobodyHanged: nobody,
-      initialScroll: scrolls
-          ? openingOf(cardsInOrder, viewerId, view, boardHeight)
-          : 0,
-      fit: fit,
-      refused: refused,
+          picks: picks,
+          centre: outcome.result.centerCards,
+          foot: EndFoot(
+            host: isHost,
+            whatHappened: outcome.timeline != null,
+            hostName: hostName,
+          ),
+          screen: screen,
+          boardWidth: boardWidth,
+          boardTop: boardTop,
+          viewHeight: view,
+          boardHeight: boardHeight,
+          scrolls: scrolls,
+          growth: growths.fold(1.0, math.max),
+          lantern: lantern,
+          light: light,
+          nobodyHanged: nobody,
+          initialScroll: scrolls
+              ? openingOf(cardsInOrder, viewerId, view, boardHeight)
+              : 0,
+          fit: fit,
+          refused: refused,
+          nightOnly: nightOnly,
+        );
+    if (!noOne) return planOf(cardsInOrder);
+    // The night replays the players' cards only; No one's place stays empty.
+    return planOf(
+      cardsInOrder,
+      nightOnly: planOf([
+        for (final c in cardsInOrder)
+          if (!c.noOne) c,
+      ]),
     );
   }
 
@@ -359,9 +390,10 @@ EndBoardPlan planEndBoard({
 /// one rule the night's replay draws with too.
 StoryFace _heldFace(EndSeat s) => cardFace(s.now, copied: s.copied, held: true);
 
-/// One card placed at [rect], with what is pinned to it.
+/// One card placed at [rect], with what is pinned to it; [s] null is No
+/// one's piece (its tags alone: no role, ribbon, seal or dealt card).
 EndCard _card(
-  EndSeat s,
+  EndSeat? s,
   SizedCard c,
   int row,
   Rect rect,
@@ -373,24 +405,27 @@ EndCard _card(
   final dh = dw * EndMetrics.dealtRatio;
   final rw = EndMetrics.ribbonWidth(c.pw);
   final rh = EndMetrics.ribbonHeight(rw);
+  final died = s?.died ?? false;
+  final held = s == null ? null : _heldFace(s);
   return EndCard(
     id: c.id,
-    name: s.seat.name,
-    token: s.seat.token,
+    name: s?.seat.name ?? VoteCopy.noOne,
+    token: s?.seat.token,
     row: row,
-    look: _lookOf(s),
-    face: _heldFace(s).face,
-    strip: _heldFace(s).strip,
-    dealt: c.dealt ? s.dealt : null,
-    won: s.won,
-    hanged: s.died,
-    pickedByHunter: s.diedBy == EliminationReason.hunterChain,
+    look: s == null ? EndCardLook.loser : _lookOf(s),
+    noOne: s == null,
+    face: held?.face ?? RoleId.villager,
+    strip: held?.strip ?? RoleId.villager,
+    dealt: c.dealt ? s?.dealt : null,
+    won: s?.won ?? false,
+    hanged: died,
+    pickedByHunter: s?.diedBy == EliminationReason.hunterChain,
     you: c.you,
-    lit: s.won && !s.died,
+    lit: (s?.won ?? false) && !died,
     rect: rect,
     portraitWidth: c.pw,
     nameWidth: c.nameWidth,
-    angle: EndMetrics.angleOf(c.id, hanged: s.died),
+    angle: EndMetrics.angleOf(c.id, hanged: died),
     column: column,
     tags: tags,
     pin: tags.isEmpty
@@ -409,7 +444,7 @@ EndCard _card(
             dh,
           )
         : null,
-    ribbonRect: s.died
+    ribbonRect: died
         ? Rect.fromLTWH(
             rect.right - rw * EndMetrics.ribbonInside,
             rect.top - rh * (1 - EndMetrics.ribbonInside),

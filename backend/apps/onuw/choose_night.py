@@ -19,7 +19,7 @@ The rules this module keeps:
   once; only the Doppelganger sends a second (her follow-up), but the server accepts a
   second choose from anyone (the simpler rule, and the same answer for every phone;
   only hers is ever read). Her FIRST choose is her look whatever it holds; if it holds
-  no other player she has not copied and her second choose does nothing.
+  no other player the server looks for her at a seeded player (she always copies).
 * Every choose names the prompt it answers: ``chosen``, the count the prompt showed
   (``GET /me/``'s ``action_prompt.chosen``). Under the Game lock a request whose
   ``chosen`` is LOWER than the stored count is a resend of a choose already taken (its
@@ -206,7 +206,8 @@ def _take_choose(
 
         # The Doppelganger's look resolves here (her copy must be known to the
         # follow-up and to the close): the one role-dependent step of a request.
-        if window == 1 and acting == "Doppelganger" and reading is not None:
+        # A look that holds no other player is the server's seeded look.
+        if window == 1 and reads and acting == "Doppelganger":
             night_window._resolve_doppelganger_look(game)
             settled.tell_after_the_look(game)
         if readiness._night_ready_to_close(game):

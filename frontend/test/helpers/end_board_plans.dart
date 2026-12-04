@@ -81,6 +81,8 @@ final endSamples = <String, Map<String, dynamic>>{
     'results_five',
     'results_moved_dead_card',
     'results_hunter_chain',
+    'results_no_one_wins',
+    'results_no_one_ties',
   ])
     name: recordedResults(name),
   for (final n in [9, 10]) 'doppelganger_$n': endTable(n),

@@ -1,0 +1,107 @@
+{
+  "game_id": "00000000-0000-4000-a000-000000000036",
+  "lobby_code": "L8PX3V",
+  "phase": "voting",
+  "current_wave": 0,
+  "deadline": "2024-03-07T23:44:38Z",
+  "your_role": {
+    "original_role": "Seer"
+  },
+  "is_host": true,
+  "host_id": 117,
+  "players": [
+    {
+      "player_id": 117,
+      "display_name": "Ana",
+      "token": "thorn",
+      "seat": 0
+    },
+    {
+      "player_id": 118,
+      "display_name": "Ben",
+      "token": "spindle",
+      "seat": 1
+    },
+    {
+      "player_id": 119,
+      "display_name": "Cleo",
+      "token": "hare",
+      "seat": 2
+    },
+    {
+      "player_id": 120,
+      "display_name": "Dev",
+      "token": "moth",
+      "seat": 3
+    },
+    {
+      "player_id": 121,
+      "display_name": "Esme",
+      "token": "lantern",
+      "seat": 4
+    },
+    {
+      "player_id": 122,
+      "display_name": "Fin",
+      "token": "scythe",
+      "seat": 5
+    }
+  ],
+  "action_prompt": null,
+  "roles_in_game": [
+    {
+      "role": "Seer",
+      "count": 1
+    },
+    {
+      "role": "Robber",
+      "count": 1
+    },
+    {
+      "role": "Villager",
+      "count": 3
+    },
+    {
+      "role": "Werewolf",
+      "count": 2
+    },
+    {
+      "role": "Insomniac",
+      "count": 1
+    },
+    {
+      "role": "Troublemaker",
+      "count": 1
+    }
+  ],
+  "night_results": [
+    {
+      "wave": 2,
+      "action_type": "skip",
+      "revealed_info": {
+        "nothing_chosen": true
+      }
+    }
+  ],
+  "night_results_seen": 0,
+  "player_id": 117,
+  "my_vote": {
+    "target_player_id": null,
+    "locked": false
+  },
+  "ready": null,
+  "progress": {
+    "stage": "vote",
+    "done": 0,
+    "needed": 6
+  },
+  "stage": "vote.000000000036",
+  "stage_started_at": "2024-03-07T23:42:38Z",
+  "vote_targets": [
+    118,
+    119,
+    120,
+    121,
+    122
+  ]
+}

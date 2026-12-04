@@ -435,7 +435,7 @@ Future<ShellSetup> pumpVoteOpen(WidgetTester tester, {double textScale = 1}) =>
       textScale: textScale,
     );
 
-/// 09 with Cleo picked: "Lock in Cleo", the one amber action.
+/// 09 with Cleo picked: "Vote for Cleo", the one amber action.
 Future<ShellSetup> pumpVotePicked(WidgetTester tester) async {
   final setup = await pumpVoteOpen(tester);
   setup.answerPost('/vote/', 'game/vote_repicked');
@@ -444,11 +444,51 @@ Future<ShellSetup> pumpVotePicked(WidgetTester tester) async {
   return setup;
 }
 
-/// 09 after Lock in: "Locked", every row dimmed alike.
+/// 09 after "Vote for Cleo": her row red and sealed, the others as they
+/// were; the plaque rests as a check and the count.
 Future<void> pumpVoteLocked(WidgetTester tester) async {
   final setup = await pumpVotePicked(tester);
   setup.answerPost('/vote/', 'game/vote_locked');
   await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await setup.settle(tester);
+}
+
+/// 09 with No one picked, the last row: "Vote for no one".
+Future<void> pumpVoteNoOnePicked(WidgetTester tester) async {
+  final setup = await pumpVoteOpen(tester);
+  setup.answerPost('/vote/', 'game/vote_picked_no_one');
+  await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
+  await setup.settle(tester);
+}
+
+/// 09 with the vote given to no one (`/me/` says so): the No one row red and
+/// sealed.
+Future<void> pumpVoteNoOneGiven(WidgetTester tester) => _shell(
+  tester,
+  sheet.recordedMe('me_voting_no_one'),
+  learned: Cue.values.toSet(),
+);
+
+/// 09 given to Cleo, then Ben tapped: Cleo's row still sealed, Ben's lifted,
+/// "Change to Ben".
+Future<void> pumpVoteChanging(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_voting_locked'),
+    learned: Cue.values.toSet(),
+  );
+  await pressLikeAFinger(tester, find.text(sheet.ben.name));
+  await setup.settle(tester);
+}
+
+/// 09 given to Cleo, then No one tapped: "Change to no one".
+Future<void> pumpVoteChangingToNoOne(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_voting_locked'),
+    learned: Cue.values.toSet(),
+  );
+  await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
   await setup.settle(tester);
 }
 
@@ -459,7 +499,7 @@ Future<void> pumpVoteRestartPicked(WidgetTester tester) => _shell(
   learned: Cue.values.toSet(),
 );
 
-/// 09 on a restart after Lock in: `/me/` says locked.
+/// 09 on a restart after the vote was given: `/me/` says locked.
 Future<void> pumpVoteRestartLocked(WidgetTester tester) => _shell(
   tester,
   sheet.recordedMe('me_voting_locked'),

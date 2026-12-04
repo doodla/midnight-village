@@ -21,11 +21,11 @@ import '../../../helpers/finger.dart';
 // anyone.
 
 void main() {
-  Future<List<int>> pump(WidgetTester tester, Size phone) async {
+  Future<List<VoteChoice>> pump(WidgetTester tester, Size phone) async {
     tester.view.physicalSize = phone;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final picks = <int>[];
+    final picks = <VoteChoice>[];
     await pumpSkinned(
       tester,
       SizedBox.fromSize(
@@ -53,7 +53,7 @@ void main() {
       final rows = tester.widgetList<VoteSlip>(find.byType(VoteSlip));
       expect(
         {for (final r in rows) r.name: r.practice},
-        {'Pia': false, 'Scarecrow': true, 'Teapot': true},
+        {'Pia': false, 'Scarecrow': true, 'Teapot': true, 'No one': false},
       );
       expect(find.byType(PracticeTag), findsNWidgets(2));
       expect(tester.takeException(), isNull);
@@ -66,6 +66,6 @@ void main() {
     await pressLikeAFinger(tester, find.text('Scarecrow'));
     await tester.pump();
     final scarecrow = me.seats.firstWhere((s) => s.name == 'Scarecrow').id;
-    expect(picks, [scarecrow]);
+    expect(picks, [VoteChoice.player(scarecrow)]);
   });
 }

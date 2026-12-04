@@ -60,13 +60,21 @@ class EndCard {
     required this.sealRect,
     required this.header,
     required this.stripHeight,
+    this.noOne = false,
   });
+
+  /// The id of No one's piece, which no player has.
+  static const noOneId = -1;
 
   final int id;
   final String name;
   final TokenId? token;
   final int row;
   final EndCardLook look;
+
+  /// No one's piece: night-blue paper, the coiled rope for a portrait, the
+  /// tags of the votes for no one ([face] and [strip] mean nothing on it).
+  final bool noOne;
 
   /// The portrait: the final role, or the role a Doppelganger copied.
   final RoleId face;
@@ -201,12 +209,14 @@ class EndBoardPlan {
     required this.initialScroll,
     this.fit = EndFit.loose,
     this.refused = const [],
+    this.nightOnly,
   });
 
   final EndBanner banner;
 
   /// In the order they are laid out: the living winners, the living losers,
-  /// the dead (the vote's, then the Hunter's pick).
+  /// the dead (the vote's, then the Hunter's pick); No one's piece first of
+  /// the dead when nobody hanged, else last.
   final List<EndCard> cards;
 
   /// Indexes into [cards], a row each, left to right.
@@ -251,6 +261,13 @@ class EndBoardPlan {
   /// a card would cover another card, a name or a tag there (the rules test
   /// reads them: a board that scrolls gave up nothing it could have given).
   final List<EndBoardPlan> refused;
+
+  /// The same board with the players' cards alone, when it has No one's
+  /// piece ([atNight]).
+  final EndBoardPlan? nightOnly;
+
+  /// The board the night replays on: the players' cards, where they lie.
+  EndBoardPlan get atNight => nightOnly ?? this;
 
   EndCard card(int id) => cards.firstWhere((c) => c.id == id);
 

@@ -56,8 +56,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   (`SERVER_TIMING_DETAIL` off in `backend/config/settings/base.py`) for this reason.
 - **Every stage request names its stage** (`protocol.require_stage`): a late tap or a host
   request for a stage that is over is 409 `wrong_stage` and stores nothing.
-- **Randomness is seeded from the game seed** (the Drunk's server swap, practice players'
-  picks) and logged.
+- **Randomness is seeded from the game seed** (the server's Drunk swap; by seat, so a replay with
+  other accounts draws the same: the Doppelganger look and practice players' picks) and logged.
 - **Timer job names never change** (`night_window`, `card_look`, `discussion_deadline`,
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
