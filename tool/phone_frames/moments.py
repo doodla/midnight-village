@@ -25,7 +25,16 @@ import time
 
 import checks
 from clock_box import clock_box
-from page_probe import HEIGHT, NODES, SLOWER, changes
+from page_probe import (
+    FIELDS,
+    FIND_ANY,
+    HEIGHT,
+    NODES,
+    SLOWER,
+    TYPED,
+    TYPING,
+    changes,
+)
 
 STEP = 0.03  # share that counts as a visible step of a screen filling in
 # A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
@@ -176,32 +185,54 @@ class Run:
     # ---- what a step did, recorded by the map pass, checked by the measured one ----
 
     async def _crop(self, box):
-        shot = await self.P.page.screenshot(
-            clip={"x": box["x"], "y": box["y"], "width": box["w"], "height": box["h"]},
-            scale="css",
-            type="png",
-        )
-        return shot
+        clip = {"x": box["x"], "y": box["y"], "width": box["w"], "height": box["h"]}
+        return await self.P.page.screenshot(clip=clip, scale="css", type="png")
 
-    async def record(self, name, wall, markers):
+    async def before(self, markers):
+        """Map pass: the screen before a step that brings another, so its answer is
+        kept only once drawn (checks.drawn); None if its words are already there."""
+        if self.measuring:
+            return None
+        for word in (m for m in markers if m[:1] not in ("!", "~", "=")):
+            if await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0]):
+                return None
+        return checks.png(await self.P.page.screenshot(scale="css", type="png"))
+
+    async def _answer(self, words, before):
+        """The first of `words` on the screen as a picture (and, after `before`, drawn)."""
+        end = time.monotonic() + checks.ANSWER_DRAWN_MOST
+        last = {}
+        while True:
+            for word in words:
+                box = await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0])
+                # Words only: a picture (the table's QR code) differs from table to table.
+                if not box or box["role"] == "img":
+                    continue
+                crop = await self._crop(box)
+                if before is None:
+                    return {"word": word, "box": box, "png": crop}
+                now, (was, then) = checks.png(crop), last.get(word, (None, None))
+                then = then if was == box else None
+                if checks.drawn(checks.cut(before, box), then, now):
+                    return {"word": word, "box": box, "png": crop}
+                last[word] = (box, now)
+            if before is None or time.monotonic() >= end:
+                return None
+            await asyncio.sleep(0.25)
+
+    async def record(self, name, wall, markers, before=None):
         """Map pass: the actions the step sent at once and its answer's picture."""
         soon = checks.actions(self.P.sent, wall, wall + checks.ACT_SOON)
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
         order = sorted(seen, key=lambda m: seen[m])
         words = [m for m in order if m[:1] not in ("!", "~", "=")]
-        answer = None
-        for word in words:
-            box = await self.P.page.evaluate(_FIND_ANY, [re.escape(word), 0])
-            # Words only: a picture (the table's QR code) differs from table to table.
-            if box and box["role"] != "img":
-                crop = await self._crop(box)
-                answer = {
-                    "word": word,
-                    "box": box,
-                    "png": base64.b64encode(crop).decode(),
-                }
-                break
-        if answer is None and any(m[:1] not in ("!", "~", "=") for m in markers):
+        answer = await self._answer(words, before) if words else None
+        if answer:
+            answer["png"] = base64.b64encode(answer["png"]).decode()
+        elif words and before is not None:
+            why = f"{words} never looked different from before it"
+            print(f"[phone-frames] map: {name}: {why}: answer unchecked", flush=True)
+        elif any(m[:1] not in ("!", "~", "=") for m in markers):
             # Words it waits for that never showed: the script's words are stale.
             print(
                 f"[phone-frames] map: {name}: none of {markers} showed as words, so its"
@@ -265,12 +296,13 @@ class Run:
         P = self.P
         if not self.measuring:
             await P.want(markers)
+            before = await self.before(markers)
             wall = time.time()
             await trigger()
             if await P.seen() is None:
                 raise LookupError(f"{name}: none of {markers} showed: {await P.text()}")
             await self.quiet()
-            await self.record(name, wall, markers)
+            await self.record(name, wall, markers, before)
             return
         await self.films(name)
         await P.screencast(True)
@@ -295,12 +327,13 @@ class Run:
         P = self.P
         if not self.measuring:
             await P.want(markers)
+            before = await self.before(markers)
             wall = time.time()
             await trigger()
             if await P.seen() is None:
                 raise LookupError(f"{name}: none of {markers} showed: {await P.text()}")
             await self.quiet(most=most)
-            await self.record(name, wall, markers)
+            await self.record(name, wall, markers, before)
             await self.note(name)
             self._done(name)
             return
@@ -369,6 +402,7 @@ class Run:
             box = await P.find(pattern)
             self.boxes[name] = box
             await P.want(final)
+            before = await self.before(final) if screen else None
             wall = time.time()
             # A screen reader's hold is a tap ("Activate to show").
             await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
@@ -377,7 +411,7 @@ class Run:
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
                 )
             await self.quiet(most=most)
-            await self.record(name, wall, final)
+            await self.record(name, wall, final, before)
             await self.note(name)
             self._done(name)
             return
@@ -454,17 +488,17 @@ class Run:
         for touches in range(1, 4):  # noqa: B007 (the count is said after the loop)
             await P.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
             end = time.monotonic() + 3
-            while time.monotonic() < end and not await P.page.evaluate(_TYPING):
+            while time.monotonic() < end and not await P.page.evaluate(TYPING):
                 await asyncio.sleep(0.1)
-            if await P.page.evaluate(_TYPING):
+            if await P.page.evaluate(TYPING):
                 break
         await P.page.keyboard.type(name, delay=60)
         await asyncio.sleep(0.3)
-        got = await P.page.evaluate(_TYPED)
+        got = await P.page.evaluate(TYPED)
         if got != name:
             why = (
                 f"the name field holds {got!r}, not {name!r}: the next tap would do"
-                f" nothing ({touches} touches; {await P.page.evaluate(_FIELDS)})"
+                f" nothing ({touches} touches; {await P.page.evaluate(FIELDS)})"
             )
             if self.measuring:
                 raise Lost(f"typing {name}", why)
@@ -562,39 +596,3 @@ def _tap(P, box, hold, down_s, near, anywhere):
     elif first is not None:
         tap["before_server"] = first < answered - down_s
     return tap
-
-
-# Flutter's text field is a real <input> (with semantics off too): has it the keyboard,
-# and what does it hold?
-_FOCUSED = "let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;"
-_TYPING = (
-    "() => { "
-    + _FOCUSED
-    + " return !!e && (e.tagName == 'INPUT' || e.tagName == 'TEXTAREA'); }"
-)
-_TYPED = "() => { " + _FOCUSED + " return e && 'value' in e ? e.value : null; }"
-# What the page has instead: the focus chain and every text field, shadow roots too.
-_FIELDS = r"""() => { const chain = []; let e = document.activeElement;
-  while (e) { chain.push(e.tagName.toLowerCase()); e = e.shadowRoot && e.shadowRoot.activeElement; }
-  const all = []; const walk = r => { for (const x of r.querySelectorAll('*')) {
-    if (x.tagName == 'INPUT' || x.tagName == 'TEXTAREA') all.push(x.tagName.toLowerCase() + '=' + JSON.stringify(x.value));
-    if (x.shadowRoot) walk(x.shadowRoot); } };
-  walk(document); return 'focus ' + chain.join(' > ') + '; fields ' + (all.join(', ') || 'none'); }"""
-
-# The box of the first semantics node whose label holds `re` anywhere (page_probe.FIND
-# matches a control's whole label; an answer's words may be part of a longer one).
-_FIND_ANY = r"""([re, nth]) => {
-  const host = document.querySelector('flt-semantics-host');
-  if (!host) return null;
-  const rx = new RegExp(re);
-  for (const e of host.querySelectorAll('flt-semantics, input')) {
-    const label = (e.getAttribute('aria-label') || '') ||
-                  (e.childElementCount ? '' : (e.innerText || ''));
-    if (!rx.test(label.trim())) continue;
-    const r = e.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) continue;
-    return {x: r.x, y: r.y, w: r.width, h: r.height, label: label.trim(),
-            role: e.getAttribute('role') || ''};
-  }
-  return null;
-}"""
