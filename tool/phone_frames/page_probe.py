@@ -125,7 +125,6 @@ LOADED = r"""() => ({first_frame: Math.round(window.__pf.first),
   files: performance.getEntriesByType('resource')
     .map(e => [e.name, Math.round(e.responseEnd)])})"""
 
-# The app's code and its drawing library, by the file that holds it.
 CODE = {"main.dart.wasm": "main.dart.wasm", "main.dart.js": "main.dart.js"}
 DRAWING = {
     "skwasm.wasm": "skwasm",
@@ -152,7 +151,6 @@ def build_of(files, isolated):
 
 
 def build_said(b):
-    """One line: what the page ran, as build_of found it."""
     code = b["code"] or "no app code (main.dart.wasm or main.dart.js) fetched"
     drawing = (
         f"drawing with {b['drawing']}" if b["drawing"] else "no drawing library fetched"

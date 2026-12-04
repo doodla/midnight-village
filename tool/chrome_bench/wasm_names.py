@@ -45,7 +45,6 @@ def wasm_symbols(path):
 
 
 def symbols_of(paths):
-    """{library: {index: name}} of every symbols file given."""
     return {library_of(p): wasm_symbols(p) for p in paths}
 
 

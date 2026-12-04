@@ -438,7 +438,6 @@ class Trace:
         return f"{url.rsplit('/', 1)[-1]} {fn}"
 
     def notes(self):
-        """What the trace's functions could not be named by, in plain lines."""
         return notes(
             self.ran,
             self.unnamed,
