@@ -154,8 +154,8 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 Decided on 18 November 2026:
 
 - **After a game** the host's "Play again" is the only way to restart. There is no "I'm staying" button.
-- The Tanner-and-Minion ruling, the Drunk who runs out of time and Vercel hosting: `../onuw/roles.md`,
-  `../onuw/night-phase.md` and `docs/dev/deploy-vercel.md`.
+- The Tanner-and-Minion ruling (`../onuw/voting-and-resolution.md`, "Minion Special Rules"), the Drunk who runs
+  out of time (`../onuw/night-phase.md`) and Vercel hosting (`docs/dev/deploy-vercel.md`).
 
 ## 10. What this needs from the server
 

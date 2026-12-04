@@ -156,7 +156,7 @@ It goes in one change with its breaks re-pointed to the other guard.
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
 a session in `backend/` or `frontend/` must still find the script.
 They run on the machine's own `python3` on purpose (0.03 s a call against 0.25 s through uv; the
-settings are the owner's), so their code parses as Python 3.11 (`test_guardrails.py`) and ruff
+settings are the owner's, not a change's), so their code parses as Python 3.11 (`test_guardrails.py`) and ruff
 targets 3.12 for every file they import (`test_python_floor.py`).
 
 Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
