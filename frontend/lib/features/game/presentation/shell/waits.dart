@@ -92,11 +92,7 @@ class TalkWait extends StatelessWidget {
     ground: GroundKind.night,
     dress: Dress.paper,
     bleed: true,
-    topSlot: const ClockBanner(
-      title: TalkCopy.headline,
-      countdown: null,
-      sunUp: true,
-    ),
+    topSlot: const ClockBanner(title: TalkCopy.headline, countdown: null),
     fitsHeight: true,
     minBodyHeight: context.skin.parts.squareLeastBody,
     // On the board, where the square will be.

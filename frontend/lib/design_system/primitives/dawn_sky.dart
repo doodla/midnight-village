@@ -13,8 +13,9 @@ import 'art_picture.dart';
 /// day's, one painted gradient, its bottom first; the moon sets behind the
 /// village's roofs in clear sky; the sun, a quarter of the stage wide, its
 /// glow round it and its paper shadow under it, climbs from behind them and
-/// comes to rest in the talk's header as its still sun ([sunAtRest]) before
-/// the header stands. Drawn on the change's one [clock], 0 to 1.
+/// rests where the talk's board stands up in front of it: one disc at a
+/// time, and none of the dawn's is left when the talk is up. Drawn on the
+/// change's one [clock], 0 to 1.
 ///
 /// The stage is laid out on a 390 x 844 phone and covers any other, anchored
 /// at its bottom centre, so the roofs meet the bottom edge on every phone.
@@ -38,61 +39,39 @@ class DawnSky extends StatelessWidget {
   static const roofLine = 512.0;
 
   /// One disc at a time: the moon is under the [roofLine] when it is gone,
-  /// the sun under it when it starts, and the sun starts as the moon goes.
-  static const moonGone = 0.33;
+  /// the sun under it when it starts, and the sun starts after the moon
+  /// goes ([Motion.moonSets], [Motion.sunRises]).
+  static final moonGone = Motion.moonSets.end;
 
   /// How far under the [roofLine] a disc's box is where its path ends or
-  /// starts: out of sight for a frame (16 ms) either side of [moonGone].
-  static const _behind = 120.0;
+  /// starts: out of sight for some frames (16 ms) as it eases to its end.
+  static const _behind = 20.0;
 
-  /// The moon sinks along this path, this wide, its top left this far up and
-  /// left of its point, turning [_moonTurn] degrees as it goes.
-  static const _moonPath = [
-    Offset(292, 150),
-    Offset(350, 190),
-    Offset(372, roofLine + 72 + _behind),
-  ];
-  static const _moonWidth = 144.0;
-  static const _moonCorner = Offset(72, 72);
+  /// The moon's centre sinks from [_moonFrom] by [_moonVia] to [_moonTo]
+  /// across, under the [roofLine], turning [_moonTurn] degrees as it goes.
+  static const _moonFrom = Offset(292, 159);
+  static const _moonVia = Offset(350, 199);
+  static const _moonTo = 372.0;
   static const _moonTurn = 18.0;
-  static const _moonSets = Interval(0, moonGone, curve: Motion.fall);
 
-  /// The sun climbs from behind the roofs, turning from [_sunTurn] degrees to
-  /// upright, and is at rest by [sunRests], growing small on its way there.
+  /// The sun climbs from behind the roofs on its arc, turning from
+  /// [_sunTurn] degrees to upright, and rests in the sky, with its glow,
+  /// where the talk's board (its waiting frame's too) stands in front of it
+  /// on every phone: below the header, above the foot. It is drawn until the
+  /// board has covered it ([Motion.sunCovered]), and nothing is done to it to
+  /// make it go.
   static const _sunPath = [
     Offset(40, roofLine + _sunWidth + _behind),
-    Offset(70, 120),
-    Offset(205, 104),
+    Offset(70, sunRest),
+    Offset(195, sunRest),
   ];
+  static const sunRest = 350.0;
   static const _sunWidth = 390 / 4;
   static const _sunTurn = -24.0;
-  static const sunRests = 0.76;
-  static const _sunRises = Interval(moonGone, sunRests, curve: Motion.climb);
-  static const _sunSettles = Interval(0.5, sunRests, curve: Motion.turnOfSky);
 
-  /// The day's sky comes in over this stretch, each band of the gradient
-  /// over [_bandTurns] of it, the bottom one first.
-  static const _dayBreaks = Interval(0.18, 0.52, curve: Motion.turnOfSky);
+  /// Each band of the day's gradient comes in over [_bandTurns] of
+  /// [Motion.dayBreaks], the bottom one first.
   static const _bandTurns = 0.6;
-
-  /// The talk's still sun: [Sizes.stillSun] wide, centred across a screen
-  /// of [width] on the top edge of its header's paper (`ClockBanner`), below
-  /// the [top] of the screen the phone keeps clear.
-  static Rect sunAtRest(double width, double top) => Rect.fromCenter(
-    center: Offset(width / 2, top + Space.lg),
-    width: Sizes.stillSun,
-    height: Sizes.stillSun,
-  );
-
-  /// The sun as the talk's header draws it at rest, [Sizes.stillSun] wide,
-  /// decoded at the stage's box (one picture for both).
-  static Widget stillSun(BuildContext context) => SizedBox.square(
-    dimension: Sizes.stillSun,
-    child: ArtPicture(
-      context.skin.art.dawn(DawnPiece.sun),
-      decodeAt: const Size.square(_sunWidth),
-    ),
-  );
 
   /// Every picture of the stage and the box it is decoded at.
   static List<(ArtImage, Size)> art(Skin skin) {
@@ -101,7 +80,7 @@ class DawnSky extends StatelessWidget {
     final night = art.layeredScene(LayeredSceneId.nightVillage);
     final moon = _layer(night, 'moon');
     return [
-      (art.layer(LayeredSceneId.nightVillage, moon), _moonBox(moon)),
+      (art.layer(LayeredSceneId.nightVillage, moon), _moonBox(night, moon)),
       (art.dawn(DawnPiece.sun), const Size.square(_sunWidth)),
       for (final name in _roofs)
         (
@@ -114,8 +93,12 @@ class DawnSky extends StatelessWidget {
   static SceneLayer _layer(LayeredScene scene, String file) =>
       scene.files.firstWhere((layer) => layer.file == file);
 
-  static Size _moonBox(SceneLayer moon) =>
-      Size(_moonWidth, _moonWidth * moon.size.height / moon.size.width);
+  /// The moon as big as the night's ground draws it on a phone the stage's
+  /// width (the village across it): the one size, the night village's. On
+  /// any phone it is drawn as wide a share of the window as there, where
+  /// the stage, covering a taller phone, is scaled more.
+  static Size _moonBox(LayeredScene night, SceneLayer moon) =>
+      moon.size * (design.width / night.canvas.width);
 
   static Offset _bezier(List<Offset> path, double u) =>
       path[0] * ((1 - u) * (1 - u)) +
@@ -127,7 +110,6 @@ class DawnSky extends StatelessWidget {
     final skin = context.skin;
     final pictures = art(skin);
     final parts = skin.parts;
-    final top = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(
       builder: (context, constraints) {
         final screen = constraints.biggest;
@@ -141,20 +123,16 @@ class DawnSky extends StatelessWidget {
         );
         Rect place(Rect rect) =>
             (origin + rect.topLeft * scale) & rect.size * scale;
-        final rest = sunAtRest(screen.width, top);
-        final restIn = Rect.fromCenter(
-          center: (rest.center - origin) / scale,
-          width: rest.width / scale,
-          height: rest.height / scale,
-        );
         final dawn = skin.art.layeredScene(LayeredSceneId.dawnGallows);
         final sky = _Sky(
           night: parts.nightSky,
           day: parts.dawnSky,
           top: origin.dy,
           bottom: origin.dy + roofLine * scale,
-          turn: _Watch(clock, _dayBreaks.transform),
+          turn: _Watch(clock, Motion.dayBreaks.transform),
         );
+        final moon = pictures[0];
+        final moonBox = moon.$2 * (screen.width / design.width / scale);
         final sun = pictures[1];
         final sunBox = sun.$2 * scale;
         final reach = parts.sunGlowReach;
@@ -162,52 +140,46 @@ class DawnSky extends StatelessWidget {
         final cast = sunBox
             .bottomRight(Offset.zero)
             .scale(parts.sunCast.dx, parts.sunCast.dy);
-        final settles = _Watch(clock, (t) => 1 - _sunSettles.transform(t));
         return Stack(
           children: [
             Positioned.fill(
               child: RepaintBoundary(child: CustomPaint(painter: sky)),
             ),
-            ValueListenableBuilder<bool>(
-              valueListenable: _Watch(clock, (t) => t < moonGone),
-              builder: (context, moonUp, _) => moonUp
-                  ? _Drift(
-                      clock: clock,
-                      size: pictures[0].$2 * scale,
-                      at: (t) => _moonAt(t, pictures[0].$2, place),
-                      child: ArtPicture(
-                        pictures[0].$1,
-                        decodeAt: pictures[0].$2,
+            ValueListenableBuilder<_Disc>(
+              valueListenable: _Watch(clock, _Disc.at),
+              builder: (context, disc, _) => switch (disc) {
+                _Disc.moon => _Drift(
+                  clock: clock,
+                  size: moonBox * scale,
+                  at: (t) => _moonAt(t, moonBox, place),
+                  child: ArtPicture(moon.$1, decodeAt: moon.$2),
+                ),
+                _Disc.sun => _Drift(
+                  clock: clock,
+                  size: sunBox * reach,
+                  at: (t) => _sunAt(t, place, sunBox * reach, reach),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(painter: _Glow(parts.sunGlow)),
                       ),
-                    )
-                  : _Drift(
-                      clock: clock,
-                      size: sunBox * reach,
-                      at: (t) =>
-                          _sunAt(t, place, restIn, sunBox * reach, reach),
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: _Glow(parts.sunGlow, settles),
-                            ),
-                          ),
-                          Positioned.fromRect(
-                            rect: (inset + cast) & sunBox,
-                            child: ArtPicture(
-                              sun.$1,
-                              decodeAt: sun.$2,
-                              tint: parts.sunShadow,
-                              opacity: settles,
-                            ),
-                          ),
-                          Positioned.fromRect(
-                            rect: inset & sunBox,
-                            child: ArtPicture(sun.$1, decodeAt: sun.$2),
-                          ),
-                        ],
+                      Positioned.fromRect(
+                        rect: (inset + cast) & sunBox,
+                        child: ArtPicture(
+                          sun.$1,
+                          decodeAt: sun.$2,
+                          tint: parts.sunShadow,
+                        ),
                       ),
-                    ),
+                      Positioned.fromRect(
+                        rect: inset & sunBox,
+                        child: ArtPicture(sun.$1, decodeAt: sun.$2),
+                      ),
+                    ],
+                  ),
+                ),
+                _Disc.none => const SizedBox.shrink(),
+              },
             ),
             // Cut to the stage inside their own picture: no clip layer.
             Positioned.fill(
@@ -244,30 +216,37 @@ class DawnSky extends StatelessWidget {
 
   /// The moon at [t]: turned about its centre and moved to its place.
   static Matrix4 _moonAt(double t, Size box, Rect Function(Rect) place) {
-    final u = _moonSets.transform(t.clamp(0.0, 1.0));
-    final rect = place((_bezier(_moonPath, u) - _moonCorner) & box);
+    final u = Motion.moonSets.transform(t.clamp(0.0, 1.0));
+    final path = [
+      _moonFrom,
+      _moonVia,
+      Offset(_moonTo, roofLine + box.height / 2 + _behind),
+    ];
+    final rect = place(
+      Rect.fromCenter(
+        center: _bezier(path, u),
+        width: box.width,
+        height: box.height,
+      ),
+    );
     return _turned(rect, rect.size, _degrees(u * _moonTurn));
   }
 
   /// The sun at [t]: its box of [size] (the disc with its glow round it,
-  /// [reach] times as wide) turned, grown or shrunk, and moved to its place.
+  /// [reach] times as wide) turned and moved to its place.
   static Matrix4 _sunAt(
     double t,
     Rect Function(Rect) place,
-    Rect rest,
     Size size,
     double reach,
   ) {
-    final u = _sunRises.transform(t.clamp(moonGone, 1.0));
-    final k = _sunSettles.transform(t.clamp(0.0, 1.0));
-    final path = [
-      _sunPath[0],
-      _sunPath[1],
-      Offset.lerp(_sunPath[2], rest.center, k)!,
-    ];
-    final width = _sunWidth + (rest.width - _sunWidth) * k;
+    final u = Motion.sunRises.transform(t.clamp(0.0, 1.0));
     final disc = place(
-      Rect.fromCenter(center: _bezier(path, u), width: width, height: width),
+      Rect.fromCenter(
+        center: _bezier(_sunPath, u),
+        width: _sunWidth,
+        height: _sunWidth,
+      ),
     );
     return _turned(
       Rect.fromCenter(
@@ -293,6 +272,21 @@ class DawnSky extends StatelessWidget {
         ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1);
 
   static double _degrees(double degrees) => degrees * math.pi / 180;
+}
+
+/// Which disc the stage draws at a moment: the moon till it has set, the
+/// sun from its rise till the board covers it, and none between or after
+/// (nothing to move or paint).
+enum _Disc {
+  moon,
+  sun,
+  none;
+
+  static _Disc at(double t) => t < DawnSky.moonGone
+      ? moon
+      : t >= Motion.sunRises.begin && t < Motion.sunCovered
+      ? sun
+      : none;
 }
 
 /// What [_of] makes of [_clock] now, telling its listeners only when that
@@ -386,18 +380,16 @@ class _Sky extends CustomPainter {
       turn.value != old.turn.value;
 }
 
-/// The sun's warm glow, from its centre out to its box's edge, as strong as
-/// [strength] says.
+/// The sun's warm glow, from its centre out to its box's edge.
 class _Glow extends CustomPainter {
-  _Glow(this.color, this.strength) : super(repaint: strength);
+  const _Glow(this.color);
 
   final Color color;
-  final Animation<double> strength;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final glow = color.withValues(alpha: color.a * strength.value);
+    final glow = color;
     canvas.drawRect(
       rect,
       Paint()
@@ -408,8 +400,7 @@ class _Glow extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Glow old) =>
-      color != old.color || strength.value != old.strength.value;
+  bool shouldRepaint(_Glow old) => color != old.color;
 }
 
 /// [child], [size] big and drawn once on its own layer, moved where [at]

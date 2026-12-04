@@ -43,6 +43,10 @@ abstract final class ScreenPart {
   static const header = #header;
   static const board = #board;
   static const foot = #foot;
+
+  /// The words on the button in a [foot] (`PrimaryButton`): drawn apart from
+  /// its paper, so the paper can change shape while its words change.
+  static const words = #words;
   static const tag = #tag;
   static const note = #note;
 
@@ -72,9 +76,12 @@ class Marked {
 /// [parts] coming in ([BeatKind.land]). It starts [at] into the change and
 /// lasts [length] on [curve]; each part after the first starts [stagger]
 /// after the one before. No parts: the whole screen. A part is a name a
-/// screen marks (`ChangePart`), or [Marked]. A leaving part that [reshape]s
-/// takes the outline of the arriving screen's one part of its name as it
-/// goes, over [Motion.reshape]: the two are seen as one thing.
+/// screen marks (`ChangePart`), or [Marked]. A part that [reshape]s is seen
+/// as one thing with the other screen's one part of its name, over
+/// [Motion.reshape]: both are drawn in one outline going from the leaving
+/// one's to the arriving one's, the arriving one fading in over the leaving
+/// one, which then goes. An arriving part laid out after its start comes in
+/// as declared, in its own outline, and the leaving one goes as declared.
 class Beat {
   const Beat.leave({
     this.at = Duration.zero,
@@ -101,8 +108,8 @@ class Beat {
     this.stagger = Duration.zero,
     this.move = PartMove.fade,
     this.curve = Motion.curve,
-  }) : kind = BeatKind.land,
-       reshape = false;
+    this.reshape = false,
+  }) : kind = BeatKind.land;
 
   final BeatKind kind;
   final Duration at;
@@ -426,10 +433,25 @@ class ChangePart extends StatelessWidget {
   final Object name;
   final Widget child;
 
+  /// The name of the innermost part [context] is in, or null.
+  static Object? within(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_Within>()?.name;
+
   @override
   Widget build(BuildContext context) => PartMark(
     name: name,
     roll: ChangeScope.maybeOf(context)?.roll,
-    child: RepaintBoundary(child: child),
+    child: RepaintBoundary(
+      child: _Within(name: name, child: child),
+    ),
   );
+}
+
+class _Within extends InheritedWidget {
+  const _Within({required this.name, required super.child});
+
+  final Object name;
+
+  @override
+  bool updateShouldNotify(_Within old) => name != old.name;
 }

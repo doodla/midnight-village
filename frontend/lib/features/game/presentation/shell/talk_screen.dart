@@ -142,11 +142,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       ground: GroundKind.night,
       dress: Dress.paper,
       bleed: true,
-      topSlot: ClockBanner(
-        title: TalkCopy.headline,
-        countdown: widget.clock,
-        sunUp: true,
-      ),
+      topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
       fitsHeight: true,
       minBodyHeight: context.skin.parts.squareLeastBody,
       body: Column(

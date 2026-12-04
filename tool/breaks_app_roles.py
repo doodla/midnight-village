@@ -164,8 +164,8 @@ ROLES: tuple[Break, ...] = (
         "talk_headline_by_night",
         'the clock\'s title says "You woke." for a player whose night told them something:'
         " inside the clock, which once was excused whole",
-        "        title: TalkCopy.headline,\n",
-        "        title: me.hasUnseenResults ? 'You woke.' : TalkCopy.headline,\n",
+        "topSlot: ClockBanner(title: TalkCopy.headline,",
+        "topSlot: ClockBanner(title: me.hasUnseenResults ? 'You woke.' : TalkCopy.headline,",
     ),
     _talk_leak(
         "talk_board_by_night",

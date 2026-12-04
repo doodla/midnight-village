@@ -62,10 +62,12 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 - A screen marks its parts (`ChangePart`): `ClockBanner`'s strip the header, the pinned actions and `SquareFoot`'s button
   the foot, the talk's board, each seat card and deck pile, the tray, the name tags, "My night". The rest is the
   ground, faded in its own paint (`ScreenPart.ground`).
-- The dawn (06 to 08): the night's parts tip flat, top down, its foot narrowing to the talk's; the talk's foot stands
-  first, then its board, its cards bottom up, its header once the sun rests. `DawnSky` paints the sky night to day and
-  moves one disc at a time, behind the roofs (`DawnSky.roofLine`) as it goes or comes; the talk's header then keeps the
-  sun still (`ClockBanner(sunUp:)`).
+- The dawn (06 to 08): the night's parts tip flat, top down; its foot is the talk's from the first frame, one outline
+  narrowing to the talk's as the talk's paper fades in over it, the words apart (`ScreenPart.words`), the old gone
+  before the new. The sun rises and rests where the talk's board then stands in front of it; the board, its cards
+  bottom up, its header, its ground last. `DawnSky` paints the sky night to day and moves one disc at a time, from behind the roofs
+  (`DawnSky.roofLine`); nothing of it is left at the end. The sky takes the dawn's time, the paper stays quick:
+  the sky's stretches are fractions of `Motion.dawn` (`Motion.moonSets`, `dayBreaks`, `sunRises`).
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder
@@ -199,7 +201,8 @@ In `frontend/lib/design_system/feel/`:
   (the ...
 - `haptics.dart`: `Haptics`, `OpenDay`. The game's touch feedback (`docs/design/feel.md`, section 3): the only place ...
 - `part_mark.dart`: `PartRoll`, `PartMark`, `RenderPartMark`. Where a part of a screen stands, and its kept face (`child`, a layer of its ...
-- `parted_screen.dart`: `PartedScreen`, `PartPair`, `PartLook`, `RenderPartedScreen`. One screen in a change, its parts (`ChangePart`) moved by the change's beats ...
+- `parted_screen.dart`: `PartedScreen`, `RenderPartedScreen`. One screen in a change, its parts (`ChangePart`) moved by the change's beats ...
+- `parted_screen_parts.dart`: `PartPair`, `PartLook`. The two screens of one change, each told the other: a part that reshapes finds ...
 - `phase_change.dart`: `SceneKind`, `PartMove`, `BeatKind`, `ScreenPart`, `Marked`, `Beat`, `PartRun`, `Carry`, `ChangeSky`, `PhaseChange`, `ChangeScope`, `ChangePart`. One change of phase, declared
   once and played by the shell (`SceneSwitcher` and ...
 - `press.dart`: `PressBuilder`, `Pressable`, `PressLayer`, `RenderPressLayer`, `PressScope`, `PressFade`, `RenderPressFade`, `PressSink`, `RenderPressSink`. Draws a part's own answer to a finger:
