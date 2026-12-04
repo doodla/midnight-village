@@ -26,8 +26,8 @@ and no service worker; unlike it, the app is served at `/`, not `/<name>/`.
 
 - `/next/` (wasm, served cross-origin isolated): `PHONE_FRAMES_LINK=next just phone-frames --cpu 4 --games 1 --out f.json`
 - `/next-msaa/`: `PHONE_FRAMES_LINK=next-msaa just phone-frames --cpu 4 --games 1 --out f.json`
-- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_LINK=next`
-  (`--base-env` sets the other side; each side gets only its own settings).
+- Two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_LINK=next` (base: `--base-env`).
+  "Across moments": slower on 16 of 16 is a shift, not "level".
 
 The flags name the build's folder and are in its stamp; headers are not, since they do not change the build.
 A build without a link takes `PHONE_FRAMES_FLAGS` (split at spaces, no quotes) and

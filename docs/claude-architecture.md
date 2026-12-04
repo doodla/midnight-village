@@ -93,8 +93,9 @@ every guardrail run.
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
 rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library). A break that
-names its line (`expect`, backend or Flutter) is killed only by a failure that says it:
-another rule's failure proves nothing here. The server's leaks, each caught by the two-deal test's comparison, are `tool/breaks_leaks.py`.
+names its line (`expect`, backend or Flutter) is killed only by a failure that says it,
+not another rule's; tests run in one order, one seed; a failed `uv sync` stops the run and says why.
+The server's leaks, each caught by the two-deal test's comparison, are `tool/breaks_leaks.py`.
 Steps reading the description get `PR_BODY` (`test_workflows.py`); only pull requests fail without the line;
 a break giving it runs as one on any run.
 
