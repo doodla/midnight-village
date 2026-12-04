@@ -497,8 +497,8 @@ class BoardFoot extends StatelessWidget {
                     ],
                   ),
                 ),
-                ClipPath(
-                  clipper: ShapeBorderClipper(shape: shape),
+                DeckleClip(
+                  shape: shape,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
