@@ -39,7 +39,9 @@ Future<Color> _skyAt(WidgetTester tester, double t, {int y = 2}) async {
 
 void main() {
   testWidgets('the sky crosses from night to day over at least 150 ms, '
-      'painted, while the moon sets in it', (tester) async {
+      'painted, once the moon is setting and before the sun is out', (
+    tester,
+  ) async {
     tester.view.physicalSize = DawnSky.design;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -59,6 +61,7 @@ void main() {
     }
     final crossing = Motion.dawn * (to! - from!);
     expect(crossing, greaterThanOrEqualTo(const Duration(milliseconds: 150)));
-    expect(from, lessThan(DawnSky.moonGone), reason: 'the moon sets in it');
+    expect(from, greaterThan(Motion.moonSets.begin), reason: 'a clear night');
+    expect(to, lessThan(Motion.sunRises.end), reason: 'day as the sun rests');
   });
 }

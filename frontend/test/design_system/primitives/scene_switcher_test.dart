@@ -42,7 +42,7 @@ const _dawn = PhaseChange(
     Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
     Beat.land(
       at: Motion.groundIn,
-      length: Motion.groundFade,
+      length: Motion.groundArrives,
       parts: [ScreenPart.ground],
     ),
     Beat.leave(
@@ -60,15 +60,14 @@ const _dawn = PhaseChange(
       curve: Motion.fall,
     ),
     Beat.land(
-      at: Motion.footFirst,
-      length: Motion.standUp,
+      length: Motion.reshape,
       parts: ['foot'],
-      move: PartMove.fold,
-      curve: Motion.stand,
+      curve: Motion.turnOfSky,
+      reshape: true,
     ),
     Beat.land(
       at: Motion.dawnStand,
-      length: Motion.fold,
+      length: Motion.boardStand,
       parts: ['board'],
       move: PartMove.fold,
       curve: Motion.climb,

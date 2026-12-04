@@ -206,9 +206,9 @@ void main() {
     await tester.pump();
     var at = Duration.zero;
     for (final check in [
-      const Duration(milliseconds: 1100),
-      const Duration(milliseconds: 2500),
-      const Duration(milliseconds: 7500),
+      Motion.dawn + _ms * 100,
+      Motion.dawn + _ms * 1500,
+      Motion.dawn + _ms * 6500,
     ]) {
       await tester.pump(check - at);
       at = check;
@@ -216,7 +216,6 @@ void main() {
       _whole(tester, find.byType(Waiting), '$check');
     }
     expect(find.text(BannerCopy.offline), findsOneWidget);
-    expect(Motion.dawn, lessThan(const Duration(milliseconds: 1100)));
     await s.close(tester);
   });
 }
