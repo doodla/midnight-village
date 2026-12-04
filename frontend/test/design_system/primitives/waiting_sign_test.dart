@@ -15,6 +15,7 @@ import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/finger.dart';
+import '../../helpers/said.dart';
 
 void main() {
   double drop(WidgetTester tester, [Finder? within]) => tester
@@ -324,13 +325,15 @@ void main() {
         await tester.pump();
         await tester.pump(Motion.settle);
         expect(lantern(), findsOneWidget);
+        expect(said(BannerCopy.offline), findsOneWidget, reason: 'heard');
         await pumpSkinned(tester, hooked(const SizedBox()));
         await tester.pump();
         await tester.pump(Motion.quick);
         await tester.pump(Motion.settle);
         await tester.pump(Motion.settle);
         expect(lantern(), findsNothing);
-        expect(ScreenLantern.lost.value, 0);
+        expect(said(BannerCopy.offline), findsNothing);
+        expect(ScreenLantern.lost.value, isEmpty);
         expect(ScreenLantern.owned.value, 0);
         await tester.pumpWidget(const SizedBox());
       },
@@ -352,6 +355,43 @@ void main() {
       await tester.pump();
       await tester.pump(Motion.settle);
       expect(find.byType(HangingLantern), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a lit wait on a screen that has lost the server goes out '
+        'with it, and says so', (tester) async {
+      await pumpSkinned(
+        tester,
+        hooked(
+          const Column(
+            children: [
+              Waiting(centred: true),
+              Notice(message: BannerCopy.offline),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(Motion.signAfter);
+      await tester.pump(Motion.settle);
+      await tester.pump(Motion.smoke);
+      final lanterns = tester.widgetList<HangingLantern>(
+        find.byType(HangingLantern),
+      );
+      expect(lanterns.where((l) => !l.lit), isNotEmpty, reason: 'one out');
+      expect(lanterns.where((l) => l.lit), isEmpty, reason: 'none lit');
+      expect(find.byType(PaperScrap), findsNothing);
+      expect(said(BannerCopy.offline), findsOneWidget);
+      await pumpSkinned(
+        tester,
+        hooked(const Column(children: [Waiting(centred: true), SizedBox()])),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widgetList<HangingLantern>(find.byType(HangingLantern)),
+        everyElement(predicate<HangingLantern>((l) => l.lit)),
+        reason: 'the server back, it relights',
+      );
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -387,6 +427,36 @@ void main() {
         isFalse,
         reason: 'a name under the middle: it hangs along the edge beside it',
       );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a card arriving under it moves it along the edge, by the '
+        'same rule', (tester) async {
+      Widget screen({required bool card}) => Stack(
+        children: [
+          hooked(
+            SizedBox(
+              height: Space.xxl,
+              child: card ? const Center(child: Text('Ben')) : null,
+            ),
+          ),
+          const Notice(message: BannerCopy.offline),
+        ],
+      );
+      await pumpSkinned(tester, screen(card: false));
+      await tester.pump();
+      await tester.pump(Motion.settle);
+      expect(
+        body(tester).center.dx,
+        moreOrLessEquals(tester.getCenter(find.byType(LanternPlaque)).dx),
+        reason: 'middle',
+      );
+      await pumpSkinned(tester, screen(card: true));
+      await tester.pump();
+      await tester.pump();
+      final ben = tester.getRect(find.text('Ben'));
+      expect(body(tester).overlaps(ben), isFalse);
+      expect(body(tester).top, moreOrLessEquals(foot(tester)));
       await tester.pumpWidget(const SizedBox());
     });
 

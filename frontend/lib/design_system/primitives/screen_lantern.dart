@@ -12,12 +12,14 @@ import 'kit_pieces.dart';
 /// its one curl of smoke, while anything is lost ([LostRegistration]) and no
 /// sign shows a lantern of its own (a `LostSign` with its "Try again", a
 /// `Waiting`); when nothing is lost any more it relights and is drawn up.
+/// While it is down a screen reader hears what is lost, in words.
 ///
 /// It lies over the screen and takes no room: nothing else moves. Its short
 /// cord starts at the foot of the screen's header ([LanternPlaque]), else
 /// at the top of the screen, in the middle, or where a card, a word or a
-/// control lies under that, along the edge to the nearest spot with room;
-/// a scroll takes it along with the header.
+/// control lies under that, along the edge to the nearest spot with room.
+/// While it hangs it is placed again the same way after every frame drawn,
+/// so a scroll, or a card arriving under it, moves it.
 /// It is as large as the room under its spot, down to the first card, word
 /// or control, lets it be: never larger than a wait's lantern
 /// ([Sizes.hangLantern]), and where it can, not smaller than
@@ -27,8 +29,8 @@ class ScreenLantern extends StatefulWidget {
 
   final Widget child;
 
-  /// How many lost signs show no lantern of their own.
-  static final lost = ValueNotifier<int>(0);
+  /// What every lost sign that shows no lantern of its own says.
+  static final lost = ValueNotifier<List<String>>(const []);
 
   /// How many signs show a lantern of their own.
   static final owned = ValueNotifier<int>(0);
@@ -52,6 +54,8 @@ typedef _Spot = ({Offset top, double size});
 class _ScreenLanternState extends State<ScreenLantern> {
   _Spot? _spot;
   var _down = false;
+  var _following = false;
+  String? _words;
 
   @override
   void initState() {
@@ -76,7 +80,7 @@ class _ScreenLanternState extends State<ScreenLantern> {
   }
 
   bool get _out =>
-      ScreenLantern.lost.value > 0 && ScreenLantern.owned.value == 0;
+      ScreenLantern.lost.value.isNotEmpty && ScreenLantern.owned.value == 0;
 
   void _changed() {
     if (!mounted) return;
@@ -85,10 +89,25 @@ class _ScreenLanternState extends State<ScreenLantern> {
       return;
     }
     final spot = _measure();
-    if (spot == null || (_down && spot == _spot)) return;
-    setState(() {
-      _spot = spot;
-      _down = true;
+    final words = ScreenLantern.lost.value.first;
+    if (spot != null && !(_down && spot == _spot && words == _words)) {
+      setState(() {
+        _spot = spot;
+        _down = true;
+        _words = words;
+      });
+    }
+    _follow();
+  }
+
+  /// After the next frame drawn, if it still hangs, placed again; no frame
+  /// is asked for.
+  void _follow() {
+    if (_following || !_down) return;
+    _following = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _following = false;
+      _changed();
     });
   }
 
@@ -217,32 +236,28 @@ class _ScreenLanternState extends State<ScreenLantern> {
         }),
       );
 
-  /// The screen scrolled: the header, and what lies under it, moved.
-  bool _scrolled(ScrollNotification _) {
-    if (_spot != null && _down) _later();
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      NotificationListener<ScrollNotification>(
-        onNotification: _scrolled,
-        child: widget.child,
-      ),
+      widget.child,
       if (_spot case final spot?)
         Positioned(
           left: spot.top.dx,
           top: spot.top.dy,
           child: _Hung(
-            child: IgnorePointer(
-              child: HangingLantern(
-                lit: !_down,
-                down: _down,
-                cord: ScreenLantern.cord,
-                size: spot.size,
-                onUp: () => setState(() => _spot = null),
+            child: Semantics(
+              container: _down,
+              liveRegion: _down,
+              label: _down ? _words : null,
+              child: IgnorePointer(
+                child: HangingLantern(
+                  lit: !_down,
+                  down: _down,
+                  cord: ScreenLantern.cord,
+                  size: spot.size,
+                  onUp: () => setState(() => _spot = null),
+                ),
               ),
             ),
           ),
@@ -258,14 +273,15 @@ class _Hung extends LanternEdge {
   const _Hung({required Widget super.child});
 }
 
-/// Counts [State]s that are lost ([lostNow]) or show a lantern of their own
-/// ([ownsLantern]) for every [ScreenLantern], while they are mounted.
+/// Tells every [ScreenLantern] what a [State] has lost ([lostWords]) and
+/// whether it shows a lantern of its own ([ownsLantern]), while it is
+/// mounted.
 mixin LostRegistration<T extends StatefulWidget> on State<T> {
-  var _lost = false;
+  String? _lost;
   var _owns = false;
 
-  /// Whether this counts as lost with no lantern of its own.
-  bool get lostNow;
+  /// What is lost, in words, with no lantern of its own; else null.
+  String? get lostWords => null;
 
   /// Whether this shows a lantern of its own (the screen hangs no other).
   bool get ownsLantern => false;
@@ -282,10 +298,13 @@ mixin LostRegistration<T extends StatefulWidget> on State<T> {
     _sync();
   }
 
-  void _sync() {
-    final lost = lostNow;
-    final owns = ownsLantern;
-    if (lost != _lost) ScreenLantern.lost.value += lost ? 1 : -1;
+  void _sync() => _set(lostWords, owns: ownsLantern);
+
+  void _set(String? lost, {required bool owns}) {
+    if (lost != _lost) {
+      ScreenLantern.lost.value = [...ScreenLantern.lost.value, ?lost]
+        ..remove(_lost);
+    }
     if (owns != _owns) ScreenLantern.owned.value += owns ? 1 : -1;
     _lost = lost;
     _owns = owns;
@@ -293,10 +312,7 @@ mixin LostRegistration<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
-    if (_lost) ScreenLantern.lost.value -= 1;
-    if (_owns) ScreenLantern.owned.value -= 1;
-    _lost = false;
-    _owns = false;
+    _set(null, owns: false);
     super.dispose();
   }
 }

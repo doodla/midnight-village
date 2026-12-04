@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/perf/perf.dart';
 import '../copy/copy.dart';
@@ -19,7 +20,9 @@ import 'screen_lantern.dart';
 /// While the fetch is [failing] (it is made again by itself) the lantern
 /// goes out, and beside it, the same frame, a pinned scrap "Try again" when
 /// [onRetry] is given; when the fetch comes back it relights. It is the
-/// screen's one lantern: no other hangs while it is there (`ScreenLantern`).
+/// screen's one lantern: no other hangs while it is there, so it goes out
+/// too, with no scrap, while the screen has lost something else (the server
+/// out of reach: `ScreenLantern.lost`), and a screen reader hears that.
 ///
 /// It is laid in the frame of the screen it waits for (its ground, its
 /// header, its headline), so the answer lands on a screen already there; it
@@ -53,9 +56,6 @@ class _WaitingState extends State<Waiting> with LostRegistration {
   var _signed = false;
 
   @override
-  bool get lostNow => false;
-
-  @override
   bool get ownsLantern => true;
 
   @override
@@ -63,20 +63,29 @@ class _WaitingState extends State<Waiting> with LostRegistration {
     super.initState();
     Perf.recorder.waitingShown();
     _sign = Timer(Motion.signAfter, () => setState(() => _signed = true));
+    ScreenLantern.lost.addListener(_lostChanged);
   }
+
+  void _lostChanged() => SchedulerBinding.instance
+    ..addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    })
+    ..ensureVisualUpdate();
 
   @override
   void dispose() {
     Perf.recorder.waitingGone();
     _sign?.cancel();
+    ScreenLantern.lost.removeListener(_lostChanged);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final failing = widget.failing;
+    final lost = ScreenLantern.lost.value;
+    final failing = widget.failing || lost.isNotEmpty;
     final retry = widget.onRetry;
-    final scrap = failing && retry != null
+    final scrap = widget.failing && retry != null
         ? Padding(
             padding: const EdgeInsets.only(top: Sizes.hangCord),
             child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
@@ -86,7 +95,9 @@ class _WaitingState extends State<Waiting> with LostRegistration {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: failing ? BannerCopy.offline : SpokenCopy.working,
+      label: failing
+          ? (lost.firstOrNull ?? BannerCopy.offline)
+          : SpokenCopy.working,
       child: widget.centred
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,

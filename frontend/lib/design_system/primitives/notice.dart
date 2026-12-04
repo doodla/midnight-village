@@ -54,8 +54,9 @@ class Notice extends StatelessWidget {
 /// beside it one pinned scrap "Try again", the two one sign, no taller than
 /// the scrap's tap. Else nothing
 /// here at all, and the screen hangs its own lantern ([ScreenLantern]). A
-/// screen reader hears [spoken] as it appears, and presses the scrap as a
-/// node of its own, the scrap's size, never the whole row's.
+/// screen reader hears [spoken] as it appears, from the lantern that shows
+/// it, and presses the scrap as a node of its own, the scrap's size, never
+/// the whole row's.
 class LostSign extends StatefulWidget {
   const LostSign({super.key, required this.spoken, this.onRetry});
 
@@ -68,18 +69,18 @@ class LostSign extends StatefulWidget {
 
 class _LostSignState extends State<LostSign> with LostRegistration {
   @override
-  bool get lostNow => widget.onRetry == null;
+  String? get lostWords => widget.onRetry == null ? widget.spoken : null;
 
   @override
   bool get ownsLantern => widget.onRetry != null;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    liveRegion: true,
-    label: widget.spoken,
-    child: switch (widget.onRetry) {
-      final retry? => Center(
+  Widget build(BuildContext context) => switch (widget.onRetry) {
+    final retry? => Semantics(
+      container: true,
+      liveRegion: true,
+      label: widget.spoken,
+      child: Center(
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: Space.md,
@@ -99,7 +100,7 @@ class _LostSignState extends State<LostSign> with LostRegistration {
           ],
         ),
       ),
-      null => const SizedBox.shrink(),
-    },
-  );
+    ),
+    null => const SizedBox.shrink(),
+  };
 }
