@@ -109,6 +109,28 @@ class TestDetermineElimination:
         assert eliminated == [1, 2, 3]
 
 
+class TestVotesForNoOne:
+    """ "No one" counts like a candidate whose place among the most voted kills nobody."""
+
+    def test_no_one_with_the_most_votes_outright_kills_nobody(self):
+        assert determine_elimination({1: 2, 2: 1}, no_one=3) == []
+
+    def test_no_one_tied_with_players_adds_no_death_and_takes_none(self):
+        assert determine_elimination({1: 2, 2: 2, 3: 1}, no_one=2) == [1, 2]
+
+    def test_no_one_behind_a_player_changes_nothing(self):
+        assert determine_elimination({1: 3, 2: 1}, no_one=2) == [1]
+
+    def test_no_player_with_more_than_one_vote_still_kills_nobody(self):
+        assert determine_elimination({1: 1, 2: 1}, no_one=1) == []
+        assert determine_elimination({}, no_one=5) == []
+
+    def test_a_hunter_who_voted_for_no_one_takes_nobody(self):
+        votes: dict[int, int | None] = {1: None, 2: 1, 3: 1}
+
+        assert apply_hunter([1], {1: "Hunter", 2: "Seer", 3: "Werewolf"}, votes) == [1]
+
+
 class TestApplyHunter:
     """Tests for apply_hunter function."""
 
