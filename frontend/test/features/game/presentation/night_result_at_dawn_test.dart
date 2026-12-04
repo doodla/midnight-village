@@ -109,7 +109,16 @@ void _dawn(ShellSetup s, Map<String, dynamic> talk) {
 }
 
 Future<void> _touchToTalk(WidgetTester tester, ShellSetup s) async {
-  await pressAtLikeAFinger(tester, const Offset(10, 300));
+  final finger = await tester.startGesture(const Offset(10, 300));
+  await tester.pump(const Duration(milliseconds: 500));
+  await s.settle(tester);
+  expect(_held, findsNothing, reason: 'the touch puts the result away');
+  expect(
+    find.byType(NightBoard),
+    findsOneWidget,
+    reason: 'the dawn waits for the finger to lift',
+  );
+  await finger.up();
   await s.settle(tester);
   await tester.pump(const Duration(seconds: 3));
   await s.settle(tester);

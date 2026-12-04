@@ -114,9 +114,10 @@ class NightBoard extends ConsumerStatefulWidget {
   final bool told;
 
   /// Told whether the board has a reason to stay up when the table moves
-  /// on: a result is open, or this turn's Choose was taken and its result
-  /// has not come (the view of the window's close may bring it). The
-  /// caller keeps the board on its turn while it is true.
+  /// on: a result is open (or the finger that put it away is still down),
+  /// or this turn's Choose was taken and its result has not come (the view
+  /// of the window's close may bring it). The caller keeps the board on its
+  /// turn while it is true.
   final ValueChanged<bool>? onKeep;
 
   /// The stage's countdown, as the server gives it, for the clock banner
@@ -187,6 +188,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   var _opened = false;
 
+  /// A finger came down on the result while it was up: the board keeps until
+  /// it lifts, so the dawn comes after the touch, not under the finger.
+  var _lifting = false;
+
   /// Which send is the latest: an answer to an older one, or to an earlier
   /// turn, is ignored.
   var _sends = 0;
@@ -227,7 +232,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   void _tellKeep() {
-    final keep = _opened || _awaiting;
+    final keep = _opened || _awaiting || _lifting;
     if (keep == _kept || widget.onKeep == null) return;
     _kept = keep;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -238,6 +243,16 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void _putAway() {
     if (_opened) setState(() => _opened = false);
+  }
+
+  @override
+  void _fingerDown() {
+    if (_opened) _lifting = true;
+  }
+
+  @override
+  void _fingerUp() {
+    if (_lifting) setState(() => _lifting = false);
   }
 
   @override

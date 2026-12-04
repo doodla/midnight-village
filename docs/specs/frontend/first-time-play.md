@@ -667,7 +667,7 @@ where this spec says "15 s" or "30 s", read "the table's setting".
   not a good thing").** The last Choose ends the window, so the talk can reach a phone before
   that choose's answer, or just after it. The board then stays on its turn, its clock run out:
   the result opens there by itself as soon as either brings it, and the touch that puts it
-  away lets the dawn come. If that view has nothing to read for the turn (Keep my card), the
+  away lets the dawn come as the finger lifts. If that view has nothing to read for the turn (Keep my card), the
   dawn comes at once. The same holds when window 1 gives way to window 2 (the
   Doppelganger's follow-up). The board waits only for what the player chose to learn; a
   phone with no choice goes to 08 Talk with everyone else.
