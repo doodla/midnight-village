@@ -664,11 +664,14 @@ where this spec says "15 s" or "30 s", read "the table's setting".
   accepts: only phones with a choice tap at night, and the result is the tapper's own.
   If the answer cannot be built, the choose stands and the phone reads `/me/` for it.
 - **The result is never lost to the dawn (owner, 4 December 2026: "Delaying information is
-  not a good thing").** The last Choose ends the window, so the talk can reach a phone before
-  that choose's answer, or just after it. The board then stays on its turn, its clock run out:
-  the result opens there by itself as soon as either brings it, and the touch that puts it
-  away lets the dawn come as the finger lifts. If that view has nothing to read for the turn (Keep my card), the
-  dawn comes at once. The same holds when window 1 gives way to window 2 (the
+  not a good thing").** Whenever the window ends while this phone's result is still up, or
+  its Choose has been pressed and the result has not come yet, the board stays on its turn,
+  its clock run out. It does not matter what ended the window: this phone's own last Choose
+  (the talk can come before that choose's answer, or just after it), the others' Chooses
+  long after this one, or the window's timer. The result opens there by itself as soon as
+  the answer or the next view brings it, and stays until the player touches it; the dawn
+  comes as that finger lifts. If the next view has nothing to read for the turn (Keep my
+  card), the dawn comes at once. The same holds when window 1 gives way to window 2 (the
   Doppelganger's follow-up). The board waits only for what the player chose to learn; a
   phone with no choice goes to 08 Talk with everyone else.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds. If

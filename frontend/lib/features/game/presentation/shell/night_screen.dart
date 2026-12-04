@@ -55,18 +55,20 @@ class NightScreen extends ConsumerWidget {
       );
     }
     final notifier = ref.read(liveGameProvider(gameId).notifier);
+    final clock = stageCountdown(
+      notifier,
+      deadline: me.deadline,
+      startedAt: me.stageStartedAt,
+    );
     return NightBoard(
       seats: me.seats,
       selfId: me.playerId,
       prompt: prompt,
       face: me.report.you(prompt),
       told: me.report.readsOn(prompt),
-      // An untimed window (a debug setting): no number.
-      countdown: stageCountdown(
-        notifier,
-        deadline: me.deadline,
-        startedAt: me.stageStartedAt,
-      ),
+      // An untimed window (a debug setting): no number. A kept turn's window
+      // is over, however it ended: 0.
+      countdown: clock == null || kept == null ? clock : Countdown.over,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       onKeep: onKeep,

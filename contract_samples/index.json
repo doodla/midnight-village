@@ -210,6 +210,14 @@
       "description": "A choose that does not name its stage."
     },
     {
+      "name": "http/game/choose_submitted_doppelganger_followup",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 200,
+      "description": "Her follow-up as the copied Seer: her look at two center cards is settled at once, so the answer carries it."
+    },
+    {
       "name": "http/game/choose_submitted_doppelganger_look",
       "kind": "http",
       "method": "POST",
@@ -224,6 +232,14 @@
       "path": "/onuw/games/{game_id}/action/",
       "status": 200,
       "description": "The Robber's choose: the card she takes is settled at once (only the Seer, who moves nothing, resolves before her)."
+    },
+    {
+      "name": "http/game/choose_submitted_robber_keeps",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 200,
+      "description": "The Robber picks herself: she keeps her card and learns nothing."
     },
     {
       "name": "http/game/choose_submitted_seer",
@@ -408,6 +424,14 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "/me/ in window 2, the robber's prompt."
+    },
+    {
+      "name": "http/game/me_choose_prompt_robber_keeps",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in window 2: the Robber's prompt, at the table where she keeps her card."
     },
     {
       "name": "http/game/me_choose_prompt_seer",
@@ -754,6 +778,14 @@
       "description": "/me/ in the talk: the robber's night results."
     },
     {
+      "name": "http/game/me_discussion_choose_robber_keeps",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in the talk for a Robber who kept her card."
+    },
+    {
       "name": "http/game/me_discussion_choose_seer",
       "kind": "http",
       "method": "GET",
@@ -1008,6 +1040,14 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "/me/ in an untimed vote (`voting_seconds` 0): no deadline and no stage start; the vote ends when everyone has locked in (or the host)."
+    },
+    {
+      "name": "http/game/me_window_2_doppelganger_acted",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ in window 2 for the Doppelganger who acted in window 1 as the copied Seer: nothing to choose, her window 1 results listed."
     },
     {
       "name": "http/game/me_window_practice",

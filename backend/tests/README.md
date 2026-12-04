@@ -48,7 +48,8 @@ migration that moves or fills data. The rules: `docs/dev/deploy-vercel.md`, "Dep
 
 ## Contract samples (`backend/tests/contract`)
 
-`scenarios.py` (and `story_scenarios.py`, `asked_scenarios.py`, played after it so nothing
+`scenarios.py` (and `story_scenarios.py`, `asked_scenarios.py`, `stream_scenarios.py`,
+`pass_scenarios.py`, played after it so nothing
 earlier moves) plays real tables through the real API (`recorder.Table`: frozen clock, fixed
 ids, codes and seeds) and records what the server sends. `test_contract_samples.py` fails, with
 a diff, when the committed `contract_samples/` differ; `just samples` writes them.
