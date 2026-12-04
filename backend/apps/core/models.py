@@ -71,7 +71,7 @@ class Lobby(models.Model):
     # The newest ``asked`` applied per settings key (and ``practice``):
     # key -> [user_id, asked] (``apps.core.asked``). Never in a response.
     # django-types has no db_default on JSONField; Django has.
-    asked: "models.JSONField[dict[str, Any]]" = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
+    asked: models.JSONField[dict[str, Any]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=models.Value({}, output_field=models.JSONField()),
         blank=True,
@@ -82,7 +82,7 @@ class Lobby(models.Model):
     rev = models.IntegerField(default=0, db_default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    players: "RelatedManager[LobbyMember]"
+    players: RelatedManager[LobbyMember]
 
     class Meta:
         verbose_name_plural = "lobbies"

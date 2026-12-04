@@ -81,7 +81,10 @@ CHANNEL_LAYERS = {
     "default": {
         # channels_redis, with a commit's messages sent at once (core/channel_layer.py).
         "BACKEND": "apps.core.channel_layer.BatchingRedisChannelLayer",
-        "CONFIG": {"hosts": [os.environ["REDIS_URL"]]},
+        # RESP2, as before redis-py 8: its RESP3 default opens each connection with
+        # HELLO 3 and CLIENT MAINT_NOTIFICATIONS, an extra round trip Upstash does
+        # not list.
+        "CONFIG": {"hosts": [{"address": os.environ["REDIS_URL"], "protocol": 2}]},
     },
 }
 
