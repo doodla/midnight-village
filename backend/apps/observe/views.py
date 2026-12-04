@@ -7,8 +7,9 @@ must not name one. Limited per address (``field_summary``). Each one kept stamps
 hour it came in (the database's clock, no finer) and clears, in one statement, what is
 older than ``KEEP_DAYS`` and all but the newest ``KEEP_ROWS``.
 
-``GET /api/observe/report/?last=N``: the last N summaries merged (``report.py``), for
-the owner only. A summary sent mid-game says which screens and controls one phone
+``GET /api/observe/report/?last=N[&commit=<prefix>][&renderer=<name>][&groups=N]``: the
+last N summaries merged (``report.py``), split per build, renderer and phone; ``commit``
+and ``renderer`` choose the summaries first, so N counts those only; for the owner only. A summary sent mid-game says which screens and controls one phone
 used, which can tell what it did at night, so the report is never public: it answers
 only a request carrying the ``FIELD_REPORT_KEY`` environment variable's value in the
 ``X-Field-Report-Key`` header (``just field-report`` sends it from its own
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -37,14 +39,16 @@ from apps.core.throttles import ClientAddressThrottle
 
 from . import counts, report
 from .models import FieldSummary
-from .summary import clean
+from .summary import RENDERERS, clean
 
 MOST_BYTES = 8_192
 KEEP_DAYS = 30
 KEEP_ROWS = 2_000
 DEFAULT_ROWS = 30
 MOST_ROWS = 60
+MOST_GROUPS = 12
 KEY_HEADER = "HTTP_X_FIELD_REPORT_KEY"
+COMMIT_PREFIX = re.compile(r"^[0-9a-f]{1,40}$")
 
 
 class FieldSummaryThrottle(ClientAddressThrottle):
@@ -106,12 +110,35 @@ class ReportView(APIView):
     def get(self, request: Request) -> Response:
         if not owner_asks(request):
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        params = request.query_params
         try:
-            last = int(request.query_params.get("last", DEFAULT_ROWS))
+            last = int(params.get("last", DEFAULT_ROWS))
+            groups = int(params.get("groups", report.MOST_GROUPS))
         except ValueError:
             return Response({"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST)
         last = max(1, min(last, MOST_ROWS))
+        groups = max(1, min(groups, MOST_GROUPS))
+        rows = FieldSummary.objects.all()
+        only: dict[str, str] = {}
+        if commit := params.get("commit", ""):
+            if not COMMIT_PREFIX.match(commit):
+                return Response(
+                    {"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST
+                )
+            only["commit"] = commit
+            rows = rows.filter(commit__startswith=commit)
+        if renderer := params.get("renderer", ""):
+            if renderer not in (*RENDERERS, report.UNKNOWN):
+                return Response(
+                    {"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST
+                )
+            only["renderer"] = renderer
+            rows = rows.filter(
+                Q(body__env__renderer__isnull=True)
+                if renderer == report.UNKNOWN
+                else Q(body__env__renderer=renderer)
+            )
         # ``server``: what the server counted of itself over the last 30 days
         # (``counts.py``: a closed word and a number, no ids).
-        built = report.build(FieldSummary.objects.all()[:last])
-        return Response({**built, "server": counts.totals()})
+        built = report.build(rows[:last], groups)
+        return Response({**built, "filter": only, "server": counts.totals()})
