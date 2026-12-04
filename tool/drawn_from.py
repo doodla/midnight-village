@@ -38,6 +38,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # The one reader of the Flutter pin, beside this tool whatever repository it reads.
 READER = Path(__file__).resolve().parents[1] / "frontend" / "tool" / "flutter_pin.sh"
+# The Flutter a container runs where nothing is pinned (tool/bootstrap_container.sh).
+DEFAULT_FLUTTER = Path("/opt/flutter/bin/flutter")
 FRONTEND = "frontend"
 ENTRIES = (
     "frontend/test_screens/look_test.dart",
@@ -206,7 +208,11 @@ def flutter_for(pin: str | None) -> str:
     """The flutter that draws a checkout pinned to `pin`: the one on PATH when it is that
     version (or nothing is pinned), else the one in FLUTTER_SDKS. Raises, naming the
     command that installs it, when there is none."""
-    if pin is None or flutter_info()[0] == pin:
+    if pin is None:
+        # an unpinned side (a main from before the pin) runs the container's default;
+        # `flutter` itself would run whichever pin the current folder sits under
+        return str(DEFAULT_FLUTTER) if DEFAULT_FLUTTER.is_file() else "flutter"
+    if flutter_info()[0] == pin:
         return "flutter"
     sdks = Path(os.environ.get("FLUTTER_SDKS") or "/opt/flutter-sdks")
     other = sdks / pin / "bin" / "flutter"
