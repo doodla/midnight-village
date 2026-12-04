@@ -63,11 +63,20 @@ class PaperScrap extends StatelessWidget {
   /// What a finger can hit: the paper and the invisible margin round it.
   static const touchHeight = 48.0;
 
+  /// The end room of a scrap that [sends]: what a scrap at rest has always
+  /// kept at its end, so lighting it never changes its size or what sits
+  /// beside it (12's "Play again" takes the rest of the row).
+  static const busyRoom = Space.sm + Space.xl + Space.xxs;
+
   @override
   Widget build(BuildContext context) {
     final words = _lit(
       busy,
-      _Words(label, pinned: pinned && context.dress.isPaper),
+      _Words(
+        label,
+        pinned: pinned && context.dress.isPaper,
+        endRoom: sends ? busyRoom : Space.md,
+      ),
     );
     final tap = busy ? null : onTap;
     return Semantics(
@@ -170,11 +179,19 @@ class PaperSlip extends StatelessWidget {
 /// The words of a scrap or a slip, on its paper: padded, with the pin's room
 /// kept clear on the left when it is pinned.
 class _Words extends StatelessWidget {
-  const _Words(this.label, {required this.pinned, this.maxLines});
+  const _Words(
+    this.label, {
+    required this.pinned,
+    this.maxLines,
+    this.endRoom = Space.md,
+  });
 
   final String label;
   final bool pinned;
   final int? maxLines;
+
+  /// The padding at its end: more on a scrap that sends.
+  final double endRoom;
 
   @override
   Widget build(BuildContext context) {
@@ -197,7 +214,7 @@ class _Words extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(
           pinned ? Space.md + pin : Space.md,
           Space.xxs,
-          Space.md,
+          endRoom,
           Space.xxs,
         ),
         child: Center(
