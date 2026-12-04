@@ -2,6 +2,15 @@ part of '../screen_catalogue.dart';
 
 /// Screen 06's states (one file per screen, so two screens' work never
 /// meets in one file). In the gallery's order within the screen.
+/// The roles told their team when they wake (#341), by their recorded
+/// prompts: all three sleep through the window.
+const _teams = [
+  ('werewolf-pack', 'me_choose_prompt_werewolf_pack'),
+  ('minion', 'me_choose_prompt_minion'),
+  ('mason', 'me_choose_prompt_mason'),
+];
+const _asleep = 'nothing to do tonight: the board waits for the day';
+
 final _pages06 = <ScreenEntry>[
   // The Werewolf in a game, each of its three portraits (the gallery pins one
   // for every other picture, so a missing or wrong one would hide behind it).
@@ -15,10 +24,7 @@ final _pages06 = <ScreenEntry>[
   ..._rebuilt('06-night-board', null, {'-offline': pumpNightOffline}),
   ..._rebuilt('06-night-board', '06-night-action.png', {
     '': pumpNightBoard,
-    '-sleeper': const _NoMain(
-      'nothing to do tonight: the board waits for the day',
-      pumpNightSleeper,
-    ),
+    '-sleeper': const _NoMain(_asleep, pumpNightSleeper),
     '-picked': pumpNightPicked,
     '-seer-center': pumpNightSeerCenter,
     '-robber': (tester) => pumpNightAs(tester, 'me_choose_prompt_robber'),
@@ -43,6 +49,17 @@ final _pages06 = <ScreenEntry>[
       pumpNightRobberKeptAtDawnStill,
     ),
     '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
+    for (final (role, prompt) in _teams) ...{
+      '-$role-held': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt),
+      ),
+      '-$role-held-10-long-x2': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, long: true),
+        scale: 2.0,
+      ),
+    },
     '-3': pumpNightThree,
     '-4': pumpNightFour,
     '-9': pumpNightNine,

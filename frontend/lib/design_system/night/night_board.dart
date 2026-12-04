@@ -105,7 +105,7 @@ class NightBoard extends ConsumerStatefulWidget {
   /// What "You" shows while held.
   final FaceContent face;
 
-  /// [face] begins with a result to read (`NightReport.readsOn`). When it
+  /// [face] holds a result to read (`NightReport.readsOn`). When it
   /// turns true on the same turn (the answer to Choose brought it, or the
   /// view the board is kept on at the window's close), the face opens by
   /// itself, once, as a held one shows; the first touch anywhere (or Back)

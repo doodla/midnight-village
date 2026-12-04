@@ -219,6 +219,44 @@ Future<void> pumpNightFollowUp(WidgetTester tester) async {
   );
 }
 
+/// 06 on the phone of a role told its team when it woke (#341: a Werewolf
+/// of a pack, the Minion, a Mason; game 8), "You" held: the role's name, the
+/// team under it, then the night's instruction. [long]: ten at the table, the
+/// team's names as long as the server allows.
+Future<void> pumpNightTeamHeld(
+  WidgetTester tester,
+  String recordedPrompt, {
+  bool long = false,
+}) async {
+  final me = sheet.recordedMe(recordedPrompt);
+  if (long) {
+    sheet.tableOf(me, add: 1, rename: _longTeam);
+    for (final result in (me['night_results'] as List).cast<Map>()) {
+      final info = result['revealed_info'] as Map;
+      info['teammate_names'] = [
+        for (final name in (info['teammate_names'] as List).cast<String>())
+          _longTeam[name] ?? name,
+      ];
+    }
+  }
+  await _shell(tester, me);
+  await holdDown(
+    tester,
+    find.ancestor(
+      of: find.text(NightCopy.you),
+      matching: find.byType(FaceDownCard),
+    ),
+  );
+}
+
+/// Game 8's long names, the team's at the server's 20 characters.
+final _longTeam = {
+  ...sheet.longNames,
+  'Cleo': 'Philippa Ravenscroft',
+  'Ida': 'Bartholomew Longname',
+  'Fin': 'Wilhelmina Thornbury',
+};
+
 /// 06 at game 8's nine-seat table, on the Drunk's phone.
 Future<void> pumpNightNine(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_drunk'));
