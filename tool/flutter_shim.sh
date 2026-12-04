@@ -9,13 +9,15 @@ set -euo pipefail
 name="$(basename "$0")"
 case "$name" in flutter | dart) ;; *) name=flutter ;; esac
 sdks="${FLUTTER_SDKS:-/opt/flutter-sdks}"
+# The nearest project decides, even one without a pin (an older commit, checked out
+# inside another worktree): that one runs /opt/flutter, never an outer checkout's pin.
 reader=""
 dir="$PWD"
 while :; do
   for frontend in "$dir" "$dir/frontend"; do
-    if [ -f "$frontend/pubspec.yaml" ] && [ -f "$frontend/tool/flutter_pin.sh" ]; then
-      reader="$frontend/tool/flutter_pin.sh"
+    if [ -f "$frontend/pubspec.yaml" ]; then
       pubspec="$frontend/pubspec.yaml"
+      [ -f "$frontend/tool/flutter_pin.sh" ] && reader="$frontend/tool/flutter_pin.sh"
       break 2
     fi
   done

@@ -361,6 +361,21 @@ class FlutterPin(unittest.TestCase):
             ranged = run('">=9.9.0"')
             self.assertNotEqual(ranged.returncode, 0)
             self.assertIn("must pin one exact Flutter", ranged.stderr)
+            # an unpinned project inside the checkout (main, drawn in build/look/base)
+            # runs the container's default, not the outer checkout's pin
+            inner = frontend / "build" / "base" / "frontend"
+            inner.mkdir(parents=True)
+            (inner / "pubspec.yaml").write_text(
+                "name: app\nenvironment:\n  sdk: ^3.0.0\n"
+            )
+            done = subprocess.run(
+                [str(base / "bin" / "flutter")],
+                cwd=inner,
+                capture_output=True,
+                text=True,
+                env={**env, "FLUTTER_SHIM_ROOT": "1"},
+            )
+            self.assertEqual(done.stdout.strip(), "/opt/flutter", done.stderr)
 
     def test_an_sdk_already_in_place_is_not_fetched_again(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -102,6 +102,7 @@ class DrawnFrom(unittest.TestCase):
         self.base = self.repo.commit(APP)
         self.drawn = load("drawn_from", self.repo.root)
         self.drawn.FLUTTER = {"flutter": ("7.1.0", "rev-7.1.0")}
+        self.drawn.DEFAULT_FLUTTER = Path(self.tmp.name) / "no-default" / "flutter"
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -165,7 +166,17 @@ class DrawnFrom(unittest.TestCase):
         other.parent.mkdir(parents=True)
         other.write_text("")
         with mock.patch.dict(os.environ, {"FLUTTER_SDKS": str(sdks)}):
+            self.drawn.DEFAULT_FLUTTER = Path(self.tmp.name) / "none" / "flutter"
             self.assertEqual(self.drawn.flutter_for(None), "flutter")
+            default = sdks / "default" / "bin" / "flutter"
+            default.parent.mkdir(parents=True)
+            default.write_text("")
+            self.drawn.DEFAULT_FLUTTER = default
+            self.assertEqual(
+                self.drawn.flutter_for(None),
+                str(default),
+                "an unpinned side runs the container's default, not the folder's pin",
+            )
             self.assertEqual(self.drawn.flutter_for("7.1.0"), "flutter")
             self.assertEqual(self.drawn.flutter_for("7.2.0"), str(other))
             with self.assertRaisesRegex(RuntimeError, r"tool/flutter_sdk\.sh 7\.0\.9"):
@@ -313,6 +324,7 @@ class Reached(unittest.TestCase):
 
     def test_main_s_key_holds_how_main_is_drawn(self):
         self.pictures.drawn_from.FLUTTER = {"flutter": ("7.1.0", "rev-7.1.0")}
+        self.pictures.drawn_from.DEFAULT_FLUTTER = Path("/nonexistent/flutter")
         key = self.pictures.main_key(self.base)
         drawing = self.pictures.command
         self.pictures.command = lambda *a: [*drawing(*a), "--dart-define=MORE=1"]
