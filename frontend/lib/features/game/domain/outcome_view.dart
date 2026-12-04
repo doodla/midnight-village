@@ -51,7 +51,6 @@ class EndSeat {
   /// Whom they voted for (null: no vote, or [votedNoOne]).
   final int? votedFor;
 
-  /// They gave their vote to no one.
   final bool votedNoOne;
 
   bool get died => diedBy != null;

@@ -414,7 +414,7 @@ Future<ShellSetup> pumpVotePicked(WidgetTester tester) async {
 }
 
 /// 09 after "Vote for Cleo": her row red and sealed, the others as they
-/// were; the plaque rests as the seal and the count.
+/// were; the plaque rests as a check and the count.
 Future<void> pumpVoteLocked(WidgetTester tester) async {
   final setup = await pumpVotePicked(tester);
   setup.answerPost('/vote/', 'game/vote_locked');

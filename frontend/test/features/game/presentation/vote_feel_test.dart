@@ -147,7 +147,6 @@ Color _paintedPaper(WidgetTester tester, String name) =>
 Ground _groundOf(WidgetTester tester, String name) =>
     tester.element(_paper(name)).ground;
 
-/// The seal on a row.
 final _rowSeal = find.descendant(
   of: find.byType(VoteSlip),
   matching: find.byType(PaperSeal),

@@ -74,7 +74,6 @@ class MyVote {
   /// vote, which moves it.
   final bool locked;
 
-  /// The row it is on.
   VoteChoice get choice =>
       targetId == null ? VoteChoice.noOne : VoteChoice.player(targetId!);
 
