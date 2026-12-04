@@ -23,6 +23,7 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
+import '../../../helpers/act_time.dart';
 import '../../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/outcome_samples.dart';
@@ -275,8 +276,9 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the talk\'s button is usable where it rests once every '
-        'part of the talk has stood, whole and at rest', (tester) async {
+    testWidgets('the talk\'s button is usable where it rests once it has '
+        'stood, whole and at rest, by main\'s act time, while the talk\'s '
+        'other parts still stand', (tester) async {
       _phone(tester);
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_seer'));
@@ -299,16 +301,19 @@ void main() {
         await tester.pump(_ms);
         ms++;
       }
-      expect(ms, greaterThan(Motion.dawnStand.inMilliseconds));
+      expect(ms, greaterThan(Motion.footFirst.inMilliseconds));
       expect(
         ms,
-        lessThanOrEqualTo(
-          (Motion.dawnStand + Motion.standWithin + Motion.standUp)
-              .inMilliseconds,
-        ),
+        lessThanOrEqualTo((Motion.footFirst + Motion.standUp).inMilliseconds),
       );
+      expect(ms, lessThanOrEqualTo(ActTime.main()['dawn']!));
       expect(tester.getRect(ready), rest, reason: 'a part stands in place');
       expect(_inkOf(tester, ready), 1, reason: 'standing, all ink');
+      expect(
+        _look(tester, _talkBanner()).shown,
+        lessThan(1),
+        reason: 'the rest of the talk still to stand',
+      );
       s.answerPost('/ready/', 'game/ready_talk');
       await pressAtLikeAFinger(tester, rest.center);
       await tester.pump(_ms * 20);
@@ -316,8 +321,10 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('a tap before the talk has stood settles the dawn and presses '
-        'nothing; the next tap reaches it at once', (tester) async {
+    testWidgets('a tap on the talk\'s button before it has stood settles the '
+        'dawn and presses nothing; the next tap reaches it at once', (
+      tester,
+    ) async {
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_villager'));
       s.resume();
@@ -337,7 +344,7 @@ void main() {
         reason: 'the touch settled the dawn',
       );
       expect(find.byType(DawnSky), findsNothing);
-      expect(s.posts('/ready/'), 0, reason: 'the talk had not stood');
+      expect(s.posts('/ready/'), 0, reason: 'its button had not stood');
       await pressAtLikeAFinger(tester, at);
       expect(tester.widget<PrimaryButton>(ready).label, CommonCopy.readyDone);
       await tester.pump(_ms * 20);

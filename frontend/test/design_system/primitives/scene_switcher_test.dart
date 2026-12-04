@@ -431,6 +431,79 @@ void main() {
         }
       }
     }
+
+    group('the dawn: each part of the talk presses once it has stood, while '
+        'the others still stand; a part still standing presses nothing', () {
+      final stood = {
+        'foot': Motion.footFirst + Motion.standUp,
+        'top': Motion.dawnStand + Motion.standUp,
+      };
+      for (final at in places) {
+        for (final ms in [17, 150, 310, 600, 860]) {
+          final whole = ms >= stood[at]!.inMilliseconds;
+          testWidgets(
+            'at the $at, $ms ms in: ${whole ? 'presses' : 'nothing'}',
+            (tester) async {
+              phone(tester);
+              final taps = <String, int>{};
+              Widget app(String stage) =>
+                  _app(stage, taps, build: (stage) => blocks(stage, taps));
+              await tester.pumpWidget(app('night'));
+              final rest = tester.getCenter(find.byKey(Key('night-$at')));
+              await tester.pumpWidget(app('talk'));
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 1) * ms);
+              expect(tester.hasRunningAnimations, isTrue, reason: 'moving');
+              final drawn = drawnAt(
+                (await FramePixels.of(tester)).at(rest.dx, rest.dy),
+              );
+              await pressAtLikeAFinger(tester, rest);
+              expect(taps, whole ? {'talk-$at': 1} : isEmpty);
+              if (whole) expect(drawn, 'talk-$at', reason: 'it was in sight');
+              expect(
+                find.byKey(Key('night-$at')),
+                findsNothing,
+                reason: 'settled',
+              );
+            },
+          );
+        }
+      }
+    });
+
+    testWidgets('the dusk run back: where the night\'s sheet still lies over '
+        'the table, a press presses nothing, though the table has not moved', (
+      tester,
+    ) async {
+      phone(tester);
+      final taps = <String, int>{};
+      Widget app(String stage) =>
+          _app(stage, taps, build: (stage) => blocks(stage, taps));
+      await tester.pumpWidget(app('table'));
+      final top = find.byKey(const Key('table-top'));
+      final at = tester.getTopLeft(top) + const Offset(100, 4);
+      await tester.pumpWidget(app('night'));
+      await tester.pump();
+      await tester.pump(ms * 150);
+      await tester.pumpWidget(app('table'));
+      await tester.pump();
+      double sheet() => tester
+          .getRect(find.byKey(const Key('night-foot'), skipOffstage: false))
+          .bottom;
+      var steps = 0;
+      while (tester.getTopLeft(top).dy > 0.5 && steps++ < 300) {
+        await tester.pump(ms);
+      }
+      expect(tester.getTopLeft(top).dy, lessThanOrEqualTo(0.5));
+      expect(sheet(), greaterThan(at.dy + 1), reason: 'the sheet over it');
+      final drawn = drawnAt((await FramePixels.of(tester)).at(at.dx, at.dy));
+      expect(drawn, isNot('table-top'), reason: 'the sheet is drawn there');
+      await pressAtLikeAFinger(tester, at);
+      expect(taps, isEmpty, reason: 'drawn there: $drawn');
+      expect(tester.hasRunningAnimations, isFalse, reason: 'settled');
+      await pressAtLikeAFinger(tester, at);
+      expect(taps, {'table-top': 1});
+    });
   });
 
   group('with reduce motion the change is a cut', () {

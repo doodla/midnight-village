@@ -147,8 +147,8 @@ class _Run<T> {
   ///
   /// - Dusk: the night sheet not yet at rest; back, the table moved or
   ///   still under the sheet.
-  /// - A change in bands (the dawn): the bands decide (`ChangeBands`: the
-  ///   arriving screen once every band has landed); back, as a crossfade.
+  /// - A change in bands (the dawn): the bands decide (`ChangeBands`: each
+  ///   part of the arriving screen once it has landed); back, as a crossfade.
   /// - A crossfade: the arriving screen not at full ink (a land beat not
   ///   done); back, the leaving screen not whole again (a beat begun). Full
   ///   ink is within half a step of 255, as the eye and the no-added-wait

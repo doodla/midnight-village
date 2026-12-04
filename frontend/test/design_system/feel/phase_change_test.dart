@@ -444,21 +444,22 @@ void main() {
     });
   });
 
-  for (final (change, at, taken) in [
-    (_whole, 80, false),
-    (_whole, 95, true),
-    (_beats, 351, false),
+  for (final (change, at, part, taken) in [
+    (_whole, 80, 'board', false),
+    (_whole, 95, 'board', true),
+    (_beats, 351, 'foot', false),
+    (_beats, 351, 'board', true),
   ]) {
-    testWidgets('act time: a control is live once its screen is at full ink '
-        '(within half a step of 255), not before: ${change.name}, $at ms in, '
-        'the board '
+    testWidgets('act time: a control is live once its part is at full ink '
+        '(within half a step of 255) and at rest, not before: '
+        '${change.name}, $at ms in, the $part '
         '${taken ? 'takes' : 'does not take'} a tap', (tester) async {
       final taps = <String>[];
       await _change(tester, change, taps: taps);
       await tester.pump(_ms(at));
-      final board = tester.getCenter(find.byKey(const Key('to-board')));
-      await pressAtLikeAFinger(tester, board);
-      expect(taps, taken ? ['to-board'] : isEmpty);
+      final there = tester.getCenter(find.byKey(Key('to-$part')));
+      await pressAtLikeAFinger(tester, there);
+      expect(taps, taken ? ['to-$part'] : isEmpty);
     });
   }
 

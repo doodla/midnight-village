@@ -35,26 +35,45 @@ abstract final class ActTime {
   }
 
   /// A toy screen: [from] is one flat sheet, [to] another with a button at
-  /// its foot, where a screen's main action sits.
+  /// its foot, where a screen's main action sits. Each marks its parts as a
+  /// real screen does ([ChangePart]: its board, its foot), so a change that
+  /// moves parts on their own beats is measured as it plays.
   static Widget screen(String stage) => Material(
     child: stage == from
-        ? const ColoredBox(key: leaving, color: Color(0xFFFF0000))
+        ? const ChangePart(
+            name: ScreenPart.board,
+            child: ColoredBox(
+              key: leaving,
+              color: Color(0xFFFF0000),
+              child: SizedBox.expand(),
+            ),
+          )
         : const ColoredBox(
             color: Color(0xFF0000FF),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: SizedBox(
-                  width: 200,
-                  height: 56,
-                  child: TextButton(
-                    onPressed: _none,
-                    key: control,
-                    child: Text('Go'),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ChangePart(
+                    name: ScreenPart.board,
+                    child: SizedBox.expand(),
                   ),
                 ),
-              ),
+                ChangePart(
+                  name: ScreenPart.foot,
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: SizedBox(
+                      width: 200,
+                      height: 56,
+                      child: TextButton(
+                        onPressed: _none,
+                        key: control,
+                        child: Text('Go'),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
   );

@@ -152,8 +152,8 @@ abstract final class Motion {
   static const dawnStand = Duration(milliseconds: 580);
 
   /// The arriving screen's foot (its one button) stands this soon, before
-  /// the hold, so it is seen first; it takes touches with the rest of its
-  /// screen, once every part has stood.
+  /// the hold, so it is seen first and takes touches first, once it has
+  /// stood ([footFirst] and [standUp]: 300 ms), while the rest still stands.
   static const footFirst = Duration(milliseconds: 30);
 
   /// A wait's sign of life (`WaitingSign`) comes in after this: an answer
