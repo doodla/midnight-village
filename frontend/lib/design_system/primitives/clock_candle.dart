@@ -14,15 +14,46 @@ enum ClockCandlePart { slot, wax, flame }
 /// the flame shrinks, to a short stub with a small flame at 0 (it never goes
 /// out: the server says when the stage ends). A new level glides in over
 /// [Motion.settle] (at once with reduce motion), then the candle is still:
-/// the flame does not flicker, so a screen at rest draws nothing.
+/// the flame does not flicker, so a screen at rest draws nothing. A step too
+/// small to see ([glideFromPixels]) is drawn at once, in the one frame the
+/// rebuild already costs.
 ///
 /// It is art: its height is the skin's (`PaperParts.clockCandle`), the same
 /// at every text size.
-class ClockCandle extends StatelessWidget {
+class ClockCandle extends StatefulWidget {
   const ClockCandle({super.key, required this.share});
 
   /// How much of the stage is left, 0 to 1.
   final double share;
+
+  /// The least a step must move the candle, in device pixels, to glide: a
+  /// smaller one is drawn at once. The screen redraws whole on the web, so
+  /// every frame of a glide costs a whole screen, and a move under one
+  /// device pixel (one second of a long talk) cannot be seen as a glide;
+  /// the only frame that shows it is the one that draws it. Judged by size,
+  /// never by cause: a short stage, a new stage and a changed timer move
+  /// the candle further and glide as they always did.
+  static const glideFromPixels = 1.0;
+
+  /// How far, in points, the candle's drawn parts move between [from] and
+  /// [to]: the most of the wax's top dropping, the flame's top (it drops
+  /// with the wax and its own size changes) and the flame's width.
+  static double movedBy(Skin skin, double from, double to) {
+    final cut = skin.art.candleCut;
+    final scale = skin.parts.clockCandle / cut.view.height;
+    final share = (to.clamp(0.0, 1.0) - from.clamp(0.0, 1.0)).abs();
+    final wax = (1 - lowWax) * share * (cut.stickBottom - cut.stickTop) * scale;
+    final flame = (1 - lowFlame) * share;
+    final flameSize = cut.flame.size * scale;
+    return [
+      wax,
+      wax + flameSize.height * flame,
+      flameSize.width * flame,
+    ].reduce((a, b) => a > b ? a : b);
+  }
+
+  @override
+  State<ClockCandle> createState() => _ClockCandleState();
 
   /// The flame at the end of the stage, as a share of the whole flame: the
   /// least that still reads as a flame.
@@ -61,14 +92,30 @@ class ClockCandle extends StatelessWidget {
       );
     }
   }
+}
+
+class _ClockCandleState extends State<ClockCandle> {
+  /// The share last drawn: where the candle stands, mid-glide or at rest.
+  double? _shown;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: share.clamp(0.0, 1.0)),
-    duration: Motion.within(context, Motion.settle),
-    curve: Motion.curve,
-    builder: (context, share, _) => _Candle(share: share),
-  );
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final end = widget.share.clamp(0.0, 1.0);
+    final seen = MediaQuery.devicePixelRatioOf(context);
+    final small =
+        ClockCandle.movedBy(skin, _shown ?? end, end) * seen <
+        ClockCandle.glideFromPixels;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: end),
+      duration: Motion.within(context, small ? Duration.zero : Motion.settle),
+      curve: Motion.curve,
+      builder: (context, share, _) {
+        _shown = share;
+        return _Candle(share: share);
+      },
+    );
+  }
 }
 
 /// The candle at [share], its flame standing on the wick.
