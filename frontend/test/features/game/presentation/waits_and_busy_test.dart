@@ -411,7 +411,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('with reduce motion the line is cut in', (tester) async {
+    testWidgets('with reduce motion the lantern is cut in', (tester) async {
       final me = recordedMe('me_choose_prompt_seer');
       final s = await ShellSetup.pump(tester, me, disableAnimations: true);
       await s.settle(tester);
@@ -420,16 +420,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 1));
-      final line = said(BannerCopy.offline);
-      expect(line, findsOneWidget);
-      expect(
-        tester
-            .widget<Opacity>(
-              find.ancestor(of: line, matching: find.byType(Opacity)).first,
-            )
-            .opacity,
-        1,
-      );
+      expect(said(BannerCopy.offline), findsOneWidget);
+      expect(_sign(tester), 1, reason: 'let down at once, not slid in');
       await s.close(tester);
     });
   });
