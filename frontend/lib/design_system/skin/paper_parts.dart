@@ -70,6 +70,18 @@ class PaperParts {
     this.squareSpareBetween = 0.4,
     this.squareButtonWidest = 264,
     this.squareLeastBody = 380,
+    this.railFace = 28,
+    this.railRim = 2.5,
+    this.railMoon = 16,
+    this.railMoonBite = 0.82,
+    this.railMoonBiteAt = const Offset(0.42, -0.26),
+    this.railSun = 20,
+    this.railRays = 10,
+    this.railRayShare = 0.38,
+    this.railThread = 1.3,
+    this.railThreadAlpha = 0.5,
+    this.railHalo = 2,
+    this.railSunPaper = const Color(0xFFE8C98A),
     this.storySlipWidest = 360,
     this.storySceneShare = 1.4,
     this.storyLookSag = 8,
@@ -259,6 +271,26 @@ class PaperParts {
   /// board and its foot are given before the band and body scroll together.
   final double squareButtonWidest;
   final double squareLeastBody;
+
+  /// 08's night order (`NightRail`): a role's disc at its widest (it only
+  /// shrinks, never grows with the text), the paper rim round its face, the
+  /// moon (the bite cut out of its disc: its radius and where its centre is,
+  /// of the moon's radius) and the sun (its rays, and their share of its
+  /// radius), the thread through them and how much of it shows, the room
+  /// between "your" disc and its outline, and the sun's paper (dawn, never
+  /// the amber).
+  final double railFace;
+  final double railRim;
+  final double railMoon;
+  final double railMoonBite;
+  final Offset railMoonBiteAt;
+  final double railSun;
+  final int railRays;
+  final double railRayShare;
+  final double railThread;
+  final double railThreadAlpha;
+  final double railHalo;
+  final Color railSunPaper;
 
   /// 08's picture story: the slip's sentence is set at most this wide, the
   /// sleeping village is this many portrait widths tall, and a look across

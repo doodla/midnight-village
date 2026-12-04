@@ -44,15 +44,19 @@ List<(ArtImage, Size)> secretArt(
 /// The portraits of the deck in play ([roles], the Werewolf's [wolf]) in
 /// every window a pile of the talk's deck may be given
 /// (`DeckPile.portraitWidths`: the square picks one from the room left;
-/// they round to one or two decodes each).
+/// they round to one or two decodes each), and the faces of those that wake
+/// on the night order's rail (`NightRail`).
 List<(ArtImage, Size)> deckArt(
   Skin skin,
   Iterable<RoleId> roles,
   WerewolfPortrait wolf,
 ) => [
-  for (final role in roles)
+  for (final role in roles) ...[
     for (final width in DeckPile.portraitWidths(skin.parts))
       (skin.art.role(role, wolf: wolf), DeckPile.window(width)),
+    if (nightOrder.contains(role))
+      (skin.art.face(role, wolf: wolf), Size.square(skin.parts.railFace)),
+  ],
 ];
 
 /// The picture the app opens on: 01's village (`TopArtLayout.fill`), which

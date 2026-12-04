@@ -23,6 +23,15 @@ final _pages08 = <ScreenEntry>[
     '-10-long': pumpTalkTenLong,
     '-x1.3': const _AtText(1.3, pumpTalkSeer),
   }),
+  // The night order's rail for decks of 0, 1, 5 and 9 roles that wake, at
+  // rest and with My night held.
+  ..._rebuilt('08-talk', '08-talk.png', {
+    '-rail-0': (tester) => pumpTalkRail(tester, 0),
+    for (final wakes in const [1, 5, 9]) ...{
+      '-rail-$wakes': (tester) => pumpTalkRail(tester, wakes),
+      '-rail-$wakes-held': (tester) => pumpTalkRail(tester, wakes, held: true),
+    },
+  }),
   // My night held, every night's picture story (each a recorded talk:
   // story_samples.dart).
   ..._rebuilt('08-talk', '08-talk.png', {

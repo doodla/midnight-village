@@ -7,6 +7,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
+import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
@@ -153,13 +154,21 @@ class _TalkViewState extends ConsumerState<TalkView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: _held
-                        ? _panelOf(me)
-                        : SquareBoard(
-                            deck: me.deck,
-                            seats: me.seats,
-                            you: me.playerId,
-                          ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _held
+                              ? _panelOf(me)
+                              : SquareBoard(
+                                  deck: me.deck,
+                                  seats: me.seats,
+                                  you: me.playerId,
+                                ),
+                        ),
+                        NightRail(deck: me.deck, you: _held ? me.dealt : null),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: Space.sm),
                   Center(child: _note(me, pressed: _held)),

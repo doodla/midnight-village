@@ -555,6 +555,12 @@ she looks last.
   A screen reader, a switch or the keyboard activates the note instead:
   it shows until activated again, and is put away by a change of screen, another route over it or the app leaving the foreground.
   Nothing about it vibrates.
+- **Night order (#340):** a rail on the board's right edge: a moon, one round face per role in the deck that wakes, in the
+  order they wake (a role with several cards once; the Werewolf team's red), a sun, one thread through them. No words.
+  At rest nobody is marked; with My night held, the player's own role (as dealt) is lifted and outlined, `NightCopy.you`
+  under it. The cards and name tags lay out in the board minus the rail. No role that wakes: no rail. Not a control: a
+  screen reader hears `SpokenCopy.nightOrder` (the own role `SpokenCopy.nightOrderYou`). The order is the app's
+  (`nightOrder`, `frontend/lib/design_system/models/role.dart`), the server sends none before the end board.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three; then the names alone):
   every chip whole and on screen at 320 wide, text x1 and x1.3, never under a fade.
   The large My night box only where the deck still fits under it.

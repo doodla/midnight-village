@@ -120,6 +120,25 @@ Map<RoleId, int> deckOf(Map<String, dynamic> me) => {
     serverRole(entry['role']): entry['count'] as int,
 };
 
+/// A recorded `/me/` with another deck in play, changed in its values only
+/// (no recorded game has every night role, or none): `roles_in_game` is
+/// [deck], each entry shaped like the recorded ones. Its counts add up to
+/// the table and the middle, as a game's do.
+Map<String, dynamic> withDeck(Map<String, dynamic> me, Map<RoleId, int> deck) {
+  final entries = (me['roles_in_game'] as List).cast<Map<String, dynamic>>();
+  final shape = entries.first;
+  final players = (me['players'] as List).length;
+  final cards = deck.values.fold(0, (sum, n) => sum + n);
+  if (cards != players + 3) {
+    throw ArgumentError('$cards cards for $players players and the middle');
+  }
+  me['roles_in_game'] = [
+    for (final MapEntry(key: role, value: count) in deck.entries)
+      {...shape, 'role': role.displayName, 'count': count},
+  ];
+  return me;
+}
+
 /// The deck builder's order (S03).
 const deckOrder = [
   RoleId.werewolf,

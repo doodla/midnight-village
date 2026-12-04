@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -375,6 +376,51 @@ Future<void> pumpTalkTenLong(WidgetTester tester) => pumpTalkAt(
     rename: sheet.longNames,
   ),
 );
+
+/// The night order's rail on 08 for a deck of [wakes] roles that wake: 0
+/// (no rail: game 7's Villager, a deck of Villagers, the Hunter and the
+/// Tanner), 1 (game 7's lone Werewolf, a deck of Werewolves and Villagers),
+/// 5 (the Insomniac at seven whose card changed, as recorded) or 9 (game 8's Drunk at ten with long
+/// names, every night role in the deck). [held]: My night held, the own
+/// role marked.
+Future<void> pumpTalkRail(
+  WidgetTester tester,
+  int wakes, {
+  bool held = false,
+}) async {
+  final me = switch (wakes) {
+    0 => sheet.withDeck(
+      sheet.recordedMe('me_discussion_choose_villager'),
+      const {RoleId.villager: 6, RoleId.hunter: 1, RoleId.tanner: 1},
+    ),
+    1 => sheet.withDeck(
+      sheet.recordedMe('me_discussion_choose_werewolf_lone'),
+      const {RoleId.werewolf: 2, RoleId.villager: 6},
+    ),
+    5 => sheet.recordedMe('me_discussion_choose_insomniac_changed'),
+    _ => sheet.withDeck(
+      sheet.tableOf(
+        sheet.recordedMe('me_discussion_choose_drunk'),
+        add: 1,
+        rename: sheet.longNames,
+      ),
+      const {
+        RoleId.doppelganger: 1,
+        RoleId.werewolf: 2,
+        RoleId.minion: 1,
+        RoleId.mason: 2,
+        RoleId.seer: 1,
+        RoleId.robber: 1,
+        RoleId.troublemaker: 1,
+        RoleId.drunk: 1,
+        RoleId.insomniac: 1,
+        RoleId.villager: 2,
+      },
+    ),
+  };
+  if (held) return pumpTalkHeldNight(tester, me);
+  return pumpTalkAt(tester, me);
+}
 
 // ---------------------------------------------------------------------------
 // 09 Vote

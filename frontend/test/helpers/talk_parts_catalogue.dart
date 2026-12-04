@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
@@ -11,6 +12,14 @@ import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 
 import 'parts_catalogue.dart';
+
+const _railDeck = {
+  RoleId.werewolf: 2,
+  RoleId.seer: 1,
+  RoleId.robber: 1,
+  RoleId.troublemaker: 1,
+  RoleId.villager: 3,
+};
 
 /// The square's parts (08), one sample each, for the parts page and the
 /// kit's tests (spread into `partsCatalogue`). The words are the test's own:
@@ -105,6 +114,19 @@ final List<PartSample> talkPartsCatalogue = [
       label: '2 Werewolves',
       portraitWidth: 64,
       stripHeight: 17,
+    ),
+  ),
+  PartSample(
+    'NightRail',
+    PartState.rest,
+    (c) => const SizedBox(height: 320, child: NightRail(deck: _railDeck)),
+  ),
+  PartSample(
+    'NightRail',
+    PartState.picked,
+    (c) => const SizedBox(
+      height: 320,
+      child: NightRail(deck: _railDeck, you: RoleId.robber),
     ),
   ),
   PartSample(
