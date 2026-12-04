@@ -5,8 +5,8 @@ before their step in the window can move a card they see (``engine.night.
 settled_at_choose``): the Seer, the Robber, the Troublemaker, the Drunk, a lone
 Werewolf's centre look, and the Doppelganger's follow-up as any of them. Their
 choose's answer carries it (``night_results``, as ``GET /me/`` lists it) and
-``GET /me/`` lists it from then on. Anything else (the Insomniac, team views, a
-Doppelganger who copied the Minion) still waits for the window's close.
+``GET /me/`` lists it from then on. The teams are told when their turn opens
+(test_team_at_night.py); the Insomniac still waits for the window's close.
 
 The proof that the result given early is the one the close computes: seeded games
 for every role, played through the real API, every chooser's answer compared with
@@ -160,7 +160,7 @@ def test_the_robber_learns_her_new_card_even_if_the_seer_looks_after(
     assert night.results("robber") == robbed.data["night_results"]
 
 
-def test_the_insomniac_and_the_teams_still_wait_for_the_close(make_night) -> None:
+def test_the_insomniac_still_waits_for_the_close(make_night) -> None:
     night = make_night(
         {**TABLE, "wolf2": "Werewolf", "minion": "Minion"},
         night_min_window_seconds=30,
@@ -170,7 +170,7 @@ def test_the_insomniac_and_the_teams_still_wait_for_the_close(make_night) -> Non
     night.choose("seer", [{"center_index": 0}, {"center_index": 1}])
 
     assert night.refresh().phase == Phase.NIGHT
-    for name in ("insomniac", "wolf", "wolf2", "minion", "villager"):
+    for name in ("insomniac", "villager"):
         assert night.me(name)["night_results"] == [], name
     night.host_close_window()
     assert night.results("insomniac")[0]["revealed_info"] == {"current_role": "Robber"}
