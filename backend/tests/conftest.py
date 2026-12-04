@@ -17,6 +17,7 @@ from rest_framework.test import APIClient
 import tests.forks  # noqa: F401  (a forked server gets its own asgiref executor)
 from config.test_database import leftover_databases
 from tests.patches_undone import (  # noqa: F401  (a patch left behind fails its test)
+    pytest_runtest_call,
     pytest_runtest_setup,
     pytest_runtest_teardown,
 )
