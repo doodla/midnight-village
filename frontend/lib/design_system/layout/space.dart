@@ -157,12 +157,10 @@ abstract final class Motion {
   static const groundFade = Duration(milliseconds: 220);
   static const groundIn = Duration(milliseconds: 780);
 
-  /// The arriving screen's foot (its one button) stands from here, before
-  /// the hold, so it is seen first and takes touches first while the rest
-  /// still stands. A part stands no sooner than the leaving screen's part of
-  /// that name has folded, nor than it is laid out: where the night had a
-  /// button, the talk's stands from [fold] and is whole at [fold] and
-  /// [standUp].
+  /// The arriving screen's foot (its one button) stands this soon, before
+  /// the hold, so it is seen first and takes touches first, once it has
+  /// stood ([footFirst] and [standUp]: 300 ms), while the rest still stands.
+  /// A part stands no sooner than it is laid out (after a hold, from there).
   static const footFirst = Duration(milliseconds: 30);
 
   /// A wait's sign of life (`WaitingSign`) comes in after this: an answer

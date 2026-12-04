@@ -23,15 +23,13 @@ import 'phase_change.dart';
 /// later parts still stand up; a touch on a part still moving is held here
 /// and presses nothing under it (the switcher settles the change on it), so
 /// the next touch presses.
-class PartedScreen extends StatelessWidget {
+class PartedScreen extends StatefulWidget {
   const PartedScreen({
     super.key,
     required this.change,
     required this.clock,
     required this.leaving,
     required this.live,
-    required this.roll,
-    this.after,
     required this.child,
   });
 
@@ -39,24 +37,23 @@ class PartedScreen extends StatelessWidget {
   final Animation<double> clock;
   final bool leaving;
   final bool live;
-
-  /// Its parts, the same for as long as the screen is the same one.
-  final PartRoll roll;
-
-  /// Arriving: the leaving screen's parts. A part of this screen stands no
-  /// earlier than the part of its name there has gone.
-  final PartRoll? after;
   final Widget child;
+
+  @override
+  State<PartedScreen> createState() => _PartedScreenState();
+}
+
+class _PartedScreenState extends State<PartedScreen> {
+  final _roll = PartRoll();
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     return _Frame(
-      roll: roll,
-      after: after,
-      change: change,
-      clock: clock,
-      leaving: leaving,
+      roll: _roll,
+      change: widget.change,
+      clock: widget.clock,
+      leaving: widget.leaving,
       back: (
         RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(skin.shape.radius),
@@ -67,12 +64,12 @@ class PartedScreen extends StatelessWidget {
       ),
       child: RepaintBoundary(
         child: ChangeScope(
-          change: change,
-          clock: clock,
-          leaving: leaving,
-          live: live,
-          roll: roll,
-          child: child,
+          change: widget.change,
+          clock: widget.clock,
+          leaving: widget.leaving,
+          live: widget.live,
+          roll: _roll,
+          child: widget.child,
         ),
       ),
     );
@@ -86,7 +83,6 @@ typedef PartBack = (ShapeBorder, Color, Color, double);
 class _Frame extends SingleChildRenderObjectWidget {
   const _Frame({
     required this.roll,
-    required this.after,
     required this.change,
     required this.clock,
     required this.leaving,
@@ -95,7 +91,6 @@ class _Frame extends SingleChildRenderObjectWidget {
   });
 
   final PartRoll roll;
-  final PartRoll? after;
   final PhaseChange? change;
   final Animation<double> clock;
   final bool leaving;
@@ -104,7 +99,6 @@ class _Frame extends SingleChildRenderObjectWidget {
   @override
   RenderPartedScreen createRenderObject(BuildContext context) =>
       RenderPartedScreen._(roll)
-        ..after = after
         ..change = change
         ..clock = clock
         ..leaving = leaving
@@ -115,7 +109,6 @@ class _Frame extends SingleChildRenderObjectWidget {
     BuildContext context,
     RenderPartedScreen renderObject,
   ) => renderObject
-    ..after = after
     ..change = change
     ..clock = clock
     ..leaving = leaving
@@ -185,13 +178,6 @@ class RenderPartedScreen extends RenderProxyBox {
     if (change == _change) return;
     _change = change;
     _seen.clear();
-    _review();
-  }
-
-  PartRoll? _after;
-  set after(PartRoll? after) {
-    if (after == _after) return;
-    _after = after;
     _review();
   }
 
@@ -309,21 +295,8 @@ class RenderPartedScreen extends RenderProxyBox {
       ], leaving: _leaving).indexed)
         _leaving || run == null
             ? run
-            : run.from(
-                math.max(
-                  _after?.gone[groups[i].$1] ?? 0,
-                  _seen.putIfAbsent(groups[i].$1, () => forward ? t : 0),
-                ),
-              ),
+            : run.from(_seen.putIfAbsent(groups[i].$1, () => forward ? t : 0)),
     ];
-    if (_leaving) {
-      _roll.gone.clear();
-      for (final (i, run) in runs.indexed) {
-        if (run == null) continue;
-        final name = groups[i].$1;
-        _roll.gone[name] = math.max(_roll.gone[name] ?? 0, run.end);
-      }
-    }
     final groundRun =
         change.groundRun(leaving: _leaving) ??
         (groups.isEmpty

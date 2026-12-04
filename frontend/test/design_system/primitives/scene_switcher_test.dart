@@ -441,7 +441,7 @@ void main() {
     group('the dawn: each part of the talk presses once it has stood, while '
         'the others still stand; a part still standing presses nothing', () {
       final stood = {
-        'foot': Motion.fold + Motion.standUp,
+        'foot': Motion.footFirst + Motion.standUp,
         'top': Motion.dawnStand + Motion.standUp,
       };
       for (final at in places) {

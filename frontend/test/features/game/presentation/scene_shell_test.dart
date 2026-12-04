@@ -27,6 +27,7 @@ import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
+import '../../../helpers/act_time.dart';
 import '../../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/mock_http_client.dart' show HeldReplies;
@@ -397,9 +398,9 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the talk\'s button stands once the night\'s has folded, and '
-        'is usable where it rests once it has stood, whole and at rest, '
-        'while the talk\'s other parts still stand', (tester) async {
+    testWidgets('the talk\'s button is usable where it rests once it has '
+        'stood, whole and at rest, by main\'s act time, while the talk\'s '
+        'other parts still stand', (tester) async {
       _phone(tester);
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_seer'));
@@ -422,11 +423,12 @@ void main() {
         await tester.pump(_ms);
         ms++;
       }
-      expect(ms, greaterThan(Motion.fold.inMilliseconds));
+      expect(ms, greaterThan(Motion.footFirst.inMilliseconds));
       expect(
         ms,
-        lessThanOrEqualTo((Motion.fold + Motion.standUp).inMilliseconds),
+        lessThanOrEqualTo((Motion.footFirst + Motion.standUp).inMilliseconds),
       );
+      expect(ms, lessThanOrEqualTo(ActTime.main()['dawn']!));
       expect(tester.getRect(ready), rest, reason: 'a part stands in place');
       expect(_inkOf(tester, ready), 1, reason: 'standing, all ink');
       expect(

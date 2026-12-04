@@ -11,10 +11,6 @@ class PartRoll {
   Iterable<RenderPartMark> get marks => _marks;
 
   bool holds(RenderPartMark mark) => _marks.contains(mark);
-
-  /// Leaving: by when each of its parts has gone, by name, on the change's
-  /// clock. A part of the arriving screen stands no earlier.
-  final gone = <Object, double>{};
 }
 
 /// Where a part of a screen stands, and its kept face ([child], a layer of

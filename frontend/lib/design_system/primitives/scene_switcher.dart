@@ -246,9 +246,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   /// leaving, in whatever layer it is then in.
   var _key = GlobalKey();
 
-  final _rolls = Expando<PartRoll>();
-  PartRoll _roll(GlobalKey key) => _rolls[key] ??= PartRoll();
-
   /// This switcher's own record of its moves ([Perf.recorder]).
   final _moves = Object();
 
@@ -366,8 +363,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         children: [
           _Layer(
             key: _key,
-            roll: _roll(_key),
-            after: null,
             live: true,
             leaving: false,
             change: null,
@@ -385,8 +380,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     final change = run.plain ? null : run.change;
     final from = _Layer(
       key: run.fromKey,
-      roll: _roll(run.fromKey),
-      after: null,
       live: run.back,
       leaving: true,
       change: change,
@@ -400,8 +393,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     );
     final to = _Layer(
       key: run.toKey,
-      roll: _roll(run.toKey),
-      after: run.back ? null : _roll(run.fromKey),
       live: !run.back,
       leaving: false,
       change: change,
@@ -465,8 +456,6 @@ class _Layer extends StatelessWidget {
     required this.arrival,
     required this.onTouch,
     required this.unseen,
-    required this.roll,
-    required this.after,
     required this.child,
   });
 
@@ -479,8 +468,6 @@ class _Layer extends StatelessWidget {
   final Animation<double>? arrival;
   final VoidCallback? onTouch;
   final bool Function(Offset at, Size size)? unseen;
-  final PartRoll roll;
-  final PartRoll? after;
   final Widget child;
 
   @override
@@ -506,8 +493,6 @@ class _Layer extends StatelessWidget {
                     clock: clock,
                     leaving: leaving,
                     live: live,
-                    roll: roll,
-                    after: after,
                     child: SceneArrival(
                       progress: arrival,
                       scene: arrival == null ? null : clock,
