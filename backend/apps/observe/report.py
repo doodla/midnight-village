@@ -12,6 +12,12 @@ summary bounds the cause (``cause_within_ms``) and it had one; the rest are coun
 ``uncaused``: ``none`` (nothing within the bound before it) or ``older build`` (a build
 that took any last input as the cause, however old). A tap's ``idle`` counts the ones that
 started nothing, which have no times.
+
+``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
+``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
+each group holds the blocks of ``taps``, ``screens``, ``changes``,
+``uncaused``, ``requests`` and ``cold`` over its own summaries. The totals above it are
+unchanged.
 """
 
 from __future__ import annotations
@@ -23,10 +29,14 @@ from typing import Any
 
 from apps.core.wire import wire_time
 
-from .summary import CHANGE_LEGS, REQUEST_LEGS, TAP_COUNTS, TAP_LEGS
+from .summary import CHANGE_LEGS, FALLBACKS, REQUEST_LEGS, TAP_COUNTS, TAP_LEGS
 
 MOST_ROWS = 30
 MOST_LATEST_COLD = 10
+MOST_GROUPS = 6
+MOST_GROUP_ROWS = 10
+MOST_GROUP_COLD = 3
+UNKNOWN = "unknown"
 
 
 def percentile(values: list[float], p: float) -> float | None:
@@ -52,11 +62,28 @@ def _legs(merged: dict[str, list[float]], names: Iterable[str]) -> dict[str, Any
     return {name: s for name in names if (s := spread(merged.get(name, [])))}
 
 
-def build(rows: Iterable[Any]) -> dict[str, Any]:
-    """``rows``: ``FieldSummary`` rows, newest first."""
-    rows = list(rows)
-    commits: dict[str, int] = defaultdict(int)
-    devices: dict[str, int] = defaultdict(int)
+def _renderer(row: Any) -> str:
+    env = row.body.get("env")
+    renderer = env.get("renderer") if isinstance(env, dict) else None
+    return renderer if isinstance(renderer, str) and renderer else UNKNOWN
+
+
+def _group_key(row: Any) -> tuple[str, str, str, bool | None, str | None]:
+    env = row.body.get("env")
+    env = env if isinstance(env, dict) else {}
+    isolated = env.get("isolated")
+    fallback = env.get("fallback")
+    return (
+        row.commit[:7] or "?",
+        _renderer(row),
+        row.device or "?",
+        isolated if isinstance(isolated, bool) else None,
+        fallback if fallback in FALLBACKS else None,
+    )
+
+
+def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
+    """The tap, screen, change, request and cold blocks over ``rows`` alone."""
     taps: dict[tuple[str, str], dict[str, Any]] = {}
     frames: dict[tuple[str, str], dict[str, float]] = {}
     changes: dict[tuple[str, str], dict[str, Any]] = {}
@@ -77,8 +104,6 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
 
     for row in rows:
         body = row.body
-        commits[row.commit[:7] or "?"] += 1
-        devices[row.device or "?"] += 1
         for kind, entry in body.get("taps", {}).items():
             merge(taps.setdefault((kind, row.device), {}), entry, TAP_LEGS)
         for screen, entry in body.get("frames", {}).items():
@@ -102,7 +127,7 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
         cold_counts["summaries_with_any"] += 1 if seen else 0
         for one in seen:
             cold_counts[one["kind"]] += 1
-            if len(cold_latest) < MOST_LATEST_COLD:
+            if len(cold_latest) < latest:
                 cold_latest.append(
                     {
                         "received_at": wire_time(row.received_at),
@@ -150,16 +175,57 @@ def build(rows: Iterable[Any]) -> dict[str, Any]:
     ]
     request_rows.sort(key=lambda r: (-r["n"], r["path"]))
     return {
+        "taps": tap_rows[:most],
+        "screens": screen_rows[:most],
+        "changes": change_rows[:most],
+        "uncaused": uncaused_rows[:most],
+        "requests": request_rows[:most],
+        "cold": {**cold_counts, "latest": cold_latest},
+    }
+
+
+def _ends(rows: list[Any]) -> int:
+    return sum(1 for row in rows if row.body.get("end") == "end_board")
+
+
+def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
+    commit, renderer, device, isolated, fallback = key
+    return {
+        "commit": commit,
+        "renderer": renderer,
+        "device": device,
+        **({"isolated": isolated} if isolated is not None else {}),
+        **({"fallback": fallback} if fallback is not None else {}),
         "summaries": len(rows),
-        "at_game_end": sum(1 for row in rows if row.body.get("end") == "end_board"),
+        "at_game_end": _ends(rows),
+        "first": wire_time(rows[-1].received_at),
+        "last": wire_time(rows[0].received_at),
+        **_parts(rows, MOST_GROUP_ROWS, MOST_GROUP_COLD),
+    }
+
+
+def build(rows: Iterable[Any], groups: int = MOST_GROUPS) -> dict[str, Any]:
+    """``rows``: ``FieldSummary`` rows, newest first. ``by``: one group per build,
+    renderer and phone (and ``isolated`` and ``fallback`` when sent), the one that
+    sent last first, at most ``groups`` of them (``groups_left_out`` says how many
+    more there were)."""
+    rows = list(rows)
+    commits: dict[str, int] = defaultdict(int)
+    devices: dict[str, int] = defaultdict(int)
+    grouped: dict[tuple[Any, ...], list[Any]] = {}
+    for row in rows:
+        commits[row.commit[:7] or "?"] += 1
+        devices[row.device or "?"] += 1
+        grouped.setdefault(_group_key(row), []).append(row)
+    return {
+        "summaries": len(rows),
+        "at_game_end": _ends(rows),
         "first": wire_time(rows[-1].received_at) if rows else None,
         "last": wire_time(rows[0].received_at) if rows else None,
         "commits": dict(sorted(commits.items(), key=lambda kv: -kv[1])),
         "devices": dict(sorted(devices.items(), key=lambda kv: -kv[1])),
-        "taps": tap_rows[:MOST_ROWS],
-        "screens": screen_rows[:MOST_ROWS],
-        "changes": change_rows[:MOST_ROWS],
-        "uncaused": uncaused_rows[:MOST_ROWS],
-        "requests": request_rows[:MOST_ROWS],
-        "cold": {**cold_counts, "latest": cold_latest},
+        **_parts(rows, MOST_ROWS, MOST_LATEST_COLD),
+        "groups": len(grouped),
+        "groups_left_out": max(0, len(grouped) - groups),
+        "by": [_group(k, g) for k, g in list(grouped.items())[:groups]],
     }

@@ -5,7 +5,6 @@ import '../skin/elevation.dart';
 import '../skin/skin.dart';
 import 'cut_paper.dart';
 import 'deckle.dart';
-import 'paper_grain.dart';
 import 'paper_light.dart';
 
 /// Torn paper on the current ground: [fill], the grain, a deckled edge seeded
@@ -45,7 +44,6 @@ Decoration deckledPaper(
   final parts = skin.parts;
   return ShapeDecoration(
     color: fill,
-    image: grain ? PaperGrain.image : null,
     shape: DeckleBorder(
       seed: deckleSeed(id),
       depth: depth ?? parts.deckleDepth,
@@ -53,6 +51,7 @@ Decoration deckledPaper(
       torn: torn,
       round: round,
       blob: blob,
+      grain: grain,
       side:
           side ??
           (edgeLine && edgeWidth > 0
@@ -124,10 +123,7 @@ class DeckledPicture extends StatelessWidget {
         color: fill,
         shadows: elevation.litBy(context),
       ),
-      child: ClipPath(
-        clipper: ShapeBorderClipper(shape: shape),
-        child: child,
-      ),
+      child: DeckleClip(shape: shape, child: child),
     );
   }
 }

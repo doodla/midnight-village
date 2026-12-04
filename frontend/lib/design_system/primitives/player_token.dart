@@ -86,8 +86,8 @@ class PlayerToken extends StatelessWidget {
               color: skin.night.panel,
               shadows: ground.elevation.badge.litBy(context),
             ),
-            child: ClipPath(
-              clipper: ShapeBorderClipper(shape: shape),
+            child: DeckleClip(
+              shape: shape,
               child: token == null
                   ? const SizedBox.expand()
                   : ArtPicture(skin.art.token(token), inset: parts.tokenInset),

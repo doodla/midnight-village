@@ -189,7 +189,7 @@ tap-hold *args:
 phone-frames-live *args:
     uv run --quiet tool/phone_frames/live_rtt.py {{args}}
 
-# What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--json] [--api origin]
+# What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--commit HEX] [--renderer skwasm|canvaskit|unknown] [--groups N] [--json] [--api origin]
 field-report *args:
     uv run --quiet tool/field_report.py {{args}}
 
@@ -543,6 +543,10 @@ try-it-check *args:
 # (frontend) Usage: just flutter-test-times [top]
 flutter-test-times *args:
     {{frontend_just}} flutter-test-times {{args}}
+
+# (frontend) GitHub's "Android build" runs it on every pull request. Same addresses as build-android.
+android-check *args:
+    {{frontend_just}} android-check {{args}}
 
 # (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
 test-privacy-wide *args:
