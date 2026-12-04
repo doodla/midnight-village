@@ -104,6 +104,7 @@ rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library).
 names its line (`expect`, backend or Flutter) is killed only by a failure that says it: a
 failure of some other rule proves nothing about the one the break is for. The server's
 leaks, each one the two-deal test must catch by its comparison, are `tool/breaks_leaks.py`.
+Steps reading the description get `PR_BODY` (`test_workflows.py`); only pull requests fail without the line.
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule
@@ -134,10 +135,10 @@ commit (`.claude/guardrails/tests/test_workflows.py` fails until they match), th
 **The hand-over and every job** (`tool/job_run.py`) hold no one past `tool/foreground.py`'s
 bound; READY names a commit's files, a job's answer its files: no pass once changed.
 Its pictures draw only when a changed file is one they are drawn from (`tool/drawn_from.py`),
-keep main's side once per machine and draw several at once (`test_handover_pictures.py`). A
-key in use is locked, so another run's prune skips it; main's picture missing is a failure,
-never "new". Changed files players see that no state draws are named "Seen by players, not
-drawable here". Its sheets hold a page in memory at a time (`test_handover_sheet.py`).
+keep main's side once per machine, draw several at once (`test_handover_pictures.py`), hold
+one sheet (`test_handover_sheet.py`). Prunes skip keys in use; main's picture missing
+fails, never "new". Changed files players see that no state draws are named "Seen by players,
+not drawable here".
 
 ## Adding a check
 

@@ -1,0 +1,257 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/finger.dart';
+import '../../../helpers/game_events.dart';
+import '../../../helpers/mock_http_client.dart' show HeldReplies;
+import '../../../helpers/shell_setup.dart';
+
+/// A choose that closes the window: the server moves the table to the talk
+/// as it takes the choose, so the dawn can come before the choose's answer
+/// or just after it. The result still opens on the board by itself and
+/// stays until the player's touch (owner, 4 December 2026: "Delaying
+/// information is not a good thing").
+
+Finder get _held => find.byType(HeldFace);
+
+NightBoard get _board =>
+    find.byType(NightBoard).evaluate().single.widget as NightBoard;
+
+/// A role's board, talk and choose answer. No answer is recorded for the
+/// Drunk or a lone Werewolf ([answer] null): theirs stays out, behind a
+/// stand-in that is never served.
+typedef _Role = ({
+  String name,
+  String night,
+  String talk,
+  String? answer,
+  List<String> picks,
+});
+
+const _standIn = 'game/choose_submitted_villager';
+
+const _roles = <_Role>[
+  (
+    name: 'the Seer',
+    night: 'me_choose_prompt_seer',
+    talk: 'me_discussion_choose_seer',
+    answer: 'game/choose_submitted_seer',
+    picks: ['Cleo'],
+  ),
+  (
+    name: 'the Robber',
+    night: 'me_choose_prompt_robber',
+    talk: 'me_discussion_choose_robber',
+    answer: 'game/choose_submitted_robber',
+    picks: ['Ana'],
+  ),
+  (
+    name: 'the Troublemaker',
+    night: 'me_choose_prompt_troublemaker',
+    talk: 'me_discussion_choose_troublemaker',
+    answer: 'game/choose_submitted_troublemaker',
+    picks: ['Ana', 'Ben'],
+  ),
+  (
+    name: 'the Drunk',
+    night: 'me_choose_prompt_drunk',
+    talk: 'me_discussion_choose_drunk',
+    answer: null,
+    picks: ['Middle'],
+  ),
+  (
+    name: 'a lone Werewolf',
+    night: 'me_choose_prompt_werewolf_lone',
+    talk: 'me_discussion_choose_werewolf_lone',
+    answer: null,
+    picks: ['Left'],
+  ),
+];
+
+/// The Robber picks herself: she keeps her card and learns nothing.
+const _Role _keeps = (
+  name: 'the Robber keeps her card',
+  night: 'me_choose_prompt_robber_keeps',
+  talk: 'me_discussion_choose_robber_keeps',
+  answer: 'game/choose_submitted_robber_keeps',
+  picks: [NightCopy.you],
+);
+
+/// The Doppelganger's follow-up as the copied Seer; window 2 is the next
+/// view, where she has nothing to choose.
+const _Role _followUp = (
+  name: "the Doppelganger's Seer",
+  night: 'me_choose_doppelganger_followup',
+  talk: 'me_window_2_doppelganger_acted',
+  answer: 'game/choose_submitted_doppelganger_followup',
+  picks: [NightCopy.left, NightCopy.middle],
+);
+
+/// [role]'s board with its Choose pressed and the answer held.
+Future<(ShellSetup, HeldReplies)> _pressed(
+  WidgetTester tester,
+  _Role role,
+) async {
+  final s = await ShellSetup.pump(
+    tester,
+    recordedMe(role.night),
+    learned: Cue.values.toSet(),
+  );
+  await s.settle(tester);
+  s.answerPost('/action/', role.answer ?? _standIn);
+  s.answerPost('/night-results/seen/', 'game/night_results_seen');
+  final held = s.http.hold(
+    method: 'POST',
+    path: '/onuw/games/${s.gameId}/action/',
+  );
+  for (final pick in role.picks) {
+    await pressLikeAFinger(tester, find.text(pick).last);
+    await tester.pump();
+  }
+  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await tester.pump();
+  return (s, held);
+}
+
+void _dawn(ShellSetup s, Map<String, dynamic> talk) {
+  s.answerMe(talk);
+  s.ws.addServerEvent(GameEvents.ownView(talk));
+  s.ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+}
+
+Future<void> _touchToTalk(WidgetTester tester, ShellSetup s) async {
+  final finger = await tester.startGesture(const Offset(10, 300));
+  await tester.pump(const Duration(milliseconds: 500));
+  await s.settle(tester);
+  expect(_held, findsNothing, reason: 'the touch puts the result away');
+  expect(
+    find.byType(NightBoard),
+    findsOneWidget,
+    reason: 'the dawn waits for the finger to lift',
+  );
+  await finger.up();
+  await s.settle(tester);
+  await tester.pump(const Duration(seconds: 3));
+  await s.settle(tester);
+  expect(_held, findsNothing);
+  expect(find.byType(NightBoard), findsNothing);
+  expect(find.byType(TalkScreen), findsOneWidget);
+}
+
+void main() {
+  group('a result whose choose closes the window opens before the talk', () {
+    for (final role in _roles) {
+      testWidgets('${role.name}: the dawn before the answer', (tester) async {
+        final (s, held) = await _pressed(tester, role);
+        _dawn(s, recordedMe(role.talk));
+        await s.settle(tester);
+        if (role.answer != null) held.releaseAll();
+        await s.settle(tester);
+        expect(_held, findsOneWidget, reason: 'the result opens by itself');
+        expect(find.byType(NightBoard), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await s.settle(tester);
+        expect(_held, findsOneWidget, reason: 'it waits for a touch');
+        expect(_board.countdown?.secondsNow, 0, reason: 'its clock run out');
+        await _touchToTalk(tester, s);
+        await s.close(tester);
+      });
+    }
+
+    for (final role in _roles.where((r) => r.answer != null)) {
+      testWidgets('${role.name}: the answer just before the dawn', (
+        tester,
+      ) async {
+        final (s, held) = await _pressed(tester, role);
+        held.releaseAll();
+        await tester.pump();
+        await tester.pump();
+        _dawn(s, recordedMe(role.talk));
+        await s.settle(tester);
+        expect(_held, findsOneWidget);
+        expect(_board.countdown?.secondsNow, 0);
+        expect(find.byType(NightBoard), findsOneWidget);
+        await _touchToTalk(tester, s);
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('the Robber keeps her card: nothing to read, the talk comes '
+        'at once, before the answer', (tester) async {
+      final (s, held) = await _pressed(tester, _keeps);
+      _dawn(s, recordedMe(_keeps.talk));
+      await s.settle(tester);
+      expect(find.byType(NightBoard), findsNothing);
+      expect(find.byType(TalkScreen), findsOneWidget);
+      held.releaseAll();
+      await s.settle(tester);
+      expect(find.byType(TalkScreen), findsOneWidget);
+      expect(_held, findsNothing);
+      await s.close(tester);
+    });
+
+    for (final answerFirst in [false, true]) {
+      testWidgets("the Doppelganger's follow-up: window 2 waits for her touch "
+          '(${answerFirst ? 'the answer first' : 'window 2 first'})', (
+        tester,
+      ) async {
+        final (s, held) = await _pressed(tester, _followUp);
+        if (answerFirst) {
+          held.releaseAll();
+          await tester.pump();
+          await tester.pump();
+        }
+        s.answerMe(recordedMe(_followUp.talk));
+        s.ws.addServerEvent(
+          ContractSamples.map('ws/game/night_window_2_doppelganger'),
+        );
+        s.ws.addServerEvent(GameEvents.ownView(recordedMe(_followUp.talk)));
+        await s.settle(tester);
+        if (!answerFirst) held.releaseAll();
+        await s.settle(tester);
+        await tester.pump(const Duration(seconds: 3));
+        await s.settle(tester);
+        expect(_held, findsOneWidget, reason: 'her look stays until a touch');
+        expect(_board.prompt.window, 1);
+        expect(_board.countdown?.secondsNow, 0);
+        final finger = await tester.startGesture(const Offset(10, 300));
+        await tester.pump(const Duration(milliseconds: 500));
+        await s.settle(tester);
+        expect(_held, findsNothing, reason: 'the touch puts it away');
+        expect(_board.prompt.window, 1, reason: 'window 2 waits for the lift');
+        await finger.up();
+        await s.settle(tester);
+        await tester.pump(const Duration(seconds: 3));
+        await s.settle(tester);
+        expect(_board.prompt.window, 2);
+        expect(_board.prompt.sleeps, isTrue);
+        expect(_held, findsNothing);
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('the Insomniac chooses nothing: her result is the talk\'s, '
+        'sealed until she holds', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_insomniac'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+      await s.settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await s.settle(tester);
+      expect(find.byType(TalkScreen), findsOneWidget);
+      expect(_held, findsNothing);
+      await s.close(tester);
+    });
+  });
+}

@@ -11,9 +11,9 @@ every picture fails in seconds instead of taking the machine.
 
 The pictures are full size: the sizes tool/handover_pictures.py draws, at the device
 pixel ratio frontend/test_screens/look_test.dart draws them at. By default STATES states
-at both sizes; `SHEET_STATES=293` measures the real case (586 pairs, about four minutes):
-3 Dec 2026, before 13.6 GB when killed (a straight line from 10, 20 and 40 states gives
-about 21 GB), after under the same ceiling as STATES.
+at both sizes; `SHEET_STATES=293` measures the real case (586 pairs, four to seven minutes):
+4 Dec 2026, before 13.6 GB when killed (a straight line from 10, 20 and 40 states gives
+about 21 GB), after 230 MB; 8 states, 210 MB.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
