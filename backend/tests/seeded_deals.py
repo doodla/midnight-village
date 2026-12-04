@@ -3,8 +3,9 @@
 Tests run with ``DEBUG`` off, so ``/start/`` ignores a ``debug.seed`` and draws the game's
 seed from ``secrets``. Under ``seeded_deals`` (``tests/conftest.py``, autouse) that draw
 comes from ``random`` instead, which pytest-randomly reseeds before every test from the
-seed it prints, so a failing shuffled run plays the same deals again with
-``--randomly-seed=N``. Every other draw of the game already comes from the game's seed.
+run's seed. Every run ends by printing it (``tests/says_failures.py``), so a failing
+shuffled run plays the same deals again with ``--randomly-seed=N``. Every other draw
+of the game already comes from the game's seed.
 It patches ``secrets.randbits`` itself, so a test that pins the draw with its own patch of
 ``secrets.randbits`` (the contract recorder) still wins.
 """

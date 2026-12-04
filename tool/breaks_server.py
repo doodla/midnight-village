@@ -439,6 +439,43 @@ TEST_TOOLS: tuple[Break, ...] = (
         ),
         expect="run by no required GitHub check",
     ),
+    Break(
+        name="T5_the_shuffle_seed_unsaid",
+        promise="determinism",
+        why="no run says the shuffle's seed (-q hides pytest-randomly's header), so a red"
+        " run, a builder's or GitHub's, cannot be played again",
+        edits=(
+            Edit(
+                "backend/tests/conftest.py",
+                "    pytest_terminal_summary,\n",
+                "",
+            ),
+        ),
+        tests=(
+            "backend/tests/test_says_failures.py::test_every_run_ends_with_the_seed"
+            "_that_replays_it",
+        ),
+        expect="printed no --randomly-seed",
+    ),
+    Break(
+        name="T6_a_settings_module_changes_base",
+        promise="guards-hold",
+        why="the development settings, which the harness's build on, change base's API"
+        " settings in place, and the harness's then raise base's request limits: a test"
+        " after either import in that process sees no limit, red or green by the order",
+        edits=(
+            Edit(
+                "backend/config/settings/development.py",
+                "REST_FRAMEWORK = {\n    **REST_FRAMEWORK,\n",
+                "REST_FRAMEWORK |= {\n",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_settings_modules.py::test_loading_a_settings_module"
+            "_leaves_base_as_it_was",
+        ),
+        expect="changed base's ['REST_FRAMEWORK'] in place",
+    ),
 )
 
 SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS + TEST_TOOLS

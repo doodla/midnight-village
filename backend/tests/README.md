@@ -20,8 +20,10 @@ pass only). Descriptive names, every random choice seeded, several players. Cove
   seats a table straight into a game; `make_night` drives one through the real services. A test
   builds a `Game` by hand only where the builder cannot fit (one user at two tables, many games
   on one lobby, a game with no seats).
-- **Order and time**: pytest-randomly shuffles the tests and prints its seed; a failure that
-  depends on the order replays with `--randomly-seed=N` (`-p no:randomly` turns it off).
+- **Order and time**: pytest-randomly shuffles the tests; every run ends with the line
+  `shuffled: replay with --randomly-seed=N` (`says_failures.py`, since `-q` hides
+  pytest-randomly's own), and a failure that depends on the order replays with it
+  (`-p no:randomly` turns the shuffle off).
   `random` is reseeded from that seed before every test, and a deal started with no seed draws
   from it (`backend/tests/seeded_deals.py`). pytest-timeout stops a test that hangs and prints
   every thread's stack (`timeout` in `pyproject.toml`). A query cut off by it keeps running

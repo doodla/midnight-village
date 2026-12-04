@@ -19,6 +19,7 @@ from config.test_database import leftover_databases
 from tests.says_failures import (  # noqa: F401  (a failing test named at once)
     pytest_configure,
     pytest_runtest_logreport,
+    pytest_terminal_summary,
 )
 from tests.seeded_deals import seeded_deals  # noqa: F401  (autouse: an unseeded deal)
 from tests.tiers import (  # noqa: F401  (a plain run leaves the slow tiers out)
