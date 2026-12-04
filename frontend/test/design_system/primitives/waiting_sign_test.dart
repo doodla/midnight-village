@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -186,7 +186,7 @@ void main() {
       child: ScreenLantern(
         child: Column(
           children: [
-            const LanternPlaque(child: SizedBox(width: 300, height: 100)),
+            const LanternEdge(child: SizedBox(width: 300, height: 100)),
             child,
           ],
         ),
@@ -399,95 +399,149 @@ void main() {
       find.descendant(of: hook, matching: find.byType(PaperLantern)),
     );
 
-    double foot(WidgetTester tester) =>
-        tester.getRect(find.byType(LanternPlaque)).bottom;
-
-    testWidgets('lost, the screen\'s lantern hangs from the header\'s foot '
-        'over the screen, and nothing on it moves', (tester) async {
+    testWidgets('lost, the screen\'s lantern hangs at the top in the middle, '
+        'at its one size, on the phone\'s inset, and nothing moves', (
+      tester,
+    ) async {
       const name = Text('Ben');
-      await pumpSkinned(tester, hooked(name));
+      Widget inset(Widget child) => MediaQuery(
+        data: const MediaQueryData(padding: EdgeInsets.only(top: Space.xl)),
+        child: child,
+      );
+      await pumpSkinned(tester, inset(hooked(name)));
       final before = tester.getRect(find.text('Ben'));
       await pumpSkinned(
         tester,
-        Stack(
-          children: [
-            hooked(name),
-            const Notice(message: BannerCopy.offline),
-          ],
+        inset(
+          Stack(
+            children: [
+              hooked(name),
+              const Notice(message: BannerCopy.offline),
+            ],
+          ),
         ),
       );
       await tester.pump();
       await tester.pump(Motion.settle);
       expect(tester.getRect(find.text('Ben')), before);
+      final screen = tester.getRect(hook);
       final lantern = body(tester);
-      expect(lantern.top, moreOrLessEquals(foot(tester)));
-      expect(lantern.width, Sizes.hangLantern);
+      expect(lantern.width, ScreenLantern.size);
+      expect(lantern.center.dx, moreOrLessEquals(screen.center.dx));
+      expect(lantern.top, moreOrLessEquals(screen.top));
       expect(
-        lantern.overlaps(before),
-        isFalse,
-        reason: 'a name under the middle: it hangs along the edge beside it',
+        tester.widget<PaperLantern>(find.byType(PaperLantern)).cord,
+        Space.xl,
+        reason: 'its cord is the inset, from the very top',
       );
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('a card arriving under it moves it along the edge, by the '
-        'same rule', (tester) async {
-      Widget screen({required bool card}) => Stack(
-        children: [
-          hooked(
-            SizedBox(
-              height: Space.xxl,
-              child: card ? const Center(child: Text('Ben')) : null,
-            ),
-          ),
-          const Notice(message: BannerCopy.offline),
-        ],
-      );
-      await pumpSkinned(tester, screen(card: false));
-      await tester.pump();
-      await tester.pump(Motion.settle);
-      expect(
-        body(tester).center.dx,
-        moreOrLessEquals(tester.getCenter(find.byType(LanternPlaque)).dx),
-        reason: 'middle',
-      );
-      await pumpSkinned(tester, screen(card: true));
-      await tester.pump();
-      await tester.pump();
-      final ben = tester.getRect(find.text('Ben'));
-      expect(body(tester).overlaps(ben), isFalse);
-      expect(body(tester).top, moreOrLessEquals(foot(tester)));
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('it is as large as the room under the header lets it be', (
-      tester,
-    ) async {
+    testWidgets('a screen reader hears it from a node of its own, as large '
+        'as the lantern hung, before a pixel of it is drawn', (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpSkinned(
         tester,
         Stack(
           children: [
-            hooked(
-              Padding(
-                padding: const EdgeInsets.only(top: Space.xxl),
-                child: GestureDetector(
-                  onTap: () {},
-                  child: const SizedBox(width: 300, height: Space.xxl),
-                ),
-              ),
-            ),
+            hooked(const SizedBox()),
             const Notice(message: BannerCopy.offline),
           ],
         ),
       );
       await tester.pump();
-      await tester.pump(Motion.settle);
-      final lantern = body(tester);
-      expect(lantern.top, moreOrLessEquals(foot(tester)));
-      expect(lantern.bottom, lessThanOrEqualTo(foot(tester) + Space.xxl));
-      expect(lantern.width, lessThan(Sizes.hangLantern));
-      expect(lantern.width, greaterThan(0));
+      expect(drop(tester, hook), -1, reason: 'not let down yet: none drawn');
+      final node = tester.getSemantics(said(BannerCopy.offline));
+      expect(node.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+      expect(
+        node.rect.size,
+        Size(
+          ScreenLantern.size,
+          HangingLantern.heightOn(0, size: ScreenLantern.size),
+        ),
+      );
+      semantics.dispose();
       await tester.pumpWidget(const SizedBox());
     });
   });
+
+  group('a still lantern draws nothing again', () {
+    Future<List<RenderObject>> painted(
+      WidgetTester tester,
+      Widget lantern,
+    ) async {
+      final ticking = AnimationController(
+        vsync: tester,
+        duration: Motion.settle * 3,
+      )..repeat();
+      addTearDown(ticking.dispose);
+      await pumpSkinned(
+        tester,
+        Column(
+          children: [
+            lantern,
+            RepaintBoundary(
+              child: CustomPaint(
+                size: const Size.square(Space.xl),
+                painter: _Ticking(ticking),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump(Motion.settle * 4);
+      await tester.pump(Motion.smoke);
+      final drawn = <RenderObject>[];
+      debugProfilePaintsEnabled = true;
+      debugOnProfilePaint = drawn.add;
+      try {
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(Motion.settle);
+        }
+      } finally {
+        debugProfilePaintsEnabled = false;
+        debugOnProfilePaint = null;
+        ticking.stop();
+      }
+      expect(drawn, isNotEmpty, reason: 'the neighbour drew every frame');
+      final mine = tester.renderObject(find.byType(HangingLantern));
+      bool inside(RenderObject r) {
+        for (RenderObject? p = r; p != null; p = p.parent) {
+          if (identical(p, mine)) return true;
+        }
+        return false;
+      }
+
+      return drawn.where(inside).toList();
+    }
+
+    testWidgets('out and settled, while a neighbour ticks', (tester) async {
+      expect(await painted(tester, const HangingLantern(lit: false)), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('lit and still, while a neighbour ticks', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      expect(await painted(tester, const HangingLantern(lit: true)), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+}
+
+/// Draws on every tick of [tick], so a frame is drawn beside what is tested.
+class _Ticking extends CustomPainter {
+  _Ticking(this.tick) : super(repaint: tick);
+
+  final Animation<double> tick;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawRect(Offset.zero & size * tick.value, Paint());
+
+  @override
+  bool shouldRepaint(_Ticking old) => false;
 }

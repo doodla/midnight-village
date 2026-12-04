@@ -8,6 +8,8 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
+import '../../../../design_system/primitives/hanging_lantern.dart'
+    show LanternEdge;
 import '../../../../design_system/primitives/layered_art.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/screen_lantern.dart';
@@ -392,7 +394,7 @@ class _EndBoardViewState extends State<EndBoardView>
           left: 0,
           right: 0,
           top: bannerTop,
-          child: LanternPlaque(
+          child: LanternEdge(
             child: _unrolled(
               context,
               _NightBanner(

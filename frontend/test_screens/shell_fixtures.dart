@@ -501,9 +501,9 @@ Future<void> pumpTalkWaitFailing(WidgetTester tester) async {
 }
 
 /// A game on screen when the phone loses the server: the screen's own
-/// lantern let down, out, from the header's foot, the seat and the screen
+/// lantern let down, out, at the top in the middle, the seat and the screen
 /// as they were (the socket down, the fetches failing).
-Future<void> _offline(WidgetTester tester, ShellSetup setup) async {
+Future<void> goOffline(WidgetTester tester, ShellSetup setup) async {
   setup.socket(connected: false);
   setup.failMe();
   setup.resume();
@@ -513,19 +513,98 @@ Future<void> _offline(WidgetTester tester, ShellSetup setup) async {
 /// 06 with the phone offline.
 Future<void> pumpNightOffline(WidgetTester tester) async {
   final setup = await _shell(tester, sheet.recordedMe('me_choose_prompt_seer'));
-  await _offline(tester, setup);
+  await goOffline(tester, setup);
 }
 
 /// 08 with the phone offline.
 Future<void> pumpTalkOffline(WidgetTester tester) async {
   final setup = await pumpTalkSeer(tester);
-  await _offline(tester, setup);
+  await goOffline(tester, setup);
 }
 
 /// 09 with the phone offline.
 Future<void> pumpVoteOffline(WidgetTester tester) async {
   final setup = await pumpVoteOpen(tester);
-  await _offline(tester, setup);
+  await goOffline(tester, setup);
+}
+
+/// 04 with the phone offline, as the deal lands.
+Future<void> pumpYourCardOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_look_stage'),
+    learned: const {},
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpNightTenLongOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.tableOf(
+      sheet.recordedMe('me_choose_prompt_drunk'),
+      add: 1,
+      rename: sheet.longNames,
+    ),
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpTalkResultsSeenOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_talk_results_seen'),
+    learned: Cue.values.toSet(),
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpTalkTenLongOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.tableOf(
+      sheet.recordedMe('me_discussion_choose_drunk'),
+      add: 1,
+      rename: sheet.longNames,
+    ),
+    learned: Cue.values.toSet(),
+  );
+  await goOffline(tester, setup);
+}
+
+Future<void> pumpVoteTenLongOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.tableOf(
+      sheet.recordedMe('me_voting_unpicked'),
+      add: 5,
+      rename: _tenLongNames,
+    ),
+    learned: Cue.values.toSet(),
+  );
+  await goOffline(tester, setup);
+}
+
+/// 08's wait with the phone offline: the wait's own lantern, no other.
+Future<void> pumpTalkWaitingOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_discussion_choose_seer'),
+    learned: Cue.values.toSet(),
+    holdMe: true,
+  );
+  await goOffline(tester, setup);
+}
+
+/// 09's wait with the phone offline: the wait's own lantern, no other.
+Future<void> pumpVoteWaitingOffline(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_voting_unpicked'),
+    learned: Cue.values.toSet(),
+    holdMe: true,
+  );
+  await goOffline(tester, setup);
 }
 
 /// 04 when "Ready" got no answer: "Not sent." with "Try again".

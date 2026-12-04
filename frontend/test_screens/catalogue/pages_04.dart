@@ -23,5 +23,6 @@ final _pages04 = <ScreenEntry>[
     '-waiting': const _NoMain(_waits, pumpYourCardWaiting),
     '-wait-failing': const _NoMain(_waits, pumpYourCardWaitFailing),
     '-not-sent': const _NoMain(_done, pumpYourCardNotSent),
+    '-offline': pumpYourCardOffline,
   }),
 ];

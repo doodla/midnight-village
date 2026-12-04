@@ -31,11 +31,11 @@ design-system builders, so a rule that is not bold is not quoted.
 - **Every place the app waits is `Waiting`** in the frame of the screen it waits for
   (`OpeningWait`, `EndWaiting`):
   never a bare ground.
-- No sign for the first 300 ms (`Motion.signAfter`), then a lantern let down on its cord, lit and swinging (`HangingLantern`), no words;
-  while a fetch fails it goes out beside a pinned "Try again".
+- No sign for the first 300 ms (`Motion.signAfter`), then a lantern let down, lit and swinging (`HangingLantern`), no words;
+  while a fetch fails it goes out beside a pinned "Try again". Nothing is held back for it.
 - Its cord starts at a real edge (`LanternEdge`); it never lies on a card, a name or a control (`lantern_rules.dart`).
-- Lost (not sent, out of reach) has no words: a `LostSign`, out, beside its "Try again" where a retry exists; else the screen's own lantern
-  (`ScreenLantern`) hangs from the header's foot over the screen, moving nothing, and is read out. A refusal is one quiet line (`Notice`).
+- Lost (not sent, out of reach) has no words: a `LostSign`, out, beside its "Try again"; else the screen's own lantern
+  (`ScreenLantern`) hangs top centre, in room the header keeps, read out. A refusal is one quiet line (`Notice`).
 - A busy control presses in and is lit (`BusyGlow`): dark words from inside, light words at their edge; its words never move.
 
 ## Main buttons: a screen's main action never sits silently disabled

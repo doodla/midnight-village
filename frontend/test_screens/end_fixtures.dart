@@ -7,6 +7,7 @@ import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/mock_http_client.dart';
 import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/shell_setup.dart';
+import 'shell_fixtures.dart' show goOffline;
 
 // The results phase through the real shell (TableShell), as a phone at the
 // end of a recorded game has it: `/me/` at the results (`me_results` at that
@@ -129,4 +130,9 @@ Future<void> pumpResultsRefused(WidgetTester tester) async {
   );
   await pressLikeAFinger(tester, find.text(EndCopy.playAgain));
   await setup.settle(tester);
+}
+
+Future<void> pumpResultsOffline(WidgetTester tester) async {
+  final setup = await _end(tester, recordedResults('results'), viewer: 'Ana');
+  await goOffline(tester, setup);
 }

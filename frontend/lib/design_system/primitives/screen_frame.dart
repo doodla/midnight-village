@@ -252,7 +252,7 @@ class ScreenFrame extends StatelessWidget {
     final art = topArt;
     final scene = topScene;
     final slot = switch (topSlot) {
-      final slot? => LanternPlaque(child: slot),
+      final slot? => LanternEdge(child: slot),
       null => null,
     };
 

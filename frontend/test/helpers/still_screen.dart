@@ -40,7 +40,7 @@ const restSources = {
 /// `Ambient` (branch `motion-layer`): that session empties this list. While
 /// one is on a screen its frames are allowed, and a frame it draws in may
 /// paint beyond it.
-const movingToAmbient = {'WaitingSign', 'LanternMark', 'HoldCue'};
+const movingToAmbient = {'HoldCue'};
 
 /// States the rest rule does not hold yet, each with what it finds: a to-do
 /// that only shrinks.
@@ -48,8 +48,7 @@ const restNotYet = {
   '02-table-offline':
       'the table socket\'s reconnect attempts (a growing backoff) tell the '
       'table its connection again, and 02 is drawn again with its lantern '
-      'out'
-      'unchanged (3 frames in 16 s)',
+      'out, unchanged (3 frames in 16 s)',
   '03-deck-offline': 'as 02-table-offline',
 };
 

@@ -20,13 +20,20 @@ import 'truncated_text.dart';
 //   every tap target, other than what it hangs inside;
 // - its cord starts at a real edge: the top of the screen, or a band's,
 //   a title's, the body's shown foot or the cobbles' edge (`LanternEdge`);
-// - the screen's own (`ScreenLantern`, the server out of reach) hangs from
-//   the foot of the screen's header (`LanternPlaque`), else the top of the
-//   screen, over the screen: so it never moves what is there;
-// - it is never larger than a wait's (`Sizes.hangLantern`);
+// - the screen's own (`ScreenLantern`, the server out of reach) hangs over
+//   the screen, so it never moves what is there, from the top in the middle
+//   on a cord as long as the phone's top inset; it may lie on paper, never
+//   on a word or a control;
+// - it is never larger than a wait's (`Sizes.hangLantern`), and a hanging
+//   screen's lantern never smaller than `Sizes.hangLanternLeast`;
 // - "Try again" and the lantern are one sign: never more than one gap
 //   (`Space.md`) apart;
-// - one lantern at a time.
+// - one lantern at a time;
+// - lit or not, under every screen's lantern's home, in its column (the
+//   least lantern and `Space.xs` each side), no letter's ink starts above
+//   its foot and a hair, under the inset, but in a list scrolled or with
+//   the keyboard up: the header keeps that room, so the lantern covers no
+//   word.
 
 class _Shown {
   _Shown(
@@ -137,23 +144,11 @@ Element? _screenOf(Element lantern) {
   return under ? null : own;
 }
 
-/// Whether [top] lies on the foot of [screen]'s header, or with none, on
-/// the top of the screen.
-bool _onPlaque(Element screen, Offset top) {
-  Rect? plaque;
-  void walk(Element e) {
-    if (plaque != null) return;
-    if (e.widget is LanternPlaque) {
-      final r = e.renderObject;
-      if (r is RenderBox && r.hasSize && r.attached) plaque = _rectOf(r);
-      return;
-    }
-    e.visitChildren(walk);
-  }
-
-  screen.visitChildren(walk);
-  final edge = plaque?.bottom ?? _rectOf(screen.renderObject! as RenderBox).top;
-  return (top.dy - edge).abs() <= 1;
+/// Where [screen]'s own lantern hangs from: the top of the screen in the
+/// middle; and its cord, the phone's top inset.
+(Offset, double) _home(Element screen) {
+  final rect = _rectOf(screen.renderObject! as RenderBox);
+  return (rect.topCenter, MediaQuery.paddingOf(screen).top);
 }
 
 bool _holds(Element outer, Element inner) {
@@ -265,10 +260,89 @@ String _r(Rect r) =>
     '(${r.left.toStringAsFixed(0)}, ${r.top.toStringAsFixed(0)}, '
     '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)})';
 
+/// The least lantern, cordless, and a hair: no word starts above it.
+final _band =
+    PaperLantern.heightFor(Sizes.hangLanternLeast, 0) + Space.hairline;
+
+const _column = Sizes.hangLanternLeast + Space.xs * 2;
+
+/// Whether [e] lies in a list the player has scrolled: words it carries
+/// pass under the lantern and on.
+bool _scrolled(Element e) {
+  var scrolled = false;
+  e.visitAncestorElements((a) {
+    if (a is StatefulElement && a.state is ScrollableState) {
+      final position = (a.state as ScrollableState).position;
+      scrolled = position.pixels > position.minScrollExtent + 0.5;
+    }
+    return !scrolled;
+  });
+  return scrolled;
+}
+
+/// Whether the keyboard is up over [screen]: a scaffold takes it off what it
+/// tells its body, so every [MediaQuery] above is asked.
+bool _keyboardUp(Element screen) {
+  var up = false;
+  screen.visitAncestorElements((a) {
+    final w = a.widget;
+    up = w is MediaQuery && w.data.viewInsets.bottom > 0;
+    return !up;
+  });
+  return up;
+}
+
+/// Every letter drawn in a screen's lantern's column above its band, at
+/// rest: the words of a list scrolled, or of a page the keyboard pushed up,
+/// pass under it.
+List<String> _inBand() {
+  final out = <String>[];
+  for (final screen in find.byType(ScreenLantern).evaluate()) {
+    if (!_current(screen)) continue;
+    if (_keyboardUp(screen)) continue;
+    final (home, inset) = _home(screen);
+    final band = home.dy + inset + _band;
+    final left = home.dx - _column / 2;
+    final right = home.dx + _column / 2;
+    for (final e
+        in find
+            .descendant(
+              of: find.byWidget(screen.widget),
+              matching: find.byType(RichText),
+            )
+            .evaluate()) {
+      final p = e.renderObject;
+      if (p is! RenderParagraph || !_seen(e) || _scrolled(e)) continue;
+      final text = p.text.toPlainText();
+      if (text.trim().isEmpty) continue;
+      final shown = _shownOf(p);
+      final m = p.getTransformTo(null);
+      for (final box in p.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      )) {
+        final ink = MatrixUtils.transformRect(m, box.toRect()).intersect(shown);
+        if (ink.width <= 0 || ink.height <= 0) continue;
+        if (ink.right <= left || ink.left >= right) continue;
+        if (ink.top < band - 0.01) {
+          out.add(
+            '"${text.trim().replaceAll('\n', ' ')}" starts at '
+            '${ink.top.toStringAsFixed(1)} in the screen\'s lantern\'s column, '
+            'above its band (${band.toStringAsFixed(1)}): the header keeps '
+            'the lantern\'s room (ClockBanner.titleTop, ScreenLantern.band)',
+          );
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /// What is wrong with the screen's lantern now, one line each.
 List<String> lanternProblems(WidgetTester tester, Size screen) {
   final shown = _lanterns(screen);
   final problems = <String>[
+    ..._inBand(),
     if (shown.length > 1)
       'more than one lantern shows (${shown.length}): a screen has one',
   ];
@@ -281,15 +355,27 @@ List<String> lanternProblems(WidgetTester tester, Size screen) {
         'the top of the screen or a LanternEdge (hanging_lantern.dart)',
       );
     }
-    if (lantern.screens case final screen?
-        when !_onPlaque(screen, lantern.top)) {
-      problems.add(
-        'the screen\'s own lantern hangs at '
-        '(${lantern.top.dx.toStringAsFixed(0)}, '
-        '${lantern.top.dy.toStringAsFixed(0)}), not from the foot of the '
-        'screen\'s header (LanternPlaque) nor the top of the screen '
-        '(screen_lantern.dart)',
-      );
+    if (lantern.screens case final screen?) {
+      final (home, inset) = _home(screen);
+      final cord = lantern.cord.height - 1;
+      if ((lantern.top - home).distance > 1 || (cord - inset).abs() > 1) {
+        problems.add(
+          'the screen\'s own lantern hangs at '
+          '(${lantern.top.dx.toStringAsFixed(0)}, '
+          '${lantern.top.dy.toStringAsFixed(0)}) on a '
+          '${cord.toStringAsFixed(0)} px cord: its home is the top of the '
+          'screen in the middle (${home.dx.toStringAsFixed(0)}, '
+          '${home.dy.toStringAsFixed(0)}), on the phone\'s top inset '
+          '(${inset.toStringAsFixed(0)}) (screen_lantern.dart)',
+        );
+      }
+      if (lantern.size < Sizes.hangLanternLeast - 0.01) {
+        problems.add(
+          'the screen\'s own lantern is ${lantern.size.toStringAsFixed(1)} '
+          'px wide: a hanging screen lantern is at least '
+          'Sizes.hangLanternLeast (${Sizes.hangLanternLeast}) wide',
+        );
+      }
     }
     if (lantern.size > Sizes.hangLantern + 0.01) {
       problems.add(
@@ -297,7 +383,8 @@ List<String> lanternProblems(WidgetTester tester, Size screen) {
         'larger than a wait\'s (Sizes.hangLantern, ${Sizes.hangLantern})',
       );
     }
-    for (final (_, rect, what) in _keepOff(tester, lantern)) {
+    for (final (e, rect, what) in _keepOff(tester, lantern)) {
+      if (lantern.screens != null && isKitPiece(e.widget)) continue;
       for (final (part, mine) in [
         ('body', lantern.body),
         ('cord', lantern.cord),

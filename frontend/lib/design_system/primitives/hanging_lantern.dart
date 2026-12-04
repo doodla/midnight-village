@@ -48,8 +48,8 @@ class HangingLantern extends StatefulWidget {
   /// The cord inside its own box, above the lantern.
   final double cord;
 
-  /// The lantern's width: a wait's ([Sizes.hangLantern]), or less where the
-  /// screen's own lantern has less room (`ScreenLantern`).
+  /// The lantern's width: a wait's ([Sizes.hangLantern]), or the screen's
+  /// own ([Sizes.hangLanternLeast], `ScreenLantern`).
   final double size;
 
   /// The farthest it swings from hanging straight on [Sizes.hangCord], each

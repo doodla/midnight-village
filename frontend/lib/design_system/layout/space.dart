@@ -95,8 +95,8 @@ abstract final class Sizes {
   static const hangLantern = 30.0;
   static const hangCord = 28.0;
 
-  /// The width the screen's own lantern (`ScreenLantern`) keeps where it
-  /// can: about 38 tall on its short cord, one of the family, not a speck.
+  /// The least a hanging lantern is, and the width of the screen's own
+  /// (`ScreenLantern`): one of the family, not a speck.
   static const hangLanternLeast = 18.0;
 }
 

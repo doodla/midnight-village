@@ -44,7 +44,7 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
 
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
-- `Ambient.continuous` is only for something whose job is to show a wait (`WaitingSign`, `LanternMark`).
+- `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.
 
 ## Scene changes (the dusk and the dawn)
@@ -125,7 +125,7 @@ In `frontend/lib/design_system/primitives/`:
 - `scrap_label.dart`: `ScrapLabel`. The visible word of something that is tapped as a whole (the deck box's ...
 - `screen_frame.dart`: `TopArtLayout`, `FrameMark`, `ScreenFrame`. A whole screen, laid out as a stack.
 - `screen_frame_layout.dart`: `FadingScroll`. A part of a body that scrolls only when it cannot fit.
-- `screen_lantern.dart`: `ScreenLantern`, `LanternPlaque`, `LostRegistration`. The screen's own lantern.
+- `screen_lantern.dart`: `ScreenLantern`, `LostRegistration`. The screen's own lantern.
 - `sealed_note.dart`: `SealedNote`. "My night" at rest (08's square): a folded note of bone paper, the same on ...
 - `secondary_button.dart`: `SecondaryButton`. A second, quieter action beside or below the primary one: an outline on the ...
 - `sheet_scaffold.dart`: `showSkinSheet`, `showSkinDialog`, `SheetClose`, `SheetScaffold`, `TornTop`. A sheet of paper slid up from the bottom, its top edge lit by the selection ...
