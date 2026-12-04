@@ -1,9 +1,9 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """`just prove-guards` (tool/prove_guards.py): a guard counts only if a recorded break proves it bites.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,20 +11,11 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+GUARDRAILS = ".claude/guardrails/tests"
 sys.path.insert(0, str(REPO / "tool"))
 
-import breaks_app  # noqa: E402,F401  (each file of the harness is a guard this file holds)
-import breaks_app_roles  # noqa: E402,F401
-import breaks_app_scans  # noqa: E402,F401
-import breaks_app_still  # noqa: E402,F401
-import breaks_checks  # noqa: E402,F401
-import breaks_jobs  # noqa: E402,F401
-import breaks_leaks  # noqa: E402,F401
-import breaks_pictures  # noqa: E402,F401
+import breaks_app  # noqa: E402
 import breaks_rules  # noqa: E402
-import breaks_server  # noqa: E402,F401
-import breaks_tools  # noqa: E402,F401
-import breaks_verdict  # noqa: E402,F401
 import prove_guards as pg  # noqa: E402
 from breaks_kit import Break, Edit, NoLongerApplies, apply_edit  # noqa: E402
 
@@ -39,7 +30,9 @@ def b():
 """
 
 
-def a_break(name="m", tests=("backend/tests/t.py",), survives="", promise="atomicity"):
+def a_break(
+    name="m", tests=("backend/tests/t.py",), survives="", promise="atomicity", **more
+):
     return Break(
         name=name,
         promise=promise,
@@ -48,6 +41,7 @@ def a_break(name="m", tests=("backend/tests/t.py",), survives="", promise="atomi
         tests=tests,
         survives=survives,
         expect="fails",
+        **more,
     )
 
 
@@ -168,6 +162,12 @@ class EveryGuardHasABreak(unittest.TestCase):
         found = self.problems([a_break(promise="vibes")], ["backend/tests/t.py"])
         self.assertIn("no promise named 'vibes'", (found or [""])[0])
 
+    def test_a_tool_is_no_guard(self):
+        found = self.problems([a_break()], ["backend/tests/t.py", "tool/x.py"])
+        self.assertEqual(
+            found, ["tool/x.py: a tool is no guard: take its `Guard file` line off"]
+        )
+
     def test_the_real_list_has_no_problem(self):
         base = pg.change_base(pg.ROOT, "origin/main")
         found = breaks_rules.list_problems(
@@ -200,21 +200,151 @@ class TheVerdict(unittest.TestCase):
         )
 
 
+BACKEND_ONLY = ["backend/README.md"]
+FRONTEND_ONLY = ["frontend/lib/x.dart"]
+TOOL_ONLY = ["tool/heavy.py"]
+
+
+def names(breaks, changed):
+    return [m.name for m in pg.reached(breaks, changed)]
+
+
 class WhatAChangeReaches(unittest.TestCase):
-    def test_a_change_under_a_promise_reaches_its_breaks_only(self):
+    def test_a_server_break_is_reached_by_any_server_change_its_promise_or_its_list(
+        self,
+    ):
         lock = a_break(name="lock", promise="atomicity")
-        name = a_break(
-            name="name", promise="names-in-full", tests=("frontend/test/x.dart",)
+        for path in [
+            "backend/README.md",
+            "contract_samples/x.json",
+            "tool/breaks_leaks.py",
+            "tool/prove_guards.py",
+        ]:
+            self.assertEqual(names([lock], [path]), ["lock"], path)
+        for path in ["docs/dev/status.md", "frontend/lib/x.dart", "tool/heavy.py"]:
+            self.assertEqual(names([lock], [path]), [], path)
+
+    def test_a_tool_break_is_reached_by_the_tools_only(self):
+        tool = a_break(
+            name="tool", promise="guards-hold", tests=(f"{GUARDRAILS}/test_heavy.py",)
         )
-        names = [
-            m.name for m in pg.reached([lock, name], ["backend/apps/onuw/voting.py"])
-        ]
-        self.assertEqual(names, ["lock"])
+        for path in [*TOOL_ONLY, ".claude/hooks/x.py", ".github/workflows/x.yml"]:
+            self.assertEqual(names([tool], [path]), ["tool"], path)
+        for path in [*BACKEND_ONLY, "backend/tests/conftest.py", *FRONTEND_ONLY]:
+            self.assertEqual(names([tool], [path]), [], path)
+
+    def test_an_app_break_is_reached_by_its_promise_in_the_app_and_its_lists_only(self):
+        app = a_break(
+            name="app", promise="one-look", tests=("frontend/test/x_test.dart",)
+        )
+        for path in [*FRONTEND_ONLY, "frontend/test/x_test.dart", "tool/breaks_app.py"]:
+            self.assertEqual(names([app], [path]), ["app"], path)
+        for path in [*BACKEND_ONLY, *TOOL_ONLY, "contract_samples/x", "frontend/web/x"]:
+            self.assertEqual(names([app], [path]), [], path)
+        waits = a_break(
+            name="waits", promise="no-added-waits", tests=("frontend/test/x_test.dart",)
+        )
+        self.assertEqual(names([waits], ["frontend/lib/core/clock.dart"]), ["waits"])
+        self.assertEqual(names([waits], ["backend/apps/onuw/voting.py"]), [])
+
+    def test_the_sealed_card_app_breaks_run_on_a_server_change_too(self):
+        """#364: the server decides what a phone is sent, so a break of the phone's
+        hidden information also runs when the server or its recordings change."""
+        sealed = a_break(
+            name="sealed",
+            promise="hidden-information",
+            tests=("frontend/test/x_test.dart",),
+        )
+        for path in [*BACKEND_ONLY, "contract_samples/x", "frontend/test/x_test.dart"]:
+            self.assertEqual(names([sealed], [path]), ["sealed"], path)
+        self.assertEqual(names([sealed], TOOL_ONLY), [])
+
+    def test_a_break_for_every_change_is_reached_by_any(self):
+        wall = a_break(
+            name="wall", tests=(f"{GUARDRAILS}/test_workflows.py",), tier="every"
+        )
+        for path in [*BACKEND_ONLY, *FRONTEND_ONLY, *TOOL_ONLY, "docs/x.md"]:
+            self.assertEqual(names([wall], [path]), ["wall"], path)
 
     def test_a_change_to_a_killer_reaches_its_break(self):
-        lock = a_break(name="lock", promise="atomicity")
-        self.assertEqual(pg.reached([lock], ["backend/tests/t.py"]), [lock])
-        self.assertEqual(pg.reached([lock], ["docs/dev/status.md"]), [])
+        tool = a_break(name="tool", tests=(f"{GUARDRAILS}/test_heavy.py",), tier="tool")
+        self.assertEqual(names([tool], ["backend/tests/t.py"]), [])
+        tool = a_break(
+            name="tool", tests=("backend/tests/t.py",), tier="tool", promise="the-wall"
+        )
+        self.assertEqual(names([tool], ["backend/tests/t.py"]), ["tool"])
+
+    def test_what_must_stay_runs_on_a_backend_only_change(self):
+        """#364: the game's breaks, the workflow tests' and one self-test of the break
+        machine still run on a change of the server alone."""
+        stay = r"(L\d+|X4|T[1345]|B\d+[a-z]?)_|a_crash_counts_as_a_catch$"
+        held = [
+            m.name
+            for m in pg.BREAKS
+            if re.match(stay, m.name)
+            or {
+                f"{GUARDRAILS}/test_workflows.py",
+                f"{GUARDRAILS}/test_release_workflows.py",
+            }
+            & set(m.killers())
+        ]
+        held += [m.name for m in breaks_app.APP if m.promise == "hidden-information"]
+        self.assertGreater(len(held), 75)
+        reached = names(pg.BREAKS, BACKEND_ONLY)
+        self.assertEqual([n for n in held if n not in reached], [])
+
+    def test_a_change_of_one_side_leaves_the_others_breaks(self):
+        server = names(pg.BREAKS, BACKEND_ONLY)
+        sealed = {m.name for m in breaks_app.APP if m.promise == "hidden-information"}
+        self.assertEqual({m.name for m in breaks_app.APP} & set(server), sealed)
+        tools = [m.name for m in pg.BREAKS if m.tier == "tool"]
+        self.assertGreater(len(tools), 80)
+        self.assertFalse(set(tools) & set(server))
+        self.assertFalse(set(tools) & set(names(pg.BREAKS, FRONTEND_ONLY)))
+        app = {m.name for m in breaks_app.APP}
+        self.assertGreater(len(app & set(names(pg.BREAKS, FRONTEND_ONLY))), 45)
+        self.assertFalse(app & set(names(pg.BREAKS, TOOL_ONLY)))
+        self.assertTrue(set(tools) <= set(names(pg.BREAKS, TOOL_ONLY)))
+
+    def test_a_nightly_run_has_no_change_and_runs_every_break(self):
+        night = {"GITHUB_EVENT_NAME": "schedule"}
+        self.assertEqual(pg.reached_now(pg.BREAKS, "HEAD", night), list(pg.BREAKS))
+
+
+class MainAfterAMerge(unittest.TestCase):
+    def test_main_with_nothing_of_its_own_reaches_what_its_last_merge_changed(self):
+        """A push to main has no change of its own: it proves what the merge brought,
+        in GitHub's one-commit-deep checkout."""
+        with tempfile.TemporaryDirectory() as folder:
+            remote, clone = Path(folder) / "remote", Path(folder) / "clone"
+
+            def git(where, *args):
+                return subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(where),
+                        "-c",
+                        "user.email=t@t",
+                        "-c",
+                        "user.name=t",
+                        *args,
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout
+
+            remote.mkdir()
+            git(remote, "init", "-q", "-b", "main")
+            for name in ("backend/x.py", "tool/y.py"):
+                (remote / name).parent.mkdir(exist_ok=True)
+                (remote / name).write_text("x = 1\n")
+                git(remote, "add", "-A")
+                git(remote, "commit", "-q", "-m", name)
+            git(Path(folder), "clone", "-q", "--depth=1", remote.as_uri(), str(clone))
+            head = git(clone, "rev-parse", "HEAD").strip()
+            self.assertEqual(pg.changed_files(head, clone), ["tool/y.py"])
 
 
 if __name__ == "__main__":

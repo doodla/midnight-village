@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """What a deliberate break is, and how one is put into a copy of the tree (tool/prove_guards.py).
 
 A break is a small, realistic mistake, the promise it breaks, and the tests that must
@@ -14,7 +13,7 @@ import ast
 from dataclasses import dataclass
 
 # Each promise is one of CLAUDE.md's, with the paths whose change can weaken what holds
-# it: `just handover` runs the breaks of the promises a change touches.
+# it: a change there reaches that promise's breaks (Break.reach).
 PROMISES: dict[str, tuple[str, tuple[str, ...]]] = {
     "server-authoritative": (
         "all game logic on the server",
@@ -89,10 +88,6 @@ PROMISES: dict[str, tuple[str, tuple[str, ...]]] = {
         "test fixtures come only from contract_samples/",
         ("frontend/test/", "contract_samples/", "backend/tests/contract/"),
     ),
-    "files-under-600": (
-        "a source file stays under 600 lines",
-        ("tool/check_file_sizes.py",),
-    ),
     "the-wall": (
         "GitHub is the wall; the tools that guard the work do what they say",
         (
@@ -109,6 +104,31 @@ PROMISES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("frontend/lib/", "frontend/test/helpers/"),
     ),
 }
+
+
+# what reaches a break besides its own files (tool/prove_guards.py `reached`): the game's
+# breaks run when the server changes, the app's when their promise's app paths do (the
+# sealed card's when the server does too: it decides what a phone is sent), a tool's when the
+# tools do (and every night: #364); a break of the "every" tier runs on every change
+MACHINE = (
+    "tool/prove_guards.py",
+    "tool/breaks_kit.py",
+    "tool/breaks_rules.py",
+    "tool/breaks_verdict.py",
+)
+REACH = {
+    "server": (
+        "backend/",
+        "contract_samples/",
+        "tool/breaks_server.py",
+        "tool/breaks_leaks.py",
+        *MACHINE,
+    ),
+    "app": ("tool/breaks_app", *MACHINE),
+    "tool": PROMISES["the-wall"][1],
+    "every": ("",),
+}
+TIERS = {"flutter": "app", "guardrails": "tool", "backend": "server", "cmd": "server"}
 
 
 class NoLongerApplies(Exception):
@@ -159,6 +179,22 @@ class Break:
     # a break that is NOT a mistake its tests should catch (a bogus one: it only makes
     # the script fail): the harness must judge it "broken"; "killed" is a false catch
     proves_nothing: bool = False
+    # what reaches it (REACH); by default its runner's: flutter app, guardrails tool
+    tier: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.tier and (self.tests or self.command):
+            object.__setattr__(self, "tier", TIERS[self.runner()])
+
+    def reach(self) -> tuple[str, ...]:
+        promise = PROMISES.get(self.promise, ("", ()))[1]
+        if self.tier == "server":
+            return REACH["server"] + promise
+        if self.tier == "app":
+            app = tuple(p for p in promise if p.startswith("frontend/"))
+            sealed = self.promise == "hidden-information"
+            return REACH["app"] + app + (REACH["server"] if sealed else ())
+        return REACH.get(self.tier, ())
 
     def runner(self) -> str:
         if self.command:

@@ -1,8 +1,8 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The rules on the list of breaks itself (tool/prove_guards.py), checked before anything
 runs.
 
-- Every file marked `Guard file` is a killer of some break, or is on `NOT_YET_PROVED`.
+- Every file marked `Guard file` is a killer of some break, or is on `NOT_YET_PROVED`;
+  none is a tool or a tool's test (guard_edits.NO_GUARDS).
 - A break's killers are its test files, a helper those tests import (`two_deals.py`), or,
   for a command break, the command's own file. Naming a guard proves nothing by itself:
   the run must also see a test in it fail (`proved`, below).
@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 from breaks_kit import PROMISES
-from guard_edits import description, explained, is_guard
+from guard_edits import NO_GUARDS, description, explained, is_guard
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST_FILES = ("breaks_kit.py", "breaks_server.py", "breaks_tools.py", "breaks_app.py")
@@ -140,7 +140,11 @@ def list_problems(breaks, guards: list[str], debt, was_guard=None, root: Path = 
         k for m in breaks if not (m.survives or m.proves_nothing) for k in m.killers()
     }
     for guard in guards:
-        if guard not in bitten and guard not in debt:
+        if guard.startswith(NO_GUARDS):
+            problems.append(
+                f"{guard}: a tool is no guard: take its `Guard file` line off"
+            )
+        elif guard not in bitten and guard not in debt:
             problems.append(
                 f"{guard} is a guard with no recorded break: add a break it kills"
                 " (tool/breaks_*.py), so it is proved to bite"
@@ -180,7 +184,7 @@ def lists_at(base: str | None, root: Path = ROOT) -> dict | None:
         if not all(f"tool/{name}" in wanted for name in LIST_FILES):
             return None
         # laid out as in the repository: a list may read a file beside the tool folder
-        # (breaks_checks.py reads the Flutter pin from frontend/pubspec.yaml)
+        # (breaks_workflows.py reads the Flutter pin from frontend/pubspec.yaml)
         for name in [
             *wanted,
             "tool/guard_edits.py",

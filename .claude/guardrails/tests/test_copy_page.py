@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The copy page and the spec check (tool/copy_page.py).
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests

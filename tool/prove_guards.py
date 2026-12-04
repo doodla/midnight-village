@@ -3,14 +3,13 @@
 # requires-python = ">=3.14"
 # dependencies = []
 # ///
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """A guard counts only if a recorded deliberate break proves it bites.
 
     just prove-guards                    every break this machine can run
     just prove-guards <name>...          only those
     just prove-guards --list             the breaks, their promises and their killers
-    just prove-guards --reached          only the breaks whose promise this change touches
-                                         (what `just handover` runs)
+    just prove-guards --reached          only the breaks this change reaches (Break.reach:
+                                         `just handover`, GitHub; every one at night)
     just prove-guards --runner backend,guardrails,cmd   only breaks of those kinds
                                          (GitHub: "Backend Checks"; flutter: "Analyze and Format")
     just prove-guards --redundant [guard file]...   run EVERY killer of each break, not the
@@ -57,7 +56,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import breaks_verdict as verdicts  # noqa: E402
 from breaks_app import APP  # noqa: E402
-from breaks_kit import PROMISES, Break, NoLongerApplies, apply_edit  # noqa: E402
+from breaks_kit import Break, NoLongerApplies, apply_edit  # noqa: E402
 from breaks_rules import (  # noqa: E402
     description_rule,
     git,
@@ -71,7 +70,7 @@ from breaks_rules import (  # noqa: E402
 from breaks_server import SERVER  # noqa: E402
 from breaks_tools import NOT_YET_PROVED, TOOLS  # noqa: E402
 from breaks_verdict import first_errors  # noqa: E402
-from change_base import change_base  # noqa: E402
+from change_base import change_base, last_parent  # noqa: E402
 
 BREAKS: tuple[Break, ...] = SERVER + TOOLS + APP
 RUNNERS: tuple[str, ...] = ("backend", "guardrails", "cmd", "flutter")
@@ -112,23 +111,37 @@ STEP = (
 )
 
 
-def changed_files(base: str) -> list[str]:
-    tracked = git(ROOT, "diff", "--name-only", "--no-renames", base).split()
-    loose = git(ROOT, "ls-files", "--others", "--exclude-standard").split()
+def changed_files(base: str, root: Path = ROOT) -> list[str]:
+    """What the change touched; with nothing of its own (main, as a push to main runs),
+    what its last commit changed."""
+    tracked = git(root, "diff", "--name-only", "--no-renames", base).split()
+    loose = git(root, "ls-files", "--others", "--exclude-standard").split()
+    parent = None if tracked or loose else last_parent(root)
+    if parent:
+        tracked = git(
+            root, "diff", "--name-only", "--no-renames", parent, "HEAD"
+        ).split()
     return sorted(set(tracked + loose))
 
 
 def reached(breaks, changed: list[str]):
-    """The breaks whose promise, files or killers the change touches."""
+    """The breaks whose own files or tier's paths the change touches (Break.reach)."""
     return [
         m
         for m in breaks
-        if any(c in m.files() or c.startswith(PROMISES[m.promise][1]) for c in changed)
+        if any(c in m.files() or c.startswith(m.reach()) for c in changed)
     ]
 
 
+def reached_now(breaks, base: str | None, env) -> list[Break]:
+    """`--reached`: a nightly run (GitHub's schedule) has no change and runs them all."""
+    if base is None or env.get("GITHUB_EVENT_NAME") == "schedule":
+        return list(breaks)
+    return reached(breaks, changed_files(base))
+
+
 def handover_steps(changed: list[str]) -> list[tuple[str, str, list[str]]]:
-    """`just handover`'s step: the breaks of the promises the change touches."""
+    """`just handover`'s step: the breaks the change reaches."""
     return [STEP] if reached(BREAKS, changed) else []
 
 
@@ -551,7 +564,7 @@ def main(argv: list[str]) -> int:
         return 1
     chosen = [m for m in BREAKS if not names or m.name in names]
     if "--reached" in flags:
-        chosen = reached(chosen, changed_files(base)) if base else chosen
+        chosen = reached_now(chosen, base, os.environ)
     chosen = [m for m in chosen if m.runner() in runners or (names and m.name in names)]
     for m in [m for m in chosen if not can_run(m.runner())]:
         if os.environ.get("CI"):
