@@ -2,7 +2,9 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
+import '../../helpers/sheet/sheet_data.dart';
 import 'copy_rules.dart';
 
 // Every state of every screen in docs/specs/frontend/first-time-play.md
@@ -50,14 +52,18 @@ final _windowOne = <String, List<Object>>{
     if (value.length == 1) 'copied, then $key': [NightCopy.copied, ...value],
 };
 
-/// The team a role is told when it wakes, under its name at night (#341).
-final _team = <String, List<Object>>{
-  'Werewolves': [NightCopy.werewolvesWithYou],
-  'Minion': [NightCopy.werewolves],
-  'Minion, none': [SawCopy.noWerewolves],
-  'Masons': [NightCopy.masonsWithYou],
-  'Mason alone': [SawCopy.onlyYou],
+/// The team a role is told when it wakes, under its name at night (#341),
+/// under the prompt the server sent that role.
+final _team = <String, (String, List<Object>)>{
+  'Werewolves': ('werewolf_pack', [NightCopy.werewolvesWithYou]),
+  'Minion': ('minion', [NightCopy.werewolves]),
+  'Minion, none': ('minion', [SawCopy.noWerewolves]),
+  'Masons': ('mason', [NightCopy.masonsWithYou]),
+  'Mason alone': ('mason', [SawCopy.onlyYou]),
 };
+
+NightPrompt _promptOf(String role) =>
+    ChoosePrompt.fromMe(recordedMe('me_choose_prompt_$role')).kind;
 
 /// "You" on the board, with the board's title (the prompt's): each prompt's
 /// instruction, the Doppelganger's page once her copy is back, and window
@@ -73,16 +79,13 @@ final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'window 2 page 2, $key, ${prompt.name}': (prompt, value),
-  for (final MapEntry(key: team, value: told) in _team.entries) ...{
-    'team, $team': (NightPrompt.noChoice, [...told, NightCopy.noChoice]),
-    'copied, then team, $team': (
-      NightPrompt.noChoice,
-      [NightCopy.copied, ...told],
-    ),
+  for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
+    'team, $team': (_promptOf(role), [...told, _promptOf(role).instruction]),
+    'copied, then team, $team': (_promptOf(role), [NightCopy.copied, ...told]),
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'team, $team, window 2 page 2, $key': (
-        NightPrompt.noChoice,
-        [...told, NightCopy.noChoice, ...value],
+        _promptOf(role),
+        [...told, _promptOf(role).instruction, ...value],
       ),
   },
 };

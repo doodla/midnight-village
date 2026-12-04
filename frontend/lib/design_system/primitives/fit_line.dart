@@ -127,12 +127,15 @@ class FitWords extends StatelessWidget {
 
   /// The width to set [painter]'s text at in [width]: [width], or, when the
   /// last line would hold a single word, the narrowest width that keeps the
-  /// same number of lines (CSS's `text-wrap: balance`).
+  /// same number of lines (CSS's `text-wrap: balance`), never narrower than
+  /// its widest word, so a word is never broken to keep the count.
   static double widowFreeWidth(TextPainter painter, double width) {
     painter.layout(maxWidth: width);
     final lines = painter.computeLineMetrics();
     if (!endsAlone(painter)) return width;
-    var low = width / 2;
+    final widestWord = painter.minIntrinsicWidth.ceilToDouble();
+    if (widestWord >= width) return width;
+    var low = math.max(width / 2, widestWord);
     var high = width;
     for (var i = 0; i < 14; i++) {
       final middle = (low + high) / 2;
