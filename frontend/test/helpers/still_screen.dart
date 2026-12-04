@@ -47,7 +47,8 @@ const movingToAmbient = {'WaitingSign', 'LanternMark', 'HoldCue'};
 const restNotYet = {
   '02-table-offline':
       'the table socket\'s reconnect attempts (a growing backoff) tell the '
-      'table its connection again, and 02 is drawn again with "One moment" '
+      'table its connection again, and 02 is drawn again with its lantern '
+      'out'
       'unchanged (3 frames in 16 s)',
   '03-deck-offline': 'as 02-table-offline',
 };

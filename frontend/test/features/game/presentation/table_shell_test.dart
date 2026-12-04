@@ -235,7 +235,7 @@ void main() {
       expect(s.wakelock.isEnabled, isFalse);
     });
 
-    testWidgets('"One moment" while the socket is down and the fetches fail '
+    testWidgets('the lantern out while the socket is down and the fetches fail '
         'too; a refused socket alone changes nothing', (tester) async {
       final me = recordedMe('me_choose_prompt_seer');
       final s = await ShellSetup.pump(tester, me);

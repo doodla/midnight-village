@@ -50,11 +50,11 @@ import 'your_card_screen.dart';
 ///   motion it is instant. The screen arriving takes touches from the first
 ///   frame; nothing waits for any of it.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
-///   it was while the saved account was read back (`OpeningWait`); "One
-///   moment" with "Try again" when that fetch fails (it is retried until it
-///   succeeds). Over a screen that is shown, "One moment" whenever the
-///   fetches that keep it true fail (the socket down or not); the seat and
-///   the screen stay.
+///   it was while the saved account was read back (`OpeningWait`), its
+///   lantern out with "Try again" when that fetch fails (it is retried until
+///   it succeeds). Over a screen that is shown, the screen's own lantern,
+///   out, whenever the fetches that keep it true fail (the socket down or
+///   not); the seat and the screen stay.
 /// - The night board stays on its turn while it keeps something for the
 ///   player ([NightBoard.onKeep]) and the table has moved on (the next
 ///   window, or the talk): a result open by itself until the touch, or a

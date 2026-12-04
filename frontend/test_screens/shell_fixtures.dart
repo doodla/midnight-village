@@ -488,8 +488,8 @@ Future<void> pumpVoteWaiting(WidgetTester tester) => _shell(
   holdMe: true,
 );
 
-/// 08 while its `/me/` cannot be read: "One moment" with "Try again", in the
-/// talk's own frame.
+/// 08 while its `/me/` cannot be read: the lantern out with "Try again", in
+/// the talk's own frame.
 Future<void> pumpTalkWaitFailing(WidgetTester tester) async {
   final setup = await ShellSetup.pump(
     tester,
@@ -577,6 +577,6 @@ void _noRetry() {}
 Future<void> pumpYourCardWaiting(WidgetTester tester) =>
     _pumpFrame(tester, const CardWait(failing: false, onRetry: _noRetry));
 
-/// 04's wait while the game cannot be read: "One moment" with "Try again".
+/// 04's wait while the game cannot be read: the lantern out, "Try again".
 Future<void> pumpYourCardWaitFailing(WidgetTester tester) =>
     _pumpFrame(tester, const CardWait(failing: true, onRetry: _noRetry));

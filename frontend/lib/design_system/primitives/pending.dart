@@ -93,8 +93,8 @@ class Pending extends ChangeNotifier {
   /// [settle] reads the screen the request leads to: true when it is named,
   /// false when the read is failing (`readAnswered`); [again] is true for a
   /// "Try again" of that read. A failing read frees the control (it does not
-  /// spin for as long as the phone is out of reach) and says "One moment"
-  /// with "Try again".
+  /// spin for as long as the phone is out of reach), and the lantern goes
+  /// out with "Try again".
   Future<bool> run(
     Future<void> Function() send, {
     Future<bool> Function(bool again)? settle,

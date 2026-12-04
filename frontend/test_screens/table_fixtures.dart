@@ -553,7 +553,7 @@ Future<void> pumpTableWaiting(WidgetTester tester) async {
   addTearDown(lobby.releaseAll);
 }
 
-/// 02 while the lobby cannot be read: "One moment".
+/// 02 while the lobby cannot be read: the screen's lantern, out.
 Future<void> pumpTableOffline(WidgetTester tester) => TableSetup.pump(
   tester,
   lobby: v2Lobby('detail_auto_deck_5'),
@@ -680,7 +680,7 @@ Future<void> pumpDeckWaiting(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 100));
 }
 
-/// 03 while the lobby cannot be read: "One moment" with "Try again".
+/// 03 while the lobby cannot be read: the lantern out with "Try again".
 Future<void> pumpDeckOffline(WidgetTester tester) async {
   await TableSetup.pump(
     tester,

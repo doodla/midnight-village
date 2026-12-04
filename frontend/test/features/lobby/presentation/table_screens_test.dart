@@ -888,7 +888,7 @@ void main() {
       },
     );
 
-    testWidgets('a table that cannot be read says "One moment", and shows '
+    testWidgets('a table that cannot be read puts the lantern out, and shows '
         'once it answers', (tester) async {
       final setup = await TableSetup.pump(
         tester,

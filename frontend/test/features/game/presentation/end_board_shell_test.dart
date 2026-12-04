@@ -135,7 +135,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the results failing to load: the wait and "One moment"; '
+    testWidgets('the results failing to load: the wait, its lantern out; '
         'fetched again until they come, then the board', (tester) async {
       final results = recordedResults('results');
       final s = await _late(tester, results, before: (s) => s.failResults());

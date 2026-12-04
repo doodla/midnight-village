@@ -97,8 +97,8 @@ void main() {
     },
   );
 
-  test('a read of the next screen that is failing frees the control and says '
-      '"One moment" with "Try again", which reads again and never sends the '
+  test('a read of the next screen that is failing frees the control and puts '
+      'the lantern out with "Try again", which reads again and never sends the '
       'request twice', () async {
     final pending = Pending();
     var sends = 0;
