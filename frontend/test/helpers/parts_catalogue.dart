@@ -79,9 +79,8 @@ final List<PartSample> partsCatalogue = [
           label: Words.forTest('Ready'),
           onLockedTap: () {},
         ),
-        PartState.picked => PrimaryButton.done(
+        PartState.picked => const PrimaryButton.done(
           label: Words.forTest('1 of 5 voted'),
-          mark: (size) => PaperSeal(size: size, lands: false),
         ),
         _ => PrimaryButton(
           label: Words.forTest('Start the game'),

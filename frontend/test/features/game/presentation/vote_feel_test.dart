@@ -147,7 +147,7 @@ Color _paintedPaper(WidgetTester tester, String name) =>
 Ground _groundOf(WidgetTester tester, String name) =>
     tester.element(_paper(name)).ground;
 
-/// The seal on a row (the plaque at rest wears one too).
+/// The seal on a row.
 final _rowSeal = find.descendant(
   of: find.byType(VoteSlip),
   matching: find.byType(PaperSeal),
@@ -283,7 +283,9 @@ void main() {
     }
 
     testWidgets('a vote stamps a seal on the pick, the rest stay as they '
-        'were; the plaque rests as the seal and the count', (tester) async {
+        'were; the plaque rests as a check and the count, never red', (
+      tester,
+    ) async {
       await _pump(tester, unpicked);
       expect(_rowSeal, findsNothing);
       await lock(tester);
@@ -304,7 +306,14 @@ void main() {
         find.byType(PrimaryButton).last,
       );
       expect(plaque.phase, ButtonPhase.done);
-      expect(plaque.mark, isNotNull, reason: 'the seal, not a lock');
+      expect(
+        find.descendant(
+          of: find.byWidget(plaque),
+          matching: find.byType(PaperSeal),
+        ),
+        findsNothing,
+        reason: "the seal is the row's: red is never the plaque's",
+      );
       await tester.pump(Motion.settle);
       expect(tester.takeException(), isNull);
     });

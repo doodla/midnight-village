@@ -8,7 +8,6 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/notice.dart';
-import '../../../../design_system/primitives/paper_seal.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
@@ -98,7 +97,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// kit's locked form while there is no pick (a tap nudges the slips), then
 /// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
-/// and the plaque rests as the seal and how many have voted (this phone's
+/// and the plaque rests as a check and how many have voted (this phone's
 /// own counted at once), never who. Every other row stays a button: a tap
 /// lifts it, nothing is sent, and the plaque says "Change to {name}"; given,
 /// the seal moves there. A tap on the sealed row puts the change down. In a
@@ -266,7 +265,7 @@ class _VoteViewState extends State<VoteView> {
   }
 
   /// The one plaque: what unlocks it, the vote, the change, or the vote at
-  /// rest (its seal and the count, no button).
+  /// rest (a check and the count, no button: the seal is the row's).
   Widget _plaque(
     Words? count,
     List<NightSeat> others,
@@ -276,7 +275,6 @@ class _VoteViewState extends State<VoteView> {
     if (given != null && (pick == null || pick == given)) {
       return PrimaryButton.done(
         label: count ?? VoteCopy.voted,
-        mark: (size) => PaperSeal(size: size),
         roomForDetail: count != null,
       );
     }

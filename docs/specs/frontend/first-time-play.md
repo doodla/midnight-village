@@ -578,7 +578,7 @@ she looks last.
 - **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a wax seal on its sigil.
 - **States:**
   - The picked row lifts and gets an ink outline. Tapping another row moves the pick.
-  - Given, the plaque is the seal and the count, no button. Every other row stays tappable (issue #339): a tap
+  - Given, the plaque is a check and the count, no button. Every other row stays tappable (issue #339): a tap
     lifts it, sends nothing and asks `VoteCopy.changeTo`, which moves the seal.
   - A practice player's row carries `TableCopy.practice` after the name.
   - The vote's length is the table's `DeckCopy.vote` (03).

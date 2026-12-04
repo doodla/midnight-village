@@ -82,6 +82,10 @@ class VoteSlip extends StatefulWidget {
   /// The seal's width as a share of the sigil's ([PlayerRow]'s).
   static const sealShare = 0.6;
 
+  /// How far No one's night-blue is lit from the board's panel toward the
+  /// moon, so the slip stands off the board it lies on.
+  static const noOneLight = 0.15;
+
   @override
   State<VoteSlip> createState() => _VoteSlipState();
 }
@@ -184,7 +188,11 @@ class _VoteSlipState extends State<VoteSlip> {
       fill: w.sealed
           ? ground.danger
           : night
-          ? skin.night.panel
+          ? Color.lerp(
+              skin.night.panel,
+              skin.night.quietText,
+              VoteSlip.noOneLight,
+            )
           : null,
       duration: Motion.within(context, Motion.quick),
       child: ConstrainedBox(

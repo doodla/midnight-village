@@ -72,11 +72,10 @@ void _expectGivenTo(WidgetTester tester, String name) {
   }
 }
 
-/// The foot at rest after a vote is given: the seal and [count], no button.
+/// The foot at rest after a vote is given: a check and [count], no button.
 void _expectAtRest(WidgetTester tester, String count) {
   expect(_phase(tester), ButtonPhase.done);
   expect(_button(tester), count);
-  expect(_primary(tester).mark, isNotNull, reason: 'the seal, not a check');
 }
 
 void main() {

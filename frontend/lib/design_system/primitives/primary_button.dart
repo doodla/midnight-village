@@ -54,7 +54,6 @@ class PrimaryButton extends StatefulWidget {
   }) : onLockedTap = null,
        reason = null,
        slot = false,
-       mark = null,
        roomForDetail = false,
        _phase = ButtonPhase.ready;
 
@@ -71,7 +70,6 @@ class PrimaryButton extends StatefulWidget {
        busy = false,
        rises = false,
        slot = false,
-       mark = null,
        roomForDetail = false,
        _phase = ButtonPhase.on;
 
@@ -91,7 +89,6 @@ class PrimaryButton extends StatefulWidget {
        rises = false,
        slot = false,
        detail = null,
-       mark = null,
        roomForDetail = false,
        _phase = ButtonPhase.waiting;
 
@@ -109,7 +106,6 @@ class PrimaryButton extends StatefulWidget {
        reason = null,
        busy = false,
        rises = false,
-       mark = null,
        roomForDetail = false,
        _phase = ButtonPhase.locked;
 
@@ -126,7 +122,6 @@ class PrimaryButton extends StatefulWidget {
        rises = false,
        slot = false,
        detail = null,
-       mark = null,
        roomForDetail = false,
        _phase = ButtonPhase.quiet;
 
@@ -136,7 +131,6 @@ class PrimaryButton extends StatefulWidget {
     required this.label,
     this.size = ButtonSize.regular,
     this.detail,
-    this.mark,
     this.roomForDetail = false,
   }) : onPressed = null,
        icon = null,
@@ -176,10 +170,6 @@ class PrimaryButton extends StatefulWidget {
 
   /// A glyph before the label.
   final IconData? icon;
-
-  /// Done, what stands before the label in place of the check, at the size
-  /// given (09's seal: the vote at rest).
-  final Widget Function(double size)? mark;
 
   /// A second line under the label, smaller (08's "2 of 6 ready", 09's "1 of
   /// 5 voted", ready, locked or done): it says something true, so it is in
@@ -255,10 +245,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   /// The check's size beside a label of [scaled] size: dressed up the done
   /// mark is the paper's own (wax and a brush tick), larger.
   double _markSize(double scaled) =>
-      (widget.mark != null && widget.phase == ButtonPhase.done) ||
-          context.dress.isPaper
-      ? scaled * context.skin.parts.markScale
-      : scaled;
+      context.dress.isPaper ? scaled * context.skin.parts.markScale : scaled;
 
   Widget _label(TextStyle style) {
     final label = widget.label;
@@ -266,9 +253,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
     final scaled = MediaQuery.textScalerOf(context).scale(style.fontSize!);
     final markSize = _markSize(scaled);
-    final check = widget.mark != null && widget.phase == ButtonPhase.done
-        ? widget.mark!(markSize)
-        : context.dress.isPaper
+    final check = context.dress.isPaper
         ? PaperMark(size: markSize)
         : Icon(Icons.check, color: style.color, size: markSize);
     final bare = label.endsWith(PrimaryButton.checkMark)
