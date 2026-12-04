@@ -151,12 +151,14 @@ const _done =
     'failed is a quiet line with its own Try again';
 
 /// A state with no main action, saying [why] (a wait for the others, a
-/// lock): `SweepPlan.noMainAction`, the sweep's one opt-out.
+/// lock): `SweepPlan.noMainAction`, the sweep's one opt-out; drawn at the
+/// phone's text size [scale].
 class _NoMain {
-  const _NoMain(this.why, this.build);
+  const _NoMain(this.why, this.build, {this.scale = 1});
 
   final String why;
   final _Pump build;
+  final double scale;
 }
 
 /// The state [build] draws, at the phone's text size [scale]: a page of its
@@ -193,12 +195,13 @@ List<ScreenEntry> _rebuilt(
         build: build,
         playerScreen: true,
       ),
-      _NoMain(:final why, :final build) => ScreenEntry(
+      _NoMain(:final why, :final build, :final scale) => ScreenEntry(
         '$id$suffix',
         mock: mock,
         build: build,
         playerScreen: true,
         sweep: SweepPlan.noMainAction(why),
+        textScale: scale,
       ),
       _AtText(:final scale, :final build) => ScreenEntry(
         '$id$suffix',

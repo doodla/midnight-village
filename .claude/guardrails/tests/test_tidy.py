@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """`just tidy` (tool/tidy.py) clears only what is finished, and never loses work.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests

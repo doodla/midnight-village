@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The branches Vercel deploys from (tool/promote_live.py): they move only when what they
 serve changed, only to a merged commit whose required checks passed, server before app,
 only forward, and never below the rollback floor.

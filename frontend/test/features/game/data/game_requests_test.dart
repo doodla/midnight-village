@@ -181,6 +181,22 @@ void main() {
       });
     });
 
+    test('a vote for no one sends a null target', () async {
+      final vote = FromSample.gameMe(recordedMe('me_voting_unpicked'));
+      answer('/vote/', 'game/vote_no_one');
+      final reply = await service.send(
+        Door.forTest(),
+        'g7',
+        VoteRequest(vote.stage!, targetId: null, lock: true),
+      );
+      expect(reply.answer, ChooseAnswer.taken);
+      expect(sent(), {
+        'target_player_id': null,
+        'lock': true,
+        'stage': vote.stage,
+      });
+    });
+
     for (final (sample, status, expected) in [
       ('game/vote_after_reveal', 409, ChooseAnswer.stale),
       ('game/vote_already_locked', 409, ChooseAnswer.stale),

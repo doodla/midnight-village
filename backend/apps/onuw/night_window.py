@@ -125,6 +125,17 @@ def drunk_timeout_center_index(
     return rng.randrange(center_size)
 
 
+def doppelganger_timeout_seat(random_seed: int, her_seat: int, players: int) -> int:
+    """The seat whose card the server looks at for a Doppelganger who did not.
+
+    Drawn from the game seed, a fixed label and her seat, over the other seats in
+    seat order: like a practice player's draw (``engine.practice``), a replay of
+    the same game, even with other accounts in the same seats, picks the same seat.
+    """
+    rng = random.Random(f"{random_seed}:doppelganger-timeout:{her_seat}")  # noqa: S311 (seeded, not secret)
+    return rng.choice([seat for seat in range(players) if seat != her_seat])
+
+
 def _timeout_action(game: Game, player_id: int, role_acting_as: str) -> NightAction:
     """What happens for a player who submitted nothing before the window closed.
 
@@ -132,8 +143,27 @@ def _timeout_action(game: Game, player_id: int, role_acting_as: str) -> NightAct
     server swaps with a seeded random center card and marks it
     ``made_by_server`` in the log. It looks exactly like a chosen swap to
     everyone else: it resolves when the window closes and the Drunk is sent the
-    same result. Everything else is the automatic or skipped default.
+    same result. The Doppelganger MUST copy, so the server looks for her at a
+    seeded other player, marked the same way. Everything else is the automatic
+    or skipped default.
     """
+    if role_acting_as == "Doppelganger":
+        seated = list(
+            game.player_roles.order_by("seat", "user_id").values_list(
+                "user_id", flat=True
+            )
+        )
+        seat = doppelganger_timeout_seat(
+            game.random_seed, seated.index(player_id), len(seated)
+        )
+        target = seated[seat]
+        return NightAction(
+            player_id=player_id,
+            role_acting_as=role_acting_as,
+            action_type="peek_player",
+            targets={"player_id": target},
+            made_by_server=True,
+        )
     if role_acting_as == "Drunk" and game.center_cards:
         index = drunk_timeout_center_index(
             game.random_seed, player_id, len(game.center_cards)
@@ -162,9 +192,9 @@ def _timeout_action_type(role_acting_as: str) -> str:
     information the player is entitled to (e.g., Insomniac not seeing their
     current card after swaps).
 
-    Roles with an optional choice (Seer, Robber, Troublemaker, Doppelganger's
-    look) are skipped — the player forfeited it by not submitting. The Drunk is
-    never skipped: see _timeout_action, which swaps for them.
+    Roles with an optional choice (Seer, Robber, Troublemaker) are skipped — the
+    player forfeited it by not submitting. The Drunk and the Doppelganger's look
+    are never skipped: see _timeout_action, which chooses for them.
     """
     role_def = get_role(role_acting_as)
     if role_def.action_types == (ActionType.NONE,):
@@ -248,45 +278,70 @@ def _doppelganger_player_role(game: Game) -> PlayerRole | None:
     return game.player_roles.filter(original_role="Doppelganger").first()
 
 
-def _doppelganger_look_submitted(game: Game) -> bool:
-    """True if the Doppelganger submitted the look and it is not resolved yet."""
+def _doppelganger_to_copy(game: Game) -> PlayerRole | None:
+    """The player dealt the Doppelganger, while she has not copied yet."""
     pr = _doppelganger_player_role(game)
-    if pr is None or not pr.has_acted:
-        return False
+    if pr is None or "copied_role" in pr.night_action_data:
+        return None
+    return pr
+
+
+def _her_look(game: Game, pr: PlayerRole) -> NightAction:
+    """Her stored look, or the server's when none holds another player: she has
+    not chosen yet (window 1 is closing) or her choose read as nothing."""
     data = pr.night_action_data
-    return (
+    targets = data.get("targets")
+    if (
         data.get("role_acting_as") == "Doppelganger"
-        and isinstance(
-            data.get("action_type"), str
-        )  # a choose that read as nothing has none
-        and "copied_role" not in data
-    )
+        and data.get("action_type") == "peek_player"
+        and isinstance(targets, dict)
+    ):
+        return NightAction(
+            player_id=pr.user_id,
+            role_acting_as="Doppelganger",
+            action_type="peek_player",
+            targets=targets,
+        )
+    return _timeout_action(game, pr.user_id, "Doppelganger")
 
 
 def _resolve_doppelganger_look(game: Game) -> bool:
-    """Resolve the Doppelganger's stored look now (the Game row is locked).
+    """Make the Doppelganger copy now, if she has not (the Game row is locked).
 
-    Called in the request that stores her look (``choose_night.submit_choose``): she
-    needs the copied role to choose her follow-up, and the window close needs it to
-    know who acts as what. Nothing is sent: she reads the look from ``GET /me/``.
-    Returns True if the copied role has a follow-up in window 1 (Seer, Robber,
-    Troublemaker, Drunk, Minion).
+    Called in the request that takes her look (``choose_night.submit_choose``): she
+    needs the copied role to choose her follow-up. Called again as window 1 closes,
+    so a Doppelganger always copies: a look that is stored but not resolved yet,
+    else the server's seeded look (``_timeout_action``). Nothing is sent: she reads
+    the look from ``GET /me/``. Returns True if the copied role has a follow-up in
+    window 1 (Seer, Robber, Troublemaker, Drunk, Minion).
     """
-    pr = _doppelganger_player_role(game)
+    pr = _doppelganger_to_copy(game)
     if pr is None:
         return False
-    data = pr.night_action_data
-    look = NightAction(
-        player_id=pr.user_id,
-        role_acting_as="Doppelganger",
-        action_type=data["action_type"],
-        targets=data.get("targets", {}),
-    )
     state = basics.build_game_state(game)
-    new_state, results = resolve_wave(state, [look], 1)
+    look = _her_look(game, pr)
+    try:
+        new_state, results = resolve_wave(state, [look], 1)
+    except Exception:
+        logger.exception(
+            "The stored look of the Doppelganger %s in game %s cannot be resolved: "
+            "the server looks for her",
+            pr.user_id,
+            game.id,
+        )
+        look = _timeout_action(game, pr.user_id, "Doppelganger")
+        new_state, results = resolve_wave(state, [look], 1)
     with transaction.atomic():
         persist_wave_results(game, new_state, results, 1)
     copied = new_state.doppelganger_copied_role.get(pr.user_id)
+    if look.made_by_server:
+        logger.info(
+            "game %s: the server looks for the Doppelganger %s at player %s "
+            "(a seat drawn from the game seed)",
+            game.id,
+            pr.user_id,
+            look.targets.get("player_id"),
+        )
     return copied is not None and get_doppelganger_followup_wave(copied) == 1
 
 
@@ -302,8 +357,10 @@ def _collect_window_actions(game: Game, window: int) -> list[NightAction]:
     for pid in get_wave_actors(game, window):
         pr = player_roles[pid]
         role_acting_as = _determine_acting_role(pr, window)
-        if role_acting_as is None:
-            continue  # Already fully resolved earlier (the Doppelganger's look).
+        if role_acting_as in (None, "Doppelganger"):
+            # Nothing to do in this window, or her look: that is
+            # ``_resolve_doppelganger_look``'s alone, made before the close collects.
+            continue
         data = pr.night_action_data
         if (
             pr.has_acted

@@ -310,8 +310,16 @@ const inventory = <PartEntry>[
   PartEntry(
     'PaperSeal',
     'primitives/paper_seal.dart',
-    plain: 'a scalloped seal with a padlock',
-    paper: 'a disc of red wax with the padlock in bone, no ring',
+    plain: 'a scalloped bone seal with a red impression',
+    paper:
+        'a scalloped disc of red wax with its impression (a ring and a dot) pressed in bone, no padlock, no stroke',
+  ),
+  PartEntry(
+    'CoiledRope',
+    'primitives/coiled_rope.dart',
+    plain: 'the same rope (it stands for no one, as a sigil does)',
+    paper:
+        'a rope coiled flat and never used, cut from paper: hemp a little warmer than bone, its twists cut darker, its free end frayed, one shadow away from the light; filled shapes only',
   ),
   PartEntry(
     'PaperPin',
@@ -329,24 +337,41 @@ const inventory = <PartEntry>[
   ),
   // ---- Waiting
   PartEntry(
-    'Pending / BusyMark',
-    'primitives/pending.dart',
-    plain: 'the control sinks with a small lantern in its padding',
+    'BusyGlow',
+    'primitives/busy_glow.dart',
+    plain:
+        'the control sinks and is lit from inside, a warm light under its words',
     paper: 'the same, on the control\'s own paper',
+  ),
+  PartEntry(
+    'HangingLantern',
+    'primitives/hanging_lantern.dart',
+    built: ['PaperLantern'],
+    plain:
+        'a paper lantern on its cord from behind the edge above; lit, '
+        'it swings gently; out, one curl of smoke, then still',
+    paper: 'the same',
   ),
   PartEntry(
     'Waiting',
     'primitives/waiting_sign.dart',
-    built: ['PaperLantern'],
-    plain: 'three paper lanterns on cords, lit one after another',
+    built: ['HangingLantern'],
+    plain: 'one paper lantern let down on its cord, lit and swinging gently',
+    paper: 'the same; failing, it goes out beside a pinned "Try again" scrap',
+  ),
+  PartEntry(
+    'LostSign',
+    'primitives/notice.dart',
+    built: ['HangingLantern', 'PaperScrap'],
+    plain:
+        'the screen\'s lantern goes out; a "Try again" scrap where a retry is',
     paper: 'the same',
   ),
   PartEntry(
     'PaperLantern',
     'primitives/paper_lantern.dart',
     plain: 'a cut-paper lantern with a warm glow',
-    paper:
-        'cut from paper: a cord strip, filled ribs, no outline; the busy mark a punched lantern whose flame is a hole',
+    paper: 'cut from paper: a cord strip, filled ribs, no outline',
   ),
   // ---- Scanner
   PartEntry(
@@ -427,7 +452,7 @@ const inventory = <PartEntry>[
     'primitives/board_pieces.dart',
     plain: 'a card is its words alone; the rest draw nothing',
     paper:
-        'a player\'s card pinned on the board: bone paper for a winner, dull for a loser (portrait darkened and drained), the Werewolf team\'s red, a name header, a 4:3 portrait with the role on a strip across its foot, a little darker the further it is from the lantern, its shadow away from it and bigger when raised; the small older sepia card tucked behind its corner; the lantern\'s warm pool on the living winners (screen blend) with the two darkenings; the cobbles with a torn lip and a shadow thrown up onto the board',
+        'a player\'s card pinned on the board: bone paper for a winner, dull for a loser (portrait darkened and drained), the Werewolf team\'s red, No one\'s night blue with the coiled rope for a portrait and no strip, a name header, a 4:3 portrait with the role on a strip across its foot, a little darker the further it is from the lantern, its shadow away from it and bigger when raised; the small older sepia card tucked behind its corner; the lantern\'s warm pool on the living winners (screen blend) with the two darkenings; the cobbles with a torn lip and a shadow thrown up onto the board',
   ),
   PartEntry(
     'NameTag',
@@ -464,9 +489,9 @@ const inventory = <PartEntry>[
     'primitives/vote_slip.dart',
     part: PaperPart.scrap,
     plain:
-        'the vote\'s `PlayerRow` (picked: lift and outline; locked: red with a seal)',
+        'the vote\'s `PlayerRow` (picked: lift and outline; given: red with a seal)',
     paper:
-        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, locked it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others lie down and dim',
+        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; `VoteSlip.noOne`, the last row, is night-blue paper with the night\'s words and the coiled rope for a sigil',
   ),
   PartEntry(
     'EndLantern',
@@ -480,6 +505,9 @@ const inventory = <PartEntry>[
 /// Files in `primitives/` that are not a component a player sees as one: what
 /// they are, so a new file must say.
 const notAComponent = <String, String>{
+  'primitives/pending.dart':
+      'what a tapped control is doing (busy, done, its own words): the control '
+      'draws it with BusyGlow, it draws nothing of its own',
   'primitives/countdown.dart':
       'what a clock counts and its tick (Countdown and the tick that reads it): the clock '
       'primitives draw it, it draws nothing of its own',
@@ -492,6 +520,10 @@ const notAComponent = <String, String>{
   'primitives/card_back_paper.dart':
       'part of the FaceDownCard row: the card back and a role face on layered paper',
   'primitives/cut_paper.dart': 'the plain decoration helpers',
+  'primitives/dawn_sky.dart':
+      'the dawn\'s stage: pictures of the art set under a scene change',
+  'primitives/primary_button_kinds.dart':
+      "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
   'primitives/deckle.dart': 'the torn-edge shape',
   'primitives/deckle_parts.dart': 'the torn-edge shape, in the parts it paints',
   'primitives/deckled_paper.dart':
@@ -501,7 +533,11 @@ const notAComponent = <String, String>{
   'primitives/fit_line.dart': 'text fitting; draws only words',
   'primitives/finger_hold.dart':
       'a hold timed from the finger; a gesture, draws nothing',
+  'primitives/kit_pieces.dart':
+      'which widgets are pieces of the kit; draws nothing',
   'primitives/lantern_pool.dart': 'the lantern\'s light on the ground',
+  'primitives/screen_lantern.dart':
+      'where the screen\'s own lantern hangs, over the screen; what it lets down is HangingLantern',
   'primitives/layered_art.dart': 'the layered village art',
   'primitives/mood.dart': 'the dressed screen\'s light behind everything',
   'primitives/nudge.dart': 'a short shake; draws nothing',

@@ -249,7 +249,7 @@ class TestDoppelgangerWindowOne:
             "center_indices": [0, 1],
         }
 
-    def test_window_two_open_shows_window_one_but_nothing_of_window_two(
+    def test_window_two_open_shows_window_one_and_the_team_at_once(
         self, make_night
     ) -> None:
         # Window 2 has nothing to choose (two Werewolves, a Villager, the
@@ -265,20 +265,23 @@ class TestDoppelgangerWindowOne:
         night.fire_timer(1)
         assert night.refresh().current_wave == 2  # a Werewolf copy acts in window 2
 
-        assert [r["wave"] for r in me(night, "d")["night_results"]] == [1]
-        assert me(night, "w")["night_results"] == []
-        night.fire_timer(2)
-        assert night.refresh().phase == Phase.DISCUSSION
-
-        later = me(night, "d")["night_results"]
-        assert [(r["wave"], r["action_type"]) for r in later] == [
+        # A team is told when its turn opens (#341): the Doppelganger who copied
+        # the Werewolf sees the real Werewolf, and the Werewolf sees her.
+        told = me(night, "d")["night_results"]
+        assert [(r["wave"], r["action_type"]) for r in told] == [
             (1, "peek_player"),
             (2, "see_team"),
         ]
-        # The Doppelganger who copied the Werewolf sees the real Werewolf in her team view.
-        assert later[1]["revealed_info"]["teammate_names"] == [
+        assert told[1]["revealed_info"]["teammate_names"] == [
             public_name(night.users["w"])
         ]
+        (pack,) = me(night, "w")["night_results"]
+        assert pack["revealed_info"]["teammate_names"] == [
+            public_name(night.users["d"])
+        ]
+        night.fire_timer(2)
+        assert night.refresh().phase == Phase.DISCUSSION
+        assert me(night, "d")["night_results"] == told
 
     def test_a_doppelganger_who_copied_the_insomniac_gets_the_dawn_result(
         self, make_night

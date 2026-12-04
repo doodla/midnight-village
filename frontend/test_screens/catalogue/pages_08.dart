@@ -7,6 +7,9 @@ final _pages08 = <ScreenEntry>[
     '-waiting': const _NoMain(_waits, pumpTalkWaiting),
     '-wait-failing': const _NoMain(_waits, pumpTalkWaitFailing),
     '-offline': pumpTalkOffline,
+    '-results-seen-offline': pumpTalkResultsSeenOffline,
+    '-10-long-offline': pumpTalkTenLongOffline,
+    '-waiting-socket-down': const _NoMain(_waits, pumpTalkWaitingSocketDown),
   }),
   ..._rebuilt('08-talk', '08-talk.png', {
     '': pumpTalkSeer,

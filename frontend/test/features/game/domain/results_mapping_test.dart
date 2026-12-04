@@ -97,6 +97,25 @@ void main() {
       final player = results.players.first;
       expect(player.voteTargetId, isNull);
       expect(player.voteTargetName, isNull);
+      expect(player.votedNoOne, isFalse, reason: 'no vote');
+    });
+
+    test('voted_no_one is a vote for no one, not no vote', () async {
+      final results = await _resultsFor(
+        serverResults(
+          players: [
+            ResultSeat(
+              defaultSeats[0],
+              originalRole: 'Villager',
+              votedNoOne: true,
+            ),
+            _seat(1),
+          ],
+        ),
+      );
+      expect(results.players[0].votedNoOne, isTrue);
+      expect(results.players[0].voteTargetId, isNull);
+      expect(results.players[1].votedNoOne, isFalse);
     });
   });
 

@@ -386,7 +386,9 @@ class _DebugToolbarScreenState extends ConsumerState<DebugToolbarScreen> {
           const SizedBox(height: 8),
           const Text('Votes:'),
           for (final entry in oracle.votes.entries)
-            Text('  ${entry.key} → ${entry.value ?? "—"}'),
+            Text(
+              '  ${entry.key} → ${entry.value ?? (oracle.voteNoOne[entry.key] == true ? "no one" : "—")}',
+            ),
           if (oracle.results != null) ...[
             const SizedBox(height: 8),
             Text('Winners: ${oracle.results!.winningTeams.join(", ")}'),

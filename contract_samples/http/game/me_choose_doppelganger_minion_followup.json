@@ -117,6 +117,17 @@
         "role": "Minion",
         "copied_role": "Minion"
       }
+    },
+    {
+      "wave": 1,
+      "action_type": "see_team",
+      "revealed_info": {
+        "teammate_names": [
+          "Cleo",
+          "Esme"
+        ],
+        "role_acting_as": "Minion"
+      }
     }
   ],
   "night_results_seen": 0,

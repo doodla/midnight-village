@@ -87,9 +87,10 @@ class _VotePageState extends ConsumerState<VotePage> {
     return VoteView(
       me: vote == null ? _me : _me.withVote(vote),
       clock: Countdown.held(widget.secondsLeft),
-      onPick: (id) => setState(() => _vote = MyVote.local(id, locked: false)),
-      onLock: (id) {
-        setState(() => _vote = MyVote.local(id, locked: true));
+      onPick: (choice) =>
+          setState(() => _vote = MyVote.local(choice.playerId, locked: false)),
+      onLock: (choice) {
+        setState(() => _vote = MyVote.local(choice.playerId, locked: true));
         ref.read(learnedCuesProvider.notifier).learn(Cue.voteLock);
       },
     );

@@ -78,7 +78,7 @@ class GameService {
   Future<StageReply> _stage(
     Door door,
     String path,
-    Map<String, Object> body,
+    Map<String, Object?> body,
   ) async {
     try {
       final response = await _client.post<Map<String, dynamic>>(

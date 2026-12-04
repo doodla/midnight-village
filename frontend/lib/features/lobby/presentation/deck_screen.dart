@@ -118,7 +118,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     void close() => ref.read(localStepsProvider.notifier).closeDeck();
     // Back returns to 02, as "Done" does (also while the lobby is read).
     if (lobby == null) {
-      // Read until it answers; "One moment" while it cannot be.
+      // Read until it answers; the lantern out while it cannot be.
       return BackHandler(
         onBack: close,
         child: DressScope(

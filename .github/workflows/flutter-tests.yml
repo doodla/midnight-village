@@ -39,6 +39,9 @@ on:
         description: "Regenerate golden baselines"
         type: boolean
         default: false
+  # every app break once a night, not only those a change reaches
+  schedule:
+    - cron: "17 3 * * *"
 
 # A newer push to the same pull request cancels the run still in progress (never on main).
 concurrency:
@@ -91,13 +94,13 @@ jobs:
       - name: Generated code is current
         run: just gen-check
 
-      # Each of the app's deliberate breaks, in a copy of the tree, must fail its
-      # guard's tests (tool/breaks_app.py; the server's run in "Backend Checks").
+      # Each app break this change reaches (every one at night), in a copy of the tree,
+      # must fail its guard's tests (tool/breaks_app.py; the server's: "Backend Checks").
       - name: The app's guards bite
         if: ${{ !cancelled() }}
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
-        run: just prove-guards --runner flutter
+        run: just prove-guards --runner flutter --reached
 
   # ─── Release has no debug toolbar ──────────────────────────────────────────
   # Builds the web app with no --dart-define (what a forgotten flag gives) and

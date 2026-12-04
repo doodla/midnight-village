@@ -2,7 +2,9 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
+import '../../helpers/sheet/sheet_data.dart';
 import 'copy_rules.dart';
 
 // Every state of every screen in docs/specs/frontend/first-time-play.md
@@ -50,6 +52,19 @@ final _windowOne = <String, List<Object>>{
     if (value.length == 1) 'copied, then $key': [NightCopy.copied, ...value],
 };
 
+/// The team a role is told when it wakes, under its name at night (#341),
+/// under the prompt the server sent that role.
+final _team = <String, (String, List<Object>)>{
+  'Werewolves': ('werewolf_pack', [NightCopy.werewolvesWithYou]),
+  'Minion': ('minion', [NightCopy.werewolves]),
+  'Minion, none': ('minion', [SawCopy.noWerewolves]),
+  'Masons': ('mason', [NightCopy.masonsWithYou]),
+  'Mason alone': ('mason', [SawCopy.onlyYou]),
+};
+
+NightPrompt _promptOf(String role) =>
+    ChoosePrompt.fromMe(recordedMe('me_choose_prompt_$role')).kind;
+
 /// "You" on the board, with the board's title (the prompt's): each prompt's
 /// instruction, the Doppelganger's page once her copy is back, and window
 /// 2's second page under any prompt's title.
@@ -64,6 +79,15 @@ final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'window 2 page 2, $key, ${prompt.name}': (prompt, value),
+  for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
+    'team, $team': (_promptOf(role), [...told, _promptOf(role).instruction]),
+    'copied, then team, $team': (_promptOf(role), [NightCopy.copied, ...told]),
+    for (final MapEntry(:key, :value) in _windowOne.entries)
+      'team, $team, window 2 page 2, $key': (
+        _promptOf(role),
+        [...told, _promptOf(role).instruction, ...value],
+      ),
+  },
 };
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
@@ -436,22 +460,38 @@ final screens = <String, Screen>{
   ),
   '09 Vote': (
     states: {
+      // No one is always the last row.
       for (final label in <Object>[
         VoteCopy.pickName,
-        VoteCopy.lockIn,
-        VoteCopy.locked,
+        VoteCopy.voteFor,
+        VoteCopy.changeTo,
       ])
         '$label': [
           headline(VoteCopy.headline),
           button(label),
           text(VoteCopy.progress),
+          text(VoteCopy.noOne),
         ],
+      // "No one" stands in the button's name, as a player's name does.
+      'no one picked': [
+        headline(VoteCopy.headline),
+        button(VoteCopy.voteFor),
+        text(VoteCopy.progress),
+        text(VoteCopy.noOne),
+      ],
+      // Given: the plaque rests as a check and the count, no button.
+      'given': [
+        headline(VoteCopy.headline),
+        text(VoteCopy.progress),
+        text(VoteCopy.noOne),
+      ],
       // Practice players among the rows, each tagged.
       'practice players at the table': [
         headline(VoteCopy.headline),
-        button(VoteCopy.lockIn),
+        button(VoteCopy.voteFor),
         text(VoteCopy.progress),
         text(TableCopy.practice),
+        text(VoteCopy.noOne),
       ],
     },
   ),
@@ -565,7 +605,6 @@ final banners = <(String, String?)>[
   (BannerCopy.notSent, BannerCopy.tryAgain),
   (BannerCopy.cannotLeave, null),
   (BannerCopy.offline, null),
-  (BannerCopy.slow, null),
   (BannerCopy.leftGame, BannerCopy.goHome),
   (BannerCopy.copied, null),
   (BannerCopy.deckDoesNotFit, null),
@@ -587,6 +626,9 @@ final spoken = [
   EndCopy.wonWord,
   EndCopy.votes,
   EndCopy.middle,
+  // 09's given row, and its button's name when it is no one.
+  VoteCopy.voted,
+  VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,
   NightStoryCopy.cardDown,

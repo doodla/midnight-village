@@ -57,7 +57,12 @@ abstract final class EndBoardArt {
       LayeredSceneId.dawnGallows,
       Size(
         width,
-        EndMetrics.boardTopFor(screen.height, banner) + EndMetrics.roof,
+        EndMetrics.boardTopFor(
+              screen.height,
+              banner,
+              least: BannerSlice.leastTop(context, ''),
+            ) +
+            EndMetrics.roof,
       ),
     );
     for (final cut in SliceArt.all) {

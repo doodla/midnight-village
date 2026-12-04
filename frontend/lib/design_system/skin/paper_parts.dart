@@ -62,6 +62,26 @@ class PaperParts {
     this.lanternGlowAlpha = 0.5,
     this.foldShade = 0.18,
     this.flapLight = 0.12,
+    this.nightSky = const [
+      Color(0xFF12152A),
+      Color(0xFF14172F),
+      Color(0xFF171934),
+      Color(0xFF1B1D3D),
+      Color(0xFF202146),
+      Color(0xFF24244B),
+    ],
+    this.dawnSky = const [
+      Color(0xFF70606A),
+      Color(0xFFB2A5A4),
+      Color(0xFFD2C3BA),
+      Color(0xFFDDCEC3),
+      Color(0xFFD8CAC0),
+      Color(0xFFC8B9B3),
+    ],
+    this.sunGlow = const Color(0x66F2C27A),
+    this.sunGlowReach = 1.5,
+    this.sunShadow = const Color(0x552A2030),
+    this.sunCast = const Offset(0.025, 0.035),
     this.squarePortraitFew = 84,
     this.squarePortraitMany = 64,
     this.squarePortraitLeast = 48,
@@ -253,6 +273,19 @@ class PaperParts {
   /// ink) and the flap a hair lighter (toward the ground's light), as shares.
   final double foldShade;
   final double flapLight;
+
+  /// The dawn's sky (`DawnSky`), top to bottom, the same number of colours
+  /// at night and at day: each moves from one to the other, the bottom's
+  /// first.
+  final List<Color> nightSky;
+  final List<Color> dawnSky;
+
+  /// The climbing sun's warm glow at its centre, painted out to this many
+  /// times its disc; and its paper shadow, cast by this share of its box.
+  final Color sunGlow;
+  final double sunGlowReach;
+  final Color sunShadow;
+  final Offset sunCast;
 
   /// 08's deck portraits: the widest, with six roles or fewer and with more;
   /// the least that still reads as a face (below it the cards become

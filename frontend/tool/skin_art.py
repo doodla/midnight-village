@@ -6,7 +6,7 @@
 # ///
 """Make Shadow paper's phone-sized art from the originals in docs/design/art/.
 
-    uv run --with pillow python tool/skin_art.py
+    uv run tool/skin_art.py
 
 (`just skin-art`, from frontend/.) Writes
 assets/skins/shadow_paper/{roles,tokens,scenes}/<name>.webp: each original
@@ -51,6 +51,9 @@ QUALITY = 75
 LAYER_QUALITY = 80
 # The layered scenes' canvases (the flat picture each was cut from), in pixels.
 CANVAS = {"night_village": (768, 1024), "dawn_gallows": (1024, 768)}
+# A layer drawn smaller than its cut, about the cut's centre: the night's moon
+# beside the dawn's sun (owner, 4 December 2026).
+LAYER_SCALE = {("night_village", "moon"): 0.85}
 
 
 def _jobs():
@@ -131,6 +134,15 @@ def _layers() -> None:
             box = (0, 0, *im.size)
         assert box is not None, f"{src} is empty"
         im = im.crop(box)
+        if scale := LAYER_SCALE.get((scene, name)):
+            cut = im.size
+            im = im.resize(
+                (round(cut[0] * scale), round(cut[1] * scale)), Image.Resampling.LANCZOS
+            )
+            box = (
+                box[0] + (cut[0] - im.width) // 2,
+                box[1] + (cut[1] - im.height) // 2,
+            )
         path = OUT / "layers" / scene / f"{name}.webp"
         path.parent.mkdir(parents=True, exist_ok=True)
         im.save(path, "WEBP", method=6, quality=LAYER_QUALITY, alpha_quality=100)
@@ -189,10 +201,29 @@ def _end() -> None:
         print(f"end/{name}.webp  size {im.width}x{im.height}")
 
 
+# The dawn's own pieces (docs/design/art/dawn/*.png; PROVENANCE.md there) ->
+# assets/skins/shadow_paper/dawn/<name>.webp at the master's size: the sun is
+# drawn up to a quarter of the 390 design pixels wide. (master, alpha kept,
+# quality)
+DAWN = [("sun_warm", True, LAYER_QUALITY)]
+
+
+def _dawn() -> None:
+    folder = OUT / "dawn"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, alpha, quality in DAWN:
+        im = Image.open(ART / "dawn" / f"{name}.png")
+        im = im.convert("RGBA" if alpha else "RGB")
+        extra = {"alpha_quality": 100} if alpha else {}
+        im.save(folder / f"{name}.webp", "WEBP", method=6, quality=quality, **extra)
+        print(f"dawn/{name}.webp  size {im.width}x{im.height}")
+
+
 def main() -> None:
     _layers()
     _end()
     _faces()
+    _dawn()
     for src, folder, name, size in _jobs():
         im = Image.open(src).convert("RGB")
         if im.size != size:

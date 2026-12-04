@@ -26,6 +26,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
+import '../../../helpers/said.dart';
 
 // 08 Talk and 09 Vote through the real shell, on a phone of recorded game 7
 // (Ana, the Seer and the host) unless a test says: every answer a recorded
@@ -60,14 +61,22 @@ const _everything = {...Cue.values};
 void _answerAck(ShellSetup s) =>
     s.answerPost('/night-results/seen/', 'game/night_results_seen');
 
-/// Locked on [name]: that slip lifted and sealed, not dimmed; every other
-/// slip dimmed and not picked.
-void _expectLockedOn(WidgetTester tester, String name) {
+/// Given to [name]: that slip lifted and sealed; every other slip as it
+/// was, in full colour and still tappable.
+void _expectGivenTo(WidgetTester tester, String name) {
   for (final row in tester.widgetList<VoteSlip>(find.byType(VoteSlip))) {
     final mine = row.name == name;
     expect(row.picked, mine, reason: row.name);
-    expect(row.dimmed, !mine, reason: row.name);
+    expect(row.sealed, mine, reason: row.name);
+    expect(row.dimmed, isFalse, reason: row.name);
+    expect(row.onTap, isNotNull, reason: row.name);
   }
+}
+
+/// The foot at rest after a vote is given: a check and [count], no button.
+void _expectAtRest(WidgetTester tester, String count) {
+  expect(_phase(tester), ButtonPhase.done);
+  expect(_button(tester), count);
 }
 
 void main() {
@@ -264,7 +273,7 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       expect(find.text(BannerCopy.tryAgain), findsNothing);
       await s.close(tester);
     });
@@ -281,7 +290,7 @@ void main() {
       s.failPost('/ready/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_button(tester), CommonCopy.readyDone, reason: 'still shown');
 
       s.answerPost('/ready/', 'game/ready_talk');
@@ -292,7 +301,7 @@ void main() {
       final bodies = _bodies(s, '/ready/');
       expect(bodies, hasLength(2));
       expect(bodies.last, bodies.first);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 
@@ -454,20 +463,28 @@ void main() {
       expect(sky.countdown?.secondsNow, 14);
       final rows = tester.widgetList<VoteSlip>(find.byType(VoteSlip));
       // Every other player; this phone's own name is never listed.
-      expect(rows.map((r) => r.name), ['Ben', 'Cleo', 'Dev', 'Esme']);
+      // No one is always the last row.
+      expect(rows.map((r) => r.name), [
+        'Ben',
+        'Cleo',
+        'Dev',
+        'Esme',
+        VoteCopy.noOne,
+      ]);
+      expect(rows.last.noOne, isTrue);
       expect(rows.any((r) => r.picked), isFalse, reason: 'nothing chosen');
       expect(_button(tester), VoteCopy.pickName);
       expect(_phase(tester), ButtonPhase.locked, reason: 'says what unlocks');
-      expect(find.text('0 of 5 locked'), findsOneWidget);
+      expect(find.text('0 of 5 voted'), findsOneWidget);
 
       s.ws.addServerEvent(ContractSamples.map('ws/game/progress_vote'));
       await s.settle(tester);
-      expect(find.text('1 of 5 locked'), findsOneWidget);
+      expect(find.text('1 of 5 voted'), findsOneWidget);
       await s.close(tester);
     });
 
-    testWidgets('pick, then lock: both show on the tap; the lock goes after '
-        'the pick; "Locked" dims every row alike; the cue is learned', (
+    testWidgets('pick, then vote: both show on the tap; the vote goes after '
+        'the pick; the row is sealed, the others stay; the cue is learned', (
       tester,
     ) async {
       final me = recordedMe('me_voting_unpicked');
@@ -486,18 +503,16 @@ void main() {
       await pressLikeAFinger(tester, find.text(sheet.cleo.name));
       await tester.pump();
       expect(_row(tester, sheet.cleo.name).picked, isTrue);
-      expect(_button(tester), 'Lock in Cleo');
+      expect(_button(tester), 'Vote for Cleo');
       expect(_phase(tester), ButtonPhase.ready);
 
       s.answerPost('/vote/', 'game/vote_locked');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 10));
-      expect(_button(tester), VoteCopy.locked);
-      expect(_phase(tester), ButtonPhase.done);
-      _expectLockedOn(tester, sheet.cleo.name);
-      expect(find.text('1 of 5 locked'), findsOneWidget, reason: 'counted');
-      expect(s.posts('/vote/'), 1, reason: 'the lock waits for the pick');
+      _expectAtRest(tester, '1 of 5 voted');
+      _expectGivenTo(tester, sheet.cleo.name);
+      expect(s.posts('/vote/'), 1, reason: 'the vote waits for the pick');
 
       replies.release();
       await s.settle(tester);
@@ -511,16 +526,86 @@ void main() {
         },
         {'target_player_id': sheet.cleo.id, 'lock': true, 'stage': me['stage']},
       ]);
-      expect(_button(tester), VoteCopy.locked);
+      _expectAtRest(tester, '1 of 5 voted');
       final container = ProviderScope.containerOf(
         tester.element(find.byType(VoteScreen)),
       );
       expect(container.read(learnedCuesProvider), contains(Cue.voteLock));
 
-      // Locked is final: a tap on a row sends nothing.
+      // A tap on another row after the vote only lifts it: nothing is sent
+      // until "Change to".
       await pressLikeAFinger(tester, find.text(sheet.ben.name));
       await s.settle(tester);
       expect(s.posts('/vote/'), 2);
+      expect(_button(tester), 'Change to Ben');
+      await s.close(tester);
+    });
+
+    testWidgets('a given vote changes: another row lifts, "Change to {name}" '
+        'moves the seal; to no one and back', (tester) async {
+      final me = recordedMe('me_voting_locked');
+      final s = await ShellSetup.pump(tester, me, learned: _everything);
+      await s.settle(tester);
+      _expectGivenTo(tester, sheet.cleo.name);
+      _expectAtRest(tester, '1 of 5 voted');
+
+      // Tapping the given row changes nothing.
+      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await s.settle(tester);
+      _expectAtRest(tester, '1 of 5 voted');
+
+      await pressLikeAFinger(tester, find.text(sheet.ben.name));
+      await s.settle(tester);
+      expect(_row(tester, sheet.ben.name).picked, isTrue);
+      expect(_row(tester, sheet.cleo.name).sealed, isTrue, reason: 'still');
+      expect(_button(tester), 'Change to Ben');
+      expect(_phase(tester), ButtonPhase.ready);
+      // Back on the given row: the change is let go, nothing sent.
+      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await s.settle(tester);
+      _expectAtRest(tester, '1 of 5 voted');
+      expect(s.posts('/vote/'), 0);
+
+      await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
+      await s.settle(tester);
+      expect(_button(tester), 'Change to no one');
+      s.answerPost('/vote/', 'game/vote_no_one');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await s.settle(tester);
+      _expectGivenTo(tester, VoteCopy.noOne);
+      _expectAtRest(tester, '2 of 5 voted');
+
+      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await s.settle(tester);
+      expect(_button(tester), 'Change to Cleo');
+      s.answerPost('/vote/', 'game/vote_moved');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await s.settle(tester);
+      _expectGivenTo(tester, sheet.cleo.name);
+      expect(_bodies(s, '/vote/'), [
+        {'target_player_id': null, 'lock': true, 'stage': me['stage']},
+        {'target_player_id': sheet.cleo.id, 'lock': true, 'stage': me['stage']},
+      ]);
+      await s.close(tester);
+    });
+
+    testWidgets('no one is picked and given as any row is', (tester) async {
+      final me = recordedMe('me_voting_unpicked');
+      final s = await ShellSetup.pump(tester, me, learned: _everything);
+      await s.settle(tester);
+      s.answerPost('/vote/', 'game/vote_picked_no_one');
+      await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
+      await s.settle(tester);
+      expect(_row(tester, VoteCopy.noOne).picked, isTrue);
+      expect(_button(tester), 'Vote for no one');
+      s.answerPost('/vote/', 'game/vote_no_one');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await s.settle(tester);
+      _expectGivenTo(tester, VoteCopy.noOne);
+      expect(_bodies(s, '/vote/'), [
+        {'target_player_id': null, 'lock': false, 'stage': me['stage']},
+        {'target_player_id': null, 'lock': true, 'stage': me['stage']},
+      ]);
       await s.close(tester);
     });
 
@@ -547,25 +632,35 @@ void main() {
       await s.settle(tester);
       expect(_row(tester, other.name).picked, isTrue);
       expect(_row(tester, first.name).picked, isFalse);
-      expect(_button(tester), 'Lock in ${other.name}');
+      expect(_button(tester), 'Vote for ${other.name}');
       await s.close(tester);
     });
 
-    testWidgets('a restart reads its own vote from /me/: picked, or locked', (
-      tester,
-    ) async {
+    testWidgets('a restart reads its own vote from /me/: picked, given, or '
+        'no one', (tester) async {
       var s = await ShellSetup.pump(tester, recordedMe('me_voting_picked'));
       await s.settle(tester);
       expect(_row(tester, sheet.cleo.name).picked, isTrue);
-      expect(_button(tester), 'Lock in Cleo');
+      expect(_button(tester), 'Vote for Cleo');
       await s.close(tester);
 
       s = await ShellSetup.pump(tester, recordedMe('me_voting_locked'));
       await s.settle(tester);
-      expect(_button(tester), VoteCopy.locked);
-      _expectLockedOn(tester, sheet.cleo.name);
-      expect(find.text('1 of 5 locked'), findsOneWidget, reason: 'the server');
+      _expectAtRest(tester, '1 of 5 voted');
+      _expectGivenTo(tester, sheet.cleo.name);
       expect(s.posts('/vote/'), 0);
+      await s.close(tester);
+
+      s = await ShellSetup.pump(tester, recordedMe('me_voting_no_one'));
+      await s.settle(tester);
+      _expectGivenTo(tester, VoteCopy.noOne);
+      _expectAtRest(tester, '2 of 5 voted');
+      await s.close(tester);
+
+      s = await ShellSetup.pump(tester, recordedMe('me_voting_no_one_picked'));
+      await s.settle(tester);
+      expect(_row(tester, VoteCopy.noOne).picked, isTrue);
+      expect(_button(tester), 'Vote for no one');
       await s.close(tester);
     });
 
@@ -597,8 +692,8 @@ void main() {
       s.failPost('/vote/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
-      expect(_button(tester), VoteCopy.locked, reason: 'still shown');
+      expect(said(BannerCopy.notSent), findsOneWidget);
+      expect(_phase(tester), ButtonPhase.done, reason: 'still shown');
 
       s.answerPost('/vote/', 'game/vote_locked');
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
@@ -606,7 +701,7 @@ void main() {
       final bodies = _bodies(s, '/vote/');
       expect(bodies, hasLength(2));
       expect(bodies.last, bodies.first);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 

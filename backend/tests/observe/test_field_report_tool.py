@@ -46,6 +46,8 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "No recent cause x2, counted, not timed:" in printed
     assert "1 database waking, in 1 of 1 summaries" in printed
     assert "412 s after the phone's last request" in printed
+    assert "froze for a second or more: 1 phone of 1 measured, worst 1.4 s" in printed
+    assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
 
 
 def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() -> None:
@@ -156,6 +158,61 @@ def test_groups_left_out_are_counted_in_the_text() -> None:
 
     assert printed.count("\nbuild ") == 2
     assert "3 more groups left out (5 in all)" in printed
+
+
+def test_stalls_and_restarts_are_said_in_plain_words_at_the_top_and_per_group() -> None:
+    rows = [
+        made_row("14ac810aa", "skwasm", 4, 4, isolated=True),
+        made_row("14ac810aa", "skwasm", 4, 3, isolated=True),
+        made_row("14ac810aa", "skwasm", 4, 2, isolated=True),
+        made_row("8279a87bb", "canvaskit", 4, 1),
+    ]
+    rows[0].body["stalls"] = {"tasks": 3, "frames": 1, "worst": 4200.0}
+    rows[0].body["restart"] = "died"
+    rows[1].body["stalls"] = {"tasks": 0, "frames": 0, "worst": 0.0}
+    rows[1].body["restart"] = "reloaded"
+    rows[2].body["restart"] = "discarded"
+    del rows[2].body["stalls"]
+    rows[3].body["stalls"] = {"frames": 1, "worst": 1100.0}
+
+    printed = field_report.text(report.build(rows))
+
+    top = printed.split("\nTaps,")[0]
+    assert (
+        "  froze for a second or more: 2 phones of 3 measured, worst 4.2 s "
+        "(2 frames, 3 tasks)"
+    ) in top
+    assert "  came back after the page died: 1" in top
+    assert "  came back after the page was reloaded: 1" in top
+    assert "  came back after the browser dropped the page: 1" in top
+    own = printed.split("build 14ac810 · skwasm (own thread)")[1].split("build ")[0]
+    assert (
+        "  froze for a second or more: 1 phone of 2 measured, worst 4.2 s "
+        "(1 frame, 3 tasks)"
+    ) in own
+    assert "  came back after the page died: 1" in own
+    other = printed.split("build 8279a87 · canvaskit")[1]
+    assert "froze for a second or more: 1 phone of 1 measured, worst 1.1 s" in other
+    assert "came back" not in other.split("  Taps")[0]
+
+
+def test_a_report_with_no_stalls_measured_says_nothing_of_them() -> None:
+    row = made_row("14ac810aa", "skwasm", 4, 1)
+    del row.body["stalls"]
+
+    printed = field_report.text(report.build([row]))
+
+    assert "froze" not in printed
+    assert "came back" not in printed
+
+
+def test_phones_that_measured_and_never_froze_are_said_to() -> None:
+    row = made_row("14ac810aa", "skwasm", 4, 1)
+    row.body["stalls"] = {"tasks": 0, "frames": 0, "worst": 0.0}
+
+    printed = field_report.text(report.build([row]))
+
+    assert "froze for a second or more: 0 phones of 1 measured\n" in printed
 
 
 def test_a_filtered_report_says_what_it_was_filtered_to() -> None:

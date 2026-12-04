@@ -27,7 +27,8 @@ screen gallery, films and the cold-read pack). Server payloads in tests:
 ## The screen sweep
 
 Every state in `frontend/test_screens/screen_catalogue.dart` is reached through the server's own
-payloads and swept (`frontend/test/helpers/screen_sweep.dart`) at every phone and text size:
+payloads and swept (`frontend/test/helpers/screen_sweep.dart`) at every phone and text size
+(one phone, `sweepInsetSize`, under a status bar `sweepTopInset` tall):
 nothing overflows, throws or is cut, every name is whole and uncovered, the main action is on
 screen, unscrolled and uncovered, and everything a finger can tap or hold is 48 to touch where
 the finger lands and said and pressed by a screen reader (`frontend/test/helpers/reach.dart`,

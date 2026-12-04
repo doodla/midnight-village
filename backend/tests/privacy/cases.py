@@ -433,8 +433,9 @@ def cases() -> list[Any]:
     """For each viewer: its cover (``covers``; the first case also moves a vote onto
     the viewer), its one case at the smallest table (``small``: no vote moves, as the
     third seat on is the viewer itself), the far seat's one case (``far``), and for the host and seat 1
-    holding each role a hit and a blind pick where the deal allows one, and a
-    Doppelganger copying each role whose pick reads nothing."""
+    holding each role a hit and a blind pick where the deal allows one, a
+    Doppelganger copying each role whose pick reads nothing, and a case of the cover
+    of a Doppelganger copying each role that sees its team (#341)."""
     out = []
     for label, _, plans in covers():
         for n, plan in enumerate(plans):
@@ -457,4 +458,9 @@ def cases() -> list[Any]:
                 f"{name}: no blind-pick for a Doppelganger as {role}"
             )
             out.append(case("blind-pick", plan, "copied"))
+        for turn, role in enumerate(sorted(r for r in ROLE_REGISTRY if kin_of(r))):
+            plans = cover(*copying(role, turn, seat), seat)
+            plan = next((p for p in plans if p.viewer_role() == role), None)
+            assert plan is not None, f"{name}: no cover case copies a {role}"
+            out.append(case("cover", plan, "copied-team"))
     return out
