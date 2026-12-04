@@ -18,7 +18,7 @@ import 'truncated_text.dart';
 //   lit, its glow keep off every piece of the kit, every word drawn and
 //   every tap target, other than what it hangs inside;
 // - its cord starts at a real edge: the top of the screen, or a band's,
-//   a title's or the cobbles' edge (`LanternEdge`);
+//   a title's, the body's shown foot or the cobbles' edge (`LanternEdge`);
 // - "Try again" and the lantern are one sign: never more than one gap
 //   (`Space.md`) apart;
 // - one lantern at a time.

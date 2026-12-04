@@ -20,7 +20,8 @@ void main() {
       .widget<SlideTransition>(
         find.descendant(
           of: within ?? find.byType(HangingLantern),
-          matching: find.byType(SlideTransition),
+          matching: find.byType(SlideTransition, skipOffstage: false),
+          skipOffstage: false,
         ),
       )
       .position
@@ -41,8 +42,10 @@ void main() {
       'moment, so a quick load never flashes one', (tester) async {
     await pumpSkinned(tester, const Waiting());
     expect(drop(tester), -1, reason: 'still up behind its edge');
+    expect(find.byType(PaperLantern), findsNothing, reason: 'nor drawn');
     await tester.pump(Motion.signAfter - const Duration(milliseconds: 1));
     expect(drop(tester), -1);
+    expect(find.byType(PaperLantern), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

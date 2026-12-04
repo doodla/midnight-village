@@ -186,45 +186,50 @@ class _HangingLanternState extends State<HangingLantern>
                 height: HangingLantern.heightOn(cord),
                 child: ClipRect(
                   clipper: const _BelowEdge(),
-                  child: SlideTransition(
-                    position: _drop.drive(
-                      Tween(
-                        begin: const Offset(0, -1),
-                        end: Offset.zero,
-                      ).chain(CurveTween(curve: Motion.curve)),
-                    ),
-                    child: RotationTransition(
-                      alignment: Alignment.topCenter,
-                      turns: _settle.drive(_Settling(_from)),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Ambient.continuous(
-                            still: 0,
-                            period: Motion.swing,
-                            curve: Curves.linear,
-                            reverse: false,
-                            running: widget.lit && widget.down,
-                            child: lantern,
-                            builder: (context, loop, child) {
-                              _loop = loop;
-                              return _Swing(
-                                turns: loop.drive(_Swinging(_scale)),
-                                child: child,
-                              );
-                            },
-                          ),
-                          if (!widget.lit)
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: _Smoke(
-                                  rise: _smoke,
-                                  cord: cord,
-                                  colour: context.ground.text,
+                  child: ListenableBuilder(
+                    listenable: _drop,
+                    builder: (context, child) =>
+                        Offstage(offstage: _drop.isDismissed, child: child),
+                    child: SlideTransition(
+                      position: _drop.drive(
+                        Tween(
+                          begin: const Offset(0, -1),
+                          end: Offset.zero,
+                        ).chain(CurveTween(curve: Motion.curve)),
+                      ),
+                      child: RotationTransition(
+                        alignment: Alignment.topCenter,
+                        turns: _settle.drive(_Settling(_from)),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Ambient.continuous(
+                              still: 0,
+                              period: Motion.swing,
+                              curve: Curves.linear,
+                              reverse: false,
+                              running: widget.lit && widget.down,
+                              child: lantern,
+                              builder: (context, loop, child) {
+                                _loop = loop;
+                                return _Swing(
+                                  turns: loop.drive(_Swinging(_scale)),
+                                  child: child,
+                                );
+                              },
+                            ),
+                            if (!widget.lit)
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: _Smoke(
+                                    rise: _smoke,
+                                    cord: cord,
+                                    colour: context.ground.text,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

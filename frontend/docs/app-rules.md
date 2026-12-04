@@ -33,8 +33,8 @@ design-system builders, so a rule that is not bold is not quoted.
   never a bare ground.
 - No sign for the first 300 ms (`Motion.signAfter`), then one paper lantern let down on its cord, lit and swinging gently (`HangingLantern`), with no
   words however long; while a fetch fails the same lantern goes out beside one pinned "Try again" scrap, the same frame; nothing is held back for it.
-- The lantern's cord starts at a real edge (the screen's top, a band's foot, the title, the cobbles: `LanternEdge`), and the lantern never lies on a
-  card, a name or a control (`lantern_rules.dart`, every catalogue state at every sweep size).
+- The lantern's cord starts at a real edge (the screen's top, a band's foot, the title, the foot of what the body shows, the cobbles:
+  `LanternEdge`), and the lantern never lies on a card, a name or a control (`lantern_rules.dart`, every catalogue state at every sweep size).
 - Lost (a tap not sent, the server out of reach) is not said in words: `Notice` with `BannerCopy.notSent` or `BannerCopy.offline` is a `LostSign`.
   Where a retry exists, the lantern, out, and its pinned "Try again" scrap hang side by side where the control was; else the screen's foot hangs the
   lantern, out, over its buttons (`LanternHook`).

@@ -415,12 +415,12 @@ class ScreenFrame extends StatelessWidget {
       fitsHeight
           ? Padding(
               padding: EdgeInsets.only(bottom: bottom),
-              child: top,
+              child: LanternEdge(child: top),
             )
           : _ScrollBody(
               fadeTo: _fade(context, colors),
               bottom: bottom,
-              child: top,
+              child: LanternEdge(child: top),
             ),
     );
   }
@@ -483,8 +483,8 @@ class ScreenFrame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // The body's foot is the edge the actions' lantern hangs
-                // from.
+                // The actions' lantern hangs from the foot of what the body
+                // shows, or where the body is cut off when it runs on.
                 Expanded(child: LanternEdge(child: main)),
                 if (actions.isNotEmpty &&
                     !(actionsFollow && topArtLayout == TopArtLayout.fill))
