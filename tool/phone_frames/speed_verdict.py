@@ -23,7 +23,8 @@ honest: other jobs' load lands on random runs, and no same-code runs were taken 
 
 Per moment it prints better / level / worse, the median and range of each side and
 the gap, under one rule (verdict.RULE); "level" says no measurable difference. Then
-one sentence for the owner, and the same in `verdict.json` and `verdict.md` beside the
+one line across all moments (verdict.across: how many lean each way, and the odds)
+and one sentence for the owner, and the same in `verdict.json` and `verdict.md` beside the
 runs. A run whose step was lost (moments.Lost: a hold that did not register, a tap that
 sent nothing, an answer that never came) keeps no number from that step on, and is
 replaced once a side; a moment still short of N numbers a side is "not measured", with
@@ -373,10 +374,12 @@ def main(argv):
     rows = verdict.compare(chosen, pool["base"], pool["head"], args.runs)
     text = verdict.table(rows, base.label, head.label)
     said = verdict.sentence(rows)
+    lean = verdict.across(rows)
+    leans = f"\n\n{lean['line']}" if lean["line"] else ""
     minutes = (time.monotonic() - started) / 60
     print()
     print(text)
-    print(f"\nRule: {verdict.RULE}.")
+    print(f"\nRule: {verdict.RULE}.{leans}")
     print(f"\n{said}")
     print(
         f"\n[speed-verdict] {minutes:.0f} min; {len(good['base'])}+{len(good['head'])}"
@@ -391,6 +394,7 @@ def main(argv):
         "order": done,
         "rule": verdict.RULE,
         "rows": rows,
+        "across": lean,
         "sentence": said,
         "minutes": round(minutes, 1),
         "runs": {k: s.runs for k, s in sides.items()},
@@ -398,7 +402,7 @@ def main(argv):
     write(out / "verdict.json", result)
     (out / "verdict.md").write_text(
         f"base {base.label}, head {head.label}, {args.runs} runs a side, CPU {args.cpu}x\n\n"
-        f"```\n{text}\n```\n\nRule: {verdict.RULE}.\n\n{said}\n"
+        f"```\n{text}\n```\n\nRule: {verdict.RULE}.{leans}\n\n{said}\n"
     )
     return exit_code(rows)
 
