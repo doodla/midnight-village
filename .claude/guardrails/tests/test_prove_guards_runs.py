@@ -102,8 +102,32 @@ class ACatchIsAFailedAssertion(unittest.TestCase):
         self.assertEqual(v.flutter(1, "Some tests failed.", "f")[0], "broken")
         self.assertEqual(v.flutter(1, "Expected: <1>\n Actual: <2>", "f")[0], "killed")
 
+    def test_a_flutter_break_that_names_its_line_dies_only_on_it(self):
+        said = "Expected: empty\n Actual: ['at rest a face is up: ...']"
+        self.assertEqual(v.flutter(1, said, "f", "at rest a face is up")[0], "killed")
+        other = "Expected: empty\n Actual: ['takes a finger at 58x19']"
+        self.assertEqual(v.flutter(1, other, "f", "at rest a face is up")[0], "broken")
+
+    def test_a_named_line_flutter_wrapped_still_kills(self):
+        said = "Expected: empty\n Actual: ['OwnNightCard: held, the card shows no\nface. Fix']"
+        self.assertEqual(
+            v.flutter(1, said, "f", "held, the card shows no face")[0], "killed"
+        )
+
     def test_a_pass_is_a_survivor(self):
         self.assertEqual(v.backend(0, None, [KILLER])[0], "survived")
+
+    def test_the_runner_hands_a_flutter_break_its_named_line(self):
+        m = Break(
+            name="x",
+            promise="the-wall",
+            why="x",
+            edits=(),
+            tests=("frontend/test/x_test.dart",),
+            expect="at rest a face is up",
+        )
+        other = "Expected: empty\n Actual: ['takes a finger at 58x19']"
+        self.assertEqual(pg.judge(m, 1, other, "f", Path("."))[0], "broken")
 
 
 class AKillIsThePromisesOwnAssertion(unittest.TestCase):

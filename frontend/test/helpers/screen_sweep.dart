@@ -64,6 +64,12 @@ const sweepScales = [1.0, 1.3, 1.6];
 /// each (empty when it holds).
 typedef ScreenRule = List<String> Function(WidgetTester tester, Size screen);
 
+/// A rule a finger checks on the screen state (a hold, a press): what is
+/// wrong, one line each. It may leave the screen changed (a finger lifted, a
+/// result put away): [touchScreen] runs it on its own fresh pump of the
+/// state, in a test of its own, so no other rule sees what it did.
+typedef TouchRule = Future<List<String>> Function(WidgetTester tester);
+
 /// What a screen state's main action is.
 class MainAction {
   /// The state shows its main action, an acting [PrimaryButton], held to
@@ -440,4 +446,38 @@ Future<List<String>> _mainActionProblems(WidgetTester tester) async {
     );
   }
   return problems;
+}
+
+/// Pumps the state [build] draws, fresh, on a phone of [size] (the mocks'
+/// one unless said) at text size [textScale], and runs the finger's [rule]
+/// on it. Returns every problem,
+/// with what the frames threw; empty when it holds. One test per rule: what
+/// the finger changes, no other rule sees.
+Future<List<String>> touchScreen(
+  WidgetTester tester,
+  Future<void> Function(WidgetTester tester) build,
+  TouchRule rule, {
+  Size? size,
+  double textScale = 1,
+  int settleFrames = 10,
+}) async {
+  final errors = <String>[];
+  final report = FlutterError.onError;
+  FlutterError.onError = (d) =>
+      errors.add(d.exceptionAsString().split('\n').first);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size ?? sweepSizes.last;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  try {
+    await build(tester);
+    for (var i = 0; i < settleFrames; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final problems = await rule(tester);
+    return [...problems, ...errors];
+  } finally {
+    FlutterError.onError = report;
+  }
 }

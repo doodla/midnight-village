@@ -220,7 +220,7 @@ def judge(m: Break, code: int, output: str, killer: str, folder: Path):
     if runner == "guardrails":
         return verdicts.guardrails(code, output, killer)
     if runner == "flutter":
-        return verdicts.flutter(code, output, killer)
+        return verdicts.flutter(code, output, killer, m.expect)
     return verdicts.command(code, output, m.expect, killer)
 
 

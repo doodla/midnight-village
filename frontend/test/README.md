@@ -33,11 +33,26 @@ screen, unscrolled and uncovered, and everything a finger can tap or hold is 48 
 the finger lands and said and pressed by a screen reader (`frontend/test/helpers/reach.dart`,
 from the tree a finger hits; its to-do, each piece at its size today:
 `frontend/test/screen_cases/reach_not_yet.dart`). The one opt-out is
-`SweepPlan.noMainAction(why)`. Every state is also held to the stage clock
+`SweepPlan.noMainAction(why)`. No word is broken across two lines (`brokenWordProblems`,
+`frontend/test/helpers/fit_checks.dart`), there is one amber plaque and no other amber, seen
+by what is painted, whatever paints it (`frontend/test/helpers/amber_rule.dart`, also held on
+every component sheet page by `fit_sweep_test.dart`), and a night board draws one own card,
+face down at rest (`ownCardAtRestProblems`, at every phone and text size: judged by what is
+drawn, no face is up but an opened result). What a finger checks is a `TouchRule`, run by
+`touchScreen` on a fresh pump in a test of its own, so it changes nothing another rule sees:
+on every night board state, on every phone and at its own text size, the board draws its own
+card, held it shows the board's face and let go hides it (`ownCardProblems`). A check that
+holds for every screen is a rule here, not a test of the one state its author remembered.
+Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest
 (`frontend/test/helpers/still_screen.dart`: no frame but from a source on `restSources`). A
 sweep renders in the screen's own dress (`sweep_dress_test.dart`). Every place the app waits
 and every request that can fail has a state in the catalogue.
+
+## How long the tests take
+
+`just flutter-test-times [top]` runs the suite and prints the slowest files and the run's total
+(`tool/test_times.py`, from the run's json report). Time a change that adds a slow file.
 
 ## Guards on the look
 
