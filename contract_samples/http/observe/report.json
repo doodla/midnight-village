@@ -225,6 +225,18 @@
       }
     ]
   },
+  "stalls": {
+    "measured": 1,
+    "with_any": 1,
+    "tasks": 1,
+    "frames": 2,
+    "worst": 1350.0
+  },
+  "restarts": {
+    "died": 0,
+    "reloaded": 0,
+    "discarded": 0
+  },
   "groups": 1,
   "groups_left_out": 0,
   "by": [
@@ -451,6 +463,18 @@
             "outside": 550.0
           }
         ]
+      },
+      "stalls": {
+        "measured": 1,
+        "with_any": 1,
+        "tasks": 1,
+        "frames": 2,
+        "worst": 1350.0
+      },
+      "restarts": {
+        "died": 0,
+        "reloaded": 0,
+        "discarded": 0
       }
     }
   ],
