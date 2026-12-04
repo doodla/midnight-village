@@ -51,6 +51,7 @@ with `frontend/tool/flutter_pin.sh`, which refuses anything but one exact versio
 | `Integration Tests` | `just test-integration-ci` |
 | `End-to-end Harness` | `just test-harness` |
 | `Web page smoke` | `just try-it-check` |
+| `Android build` | `just android-check` |
 <!-- end generated -->
 
 Not part of the wall: the release and live-check workflows, told in `docs/dev/deploy-vercel.md` and held by

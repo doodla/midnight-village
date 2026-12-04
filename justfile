@@ -543,3 +543,7 @@ try-it-check *args:
 # (frontend) Usage: just flutter-test-times [top]
 flutter-test-times *args:
     {{frontend_just}} flutter-test-times {{args}}
+
+# (frontend) GitHub's "Android build" runs it on every pull request. Same addresses as build-android.
+android-check *args:
+    {{frontend_just}} android-check {{args}}

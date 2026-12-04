@@ -10,7 +10,7 @@
 # Required checks (the job names; docs/dev/running-the-work.md has the settings call):
 #   "Analyze and Format", "Release has no debug toolbar", "Widget Tests",
 #   "Golden Tests", "Screens strict at 360", "Screens strict at 390",
-#   "Integration Tests", "End-to-end Harness", "Web page smoke"
+#   "Integration Tests", "End-to-end Harness", "Web page smoke", "Android build"
 # (the backend's is in backend-tests.yml: "Backend Checks"). No job has a paths
 # filter: a required check that does not start would block the merge for ever.
 #
@@ -130,6 +130,51 @@ jobs:
 
       - name: Bare build has no debug toolbar
         run: just check-release
+
+  # The Android app: the release APKs build with the pinned Flutter and Android tools,
+  # and are signed by the committed release key (fingerprint against assetlinks.json).
+  # The publish after a merge (android-download.yml) builds the same way.
+  android-build:
+    name: Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      API_ORIGIN: https://midnight-village-anthelion.vercel.app
+      PUBLIC_ORIGIN: https://midnight-village-app-anthelion.vercel.app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install just
+        uses: extractions/setup-just@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
+
+      - name: Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3  # v4.9.1
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: frontend/pubspec.yaml
+          cache: true
+          cache-key: "flutter-:version:-:os:"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Release APKs build and are signed by the release key
+        run: just android-check
 
   # ─── Widget Tests ──────────────────────────────────────────────────────────
   # In three parts side by side (`flutter test --total-shards 3`): the suite is
