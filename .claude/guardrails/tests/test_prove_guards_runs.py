@@ -518,5 +518,41 @@ class ABrokenRunSaysItsFirstError(unittest.TestCase):
         self.assertIn("No module named 'module_that_is_not_there'", result["tail"])
 
 
+class AVerdictIsTheTrees(unittest.TestCase):
+    """Issue #347: the suite runs shuffled, and a break's run stops at its first failure,
+    so a file whose cases crash and judge by turns gave a verdict by the dice. The same
+    tree must give the same verdict on every run, whatever seed the run is handed."""
+
+    def test_a_breaks_verdict_does_not_change_with_the_runs_seed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "backend/tests").mkdir(parents=True)
+            (root / "backend/tests/test_cases.py").write_text(
+                "import pytest\n\n\n"
+                '@pytest.mark.parametrize("case", range(6))\n'
+                "def test_a_case(case):\n"
+                "    if case % 2:\n"
+                '        raise LookupError("no such seat")\n'
+                '    assert False, "seat 1 learns"\n'
+            )
+            m = Break(
+                name="m",
+                promise="hidden-information",
+                why="w",
+                edits=(),
+                tests=("backend/tests/test_cases.py",),
+                expect="learns",
+            )
+            verdicts = set()
+            # seed 1 runs an even case first, seed 4 an odd one
+            for seed in (1, 4):
+                with mock.patch.dict(
+                    "os.environ", {"PYTEST_ADDOPTS": f"--randomly-seed={seed}"}
+                ):
+                    result = pg.run_one(m, root)
+                verdicts.add((result["status"], result["why"]))
+        self.assertEqual(verdicts, {("killed", "")})
+
+
 if __name__ == "__main__":
     unittest.main()

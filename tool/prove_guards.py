@@ -94,6 +94,12 @@ PYTEST = [
     "addopts=",
     "--nomigrations",
     "--strict-markers",
+    # in the file's order with one seed for every run: a run stops at its first failure,
+    # so a shuffle would make the verdict the dice's, not the tree's (#347)
+    "-p",
+    "randomly",
+    "--randomly-dont-reorganize",
+    "--randomly-seed=1",
 ]
 FLUTTER = ["--dart-define=ENV=dev", "--reporter", "failures-only"]
 JUNIT = "prove-guards-junit.xml"
