@@ -308,20 +308,20 @@ def share(a, b):
 
 class MapPage:
     """A page whose screen is drawn after its semantics: each crop shows the next
-    screen (a picture here is the words it shows)."""
+    screen (a picture here is the words it shows); `there`: the words in semantics."""
 
     measuring = False
     inflight = 0
     sent = ()
 
-    def __init__(self, screens):
-        self.screens = list(screens)
+    def __init__(self, screens, there):
+        self.screens, self.there = list(screens), there
         page = self
 
         class Inner:
             async def evaluate(self, js, arg=None):
                 if js == page_probe.FIND_ANY:
-                    return {**FOOTER, "role": "button"}
+                    return {**FOOTER, "role": "button"} if page.there else None
                 if "window.__pf.seen" in js:
                     return {"Play again": 1.0}
                 return 1e9
@@ -341,12 +341,12 @@ class MapPage:
         return "Play again"
 
 
-def mapped_end_board(after):
-    page = MapPage(["1 of 4 locked", *after])
+def mapped(screens, there=False, how="event"):
+    page = MapPage(screens, there)
     r = moments.Run(Args(), page, None, {}, False)
 
     async def trigger():
-        return None
+        page.there = True
 
     async def no_wait(_s):
         return None
@@ -357,7 +357,7 @@ def mapped_end_board(after):
         mock.patch.object(checks, "cut", lambda img, box, k=1.0: img),
         mock.patch.object(checks, "differs", share),
     ):
-        asyncio.run(r.event("end board", trigger, ["Play again"]))
+        asyncio.run(getattr(r, how)("end board", trigger, ["Play again"]))
     answer = r.expect["end board"]["answer"]
     return answer and base64.b64decode(answer["png"]).decode()
 
@@ -366,11 +366,15 @@ class MapAnswers(unittest.TestCase):
     def test_an_answer_in_semantics_before_it_is_drawn_is_kept_once_drawn(self):
         # g1 Drunk's end board: semantics said "Play again" while the vote still showed.
         after = ["4 of 4 locked", "4 of 4 locked", "Play again", "Play again"]
-        self.assertEqual(mapped_end_board(after), "Play again")
+        self.assertEqual(mapped(["1 of 4 locked", *after]), "Play again")
 
     def test_an_answer_that_never_changes_is_not_kept(self):
         with mock.patch.object(checks, "ANSWER_DRAWN_MOST", 0.2):
-            self.assertIsNone(mapped_end_board(["4 of 4 locked"]))
+            self.assertIsNone(mapped(["1 of 4 locked", "4 of 4 locked"]))
+
+    def test_an_answer_already_on_the_screen_before_the_step_is_kept(self):
+        # g1 Drunk's "night -> talk": a wait that checks the talk its last tap brought.
+        self.assertEqual(mapped(["Play again"], there=True, how="wait"), "Play again")
 
 
 class TheCommand(unittest.TestCase):

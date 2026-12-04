@@ -31,6 +31,9 @@ Each is built and served the way its link is (both settings are in the build's s
 The wasm build draws on a thread of its own (the drawing thread). causes.py prints
 `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
 a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
+First traced run of `/next/` (4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
+main thread 22 to 54 ms and the drawing thread 160 to 316 ms, nine tenths of it blocked on the graphics process
+(the lab's software drawing, so not a phone's number).
 
 ### What the lab can and cannot say
 

@@ -417,6 +417,9 @@ class Trace:
                 if file.startswith(lib):
                     return said + self.wasm.get(index, fn)
             return f"{file} {fn}"
+        file = url.rsplit("/", 1)[-1]
+        if file.startswith("skwasm"):
+            return "skwasm.js " + fn
         if "canvaskit" in url:
             return "canvaskit.js " + fn
         if url.endswith("main.dart.js") and self.map:

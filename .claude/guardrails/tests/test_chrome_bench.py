@@ -192,6 +192,15 @@ class SamplesTest(unittest.TestCase):
         self.assertEqual(
             tool.group_of("skwasm: SkCanvas::drawRect"), "drawing library: the rest"
         )
+        js = {
+            "codeType": "JS",
+            "url": "https://x/canvaskit/skwasm.js",
+            "functionName": "Mb",
+        }
+        self.assertEqual(t._label(js), "skwasm.js Mb")
+        self.assertEqual(
+            tool.group_of("skwasm.js Mb"), tool.group_of("canvaskit.js Mb")
+        )
 
     def test_a_source_map_names_the_dart_file_and_line(self):
         tool = load()

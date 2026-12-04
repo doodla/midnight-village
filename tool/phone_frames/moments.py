@@ -188,11 +188,14 @@ class Run:
         clip = {"x": box["x"], "y": box["y"], "width": box["w"], "height": box["h"]}
         return await self.P.page.screenshot(clip=clip, scale="css", type="png")
 
-    async def before(self):
+    async def before(self, markers):
         """Map pass: the screen before a step that brings another, so its answer is
-        kept only once drawn (checks.drawn)."""
+        kept only once drawn (checks.drawn); None if its words are already there."""
         if self.measuring:
             return None
+        for word in (m for m in markers if m[:1] not in ("!", "~", "=")):
+            if await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0]):
+                return None
         return checks.png(await self.P.page.screenshot(scale="css", type="png"))
 
     async def _answer(self, words, before):
@@ -227,12 +230,8 @@ class Run:
         if answer:
             answer["png"] = base64.b64encode(answer["png"]).decode()
         elif words and before is not None:
-            print(
-                f"[phone-frames] map: {name}: {words} never looked different from before"
-                f" it ({checks.ANSWER_DRAWN_MOST:.0f} s), so its answer cannot be checked"
-                " (only that the screen changed).",
-                flush=True,
-            )
+            why = f"{words} never looked different from before it"
+            print(f"[phone-frames] map: {name}: {why}: answer unchecked", flush=True)
         elif any(m[:1] not in ("!", "~", "=") for m in markers):
             # Words it waits for that never showed: the script's words are stale.
             print(
@@ -297,7 +296,7 @@ class Run:
         P = self.P
         if not self.measuring:
             await P.want(markers)
-            before = await self.before()
+            before = await self.before(markers)
             wall = time.time()
             await trigger()
             if await P.seen() is None:
@@ -328,7 +327,7 @@ class Run:
         P = self.P
         if not self.measuring:
             await P.want(markers)
-            before = await self.before()
+            before = await self.before(markers)
             wall = time.time()
             await trigger()
             if await P.seen() is None:
@@ -403,7 +402,7 @@ class Run:
             box = await P.find(pattern)
             self.boxes[name] = box
             await P.want(final)
-            before = await self.before() if screen else None
+            before = await self.before(final) if screen else None
             wall = time.time()
             # A screen reader's hold is a tap ("Activate to show").
             await P.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
