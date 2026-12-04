@@ -39,9 +39,12 @@ DATABASES = {
 
 # Effectively disable rate limiting for the harness (high ceiling beats removing
 # the class, since the guest view sets its throttle explicitly).
-REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
-    "sign_up": "1000000/minute",
-    "online_stats": "1000000/minute",
-    "field_summary": "1000000/minute",
-    "field_report": "1000000/minute",
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,
+    "DEFAULT_THROTTLE_RATES": {
+        "sign_up": "1000000/minute",
+        "online_stats": "1000000/minute",
+        "field_summary": "1000000/minute",
+        "field_report": "1000000/minute",
+    },
 }

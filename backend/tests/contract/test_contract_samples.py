@@ -78,6 +78,8 @@ def _differences(expected: dict[str, str], actual: dict[str, str]) -> list[str]:
     return problems
 
 
+# it records every sample: 29 s alone, and the shared 120 s cut it off under load
+@pytest.mark.timeout(600)
 def test_committed_samples_match_what_the_server_sends(
     django_capture_on_commit_callbacks: Any,
 ) -> None:

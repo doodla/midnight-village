@@ -12,75 +12,16 @@ from django.urls import reverse
 import pytest
 from rest_framework import status
 
-from apps.core.models import Lobby, LobbyMember, User
+from apps.core.models import User
 from apps.onuw import turns
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
 
-
-def _create_game(
-    players_roles: dict[str, str],
-    center_cards: list[str],
-    phase: str = Phase.NIGHT,
-    current_wave: int = 2,
-    host_username: str = "host_na",
-    extra_settings: dict | None = None,
-):
-    """
-    Create a game with specific role assignments.
-
-    Args:
-        players_roles: Mapping of username -> role name.
-        center_cards: List of 3 center card role names.
-        phase: Game phase.
-        current_wave: Current night window (1 = Doppelganger, 2 = everyone else).
-        host_username: Username for the host (first player).
-        extra_settings: Game settings merged over the defaults. The default sets
-            ``night_min_window_seconds`` to 0 so a window closes as soon as its
-            last actor submits (the minimum length has its own tests).
-
-    Returns:
-        (game, users_dict) where users_dict maps username -> User.
-    """
-    usernames = list(players_roles.keys())
-    users = {}
-    for uname in usernames:
-        users[uname] = User.objects.create_user(username=uname, password="pass")
-
-    host = users[usernames[0]]
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
-        settings={"roles": {}},
-    )
-    game_settings = {"roles": {}, "night_min_window_seconds": 0}
-    game_settings.update(extra_settings or {})
-    for user in users.values():
-        LobbyMember.objects.create(lobby=lobby, user=user)
-    lobby.status = Lobby.Status.IN_GAME
-    lobby.save()
-
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=phase,
-        current_wave=current_wave,
-        random_seed=42,
-        settings=game_settings,
-        center_cards=center_cards,
-    )
-
-    for uname, role in players_roles.items():
-        PlayerRole.objects.create(
-            game=game,
-            user=users[uname],
-            original_role=role,
-            current_role=role,
-        )
-
-    return game, users
+# A window closes as soon as its last actor submits (the minimum has its own tests).
+NIGHT_SETTINGS = {"roles": {}, "night_min_window_seconds": 0}
 
 
 def _action_url(game_id):
@@ -139,8 +80,11 @@ class TestNightActionSubmission:
 
     def test_seer_can_choose_a_player_to_look_at(self, api_client, db):
         """A Seer's choose of another player is stored as a look at that card."""
-        game, users = _create_game(
-            self.ROLES, center_cards=["Troublemaker", "Insomniac", "Villager"]
+        game, users, _ = seat_game(
+            self.ROLES,
+            ["Troublemaker", "Insomniac", "Villager"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         with _patch_channels():
@@ -156,7 +100,7 @@ class TestNightActionSubmission:
                 {
                     "wave": 2,
                     "action_type": "peek_player",
-                    "revealed_info": {"target_name": "Player", "role": "Werewolf"},
+                    "revealed_info": {"target_name": "Named p1_ww", "role": "Werewolf"},
                 }
             ],
             "chooses_left": 0,
@@ -169,8 +113,11 @@ class TestNightActionSubmission:
 
     def test_a_request_that_is_not_a_choose_is_refused(self, api_client, db):
         """Only ``choose`` exists at night: any other action type is a 400."""
-        game, users = _create_game(
-            self.ROLES, center_cards=["Troublemaker", "Insomniac", "Villager"]
+        game, users, _ = seat_game(
+            self.ROLES,
+            ["Troublemaker", "Insomniac", "Villager"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
         api_client.force_authenticate(user=users["host_seer"])
 
@@ -193,10 +140,11 @@ class TestNightActionSubmission:
         self, api_client, db
     ):
         """A Werewolf's choose in window 1 is taken like anyone's, and means nothing."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             self.ROLES,
-            center_cards=["Troublemaker", "Insomniac", "Villager"],
-            current_wave=1,
+            ["Troublemaker", "Insomniac", "Villager"],
+            wave=1,
+            settings=NIGHT_SETTINGS,
         )
 
         with _patch_channels():
@@ -212,8 +160,11 @@ class TestNightActionSubmission:
     ):
         """A phone chooses once in window 2: a second (answering a used-up prompt)
         is 409 ``already_chosen``; a resend of the first is the same 200."""
-        game, users = _create_game(
-            self.ROLES, center_cards=["Troublemaker", "Insomniac", "Villager"]
+        game, users, _ = seat_game(
+            self.ROLES,
+            ["Troublemaker", "Insomniac", "Villager"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
         seer = users["host_seer"]
         look = [{"player_id": users["p1_ww"].id}]
@@ -233,7 +184,7 @@ class TestNightActionSubmission:
 
     def test_non_player_gets_403(self, api_client, db):
         """A user not in the game gets 403."""
-        game, _users = _create_game(
+        game, _users, _ = seat_game(
             {
                 "host_np": "Seer",
                 "p1_np": "Werewolf",
@@ -241,7 +192,9 @@ class TestNightActionSubmission:
                 "p3_np": "Villager",
                 "p4_np": "Drunk",
             },
-            center_cards=["Troublemaker", "Insomniac", "Villager"],
+            ["Troublemaker", "Insomniac", "Villager"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
         outsider = User.objects.create_user(username="outsider_na", password="pass")
         api_client.force_authenticate(user=outsider)
@@ -262,7 +215,7 @@ class TestNightActionSubmission:
 
     def test_a_choose_after_the_night_names_a_stage_that_is_over(self, api_client, db):
         """A choose in the talk is 409 ``wrong_stage`` and stores nothing."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_wp": "Seer",
                 "p1_wp": "Werewolf",
@@ -270,9 +223,10 @@ class TestNightActionSubmission:
                 "p3_wp": "Villager",
                 "p4_wp": "Drunk",
             },
-            center_cards=["Troublemaker", "Insomniac", "Villager"],
+            ["Troublemaker", "Insomniac", "Villager"],
             phase=Phase.DISCUSSION,
-            current_wave=0,
+            wave=0,
+            settings=NIGHT_SETTINGS,
         )
 
         with _patch_channels():
@@ -294,7 +248,7 @@ class TestWaveAdvancement:
     def test_window_closes_when_every_phone_has_chosen(self, api_client, db):
         """Window 2 closes only once every phone with a choice has chosen, and no result is
         stored before that."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_aa": "Werewolf",
                 "p1_aa": "Werewolf",
@@ -302,8 +256,9 @@ class TestWaveAdvancement:
                 "p3_aa": "Robber",
                 "p4_aa": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
-            current_wave=2,
+            ["Drunk", "Insomniac", "Troublemaker"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         def submit(name, picks=None):
@@ -336,7 +291,7 @@ class TestWaveAdvancement:
 
     def test_host_can_force_advance_wave(self, api_client, db):
         """Host can close the window, auto-resolving non-submitters."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_fa": "Werewolf",
                 "p1_fa": "Werewolf",
@@ -344,8 +299,9 @@ class TestWaveAdvancement:
                 "p3_fa": "Robber",
                 "p4_fa": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
-            current_wave=2,
+            ["Drunk", "Insomniac", "Troublemaker"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         # Only Werewolf 1 chooses
@@ -370,7 +326,7 @@ class TestWaveAdvancement:
         """If the wave timer already advanced the wave, the host's tap names a stage
         that is over: a no-op (409). This prevents duplicate wave processing that
         could overwrite log entries and reset has_acted for the next wave."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_race_fa": "Werewolf",
                 "p1_race_fa": "Werewolf",
@@ -378,8 +334,9 @@ class TestWaveAdvancement:
                 "p3_race_fa": "Robber",
                 "p4_race_fa": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
-            current_wave=2,
+            ["Drunk", "Insomniac", "Troublemaker"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         api_client.force_authenticate(user=users["host_race_fa"])
@@ -404,7 +361,7 @@ class TestWaveAdvancement:
         """Game transitions to discussion once window 2, the last, has closed: once
         its one phone with a choice (the Seer) has chosen; the others have nothing
         to choose and send nothing."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_td": "Seer",
                 "p1_td": "Werewolf",
@@ -412,8 +369,9 @@ class TestWaveAdvancement:
                 "p3_td": "Villager",
                 "p4_td": "Villager",
             },
-            center_cards=["Villager", "Tanner", "Hunter"],
-            current_wave=2,
+            ["Villager", "Tanner", "Hunter"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         with _patch_channels():
@@ -426,7 +384,7 @@ class TestWaveAdvancement:
 
     def test_non_host_cannot_force_advance(self, api_client, db):
         """Non-host players cannot force-advance the wave."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_nh": "Werewolf",
                 "p1_nh": "Werewolf",
@@ -434,8 +392,9 @@ class TestWaveAdvancement:
                 "p3_nh": "Villager",
                 "p4_nh": "Drunk",
             },
-            center_cards=["Troublemaker", "Insomniac", "Villager"],
-            current_wave=2,
+            ["Troublemaker", "Insomniac", "Villager"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         api_client.force_authenticate(user=users["p1_nh"])
@@ -462,7 +421,7 @@ class TestTimeoutAutoResolution:
         Before this fix, a timed-out Insomniac would get empty revealed_info,
         losing the only chance to learn whether their card was swapped.
         """
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_ito": "Villager",
                 "p1_ito": "Insomniac",
@@ -470,8 +429,9 @@ class TestTimeoutAutoResolution:
                 "p3_ito": "Villager",
                 "p4_ito": "Villager",
             },
-            center_cards=["Werewolf", "Seer", "Robber"],
-            current_wave=2,
+            ["Werewolf", "Seer", "Robber"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         # Force-close the window WITHOUT the Insomniac choosing
@@ -490,7 +450,7 @@ class TestTimeoutAutoResolution:
 
     def test_insomniac_auto_resolve_logged_as_none_not_skip(self, api_client, db):
         """Auto-resolved Insomniac action is logged as 'none', not 'skip'."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_ial": "Villager",
                 "p1_ial": "Insomniac",
@@ -498,8 +458,9 @@ class TestTimeoutAutoResolution:
                 "p3_ial": "Villager",
                 "p4_ial": "Villager",
             },
-            center_cards=["Werewolf", "Seer", "Robber"],
-            current_wave=2,
+            ["Werewolf", "Seer", "Robber"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         api_client.force_authenticate(user=users["host_ial"])
@@ -514,7 +475,7 @@ class TestTimeoutAutoResolution:
     def test_werewolf_sees_teammates_on_timeout(self, api_client, db):
         """When the wave timer expires without a Werewolf submitting,
         they should still see their teammates (auto-resolved see_team)."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_wto": "Werewolf",
                 "p1_wto": "Werewolf",
@@ -522,8 +483,9 @@ class TestTimeoutAutoResolution:
                 "p3_wto": "Villager",
                 "p4_wto": "Villager",
             },
-            center_cards=["Seer", "Robber", "Drunk"],
-            current_wave=2,
+            ["Seer", "Robber", "Drunk"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         # Neither Werewolf chooses. Host force-advances.
@@ -550,7 +512,7 @@ class TestTimeoutAutoResolution:
     def test_seer_still_skipped_on_timeout(self, api_client, db):
         """Roles with meaningful choices (Seer) are still skipped on timeout,
         because the player forfeited their choice by not choosing."""
-        game, users = _create_game(
+        game, users, _ = seat_game(
             {
                 "host_sst": "Werewolf",
                 "p1_sst": "Seer",
@@ -558,8 +520,9 @@ class TestTimeoutAutoResolution:
                 "p3_sst": "Villager",
                 "p4_sst": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
-            current_wave=2,
+            ["Drunk", "Insomniac", "Troublemaker"],
+            wave=2,
+            settings=NIGHT_SETTINGS,
         )
 
         # Nobody chooses. Host closes the window.
