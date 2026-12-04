@@ -99,4 +99,16 @@ HANDOVER_PICTURES: tuple[Break, ...] = (
         ),
         f"{PICTURES}::MainKept.test_the_parts_are_drawn_at_the_same_time",
     ),
+    _job(
+        "both_sides_drawn_by_one_flutter",
+        "draw() runs whatever `flutter` means here, not the drawn checkout's pin: a"
+        " Flutter upgrade's sheets compare the new Flutter with itself and show nothing",
+        Edit(
+            SHOTS,
+            "            drawn_from.flutter_for(drawn_from.pin_in(checkout)),\n",
+            '            "flutter",\n',
+            within="draw",
+        ),
+        f"{PICTURES}::Reached.test_each_checkout_is_drawn_by_the_flutter_it_pins",
+    ),
 )
