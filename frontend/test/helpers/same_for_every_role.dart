@@ -17,6 +17,7 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
@@ -274,19 +275,26 @@ String? _named(String words) {
 }
 
 /// What names or draws a role at [of] (the whole screen when null), one line
-/// each.
-List<String> _roleShown(WidgetTester tester, {Finder? of}) {
+/// each; [outsideFaces], leaving out what a face draws (`HeldFace`).
+List<String> _roleShown(
+  WidgetTester tester, {
+  Finder? of,
+  bool outsideFaces = false,
+}) {
   Finder under(Finder matching) =>
       of == null ? matching : find.descendant(of: of, matching: matching);
+  bool counted(Element e) =>
+      !outsideFaces || e.findAncestorWidgetOfExactType<HeldFace>() == null;
   final paths = _rolePaths(ownCard.evaluate().first);
   final where = of == null ? 'the board' : 'the own card';
   return [
     for (final e in under(find.byType(ArtPicture)).evaluate())
-      if (paths.contains((e.widget as ArtPicture).image.path))
+      if (counted(e) && paths.contains((e.widget as ArtPicture).image.path))
         '$where draws the portrait ${(e.widget as ArtPicture).image.path}',
     for (final e in under(find.byType(RichText)).evaluate())
-      if (_named((e.widget as RichText).text.toPlainText()) case final role?)
-        '$where writes "$role"',
+      if (counted(e))
+        if (_named((e.widget as RichText).text.toPlainText()) case final role?)
+          '$where writes "$role"',
   ];
 }
 
@@ -332,10 +340,90 @@ Future<void> _liftEveryFinger(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// The rule on the state just built: empty when it holds, else one line each,
-/// each naming the part and the fix. A state with no own card holds.
+List<String> _withFix(List<String> problems) => [
+  for (final p in problems)
+    '${_part()}: $p. Fix: the own card lies face down (no `face`, no role in '
+        'its label or hint); the role is drawn only by the held face',
+];
+
+/// The own card at rest, with no finger: a screen rule, so the sweep holds
+/// it at every phone and text size. Judged by what is drawn, not by what it
+/// sits in: the board draws one own card, and it is its back; no face is
+/// drawn but over the screen by a `HoldToReveal` a finger holds, or by an
+/// open one while the layer that puts a result away is up (`UntilTouched`);
+/// nothing else names or draws a role, nor (with no face up) says one to a
+/// screen reader. A state with no own card holds here ([ownCardProblems]
+/// fails a night board with none).
+List<String> ownCardAtRestProblems(WidgetTester tester, Size screen) {
+  final cards = ownCard.evaluate().length;
+  if (cards == 0) return const [];
+  final result = find.byType(UntilTouched).evaluate().isNotEmpty;
+  final faces = find.byType(HeldFace).evaluate().toList();
+  final up = [
+    for (final face in faces)
+      if (!_shownByHold(face, result: result)) face,
+  ];
+  final results = faces.length - up.length;
+  return _withFix([
+    if (cards > 1) 'the board draws $cards own cards, not one',
+    ..._roleShown(tester, of: ownCard),
+    for (final face in up) 'at rest a face is up: ${_drawnWhere(face)}',
+    ...{
+      ..._roleShown(tester, outsideFaces: results > 0),
+      if (results == 0) ..._roleSpoken(tester),
+    }.map((p) => 'at rest $p'),
+  ]);
+}
+
+/// Whether [face] is drawn over the screen by a [HoldToReveal] (not in the
+/// card's own place, under its [HoldPress]) that a finger holds, or that is
+/// open while a [result] is up.
+bool _shownByHold(Element face, {required bool result}) {
+  var shown = false;
+  face.visitAncestorElements((e) {
+    if (e.widget is HoldPress) return false;
+    if (e.widget case final HoldToReveal hold) {
+      shown = (hold.open && result) || _held(e);
+      return false;
+    }
+    return true;
+  });
+  return shown;
+}
+
+bool _held(Element hold) {
+  var held = false;
+  void visit(Element e) {
+    if (e.widget case final HoldPress press) {
+      held = held || press.held;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  hold.visitChildren(visit);
+  return held;
+}
+
+String _drawnWhere(Element face) {
+  if (face.findAncestorWidgetOfExactType<HoldToReveal>() == null) {
+    return 'a HeldFace no HoldToReveal draws';
+  }
+  final where = face.findAncestorWidgetOfExactType<HoldPress>() != null
+      ? 'in the card\'s own place'
+      : 'over the screen';
+  return 'a HeldFace drawn $where with no finger down and no result up';
+}
+
+/// The own card under a finger, on the night board state just built: empty
+/// when it holds, else one line each, each naming the part and the fix. A
+/// board with no own card fails. It lifts the catalogue's held finger and
+/// puts away an opened result: a touch rule (`TouchRule`), run on its own
+/// fresh pump.
 Future<List<String>> ownCardProblems(WidgetTester tester) async {
-  if (ownCard.evaluate().isEmpty) return const [];
+  if (ownCard.evaluate().isEmpty) {
+    return _withFix(['the night board draws no own card to hold']);
+  }
   final semantics = tester.ensureSemantics();
   try {
     final problems = [
@@ -390,11 +478,7 @@ Future<List<String>> ownCardProblems(WidgetTester tester) async {
         ..._roleSpoken(tester),
       }.map((p) => 'let go, $p'),
     ]);
-    return [
-      for (final p in problems)
-        '${_part()}: $p. Fix: the own card lies face down (no `face`, no role in '
-            'its label or hint); the role is drawn only by the held face',
-    ];
+    return _withFix(problems);
   } finally {
     semantics.dispose();
   }

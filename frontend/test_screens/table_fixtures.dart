@@ -878,12 +878,18 @@ Future<void> _tapCard(WidgetTester tester, RoleId role) async {
 }
 
 /// 03b: a card held on the grid.
-Future<void> pumpDeckRole(WidgetTester tester) async {
+Future<void> pumpDeckRole(WidgetTester tester) =>
+    pumpDeckRoleOf(tester, RoleId.troublemaker);
+
+/// 03b with the Doppelganger: the other of the two longest names.
+Future<void> pumpDeckRoleDoppelganger(WidgetTester tester) =>
+    pumpDeckRoleOf(tester, RoleId.doppelganger);
+
+/// 03b: [role]'s card held on the grid.
+Future<void> pumpDeckRoleOf(WidgetTester tester, RoleId role) async {
   await pumpDeckGrid(tester);
   await tester.longPress(
-    find.byWidgetPredicate(
-      (w) => w is RoleCard && w.role == RoleId.troublemaker,
-    ),
+    find.byWidgetPredicate((w) => w is RoleCard && w.role == role),
   );
   await tester.pumpAndSettle();
 }

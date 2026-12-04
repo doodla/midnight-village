@@ -535,3 +535,7 @@ check-backend *args:
 # (backend) The backend's tests; with arguments only those, without the coverage floor.
 test-backend *args:
     {{backend_just}} test-backend {{args}}
+
+# (frontend) Usage: just flutter-test-times [top]
+flutter-test-times *args:
+    {{frontend_just}} flutter-test-times {{args}}
