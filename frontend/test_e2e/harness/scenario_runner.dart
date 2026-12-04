@@ -219,9 +219,10 @@ class ReferenceGameRunner {
     await _waitForPhase('voting');
     for (final entry in votes.entries) {
       final target = entry.value;
-      if (target == null) continue; // abstain: not submitted
+      final noOne = game.noOne.contains(entry.key);
+      if (target == null && !noOne) continue; // abstain: not submitted
       await _controller.stagedAs(playerAt(entry.key), 'vote', {
-        'target_player_id': idAt(target),
+        'target_player_id': target == null ? null : idAt(target),
         'lock': true,
       });
     }

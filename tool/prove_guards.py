@@ -84,6 +84,9 @@ EXTRAS = (
     "frontend/.dart_tool/package_graph.json",
     "frontend/.dart_tool/version",
 )
+# never handed to a break: its run is what its env says (PR_BODY: a pull request's,
+# even on a push to main), never the kind of run proving it, nor this venv
+OUTER = ("PR_BODY", "GITHUB_EVENT_NAME", "VIRTUAL_ENV")
 PYTEST = [
     "-x",
     "-q",
@@ -290,13 +293,12 @@ def run_one(m: Break, copy: Path, every: bool = False) -> dict:
             "seconds": 0,
             "why": f"break no longer applies: update it. {problem}",
         }
-    env = {
-        **os.environ,
-        **dict(m.env),
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "HEAVY_SLOT": os.environ.get("HEAVY_SLOT", "prove-guards"),
-    }
-    env.pop("VIRTUAL_ENV", None)
+    own = dict(m.env)
+    if "PR_BODY" in own:
+        own.setdefault("GITHUB_EVENT_NAME", "pull_request")
+    env = {k: v for k, v in os.environ.items() if k not in OUTER} | own
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env.setdefault("HEAVY_SLOT", "prove-guards")
     try:
         failed = resample(copy, env) if m.resample else None
         if failed:

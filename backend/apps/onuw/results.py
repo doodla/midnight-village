@@ -51,6 +51,7 @@ def results_body(game: Game, player_roles: list[PlayerRole]) -> dict[str, Any]:
                 "elimination_reason": elimination_reasons.get(str(pr.user_id)),
                 "outcome": outcomes.get(str(pr.user_id), "lose"),
                 "vote_target_id": pr.vote_target_id,
+                "voted_no_one": pr.votes_for_no_one,
             }
         )
         if is_eliminated:
