@@ -569,10 +569,9 @@ class TestJoinRace:
                     client = APIClient()
                     client.force_authenticate(user=user)
                     barrier.wait()
-                    with patch("apps.core.views.get_channel_layer", return_value=None):
-                        reply = client.post(
-                            reverse("core:lobby-join", kwargs={"code": code})
-                        )
+                    reply = client.post(
+                        reverse("core:lobby-join", kwargs={"code": code})
+                    )
                     answers.append(reply.status_code)
                 finally:
                     connections.close_all()
@@ -581,10 +580,11 @@ class TestJoinRace:
                 threading.Thread(target=join, args=(c, user, barrier, answers))
                 for c in codes
             ]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join()
+            with patch("apps.core.views.get_channel_layer", return_value=None):
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
 
             assert sorted(answers) == [200, 409]
             assert LobbyMember.objects.filter(user=user).count() == 1

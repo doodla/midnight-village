@@ -1,4 +1,4 @@
 {
-  "detail": "You have already locked in your vote.",
+  "detail": "Your vote is given: give another to change it.",
   "code": "vote_locked"
 }
