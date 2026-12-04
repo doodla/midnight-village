@@ -427,7 +427,11 @@ class ApkSignature(unittest.TestCase):
     CHECK = ROOT / "frontend" / "tool" / "apk_signed_by_release_key.sh"
 
     def verdict(
-        self, *signers: str, per_sdk: bool = False, refuses: bool = False
+        self,
+        *signers: str,
+        per_sdk: bool = False,
+        per_scheme: bool = False,
+        refuses: bool = False,
     ) -> subprocess.CompletedProcess:
         """The check, with an apksigner that names `signers` as `Signer #n` lines, or
         as `Signer (minSdkVersion=..)` lines (an APK with a signer per Android version),
@@ -437,6 +441,8 @@ class ApkSignature(unittest.TestCase):
                 (
                     f"Signer (minSdkVersion={24 + n}, maxSdkVersion=2147483647)"
                     if per_sdk
+                    else f"V{n + 1} Signer:"
+                    if per_scheme
                     else f"Signer #{n}"
                 )
                 + f" certificate SHA-256 digest: {s}\\n"
@@ -477,6 +483,13 @@ class ApkSignature(unittest.TestCase):
         done = self.verdict(key, key, per_sdk=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertNotEqual(self.verdict(key, "ab" * 32, per_sdk=True).returncode, 0)
+
+    def test_one_line_per_signing_scheme_is_read(self):
+        """What apksigner printed on GitHub's runner for the release APK."""
+        key = self.release_key()
+        done = self.verdict(key, key, per_scheme=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotEqual(self.verdict(key, "ab" * 32, per_scheme=True).returncode, 0)
 
     def test_an_apk_that_does_not_verify_fails_and_says_what_apksigner_said(self):
         done = self.verdict(self.release_key(), refuses=True)
