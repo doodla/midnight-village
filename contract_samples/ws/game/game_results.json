@@ -40,7 +40,8 @@
           "is_eliminated": false,
           "elimination_reason": null,
           "outcome": "win",
-          "vote_target_id": 6
+          "vote_target_id": 6,
+          "voted_no_one": false
         },
         {
           "player_id": 2,
@@ -53,7 +54,8 @@
           "is_eliminated": false,
           "elimination_reason": null,
           "outcome": "win",
-          "vote_target_id": 6
+          "vote_target_id": 6,
+          "voted_no_one": false
         },
         {
           "player_id": 3,
@@ -66,7 +68,8 @@
           "is_eliminated": false,
           "elimination_reason": null,
           "outcome": "lose",
-          "vote_target_id": 6
+          "vote_target_id": 6,
+          "voted_no_one": false
         },
         {
           "player_id": 4,
@@ -79,7 +82,8 @@
           "is_eliminated": false,
           "elimination_reason": null,
           "outcome": "win",
-          "vote_target_id": 3
+          "vote_target_id": 3,
+          "voted_no_one": false
         },
         {
           "player_id": 5,
@@ -92,7 +96,8 @@
           "is_eliminated": true,
           "elimination_reason": "hunter_chain",
           "outcome": "lose",
-          "vote_target_id": 6
+          "vote_target_id": 6,
+          "voted_no_one": false
         },
         {
           "player_id": 6,
@@ -105,7 +110,8 @@
           "is_eliminated": true,
           "elimination_reason": "vote",
           "outcome": "win",
-          "vote_target_id": 5
+          "vote_target_id": 5,
+          "voted_no_one": false
         }
       ],
       "center_cards": [

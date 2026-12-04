@@ -19,7 +19,7 @@ def count_votes(votes: dict[int, int | None]) -> dict[int, int]:
     return counts
 
 
-def determine_elimination(vote_counts: dict[int, int]) -> list[int]:
+def determine_elimination(vote_counts: dict[int, int], no_one: int = 0) -> list[int]:
     """
     Determine who is eliminated.
 
@@ -28,6 +28,8 @@ def determine_elimination(vote_counts: dict[int, int]) -> list[int]:
     - If multiple players tie for the most votes (each >= 2), all die.
     - If no player has 2+ votes, no one is eliminated.
     - If no votes were cast, no one is eliminated.
+    - ``no_one`` votes count like a candidate who never dies: more of them than
+      any player has kills nobody; a tie with them kills the tied players.
     """
     if not vote_counts:
         return []
@@ -35,7 +37,7 @@ def determine_elimination(vote_counts: dict[int, int]) -> list[int]:
     max_votes = max(vote_counts.values())
 
     # Spec: a player must receive at least 2 votes to be eliminated.
-    if max_votes < 2:
+    if max_votes < 2 or no_one > max_votes:
         return []
 
     top_players = [pid for pid, count in vote_counts.items() if count == max_votes]
