@@ -535,3 +535,7 @@ check-backend *args:
 # (backend) The backend's tests; with arguments only those, without the coverage floor.
 test-backend *args:
     {{backend_just}} test-backend {{args}}
+
+# (frontend) the web smoke and the links in Chromium (tool/web_smoke/try_it_run.sh). About 12 minutes.
+try-it-check *args:
+    {{frontend_just}} try-it-check {{args}}

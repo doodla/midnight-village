@@ -43,4 +43,26 @@ CHECKS: tuple[Break, ...] = (
         ),
         tests=(f"{GUARDRAILS}/test_checkout_whole.py",),
     ),
+    Break(
+        name="try_it_build_touches_the_default_app",
+        promise="the-wall",
+        why="the try-it step deletes the default app's service worker instead of its own"
+        " copy's: the live app changes for a link nobody opened",
+        edits=(
+            Edit(
+                "frontend/tool/try_it_build.sh",
+                'rm -f "$work/flutter_service_worker.js"',
+                "rm -f build/web/flutter_service_worker.js",
+            ),
+        ),
+        tests=(f"{GUARDRAILS}/test_try_it_build.py",),
+    ),
+    Break(
+        name="the_whole_app_cross_origin_isolated",
+        promise="the-wall",
+        why="vercel.json gives every address the try-it link's COOP and COEP headers:"
+        " the default app's cross-origin pictures and scripts would be refused",
+        edits=(Edit("frontend/vercel.json", '"/next{/(.*)}?"', '"/(.*)"'),),
+        tests=(f"{GUARDRAILS}/test_vercel_routes.py",),
+    ),
 )

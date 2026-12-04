@@ -22,6 +22,8 @@ assert spec and spec.loader
 deployed_check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deployed_check)
 
+try_it = deployed_check.beside("deployed_try_it")
+
 pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
 
@@ -128,6 +130,7 @@ class AppStub(http.server.BaseHTTPRequestHandler):
     files: dict = {}
     serve_page_for_files = False
     rewrite_app_routes = True
+    headers_for: dict = {}  # path prefix: the headers vercel.json gives it
     page = (
         b"<!DOCTYPE html><html><body>"
         b'<script src="flutter_bootstrap.js" async></script></body></html>'
@@ -148,6 +151,10 @@ class AppStub(http.server.BaseHTTPRequestHandler):
         self.send_header(
             "Content-Type", "text/html" if body is self.page else "text/plain"
         )
+        for prefix, extra in self.headers_for.items():
+            if self.path.startswith(prefix):
+                for key, value in extra.items():
+                    self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -163,6 +170,7 @@ def app_stub():
     AppStub.files = {}
     AppStub.serve_page_for_files = False
     AppStub.rewrite_app_routes = True
+    AppStub.headers_for = {f"/{name}/": h for name, h in try_it.links()}
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
     thread.join()
@@ -217,6 +225,24 @@ def test_the_join_link_answered_with_something_else_fails(app_stub):
         deployed_check.check_join_link(app_stub, "ABC123")
 
 
+def test_each_try_it_link_answers_with_the_headers_its_line_declares(app_stub):
+    names = [name for name, _ in try_it.links()]
+    assert "next" in names and "next-msaa" in names
+    try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
+
+
+def test_a_try_it_link_without_its_headers_fails(app_stub):
+    AppStub.headers_for = {}
+    with pytest.raises(deployed_check.Failed, match=r"/next/ has the headers \{\}"):
+        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
+
+
+def test_the_apps_own_page_cross_origin_isolated_fails(app_stub):
+    AppStub.headers_for["/"] = {"Cross-Origin-Embedder-Policy": "credentialless"}
+    with pytest.raises(deployed_check.Failed, match=r"GET \S+/ has the headers"):
+        try_it.check(app_stub, deployed_check.call, deployed_check.Failed)
+
+
 def test_the_apps_commit_must_be_the_merged_one(live_server, app_stub, settings):
     settings.CORS_ALLOWED_ORIGINS = [app_stub]
     AppStub.files = {
@@ -237,5 +263,11 @@ def test_a_run_probes_the_join_link_of_the_table_it_opened(
 
     AppStub.rewrite_app_routes = False
     failures = deployed_check.run(live_server.url, app_stub)
-    assert len(failures) == 1 and "the table's link" in failures[0]
+    # the try-it links' pages are app routes too
+    assert [f.split(":")[0] for f in failures] == [
+        "the app and its server",
+        "Start and Join",
+    ]
+    assert "/next/ answered 404" in failures[0]
+    assert "the table's link" in failures[1]
     assert Lobby.objects.count() == 0  # the failed probe still left the table

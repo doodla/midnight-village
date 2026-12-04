@@ -13,8 +13,8 @@ hand. It uses only public addresses (no Vercel, database or Redis account):
 2. the server's health answers JSON;
 3. the app's page loads and its bundle names the server it is checked against,
    the app's `/commit.txt` is the merged commit, a picture that is not there
-   answers 404 (never the app's page), and the server lets the app's origin
-   call it (a CORS preflight);
+   answers 404 (never the app's page), the server lets the app's origin call it
+   (a CORS preflight), and each try-it link has its headers (deployed_try_it.py);
 4. a real Start and Join through the deployed routing: guest A is made, opens a
    table, guest B joins by its code, both read the table and see two players;
    while that table is open, the app's own link to it (`/join/<code>`, what every
@@ -260,6 +260,7 @@ def check_app(api, app, commit=None):
             f"the server does not let the app call it: a preflight from {app} answered"
             f" {status} with Access-Control-Allow-Origin {allowed!r}"
         )
+    beside("deployed_try_it").check(app, call, Failed)
 
 
 def start_and_join(api, origin=None, on_table=None):
