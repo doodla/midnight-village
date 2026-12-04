@@ -132,4 +132,55 @@ CHECKS: tuple[Break, ...] = (
             "::test_a_try_it_link_built_from_another_commit_fails",
         ),
     ),
+    Break(
+        name="a_flutter_setup_with_its_own_version",
+        promise="the-wall",
+        why="a workflow sets up Flutter from its own version instead of the pubspec's pin:"
+        " that job tests another Flutter than the app ships on",
+        edits=(
+            Edit(
+                ".github/workflows/android-download.yml",
+                "flutter-version-file: frontend/pubspec.yaml",
+                'flutter-version: "stable"',
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_every_flutter_setup_reads_the_pubspec",
+        ),
+    ),
+    Break(
+        name="the_web_build_reads_the_pin_its_own_way",
+        promise="the-wall",
+        why="the Vercel build reads Flutter's version with its own line instead of"
+        " flutter_pin.sh: the first `flutter:` line of the pubspec, which may not be the pin",
+        edits=(
+            Edit(
+                "frontend/tool/vercel_build.sh",
+                "bash tool/flutter_pin.sh pubspec.yaml",
+                "sed -n 's/^  flutter: *//p' pubspec.yaml",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_the_scripts_that_fetch_flutter_use_the_reader",
+        ),
+    ),
+    Break(
+        name="the_pin_reader_takes_any_flutter_line",
+        promise="the-wall",
+        why="flutter_pin.sh reads a `flutter:` line outside `environment:` (the SDK"
+        " dependency's): the pin it hands Vercel and the bootstrap may be no version",
+        edits=(
+            Edit(
+                "frontend/tool/flutter_pin.sh",
+                "inside && /^[[:space:]]+flutter:/",
+                "/^[[:space:]]+flutter:/",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::FlutterPin"
+            ".test_the_reader_takes_the_environment_pin_and_nothing_else",
+        ),
+    ),
 )

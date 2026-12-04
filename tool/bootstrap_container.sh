@@ -10,22 +10,25 @@
 set -euo pipefail
 db="${1:-midnight_village_dev}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FLUTTER_VERSION="$(sed -n 's/^  flutter: *//p' "$root/frontend/pubspec.yaml")"
+FLUTTER_VERSION="$("$root/frontend/tool/flutter_pin.sh")"
 
 export PATH="$HOME/.local/bin:$PATH"
 command -v just >/dev/null || uv tool install rust-just
 ln -sf "$(command -v just)" /usr/local/bin/just
 
-# Each Flutter lives in /opt/flutter-sdks/<version> (tool/flutter_sdk.sh); /opt/flutter is
-# the pinned one. A Flutter unpacked straight into /opt/flutter before is moved there.
+# Each Flutter lives in /opt/flutter-sdks/<version> (tool/flutter_sdk.sh), the pinned one
+# fetched and checked first; only then is a Flutter unpacked straight into /opt/flutter
+# before moved beside it, and /opt/flutter linked to the pinned one.
+pinned="$("$root/tool/flutter_sdk.sh" "$FLUTTER_VERSION")"
 if [ -d /opt/flutter ] && [ ! -L /opt/flutter ]; then
   old="$(git -c safe.directory=/opt/flutter -C /opt/flutter describe --tags --exact-match 2>/dev/null || echo unknown)"
-  mkdir -p /opt/flutter-sdks
   if [ -e "/opt/flutter-sdks/$old" ]; then rm -rf /opt/flutter; else mv /opt/flutter "/opt/flutter-sdks/$old"; fi
 fi
-ln -sfn "$("$root/tool/flutter_sdk.sh" "$FLUTTER_VERSION")" /opt/flutter
-ln -sf /opt/flutter/bin/flutter /opt/flutter/bin/dart /usr/local/bin/
-git config --global --add safe.directory "/opt/flutter-sdks/$FLUTTER_VERSION"
+ln -sfn "$pinned" /opt/flutter
+# `flutter` and `dart` run the version the nearest pubspec pins (tool/flutter_shim.sh), so a
+# worktree on another pin needs no PATH of its own.
+ln -sf "$root/tool/flutter_shim.sh" /usr/local/bin/flutter
+ln -sf "$root/tool/flutter_shim.sh" /usr/local/bin/dart
 
 service postgresql start
 su postgres -c "psql -qc \"ALTER USER postgres PASSWORD 'postgres'\""

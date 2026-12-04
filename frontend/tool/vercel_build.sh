@@ -5,7 +5,7 @@
 # output directory `build/web`, environment variable API_ORIGIN (https://<server host>),
 # production branch `live-app` (it moves only when what the app ships changed).
 set -euo pipefail
-FLUTTER_VERSION="$(sed -n 's/^  flutter: *//p' pubspec.yaml)"  # its one pin
+FLUTTER_VERSION="$(bash tool/flutter_pin.sh pubspec.yaml)"
 : "${API_ORIGIN:?set API_ORIGIN to the server origin, e.g. https://midnight-village-anthelion.vercel.app}"
 export PUB_CACHE="${PUB_CACHE:-$HOME/.pub-cache}"
 if [ ! -x "$HOME/flutter/bin/flutter" ]; then

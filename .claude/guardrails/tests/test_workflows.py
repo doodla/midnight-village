@@ -32,6 +32,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -234,30 +235,83 @@ class FlutterPin(unittest.TestCase):
     """Flutter's version is written once, in frontend/pubspec.yaml: a second copy is
     one an upgrade forgets, and the web app would ship on another Flutter than CI tested."""
 
+    READER = ROOT / "frontend" / "tool" / "flutter_pin.sh"
+
+    def read_pin(self, pubspec: Path) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["bash", str(self.READER), str(pubspec)], capture_output=True, text=True
+        )
+
     def test_every_flutter_setup_reads_the_pubspec(self):
-        steps = 0
+        problems, steps = [], 0
         for wf in ALL_WORKFLOWS:
-            text = wf.read_text()
-            for step in re.split(r"\n\s*- ", text):
-                if "subosito/flutter-action" not in step:
+            lines = wf.read_text().splitlines()
+            for n, line in enumerate(lines):
+                if "subosito/flutter-action" not in line:
                     continue
                 steps += 1
-                self.assertIn(
-                    "flutter-version-file: frontend/pubspec.yaml", step, wf.name
-                )
-                self.assertNotRegex(step, r"flutter-version:|\b3\.\d+\.\d+\b", wf.name)
+                step = "\n".join(lines[n : n + 8])
+                if "flutter-version-file: frontend/pubspec.yaml" not in step or (
+                    "flutter-version:" in step
+                ):
+                    problems.append(
+                        f"{wf.relative_to(ROOT)}:{n + 1} sets up Flutter without"
+                        " `flutter-version-file: frontend/pubspec.yaml`. Fix: give it that"
+                        " line and no `flutter-version:`."
+                    )
         self.assertGreater(steps, 0)
+        self.assertEqual(problems, [], "\n".join(problems))
 
-    def test_the_scripts_that_fetch_flutter_read_the_pubspec(self):
-        pin = re.search(
-            r"(?m)^  flutter: (\d+\.\d+\.\d+)$",
-            (ROOT / "frontend" / "pubspec.yaml").read_text(),
+    def test_the_pin_is_written_in_no_other_tracked_file(self):
+        done = self.read_pin(ROOT / "frontend" / "pubspec.yaml")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        pin = done.stdout.strip()
+        found = subprocess.run(
+            ["git", "-C", str(ROOT), "grep", "-n", "-F", "-w", pin, "--", "."]
+            + [f":!frontend/pubspec.{end}" for end in ("yaml", "lock")],
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        self.assertEqual(
+            found,
+            [],
+            f"Flutter {pin} is written outside frontend/pubspec.yaml:\n"
+            + "\n".join(found)
+            + "\nFix: read it from the pubspec (frontend/tool/flutter_pin.sh), or say"
+            " `the pinned Flutter` in prose.",
         )
-        self.assertIsNotNone(pin, "frontend/pubspec.yaml has no `flutter: x.y.z` pin")
+
+    def test_the_scripts_that_fetch_flutter_use_the_reader(self):
         for script in ("frontend/tool/vercel_build.sh", "tool/bootstrap_container.sh"):
-            text = (ROOT / script).read_text()
-            self.assertIn("pubspec.yaml", text, script)
-            self.assertNotRegex(text, r"\b3\.\d+\.\d+\b", script)
+            self.assertIn("flutter_pin.sh", (ROOT / script).read_text(), script)
+
+    def test_the_reader_takes_the_environment_pin_and_nothing_else(self):
+        cases = {
+            "below_deps.yaml": (
+                "dependencies:\n  flutter:\n    sdk: flutter\n"
+                "environment:\n  sdk: ^3.10.4\n  flutter: 7.1.0\n",
+                "7.1.0",
+            ),
+            "quoted_comment_crlf.yaml": (
+                'environment:\r\n  flutter: "7.1.0"  # pinned\r\n',
+                "7.1.0",
+            ),
+            "missing.yaml": ("environment:\n  sdk: ^3.10.4\n", None),
+            "range.yaml": ('environment:\n  flutter: ">=7.1.0"\n', None),
+            "only_deps.yaml": ("dependencies:\n  flutter: 7.1.0\n", None),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, (text, want) in cases.items():
+                path = Path(tmp) / name
+                path.write_bytes(text.encode())
+                done = self.read_pin(path)
+                if want is None:
+                    self.assertNotEqual(done.returncode, 0, name)
+                    self.assertIn("must pin one exact Flutter", done.stderr, name)
+                else:
+                    self.assertEqual(
+                        done.stdout.strip(), want, f"{name}: {done.stderr}"
+                    )
 
 
 class WorkflowShape(unittest.TestCase):

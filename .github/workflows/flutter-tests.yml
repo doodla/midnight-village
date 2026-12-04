@@ -171,10 +171,9 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          # Pinned to the exact version frontend/pubspec.lock was resolved with.
-          # A floating "stable" moves on without warning and, once it passed what
-          # the lockfile supports, failed `flutter pub get` in every job. Bump it
-          # here (every job) together with the lockfile.
+          # The exact version frontend/pubspec.yaml pins (environment: flutter), the
+          # one place it is written: a floating "stable" once moved past what the
+          # lockfile supports and failed `flutter pub get` in every job.
           flutter-version-file: frontend/pubspec.yaml
           cache: true
           cache-key: "flutter-:version:-:os:"

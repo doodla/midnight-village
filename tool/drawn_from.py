@@ -71,7 +71,7 @@ DIRECTIVE = re.compile(r"^\s*(?:import|export|part)\b([^;]*);", re.M)
 QUOTED = re.compile(r"""['"]([^'"]+)['"]""")
 # {executable: (version, revisions)}, filled when asked: `flutter --version` takes a second.
 FLUTTER: dict[str, tuple[str, str]] = {}
-PIN = re.compile(r"(?m)^  flutter: (\d+\.\d+\.\d+)\s*$")
+PIN = re.compile(r"\s+flutter:\s*[\"']?(\d+\.\d+\.\d+)[\"']?\s*(#.*)?$")
 
 
 def tree(root: Path, commit: str) -> dict[str, str]:
@@ -175,9 +175,17 @@ def flutter_version(flutter: str = "flutter") -> str:
 
 
 def pinned(pubspec: str) -> str | None:
-    """The Flutter version a pubspec pins (`environment: flutter: x.y.z`), or None."""
-    found = PIN.search(pubspec)
-    return found.group(1) if found else None
+    """The Flutter version a pubspec pins under `environment:` (`flutter: x.y.z`), or None
+    (as frontend/tool/flutter_pin.sh reads it)."""
+    inside = False
+    for line in pubspec.replace("\r", "").splitlines():
+        if re.match(r"environment:\s*(#.*)?$", line):
+            inside = True
+        elif re.match(r"[^\s#]", line):
+            inside = False
+        elif inside and (found := PIN.match(line)):
+            return found.group(1)
+    return None
 
 
 def pin_in(checkout: Path) -> str | None:

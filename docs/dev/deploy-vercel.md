@@ -96,7 +96,7 @@ of instances: good enough for its job, and no shared store is needed.
 
 ## The app (web and Android)
 
-* **Web**: root `frontend`, build `bash tool/vercel_build.sh` (fetches the pinned Flutter,
+* **Web**: root `frontend`, build `bash tool/vercel_build.sh` (fetches the Flutter `frontend/pubspec.yaml` pins,
   builds with `ENV=prod` and `API_ORIGIN`, writes `/commit.txt`), output `frontend/build/web`.
   `frontend/vercel.json` sends every path that is not under `/assets/` and has no extension to
   `index.html` (so `<origin>/join/<code>` opens the app) and answers a missing file with a real
