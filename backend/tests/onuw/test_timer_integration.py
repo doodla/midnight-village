@@ -21,10 +21,11 @@ from django.db import transaction
 import pytest
 
 from apps.core import timers
-from apps.core.models import Lobby, LobbyMember, ScheduledTimer, User
+from apps.core.models import Lobby, ScheduledTimer, User
 from apps.onuw import night_flow, night_window, voting
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.seating import seat_game
 
 pytestmark = [pytest.mark.integration, pytest.mark.uses_timers]
 
@@ -51,48 +52,23 @@ def clean_timer_registry():
 
 def _make_night_game(night_wave_seconds=30, wave=2, night_min_window_seconds=0):
     """
-    Create a 3-player game in NIGHT phase at the given night window.
-
-    Players: Werewolf and Seer (both act in window 2), Villager (no actions)
-    Center cards: Robber, Drunk, Villager
+    A 3-player game in NIGHT phase at the given night window: Werewolf and Seer
+    (both act in window 2), Villager (no actions); centre Robber, Drunk, Villager.
 
     The minimum window length defaults to 0 here so a window can close as soon
     as it is ready; the minimum has its own tests (test_night_windows.py).
     """
-    host = User.objects.create_user(username="wt_host", password="pass")
-    p1 = User.objects.create_user(username="wt_p1", password="pass")
-    p2 = User.objects.create_user(username="wt_p2", password="pass")
-
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
+    game, users, host = seat_game(
+        {"wt_host": "Werewolf", "wt_p1": "Seer", "wt_p2": "Villager"},
+        ["Robber", "Drunk", "Villager"],
+        wave=wave,
         settings={
             "roles": {"Werewolf": 1, "Seer": 1, "Villager": 1},
             "night_wave_seconds": night_wave_seconds,
             "night_min_window_seconds": night_min_window_seconds,
         },
     )
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=Phase.NIGHT,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=["Robber", "Drunk", "Villager"],
-        current_wave=wave,
-    )
-
-    PlayerRole.objects.create(
-        game=game, user=host, original_role="Werewolf", current_role="Werewolf"
-    )
-    PlayerRole.objects.create(
-        game=game, user=p1, original_role="Seer", current_role="Seer"
-    )
-    PlayerRole.objects.create(
-        game=game, user=p2, original_role="Villager", current_role="Villager"
-    )
-
-    return game, host, p1, p2
+    return game, host, users["wt_p1"], users["wt_p2"]
 
 
 def _make_game(discussion_seconds=300):
@@ -115,46 +91,20 @@ def _make_game(discussion_seconds=300):
 
 
 def _make_game_with_players(player_count=3, voting_seconds=300):
-    """Create a game in VOTING phase with the given number of players."""
-    usernames = [f"vt_player_{i}" for i in range(player_count)]
-    roles = ["Werewolf"] + ["Villager"] * (player_count - 1)
-
-    users = {}
-    for uname in usernames:
-        users[uname] = User.objects.create_user(username=uname, password="pass")
-
-    host = users[usernames[0]]
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
+    """A game in DISCUSSION with the given number of players."""
+    roles = {
+        f"vt_player_{i}": "Werewolf" if i == 0 else "Villager"
+        for i in range(player_count)
+    }
+    return seat_game(
+        roles,
+        ["Mason", "Drunk", "Insomniac"],
+        phase=Phase.DISCUSSION,
         settings={
             "roles": {"Werewolf": 1, "Villager": player_count - 1},
             "voting_seconds": voting_seconds,
         },
     )
-    for user in users.values():
-        LobbyMember.objects.create(lobby=lobby, user=user)
-    lobby.status = Lobby.Status.IN_GAME
-    lobby.save()
-
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=Phase.DISCUSSION,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=["Mason", "Drunk", "Insomniac"],
-    )
-
-    for uname, role in zip(usernames, roles, strict=False):
-        PlayerRole.objects.create(
-            game=game,
-            user=users[uname],
-            original_role=role,
-            current_role=role,
-        )
-
-    return game, users, host
 
 
 # ---------------------------------------------------------------------------

@@ -165,6 +165,33 @@ class Plan(unittest.TestCase):
         self.assertTrue(any("all backend tests" in s for s in steps), steps)
         self.assertFalse(any("frontend" in s or s == "analyze" for s in steps), steps)
 
+    def test_a_change_that_can_reach_what_a_seat_is_told_runs_the_privacy_cases(self):
+        """The viewers' games leave a plain run (backend/tests/tiers.py); a change that
+        can weaken hidden information (breaks_kit.PROMISES) or that every backend test
+        runs through brings them back."""
+        for path in (
+            "backend/apps/onuw/serializers.py",
+            "backend/apps/core/consumers.py",
+            "backend/apps/onuw/night_results.py",
+            "backend/apps/onuw/engine/behaviors.py",
+            "backend/tests/privacy/cases.py",
+            "backend/tests/contract/recorder.py",
+            "backend/tests/conftest.py",
+            "backend/tests/tiers.py",
+            "backend/pyproject.toml",
+            "contract_samples/http/game/me_x.json",
+        ):
+            plan = load(REPO).plan([path])
+            self.assertIn(
+                ("the privacy cases", "backend", ["just", "test-privacy-wide"]),
+                plan,
+                path,
+            )
+
+    def test_a_test_elsewhere_leaves_the_privacy_cases_out(self):
+        for path in ("backend/tests/onuw/test_voting_api.py", "tool/x.py", "docs/x.md"):
+            self.assertNotIn("the privacy cases", self.names(path), path)
+
     def test_a_migration_adds_the_migration_tests(self):
         steps = self.names("backend/apps/core/migrations/0099_x.py")
         self.assertIn("the migration tests", steps)
