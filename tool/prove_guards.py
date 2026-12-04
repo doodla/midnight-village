@@ -18,7 +18,6 @@
                                          kills another guard kills too. It lists; it never
                                          deletes. Naming guard files runs only the breaks they
                                          kill (their verdict is whole); naming none runs all (80 breaks: 470 s on 2 jobs, 29 Nov 2026).
-                                         A model's verdict is never a killer.
 
 Each break (tool/breaks_server.py, breaks_tools.py, breaks_app.py) is a small realistic
 mistake, the CLAUDE.md promise it breaks, and the focused tests that must FAIL on it. Each
@@ -39,8 +38,6 @@ run prints its first error lines, then its last. `just prove-guards` fails when:
 - the list grew where it may only shrink and the pull request's description does not say
   why (tool/breaks_rules.py; elsewhere that is only said), or a break cannot run on
   GitHub (no Flutter where Flutter breaks are asked for).
-
-usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] [--jobs n] [name...]
 """
 
 from __future__ import annotations
@@ -97,8 +94,6 @@ PYTEST = [
     "addopts=",
     "--nomigrations",
     "--strict-markers",
-    # in the file's order with one seed for every run: a run stops at its first failure,
-    # so a shuffle would make the verdict the dice's, not the tree's (#347)
     "-p",
     "randomly",
     "--randomly-dont-reorganize",
@@ -106,6 +101,7 @@ PYTEST = [
 ]
 FLUTTER = ["--dart-define=ENV=dev", "--reporter", "failures-only"]
 JUNIT = "prove-guards-junit.xml"
+VENV = ROOT / "backend/.venv/bin/python"
 TAIL = 12
 STEP = (
     "the deliberate breaks this change reaches",
@@ -122,12 +118,11 @@ def changed_files(base: str) -> list[str]:
 
 def reached(breaks, changed: list[str]):
     """The breaks whose promise, files or killers the change touches."""
-    out = []
-    for m in breaks:
-        paths = PROMISES[m.promise][1]
-        if any(c in m.files() or c.startswith(paths) for c in changed):
-            out.append(m)
-    return out
+    return [
+        m
+        for m in breaks
+        if any(c in m.files() or c.startswith(PROMISES[m.promise][1]) for c in changed)
+    ]
 
 
 def handover_steps(changed: list[str]) -> list[tuple[str, str, list[str]]]:
@@ -172,7 +167,11 @@ def make_copy(dest: Path, root: Path = ROOT) -> None:
 
 
 def python() -> str:
-    return str(ROOT / "backend" / ".venv" / "bin" / "python")
+    """The backend's interpreter, made when missing; a copy has none: it runs the outer's."""
+    venv = Path(os.environ.get("PROVE_GUARDS_PYTHON") or VENV)
+    if not venv.is_file():
+        subprocess.run(["uv", "sync", "-q", "--frozen"], cwd=venv.parents[2])
+    return str(venv)
 
 
 def commands(
@@ -296,9 +295,9 @@ def run_one(m: Break, copy: Path, every: bool = False) -> dict:
     own = dict(m.env)
     if "PR_BODY" in own:
         own.setdefault("GITHUB_EVENT_NAME", "pull_request")
-    env = {k: v for k, v in os.environ.items() if k not in OUTER} | own
+    defaults = {"HEAVY_SLOT": "prove-guards", "PROVE_GUARDS_PYTHON": str(VENV)}
+    env = defaults | {k: v for k, v in os.environ.items() if k not in OUTER} | own
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env.setdefault("HEAVY_SLOT", "prove-guards")
     try:
         failed = resample(copy, env) if m.resample else None
         if failed:

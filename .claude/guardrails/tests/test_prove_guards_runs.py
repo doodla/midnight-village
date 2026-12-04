@@ -599,19 +599,19 @@ class ABrokenRunSaysItsFirstError(unittest.TestCase):
 
 
 class AVerdictIsTheTrees(unittest.TestCase):
-    """Issue #347: the suite runs shuffled, and a break's run stops at its first failure,
-    so a file whose cases crash and judge by turns gave a verdict by the dice. The same
-    tree must give the same verdict on every run, whatever seed the run is handed."""
+    """Issue #347: the suite runs shuffled and reseeded, and a break's run stops at its first
+    failure, so a file whose cases crash or judge by the order or the deal gave a verdict by
+    the dice. The same tree must give the same verdict whatever seed the run is handed."""
 
     def test_a_breaks_verdict_does_not_change_with_the_runs_seed(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "backend/tests").mkdir(parents=True)
             (root / "backend/tests/test_cases.py").write_text(
-                "import pytest\n\n\n"
+                "import random\n\nimport pytest\n\n\n"
                 '@pytest.mark.parametrize("case", range(6))\n'
                 "def test_a_case(case):\n"
-                "    if case % 2:\n"
+                "    if case or random.random() > 0.5:\n"
                 '        raise LookupError("no such seat")\n'
                 '    assert False, "seat 1 learns"\n'
             )
@@ -624,14 +624,61 @@ class AVerdictIsTheTrees(unittest.TestCase):
                 expect="learns",
             )
             verdicts = set()
-            # seed 1 runs an even case first, seed 4 an odd one
-            for seed in (1, 4):
+            for seed in (1, 2):
                 with mock.patch.dict(
                     "os.environ", {"PYTEST_ADDOPTS": f"--randomly-seed={seed}"}
                 ):
                     result = pg.run_one(m, root)
                 verdicts.add((result["status"], result["why"]))
         self.assertEqual(verdicts, {("killed", "")})
+
+
+class ACopyRunsTheOuterInterpreter(unittest.TestCase):
+    """A break's copy has no backend/.venv, and most worktrees have none either: a backend
+    killer, or a guardrail test that runs one, must still start."""
+
+    def test_a_copy_is_handed_the_interpreter_of_the_run_around_it(self):
+        show = "import os; print(os.environ['PROVE_GUARDS_PYTHON'])"
+        bare = Break(
+            name="bare",
+            promise="the-wall",
+            why="w",
+            edits=(),
+            command=(sys.executable, "-c", show),
+        )
+        for outer, handed in (
+            ({}, str(REPO / "backend/.venv/bin/python")),
+            ({"PROVE_GUARDS_PYTHON": sys.executable}, sys.executable),
+        ):
+            with (
+                tempfile.TemporaryDirectory() as folder,
+                mock.patch.dict(pg.os.environ, outer),
+                mock.patch.object(pg.subprocess, "run", wraps=subprocess.run) as run,
+            ):
+                if not outer:
+                    pg.os.environ.pop("PROVE_GUARDS_PYTHON", None)
+                result = pg.run_one(bare, Path(folder))
+            self.assertEqual(result["tail"].strip(), handed)
+            self.assertNotIn("sync", str(run.call_args_list))
+
+    def test_the_interpreter_handed_is_the_one_run(self):
+        with (
+            mock.patch.dict(pg.os.environ, {"PROVE_GUARDS_PYTHON": sys.executable}),
+            mock.patch.object(pg.subprocess, "run") as run,
+        ):
+            self.assertEqual(pg.python(), sys.executable)
+        run.assert_not_called()
+
+    def test_a_missing_interpreter_is_made_in_its_own_backend(self):
+        with tempfile.TemporaryDirectory() as folder:
+            missing = Path(folder) / "backend/.venv/bin/python"
+            with (
+                mock.patch.dict(pg.os.environ, {"PROVE_GUARDS_PYTHON": str(missing)}),
+                mock.patch.object(pg.subprocess, "run") as run,
+            ):
+                self.assertEqual(pg.python(), str(missing))
+        self.assertEqual(run.call_args.args[0][:2], ["uv", "sync"])
+        self.assertEqual(run.call_args.kwargs["cwd"], Path(folder) / "backend")
 
 
 if __name__ == "__main__":
