@@ -34,6 +34,8 @@ final _pages06 = <ScreenEntry>[
     '-follow-up': pumpNightFollowUp,
     '-chosen-seen': const _NoMain(_done, pumpNightChosenSeen),
     '-robber-chosen-seen': const _NoMain(_done, pumpNightRobberChosenSeen),
+    '-robber-at-dawn': const _NoMain(_done, pumpNightRobberAtDawn),
+    '-drunk-at-dawn': const _NoMain(_done, pumpNightDrunkAtDawn),
     '-3': pumpNightThree,
     '-4': pumpNightFour,
     '-9': pumpNightNine,

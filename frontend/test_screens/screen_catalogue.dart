@@ -7,6 +7,7 @@ import '../test/helpers/component_sheet.dart';
 import '../test/helpers/screen_sweep.dart';
 import '../test/helpers/sheet/story_samples.dart';
 import '../test/helpers/shell_setup.dart';
+import 'dawn_fixtures.dart';
 import 'end_board_pages.dart';
 import 'end_night_pages.dart';
 import 'end_reveal_pages.dart';
