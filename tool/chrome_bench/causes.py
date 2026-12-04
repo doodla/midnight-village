@@ -9,6 +9,8 @@
 run's numbers (`o.raw.json`). For each measured moment this prints, from the trace:
 the page's main thread time by kind of work (chrome_trace.py's kinds), the functions the
 script time was in (through `--map main.dart.js.map` when the build has one), the
+page's drawing thread (a --wasm build draws on a worker of the page's process: its busy
+time by kind and its functions; a build that draws on the main thread has none), the
 graphics process's busy time, and the same for the moment's worst frame. The clocks
 are tied by one mark the page makes and the trace holds.
 
@@ -18,8 +20,43 @@ The trace slows the phone: read shares and names here, and times from an untrace
 import argparse
 import json
 import sys
+from collections import defaultdict
 
 from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols
+
+WORKER = "DedicatedWorker thread"
+UNKNOWN = {
+    "worker_busy_ms": None,
+    "worker_kinds_ms": None,
+    "worker_groups_ms": None,
+    "worker_functions_ms": None,
+}
+
+
+def drawing(trace, pid, a, b, top):
+    """The page's drawing thread in [a, b): None (never 0) where the trace does not
+    know it, as the graphics number; `no_drawing_thread` for a build without one."""
+    keys = [k for k, name in trace.names.items() if name == WORKER and k[0] == pid]
+    if not keys:
+        return {**UNKNOWN, "no_drawing_thread": True}
+    workers = [trace.threads.get(k) for k in keys]
+    if trace.partial and any(w is None or b > w.last_end() for w in workers):
+        return dict(UNKNOWN)
+    kinds, groups, functions = defaultdict(float), defaultdict(float), []
+    for key, w in zip(keys, workers, strict=True):
+        for k, us in (trace.kinds(w, a, b) if w else {}).items():
+            kinds[k] += us
+        for g, ms in trace.groups(*key, a, b).items():
+            groups[g] += ms
+        functions += trace.functions(*key, a, b, top)
+    return {
+        "worker_busy_ms": round(sum(kinds.values()) / 1000),
+        "worker_kinds_ms": {
+            k: round(v / 1000) for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
+        },
+        "worker_groups_ms": dict(sorted(groups.items(), key=lambda kv: -kv[1])),
+        "worker_functions_ms": sorted(functions, key=lambda f: -f[1])[:top],
+    }
 
 
 def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
@@ -48,6 +85,7 @@ def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
         "groups_ms": parts,
         "sampled_ms": sum(parts.values()),
         "functions_ms": trace.functions(pid, tid, a, b, top),
+        **drawing(trace, pid, a, b, top),
     }
 
 
@@ -98,6 +136,23 @@ def gpu_said(ms):
     return "NOT IN THE TRACE" if ms is None else f"{ms} ms"
 
 
+def worker_said(part):
+    if part.get("no_drawing_thread"):
+        return "no drawing thread"
+    if part["worker_busy_ms"] is None:
+        return "drawing thread busy NOT IN THE TRACE"
+    said = [f"drawing thread busy {part['worker_busy_ms']} ms"]
+    for label, values in (
+        ("by kind", part["worker_kinds_ms"]),
+        ("by part", part["worker_groups_ms"]),
+    ):
+        if values:
+            said.append(
+                f"{label} " + "; ".join(f"{k} {round(v)}" for k, v in values.items())
+            )
+    return ": ".join(said[:2]) + "".join(f"; {s}" for s in said[2:])
+
+
 def show(rows):
     for r in rows:
         print(f"\n{r['kind']} {r['name']}: {r['ms']} ms, {r['frames']} frames")
@@ -129,6 +184,9 @@ def show(rows):
                 + "; ".join(f"{k} {v}" for k, v in part["groups_ms"].items())
             )
             for fn, ms in part["functions_ms"]:
+                print(f"      {ms:8.1f} ms  {fn}")
+            print("    " + worker_said(part))
+            for fn, ms in part["worker_functions_ms"] or []:
                 print(f"      {ms:8.1f} ms  {fn}")
 
 
