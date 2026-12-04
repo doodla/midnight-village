@@ -2,9 +2,10 @@
 // a browser with no WasmGC and a Safari engine get the JavaScript build from Flutter's
 // own loader, the WebAssembly build never fetched; a WebAssembly build that fails to
 // start gives way to the JavaScript one at once (web/flutter_bootstrap.js), never the
-// launch mark left on screen, and says so to the field summary (window.mvWasmStartFailed); and a phone that holds the deploy before this one (main's:
-// JavaScript only, not cross-origin isolated, its own service worker and cached page)
-// opens this build, painted, isolated, drawing on its own thread.
+// launch mark left on screen, and says so to the field summary (window.mvWasmStartFailed);
+// and a phone that holds the deploy before this one (main's: JavaScript only, not
+// cross-origin isolated, its own service worker and cached page) opens this build,
+// painted, isolated, drawing on its own thread.
 'use strict';
 const fs = require('fs');
 const path = require('path');
