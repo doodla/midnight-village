@@ -88,6 +88,15 @@ def center(index: int) -> dict[str, int]:
     return {"center_index": index}
 
 
+def seeded_copy(night: Night, her: str = "dop") -> PlayerRole:
+    """The player the server looks at for her when her look holds no other player."""
+    others = [u.id for n, u in night.users.items() if n != her]
+    target = night_window.doppelganger_timeout_player_id(
+        night.game.random_seed, pid(night, her), others
+    )
+    return PlayerRole.objects.get(game=night.game, user_id=target)
+
+
 SELF = {"self": True}
 # A window-2 result that says "you chose, and nothing happened".
 NOTHING_CHOSEN_W2 = [
@@ -968,37 +977,41 @@ class TestWindowOne:
         assert me(night, "dop")["action_prompt"]["kind"] == "none"
         assert me(night, "w")["action_prompt"]["kind"] == "none"
 
-    def test_a_look_that_picks_no_other_player_copies_nothing(self, make_p2) -> None:
-        night = make_p2(DOPPEL)
-        night.start()
-        choose(night, "dop", [SELF])
-        choose(night, "dop", [center(0)])
-        night.fire_timer(1)
-
-        assert results(night, "dop") == [
-            {
-                "wave": 1,
-                "action_type": "skip",
-                "revealed_info": {"nothing_chosen": True},
-            }
-        ]
-        assert "copied_role" not in night.role_of("dop").night_action_data
-        assert night.game.current_wave == 2
-
-    def test_one_look_a_first_choose_with_no_other_player_copies_nobody(
+    def test_a_look_that_picks_no_other_player_copies_the_seeded_player(
         self, make_p2
     ) -> None:
-        """Her first choose is her look whatever it holds; a second one does nothing."""
         night = make_p2(DOPPEL)
         night.start()
+        copied = seeded_copy(night)
+        choose(night, "dop", [SELF])
+        night.fire_timer(1)
+
+        look = results(night, "dop")[0]
+        assert look["wave"] == 1
+        assert look["action_type"] == "peek_player"
+        assert look["revealed_info"]["copied_role"] == copied.original_role
+        assert look["revealed_info"]["nothing_chosen"] is True
+        assert night.role_of("dop").night_action_data["copied_role"] == (
+            copied.original_role
+        )
+        assert night.game.current_wave == 2
+
+    def test_one_look_a_first_choose_with_no_other_player_is_the_servers_look(
+        self, make_p2
+    ) -> None:
+        """Her first choose is her look whatever it holds; a second one never
+        changes whom she copied."""
+        night = make_p2(DOPPEL)
+        night.start()
+        copied = seeded_copy(night)
         choose(night, "dop", [])
         second = choose(night, "dop", [player(night, "seer")])
 
         assert second.status_code == status.HTTP_200_OK  # answered like anyone's
-        assert results(night, "dop") == []
-        assert "copied_role" not in night.role_of("dop").night_action_data
+        data = night.role_of("dop").night_action_data
+        assert data["copied_role"] == copied.original_role
+        assert results(night, "dop")[0]["revealed_info"]["nothing_chosen"] is True
         night.fire_timer(1)
-        assert [r["action_type"] for r in results(night, "dop")] == ["skip"]
         assert night.game.current_wave == 2
 
     def test_a_player_who_is_not_the_doppelganger_chooses_twice_to_no_effect(
@@ -1026,7 +1039,7 @@ class TestWindowOne:
             choose(night, name)
             assert night.refresh().current_wave == 1
 
-        choose(night, "dop")  # she copied nobody: nothing more to wait for
+        choose(night, "dop", [player(night, "villager")])  # nothing more to wait for
 
         assert night.refresh().current_wave == 2
 
@@ -1537,13 +1550,17 @@ class TestDoppelgangerHeldFace:
         assert prompt["role_acting_as"] == "Villager"
         assert me(night, "villager")["action_prompt"]["role_acting_as"] == "Villager"
 
-    def test_one_who_copied_nobody_keeps_her_own_card(self, make_p2) -> None:
+    def test_one_whose_look_held_nobody_shows_the_role_the_server_copied(
+        self, make_p2
+    ) -> None:
         night = make_p2(DOPPEL)
         night.start()
+        copied = seeded_copy(night)
         choose(night, "dop", [SELF])
         night.fire_timer(1)
 
-        assert me(night, "dop")["action_prompt"]["role_acting_as"] == "Doppelganger"
+        prompt = me(night, "dop")["action_prompt"]
+        assert prompt["role_acting_as"] == copied.original_role
 
 
 class TestShapes:
@@ -1594,13 +1611,9 @@ class TestShapes:
     ) -> None:
         night = make_p2(DOPPEL)
         night.start()
-        others = [u.id for n, u in night.users.items() if n != "dop"]
-        target = night_window.doppelganger_timeout_player_id(
-            night.game.random_seed, pid(night, "dop"), others
-        )
+        copied = seeded_copy(night).original_role
         choose(night, "dop", [SELF])
 
-        copied = PlayerRole.objects.get(game=night.game, user_id=target).original_role
         assert me(night, "dop")["action_prompt"]["role_acting_as"] == copied
 
     def test_the_shapes_cover_exactly_the_picks_the_server_reads(self, make_p2) -> None:

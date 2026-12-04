@@ -329,7 +329,9 @@ class TestNobodyElseLearnsIt:
             night.start()
             if chosen:
                 night.choose(f"d{tag}", [{"player_id": target}])
-            night.host_close_window()
+            if night.refresh().current_wave == 1:
+                night.host_close_window()
+            assert night.refresh().current_wave == 2
             heard = [
                 e["type"]
                 for g, e in night.recorder.events[before:]
