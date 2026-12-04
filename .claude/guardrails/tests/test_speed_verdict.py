@@ -11,6 +11,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import asyncio
+import base64
 import importlib.util
 import json
 import os
@@ -25,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
 sys.path.insert(0, str(FRAMES))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_server  # noqa: E402
 import checks  # noqa: E402
 import moments  # noqa: E402
 import page_probe  # noqa: E402
@@ -295,6 +297,147 @@ class MeasuredSteps(unittest.TestCase):
         self.assertIn("it sent no POST", caught.exception.why)
 
 
+FOOTER = {"x": 146, "y": 847, "w": 258, "h": 50, "label": "Play again"}
+# The shares `checks.differs` measured on the lost run's pictures: the vote's footer at
+# "1 of 4 locked" against "4 of 4 locked" differs by 0.0146, under ANSWER_DIFF.
+SHARES = {frozenset({"1 of 4 locked", "4 of 4 locked"}): 0.0146}
+
+
+def share(a, b):
+    return 0.0 if a == b else SHARES.get(frozenset({a, b}), 0.9)
+
+
+class MapPage:
+    """A page whose screen is drawn after its semantics: each crop shows the next
+    screen (a picture here is the words it shows); `there`: the words in semantics;
+    `ys`: where they are, one per crop (the last one stays)."""
+
+    measuring = False
+    inflight = 0
+    sent = ()
+
+    def __init__(self, screens, there, ys):
+        self.screens, self.there, self.ys = list(screens), there, list(ys)
+        page = self
+
+        class Inner:
+            async def evaluate(self, js, arg=None):
+                if js == page_probe.FIND_ANY:
+                    if not page.there:
+                        return None
+                    return {**FOOTER, "y": page.ys[0], "role": "button"}
+                if "window.__pf.seen" in js:
+                    return {"Play again": 1.0}
+                return 1e9
+
+            async def screenshot(self, clip=None, **_k):
+                words = page.screens[0]
+                if clip and len(page.screens) > 1:
+                    page.screens.pop(0)
+                if clip and len(page.ys) > 1:
+                    page.ys.pop(0)
+                return words.encode()
+
+        self.page = Inner()
+
+    async def want(self, markers):
+        return None
+
+    async def seen(self, *_a):
+        return "Play again"
+
+
+def mapped(screens, there=False, how="event", ys=(FOOTER["y"],)):
+    """The answer the map pass keeps: (the words its picture shows, its box's y)."""
+    page = MapPage(screens, there, ys)
+    r = moments.Run(Args(), page, None, {}, False)
+
+    async def trigger():
+        page.there = True
+
+    async def no_wait(_s):
+        return None
+
+    with (
+        mock.patch.object(moments.asyncio, "sleep", no_wait),
+        mock.patch.object(checks, "png", bytes.decode),
+        mock.patch.object(checks, "cut", lambda img, box, k=1.0: img),
+        mock.patch.object(checks, "differs", share),
+    ):
+        asyncio.run(getattr(r, how)("end board", trigger, ["Play again"]))
+    answer = r.expect["end board"]["answer"]
+    return answer and (base64.b64decode(answer["png"]).decode(), answer["box"]["y"])
+
+
+class MapAnswers(unittest.TestCase):
+    def test_an_answer_in_semantics_before_it_is_drawn_is_kept_once_drawn(self):
+        # g1 Drunk's end board: semantics said "Play again" while the vote still showed.
+        after = ["4 of 4 locked", "4 of 4 locked", "Play again", "Play again"]
+        self.assertEqual(mapped(["1 of 4 locked", *after])[0], "Play again")
+
+    def test_an_answer_that_never_changes_is_not_kept(self):
+        with mock.patch.object(checks, "ANSWER_DRAWN_MOST", 0.2):
+            self.assertIsNone(mapped(["1 of 4 locked", "4 of 4 locked"]))
+
+    def test_an_answer_already_on_the_screen_before_the_step_is_kept(self):
+        # g1 Drunk's "night -> talk": a wait that checks the talk its last tap brought.
+        got = mapped(["Play again"], there=True, how="wait")
+        self.assertEqual(got[0], "Play again")
+
+    def test_an_answer_still_moving_is_kept_only_once_it_has_settled(self):
+        frames = ["1 of 4 locked", "Play again, moving", "Play again", "Play again"]
+        self.assertEqual(mapped(frames)[0], "Play again")
+
+    def test_an_answer_whose_box_still_moves_is_kept_where_it_stops(self):
+        frames = ["1 of 4 locked", "Play again"]
+        self.assertEqual(mapped(frames, ys=[900, 870, 860, 847])[1], 847)
+
+
+class AppServer(unittest.TestCase):
+    """app_server.py: the one check of PHONE_FRAMES_HEADERS, and a link's settings."""
+
+    def test_headers_as_a_try_it_link_writes_them(self):
+        said = "Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"
+        self.assertEqual(
+            app_server.headers(said),
+            [
+                ("Cross-Origin-Opener-Policy", "same-origin"),
+                ("Cross-Origin-Embedder-Policy", "credentialless"),
+            ],
+        )
+        self.assertEqual(app_server.headers(" ; "), [])
+
+    def test_bad_headers_are_refused_before_anything_is_sent(self):
+        for said, why in (
+            ("A: b\nX-Bad: c", "line break"),
+            ("A: b\n; Bad", "line break"),
+            ("A: b\r", "line break"),
+            ("CSP: default-src 'self'; connect-src http://x", "no header name"),
+            (": v", "no header name"),
+            ("A:  ", "no value"),
+            ("Bad", "no ':'"),
+        ):
+            with self.subTest(said=said), self.assertRaises(ValueError) as e:
+                app_server.headers(said)
+            self.assertIn(why, str(e.exception))
+        with mock.patch("sys.stdout"):
+            self.assertEqual(app_server.main(["check", "Bad"]), 2)
+
+    def test_a_links_flags_and_headers_come_from_the_deploys_own_list(self):
+        script = ROOT / "frontend" / "tool" / "try_it_build.sh"
+        flags, headers = app_server.link(script, "next")
+        self.assertEqual(flags, "--wasm")
+        self.assertIn(
+            ("Cross-Origin-Opener-Policy", "same-origin"), app_server.headers(headers)
+        )
+        self.assertEqual(
+            app_server.link(script, "next-msaa"),
+            ("--dart-define=flutter.canvaskit.msaa=true", ""),
+        )
+        with self.assertRaises(ValueError):
+            app_server.link(script, "nope")
+
+
 class TheCommand(unittest.TestCase):
     def test_list_prints_the_scripts_moments_without_a_browser(self):
         done = subprocess.run(
@@ -407,6 +550,35 @@ class TheCommand(unittest.TestCase):
                 verdict_run.wait()
                 go.write_text("x")
                 other.wait(timeout=BOUND)
+
+    def test_one_checkout_two_builds_each_side_gets_only_its_own_settings(self):
+        env = speed_verdict.env_of(["PHONE_FRAMES_FLAGS=--wasm", "X=a=b"])
+        self.assertEqual(env, {"PHONE_FRAMES_FLAGS": "--wasm", "X": "a=b"})
+        with self.assertRaises(SystemExit):
+            speed_verdict.env_of(["--wasm"])
+        base = speed_verdict.Side("main", "HEAD", "abc", ROOT)
+        head = speed_verdict.Side(
+            "main", "HEAD", "abc", ROOT, {"PHONE_FRAMES_FLAGS": "--wasm"}
+        )
+        self.assertFalse(base.same_build(head))
+        self.assertTrue(base.same_build(speed_verdict.Side("x", "HEAD", "abc", ROOT)))
+        self.assertIn("PHONE_FRAMES_FLAGS=--wasm", head.label)
+        seen = {}
+
+        def run(cmd, env, **_k):
+            seen.setdefault("envs", []).append(env)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        clean = {k: v for k, v in os.environ.items() if k != "PHONE_FRAMES_FLAGS"}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(speed_verdict.subprocess, "run", run),
+            mock.patch.dict(os.environ, clean, clear=True),
+        ):
+            for side in (base, head):
+                speed_verdict.phone_frames(side, Path(tmp), "x", [])
+        self.assertNotIn("PHONE_FRAMES_FLAGS", seen["envs"][0])
+        self.assertEqual(seen["envs"][1]["PHONE_FRAMES_FLAGS"], "--wasm")
 
     def test_the_exit_code_is_the_measurements_not_the_verdicts(self):
         better = [{"verdict": "better"}, {"verdict": "worse"}, {"verdict": "level"}]
