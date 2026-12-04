@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -8,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
+import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 
 import '../../helpers/pump_skinned.dart';
@@ -200,6 +202,28 @@ void main() {
       expect(tried, 1);
       await tester.pump(const Duration(seconds: 2));
       expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a screen reader presses "Try again" as the scrap itself, '
+        'not the whole row the sign takes', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpSkinned(
+        tester,
+        hooked(
+          Notice(
+            message: BannerCopy.notSent,
+            action: BannerCopy.tryAgain,
+            onAction: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      final scrap = find.byType(PaperScrap);
+      final node = tester.getSemantics(scrap);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      expect(node.rect.size, tester.getSize(scrap));
+      semantics.dispose();
       await tester.pumpWidget(const SizedBox());
     });
 

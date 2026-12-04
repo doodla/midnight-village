@@ -51,7 +51,8 @@ class Notice extends StatelessWidget {
 /// screen's lantern goes out (`LanternHook`), and here, where the lost thing
 /// was asked for, one pinned scrap "Try again" when there is something to
 /// try ([onRetry]); else nothing here at all. A screen reader hears
-/// [spoken] as it appears.
+/// [spoken] as it appears, and presses the scrap as a node of its own, the
+/// scrap's size, never the whole row's.
 class LostSign extends StatefulWidget {
   const LostSign({super.key, required this.spoken, this.onRetry});
 
@@ -73,7 +74,10 @@ class _LostSignState extends State<LostSign> with LostRegistration {
     label: widget.spoken,
     child: switch (widget.onRetry) {
       final retry? => Center(
-        child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
+        child: Semantics(
+          container: true,
+          child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
+        ),
       ),
       null => const SizedBox.shrink(),
     },
