@@ -82,6 +82,12 @@ flutter-test:
 _flutter-test:
     ../tool/heavy.py -- flutter test {{quiet}} --dart-define=ENV=dev --exclude-tags e2e --file-reporter json:build/test-report.jsonl || { ../tool/failed_tests.py flutter build/test-report.jsonl; exit 1; }
 
+# Run all tests, then print the slowest files and the run's total (tool/test_times.py): a file
+# that failed or did not load is listed first, and a red run exits red.
+# Usage: just flutter-test-times [top]
+flutter-test-times top="40":
+    ../tool/heavy.py --alone --name "flutter test times" -- flutter test {{quiet}} --dart-define=ENV=dev --exclude-tags e2e --file-reporter json:build/test-times.jsonl; code=$?; ../tool/test_times.py build/test-times.jsonl --top {{top}} || code=1; exit $code
+
 # The widget tests without the golden ones (GitHub runs those as their own job,
 # `just flutter-test-golden`; on Linux `just flutter-test` runs both). `just test-widgets 2 3` is
 # the second of three parts: GitHub runs the three side by side.
@@ -333,6 +339,11 @@ check-release:
 # and a deploy runs the new build on its first open (tool/web_smoke/). About 2 minutes.
 web-smoke *build:
     ../tool/heavy.py -- bash tool/web_smoke/run.sh {{build}}
+
+# The Vercel build as Vercel runs it, its default app unchanged by the try-it links, then
+# the web smoke and the links in Chromium (tool/web_smoke/try_it_run.sh). About 12 minutes.
+try-it-check:
+    ../tool/heavy.py -- bash tool/web_smoke/try_it_run.sh
 
 # Installs what `web-smoke` needs where it looks first (CI: the "Web page smoke" job)
 web-smoke-setup:

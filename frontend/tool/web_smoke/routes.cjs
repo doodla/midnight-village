@@ -10,8 +10,17 @@ const fs = require('fs');
 const path = require('path');
 const { getTransformedRoutes } = require('@vercel/routing-utils');
 
-function compile(file = path.join(__dirname, '../../vercel.json')) {
-  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+const VERCEL_JSON = path.join(__dirname, '../../vercel.json');
+
+function read(file = VERCEL_JSON) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function compile(file = VERCEL_JSON) {
+  return compileConfig(read(file));
+}
+
+function compileConfig(config) {
   const { routes, error } = getTransformedRoutes({
     redirects: config.redirects,
     rewrites: config.rewrites,
@@ -50,4 +59,27 @@ function resolve(routes, url, exists) {
   return { notFound: true, headers };
 }
 
-module.exports = { compile, resolve };
+const TRY_IT_BUILD = path.join(__dirname, '../try_it_build.sh');
+
+/// The try-it links, from the one list in tool/try_it_build.sh:
+/// `[{ name, flags: [...], headers: { Name: value } }]`.
+function tryItLinks(file = TRY_IT_BUILD) {
+  const text = fs.readFileSync(file, 'utf8');
+  const list = /^links=\(\n([\s\S]*?)^\)/m.exec(text);
+  if (!list) throw new Error(`${file} has no links=( ... ) list`);
+  return list[1].split('\n').filter((l) => l.trim()).map((line) => {
+    const [name, flags, headers] = JSON.parse(line.trim()).split('|').map((f) => f.trim());
+    return {
+      name,
+      flags: flags ? flags.split(/\s+/) : [],
+      headers: Object.fromEntries(
+        (headers || '').split(';').filter((h) => h.trim()).map((h) => {
+          const at = h.indexOf(':');
+          return [h.slice(0, at).trim(), h.slice(at + 1).trim()];
+        }),
+      ),
+    };
+  });
+}
+
+module.exports = { read, compile, compileConfig, resolve, tryItLinks };

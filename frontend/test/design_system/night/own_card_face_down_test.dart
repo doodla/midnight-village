@@ -22,7 +22,7 @@ import '../../helpers/finger.dart';
 // The night board's own card, "You", lies face down like every other card
 // (owner, 28 November 2026: "I remember saying the own role card should be
 // hidden as well"): the back 04 shows, the role only while it is held. Every
-// catalogue state is held to it too (test/screen_cases/own_card_hidden_test.dart).
+// catalogue state is held to it too (the sweep, test/screen_cases/sweep_run.dart).
 
 Finder get _own => find.byKey(OwnNightCard.boardKey);
 

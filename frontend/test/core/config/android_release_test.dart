@@ -125,13 +125,34 @@ void main() {
         ),
         isTrue,
       );
-      // /join/<code> reaches the app through the one rewrite to index.html;
-      // which paths it takes, and that a missing file is a 404, is judged on
-      // what Vercel compiles from this file (tool/web_smoke/routes.test.cjs,
-      // run by `just web-smoke`), not on a hand-read pattern.
+      // /join/<code> reaches the app through the last rewrite, the catch-all
+      // to index.html; which paths it takes, and that a missing file is a 404,
+      // is judged on what Vercel compiles from this file
+      // (tool/web_smoke/routes.test.cjs, run by `just web-smoke`). Here only
+      // this: no rewrite, however many there are, can take the App Links file.
       final rewrites = (vercel['rewrites'] as List).cast<Map>();
-      expect(rewrites, hasLength(1));
-      expect(rewrites.single['destination'], '/index.html');
+      expect(rewrites.last['destination'], '/index.html');
+      const wellKnown = '/.well-known/assetlinks.json';
+      for (final r in rewrites) {
+        final source = r['source'] as String;
+        if (identical(r, rewrites.last)) {
+          // The catch-all's pattern is a plain regex: a file with an
+          // extension (assetlinks.json) is left out of it.
+          expect(
+            RegExp('^$source\$').hasMatch(wellKnown),
+            isFalse,
+            reason: 'catch-all $source must not match $wellKnown',
+          );
+        } else {
+          // The others are literal /next... prefixes, so they cannot reach
+          // /.well-known/.
+          expect(
+            source,
+            startsWith('/next'),
+            reason: 'rewrite $source could match $wellKnown',
+          );
+        }
+      }
     });
   });
 
