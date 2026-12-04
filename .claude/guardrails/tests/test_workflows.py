@@ -333,30 +333,33 @@ def description_readers():
     return readers
 
 
-def description_problems(name, text, readers):
-    """Every step that runs a recipe reading the description is given it, and the workflow
-    runs again when the description is edited (fixing it is how such a step goes green)."""
-    problems = []
+def reader_steps(text, readers):
+    """(line, recipe, code without comments) for each step that runs a reader recipe."""
     for job in jobs_of(text).values():
         for step in re.split(r"(?m)^(?=      - )", job):
             code = "\n".join(line.split("#", 1)[0] for line in step.splitlines())
             ran = re.findall(r"(?:^|[\s\"'`(])just\s+([a-z][a-z0-9_-]*)", code)
             for recipe in sorted(set(ran) & readers):
-                n = text[: text.index(step)].count("\n") + 1
-                if DESCRIPTION_ENV not in code:
-                    problems.append(
-                        f"{name}:{n}: the step running `just {recipe}` is not given the"
-                        f" description. Fix: add `env:` with `{DESCRIPTION_ENV}`"
-                    )
-                types = re.search(
-                    r"(?m)^  pull_request:\n(?:    .*\n)*?    types:.*", text
-                )
-                if not types or "edited" not in types.group(0):
-                    problems.append(
-                        f"{name}:{n}: `just {recipe}` reads the description, but editing it"
-                        " does not run the workflow again. Fix: `types: [opened,"
-                        " synchronize, reopened, edited]` under `pull_request:`"
-                    )
+                yield text[: text.index(step)].count("\n") + 1, recipe, code
+
+
+def description_problems(name, text, readers):
+    """Every step that runs a recipe reading the description is given it, and the workflow
+    runs again when the description is edited (fixing it is how such a step goes green)."""
+    problems = []
+    for n, recipe, code in reader_steps(text, readers):
+        if DESCRIPTION_ENV not in code:
+            problems.append(
+                f"{name}:{n}: the step running `just {recipe}` is not given the"
+                f" description. Fix: add `env:` with `{DESCRIPTION_ENV}`"
+            )
+        types = re.search(r"(?m)^  pull_request:\n(?:    .*\n)*?    types:.*", text)
+        if not types or "edited" not in types.group(0):
+            problems.append(
+                f"{name}:{n}: `just {recipe}` reads the description, but editing it"
+                " does not run the workflow again. Fix: `types: [opened,"
+                " synchronize, reopened, edited]` under `pull_request:`"
+            )
     return problems
 
 
@@ -372,7 +375,7 @@ class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
         readers, seen = description_readers(), 0
         for wf in ALL_WORKFLOWS:
             text = wf.read_text()
-            seen += len(re.findall(rf"just ({'|'.join(readers)})\b", text))
+            seen += len(list(reader_steps(text, readers)))
             with self.subTest(workflow=wf.name):
                 self.assertEqual(description_problems(wf.name, text, readers), [])
         self.assertGreaterEqual(seen, 3)

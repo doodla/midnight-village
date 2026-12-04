@@ -62,6 +62,42 @@ CHECKS: tuple[Break, ...] = (
         ),
     ),
     Break(
+        name="no_pr_body_reads_as_not_on_github",
+        promise="the-wall",
+        why="a pull request's step not given PR_BODY is taken for a builder's machine:"
+        " an edited guard or more words pass with a reminder",
+        edits=(
+            Edit(
+                "tool/guard_edits.py",
+                'return env.get("PR_BODY", ""), "" if "PR_BODY" in env else NOT_GIVEN',
+                'return env.get("PR_BODY"), ""',
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_guard_edits.py::GuardEdits"
+            ".test_a_pull_requests_step_not_given_the_description_fails",
+            f"{GUARDRAILS}/test_words_added.py::WordsAdded"
+            ".test_a_pull_requests_step_not_given_the_description_fails",
+        ),
+    ),
+    Break(
+        name="the_handover_leaves_out_a_removed_break",
+        promise="the-wall",
+        why="the hand-over lists only edited guard files: a removed break's line is"
+        " learned from a red check on GitHub (#332)",
+        edits=(
+            Edit(
+                "tool/handover_file.py",
+                'breaks = found.get("breaks", [])',
+                "breaks = []",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_handover.py::TheFile"
+            ".test_a_removed_break_needs_its_line_like_a_guard",
+        ),
+    ),
+    Break(
         name="try_it_build_touches_the_default_app",
         promise="the-wall",
         why="the try-it step deletes the default app's service worker instead of its own"

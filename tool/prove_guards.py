@@ -506,14 +506,17 @@ def show_list(breaks) -> None:
         print(f"{m.name:46} {m.promise:22} {', '.join(m.killers())}{mark}")
 
 
-def problems_before_running(base: str | None) -> list[str]:
-    problems = list_problems(BREAKS, guard_files(), NOT_YET_PROVED, was_guard_on(base))
-    now = {
+def lists_now() -> dict:
+    return {
         "names": [m.name for m in BREAKS],
         "survives": [m.name for m in BREAKS if m.survives],
         "debt": sorted(NOT_YET_PROVED),
     }
-    fails, says = description_rule(now, lists_at(base), os.environ)
+
+
+def problems_before_running(base: str | None) -> list[str]:
+    problems = list_problems(BREAKS, guard_files(), NOT_YET_PROVED, was_guard_on(base))
+    fails, says = description_rule(lists_now(), lists_at(base), os.environ)
     for line in says:
         print(f"prove-guards: {line}")
     return problems + fails

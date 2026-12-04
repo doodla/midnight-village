@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 from breaks_kit import PROMISES
-from guard_edits import explained, is_guard
+from guard_edits import description, explained, is_guard
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST_FILES = ("breaks_kit.py", "breaks_server.py", "breaks_tools.py", "breaks_app.py")
@@ -197,52 +197,49 @@ def lists_at(base: str | None, root: Path = ROOT) -> dict | None:
         return json.loads(done.stdout)
 
 
-def shrink_problems(now: dict, before: dict | None, body: str | None) -> list[str]:
-    """What grew or went since the base, and is not named in the description."""
-    if not before:
+def shrink_moves(now: dict, before: dict | None) -> list[tuple[str, str]]:
+    """(name, what moved) for each addition to NOT_YET_PROVED, new known survivor and
+    break gone since the base: what the description must name."""
+    if not before or "error" in before:
         return []
-    if "error" in before:
-        return [f"the base's list of breaks cannot be read: {before['error']}"]
-    moves = [
+    return [
         *(
-            f"{n} was added to NOT_YET_PROVED"
+            (n, f"{n} was added to NOT_YET_PROVED")
             for n in sorted(set(now["debt"]) - set(before["debt"]))
         ),
         *(
-            f"{n} is a new known survivor"
+            (n, f"{n} is a new known survivor")
             for n in sorted(set(now["survives"]) - set(before["survives"]))
         ),
-        *(f"{n} is gone" for n in sorted(set(before["names"]) - set(now["names"]))),
+        *(
+            (n, f"{n} is gone")
+            for n in sorted(set(before["names"]) - set(now["names"]))
+        ),
     ]
-    out = []
-    for move in moves:
-        name = move.split(" ", 1)[0]
-        if body is not None and explained(name, body):
-            continue
-        hint = "" if body is not None else " (a pull request fails without the line)"
-        out.append(f"{move}: the description needs '- {Path(name).name}: <why>'{hint}")
-    return out
 
 
-UNREAD = (
-    "; this step is not given the description."
-    " Fix: its env needs `PR_BODY: ${{ github.event.pull_request.body }}`"
-)
+def shrink_problems(now: dict, before: dict | None, body: str | None) -> list[str]:
+    """What grew or went since the base, and is not named in the description."""
+    if before and "error" in before:
+        return [f"the base's list of breaks cannot be read: {before['error']}"]
+    hint = "" if body is not None else " (a pull request fails without the line)"
+    return [
+        f"{move}: the description needs '- {Path(name).name}: <why>'{hint}"
+        for name, move in shrink_moves(now, before)
+        if body is None or not explained(name, body)
+    ]
 
 
 def description_rule(
     now: dict, before: dict | None, env
 ) -> tuple[list[str], list[str]]:
-    """(what fails, what is only said). A pull request's run (GitHub's `pull_request`
-    event) is judged by its description, `PR_BODY`; one whose step is not given it fails,
-    saying so. A GitHub run of any other event has no description: its changes came
-    through pull requests that were read, so a push to main or a spec branch only says.
-    Anywhere else `PR_BODY`, when set, stands for the description; unset, it says."""
-    event = env.get("GITHUB_EVENT_NAME")
-    if event == "pull_request":
-        found = shrink_problems(now, before, env.get("PR_BODY", ""))
-        unread = "" if "PR_BODY" in env else UNREAD
-        return [f + unread for f in found], []
-    body = env.get("PR_BODY") if event is None else None
+    """(what fails, what is only said). An unreadable base is a fault of the tools and
+    always fails. A missing line fails only where there is a description to read
+    (guard_edits.description), saying what kept it from the step."""
+    if before and "error" in before:
+        return shrink_problems(now, before, ""), []
+    body, unread = description(env)
     found = shrink_problems(now, before, body)
-    return (found, []) if body is not None else ([], found)
+    if body is None:
+        return [], found
+    return [f"{f}; {unread}" if unread else f for f in found], []

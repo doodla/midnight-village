@@ -251,6 +251,31 @@ class TheListOnlyShrinks(unittest.TestCase):
         self.assertEqual(says, [])
         self.assertIn("PR_BODY: ${{ github.event.pull_request.body }}", fails[0])
 
+    def test_an_unreadable_base_always_fails_as_itself(self):
+        """A tool fault, not a missing line: never only said, never told to add PR_BODY."""
+        now = {"names": ["a"], "survives": [], "debt": []}
+        broken = {"error": ["boom"]}
+        for env in (
+            {},
+            {"GITHUB_EVENT_NAME": "push"},
+            {"GITHUB_EVENT_NAME": "pull_request"},
+            {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": ""},
+        ):
+            with self.subTest(env=env):
+                fails, says = breaks_rules.description_rule(now, broken, env)
+                self.assertEqual(
+                    (fails, says),
+                    (["the base's list of breaks cannot be read: ['boom']"], []),
+                )
+
+    def test_what_the_description_must_name_is_listed_by_name(self):
+        now = {"names": ["a"], "survives": ["a"], "debt": ["x.dart", "y.dart"]}
+        self.assertEqual(
+            [name for name, _ in breaks_rules.shrink_moves(now, self.BEFORE)],
+            ["y.dart", "a", "b"],
+        )
+        self.assertEqual(breaks_rules.shrink_moves(now, {"error": ["boom"]}), [])
+
     def test_the_lists_on_main_are_read_when_they_are_there(self):
         self.assertIsNone(breaks_rules.lists_at(None))
 
