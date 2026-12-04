@@ -19,16 +19,16 @@ import argparse
 import json
 import sys
 
-# The script's own folder is first on sys.path when it runs; ty's search paths (ty.toml) do not list it.
-from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols  # ty: ignore[import-not-found]
+from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols
 
 
 def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
     a, b = zero + a_ms * 1000, zero + b_ms * 1000
-    if not trace.holds(a, b):
+    if not trace.holds(a, b, main):
         # Past what the trace recorded: never read as a moment of no work.
         return {"ms": round(b_ms - a_ms), "outside_trace": True}
     kinds = trace.kinds(main, a, b)
+    gpu = trace.gpu_busy(a, b)
     busy = sum(kinds.values()) / 1000
     blocked = kinds.get(GPU_WAIT, 0) / 1000
     parts = trace.groups(pid, tid, a, b)
@@ -42,7 +42,7 @@ def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
         "kinds_ms": {
             k: round(v / 1000) for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])
         },
-        "gpu_busy_ms": round(trace.gpu_busy(a, b) / 1000),
+        "gpu_busy_ms": None if gpu is None else round(gpu / 1000),
         # From the profiler's samples, a second measure of the same time: it
         # cannot tell blocked from working inside the hand-over.
         "groups_ms": parts,
@@ -88,6 +88,16 @@ def moment_rows(raw, trace, top):
     return rows
 
 
+def is_outside(row):
+    return bool(
+        row.get("outside_trace") or (row.get("worst_frame") or {}).get("outside_trace")
+    )
+
+
+def gpu_said(ms):
+    return "NOT IN THE TRACE" if ms is None else f"{ms} ms"
+
+
 def show(rows):
     for r in rows:
         print(f"\n{r['kind']} {r['name']}: {r['ms']} ms, {r['frames']} frames")
@@ -98,12 +108,15 @@ def show(rows):
             ("all of it", r),
             ("its worst frame", r.get("worst_frame")),
         ):
-            if not part or part.get("outside_trace"):
+            if part and part.get("outside_trace"):
+                print(f"  {label}: NOT IN THE TRACE")
+                continue
+            if not part:
                 continue
             print(
                 f"  {label}: {part['ms']} ms = processor {part['processor_ms']}"
                 f" + blocked on graphics {part['blocked_ms']} + idle {part['idle_ms']};"
-                f" graphics process busy {part['gpu_busy_ms']} ms"
+                f" graphics process busy {gpu_said(part['gpu_busy_ms'])}"
             )
             print(
                 "    by kind: "
@@ -148,7 +161,7 @@ def main():
         with open(args.out, "w") as f:
             json.dump(rows, f, indent=1)
     # 3: some moment asked for is not in the trace (said above, never a zero).
-    sys.exit(3 if any(r.get("outside_trace") for r in rows) else 0)
+    sys.exit(3 if any(is_outside(r) for r in rows) else 0)
 
 
 if __name__ == "__main__":

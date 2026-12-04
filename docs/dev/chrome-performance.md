@@ -67,16 +67,20 @@ Six untraced whole games (4x three times; 1x, 2x and 6x once) and three traced.
   the browser 16; Flutter 7; the app's own code under 1 (the second trace). Two frames a second at this
   cost fill the second: the main thread is busy 100% of the time on these screens at 4x.
   Run to run, the same screen's processor time differs by up to about 25% (night: 235 and 149).
-- **Screen changes cost more per frame**: 295 to 524 ms of processor per frame at 4x (table 295, set-up 443,
-  deal 394, card to night 524), with Flutter's build and layout 49 to 96 and picture uploads up to 103.
+- **Screen changes cost more per frame**: 296 to 558 ms of processor per frame at 4x (table 296 to 330, set-up
+  448 to 558, deal 322 to 397, card to night 400 to 528), from three traced games at 4x (card to night: two; the
+  first trace was cut short before it). Flutter's build and layout 49 to 96 and picture uploads up to 103
+  (second trace).
 - **Small everywhere in a game**: garbage collection, compiling, picture decoding on the main thread
   (each under 3% of any moment), and the app's own code (2% or less).
 - **A touch to the first change on screen** (one frame must be drawn first): 184 to 436 ms not slowed,
-  330 to 2035 ms at 4x. The slowest are holding the card (1479 ms median at 4x, 682 to 1666) and night picks.
+  330 to 2035 ms at 4x (one game at 1x, three at 4x). The slowest are holding the card (1479 ms median at 4x, 682 to 1666) and night picks.
 - **Not measured**: at 2x, 4x and 6x holding "My night" on the talk screen shows nothing within 1.5 s, so
   the run stops there (issue #250's kind). Vote and the end board have times at 1x only and no trace.
 - **Memory** over a one-game run (about 2.5 minutes): the script heap peaks at 57 to 70 MB, the drawing
   library's own memory grows from 34 MB at the first screen to 67 MB. Graphics memory is not measured.
+  These come from untraced one-game runs made before the memory sample became trace-only; from now on
+  memory comes only from runs made with `--trace`.
 
 ### Shown by switching things off
 
@@ -107,5 +111,5 @@ drawing library cuts each one again on the processor every frame and sends the r
 3. **Being blocked on the graphics process** is 255 to 302 of each frame in the lab. It falls with less drawing (115 with
    plain edges and no shadows). What it is on a real chip needs the owner's phone.
 4. **A repeat open is 3.4 s of processor work at 4x** (1.1 s not slowed); a first visit fetches 3.9 MB.
-5. **A screen change costs 300 to 520 ms of processor per frame at 4x**: Flutter building the new screen,
+5. **A screen change costs 300 to 560 ms of processor per frame at 4x**: Flutter building the new screen,
    pictures uploaded the first time they show, and cause 1 again.
