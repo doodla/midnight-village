@@ -179,8 +179,8 @@ def lists_at(base: str | None, root: Path = ROOT) -> dict | None:
         wanted = [n for n in listed if Path(n).name.startswith("breaks_")]
         if not all(f"tool/{name}" in wanted for name in LIST_FILES):
             return None
-        (Path(folder) / "tool").mkdir()
-        (Path(folder) / "frontend").mkdir()
+        # laid out as in the repository: a list may read a file beside the tool folder
+        # (breaks_checks.py reads the Flutter pin from frontend/pubspec.yaml)
         for name in [
             *wanted,
             "tool/guard_edits.py",
@@ -188,9 +188,11 @@ def lists_at(base: str | None, root: Path = ROOT) -> dict | None:
             "frontend/pubspec.yaml",
         ]:
             try:
-                (Path(folder) / name).write_text(git(root, "show", f"{base}:{name}"))
+                text = git(root, "show", f"{base}:{name}")
             except subprocess.CalledProcessError:
                 continue
+            (Path(folder) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(folder) / name).write_text(text)
         done = subprocess.run(
             [sys.executable, "-I", "-c", READ_LISTS, str(Path(folder) / "tool")],
             capture_output=True,
