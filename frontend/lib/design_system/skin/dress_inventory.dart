@@ -495,6 +495,7 @@ const notAComponent = <String, String>{
   'primitives/primary_button_kinds.dart':
       "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
   'primitives/deckle.dart': 'the torn-edge shape',
+  'primitives/deckle_parts.dart': 'the torn-edge shape, in the parts it paints',
   'primitives/deckled_paper.dart':
       'the paper decoration helper `PaperPiece` uses',
   'primitives/drawn.dart': 'the allow-list of drawings',

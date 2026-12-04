@@ -81,10 +81,14 @@ class Job(unittest.TestCase):
         return [PY, "-c", code]
 
     def gate(self, name: str) -> tuple[Path, str]:
+        """A step that waits for `go`; it writes `<name>.started` first, which says the
+        queue let it into a slot."""
         go = self.tmp / name
+        started = self.tmp / f"{name}.started"
         return (
             go,
-            f"import os, time\nwhile not os.path.exists({str(go)!r}): time.sleep(0.05)",
+            f"import os, time\nopen({str(started)!r}, 'w').close()\n"
+            f"while not os.path.exists({str(go)!r}): time.sleep(0.05)",
         )
 
     def start(self, name, steps, queue=True) -> Path:
@@ -598,11 +602,9 @@ class OneWriter(Job):
         go, wait = self.gate(gate)
         path = self.start("end", [("end", self.root, self.py(wait))])
         until(
-            lambda: (
-                (state := job_run.load(path) or {}).get("run")
-                and state["steps"][0]["status"] == job_run.RUNNING
-            ),
-            "the step runs",
+            (self.tmp / f"{gate}.started").exists,
+            "the step's own command runs, in its slot (a step said RUNNING may still"
+            " wait in the queue, and a look then says QUEUED)",
             self.running(path),
         )
         return path, go
