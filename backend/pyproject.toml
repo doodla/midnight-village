@@ -55,6 +55,7 @@ addopts = [
 ]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "unit: pure unit tests — no HTTP requests, only logic and ORM",
     "integration: tests that exercise the full HTTP or WebSocket stack",

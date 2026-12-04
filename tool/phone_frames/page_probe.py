@@ -156,6 +156,41 @@ NODES = r"""() => Array.from(document.querySelectorAll('flt-semantics, input')).
           Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
 }).filter(n => n[0] || n[1])"""
 
+# The box of the first semantics node whose label holds `re` anywhere (FIND matches a
+# control's whole label; an answer's words may be part of a longer one).
+FIND_ANY = r"""([re, nth]) => {
+  const host = document.querySelector('flt-semantics-host');
+  if (!host) return null;
+  const rx = new RegExp(re);
+  for (const e of host.querySelectorAll('flt-semantics, input')) {
+    const label = (e.getAttribute('aria-label') || '') ||
+                  (e.childElementCount ? '' : (e.innerText || ''));
+    if (!rx.test(label.trim())) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    return {x: r.x, y: r.y, w: r.width, h: r.height, label: label.trim(),
+            role: e.getAttribute('role') || ''};
+  }
+  return null;
+}"""
+
+# Flutter's text field is a real <input> (with semantics off too): has it the keyboard,
+# and what does it hold?
+_FOCUSED = "let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;"
+TYPING = (
+    "() => { "
+    + _FOCUSED
+    + " return !!e && (e.tagName == 'INPUT' || e.tagName == 'TEXTAREA'); }"
+)
+TYPED = "() => { " + _FOCUSED + " return e && 'value' in e ? e.value : null; }"
+# What the page has instead: the focus chain and every text field, shadow roots too.
+FIELDS = r"""() => { const chain = []; let e = document.activeElement;
+  while (e) { chain.push(e.tagName.toLowerCase()); e = e.shadowRoot && e.shadowRoot.activeElement; }
+  const all = []; const walk = r => { for (const x of r.querySelectorAll('*')) {
+    if (x.tagName == 'INPUT' || x.tagName == 'TEXTAREA') all.push(x.tagName.toLowerCase() + '=' + JSON.stringify(x.value));
+    if (x.shadowRoot) walk(x.shadowRoot); } };
+  walk(document); return 'focus ' + chain.join(' > ') + '; fields ' + (all.join(', ') || 'none'); }"""
+
 
 class Page:
     """One phone: the page, its CDP session, its network log."""
