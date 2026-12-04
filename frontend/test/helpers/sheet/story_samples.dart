@@ -51,7 +51,7 @@ final nightSamples = <String, String>{
   'doppelganger-mason': 'me_discussion_choose_doppelganger_mason',
   'doppelganger-hunter': 'me_discussion_choose_doppelganger_hunter',
   'doppelganger-tanner': 'me_discussion_choose_doppelganger_tanner',
-  'doppelganger-nothing': 'me_discussion_choose_doppelganger_look_timed_out',
+  'doppelganger-timed-out': 'me_discussion_choose_doppelganger_look_timed_out',
 };
 
 /// Every night, by name: the recorded talk `/me/` that tells it (a new copy

@@ -83,9 +83,23 @@
   "night_results": [
     {
       "wave": 1,
-      "action_type": "skip",
+      "action_type": "peek_player",
       "revealed_info": {
+        "target_name": "Fin",
+        "role": "Mason",
+        "copied_role": "Mason",
         "nothing_chosen": true
+      }
+    },
+    {
+      "wave": 2,
+      "action_type": "see_team",
+      "revealed_info": {
+        "teammate_names": [
+          "Fin",
+          "Gus"
+        ],
+        "role_acting_as": "Mason"
       }
     }
   ],
