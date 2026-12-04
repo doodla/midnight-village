@@ -24,9 +24,8 @@ side by side (`tool/guardrail_run.py`); a Python file anywhere, the root `just c
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
-recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). An old recipe name the root
-still has stays in its folder as a stub in the `renamed` group, never falling back to the root's recipe of that
-name; a name gone from both is gone.
+recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). A folder's old recipe name
+the root still has stays there as a stub in the `renamed` group, never running the root's recipe.
 
 ## GitHub: the wall (`.github/workflows/`)
 
@@ -59,7 +58,7 @@ Not part of the wall: the release and live-check workflows, told in `docs/dev/de
 **The web build** (`docs/dev/deploy-vercel.md`, "The app"): `test_vercel_build.py` runs
 `frontend/tool/vercel_build.sh` (a stand-in Flutter in "Backend Checks", the real one in "Web page
 smoke"): one `--wasm` build with the JavaScript one beside it; a failed build, or the `/debug` toolbar
-in either build or in the WebAssembly alone, fails the deploy. `test_vercel_routes.py` and
+in either build, fails the deploy. `test_vercel_routes.py` and
 `frontend/tool/web_smoke/routes.test.cjs` compile `frontend/vercel.json` with Vercel's own
 routing-utils: every address but `/.well-known/` and `/app` is cross-origin isolated.
 `frontend/tool/web_smoke/bootstrap.test.cjs` runs `frontend/web/flutter_bootstrap.js`: a WebAssembly
@@ -167,6 +166,7 @@ It goes in one change with its breaks re-pointed to the other guard.
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
 a session in `backend/` or `frontend/` must still find the script.
+They run on the machine's own `python3`, so they keep 3.12's syntax (`test_python_floor.py`).
 
 Each script says what it does, and what it refuses, in its docstring or head comment; a guard is a reminder, not a
 wall (GitHub is), and fails open.

@@ -64,7 +64,7 @@ class NightActionView(APIView):
         (``choose_night``)."""
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -122,7 +122,7 @@ class NightResultsSeenView(APIView):
     def post(self, request: Request, game_id: str) -> Response:
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -158,7 +158,7 @@ class WaveAdvanceView(APIView):
         # Look up game (unlocked read for 404 and auth checks)
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -210,7 +210,7 @@ class EndDiscussionView(APIView):
         # Look up game (unlocked read for 404 and auth checks)
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -250,7 +250,7 @@ class VoteView(APIView):
         # Look up game
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -346,7 +346,7 @@ class ReadyView(APIView):
     def post(self, request: Request, game_id: str) -> Response:
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -398,7 +398,7 @@ class ForceRevealView(APIView):
         # Look up game (unlocked read for 404 and auth checks)
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,

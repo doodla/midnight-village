@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """What the hand-over's pictures are drawn from (tool/handover_pictures.py), read from the
@@ -155,7 +155,7 @@ def flutter_version() -> str:
         try:
             info = json.loads(done.stdout[done.stdout.find("{") :])
             FLUTTER = f"{info['frameworkRevision']} {info['engineRevision']}"
-        except (ValueError, KeyError):
+        except ValueError, KeyError:
             FLUTTER = done.stdout.strip()
     return FLUTTER
 
