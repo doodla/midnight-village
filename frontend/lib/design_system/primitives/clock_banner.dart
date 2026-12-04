@@ -137,7 +137,7 @@ class ClockBanner extends StatelessWidget {
           context.skin.typography.screenTitle,
           MediaQuery.textScalerOf(context),
         ) -
-        _paper.top;
+        _paperTop;
     return GroundScope(
       ground: GroundKind.night,
       fill: !dressed,
@@ -152,17 +152,22 @@ class ClockBanner extends StatelessWidget {
                 Space.gutter,
                 Space.md,
               ),
-        child: PaperBanner(id: #clock, padding: _paper, child: _line),
+        child: PaperBanner(
+          id: #clock,
+          padding: const EdgeInsets.fromLTRB(
+            Space.lg,
+            _paperTop,
+            Space.lg,
+            Space.md,
+          ),
+          child: _line,
+        ),
       ),
     );
   }
 
-  static const _paper = EdgeInsets.fromLTRB(
-    Space.lg,
-    Space.sm,
-    Space.lg,
-    Space.md,
-  );
+  /// The paper above the title's line, inside [titleTop].
+  static const _paperTop = Space.sm;
 
   /// The title and the number, on one line as high as [lineHeight]; dressed
   /// up, the candle after the number, in the banner's right padding.
