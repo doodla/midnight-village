@@ -198,7 +198,8 @@ class _Rail {
 }
 
 /// One role's face on 08's rail, cut round, on a disc of its team's paper
-/// (the Werewolf team's red, as its card's): lifted when it is [mine].
+/// (the Werewolf team's red, as its card's; the rest the ground's own paper,
+/// which stands off it): lifted when it is [mine].
 class RailFace extends StatelessWidget {
   const RailFace(this.role, {super.key, required this.mine});
 
@@ -210,7 +211,7 @@ class RailFace extends StatelessWidget {
     final parts = context.skin.parts;
     final paper = role.team == TeamId.werewolf
         ? parts.werewolfLostPaper
-        : parts.winnerPaper;
+        : context.ground.paper;
     return LayoutBuilder(
       builder: (context, box) {
         final picture = Padding(
