@@ -244,7 +244,7 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
   `FIELD_REPORT_KEY` (an environment variable, not set today: the report is closed to everyone and the summaries are
   kept). With the key set on the server and on the owner's machine, `FIELD_REPORT_KEY=... just field-report [--last N]
-  [--json]` (`tool/field_report.py`) prints the last summaries merged; what each part means:
+  [--commit P] [--renderer R] [--json]` (`tool/field_report.py`) prints the last summaries merged; what each part means:
   `backend/apps/observe/README.md`.
   `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
   to anyone without an account.
