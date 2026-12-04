@@ -53,9 +53,16 @@ from django.db import transaction
 
 from apps.core.wire import public_name
 
-from . import basics, night_flow, night_results, night_window, readiness, turns
+from . import (
+    basics,
+    night_flow,
+    night_results,
+    night_window,
+    readiness,
+    settled,
+    turns,
+)
 from .engine.choose import (
-    Interpretation,
     build_choose_prompt,
     chooses_left,
     interpret_choice,
@@ -63,8 +70,7 @@ from .engine.choose import (
     max_chooses,
     parse_picks,
 )
-from .engine.night import action_order_group, resolve_wave, settled_at_choose
-from .engine.state import GameState, NightAction
+from .engine.state import GameState
 from .models import Game, Phase, PlayerRole
 from .protocol import NIGHT_CHOOSE_STAGES, WrongStageError, require_stage
 
@@ -186,11 +192,13 @@ def _take_choose(
             if reading is not None:
                 data["action_type"] = reading.action_type
                 data["targets"] = reading.targets
+        if reads and has_turn:
             # What the close will show the caller, when nothing else chosen in
-            # the window can change it: shown from now on (``night_results``).
+            # the window can change it: shown from now on (``night_results``). A
+            # phone with no turn keeps what its turn's opening told it.
             data.pop(turns.early_key(window), None)
-            early = _early_entry(game, state, user_id, window, acting, reading)
-            if early is not None and has_turn:
+            early = settled.entry(game, state, user_id, window, acting, reading)
+            if early is not None:
                 data[turns.early_key(window)] = early
         pr.night_action_data = data
         pr.has_acted = True
@@ -201,49 +209,10 @@ def _take_choose(
         # A look that holds no other player is the server's seeded look.
         if window == 1 and reads and acting == "Doppelganger":
             night_window._resolve_doppelganger_look(game)
+            settled.tell_after_the_look(game)
         if readiness._night_ready_to_close(game):
             night_flow._close_or_defer(game)
         return []
-
-
-def _early_entry(
-    game: Game,
-    state: GameState,
-    user_id: int,
-    window: int,
-    acting: str | None,
-    reading: Interpretation | None,
-) -> dict[str, Any] | None:
-    """The night-log entry the window's close will write for the caller, when it is
-    already settled (``engine.night.settled_at_choose``): the caller's action as the
-    close collects it (their reading, else the role's default, a Drunk's server swap
-    included), resolved alone on the table as it is now, exactly as the close
-    resolves it. Nothing else chosen in the window resolves before it and moves a
-    card it shows, so the close writes the same entry (tests/onuw/
-    test_night_result_now.py plays both ways). None when it is not settled, or for
-    an action the engine refuses (the close then applies its own fallback)."""
-    if not settled_at_choose(window, acting) or acting is None:
-        return None
-    if reading is None:
-        action = night_window._timeout_action(game, user_id, acting)
-    else:
-        action = NightAction(
-            player_id=user_id,
-            role_acting_as=acting,
-            action_type=reading.action_type,
-            targets=reading.targets,
-        )
-    group = 1 if window == 1 else action_order_group(action)
-    try:
-        resolved, _ = resolve_wave(state, [action], group)
-    except Exception:
-        # The close will meet the same action and apply its own fallback; the
-        # phone just gets nothing early. Loud, so a missing result can be explained.
-        logger.exception(
-            "No early result for player %s (%s) in game %s", user_id, acting, game.id
-        )
-        return None
-    return resolved.action_log[-1].to_dict()
 
 
 def answer_for(game_id: Any, user_id: int) -> dict[str, Any]:

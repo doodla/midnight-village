@@ -14,8 +14,8 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
-from . import basics, night_window, readiness
-from .models import Game, Phase
+from . import basics, night_window, readiness, settled
+from .models import Game, Phase, PlayerRole
 from .protocol import (
     NIGHT_WINDOWS,
 )
@@ -67,8 +67,15 @@ def _open_window(game: Game, window: int) -> None:
     with transaction.atomic():
         game.current_wave = window
         game.save(update_fields=["current_wave", "updated_at"])
-        # Fresh window: nobody has acted in it yet (and nobody is "ready").
-        game.player_roles.update(has_acted=False, phase_ready=False)
+        # Fresh window: nobody has acted in it yet (and nobody is "ready"); a
+        # team is told now (``settled``). One write, whoever is told.
+        rows = list(PlayerRole.objects.filter(game=game))
+        for pr in rows:
+            pr.has_acted = pr.phase_ready = False
+        settled.tell(game, window, rows)
+        PlayerRole.objects.bulk_update(
+            rows, ["has_acted", "phase_ready", "night_action_data"]
+        )
 
     night_window.send_wave_prompts(game, window)
     basics._practice_after_commit(game)

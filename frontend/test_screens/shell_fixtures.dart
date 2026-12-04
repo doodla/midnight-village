@@ -185,13 +185,7 @@ Future<void> pumpNightChosenSeen(
   await pumpNightChosen(tester, robber: robber);
   await pressAtLikeAFinger(tester, const Offset(8, 300));
   await tester.pump();
-  await holdDown(
-    tester,
-    find.ancestor(
-      of: find.text(NightCopy.you),
-      matching: find.byType(FaceDownCard),
-    ),
-  );
+  await _holdYou(tester);
 }
 
 /// 06, the Doppelganger's follow-up: her look is back with `/me/`, the board
@@ -210,14 +204,51 @@ Future<void> pumpNightFollowUp(WidgetTester tester) async {
   await tester.pump();
   await plainTap(tester, find.byType(PrimaryButton).last, why: timed);
   await setup.settle(tester);
-  await holdDown(
-    tester,
-    find.ancestor(
-      of: find.text(NightCopy.you),
-      matching: find.byType(FaceDownCard),
-    ),
-  );
+  await _holdYou(tester);
 }
+
+/// 06 on the phone of a role told its team when it woke (#341: a Werewolf
+/// of a pack, the Minion, a Mason; game 8), "You" held: the role's name, the
+/// team under it, then the night's instruction. [long]: ten at the table, the
+/// team's names as long as the server allows.
+Future<void> pumpNightTeamHeld(
+  WidgetTester tester,
+  String recordedPrompt, {
+  bool long = false,
+}) async {
+  final me = sheet.recordedMe(recordedPrompt);
+  if (long) {
+    sheet.tableOf(me, add: 1, rename: _longTeam);
+    for (final result in (me['night_results'] as List).cast<Map>()) {
+      final info = result['revealed_info'] as Map;
+      info['teammate_names'] = [
+        for (final name in (info['teammate_names'] as List).cast<String>())
+          _longTeam[name] ?? name,
+      ];
+    }
+  }
+  await _shell(tester, me);
+  await _holdYou(tester);
+}
+
+/// Holds the board's "You" card down, when the board drew one: a board with
+/// no own card is the sweep's own-card rule to name, not a setup error.
+Future<void> _holdYou(WidgetTester tester) async {
+  final you = find.ancestor(
+    of: find.text(NightCopy.you),
+    matching: find.byType(FaceDownCard),
+  );
+  if (you.evaluate().isEmpty) return;
+  await holdDown(tester, you);
+}
+
+/// Game 8's long names, the team's at the server's 20 characters.
+final _longTeam = {
+  ...sheet.longNames,
+  'Cleo': 'Philippa Ravenscroft',
+  'Ida': 'Bartholomew Longname',
+  'Fin': 'Wilhelmina Thornbury',
+};
 
 /// 06 at game 8's nine-seat table, on the Drunk's phone.
 Future<void> pumpNightNine(WidgetTester tester) =>

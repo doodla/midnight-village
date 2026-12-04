@@ -146,7 +146,7 @@ Shared rules for every phone at night:
 
 | Moment | What every phone shows | Held face of `NightCopy.you` | What the phone sends |
 |---|---|---|---|
-| Opens | A fresh board, Choose locked | Page 1: the role name and the instruction. Page 2, on every phone whenever window 1 ran: the window-1 result (Doppelganger: `NightCopy.copied` plus her follow-up result; everyone else: `NightCopy.slept`) | `GET /me` |
+| Opens | A fresh board, Choose locked | Page 1: the role name, its team for a role told one (section 3, "Where the team shows"), and the instruction. Page 2, on every phone whenever window 1 ran: the window-1 result (Doppelganger: `NightCopy.copied` plus her follow-up result; everyone else: `NightCopy.slept`) | `GET /me` |
 | Taps, Choose | As in window 1, then `NightCopy.chosen` with the picks lifted. The board stays. | same | one `POST choose` → the same 200 for everyone |
 | Window closes | Every phone goes to 08 (section 7) | — | `GET /me` |
 | Timeout with no Choose | The same transition | — | nothing; the server applies the timeout (a Drunk gets the seeded swap) |
@@ -260,9 +260,9 @@ Village lines (the Wins column): `RoleCopy.villageWins` / `RoleCopy.villageNoWer
 
 | Role | Tag | Night | Wins | Total words |
 |---|---|---|---|---|
-| Werewolf | `RoleCopy.werewolfTeam` | `RoleCopy.werewolfNight` / `RoleCopy.werewolfAlone` | `RoleCopy.werewolfWins` | 23 |
-| Minion | `RoleCopy.werewolfTeam` | `RoleCopy.minionNight` / `RoleCopy.minionUnseen` | `RoleCopy.minionWins` / `RoleCopy.minionNoWerewolf` | 28 |
-| Mason | `RoleCopy.village` | `RoleCopy.masonNight` | Village lines | 19 |
+| Werewolf | `RoleCopy.werewolfTeam` | `RoleCopy.werewolfNight` / `RoleCopy.werewolfAlone` | `RoleCopy.werewolfWins` | 21 |
+| Minion | `RoleCopy.werewolfTeam` | `RoleCopy.minionNight` / `RoleCopy.minionUnseen` | `RoleCopy.minionWins` / `RoleCopy.minionNoWerewolf` | 26 |
+| Mason | `RoleCopy.village` | `RoleCopy.masonNight` | Village lines | 17 |
 | Seer | `RoleCopy.village` | `RoleCopy.seerNight` | Village lines | 20 |
 | Robber | `RoleCopy.village` | `RoleCopy.robberNight` | Village lines | 22 |
 | Troublemaker | `RoleCopy.village` | `RoleCopy.troublemakerNight` | Village lines | 20 |
@@ -276,9 +276,10 @@ Village lines (the Wins column): `RoleCopy.villageWins` / `RoleCopy.villageNoWer
 **Team tags** on the end board come from the server's `team`:
 `village` → `RoleCopy.village`, `werewolf` → the Werewolf role's name (`RoleCopy.werewolfTeam` beside a role's name), `neutral` → `RoleCopy.alone`.
 
-**Where the team shows** (issue 37): the other Werewolves, the Minion's Werewolves and the other Mason are shown only at dawn, when the talk opens, in My
-night's picture story (your card, the cards you touched, the one sentence: `NightStoryCopy.werewolves`),
-never at night; so these role texts say "At dawn", as the Insomniac's does, and a sleeper's night face says only `NightCopy.noChoice`.
+**Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when that role wakes, on the held
+`NightCopy.you` under the role's name, in the present (`NightCopy.werewolvesWithYou`, `NightCopy.werewolves`, `NightCopy.masonsWithYou`; a Minion
+with no Werewolves `SawCopy.noWerewolves`, a lone Mason `SawCopy.onlyYou`), and again at dawn, in the past, in My night's picture story
+(`NightStoryCopy.werewolves`). So these role texts say "See", not "At dawn".
 A lone Werewolf's center look is at night ("Alone at night").
 
 **Where I chose brevity over precision** (each string was checked against `roles.md` and `voting-and-resolution.md`):
@@ -515,7 +516,7 @@ she looks last.
   the clock banner. Button: `NightCopy.chooseNone` (disabled), `NightCopy.chooseMore`, then what will happen (`NightCopy.see`, `NightCopy.swap`) or the role's
   pass (`NightCopy.skip`, `NightCopy.keep`, `NightCopy.chooseForMe`: `NightCopy.you` alone picked), then `NightCopy.chosen`.
   `CommonCopy.hold` is on `NightCopy.you` only as on 04: on a device that has never held a face.
-  Held face: role name, instruction, window-1 page.
+  Held face: role name, the team for a role told one, instruction, window-1 page.
 - **Layout (product owner, 20 November 2026):** the other players' cards in balanced rows;
   the player's own card (`NightCopy.you`) is not among them but in front of them, on a paper place beside the table's three cards, in the same place and size on
   every phone.
@@ -656,9 +657,9 @@ where this spec says "15 s" or "30 s", read "the table's setting".
   centre look, the Doppelganger's follow-up as any of them) gets it in the choose's answer.
   It opens right after Choose, on the held `NightCopy.you` face; a touch puts it away, then
   it is on that held face like any other. A reload or a poll never reopens it.
-  Every other result (the Insomniac, team views, a Doppelganger who copied the Minion) waits
-  for the window's close, on a held face. No tell beyond section 8's. If the answer cannot be
-  built, the choose stands and the phone reads `/me/` for it.
+  A team comes when its role wakes; the Insomniac waits for the window's close, on a held
+  face. No tell beyond section 8's. If the answer cannot be built, the choose stands and the
+  phone reads `/me/` for it.
 - **The result is never lost to the dawn** (owner, 4 December 2026: "Delaying information
   is not a good thing"). A window ending while this phone's result is up or coming (1 to 2
   too) keeps the board on its turn, clock at 0, until a touch; the dawn comes as it lifts.

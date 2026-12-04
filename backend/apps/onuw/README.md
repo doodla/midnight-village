@@ -24,7 +24,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `recovery.py` | rebuilding timers that were lost |
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
-| `choose_night.py` | the night's requests: storing a choice, the prompt |
+| `choose_night.py`, `settled.py` | the night's requests (a choice, the prompt); early results |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
