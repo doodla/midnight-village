@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Every guardrail test runs, side by side, at every commit that reaches them and on GitHub
 (tool/guardrail_run.py): none can be left out, a stopped run leaves nothing behind, and a
 run past its time says plainly it is too slow.

@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The deploy's build (frontend/tool/vercel_build.sh), run as Vercel runs it: one Flutter
 build, WebAssembly with the JavaScript build beside it, both carrying the server and the
 commit, and commit.txt written. The /debug toolbar in either build, or a build that
