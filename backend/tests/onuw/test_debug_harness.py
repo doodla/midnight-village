@@ -30,6 +30,7 @@ from apps.core.models import Lobby, LobbyMember, ScheduledTimer, User
 from apps.core.seed import seeded_ids
 from apps.onuw import night_window
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
 
@@ -535,43 +536,11 @@ class TestForcedAssignment:
 # ---------------------------------------------------------------------------
 
 
-def _make_game_with_roles(players_roles, center_cards, phase=Phase.NIGHT, wave=0):
-    """Create a game with explicit roles. players_roles: username -> role."""
-    usernames = list(players_roles.keys())
-    users = {
-        uname: User.objects.create_user(
-            username=uname, password="pass", display_name=uname.title()
-        )
-        for uname in usernames
-    }
-    host = users[usernames[0]]
-    lobby = Lobby.objects.create(
-        host=host, game_type="onuw", max_players=10, settings={"roles": {}}
-    )
-    for user in users.values():
-        LobbyMember.objects.create(lobby=lobby, user=user)
-    lobby.status = Lobby.Status.IN_GAME
-    lobby.save()
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=phase,
-        current_wave=wave,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=center_cards,
-    )
-    for uname, role in players_roles.items():
-        PlayerRole.objects.create(
-            game=game, user=users[uname], original_role=role, current_role=role
-        )
-    return game, users, host
-
-
 class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_post_swap_current_role_is_exposed(self, api_client, db):
         """The oracle reports each player's post-swap current_role (truth)."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Robber", "bob": "Werewolf", "carol": "Villager"},
             ["Seer", "Drunk", "Tanner"],
         )
@@ -596,7 +565,7 @@ class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_tanner_team_is_neutral_not_tanner(self, api_client, db):
         """A Tanner's team token is 'neutral', never 'tanner'."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Tanner", "bob": "Werewolf", "carol": "Villager"},
             ["Seer", "Drunk", "Robber"],
         )
@@ -610,7 +579,7 @@ class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_votes_include_every_player_with_null_for_nonvoters(self, api_client, db):
         """votes has a key per player; null when they have not voted."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.VOTING,
@@ -635,7 +604,7 @@ class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_vote_locked_tells_a_pick_from_a_lock(self, api_client, db):
         """votes holds every stored pick; vote_locked says which are final."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.VOTING,
@@ -670,7 +639,7 @@ class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_current_wave_is_zero_outside_night(self, api_client, db):
         """current_wave is an int 0 outside the night phase (never null)."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.DISCUSSION,
@@ -685,7 +654,7 @@ class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_doppelganger_copied_role_exposed(self, api_client, db):
         """A Doppelganger's copied role surfaces per player; null otherwise."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Doppelganger", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.NIGHT,
@@ -709,7 +678,7 @@ class TestDebugStateOracle:
         """role_acting_as is the role acted AS at action time, read from the
         persisted entry — NOT recomputed from the actor's current_role, which
         may have changed once their own card was swapped."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Robber", "bob": "Werewolf", "carol": "Villager"},
             ["Seer", "Drunk", "Tanner"],
             phase=Phase.DISCUSSION,
@@ -748,7 +717,7 @@ class TestDebugStateOracle:
     def test_night_actions_log_marks_a_move_the_server_made(self, api_client, db):
         """made_by_server is true only for an entry the server wrote for a
         player who timed out (the Drunk's seeded swap)."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Drunk", "bob": "Werewolf", "carol": "Villager"},
             ["Seer", "Robber", "Tanner"],
             phase=Phase.DISCUSSION,
@@ -783,7 +752,7 @@ class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_results_present_once_phase_results(self, api_client, db):
         """results is non-null with lowercase winning_teams once in RESULTS."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.RESULTS,
@@ -808,7 +777,7 @@ class TestDebugStateOracle:
     ):
         """pending_timers names the game's own timers (prefix stripped, sorted)
         and the lobby's handover timer; another game's timers are not listed."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.NIGHT,
@@ -833,7 +802,7 @@ class TestDebugStateOracle:
 
     @override_settings(DEBUG=True)
     def test_pending_timers_is_empty_without_timers(self, api_client, db):
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -844,7 +813,7 @@ class TestDebugStateOracle:
     @override_settings(DEBUG=True)
     def test_non_player_cannot_read_oracle(self, api_client, db):
         """Even in DEBUG, a non-player gets 403 (membership bar)."""
-        game, _users, _host = _make_game_with_roles(
+        game, _users, _host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -857,7 +826,7 @@ class TestDebugStateOracle:
 
     def test_debug_false_returns_403(self, api_client, db):
         """The oracle is inert in production (DEBUG=False -> 403)."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -893,7 +862,7 @@ class TestFireTimer:
     @pytest.mark.uses_timers
     def test_fires_named_wave_timer(self, api_client, db):
         """Firing 'wave:2' invokes the registered callback and reports fired."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.NIGHT,
@@ -916,7 +885,7 @@ class TestFireTimer:
     @pytest.mark.uses_timers
     def test_current_resolves_single_key(self, api_client, db):
         """'current' resolves the single pending key under the game prefix."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.DISCUSSION,
@@ -938,7 +907,7 @@ class TestFireTimer:
     @pytest.mark.uses_timers
     def test_current_rejects_when_zero_keys(self, api_client, db):
         """'current' with no pending timer -> 400 (ambiguous)."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -952,7 +921,7 @@ class TestFireTimer:
     @pytest.mark.uses_timers
     def test_current_rejects_when_multiple_keys(self, api_client, db):
         """'current' with >1 pending timer -> 400 (ambiguous)."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -968,7 +937,7 @@ class TestFireTimer:
     @pytest.mark.uses_timers
     def test_missing_key_is_safe_noop(self, api_client, db):
         """Firing a key with no registered timer is a safe no-op (fired=False)."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.NIGHT,
@@ -994,7 +963,7 @@ class TestFireTimer:
         discussion; the closing step cancels the window's timer, so the second
         fire finds nothing pending and must not transition anything again.
         """
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Werewolf", "bob": "Seer", "carol": "Villager"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.NIGHT,
@@ -1036,7 +1005,7 @@ class TestFireTimer:
         self, api_client, db, django_capture_on_commit_callbacks
     ):
         """'current' closes the open window even when the minimum length has not passed."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Werewolf", "bob": "Seer", "carol": "Villager"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.NIGHT,
@@ -1060,7 +1029,7 @@ class TestFireTimer:
     @override_settings(DEBUG=True)
     def test_invalid_key_returns_400(self, api_client, db):
         """A malformed key -> 400."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -1074,7 +1043,7 @@ class TestFireTimer:
     @override_settings(DEBUG=True)
     def test_non_player_cannot_fire_timer(self, api_client, db):
         """A non-player gets 403 even in DEBUG."""
-        game, _users, _host = _make_game_with_roles(
+        game, _users, _host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -1087,7 +1056,7 @@ class TestFireTimer:
 
     def test_debug_false_returns_403(self, api_client, db):
         """The fire-timer hook is inert in production (DEBUG=False -> 403)."""
-        game, _users, host = _make_game_with_roles(
+        game, _users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
         )
@@ -1143,7 +1112,7 @@ class TestOracleOrphanLogEntry:
     def test_legacy_log_entry_without_role_acting_as_is_null(self, api_client, db):
         """A legacy entry written before role_acting_as existed surfaces as
         null rather than crashing or guessing."""
-        game, users, host = _make_game_with_roles(
+        game, users, host = seat_game(
             {"alice": "Villager", "bob": "Werewolf", "carol": "Seer"},
             ["Robber", "Drunk", "Tanner"],
             phase=Phase.DISCUSSION,

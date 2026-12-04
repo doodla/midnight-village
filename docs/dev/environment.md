@@ -17,15 +17,7 @@ environment's setup script does not set up this repository. At every session sta
 ## Tools (what the command installs)
 
 - `just`: `uv tool install rust-just`.
-- Flutter, the exact version pinned in `frontend/pubspec.yaml` (`environment: flutter`, read by
-  CI, the Vercel build and this command through `frontend/tool/flutter_pin.sh`), unpacked to
-  `/opt/flutter-sdks/<version>` by `tool/flutter_sdk.sh`; `/opt/flutter` links to it.
-  `flutter` and `dart` in `/usr/local/bin` are a copy of `tool/flutter_shim.sh` (in
-  `/usr/local/lib/midnight-village/`, so no checkout can take them away): each runs the version
-  the nearest pubspec pins, so a worktree on another pin needs no PATH of its own; one not
-  installed yet stops with the command that installs it (`tool/flutter_sdk.sh <version>`).
-  A tool that needs the SDK's folder asks `tool/flutter_root.sh`, never the path of `flutter`.
-  A hand-over whose change moves the pin draws main with main's Flutter the same way.
+- Flutter: each checkout runs the version its `frontend/pubspec.yaml` pins (`tool/flutter_shim.sh`).
 - Postgres 16 with user and password `postgres`/`postgres` (the image has Postgres; the
   password is set by the command). After a container restart it is down: the session-start
   hook starts it, or `service postgresql start`.

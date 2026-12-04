@@ -4,190 +4,17 @@ audit's of 28 November 2026 (B1 to B12 here, F1 and F3 in breaks_app.py), kept u
 audit names."""
 
 from breaks_kit import Break, Edit
+from breaks_leaks import (
+    LEAKS,
+    LEARNS,
+    NIGHT_WINDOW,
+    TWO_DEALS,
+    TWO_DEALS_HELPERS,
+    VIEWERS,
+)
 
 VOTING = "backend/apps/onuw/voting.py"
 CONSUMER = "backend/apps/onuw/consumers.py"
-NIGHT_WINDOW = "backend/apps/onuw/night_window.py"
-TWO_DEALS = "backend/tests/privacy/test_two_deals.py"
-# the helpers the two-deal test imports: the script and comparison, the viewer's sockets
-TWO_DEALS_HELPERS = (
-    "backend/tests/privacy/two_deals.py",
-    "backend/tests/privacy/sockets.py",
-)
-SERIALIZERS = "backend/apps/onuw/serializers.py"
-ME_ANCHOR = '        data["vote_targets"] = self._vote_targets(instance)\n'
-# The two-deal test's comparison, and only it, says this word: a scripted move refused
-# or a case that did not differ is a ScriptError, which proves nothing.
-LEARNS = "learns"
-WOLF_IDS = (
-    'sorted(Game.objects.get(id=game_id).player_roles.filter(original_role="Werewolf")'
-    '.values_list("user_id", flat=True))'
-)
-RESULT = (
-    "        results.append(\n"
-    '            {"wave": window, "action_type": action_type, "revealed_info": revealed}'
-)
-
-
-def _two_deals(name: str, why: str, *edits: Edit) -> Break:
-    """A leak the two-deal test must see (the review of 28 November 2026 found each)."""
-    return Break(
-        name=name,
-        promise="hidden-information",
-        why=why,
-        edits=edits,
-        tests=(TWO_DEALS,),
-        guards=TWO_DEALS_HELPERS,
-        expect=LEARNS,
-    )
-
-
-def _on_me(name: str, why: str, line: str) -> Break:
-    return _two_deals(name, why, Edit(SERIALIZERS, ME_ANCHOR, ME_ANCHOR + line))
-
-
-LEAKS: tuple[Break, ...] = (
-    _on_me(
-        "L1_wolf_count_on_me",
-        "/me/ counts the werewolves seated",
-        '        data["x"] = sum(pr.original_role == "Werewolf"'
-        ' for pr in self.context.get("all_player_roles", []))\n',
-    ),
-    _on_me(
-        "L2_wolf_in_the_centre_on_me",
-        "/me/ says whether a werewolf is in the centre",
-        '        data["x"] = "Werewolf" in (instance.dealt_center_cards'
-        " or instance.center_cards)\n",
-    ),
-    _on_me(
-        "L3_your_card_now_while_voting",
-        "/me/ shows the card you hold now, while voting",
-        '        data["x"] = self.context["player_role"].current_role'
-        ' if instance.phase == "voting" else None\n',
-    ),
-    _on_me(
-        "L4_votes_on_you_before_the_reveal",
-        "/me/ counts the votes on you before the reveal",
-        '        data["x"] = sum(pr.vote_target_id == self.context["player_role"].user_id'
-        ' for pr in self.context.get("all_player_roles", []))\n',
-    ),
-    _two_deals(
-        "L5_players_ordered_by_role",
-        "the players list is ordered by role",
-        Edit(
-            "backend/apps/onuw/views_read.py",
-            'all_prs = game.player_roles.select_related("user").all()',
-            'all_prs = game.player_roles.select_related("user").order_by("original_role", "user_id")',
-        ),
-    ),
-    _two_deals(
-        "L6_seen_answers_wolf_ids",
-        "marking the night results seen answers the werewolves' ids",
-        Edit(
-            "backend/apps/onuw/views_play.py",
-            '        return Response({"night_results_seen": stored})',
-            '        return Response({"night_results_seen": stored, "w": sorted(game.player_roles'
-            '.filter(original_role="Werewolf").values_list("user_id", flat=True))})',
-        ),
-    ),
-    # The review's own edit set Server-Timing in the view; the timing middleware writes
-    # that header last, so it leaked nothing. The same seat in a header that stays:
-    _two_deals(
-        "L7_a_seat_in_a_header_of_me",
-        "/me/ answers with a header carrying the first werewolf's seat",
-        Edit(
-            "backend/apps/onuw/views.py",
-            "        return Response(me_body(game, player_role, all_player_roles))\n",
-            "        r = Response(me_body(game, player_role, all_player_roles))\n"
-            '        r["X-Table"] = str(next((i for i, pr in enumerate(all_player_roles)'
-            ' if pr.original_role == "Werewolf"), 0))\n'
-            "        return r\n",
-            within="GameMeView.get",
-        ),
-    ),
-    _two_deals(
-        "L8_timing_detail_on_live",
-        "the live settings switch the Server-Timing detail on (its counts tell hidden play)",
-        Edit(
-            "backend/config/settings/vercel.py",
-            "SERVER_TIMING_DETAIL = False",
-            "SERVER_TIMING_DETAIL = True",
-        ),
-    ),
-    # The review's second round: three leaks the two-deal test did not see.
-    _two_deals(
-        "L9_wolf_ids_in_the_beat",
-        "the game socket's beat, sent straight on the socket (no group), carries the"
-        " werewolves' ids",
-        Edit(
-            "backend/apps/onuw/beat.py",
-            '    return _token(game["phase"], game["current_wave"], moved_on)',
-            '    return {**_token(game["phase"], game["current_wave"], moved_on),'
-            f' "w": {WOLF_IDS}}}',
-            within="token",
-        ),
-    ),
-    _two_deals(
-        "L10_troublemaker_told_the_cards_it_swapped",
-        "the Troublemaker's night result names the two cards it swapped (it reads nothing)",
-        Edit(
-            "backend/apps/onuw/night_results.py",
-            RESULT,
-            '        if entry.get("action_type") == "swap_others":\n'
-            '            ids = entry.get("targets", {}).get("player_ids", [])\n'
-            '            revealed = {**revealed, "roles": [PlayerRole.objects.get('
-            "game=game, user_id=i).original_role for i in ids]}\n" + RESULT,
-            within="night_results_for_player",
-        ),
-    ),
-    _two_deals(
-        "L11_drunk_told_the_card_it_took",
-        "the Drunk's night result names the centre card it took (it reads nothing)",
-        Edit(
-            "backend/apps/onuw/night_results.py",
-            RESULT,
-            '        if entry.get("action_type") == "swap_with_center":\n'
-            '            i = int(entry.get("targets", {}).get("center_index", 0))\n'
-            '            revealed = {**revealed, "took": (game.dealt_center_cards'
-            " or game.center_cards)[i]}\n" + RESULT,
-            within="night_results_for_player",
-        ),
-    ),
-    # The review's second round: three more it found caught, kept so they stay caught.
-    _two_deals(
-        "L12_wolf_ids_in_the_pushed_own_view",
-        "each phone's own view, pushed as a stage opens, carries the werewolves' ids",
-        Edit(
-            "backend/apps/onuw/own_view.py",
-            "        views = [_own_message(game.id, view) for view in views_for(game, prs)]",
-            '        views = [(g, {**m, "me": {**m["me"], "w": sorted(pr.user_id for pr in'
-            ' prs if pr.original_role == "Werewolf")}}) for g, m in (_own_message('
-            "game.id, view) for view in views_for(game, prs))]",
-            within="stage_batch",
-        ),
-    ),
-    _two_deals(
-        "L13_a_pack_flag_on_the_players_list",
-        "the players list says whether two werewolves are seated",
-        Edit(
-            "backend/apps/onuw/views_read.py",
-            '        return Response({"players": players})',
-            '        return Response({"players": players, "pack": sum(pr.original_role =='
-            ' "Werewolf" for pr in all_prs) >= 2})',
-        ),
-    ),
-    _two_deals(
-        "L14_a_longer_night_when_a_wolf_is_in_the_centre",
-        "a night window lasts five seconds longer when a werewolf is in the centre",
-        Edit(
-            NIGHT_WINDOW,
-            "opened_at + timedelta(seconds=seconds) if seconds > 0 else None",
-            'opened_at + timedelta(seconds=seconds + (5 if "Werewolf" in'
-            " (game.dealt_center_cards or game.center_cards) else 0))"
-            " if seconds > 0 else None",
-        ),
-    ),
-)
 # Not leaks: the harness must judge each "broken" (it proves nothing), never "killed".
 BOGUS: tuple[Break, ...] = (
     Break(
@@ -205,6 +32,8 @@ BOGUS: tuple[Break, ...] = (
         tests=(
             f"{TWO_DEALS}::test_another_seats_vote_before_the_reveal_never_changes_what"
             "_a_seat_is_told[villager-at-7]",
+            f"{VIEWERS}::test_a_hidden_card_never_changes_what_a_seat_is_told"
+            "[seat1-Villager-7-cover-0]",
         ),
         expect=LEARNS,
         proves_nothing=True,
@@ -537,5 +366,116 @@ SERVER_AUDIT: tuple[Break, ...] = (
         guards=("tool/guard_edits.py",),
     ),
 )
+TEST_TOOLS: tuple[Break, ...] = (
+    Break(
+        name="T1_a_test_deal_with_no_seed",
+        promise="determinism",
+        why="a test that deals with no seed draws it from secrets, not the run's printed"
+        " seed: a failing shuffled run cannot be played again",
+        edits=(
+            Edit(
+                "backend/tests/seeded_deals.py",
+                '    with patch("secrets.randbits", random.getrandbits):',
+                '    with patch("secrets.randbits", __import__("secrets").randbits):',
+            ),
+        ),
+        tests=(
+            "backend/tests/onuw/test_seeded_deals.py::test_a_deal_with_no_seed_comes"
+            "_from_the_runs_seed",
+        ),
+    ),
+    Break(
+        name="T2_a_forked_server_keeps_the_parents_executor",
+        promise="guards-hold",
+        why="a server a test forks keeps the parent's asgiref executor, whose thread did"
+        " not fork with it: its database work never runs and every socket it serves resets",
+        edits=(
+            Edit(
+                "backend/tests/forks.py",
+                "os.register_at_fork(after_in_child=fresh_executor)\n",
+                "",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_forked_servers.py::test_a_forked_child_runs_thread"
+            "_sensitive_work_after_the_parent_started_its_thread",
+        ),
+    ),
+    Break(
+        name="T3_a_case_main_ran_dropped_from_the_two_deal_list",
+        promise="guards-hold",
+        why="a two-deal case main ran (the lone werewolf's look at the centre) is dropped"
+        " from the generated list, with no proof a wider case catches what it caught",
+        edits=(
+            Edit(
+                TWO_DEALS,
+                '    cases.append(_case("centre-reorder", lone, label="lone"))\n',
+                "",
+                within="_cases",
+            ),
+        ),
+        tests=(
+            "backend/tests/privacy/test_main_privacy_tests_run.py::test_every_privacy"
+            "_test_main_ran_still_runs",
+        ),
+        expect="no longer run",
+    ),
+    Break(
+        name="T4_the_privacy_cases_job_dropped_from_the_wall",
+        promise="guards-hold",
+        why="the viewers' games, which a plain run leaves out, keep their own job but"
+        " 'Backend Checks' stops needing it, so no required check runs them",
+        edits=(
+            Edit(
+                ".github/workflows/backend-tests.yml",
+                "    needs: [backend, privacy-wide]\n",
+                "    needs: [backend]\n",
+                within="  backend-checks:",
+            ),
+        ),
+        tests=(
+            "backend/tests/test_left_out_runs_on_github.py::test_every_test_a_plain_run"
+            "_leaves_out_is_run_by_a_required_github_check",
+        ),
+        expect="run by no required GitHub check",
+    ),
+    Break(
+        name="T5_the_shuffle_seed_unsaid",
+        promise="determinism",
+        why="no run says the shuffle's seed (-q hides pytest-randomly's header), so a red"
+        " run, a builder's or GitHub's, cannot be played again",
+        edits=(
+            Edit(
+                "backend/tests/conftest.py",
+                "    pytest_terminal_summary,\n",
+                "",
+            ),
+        ),
+        tests=(
+            "backend/tests/test_says_failures.py::test_every_run_ends_with_the_seed"
+            "_that_replays_it",
+        ),
+        expect="printed no --randomly-seed",
+    ),
+    Break(
+        name="T6_a_settings_module_changes_base",
+        promise="guards-hold",
+        why="the development settings, which the harness's build on, change base's API"
+        " settings in place, and the harness's then raise base's request limits: a test"
+        " after either import in that process sees no limit, red or green by the order",
+        edits=(
+            Edit(
+                "backend/config/settings/development.py",
+                "REST_FRAMEWORK = {\n    **REST_FRAMEWORK,\n",
+                "REST_FRAMEWORK |= {\n",
+            ),
+        ),
+        tests=(
+            "backend/tests/core/test_settings_modules.py::test_loading_a_settings_module"
+            "_leaves_base_as_it_was",
+        ),
+        expect="changed base's ['REST_FRAMEWORK'] in place",
+    ),
+)
 
-SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS
+SERVER: tuple[Break, ...] = SERVER_AUDIT + LEAKS + BOGUS + TEST_TOOLS
