@@ -8,6 +8,8 @@ PHONE_FRAMES_FLAGS / PHONE_FRAMES_HEADERS replace them when set; set empty, ther
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import asyncio
+import base64
 import contextlib
 import io
 import json
@@ -17,11 +19,14 @@ import threading
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 FRONT = ROOT / "frontend"
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 import app_server  # noqa: E402
+import checks  # noqa: E402
+import moments  # noqa: E402
 import page_probe  # noqa: E402
 import report  # noqa: E402
 
@@ -322,6 +327,81 @@ class Opened(unittest.TestCase):
 
     def test_a_run_without_a_first_screen_says_it_did_not_see(self):
         self.assertIn("not seen", report.opened([{"name": "a"}])[0])
+
+
+class ColdPage:
+    """A first load whose words are in semantics before its own thread draws them:
+    the page is `blank` until semantics show "Join", then each crop is the next of
+    `crops` (the last one stays)."""
+
+    measuring = False
+    inflight = 0
+    sent = ()
+    width = page_probe.WIDTH
+
+    def __init__(self, crops):
+        self.crops, self.there = list(crops), False
+        fake = self
+
+        class Inner:
+            async def goto(self, url, **_k):
+                return None
+
+            async def wait_for_function(self, js, **_k):
+                return None
+
+            async def wait_for_selector(self, sel, **_k):
+                fake.there = True
+
+            async def evaluate(self, js, arg=None):
+                if js == page_probe.FIND_ANY:
+                    box = {"x": 20, "y": 760, "w": 360, "h": 50, "label": "Join"}
+                    return {**box, "role": "button"} if fake.there else None
+                if "window.__pf.seen" in js:
+                    return {"Join": 1.0}
+                return 1e9
+
+            async def screenshot(self, clip=None, **_k):
+                if not clip:
+                    return b"blank"
+                crop = fake.crops[0]
+                if len(fake.crops) > 1:
+                    fake.crops.pop(0)
+                return crop.encode()
+
+        self.page = Inner()
+
+    async def want(self, markers):
+        return None
+
+    async def touch(self, x, y):
+        return None
+
+    async def seen(self, *_a):
+        return "Join"
+
+
+class ColdAnswer(unittest.TestCase):
+    def test_a_first_screen_is_kept_once_drawn_not_when_its_words_arrive(self):
+        page = ColdPage(["blank", "blank", "Join", "Join"])
+
+        class Args:
+            app, dump = "http://x", False
+
+        r = moments.Run(Args(), page, None, {}, False)
+
+        async def no_wait(*_a):
+            return None
+
+        with (
+            mock.patch.object(moments.asyncio, "sleep", no_wait),
+            mock.patch.object(checks, "png", lambda b: b.decode()),
+            mock.patch.object(checks, "cut", lambda img, box, k=1.0: img),
+            mock.patch.object(checks, "differs", lambda a, b: 0.0 if a == b else 0.9),
+        ):
+            asyncio.run(r.cold("first screen", "/join/ABC", ["Join"]))
+        answer = r.expect["first screen"]["answer"]
+        self.assertEqual(base64.b64decode(answer["png"]).decode(), "Join")
 
 
 if __name__ == "__main__":

@@ -512,6 +512,7 @@ class Run:
         await P.page.goto(url, wait_until="commit")
         await P.page.wait_for_function("window.__pf !== undefined")
         if not self.measuring:
+            empty = await self.before(markers)
             await P.want(markers)
             wall = time.time()
             await P.page.wait_for_selector(
@@ -521,7 +522,7 @@ class Run:
             if await P.seen(90) is None:
                 raise LookupError(f"{name}: none of {markers} showed")
             await self.quiet()
-            await self.record(name, wall, markers)
+            await self.record(name, wall, markers, empty)
             await self.note(name)
             self._done(name)
             return
