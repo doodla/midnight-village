@@ -172,6 +172,11 @@ async function open(context, url, label) {
   const navigations = { count: 0 };
   page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigations.count++; });
   const started = Date.now();
+  // Whether a worker held the page as it opened. Asked later, the answer depends on how
+  // fast the worker a first visit registers installs: once active it claims the open page.
+  await page.addInitScript(() => {
+    if (window.top === window) window.mvHeldAtOpen = !!navigator.serviceWorker && navigator.serviceWorker.controller != null;
+  });
   await page.goto(url);
   // The launch mark goes on Flutter's first frame (web/flutter_bootstrap.js).
   const painted = await page
@@ -182,7 +187,7 @@ async function open(context, url, label) {
     const skwasm = window._flutter_skwasmInstance;
     return {
       build: window.mvBuild ?? null,
-      controlled: navigator.serviceWorker.controller != null,
+      controlled: window.mvHeldAtOpen === true,
       worker: r?.active?.scriptURL?.split('/').pop() ?? null,
       isolated: window.crossOriginIsolated,
       drawing: skwasm && skwasm.wasmMemory && skwasm.wasmMemory.buffer instanceof SharedArrayBuffer

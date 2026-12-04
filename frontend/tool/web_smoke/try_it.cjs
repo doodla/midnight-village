@@ -129,6 +129,11 @@ async function open(context, url, label) {
   const fetched = [];
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 200)));
   page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
+  // Whether a worker held the page as it opened. Asked later, the answer depends on how
+  // fast the worker a first visit registers installs: once active it claims the open page.
+  await page.addInitScript(() => {
+    if (window.top === window) window.mvHeldAtOpen = !!navigator.serviceWorker && navigator.serviceWorker.controller != null;
+  });
   await page.goto(url);
   const painted = await page
     .waitForFunction(() => document.getElementById('launch') === null, null, { timeout: 60000 })
@@ -147,7 +152,7 @@ async function open(context, url, label) {
       renderer: skwasm ? 'skwasm' : window.flutterCanvasKit ? 'canvaskit' : 'unknown',
       ownThread: !!(skwasm && skwasm.wasmMemory && skwasm.wasmMemory.buffer instanceof SharedArrayBuffer),
       contexts: app,
-      controlled: navigator.serviceWorker.controller != null,
+      controlled: window.mvHeldAtOpen === true,
       remembered,
       workers: (await navigator.serviceWorker.getRegistrations()).map((r) => ({
         scope: new URL(r.scope).pathname,
