@@ -279,6 +279,13 @@ class TheListOnlyShrinks(unittest.TestCase):
     def test_the_lists_on_main_are_read_when_they_are_there(self):
         self.assertIsNone(breaks_rules.lists_at(None))
 
+    def test_a_base_whose_list_reads_a_file_of_the_checkout_is_read(self):
+        """#349's breaks_checks.py reads frontend/pubspec.yaml beside tool/: the base's
+        copy, laid out alone, looked for /tmp/frontend/pubspec.yaml and every proof failed."""
+        got = breaks_rules.lists_at("HEAD") or {}
+        self.assertNotIn("error", got)
+        self.assertIn("file_size_limit_raised", got.get("names", []))
+
 
 class AGuardIsProvedByARunThatSawItFail(unittest.TestCase):
     def test_naming_a_helper_its_tests_do_not_import_is_refused(self):

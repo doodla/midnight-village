@@ -179,15 +179,20 @@ def lists_at(base: str | None, root: Path = ROOT) -> dict | None:
         wanted = [n for n in listed if Path(n).name.startswith("breaks_")]
         if not all(f"tool/{name}" in wanted for name in LIST_FILES):
             return None
-        for name in [*wanted, "tool/guard_edits.py", "tool/change_base.py"]:
+        (Path(folder) / "tool").mkdir()
+        (Path(folder) / "frontend").mkdir()
+        for name in [
+            *wanted,
+            "tool/guard_edits.py",
+            "tool/change_base.py",
+            "frontend/pubspec.yaml",
+        ]:
             try:
-                (Path(folder) / Path(name).name).write_text(
-                    git(root, "show", f"{base}:{name}")
-                )
+                (Path(folder) / name).write_text(git(root, "show", f"{base}:{name}"))
             except subprocess.CalledProcessError:
                 continue
         done = subprocess.run(
-            [sys.executable, "-I", "-c", READ_LISTS, folder],
+            [sys.executable, "-I", "-c", READ_LISTS, str(Path(folder) / "tool")],
             capture_output=True,
             text=True,
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
