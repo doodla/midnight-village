@@ -282,3 +282,23 @@ def test_isolated_is_kept_and_shown_when_sent() -> None:
     assert stored[0].body["env"]["isolated"] is True
     assert "isolated" not in stored[1].body["env"]
     assert [g.get("isolated") for g in got["by"]] == [None, True]
+
+
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_a_fallback_is_kept_and_shown_when_sent_and_dropped_when_not_its_word() -> None:
+    assert (
+        beacon(
+            build_summary("aaaaaaa1c0ffee", "canvaskit", fallback="wasm_start_failed")
+        )
+        == 204
+    )
+    assert (
+        beacon(build_summary("aaaaaaa1c0ffee", "canvaskit", fallback="/next/")) == 204
+    )
+
+    stored = list(FieldSummary.objects.order_by("id"))
+    got = read_report().json()
+
+    assert stored[0].body["env"]["fallback"] == "wasm_start_failed"
+    assert "fallback" not in stored[1].body["env"]
+    assert [g.get("fallback") for g in got["by"]] == [None, "wasm_start_failed"]

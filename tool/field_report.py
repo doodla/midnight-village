@@ -132,11 +132,15 @@ def _thread(group: dict[str, Any]) -> str:
     return {True: " (own thread)", False: " (same thread)"}.get(isolated, "")
 
 
+def _fallback(group: dict[str, Any]) -> str:
+    return " · WebAssembly did not start" if group.get("fallback") else ""
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
     return (
-        f"build {group['commit']} · {group['renderer']}{_thread(group)} · "
+        f"build {group['commit']} · {group['renderer']}{_thread(group)}{_fallback(group)} · "
         f"{group['device']}: {n} summar{'y' if n == 1 else 'ies'}{ends}, "
         f"{_span(group['first'], group['last'])} (UTC)"
     )

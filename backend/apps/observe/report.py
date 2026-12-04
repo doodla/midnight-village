@@ -14,7 +14,7 @@ that took any last input as the cause, however old). A tap's ``idle`` counts the
 started nothing, which have no times.
 
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
-``unknown`` for a build that sent none), phone, and, when a summary sent it, ``isolated``:
+``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
 each group holds the blocks of ``taps``, ``screens``, ``changes``,
 ``uncaused``, ``requests`` and ``cold`` over its own summaries. The totals above it are
 unchanged.
@@ -29,7 +29,7 @@ from typing import Any
 
 from apps.core.wire import wire_time
 
-from .summary import CHANGE_LEGS, REQUEST_LEGS, TAP_COUNTS, TAP_LEGS
+from .summary import CHANGE_LEGS, FALLBACKS, REQUEST_LEGS, TAP_COUNTS, TAP_LEGS
 
 MOST_ROWS = 30
 MOST_LATEST_COLD = 10
@@ -68,15 +68,17 @@ def _renderer(row: Any) -> str:
     return renderer if isinstance(renderer, str) and renderer else UNKNOWN
 
 
-def _group_key(row: Any) -> tuple[str, str, str, bool | None]:
+def _group_key(row: Any) -> tuple[str, str, str, bool | None, str | None]:
     env = row.body.get("env")
     env = env if isinstance(env, dict) else {}
     isolated = env.get("isolated")
+    fallback = env.get("fallback")
     return (
         row.commit[:7] or "?",
         _renderer(row),
         row.device or "?",
         isolated if isinstance(isolated, bool) else None,
+        fallback if fallback in FALLBACKS else None,
     )
 
 
@@ -187,12 +189,13 @@ def _ends(rows: list[Any]) -> int:
 
 
 def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
-    commit, renderer, device, isolated = key
+    commit, renderer, device, isolated, fallback = key
     return {
         "commit": commit,
         "renderer": renderer,
         "device": device,
         **({"isolated": isolated} if isolated is not None else {}),
+        **({"fallback": fallback} if fallback is not None else {}),
         "summaries": len(rows),
         "at_game_end": _ends(rows),
         "first": wire_time(rows[-1].received_at),
@@ -203,7 +206,7 @@ def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
 
 def build(rows: Iterable[Any], groups: int = MOST_GROUPS) -> dict[str, Any]:
     """``rows``: ``FieldSummary`` rows, newest first. ``by``: one group per build,
-    renderer and phone (and ``isolated`` when sent), the one that
+    renderer and phone (and ``isolated`` and ``fallback`` when sent), the one that
     sent last first, at most ``groups`` of them (``groups_left_out`` says how many
     more there were)."""
     rows = list(rows)

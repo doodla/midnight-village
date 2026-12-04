@@ -134,6 +134,21 @@ def test_each_group_has_a_line_saying_its_build_renderer_phone_and_time() -> Non
     assert printed.index("Field report:") < printed.index("build 14ac810")
 
 
+def test_a_group_that_fell_back_says_so_in_plain_words() -> None:
+    rows = [
+        made_row("14ac810aa", "canvaskit", 4, 2, fallback="wasm_start_failed"),
+        made_row("14ac810aa", "canvaskit", 4, 1),
+    ]
+
+    printed = field_report.text(report.build(rows))
+
+    assert (
+        "build 14ac810 · canvaskit · WebAssembly did not start · android chrome: "
+        "1 summary (1 at game end), 4 Dec 02h (UTC)"
+    ) in printed
+    assert "build 14ac810 · canvaskit · android chrome: 1 summary" in printed
+
+
 def test_groups_left_out_are_counted_in_the_text() -> None:
     rows = [made_row(f"{n:07x}", "skwasm", 4, n) for n in range(5, 0, -1)]
 

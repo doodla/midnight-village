@@ -177,6 +177,23 @@ def test_isolated_is_part_of_the_group() -> None:
     assert "isolated" not in got["by"][2]
 
 
+def test_a_fallback_is_part_of_the_group() -> None:
+    rows = [
+        made("aaaaaaa1", "canvaskit", hour=3, fallback="wasm_start_failed"),
+        made("aaaaaaa1", "canvaskit", hour=2),
+        made("aaaaaaa1", "canvaskit", hour=1, fallback="wasm_start_failed"),
+        made("aaaaaaa1", "canvaskit", hour=0, fallback="other"),
+    ]
+
+    got = report.build(rows)
+
+    assert [(g["summaries"], g.get("fallback")) for g in got["by"]] == [
+        (2, "wasm_start_failed"),
+        (2, None),
+    ]
+    assert "fallback" not in got["by"][1]
+
+
 def test_an_empty_window_has_no_groups() -> None:
     got = report.build([])
 

@@ -13,7 +13,7 @@ and one of the play before its tab was hidden. This keeps only:
 * of what the phone says about itself, the kind of phone and browser (``device``,
   derived from the browser's name for itself, which is then dropped) and a few coarse
   numbers, the renderer and whether the page was cross-origin isolated (``isolated``, a
-  boolean). No
+  boolean), and ``fallback`` (the one word ``wasm_start_failed``). No
   graphics chip, no screen size, no full browser name: nothing that could
   tell one phone from the next.
 
@@ -47,6 +47,7 @@ REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wai
 ENDS = ("end_board", "hidden")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
+FALLBACKS = ("wasm_start_failed",)
 ENV_NUMBERS = (
     "pixel_ratio",
     "cores",
@@ -156,6 +157,8 @@ def _env(raw: dict[str, Any]) -> dict[str, Any]:
         env["renderer"] = raw["renderer"]
     if isinstance(raw.get("isolated"), bool):
         env["isolated"] = raw["isolated"]
+    if raw.get("fallback") in FALLBACKS:
+        env["fallback"] = raw["fallback"]
     return env
 
 
