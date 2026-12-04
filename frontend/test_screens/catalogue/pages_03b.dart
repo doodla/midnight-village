@@ -8,5 +8,7 @@ final _pages03b = <ScreenEntry>[
     // The Werewolf's card sheet with no game (the lunge), as a player sees it
     // before a table is dealt.
     '-werewolf-no-game': const _NoMain(_sheet, pumpDeckRoleWerewolf),
+    // The other longest name: whole on the sheet at every phone and text size.
+    '-doppelganger': const _NoMain(_sheet, pumpDeckRoleDoppelganger),
   }),
 ];

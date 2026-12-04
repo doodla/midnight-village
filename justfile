@@ -539,3 +539,7 @@ test-backend *args:
 # (frontend) the web smoke and the links in Chromium (tool/web_smoke/try_it_run.sh). About 12 minutes.
 try-it-check *args:
     {{frontend_just}} try-it-check {{args}}
+
+# (frontend) Usage: just flutter-test-times [top]
+flutter-test-times *args:
+    {{frontend_just}} flutter-test-times {{args}}

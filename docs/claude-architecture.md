@@ -96,7 +96,9 @@ over the whole tree on every guardrail run. `test_checkout_whole.py` fails on an
 exclude beyond the five art stages (no folder, migrations included, goes unchecked).
 
 **Proved guards.** A guard counts only when a recorded break proves it bites (`just prove-guards`;
-rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library).
+rules: `tool/prove_guards.py`; `breaks_rules.py`: a part counts as its library). A break that
+names its line (`expect`, backend or Flutter) is killed only by a failure that says it: a
+failure of some other rule proves nothing about the one the break is for.
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`.
