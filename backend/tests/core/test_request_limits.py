@@ -164,4 +164,5 @@ def test_requests_inside_a_game_carry_no_limit():
 def test_the_harness_lifts_the_sign_up_limit_for_its_ninety_guests():
     harness = importlib.import_module("config.settings.harness")
     rates = harness.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+    assert isinstance(rates, dict)
     assert int(rates["sign_up"].split("/")[0]) >= 1_000_000
