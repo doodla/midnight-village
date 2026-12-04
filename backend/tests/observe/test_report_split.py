@@ -159,21 +159,22 @@ def test_a_group_holds_at_most_a_handful_of_rows_per_part() -> None:
     assert len(got["by"][0]["taps"]) == report.MOST_GROUP_ROWS
 
 
-def test_isolated_and_the_link_it_was_opened_from_are_part_of_the_group() -> None:
+def test_isolated_is_part_of_the_group() -> None:
     rows = [
-        made("aaaaaaa1", "skwasm", hour=4, isolated=True, path_kind="next"),
-        made("aaaaaaa1", "skwasm", hour=3, isolated=False, path_kind="next"),
+        made("aaaaaaa1", "skwasm", hour=4, isolated=True),
+        made("aaaaaaa1", "skwasm", hour=3, isolated=False),
         made("aaaaaaa1", "skwasm", hour=2),
-        made("aaaaaaa1", "skwasm", hour=1, isolated=True, path_kind="next"),
+        made("aaaaaaa1", "skwasm", hour=1, isolated=True),
     ]
 
     got = report.build(rows)
 
-    assert [
-        (g["summaries"], g.get("isolated"), g.get("path_kind")) for g in got["by"]
-    ] == [(2, True, "next"), (1, False, "next"), (1, None, None)]
+    assert [(g["summaries"], g.get("isolated")) for g in got["by"]] == [
+        (2, True),
+        (1, False),
+        (1, None),
+    ]
     assert "isolated" not in got["by"][2]
-    assert "path_kind" not in got["by"][2]
 
 
 def test_an_empty_window_has_no_groups() -> None:

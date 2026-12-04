@@ -109,8 +109,8 @@ def test_each_group_has_a_line_saying_its_build_renderer_phone_and_time() -> Non
         made_row("14ac810aa", "skwasm", 4, 2, isolated=True),
         made_row("14ac810aa", "skwasm", 4, 1, isolated=True),
         made_row("14ac810aa", "skwasm", 4, 1, isolated=False),
-        made_row("8279a87bb", "canvaskit", 4, 1, path_kind="classic"),
-        made_row("8279a87bb", "canvaskit", 3, 23, path_kind="classic"),
+        made_row("8279a87bb", "canvaskit", 4, 1),
+        made_row("8279a87bb", "canvaskit", 3, 23),
     ]
     rows[1].body["end"] = "hidden"
 
@@ -125,7 +125,7 @@ def test_each_group_has_a_line_saying_its_build_renderer_phone_and_time() -> Non
         "(1 at game end), 4 Dec 01h (UTC)"
     ) in printed
     assert (
-        "build 8279a87 · canvaskit · android chrome · opened from classic: "
+        "build 8279a87 · canvaskit · android chrome: "
         "2 summaries (2 at game end), 3 Dec 23h to 4 Dec 01h (UTC)"
     ) in printed
     group = printed.split("build 14ac810 · skwasm (own thread)")[1].split("build ")[0]

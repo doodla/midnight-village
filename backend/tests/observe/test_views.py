@@ -271,8 +271,8 @@ def test_a_filtered_report_is_as_closed_as_the_report(
 
 
 @override_settings(FIELD_REPORT_KEY=KEY)
-def test_isolated_and_the_link_opened_from_are_kept_and_shown_when_sent() -> None:
-    sent = build_summary("aaaaaaa1c0ffee", "skwasm", isolated=True, path_kind="next")
+def test_isolated_is_kept_and_shown_when_sent() -> None:
+    sent = build_summary("aaaaaaa1c0ffee", "skwasm", isolated=True)
     assert beacon(sent) == 204
     assert beacon(build_summary("aaaaaaa1c0ffee", "skwasm")) == 204
 
@@ -280,10 +280,5 @@ def test_isolated_and_the_link_opened_from_are_kept_and_shown_when_sent() -> Non
     got = read_report().json()
 
     assert stored[0].body["env"]["isolated"] is True
-    assert stored[0].body["env"]["path_kind"] == "next"
     assert "isolated" not in stored[1].body["env"]
-    assert "path_kind" not in stored[1].body["env"]
-    assert [(g.get("isolated"), g.get("path_kind")) for g in got["by"]] == [
-        (None, None),
-        (True, "next"),
-    ]
+    assert [g.get("isolated") for g in got["by"]] == [None, True]

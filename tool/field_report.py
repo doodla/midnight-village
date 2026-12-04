@@ -133,12 +133,11 @@ def _thread(group: dict[str, Any]) -> str:
 
 
 def heading(group: dict[str, Any]) -> str:
-    link = f" · opened from {group['path_kind']}" if group.get("path_kind") else ""
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
     return (
         f"build {group['commit']} · {group['renderer']}{_thread(group)} · "
-        f"{group['device']}{link}: {n} summar{'y' if n == 1 else 'ies'}{ends}, "
+        f"{group['device']}: {n} summar{'y' if n == 1 else 'ies'}{ends}, "
         f"{_span(group['first'], group['last'])} (UTC)"
     )
 

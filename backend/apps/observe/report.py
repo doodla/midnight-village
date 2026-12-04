@@ -14,8 +14,8 @@ that took any last input as the cause, however old). A tap's ``idle`` counts the
 started nothing, which have no times.
 
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
-``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated``
-and ``path_kind``: each group holds the blocks of ``taps``, ``screens``, ``changes``,
+``unknown`` for a build that sent none), phone, and, when a summary sent it, ``isolated``:
+each group holds the blocks of ``taps``, ``screens``, ``changes``,
 ``uncaused``, ``requests`` and ``cold`` over its own summaries. The totals above it are
 unchanged.
 """
@@ -68,17 +68,15 @@ def _renderer(row: Any) -> str:
     return renderer if isinstance(renderer, str) and renderer else UNKNOWN
 
 
-def _group_key(row: Any) -> tuple[str, str, str, bool | None, str | None]:
+def _group_key(row: Any) -> tuple[str, str, str, bool | None]:
     env = row.body.get("env")
     env = env if isinstance(env, dict) else {}
     isolated = env.get("isolated")
-    kind = env.get("path_kind")
     return (
         row.commit[:7] or "?",
         _renderer(row),
         row.device or "?",
         isolated if isinstance(isolated, bool) else None,
-        kind if isinstance(kind, str) and kind else None,
     )
 
 
@@ -189,13 +187,12 @@ def _ends(rows: list[Any]) -> int:
 
 
 def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
-    commit, renderer, device, isolated, path_kind = key
+    commit, renderer, device, isolated = key
     return {
         "commit": commit,
         "renderer": renderer,
         "device": device,
         **({"isolated": isolated} if isolated is not None else {}),
-        **({"path_kind": path_kind} if path_kind is not None else {}),
         "summaries": len(rows),
         "at_game_end": _ends(rows),
         "first": wire_time(rows[-1].received_at),
@@ -206,7 +203,7 @@ def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
 
 def build(rows: Iterable[Any], groups: int = MOST_GROUPS) -> dict[str, Any]:
     """``rows``: ``FieldSummary`` rows, newest first. ``by``: one group per build,
-    renderer and phone (and ``isolated`` and ``path_kind`` when sent), the one that
+    renderer and phone (and ``isolated`` when sent), the one that
     sent last first, at most ``groups`` of them (``groups_left_out`` says how many
     more there were)."""
     rows = list(rows)
