@@ -53,12 +53,14 @@ its line out.
 - A screen marks its parts (`ChangePart`); the rest is the ground, faded in its own paint (`ScreenPart.ground`).
 - The dawn's sky takes the dawn's time and the paper stays quick: the sky's stretches are fractions of `Motion.dawn`.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
-  roofs (`lightEbbs`), the moon rises alone and rests behind 04's card, on 06 at the board's moon (`moonHome`).
+  roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that
+  screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the gallows rise, and
   the village goes as one to the band the end board tells it (`SkyHome`), where the board's own sky takes over.
-- Data that comes to a waiting frame at rest stands up on it (`SceneSwitcher.lands`): the screen's own parts, the board
-  first, the header after, the ground last. A screen opts in in `TableChanges.landsOn`; the others come in in place.
+- A held frame's data landing once the frame stands lands on it (`SceneSwitcher.landed`): on 04's wait the village stays,
+  its title and lantern fold away and the card stands from that frame (`TableChanges.cardLands`, `card_lands_test.dart`);
+  on 09's and 10's the board does (`TableChanges.boardLands`).
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
-import '../../../../design_system/primitives/primary_button_kinds.dart';
+import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -16,13 +16,12 @@ import '../../../../design_system/primitives/screen_lantern.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../end/end_board_art.dart';
 import '../end/end_board_view.dart' show EndSky;
-import 'your_card_screen.dart';
 
 // The frames a game screen has while its `/me/` is not here (issue 10): each
 // is the screen's own frame (ground, header, headline), so what arrives
 // lands on a screen already there, with the one waiting body ([Waiting]) where
 // the screen's content will be. The screen's data lands on it
-// (`SceneSwitcher.lands`).
+// (`SceneSwitcher.landed`).
 
 /// A game screen the table names with no game to draw it from (the screen
 /// table never says so): the night's ground and the wait.
@@ -42,10 +41,14 @@ class GameWait extends StatelessWidget {
   );
 }
 
-/// 04 while its `/me/` loads: 04's frame, the clock banner with no number
-/// yet, and the wait on a board the card's size where 04 lays its card
-/// (`CardPlace`), over a foot the button's height. The nightfall stands the
-/// board over its moon as it would the card; the card comes in its place.
+/// Where the lantern hangs on 04's wait, whose header is the night's village
+/// laid as a backdrop: from the picture's lower
+/// edge, measured from the top of the body.
+const double hangsFromVillage = 322;
+
+/// 04 while its `/me/` loads: the frame the card is laid in, the headline
+/// and, where the card will be, the wait; the card lands on it
+/// (`TableChanges.cardLands`).
 class CardWait extends StatelessWidget {
   const CardWait({super.key, required this.failing, required this.onRetry});
 
@@ -55,24 +58,37 @@ class CardWait extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScreenFrame(
     ground: GroundKind.night,
-    dress: Dress.paper,
     topScene: LayeredSceneId.nightVillage,
     topArtLayout: TopArtLayout.backdrop,
     fitsHeight: true,
-    topSlot: const ClockBanner(title: CardCopy.headline, countdown: null),
-    body: CardPlace(
-      card: (width, height) => SizedBox(
-        width: width,
-        height: height,
-        child: BoardFrame(
-          child: Align(
-            alignment: Alignment.topCenter,
+    body: Stack(
+      children: [
+        Align(
+          alignment: Alignment.topLeft,
+          child: ChangePart(
+            name: ScreenPart.header,
+            child: Semantics(
+              header: true,
+              child: FitLine(
+                CardCopy.headline,
+                style: context.skin.typography.screenTitle,
+              ),
+            ),
+          ),
+        ),
+        // Hung from the village's lower edge, where the card will be: the
+        // board the card stands in when its data lands.
+        Positioned(
+          top: hangsFromVillage,
+          left: 0,
+          right: 0,
+          child: ChangePart(
+            name: ScreenPart.board,
             child: Waiting(failing: failing, onRetry: onRetry, centred: true),
           ),
         ),
-      ),
+      ],
     ),
-    actions: [SizedBox(height: ButtonSize.large.primaryHeight)],
   );
 }
 

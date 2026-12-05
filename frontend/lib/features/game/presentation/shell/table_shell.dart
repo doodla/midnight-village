@@ -11,6 +11,7 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/scene_switcher.dart';
+import '../../../../design_system/primitives/layered_art.dart' show SceneLead;
 import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
@@ -59,8 +60,9 @@ import 'your_card_screen.dart';
 ///   first frame: the touch settles the change
 ///   and is the press of what it lands on; nothing waits for any of it. A
 ///   screen whose `/me/` is loading is the change's destination, held: its
-///   data stands up on its frame from when it comes (09 and the end board
-///   at rest by [TableChanges.lands]; on the others it comes in in place).
+///   data stands up on its frame from when it comes (04, 09 and the end
+///   board once the frame is up, as [TableChanges.landed] says; before
+///   that, and on the others, it comes in in place).
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`), its
 ///   lantern out with "Try again" when that fetch fails (it is retried until
@@ -333,23 +335,27 @@ class _TableShellState extends ConsumerState<TableShell>
             changeBetween: changeBetween,
             child: SkyHomeScope(
               home: _home,
-              child: SceneSwitcher<_Stage>(
-                stage: stage,
-                held: held,
-                changeBetween: changeBetween,
-                lands: (stage) => TableChanges.landing(stage.screen),
-                // Every card of the game, on every screen of it, has the
-                // game's one back; the screens that are not a game's (01 to
-                // 03) the fallback.
-                child: CardBackScope(
-                  back: gameId == null
-                      ? null
-                      : ref.watch(gameCardBackProvider(gameId)),
-                  child: WerewolfPortraitScope(
-                    portrait: gameId == null
+              child: SceneLead(
+                layer: SkyStage.moonLayer,
+                child: SceneSwitcher<_Stage>(
+                  stage: stage,
+                  held: held,
+                  landed: (played, to) =>
+                      TableChanges.landed(played, to.screen),
+                  changeBetween: changeBetween,
+                  // Every card of the game, on every screen of it, has the
+                  // game's one back; the screens that are not a game's (01 to
+                  // 03) the fallback.
+                  child: CardBackScope(
+                    back: gameId == null
                         ? null
-                        : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                    child: screen,
+                        : ref.watch(gameCardBackProvider(gameId)),
+                    child: WerewolfPortraitScope(
+                      portrait: gameId == null
+                          ? null
+                          : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                      child: screen,
+                    ),
                   ),
                 ),
               ),
@@ -445,7 +451,7 @@ class _TableShellState extends ConsumerState<TableShell>
       // The results being read are one wait, however many answers (`/me/`,
       // then the results) come before them: one key, so the wait is not
       // crossfaded into itself (its sign would blink). It is the board's own
-      // frame, held: the board stands up on it (`TableChanges.lands`).
+      // frame, held: the board stands up on it (`TableChanges.boardLands`).
       AppScreen.end when gameId != null => (
         end?.outcome == null ? '${shown.screen.name}|$gameId|wait' : key,
         EndScreen(gameId: gameId, game: end),
@@ -460,7 +466,7 @@ class _TableShellState extends ConsumerState<TableShell>
         true,
       ),
       // 09 while its `/me/` loads: its own frame, the band and the headline;
-      // the vote stands up on it (`TableChanges.lands`).
+      // the vote stands up on it (`TableChanges.boardLands`).
       AppScreen.vote => (
         key,
         VoteWait(failing: failing, onRetry: onRetry),

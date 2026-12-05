@@ -30,7 +30,7 @@ class _Pictures {
     final art = skin.art;
     final dawn = art.layeredScene(LayeredSceneId.dawnGallows);
     final night = art.layeredScene(LayeredSceneId.nightVillage);
-    final moon = SkyStage._layer(night, 'moon');
+    final moon = SkyStage._layer(night, SkyStage.moonLayer);
     return _Pictures(
       (
         art.layer(LayeredSceneId.nightVillage, moon),

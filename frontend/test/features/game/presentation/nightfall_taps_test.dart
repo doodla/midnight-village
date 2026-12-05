@@ -1,12 +1,15 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/feel/phase_change.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
+import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
@@ -132,7 +135,7 @@ Future<int> _nightfall(
 void main() {
   final paths = [
     (name: 'the card with the table\'s word', late: 0, still: false),
-    for (final late in [201, 701])
+    for (final late in [201, 701, 2401])
       (name: 'the card $late ms after the deal', late: late, still: false),
     (name: 'reduce motion', late: 0, still: true),
   ];
@@ -173,7 +176,9 @@ void main() {
   });
 
   testWidgets('04\'s data late: the nightfall never waits, lands on 04\'s '
-      'waiting frame whole, and the card comes in its place', (tester) async {
+      'waiting frame, and the card comes on it, its headline where it was', (
+    tester,
+  ) async {
     final s = await _atTable(tester);
     final held = s.http.hold(
       method: 'GET',
@@ -185,38 +190,85 @@ void main() {
     for (var i = 0; i < 40 && find.byType(CardWait).evaluate().isEmpty; i++) {
       await tester.pump(_ms * 5);
     }
-    await tester.pump();
-    final waiting = find.descendant(
-      of: find.byType(CardWait),
-      matching: find.byWidgetPredicate(
-        (w) => w is ChangePart && w.name == ScreenPart.board,
-      ),
-    );
-    final place = tester.getCenter(waiting);
     await tester.pump(Motion.nightfall + _ms);
     await tester.pump();
     expect(find.byType(SkyStage), findsNothing, reason: 'never waits');
     expect(find.byType(AtTableScreen), findsNothing);
     expect(find.byType(CardWait), findsOneWidget);
-    final box = tester.renderObject<RenderBox>(waiting);
-    RenderObject? node = box;
-    while (node != null && node is! RenderPartedScreen) {
-      node = node.parent;
-    }
-    final screen = node! as RenderPartedScreen;
-    final look = screen.lookAt(
-      screen.globalToLocal(box.localToGlobal(box.size.center(Offset.zero))),
+    final headline = find.descendant(
+      of: find.byType(CardWait),
+      matching: find.text(CardCopy.headline),
     );
-    expect((look.height, look.alpha), (1, 1), reason: 'whole');
+    final place = tester.getCenter(headline);
     held.releaseAll();
     await tester.pump(_ms * 60);
-    final card = _inCard(find.byType(FaceDownCard));
-    expect(card, findsOneWidget, reason: 'the data swaps in');
     expect(
-      (tester.getCenter(card) - place).distance,
-      lessThan(Space.xl),
-      reason: 'in its place',
+      _inCard(find.byType(FaceDownCard)),
+      findsOneWidget,
+      reason: 'the data swaps in',
     );
+    expect(
+      (tester.getCenter(_inCard(find.text(CardCopy.headline))) - place)
+          .distance,
+      lessThan(Space.md),
+      reason: 'over the same frame',
+    );
+    await s.close(tester);
+  });
+
+  testWidgets('04\'s data late: the waiting frame\'s own moon is led by the '
+      'stage\'s, under its clouds, and is left exactly where that one ends', (
+    tester,
+  ) async {
+    final s = await _atTable(tester);
+    final held = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/${s.gameId}/me/',
+    );
+    s
+      ..answerMe(recordedMe('me_look_stage'))
+      ..resume();
+    for (var i = 0; i < 40 && find.byType(CardWait).evaluate().isEmpty; i++) {
+      await tester.pump(_ms * 5);
+    }
+    final moon = SkyStage.art(SkinId.fallback.skin)[0].$1.path;
+    final stage = find.byWidgetPredicate(
+      (w) => w is ArtPicture && w.image.path == moon,
+    );
+    final follower = find.descendant(
+      of: find.byType(CardWait),
+      matching: find.byType(CompositedTransformFollower),
+    );
+    final own = find.descendant(of: follower, matching: find.byType(Image));
+    final leader = find.descendant(
+      of: find.byType(SkyStage),
+      matching: find.byType(CompositedTransformTarget),
+    );
+    Rect drawn(Finder found) {
+      final box = found.evaluate().first.renderObject! as RenderBox;
+      return MatrixUtils.transformRect(
+        box.getTransformTo(null),
+        Offset.zero & box.size,
+      );
+    }
+
+    var led = 0;
+    Rect? last;
+    while (find.byType(SkyStage).evaluate().isNotEmpty) {
+      if (stage.evaluate().isNotEmpty) last = drawn(stage);
+      await tester.pump(_ms * 33);
+      if (leader.evaluate().isEmpty || follower.evaluate().isEmpty) continue;
+      final link = tester.widget<CompositedTransformTarget>(leader).link;
+      expect(tester.widget<CompositedTransformFollower>(follower).link, link);
+      expect(link.leader, isNotNull, reason: 'the stage\'s moon leads');
+      led++;
+    }
+    expect(led, greaterThan(20), reason: 'led over the scene');
+    final home = drawn(own);
+    expect((home.center - last!.center).distance, lessThan(0.5));
+    expect((home.width - last.width).abs(), lessThan(0.5), reason: '$home');
+    held.releaseAll();
+    await tester.pump(_ms * 60);
     await s.close(tester);
   });
 

@@ -167,8 +167,8 @@ abstract final class Motion {
   /// the roofs once the table has folded, slow out of them and easing into
   /// its rest where the card will stand over it ([moonRises]), gone once it
   /// is covered ([moonCovered]). With nothing standing over its rest (the
-  /// night board) it goes on to the screen's own moon under its header
-  /// ([moonHome]), there as that screen's ground comes in.
+  /// night board, 04's waiting frame) it goes straight on from there to the
+  /// screen's own moon ([moonHome]).
   static const lightEbbs = Interval(
     200 / _nightfall,
     1500 / _nightfall,
@@ -181,12 +181,13 @@ abstract final class Motion {
   );
   static const moonRises = Interval(
     250 / _nightfall,
-    1480 / _nightfall,
+    _moonRests / _nightfall,
     curve: Curves.ease,
   );
+  static const _moonRests = 1480;
   static const moonHome = Interval(
+    _moonRests / _nightfall,
     1750 / _nightfall,
-    2030 / _nightfall,
     curve: arc,
   );
   static const moonCovered = (_nightFrom + _boardFor) / _nightfall;
@@ -196,8 +197,19 @@ abstract final class Motion {
   /// header from [nightHeader]; each over [cardStand].
   static const nightStand = Duration(milliseconds: _nightFrom);
   static const _nightFrom = 1500;
-  static const nightParts = Duration(milliseconds: 1750);
-  static const nightHeader = Duration(milliseconds: 1900);
+  static const nightParts = Duration(milliseconds: _nightParts);
+  static const _nightParts = 1750;
+  static const nightHeader = Duration(milliseconds: _nightHeader);
+  static const _nightHeader = 1900;
+
+  /// A held screen's data landing on its waiting frame (04, 09, 10): its
+  /// card or board stands from the frame it lands on, as the wait folds
+  /// away; then the nightfall's own stand from its start: the other parts
+  /// from [landParts], the header from [landHeader], the ground last from
+  /// [landGround].
+  static const landParts = Duration(milliseconds: _nightParts - _nightFrom);
+  static const landHeader = Duration(milliseconds: _nightHeader - _nightFrom);
+  static const landGround = Duration(milliseconds: _groundIn - _nightFrom);
 
   /// The vote opening (the talk to the vote): the day goes on, the sun steps
   /// a short way along its arc and rests where the vote's board stands over
@@ -272,17 +284,6 @@ abstract final class Motion {
   static const _endGround = 1600;
   static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
 
-  /// A held screen's data landing on its waiting frame at rest
-  /// (`TableChanges.lands`), from the frame it lands: the board stands at
-  /// once over [boardStand], the screen's other parts from [landParts], its
-  /// header from [landHeader], each over [cardStand]; its ground comes in
-  /// from [landGround] over [groundArrives]. The dawn's landing, its beats
-  /// as far apart. A touch ends it.
-  static const lands = Duration(milliseconds: 700);
-  static const landParts = Duration(milliseconds: 250);
-  static const landHeader = Duration(milliseconds: 400);
-  static const landGround = Duration(milliseconds: 530);
-
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will
   /// sit ([stand]), the parts that stand together within [standWithin].
@@ -313,7 +314,8 @@ abstract final class Motion {
   /// and header are upright, over [groundArrives], ending with the dawn or
   /// the nightfall.
   static const groundFade = Duration(milliseconds: 220);
-  static const groundIn = Duration(milliseconds: 2030);
+  static const groundIn = Duration(milliseconds: _groundIn);
+  static const _groundIn = 2030;
   static const groundArrives = Duration(milliseconds: 170);
 
   /// A wait's lantern (`Waiting`) comes down after this: an answer that

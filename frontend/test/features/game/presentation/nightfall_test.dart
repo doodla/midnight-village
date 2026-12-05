@@ -117,14 +117,15 @@ double _cardGround(WidgetTester tester) {
   return scope?.ground?.value ?? 1;
 }
 
-/// Every sun and moon the stage draws now, by name, with its box's top
+/// Every sun and moon the stage (and any part of it over the screens) draws
+/// now, by name, with its box's top
 /// against the left roofs (above them: less than 0) and its box.
 List<(String, double, Rect)> _discs(WidgetTester tester) {
   final stage = find.byType(SkyStage);
   if (stage.evaluate().isEmpty) return [];
   final art = SkyStage.art(SkinId.fallback.skin);
   final names = {art[0].$1.path: 'moon', art[1].$1.path: 'sun'};
-  final box = tester.getRect(stage);
+  final box = tester.getRect(stage.first);
   final scale = math.max(
     box.width / SkyStage.design.width,
     box.height / SkyStage.design.height,
@@ -144,8 +145,16 @@ List<(String, double, Rect)> _discs(WidgetTester tester) {
   ];
 }
 
-/// 04's card (or the board its waiting frame lays in its place) and whether
-/// it stands whole.
+/// Where [element]'s box is drawn on the window.
+Rect _drawnAt(Element element) {
+  final box = element.renderObject! as RenderBox;
+  return MatrixUtils.transformRect(
+    box.getTransformTo(null),
+    Offset.zero & box.size,
+  );
+}
+
+/// 04's card and whether it stands whole.
 (Rect, bool)? _cardBoard(WidgetTester tester) {
   final board = _part(_card, ScreenPart.board);
   if (board.evaluate().isEmpty) return null;
@@ -183,12 +192,15 @@ Map<String, PartLook> _marks(WidgetTester tester, Finder of) {
 /// (always on to the right, up to its top and then only down into its rest,
 /// never a jump); gone only once 04's card stands whole in front of it,
 /// before the header stands. No part of 04 cuts in; its ground comes after
-/// its card and header are upright.
+/// its card and header are upright. Onto 04's waiting frame ([home]) the
+/// moon is never gone: from its rest it goes on, with no jump, to the
+/// frame's own moon and ends exactly on it.
 Future<void> _walkNightfall(
   WidgetTester tester, {
   HeldReplies? held,
   Duration release = Duration.zero,
   Duration step = const Duration(milliseconds: 4),
+  bool home = false,
 }) async {
   const frame = Duration(milliseconds: 16);
   var before = _arriving(tester);
@@ -215,7 +227,9 @@ Future<void> _walkNightfall(
     final now = {for (final (name, _, _) in drawnNow) name};
     expect(now.contains('sun'), isFalse, reason: 'no sun at $at');
     final ground = _cardGround(tester);
-    if (discs.contains('moon') && !now.contains('moon')) {
+    final staged = find.byType(SkyStage).evaluate().isNotEmpty;
+    if (discs.contains('moon') && !now.contains('moon') && staged) {
+      expect(home, isFalse, reason: 'the moon stays to its home: $at');
       final (_, _, _, last) = drawn.lastWhere((d) => d.$2 == 'moon');
       final (board, standing) = _cardBoard(tester)!;
       expect(standing, isTrue, reason: 'the card stands whole by $at');
@@ -226,12 +240,14 @@ Future<void> _walkNightfall(
         reason: 'the card covers the moon at $at: $last in $board',
       );
     }
-    expect(
-      drawnNow.length + (ground > 0 ? 1 : 0),
-      lessThanOrEqualTo(1),
-      reason: '$at: $drawnNow, 04\'s ground at $ground',
-    );
-    if (find.byType(SkyStage).evaluate().isNotEmpty) {
+    if (!home) {
+      expect(
+        drawnNow.length + (ground > 0 ? 1 : 0),
+        lessThanOrEqualTo(1),
+        reason: '$at: $drawnNow, 04\'s ground at $ground',
+      );
+    }
+    if (staged) {
       for (final (name, edge, rect) in drawnNow) {
         drawn.add((at, name, edge, rect));
       }
@@ -255,7 +271,7 @@ Future<void> _walkNightfall(
         expect(whole(look), isFalse, reason: '$part cuts in at $at');
       }
     }
-    if (ground > 0) {
+    if (ground > 0 && _part(_card, ScreenPart.board).evaluate().isNotEmpty) {
       expect(
         upright,
         containsAll(['${ScreenPart.board}', '${ScreenPart.header}']),
@@ -267,17 +283,32 @@ Future<void> _walkNightfall(
   }
   expect(
     [for (final (name, _, _) in turns) name],
-    ['moon', 'moon'],
-    reason: 'the moon comes, the moon goes',
+    home ? ['moon'] : ['moon', 'moon'],
+    reason: home ? 'the moon comes and stays' : 'the moon comes, the moon goes',
   );
   final (_, comes, risen) = turns.first;
   final (_, _, moonGoes) = turns.last;
+  final rests = Motion.nightfall * Motion.moonHome.begin;
   for (final (time, _, edge, _) in drawn) {
     if (time >= comes && time <= risen) {
       expect(edge, greaterThanOrEqualTo(0), reason: 'the moon at $time');
     }
   }
-  final centres = [for (final (time, _, _, rect) in drawn) (time, rect.center)];
+  final all = [for (final (time, _, _, rect) in drawn) (time, rect)];
+  for (var i = 1; i < all.length; i++) {
+    final (time, now) = all[i];
+    final (_, was) = all[i - 1];
+    expect(
+      (now.center - was.center).distance,
+      lessThan(Space.lg),
+      reason: '$time',
+    );
+    expect((now.width - was.width).abs(), lessThan(Space.xs), reason: '$time');
+  }
+  final centres = [
+    for (final (time, rect) in all)
+      if (time <= rests) (time, rect.center),
+  ];
   var sinking = false;
   for (var i = 1; i < centres.length; i++) {
     final (time, now) = centres[i];
@@ -287,7 +318,6 @@ Future<void> _walkNightfall(
     if (sinking) {
       expect(now.dy, greaterThanOrEqualTo(was.dy - 1e-6), reason: '$time');
     }
-    expect((now - was).distance, lessThan(Space.lg), reason: '$time');
   }
   final top = centres.map((c) => c.$2.dy).reduce(math.min);
   expect(
@@ -295,6 +325,27 @@ Future<void> _walkNightfall(
     inInclusiveRange(1, Space.xl * 2),
     reason: 'a high arc that eases a little way down into its rest',
   );
+  if (home) {
+    final end = SkyStage.homeOf(
+      SkinId.fallback.skin,
+      MoonHome.backdrop,
+      SkyStage.design,
+      0,
+    )!;
+    final (_, last) = all.last;
+    expect((last.center - end.center).distance, lessThan(1.5));
+    expect((last.width - end.width).abs(), lessThan(1.5));
+    final pictures = find.descendant(of: _card, matching: find.byType(Image));
+    expect(
+      [
+        for (final e in pictures.evaluate())
+          if ((_drawnAt(e).center - end.center).distance < 1.5) e,
+      ],
+      isNotEmpty,
+      reason: 'the waiting frame draws its own moon where the moon ends',
+    );
+    return;
+  }
   expect(moonGoes, lessThan(headerUp!), reason: 'before the header stands');
   expect(stood, containsAll(['${ScreenPart.foot}', '${ScreenPart.header}']));
 }
@@ -377,7 +428,8 @@ void main() {
 
   for (final late in [null, _ms * 201, _ms * 600, _ms * 3000]) {
     testWidgets('one disc at a time: no sun, the moon rises from behind the '
-        'roofs on its arc and rests behind the standing card; no part of '
+        'roofs on its arc and rests behind the standing card, or, the data '
+        'late, becomes the village\'s own moon behind it; no part of '
         '04 cuts in (${late == null ? 'the card with the table\'s word' : '04 '
                   '${late.inMilliseconds} ms late'})', (tester) async {
       final s = await _atTable(tester);
@@ -389,7 +441,12 @@ void main() {
         tester,
         late != null ? find.byType(CardWait) : find.byType(YourCardScreen),
       );
-      await _walkNightfall(tester, held: hold, release: late ?? Duration.zero);
+      await _walkNightfall(
+        tester,
+        held: hold,
+        release: late ?? Duration.zero,
+        home: late != null,
+      );
       hold?.releaseAll();
       await tester.pump(_ms * 60);
       expect(find.byType(YourCardScreen), findsOneWidget);
@@ -423,7 +480,12 @@ void main() {
       at += _ms * 8;
       expect(at, lessThan(Motion.nightfall * 2), reason: 'it ends');
     }
-    final home = SkyStage.homeOf(SkinId.fallback.skin, const Size(390, 844));
+    final home = SkyStage.homeOf(
+      SkinId.fallback.skin,
+      MoonHome.ground,
+      SkyStage.design,
+      0,
+    )!;
     expect((last!.center - home.center).distance, lessThan(1.5));
     expect((last.width - home.width).abs(), lessThan(1.5));
     expect(

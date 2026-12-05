@@ -80,7 +80,7 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - From the vote the board stands up in the dusk (`TableChanges.voteEnds`) face down, the banner furled; the reveal
   starts as the dusk ends. A touch in the dusk ends both.
 - Results late: the board's own picture with the lantern hung below it, no empty board. When they come the board
-  stands up there from that frame (`TableChanges.lands`), the reveal after.
+  stands up there from that frame (`TableChanges.boardLands`), the reveal after.
 - **Skip:** one touch anywhere settles it, and the control under it still takes the touch.
 - **Reduce motion,** or a screen reader: the settled board at once.
 

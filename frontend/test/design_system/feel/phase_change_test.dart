@@ -71,7 +71,7 @@ Widget _app(
   home: SceneSwitcher<String>(
     stage: stage,
     held: held,
-    lands: lands == null ? null : (_) => lands,
+    landed: lands == null ? null : (played, _) => played ?? lands,
     late: late,
     changeBetween: between ?? (_, _) => change,
     child: _Toy(stage, taps ?? []),

@@ -9,8 +9,9 @@ import '../skin/mood_palette.dart';
 import '../skin/paper_parts.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
-import 'layered_art.dart' show SceneGeometry;
+import 'layered_art.dart' show SceneGeometry, SceneLead;
 import 'mood.dart';
+import 'screen_frame.dart' show TopArtLayout;
 
 part 'sky_stage_drift.dart';
 part 'sky_stage_dusk.dart';
@@ -36,6 +37,20 @@ enum SkyTurn {
   dusk,
 }
 
+/// Where the nightfall's moon ends ([SkyStage.home]).
+enum MoonHome {
+  /// At its rest, where the arriving screen's main piece (04's card) stands
+  /// in front of it; no longer drawn once covered.
+  covered,
+
+  /// The night board's own moon under its header (its ground, [Mood]).
+  ground,
+
+  /// The moon of the village backdrop 04 and its waiting frame draw
+  /// ([TopArtLayout.backdrop]).
+  backdrop,
+}
+
 /// The stage of a turn of the sky ([turn]), drawn under both screens while
 /// their parts fold away and stand up: the sky turns from the leaving
 /// screen's to the arriving one's, one painted gradient. At the dawn the
@@ -44,9 +59,10 @@ enum SkyTurn {
 /// no sun. The arriving disc, its own size, climbs from behind the roofs
 /// and rests where the arriving screen's main piece (the talk's board, the
 /// card) stands up in front of it: one disc at a time, and none is left when
-/// the arriving screen is up. With nothing to stand over the moon
-/// ([uncovered]: the night board) it goes on to that screen's own moon
-/// under its header and ends there, as the screen's ground brings its own.
+/// the arriving screen is up. With nothing to stand over the moon (the
+/// night board, or 04's waiting frame: [home]) it goes on to that screen's
+/// own moon and ends there, as the screen's ground brings its own; the
+/// waiting frame's own moon is led by it all the way ([SceneLead]).
 /// The sun, a quarter of the stage wide, has its glow round it and its paper
 /// shadow under it. Drawn on the change's one [clock], 0 to 1.
 ///
@@ -56,7 +72,7 @@ enum SkyTurn {
 /// the far hills, the birds, the roofs, the gallows): the sun sets behind it
 /// as the sky reddens under the skin's dusk, the hills and the gallows rise
 /// and the birds come; then all of it goes, as one, to where the end board
-/// draws it in its band ([home]), and lands there as that board's band.
+/// draws it in its band ([band]), and lands there as that board's band.
 ///
 /// The stage is laid out on a 390 x 844 phone and covers any other, anchored
 /// at its bottom centre, so the roofs meet the bottom edge on every phone.
@@ -68,16 +84,22 @@ class SkyStage extends StatelessWidget {
     super.key,
     required this.clock,
     required this.turn,
-    this.uncovered = false,
-    this.home,
+    this.home = MoonHome.covered,
+    this.band,
   });
 
   final Animation<double> clock;
   final SkyTurn turn;
-  final bool uncovered;
-  final SkyHome? home;
+  final MoonHome home;
+
+  /// Where the dusk's village lands: the end board's band.
+  final SkyHome? band;
 
   static const design = Size(390, 844);
+
+  /// The night village's moon: on its way to 04's village ([MoonHome.backdrop])
+  /// the stage's moon leads that village's own ([SceneLead]).
+  static const moonLayer = 'moon';
 
   /// The roofs: the dawn gallows' canvas laid this far left at this scale.
   static const _roofsLeft = -434.5;
@@ -161,12 +183,19 @@ class SkyStage extends StatelessWidget {
   /// at the dawn the bottom one first, at the nightfall the top one.
   static const _bandTurns = 0.6;
 
-  /// Where the night village draws its moon on a screen of [size] (the
-  /// ground of 04 and of the night board, `Mood`).
-  static Rect homeOf(Skin skin, Size size) {
+  /// Where the arriving screen draws its moon ([home]) on a screen of
+  /// [size] whose top [safeTop] is under the system's bar: the night board's
+  /// ground ([Mood]) or 04's backdrop; null when the moon is [MoonHome.covered].
+  static Rect? homeOf(Skin skin, MoonHome home, Size size, double safeTop) {
     final night = skin.art.layeredScene(LayeredSceneId.nightVillage);
-    final moon = _layer(night, 'moon');
-    final box = Mood.sceneBox(MoodKind.night, size);
+    final moon = _layer(night, moonLayer);
+    final box = switch (home) {
+      MoonHome.covered => null,
+      MoonHome.ground => Mood.sceneBox(MoodKind.night, size),
+      MoonHome.backdrop =>
+        Offset.zero & Size(size.width, TopArtLayout.backdrop.height + safeTop),
+    };
+    if (box == null) return null;
     return SceneGeometry.cover(
       night,
       box.size,
@@ -199,6 +228,8 @@ class SkyStage extends StatelessWidget {
     final skin = context.skin;
     final pictures = _Pictures.of(skin);
     final parts = skin.parts;
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final lead = home == MoonHome.backdrop ? SceneLead.linkOf(context) : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final screen = constraints.biggest;
@@ -241,7 +272,7 @@ class SkyStage extends StatelessWidget {
             turn: kAlwaysCompleteAnimation,
           ),
         };
-        final homeMoon = uncovered ? homeOf(skin, screen) : null;
+        final rest = homeOf(skin, home, screen, safeTop);
         final moon = pictures.moon;
         final moonBox = moon.$2 * (screen.width / design.width / scale);
         final sun = pictures.sun;
@@ -254,14 +285,20 @@ class SkyStage extends StatelessWidget {
         final disc = ValueListenableBuilder<_Disc>(
           valueListenable: _Watch(
             clock,
-            (t) => _Disc.at(turn, t, uncovered: uncovered),
+            (t) => _Disc.at(turn, t, covered: rest == null),
           ),
           builder: (context, disc, _) => switch (disc) {
             _Disc.moon => _Drift(
               clock: clock,
               size: moonBox * scale,
-              at: (t) => _moonAt(turn, t, moonBox, place, homeMoon),
-              child: ArtPicture(moon.$1, decodeAt: moon.$2),
+              at: (t) => _moonAt(turn, t, moonBox, place, rest),
+              child: switch (lead) {
+                final link? => CompositedTransformTarget(
+                  link: link,
+                  child: ArtPicture(moon.$1, decodeAt: moon.$2),
+                ),
+                null => ArtPicture(moon.$1, decodeAt: moon.$2),
+              },
             ),
             _Disc.sun => _Drift(
               clock: clock,
@@ -300,7 +337,7 @@ class SkyStage extends StatelessWidget {
             pictures: pictures.scene,
             screen: screen,
             stage: place(Offset(_roofsLeft, 0) & dawn.canvas * _roofsScale),
-            home: home,
+            home: band,
             parts: parts,
           );
           return Stack(children: [ground, ...scene.back, disc, ...scene.front]);
@@ -448,14 +485,15 @@ class SkyStage extends StatelessWidget {
 }
 
 /// Which disc the stage draws at a moment: the leaving one till it has set,
-/// the arriving one from its rise till the main piece covers it ([uncovered]:
-/// to the end), and none between or after (nothing to move or paint).
+/// the arriving one from its rise till the main piece covers it (with
+/// nothing to cover it, to the end), and none between or after (nothing to
+/// move or paint).
 enum _Disc {
   moon,
   sun,
   none;
 
-  static _Disc at(SkyTurn turn, double t, {required bool uncovered}) =>
+  static _Disc at(SkyTurn turn, double t, {required bool covered}) =>
       switch (turn) {
         SkyTurn.afternoon => t < Motion.voteSunCovered ? sun : none,
         SkyTurn.dusk => t < Motion.sunSets.end ? sun : none,
@@ -466,7 +504,7 @@ enum _Disc {
               ? sun
               : none,
         SkyTurn.nightfall =>
-          t >= Motion.moonRises.begin && (uncovered || t < Motion.moonCovered)
+          t >= Motion.moonRises.begin && (!covered || t < Motion.moonCovered)
               ? moon
               : none,
       };

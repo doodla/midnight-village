@@ -70,36 +70,6 @@ class YourCardScreen extends ConsumerStatefulWidget {
   ConsumerState<YourCardScreen> createState() => _YourCardScreenState();
 }
 
-/// Where 04 lays its card: the whole room between the clock banner and the
-/// foot (the face's portrait is as large as that allows), marked as the
-/// screen's board, which stands first at the nightfall. 04's waiting frame
-/// lays its card here too.
-class CardPlace extends StatelessWidget {
-  const CardPlace({super.key, required this.card});
-
-  final Widget Function(double width, double height) card;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(
-        child: LayoutBuilder(
-          builder: (context, room) => Center(
-            child: ChangePart(
-              name: ScreenPart.board,
-              child: card(
-                math.min(room.maxWidth, HeldFace.maxWidth),
-                room.maxHeight,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
 class _YourCardScreenState extends ConsumerState<YourCardScreen> {
   final _replay = CueReplay();
 
@@ -168,7 +138,28 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           startedAt: me.stageStartedAt,
         ),
       ),
-      body: CardPlace(card: (width, height) => _card(me, width, height)),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              // The card takes the whole room between the title and the foot
+              // (the face's portrait is as large as that allows); it is the
+              // screen's board, which stands first at the nightfall.
+              builder: (context, room) => Center(
+                child: ChangePart(
+                  name: ScreenPart.board,
+                  child: _card(
+                    me,
+                    math.min(room.maxWidth, HeldFace.maxWidth),
+                    room.maxHeight,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       actionGap: Space.lg,
       actions: [
         if (unsent)

@@ -4,6 +4,7 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
@@ -114,13 +115,14 @@ Future<void> _movesEveryFrame(WidgetTester tester, Duration length) async {
 }
 
 /// The held data released: [screen] stands up over [wait] from the frame it
-/// comes (`TableChanges.lands`), moving in every frame, and is all that is
-/// left once it is up.
+/// comes (`TableChanges.boardLands`), moving in every frame, and is all
+/// that is left once it is up.
 Future<void> _lands(WidgetTester tester, Finder screen, Finder wait) async {
   await _begun(tester, screen);
   expect(wait, findsOneWidget, reason: 'the waiting frame, under it');
-  await _movesEveryFrame(tester, Motion.lands);
-  await tester.pump(Motion.lands);
+  final length = TableChanges.boardLands.length;
+  await _movesEveryFrame(tester, length);
+  await tester.pump(length);
   await tester.pump();
   expect(wait, findsNothing);
   expect(screen, findsOneWidget);

@@ -28,7 +28,7 @@ import 'screen_lantern.dart';
 /// header, its headline), so the answer lands on a screen already there; it
 /// never holds anything back: its height is kept from the first frame, and
 /// the real content comes from the frame it arrives, standing up where the
-/// screen declares it (`SceneSwitcher.lands`), else in place. With reduce
+/// screen declares it (`SceneSwitcher.landed`), else in place. With reduce
 /// motion the lantern hangs still.
 class Waiting extends StatefulWidget {
   const Waiting({

@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
@@ -213,12 +214,19 @@ void main() {
     held.releaseAll();
     final toCard = await _frames(
       tester,
-      () =>
-          find.byType(YourCardScreen).evaluate().isNotEmpty &&
-          find.byType(CardWait).evaluate().isEmpty,
+      () => find.byType(YourCardScreen).evaluate().isNotEmpty,
+    );
+    final waitGone = await _frames(
+      tester,
+      () => find.byType(CardWait).evaluate().isEmpty,
     );
     expect(toWait, 1, reason: '04\'s frame in the first frame of the deal');
-    expect(toCard, lessThanOrEqualTo(30), reason: 'the crossfade, no read');
+    expect(toCard, lessThanOrEqualTo(2), reason: 'the card as its data lands');
+    expect(
+      waitGone * _frame.inMilliseconds,
+      lessThanOrEqualTo(TableChanges.cardLands.length.inMilliseconds + 32),
+      reason: 'the card stands on the frame (TableChanges.cardLands)',
+    );
     await s.close(tester);
   });
 

@@ -331,7 +331,11 @@ class ScreenFrame extends StatelessWidget {
             child: _TopArt(
               picture: art != null
                   ? ArtPicture(art)
-                  : LayeredArt(scene!, from: topSceneFrom),
+                  : LayeredArt(
+                      scene!,
+                      from: topSceneFrom,
+                      led: layout == TopArtLayout.backdrop,
+                    ),
               fadeTo: _fade(context, colors),
               fadeFrom:
                   (layout.fadeFrom + topArtExtra + safeTop) /
