@@ -350,6 +350,7 @@ web-smoke-setup:
 # Build for web (production)
 build-web:
     ../tool/heavy.py -- flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=prod
+    node web_worker/fill.cjs build/web
 
 # Build for iOS (production)
 build-ios:

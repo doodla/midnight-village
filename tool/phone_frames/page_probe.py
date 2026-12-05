@@ -174,6 +174,31 @@ FIND_ANY = r"""([re, nth]) => {
   return null;
 }"""
 
+# The frames the drawing thread owes the page (map pass only: the measured page is
+# left as it was). The WebAssembly build draws on a thread of its own (skwasm): the page
+# asks it for a frame ("renderPictures") and shows the frame when it answers
+# ("onRenderComplete"), after the page's own frame has ended. The JavaScript build
+# draws in the page's frame: it never owes one.
+OWING = r"""
+(() => {
+  const D = window.__pfOwed = {asked: 0, drawn: 0};
+  const says = (data, word) => !!data && typeof data === 'object' &&
+    Object.values(data).includes(word);
+  const heard = new WeakSet();
+  const post = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (data, ...rest) {
+    if (!heard.has(this)) {
+      heard.add(this);
+      this.addEventListener('message', e => {
+        if (says(e.data, 'onRenderComplete')) D.drawn++; });
+    }
+    if (says(data, 'renderPictures')) D.asked++;
+    return post.call(this, data, ...rest);
+  };
+})();
+"""
+OWED = "() => { const D = window.__pfOwed; return D ? D.asked - D.drawn : 0; }"
+
 # Flutter's text field is a real <input> (with semantics off too): has it the keyboard,
 # and what does it hold?
 _FOCUSED = "let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;"

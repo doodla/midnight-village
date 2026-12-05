@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';

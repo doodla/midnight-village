@@ -2,7 +2,7 @@ import 'paper_light.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../feel/press.dart';
 import '../feel/press_paint.dart';

@@ -120,10 +120,11 @@ of instances: good enough for its job, and no shared store is needed.
 * **Removing or renaming a file the app draws, and a new build reaching an open tab** (owner: "Reload only when nobody
   waits"): `frontend/docs/app-rules.md`, "An app left open". The installed Android app never reloads; it only talks to
   a newer server, which is one more reason every server change is deploy-safe.
-* **Upgrading Flutter**: from 3.41 Flutter drops the service worker (flutter/flutter#156910),
-  so the page then needs long cache headers on hashed files (`--web-content-hash`). An engine
-  change can start one open with the new bootstrap and the old cached `main.dart.js`: check it
-  with `just web-smoke` and a slow `main.dart.js` before shipping.
+* **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
+  the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
+  `fill.cjs` (`vercel_build.sh`, the smoke). An engine change can start one open with the new
+  bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
+  `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`
   (`just build-android`; Android SDK platform 36, build-tools 36.0.0, `ANDROID_HOME`). Hand out
   `app-arm64-v8a-release.apk`. A release build stops without an https `PUBLIC_ORIGIN` with no

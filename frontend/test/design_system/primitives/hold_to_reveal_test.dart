@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -364,7 +364,7 @@ void main() {
       final node = tester.getSemantics(_card);
       // The label, then the cover's own words ("Face down" here).
       expect(node.label, startsWith('Your card, hidden. Activate to show.'));
-      expect(node, containsSemantics(isButton: true, hasTapAction: true));
+      expect(node, isSemantics(isButton: true, hasTapAction: true));
       expect(find.bySemanticsLabel(RegExp(_secret)), findsNothing);
       semantics.dispose();
     });

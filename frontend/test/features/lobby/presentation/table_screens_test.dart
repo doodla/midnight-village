@@ -1,5 +1,5 @@
 import '../../../helpers/finger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -39,6 +39,13 @@ VoidCallback? _onPressed(WidgetTester tester, String label) =>
       SecondaryButton(:final onPressed) => onPressed,
       _ => null,
     };
+
+/// The control whose tooltip says [message]. `find.byTooltip` knows only the
+/// SDK's own Tooltip, not material_ui's, which the paper dress builds (and it
+/// keeps the tooltip out of semantics, so nothing else names it).
+Finder _byTip(String message) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && widget.message == message,
+);
 
 Future<void> _tap(
   WidgetTester tester,
@@ -825,7 +832,7 @@ void main() {
       );
       setup.shareCopies = true;
 
-      await _tap(tester, setup, find.byTooltip(TableCopy.share));
+      await _tap(tester, setup, _byTip(TableCopy.share));
 
       expect(find.text(BannerCopy.copied), findsOneWidget);
       await setup.close(tester);
@@ -920,7 +927,7 @@ void main() {
         viewer: 'Ana',
       );
 
-      await _tap(tester, setup, find.byTooltip(TableCopy.share));
+      await _tap(tester, setup, _byTip(TableCopy.share));
 
       expect(setup.shared, [Uri.parse('https://midnight.example/join/V9YC2J')]);
       await setup.close(tester);

@@ -41,6 +41,7 @@ COPIED = (
     "tool/check_release_has_no_debug.sh",
     TOOLBAR,
     "web",
+    "web_worker",
 )
 
 STAND_IN = r"""
@@ -199,6 +200,13 @@ class TheDefaultBuild(Built):
             self.assertIn(COMMIT.encode(), data, name)
         self.assertTrue((self.web / "main.dart.mjs").is_file())
         self.assertEqual((self.web / "commit.txt").read_text(), COMMIT + "\n")
+
+    def test_our_service_worker_is_filled_with_both_builds(self):
+        worker = (self.web / "flutter_service_worker.js").read_text()
+        self.assertNotIn("$$", worker, "a placeholder of web_worker/ is left")
+        self.assertNotIn("unregister", worker, "Flutter's stub worker, not ours")
+        for name in ("main.dart.js", "main.dart.wasm", "main.dart.mjs", "index.html"):
+            self.assertIn(f'"{name}": "', worker, name)
 
     @unittest.skipUnless(REAL, "the real Flutter's output")
     def test_the_toolbar_check_finds_the_toolbar_in_a_debug_webassembly_build(self):

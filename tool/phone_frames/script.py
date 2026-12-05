@@ -14,7 +14,7 @@ name where a host's Start would be, the deck face up and not its to change, the 
 coming to it, Leave and who deals next on the end board, the host's Play again
 bringing it back to 02. Each game: the deal, 04 (hold the card, Ready), the night (the
 phone's turn, whatever its role, and a touch on its result), the talk (hold My night, Ready to vote), the vote (a
-pick, Lock in), the end board's reveal, the next game.
+pick, Vote for), the end board's reveal, the next game.
 
 phone-frames (no film) plays the join and host legs of `four` as it always has. A film
 (`--film`) plays the host and guest legs and adds moments that only a reader of the
@@ -24,13 +24,28 @@ held while the night opens.
 The script only names moments (`run.tap`, `run.event`, `run.rest`, ...) and asks the
 table (`t`: the bots and the server, phone_frames.Table) for what the bots do. So the
 same script lists its own moments without a browser (`names()`: `--list`, `--moments`).
+
+It names the words it looks for by copy key (app_words.py: `say`, `starts`, `whole`),
+read from the frontend being measured, so a reworded control needs no edit here. Only
+what is not copy is written out: the bots' names, the roles (the server's names), the
+names typed, and the moments' own names.
 """
 
 import argparse
 import asyncio
+import re
 from types import SimpleNamespace
 
-from tables import GUEST, HOST_BOT, NAMES, TABLES, WORDS, Table  # noqa: F401
+from app_words import keys_only, say, starts, whole
+from tables import (  # noqa: F401
+    GUEST,
+    HOST_BOT,
+    NAMES,
+    TABLES,
+    WORDS,
+    Table,
+    _NoTable,
+)
 
 # The table's own lengths (its settings): long enough that no stage ends by its clock.
 # Window 1 at 0 closes like window 2, once the Doppelganger has chosen; no least window,
@@ -45,31 +60,46 @@ LENGTHS = {
     "discussion_seconds": 180,
     "voting_seconds": 120,
 }
-# The phone's turn at night, by its role: (the step, the control, what it shows after).
-# A role not here has nothing to choose: its night ends when the bots are done.
-TURNS = {
-    "Drunk": [
-        ("pick Left", "^Left", ["Swap with"]),
-        ("Swap", "^Swap with", ["Chosen"]),
-    ],
-    "Troublemaker": [
-        ("pick Bea", "^Bea", ["Choose 1 more"]),
-        ("pick Cal", "^Cal", ["Swap Bea", "Swap Cal"]),
-        ("Swap", "^Swap ", ["Chosen"]),
-    ],
-    "Seer": [
-        ("pick Bea", "^Bea", ["See Bea"]),
-        ("See", "^See ", ["Chosen", "Ready to vote"]),
-    ],
-    "Robber": [
-        ("pick Bea", "^Bea", ["Swap with Bea"]),
-        ("Swap", "^Swap with", ["Chosen", "Ready to vote"]),
-    ],
-    "Doppelganger": [
-        ("pick Bea", "^Bea", ["Copy Bea"]),
-        ("Copy", "^Copy ", ["You copied", "Chosen", "Ready to vote"]),
-    ],
-}
+
+
+def turns():
+    """The phone's turn at night, by its role: (the step, the control, what it shows
+    after). A role not here has nothing to choose: its night ends when the bots are
+    done."""
+    chosen, talk = say("NightCopy.chosen"), say("TalkCopy.readyToVote")
+    return {
+        "Drunk": [
+            ("pick Left", starts("NightCopy.left"), [say("NightCopy.swapWith")]),
+            ("Swap", starts("NightCopy.swapWith"), [chosen]),
+        ],
+        "Troublemaker": [
+            ("pick Bea", "^Bea", [say("NightCopy.chooseMore")]),
+            (
+                "pick Cal",
+                "^Cal",
+                [say("NightCopy.swap", cards=n) for n in ("Bea", "Cal")],
+            ),
+            ("Swap", starts("NightCopy.swap"), [chosen]),
+        ],
+        "Seer": [
+            ("pick Bea", "^Bea", [say("NightCopy.see", cards="Bea")]),
+            ("See", starts("NightCopy.see"), [chosen, talk]),
+        ],
+        "Robber": [
+            ("pick Bea", "^Bea", [say("NightCopy.swapWith", cards="Bea")]),
+            ("Swap", starts("NightCopy.swapWith"), [chosen, talk]),
+        ],
+        "Doppelganger": [
+            ("pick Bea", "^Bea", [say("NightCopy.copyCard", cards="Bea")]),
+            (
+                "Copy",
+                starts("NightCopy.copyCard"),
+                [say("NightCopy.copied"), chosen, talk],
+            ),
+        ],
+    }
+
+
 # The roles whose turn is window 1, before the bots' (backend/apps/onuw/engine/roles.py).
 FIRST_WINDOW = {"Doppelganger"}
 # A choice in window 2 brings its result at once, up by itself over the board until a
@@ -77,19 +107,22 @@ FIRST_WINDOW = {"Doppelganger"}
 # docs/specs/frontend/first-time-play.md, "The result is never lost to the dawn"). To a
 # screen reader it is one button over the board (night_board_pieces.dart). Its words
 # only ("="): a picture of it is the whole board, whose card backs differ by game.
-RESULT = "Close"
+RESULT = "RoleSheetCopy.close"
 # The phone's touch that puts it away, timed: the talk comes as the finger lifts.
 AWAY = "night touch the result away -> talk"
-# What each night board shows first, whatever the role.
-NIGHT = [
-    "Choose a card",
-    "Choose",
-    "Nothing to do",
-    "sleeps",
-    "Look at cards",
-    "Swap with",
-    "Copy",
-]
+
+
+def night_shows():
+    """What each night board shows first, whatever the role."""
+    return [
+        say("NightCopy.chooseNone"),
+        say("NightCopy.choose"),
+        say("NightCopy.nothingToDo"),
+        say("CommonCopy.nightTitle"),
+        say("NightCopy.seerTitle"),
+        say("NightCopy.swapWith"),
+        say("NightCopy.copyCard"),
+    ]
 
 
 def filming(run):
@@ -106,7 +139,9 @@ def legs(table, film):
 
 async def join_leg(run, t):
     code = await t.new_table()
-    await run.cold("first screen by a link (join)", f"/join/{code}", ["Join"])
+    await run.cold(
+        "first screen by a link (join)", f"/join/{code}", [say("JoinCopy.join")]
+    )
     await run.rest("join screen")
     # No Join: the join screen's name field is focused as it opens, and on the headless
     # phone no touch then lets a name in (its input holds the letters, the app shows
@@ -122,7 +157,7 @@ async def joins(run, t, table, bots, first, leg=""):
     for i, n in enumerate(bots):
         name, sit = f"{leg}02 {n} joins (socket)", (lambda n=n: t.join(n))
         if table.counted:
-            words = [f"={first + i} of {table.seats}"]
+            words = ["=" + say("TableCopy.seated", d=first + i, n=table.seats)]
             await run.event(name, sit, words, share=0.008)
         else:
             await run.event(name, sit, ["~"])
@@ -130,7 +165,7 @@ async def joins(run, t, table, bots, first, leg=""):
 
 async def host_leg(run, t, table, games):
     film = filming(run)
-    await run.cold("first screen 01 (cold)", "/", ["Start a table"])
+    await run.cold("first screen 01 (cold)", "/", [say("JoinCopy.startTable")])
     if film:
         await run.watch("01 its first seconds", 3)
     await run.rest("01 first screen")
@@ -138,8 +173,8 @@ async def host_leg(run, t, table, games):
     # Words, not the QR code: a step's answer is pictured, and each table's code differs.
     await run.tap(
         "Start a table -> 02",
-        "^Start a table$",
-        ["Need 3 players", "Scan to join"],
+        whole("JoinCopy.startTable"),
+        [say("TableCopy.needPlayers"), say("TableCopy.scan")],
         screen=True,
     )
     await run.rest("02 table, alone")
@@ -148,13 +183,13 @@ async def host_leg(run, t, table, games):
         await run.event(
             "02 the number of seats is set (socket)",
             lambda: t.settings({"seats": table.seats}),
-            [f"=1 of {table.seats}"],
+            ["=" + say("TableCopy.seated", d=1, n=table.seats)],
         )
         await joins(run, t, table, bots, 2)
     else:
         # Names are not in the semantics; the button says what the table needs.
         # Dan is the fourth: "Start the game" already shows from the third on.
-        joined = {"Bea": "~", "Cal": "!Need 3 players", "Dan": "~"}
+        joined = {"Bea": "~", "Cal": "!" + say("TableCopy.needPlayers"), "Dan": "~"}
         for n in bots:
             await run.event(
                 f"02 {n} joins (socket)", lambda n=n: t.join(n), [joined.get(n, "~")]
@@ -162,12 +197,26 @@ async def host_leg(run, t, table, games):
     await run.rest(f"02 table, {WORDS[table.seats]} seated")
     # The deck panel is one button; its "Edit" is at the top right.
     await run.tap(
-        "Edit -> 03 set-up", "^Edit\\s", ["Classic"], at=(0.92, 0.15), screen=True
+        "Edit -> 03 set-up",
+        starts("TableCopy.editDeck") + "\\s",
+        [say("DeckCopy.chips[1]")],
+        at=(0.92, 0.15),
+        screen=True,
     )
     await run.rest("03 set-up")
-    await run.tap("03 add a Minion", "^Minion$", ["Take one Minion out"])
-    await run.tap("03 take it out", "^Take one Minion out", ["!Take one Minion out"])
-    await run.tap("Done -> 02", "^Done", ["Start the game", "Need"], screen=True)
+    take_out = say("SpokenCopy.takeOut", role="Minion")
+    await run.tap("03 add a Minion", "^Minion$", [take_out])
+    await run.tap(
+        "03 take it out",
+        starts("SpokenCopy.takeOut", role="Minion"),
+        ["!" + take_out],
+    )
+    await run.tap(
+        "Done -> 02",
+        starts("DeckCopy.done"),
+        [say("TableCopy.start"), say("TableCopy.needMore")],
+        screen=True,
+    )
     # The table's own lengths and deck, set once the set-up page is closed.
     await t.settings({"deck": "custom", "roles": table.deck, **LENGTHS})
     for g, (mine, theirs, centre) in enumerate(table.games[:games], 1):
@@ -180,11 +229,18 @@ async def guest_leg(run, t, table):
     code = await t.new_table()
     if table.counted:
         await t.host_settings({"seats": table.seats})
-    await run.cold("guest: first screen by a link", f"/join/{code}", ["Join"])
+    await run.cold(
+        "guest: first screen by a link", f"/join/{code}", [say("JoinCopy.join")]
+    )
     await run.rest("guest: join screen")
     await run.type_name(GUEST, fresh=True)
     # The host's name heads a guest's 02 (not in the semantics); Leave is its one control.
-    await run.tap("guest: Join -> 02", "^Join$", ["Leave"], screen=True)
+    await run.tap(
+        "guest: Join -> 02",
+        whole("JoinCopy.join"),
+        [say("CommonCopy.leave")],
+        screen=True,
+    )
     await run.rest("guest: 02 the host's name, no Start, no Edit")
     bots = table.bots(guest=True)
     await joins(run, t, table, bots[1:], 3, "guest: ")
@@ -193,7 +249,10 @@ async def guest_leg(run, t, table):
     await run.event(
         "guest: 02 the host sets the deck (socket)",
         lambda: t.host_settings({"deck": "custom", "roles": table.deck, **LENGTHS}),
-        [f"=Talk {LENGTHS['discussion_seconds'] // 60} min"],
+        [
+            f"={say('DeckCopy.talk')} "
+            + say("DeckCopy.minutes", n=LENGTHS["discussion_seconds"] // 60)
+        ],
         # Only the deck's panel changes: a small share of the screen.
         share=0.005,
     )
@@ -205,15 +264,16 @@ async def guest_leg(run, t, table):
 
 async def game(run, t, tag, mine, table, guest=False):
     film = filming(run)
+    look_first, talk = say("CardCopy.readyLocked"), say("TalkCopy.readyToVote")
     if guest:
         await run.event(
-            f"{tag}: the host deals -> 04", t.host_start, ["Look first"], most=12
+            f"{tag}: the host deals -> 04", t.host_start, [look_first], most=12
         )
     else:
         await run.tap(
             f"{tag}: Start the game -> deal -> 04",
-            "^Start the game",
-            ["Look first"],
+            starts("TableCopy.start"),
+            [look_first],
             screen=True,
         )
     await run.rest(f"{tag}: 04 your card")
@@ -221,8 +281,8 @@ async def game(run, t, tag, mine, table, guest=False):
         await run.watch(f"{tag}: 04 its clock", 3)
     await run.tap(
         f"{tag}: 04 hold the card",
-        "^Your card, hidden",
-        ["Ready"],
+        starts("SpokenCopy.hidden", target=say("CardCopy.headline")),
+        [say("CardCopy.ready")],
         # As a person holds: until the card has counted as looked at. On the
         # slowed phone the face shows about 1.2 s after the touch and its timers
         # run up to 1 s late, so 1.6 s raced the count (seen 2.3 s in the app):
@@ -234,23 +294,26 @@ async def game(run, t, tag, mine, table, guest=False):
     )
     await run.tap(
         f"{tag}: 04 Ready",
-        "^Ready$",
-        ["Ready ✓", f"of {table.seats} ready"],
+        whole("CardCopy.ready"),
+        [
+            say("CommonCopy.readyDone"),
+            say("CommonCopy.progress", d=1, n=table.seats),
+        ],
         tolerate=True,
     )
     await run.event(
         f"{tag}: 04 -> night (others ready)",
         lambda: t.all_ready(look=True),
-        NIGHT,
+        night_shows(),
         # A film holds the card face up while the night opens, as a player does.
         held=f"{tag}: 04 hold the card" if film else None,
     )
     await run.rest(f"{tag}: night {mine}", 2.5)
-    if film and mine in TURNS:
+    turn = turns().get(mine, [])
+    if film and turn:
         # A phone with nothing to choose holds no window open: its night ends once
         # the bots have chosen, which they do when its moment starts (below).
         await run.watch(f"{tag}: night its clock", 3)
-    turn = TURNS.get(mine, [])
     started = []
 
     def night():
@@ -276,60 +339,81 @@ async def game(run, t, tag, mine, table, guest=False):
             await bots
         step, control, _shows = turn[-1]
         await run.tap(
-            f"{tag}: night {step}", control, [f"={RESULT}"], tolerate=True, screen=True
+            f"{tag}: night {step}",
+            control,
+            ["=" + say(RESULT)],
+            tolerate=True,
+            screen=True,
         )
-        await run.tap(f"{tag}: {AWAY}", f"^{RESULT}$", ["Ready to vote"], screen=True)
-    if mine in TURNS:
+        await run.tap(f"{tag}: {AWAY}", whole(RESULT), [talk], screen=True)
+    if turn:
         # The talk is already there (the last tap's answer): only checked here.
-        await run.wait(f"{tag}: night -> talk", night, ["Ready to vote"])
+        await run.wait(f"{tag}: night -> talk", night, [talk])
     elif film:
-        await run.wait(
-            f"{tag}: night -> talk (window closes)", night, ["Ready to vote"]
-        )
+        await run.wait(f"{tag}: night -> talk (window closes)", night, [talk])
     else:
-        await run.event(
-            f"{tag}: night -> talk (window closes)", night, ["Ready to vote"]
-        )
+        await run.event(f"{tag}: night -> talk (window closes)", night, [talk])
     await run.rest(f"{tag}: 08 talk", 4)
     if film:
         await run.watch(f"{tag}: 08 its clock", 3)
     await run.tap(
         f"{tag}: 08 hold My night",
-        "My night",
-        ["Ready to vote"],
+        re.escape(say("TalkCopy.myNight")),
+        [talk],
         hold=1.5,
         tolerate=True,
     )
     await run.tap(
-        f"{tag}: 08 Ready to vote", "^Ready to vote", ["Ready ✓"], tolerate=True
+        f"{tag}: 08 Ready to vote",
+        starts("TalkCopy.readyToVote"),
+        [say("CommonCopy.readyDone")],
+        tolerate=True,
     )
     await run.event(
         f"{tag}: 08 -> 09 vote (others ready)",
         lambda: t.all_ready("discussion"),
-        ["Who dies today?", "Pick a name"],
+        [say("VoteCopy.headline"), say("VoteCopy.pickName")],
     )
     await run.rest(f"{tag}: 09 vote", 3)
     if film:
         await run.watch(f"{tag}: 09 its clock", 3)
-    await run.tap(f"{tag}: 09 pick Bea", "^Bea", ["Lock in Bea"], tolerate=True)
-    await run.tap(f"{tag}: 09 Lock in", "^Lock in", ["Locked"], tolerate=True)
+    await run.tap(
+        f"{tag}: 09 pick Bea",
+        "^Bea",
+        [say("VoteCopy.voteFor", name="Bea")],
+        tolerate=True,
+    )
+    await run.tap(
+        f"{tag}: 09 Vote for",
+        starts("VoteCopy.voteFor"),
+        [say("VoteCopy.progress", d=1, n=table.seats)],
+        tolerate=True,
+    )
     # A guest's end board has Leave and who deals next where the host's Play again is
     # (words only: its torn Leave is not where a screen reader's board puts it).
-    foot = [f"={HOST_BOT} deals next"] if guest else ["Play again"]
+    if guest:
+        foot = ["=" + say("EndCopy.hostDealsNext", host=HOST_BOT)]
+    else:
+        foot = [say("EndCopy.playAgain")]
     await run.event(f"{tag}: 09 -> end board reveal", t.all_lock, foot)
     await run.rest(f"{tag}: 12 end board", 3)
     if film:
-        await run.story(f"{tag}: 12 What happened, step by step", "^What happened")
+        await run.story(
+            f"{tag}: 12 What happened, step by step", starts("EndCopy.whatHappened")
+        )
     if guest:
         await run.event(
             f"{tag}: the host plays again -> 02",
             t.host_play_again,
-            ["Scan to join"],
+            [say("TableCopy.scan")],
             most=12,
         )
     else:
         await run.tap(
-            f"{tag}: Play again -> 02", "^Play again", ["Start the game"], screen=True
+            f"{tag}: Play again -> 02",
+            starts("EndCopy.playAgain"),
+            [say("TableCopy.start")],
+            screen=True,
         )
     await run.rest(f"{tag}: 02 table again", 2)
 
@@ -375,40 +459,6 @@ class _Names:
         return None
 
 
-class _NoTable:
-    """The bots and the server, doing nothing."""
-
-    async def new_table(self):
-        return "CODE"
-
-    async def join(self, _name):
-        return None
-
-    async def settings(self, _settings):
-        return None
-
-    async def host_settings(self, _settings):
-        return None
-
-    async def host_start(self):
-        return None
-
-    async def host_play_again(self):
-        return None
-
-    def force(self, *_a):
-        return None
-
-    async def all_ready(self, *_a, **_k):
-        return None
-
-    def night(self):
-        return None
-
-    async def all_lock(self):
-        return None
-
-
 def names(games=3, table="four", film=False, played=None):
     """Every moment of the script at `table`, in order: [{name, kind, leg}]. `played`:
     the legs (default: as `legs` says)."""
@@ -431,7 +481,8 @@ def names(games=3, table="four", film=False, played=None):
             found += run.found
         return found
 
-    return asyncio.run(walk())
+    with keys_only():
+        return asyncio.run(walk())
 
 
 def pick(wanted, games, table="four", film=False):
@@ -504,7 +555,7 @@ PLAIN = {
     "08 Ready to vote": "Ready to vote",
     "08 -> 09 vote (others ready)": "the vote arriving",
     "09 pick Bea": "picking a name to vote",
-    "09 Lock in": "Lock in",
+    "09 Vote for": "Vote for",
     "09 -> end board reveal": "the end board arriving",
     "Play again -> 02": "Play again",
     "the host plays again -> 02": "the next game arriving",
