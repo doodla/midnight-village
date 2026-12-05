@@ -120,17 +120,21 @@ class WhatCountsAsToRead(unittest.TestCase):
         (self.tool.DOCS.root / "docs/rules.md").write_text(f"Read `{later}` first.\n")
         self.assertIn(later, self.tool.surface())
 
-    def test_an_arts_record_is_read_only_when_a_document_tells_its_reader_to(self):
+    def test_an_arts_provenance_record_is_never_counted_but_other_art_documents_are(
+        self,
+    ):
         record = f"{self.tool.ART_RECORDS}roles/PROVENANCE.md"
+        other = f"{self.tool.ART_RECORDS}README.md"
         self.in_a_repo(
             {
                 "CLAUDE.md": b"The rules.\n",
                 record: b"The Seer was drawn from this prompt. " * 200,
+                other: b"What the art is.\n",
             }
         )
-        self.assertEqual(self.tool.surface(), ["CLAUDE.md"])
+        self.assertEqual(sorted(self.tool.surface()), ["CLAUDE.md", other])
         (self.tool.DOCS.root / "CLAUDE.md").write_text(f"Read `{record}` first.\n")
-        self.assertIn(record, self.tool.surface())
+        self.assertNotIn(record, self.tool.surface())
 
     def owner_and_helper_skills(self, lead_says: str = "", claude_says: str = ""):
         lead = ".claude/skills/lead/SKILL.md"

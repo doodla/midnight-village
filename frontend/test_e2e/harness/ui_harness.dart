@@ -5,7 +5,8 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override, ProviderBase;
+import 'package:flutter_riverpod/misc.dart'
+    show Override, ProviderBase, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/app.dart';
 import 'package:midnight_village/core/api/api_client.dart';
@@ -206,7 +207,13 @@ class UiHarness {
       await _readAgain(lobbyProvider(code));
       // Wait until the lobby's socket is open: the server puts it in the
       // lobby's group before it accepts the connection.
-      await _lobbySockets[code]?.ready.timeout(eventTimeout);
+      await _lobbySockets[code]?.ready.timeout(
+        eventTimeout,
+        onTimeout: () => throw TimeoutException(
+          'readLobby: the lobby socket did not open',
+          eventTimeout,
+        ),
+      );
     });
     await tester.pump();
     await settle();
@@ -247,9 +254,8 @@ class UiHarness {
   Future<void> openShell(String gameId) async {
     await tester.runAsync(() async {
       // Home (`/`) is the table's shell too, so `/me/table/` may have been
-      // started under a pump, in the FAKE zone, where it never completes
-      // (nor does that build's `.future`). Start it again here, in the real
-      // zone, and wait for its value.
+      // started under a pump, in the FAKE zone, where it never completes.
+      // Start it again here, in the real zone, and wait for its value.
       // The game's own reads too, when a pump already started them (a phone
       // that dealt from 02 shows the game before this is called).
       container
@@ -259,16 +265,11 @@ class UiHarness {
         ..listen(gameWebSocketProvider(gameId), (_, _) {})
         ..listen(myTableProvider, (_, _) {})
         ..listen(liveGameProvider(gameId), (_, _) {});
-      final waited = Stopwatch()..start();
-      while (!container.read(myTableProvider).hasValue) {
-        if (waited.elapsed > eventTimeout) {
-          throw TimeoutException('/me/table/ did not load');
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-      await container
-          .read(liveGameProvider(gameId).future)
-          .timeout(eventTimeout);
+      // Waited on as state, never as `.future`: Riverpod keeps one `.future`
+      // until a load completes, so one made under a pump is still the one
+      // after the rebuild, and it completes only at the next pump.
+      await _loaded('openShell: /me/table/', myTableProvider);
+      await _loaded('openShell: the game\'s /me/', liveGameProvider(gameId));
     });
     container.read(appRouterProvider).go('/game/$gameId');
     await tester.pump();
@@ -280,8 +281,27 @@ class UiHarness {
       () async => container
           .read(gameWebSocketProvider(gameId))
           ?.ready
-          .timeout(eventTimeout),
+          .timeout(
+            eventTimeout,
+            onTimeout: () => throw TimeoutException(
+              'openShell: the game socket did not open',
+              eventTimeout,
+            ),
+          ),
     );
+  }
+
+  Future<void> _loaded(
+    String what,
+    ProviderListenable<AsyncValue<Object?>> provider,
+  ) async {
+    final waited = Stopwatch()..start();
+    while (!container.read(provider).hasValue) {
+      if (waited.elapsed > eventTimeout) {
+        throw TimeoutException('$what did not load', eventTimeout);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
   }
 
   /// Taps [finder] for a control whose handler makes a REAL HTTP request (a

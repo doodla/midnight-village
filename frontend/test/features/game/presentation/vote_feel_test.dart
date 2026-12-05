@@ -32,7 +32,7 @@ import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/truncated_text.dart';
 import '../../../helpers/said.dart';
 
-// 09 choosing and giving (feel.md, "Vote (09)"): a finger on a slip sinks it
+// 09 choosing and giving (feel.md, "The micro-interactions"): a finger on a slip sinks it
 // the frame it lands, a pick lifts it, a vote stamps a seal on it and turns its
 // paper dried-blood red while the others stay as they were, a tick and a light
 // knock go with the pick and the vote (the vote is the day's, under its night

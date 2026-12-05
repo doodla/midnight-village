@@ -8,7 +8,7 @@ import '../skin/dress.dart';
 import '../skin/skin.dart';
 
 /// A card turning over like a piece of cut paper: the one turn-over the
-/// design system has (`docs/design/feel.md`, "Your card"). [back] is what
+/// design system has (`docs/design/feel.md`, "The micro-interactions"). [back] is what
 /// lies face down and sets the size; [face] is what shows when [turned].
 ///
 /// - The paper is lifted by a thumb: it rises a little ([lift], [grow]) and
