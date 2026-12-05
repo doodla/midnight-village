@@ -1,4 +1,4 @@
-"""The reference games in docs/specs/onuw/reference-games.md, replayed.
+"""The reference games in docs/later/reference-games.md, replayed.
 
 Each game is checked three ways: the two rule models (role by role, and one
 shared window) must agree with each other and with the recorded outcome, the

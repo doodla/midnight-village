@@ -40,7 +40,8 @@ A spec (`backend/tools/specs/`):
 
 - **Every length is 0 unless `timers` says otherwise**, so nothing moves on the clock and the
   driver makes every move; give real values (or use `fire-timer`) to test timing.
-- Which picks act for each prompt `kind`: `docs/specs/onuw/api-contract-v2.md`, section 5. A
+- Which picks act for each prompt `kind`: `docs/specs/frontend/first-time-play.md`, "How the server
+  reads a `choose`". A
   stage ends by itself once everyone has done their part, so `advance-wave`, `end-discussion`
   and `reveal-votes` are for partial states (after the end they are 409 `wrong_stage`).
 - **A hidden-information check is structural**: a player's `me` names roles legitimately

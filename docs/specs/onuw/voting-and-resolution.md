@@ -166,57 +166,9 @@ The Minion has unique win conditions:
 
 ## Win Condition Evaluation Algorithm
 
-```
-function evaluate_winners(dead_players, final_roles, doppelganger_copied_role):
-    winners = []
-
-    # Determine effective roles (resolve Doppelganger)
-    # Any player holding the "Doppelganger" card (whether the original Doppelganger
-    # or someone who received it via Troublemaker swap) has the copied role as their
-    # effective role. The copied role is a property of the CARD, not the player.
-    # For passive abilities (Hunter chain, Tanner win), use doppelganger_copied_role.
-    effective_roles = copy(final_roles)
-    for player_id, role in effective_roles:
-        if role == "Doppelganger":
-            effective_roles[player_id] = doppelganger_copied_role  # single value, card property
-
-    # Identify teams
-    werewolf_players = [p for p in players if effective_roles[p] in ("Werewolf")]
-    tanner_players = [p for p in players if effective_roles[p] == "Tanner"]
-    minion_players = [p for p in players if effective_roles[p] == "Minion"]
-
-    # Check Tanner win (independent — evaluated first)
-    for tanner in tanner_players:
-        if tanner in dead_players:
-            winners.append("Tanner")
-
-    # Check Village vs Werewolf
-    tanner_died = "Tanner" in winners
-    if len(werewolf_players) > 0:
-        # Werewolves exist among players
-        if any(w in dead_players for w in werewolf_players):
-            winners.append("Village")
-        elif not tanner_died:
-            # Werewolf team wins ONLY if no Werewolf died AND Tanner did not die
-            # Official rule: "If the Tanner dies and no Werewolves die, the Werewolves do not win"
-            winners.append("Werewolf")
-    else:
-        # No Werewolves among players (all in center or not in game)
-        if len(dead_players) == 0:
-            winners.append("Village")
-        elif len(minion_players) > 0:
-            # Minion special case: Minion wins if a non-Minion player dies
-            non_minion_dead = [p for p in dead_players if p not in minion_players]
-            if len(non_minion_dead) > 0:
-                winners.append("Werewolf")  # Minion wins with Werewolf team
-            # If only Minion died, no team wins cleanly
-        else:
-            # No Werewolves, no Minion, someone died — village loses, no team wins
-            # (Werewolf win requires "at least one player is a Werewolf")
-            pass  # winners stays empty — nobody wins
-
-    return winners
-```
+The scenarios above, as code: `evaluate_winner` in `backend/apps/onuw/engine/win_conditions.py`. The Doppelganger card
+carries the copied role whoever holds it at the end; the Tanner is checked first, and a Tanner's death blocks the
+Werewolf win.
 
 **Notes:**
 - The Minion is on the Werewolf team. The Minion wins when "Werewolf" is in the winners list.

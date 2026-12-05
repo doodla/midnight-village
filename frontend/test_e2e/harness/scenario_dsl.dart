@@ -1,4 +1,4 @@
-/// The reference games as data (docs/specs/onuw/reference-games.md).
+/// The reference games as data (docs/later/reference-games.md).
 ///
 /// The harness does NOT keep its own copy of the scenarios: it reads the
 /// machine-readable file the backend tests replay,

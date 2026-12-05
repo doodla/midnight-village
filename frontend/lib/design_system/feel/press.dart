@@ -450,7 +450,7 @@ class PressSink extends SingleChildRenderObjectWidget {
   final double shrink;
 
   /// The kit's small dip, for a part with no shadow to sink into (an
-  /// outlined button, a glyph): down by a hairline (`feel.md`, "Dip 2 px").
+  /// outlined button, a glyph): down by a hairline.
   static const dip = Offset(0, Space.hairline);
 
   bool _still(BuildContext context) =>

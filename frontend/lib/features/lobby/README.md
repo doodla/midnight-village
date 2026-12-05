@@ -1,6 +1,6 @@
 # Before the game: 01 Join, 02 Table, 03 Deck (`frontend/lib/features/lobby`)
 
-The screens are specified in `docs/specs/frontend/first-time-play.md` (sections 7 and 8 win);
+The screens' rules are in `docs/specs/frontend/first-time-play.md` (sections 7 and 8 win);
 the app's rules are in `frontend/docs/app-rules.md`. How each part works is in its doc comments.
 The game's screens and the one Back policy: `frontend/lib/features/game/README.md`.
 

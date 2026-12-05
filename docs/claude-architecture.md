@@ -180,7 +180,9 @@ wall (GitHub is), and fails open.
 `runner.py` runs the rules in `config.toml` (deny or warn only; each, and adding one:
 `.claude/guardrails/README.md`). The lead keeps every connector (`test_no_connectors.py`). A scan of repo files reads
 from `tool/repo_files.py` (no copy under `.claude/worktrees/`); app tests: `frontend/test/helpers/lib_scan.dart`.
-`test_gen_docs.py` holds the kit's part map, each folder named once above its files.
+`test_gen_docs.py` holds the kit's map: one line per folder naming its files, never what they do (their doc comments say).
+The reading budget leaves out the parked folder and the art's records (`PARKED`, `ART_RECORDS` in
+`tool/context_budget.py`) until a document sends its reader to one (`test_context_budget.py`).
 
 ## Agents (`.claude/agents/`, each pins model and effort)
 
