@@ -14,7 +14,7 @@ name where a host's Start would be, the deck face up and not its to change, the 
 coming to it, Leave and who deals next on the end board, the host's Play again
 bringing it back to 02. Each game: the deal, 04 (hold the card, Ready), the night (the
 phone's turn, whatever its role, and a touch on its result), the talk (hold My night, Ready to vote), the vote (a
-pick, Lock in), the end board's reveal, the next game.
+pick, Vote for), the end board's reveal, the next game.
 
 phone-frames (no film) plays the join and host legs of `four` as it always has. A film
 (`--film`) plays the host and guest legs and adds moments that only a reader of the
@@ -311,8 +311,10 @@ async def game(run, t, tag, mine, table, guest=False):
     await run.rest(f"{tag}: 09 vote", 3)
     if film:
         await run.watch(f"{tag}: 09 its clock", 3)
-    await run.tap(f"{tag}: 09 pick Bea", "^Bea", ["Lock in Bea"], tolerate=True)
-    await run.tap(f"{tag}: 09 Lock in", "^Lock in", ["Locked"], tolerate=True)
+    await run.tap(f"{tag}: 09 pick Bea", "^Bea", ["Vote for Bea"], tolerate=True)
+    await run.tap(
+        f"{tag}: 09 Vote for", "^Vote for", [f"1 of {table.seats} voted"], tolerate=True
+    )
     # A guest's end board has Leave and who deals next where the host's Play again is
     # (words only: its torn Leave is not where a screen reader's board puts it).
     foot = [f"={HOST_BOT} deals next"] if guest else ["Play again"]
@@ -504,7 +506,7 @@ PLAIN = {
     "08 Ready to vote": "Ready to vote",
     "08 -> 09 vote (others ready)": "the vote arriving",
     "09 pick Bea": "picking a name to vote",
-    "09 Lock in": "Lock in",
+    "09 Vote for": "Vote for",
     "09 -> end board reveal": "the end board arriving",
     "Play again -> 02": "Play again",
     "the host plays again -> 02": "the next game arriving",
