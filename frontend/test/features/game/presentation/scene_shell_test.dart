@@ -18,22 +18,20 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
-import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
-import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 
 import '../../../helpers/act_time.dart';
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/mock_http_client.dart' show HeldReplies;
-import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 
 /// The dawn through the real shell: it folds the night's parts away over
 /// its own stage ([Motion.dawn]); the nightfall is held the same way
-/// (nightfall_test.dart); every other change stays a crossfade
+/// (nightfall_test.dart), and the vote's opening and ending
+/// (vote_scenes_test.dart); every other change stays a crossfade
 /// ([Motion.settle]). With reduce motion the dawn is a cut. The moment of
 /// the change is the one the shell shows the new screen in (a fetch
 /// answered).
@@ -720,49 +718,6 @@ void main() {
   });
 
   group('every other change of screen is still a crossfade', () {
-    testWidgets('talk to vote (day to day)', (tester) async {
-      final s = await ShellSetup.pump(
-        tester,
-        recordedMe('me_talk_ready'),
-        before: (s) => s.answerNightResultsSeen(),
-      );
-      await s.settle(tester);
-      expect(find.byType(TalkScreen), findsOneWidget);
-      s.answerMe(recordedMe('me_voting_unpicked'));
-      s.resume();
-      await _begun(tester, find.byType(VoteScreen));
-      expect(find.byType(TalkScreen), findsOneWidget, reason: 'leaving');
-      expect(find.byType(SkyStage), findsNothing);
-      await tester.pump(Motion.settle + _ms * 3);
-      await tester.pump();
-      expect(find.byType(TalkScreen), findsNothing);
-      expect(find.byType(VoteScreen), findsOneWidget);
-      await s.close(tester);
-    });
-
-    testWidgets('vote to the end board (no wipe, decided 22 Nov 2026)', (
-      tester,
-    ) async {
-      final results = recordedResults('results_doppelganger');
-      final s = await ShellSetup.pump(
-        tester,
-        recordedMe('me_voting_locked'),
-        learned: Cue.values.toSet(),
-        before: (s) => s.answerResults(results),
-      );
-      await s.settle(tester);
-      expect(find.byType(VoteScreen), findsOneWidget);
-      s.answerMe(resultsMeFor(results, viewer: 'Ben', host: 'Ana'));
-      s.resume();
-      await _begun(tester, find.byType(EndScreen));
-      expect(find.byType(VoteScreen), findsOneWidget, reason: 'leaving');
-      expect(find.byType(SkyStage), findsNothing);
-      await tester.pump(Motion.settle + _ms * 3);
-      await tester.pump();
-      expect(find.byType(VoteScreen), findsNothing);
-      await s.close(tester);
-    });
-
     testWidgets('04 to the night board (night to night): the board fades '
         'in while the card is carried, no wipe', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_ready'));

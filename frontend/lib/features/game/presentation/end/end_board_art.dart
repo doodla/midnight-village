@@ -32,6 +32,17 @@ abstract final class EndBoardArt {
     ];
   }
 
+  /// How tall the board's sky is on a screen [height] tall under a banner
+  /// of two lines: the size the sky is decoded at, and the board's waiting
+  /// frame's sky (`EndWaiting`).
+  static double band(BuildContext context, double height) =>
+      EndMetrics.boardTopFor(
+        height,
+        SliceArt.banner.natural.height,
+        least: BannerSlice.leastTop(context, ''),
+      ) +
+      EndMetrics.roof;
+
   /// Test hook: told the files each [warm] reads; null in the app.
   @visibleForTesting
   static void Function(List<String> files)? debugWarmed;
@@ -50,20 +61,10 @@ abstract final class EndBoardArt {
     }
     final screen = MediaQuery.sizeOf(context);
     final width = screen.width.clamp(0, ScreenFrame.maxWidth).toDouble();
-    // The sky as a board under a banner of two lines draws it.
-    final banner = SliceArt.banner.natural.height;
     LayeredArt.precache(
       context,
       LayeredSceneId.dawnGallows,
-      Size(
-        width,
-        EndMetrics.boardTopFor(
-              screen.height,
-              banner,
-              least: BannerSlice.leastTop(context, ''),
-            ) +
-            EndMetrics.roof,
-      ),
+      Size(width, band(context, screen.height)),
     );
     for (final cut in SliceArt.all) {
       precacheImage(SlicedArt.imageOf(skin, cut), context, onError: (_, _) {});

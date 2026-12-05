@@ -199,6 +199,75 @@ abstract final class Motion {
   static const nightParts = Duration(milliseconds: 1750);
   static const nightHeader = Duration(milliseconds: 1900);
 
+  /// The vote opening (the talk to the vote): the day goes on, the sun steps
+  /// a short way along its arc and rests where the vote's board stands over
+  /// it. A touch ends it.
+  static const voteOpens = Duration(milliseconds: _voteOpens);
+  static const _voteOpens = 2000;
+
+  /// The vote's sun, a stretch of [voteOpens], gone once the board covers it
+  /// ([voteSunCovered]). The board stands from [voteStand] over [boardStand],
+  /// its rows from [voteRows], its header from [voteHeader]; each over
+  /// [cardStand]. Its ground comes in from [voteGround].
+  static const sunSteps = Interval(
+    150 / _voteOpens,
+    1450 / _voteOpens,
+    curve: arc,
+  );
+  static const voteStand = Duration(milliseconds: _voteFrom);
+  static const _voteFrom = 1250;
+  static const voteRows = Duration(milliseconds: 1500);
+  static const voteHeader = Duration(milliseconds: 1650);
+  static const voteSunCovered = (_voteFrom + _boardFor) / _voteOpens;
+  static const voteGround = Duration(milliseconds: 1830);
+
+  /// The vote ending (the vote to the end board): the sun sets behind the
+  /// roofs, the sky reddens to dusk and the gallows stand on the skyline;
+  /// then the village draws back into the band over the end board as it
+  /// stands. A touch ends it.
+  static const voteEnds = Duration(milliseconds: _voteEnds);
+  static const _voteEnds = 2000;
+
+  /// The vote's end, each a stretch of [voteEnds]: the sun sets ([sunSets]),
+  /// the sky reddens ([duskComes]); the far hills rise a little
+  /// ([hillsRise]), the gallows climb from behind the roofs ([gallowsRise])
+  /// and the birds come ([birdsCome]); the village goes to its place over
+  /// the board ([duskHome]). The board stands from [endStand] over
+  /// [boardStand], its header from [endHeader] over [cardStand]; its ground
+  /// comes in from [voteGround].
+  static const sunSets = Interval(
+    250 / _voteEnds,
+    1100 / _voteEnds,
+    curve: Curves.easeInSine,
+  );
+  static const duskComes = Interval(
+    250 / _voteEnds,
+    1400 / _voteEnds,
+    curve: turnOfSky,
+  );
+  static const hillsRise = Interval(
+    350 / _voteEnds,
+    1100 / _voteEnds,
+    curve: climb,
+  );
+  static const gallowsRise = Interval(
+    500 / _voteEnds,
+    1250 / _voteEnds,
+    curve: climb,
+  );
+  static const birdsCome = Interval(
+    600 / _voteEnds,
+    1300 / _voteEnds,
+    curve: turnOfSky,
+  );
+  static const duskHome = Interval(
+    1200 / _voteEnds,
+    1800 / _voteEnds,
+    curve: arc,
+  );
+  static const endStand = Duration(milliseconds: 1250);
+  static const endHeader = Duration(milliseconds: 1650);
+
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will
   /// sit ([stand]), the parts that stand together within [standWithin].

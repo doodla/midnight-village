@@ -1,9 +1,11 @@
 {
-  "about": "ms from a change's cause to its main control being usable, on main at eb798d9f, by test/helpers/act_time.dart; main played night_falls as its crossfade and nightfall as the dusk (\"deal\")",
+  "about": "ms from a change's cause to its main control being usable, on main at eb798d9f, by test/helpers/act_time.dart; main played night_falls as its crossfade and nightfall as the dusk (\"deal\"); main played vote_opens and vote_ends as its crossfade",
   "changes": {
     "crossfade": 240,
     "nightfall": 407,
     "night_falls": 240,
-    "dawn": 311
+    "dawn": 311,
+    "vote_opens": 240,
+    "vote_ends": 240
   }
 }

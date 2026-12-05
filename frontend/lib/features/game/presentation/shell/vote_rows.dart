@@ -7,6 +7,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
+import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
@@ -229,13 +230,13 @@ class _VoteRowsState extends State<VoteRows> {
               play: widget.nudge,
               index: i,
               distance: CueWave.rowNudge,
-              child: _row(context, seat, size, stretch),
+              child: _row(context, i, seat, size, stretch),
             ),
           CueWave(
             play: widget.nudge,
             index: widget.seats.length,
             distance: CueWave.rowNudge,
-            child: _row(context, null, size, stretch),
+            child: _row(context, widget.seats.length, null, size, stretch),
           ),
         ],
       );
@@ -248,6 +249,7 @@ class _VoteRowsState extends State<VoteRows> {
 
   Widget _row(
     BuildContext context,
+    int index,
     NightSeat? seat,
     PlayerRowSize size,
     double stretch,
@@ -286,7 +288,7 @@ class _VoteRowsState extends State<VoteRows> {
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
     return Padding(
       padding: const EdgeInsets.only(top: VoteRows._lift),
-      child: row,
+      child: ChangePart(name: ScreenPart.row(index), child: row),
     );
   }
 }

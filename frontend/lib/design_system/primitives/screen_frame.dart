@@ -458,7 +458,7 @@ class ScreenFrame extends StatelessWidget {
               ink: ink,
             )
           else if (ink != null)
-            CustomPaint(painter: _GroundPaint(colors.ground, ink)),
+            CustomPaint(painter: GroundPaint(colors.ground, ink)),
           if (backdrop case final backdrop?)
             Center(
               child: ConstrainedBox(

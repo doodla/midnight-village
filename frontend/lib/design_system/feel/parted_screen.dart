@@ -13,8 +13,9 @@ part 'parted_screen_parts.dart';
 /// beats ([PhaseChange.runs]). A part folds flat where it stands, turning
 /// back on its bottom edge as a hinge, its far edge drawn smaller
 /// ([Sizes.eye]); stands up there; or fades. The ground fades in its own
-/// paint (`ChangeScope.ground`). At rest, and in a change that names no
-/// parts, the screen is painted as it is.
+/// paint (`ChangeScope.ground`). At rest, in a change that names no parts,
+/// and while every part stands where it rests, the screen is painted as it
+/// is.
 ///
 /// Nothing that moves is drawn again: a part's face is its own kept layer,
 /// only moved and turned, its face shown the whole way. A part whose beat
@@ -419,7 +420,11 @@ class RenderPartedScreen extends RenderProxyBox {
       return;
     }
     final now = _parts();
-    _apartNow({for (final part in now.parts) part.mark});
+    _apartNow(
+      now.parts.every(_rests)
+          ? const {}
+          : {for (final part in now.parts) part.mark},
+    );
     final moving = now.parts.any((part) => part.look.moving);
     if (moving || !_same(now, _drawn)) {
       _drawn = now;
@@ -450,6 +455,13 @@ class RenderPartedScreen extends RenderProxyBox {
     }
     return true;
   }
+
+  /// Stands where it rests, as drawn in the screen: every part so, the
+  /// screen is painted as it is.
+  static bool _rests(_Part part) =>
+      part.look.height == 1 &&
+      part.look.alpha == 1 &&
+      (part.twin?.$2 ?? 0) == 0;
 
   static bool _still(PartLook a, PartLook b) =>
       a.height == b.height && a.alpha == b.alpha;
@@ -518,7 +530,9 @@ class RenderPartedScreen extends RenderProxyBox {
       (most, part) => math.max(most, part.depth),
     );
     for (var depth = 0; depth <= deepest; depth++) {
-      for (final part in drawn.parts.where((part) => part.depth == depth)) {
+      for (final part in drawn.parts.where(
+        (part) => part.depth == depth && _marksApart.contains(part.mark),
+      )) {
         if (_paintPart(context, offset, part, _layers)) kept.add(part.mark);
       }
     }

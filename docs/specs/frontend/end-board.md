@@ -77,6 +77,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   stamp lifts off and the ribbon is pinned on. Each further death gets its own beat.
 - As the last death drops, every other card turns where it sits, row by row. Then the dealt cards and seals come out,
   the pool comes on and the tags drop in on their twine.
+- From the vote the board stands up in the dusk (`TableChanges.voteEnds`) face down, the banner furled; the reveal
+  starts as the dusk ends. A touch in the dusk ends both.
 - **Skip:** one touch anywhere settles it, and the control under it still takes the touch.
 - **Reduce motion,** or a screen reader: the settled board at once.
 

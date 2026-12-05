@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
+import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/notice.dart';
@@ -218,34 +219,37 @@ class _VoteViewState extends State<VoteView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: BoardFrame(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.md,
-                          Space.md,
-                          Space.md,
-                          Space.md,
-                        ),
-                        child: TeachOnce(
-                          cue: Cue.voteLock,
-                          replay: _replay,
-                          builder: (context, teaching) => VoteRows(
-                            seats: others,
-                            practice: me.practiceIds,
-                            pick: pick,
-                            sealed: given,
-                            nudge: teaching && given == null,
-                            onPick: _picked,
-                            accepts: widget.accepts,
+              child: ChangePart(
+                name: ScreenPart.board,
+                child: BoardFrame(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.md,
+                            Space.md,
+                            Space.md,
+                            Space.md,
+                          ),
+                          child: TeachOnce(
+                            cue: Cue.voteLock,
+                            replay: _replay,
+                            builder: (context, teaching) => VoteRows(
+                              seats: others,
+                              practice: me.practiceIds,
+                              pick: pick,
+                              sealed: given,
+                              nudge: teaching && given == null,
+                              onPick: _picked,
+                              accepts: widget.accepts,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

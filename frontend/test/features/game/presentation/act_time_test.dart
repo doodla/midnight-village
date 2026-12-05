@@ -43,7 +43,12 @@ void main() {
     });
   }
 
-  for (final change in [TableChanges.dawn, TableChanges.nightfall]) {
+  for (final change in [
+    TableChanges.dawn,
+    TableChanges.nightfall,
+    TableChanges.voteOpens,
+    TableChanges.voteEnds,
+  ]) {
     testWidgets('a held ${change.name} is usable on its frame as soon as it '
         'lands, whatever the data takes', (tester) async {
       final now = await ActTime.measure(

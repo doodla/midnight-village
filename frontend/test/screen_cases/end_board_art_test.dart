@@ -44,7 +44,10 @@ Set<String> _painted(WidgetTester tester) => {
       ?_path(image),
 };
 
+/// [entry] at rest on a tree of its own: the shell of the state shown before
+/// would otherwise go on to it through its scene, and paint that.
 Future<void> _show(WidgetTester tester, ScreenEntry entry) async {
+  await tester.pumpWidget(const SizedBox.shrink());
   await entry.build!(tester);
   for (var i = 0; i < (entry.frames ?? 10); i++) {
     await tester.pump(const Duration(milliseconds: 100));

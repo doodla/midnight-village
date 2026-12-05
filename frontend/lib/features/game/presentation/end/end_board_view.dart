@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
+import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
 import '../../../../design_system/primitives/hanging_lantern.dart'
@@ -13,6 +14,7 @@ import '../../../../design_system/primitives/hanging_lantern.dart'
 import '../../../../design_system/primitives/layered_art.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/screen_lantern.dart';
+import '../../../../design_system/primitives/sky_stage.dart' show SkyHomeScope;
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -158,9 +160,24 @@ class _EndBoardViewState extends State<EndBoardView>
     }
   }
 
+  /// The board is standing up in a change of screen: its reveal waits on
+  /// its first frame until the change is over.
+  var _arriving = false;
+
+  /// The board stood up in a change of screen, face down, and was read as it
+  /// stood: its reveal starts past its held beat, so nothing stands still
+  /// between the change and the first card turning.
+  var _stoodUp = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final scope = ChangeScope.maybeOf(context);
+    _arriving = (scope?.change?.parted ?? false) && !scope!.leaving;
+    _stoodUp |= _arriving;
+    if (!_arriving && _revealed != null && !_settled && !_clock.isAnimating) {
+      _play();
+    }
     final media = MediaQuery.of(context);
     _night.cut = media.disableAnimations || media.accessibleNavigation;
     if (_settled || _clock.isAnimating) return;
@@ -228,7 +245,17 @@ class _EndBoardViewState extends State<EndBoardView>
     final reveal = revealOf(plan);
     _driver.reveal = reveal;
     _clock.duration = reveal.total;
-    unawaited(_clock.forward());
+    if (!_arriving) _play();
+  }
+
+  void _play() {
+    final reveal = _driver.reveal!;
+    final held = _stoodUp
+        ? reveal.spans.firstWhere((s) => s.kind == RevealBeat.hold).end
+        : Duration.zero;
+    unawaited(
+      _clock.forward(from: held.inMicroseconds / reveal.total.inMicroseconds),
+    );
   }
 
   (Object, double, double)? _fit;
@@ -242,7 +269,9 @@ class _EndBoardViewState extends State<EndBoardView>
       child: FrameMark(
         child: Builder(
           builder: (context) => Scaffold(
-            backgroundColor: context.skin.night.ground,
+            backgroundColor: ChangeScope.maybeOf(context)?.ground == null
+                ? context.skin.night.ground
+                : const Color(0x00000000),
             body: GroundScope(
               ground: GroundKind.night,
               child: ScreenLantern(child: LayoutBuilder(builder: _page)),
@@ -355,35 +384,29 @@ class _EndBoardViewState extends State<EndBoardView>
     final windowTop = boardTop - EndMetrics.roof;
     final page = Stack(
       children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: boardTop + EndMetrics.roof,
-          child: Stack(
-            children: [
-              Positioned.fill(child: _still(context, const _DawnSky())),
-              const Positioned.fill(child: NightSky()),
-            ],
-          ),
+        Positioned.fill(
+          child: EndSky(width: screen.width, band: boardTop + EndMetrics.roof),
         ),
         Positioned.fill(
           child: Column(
             children: [
               SizedBox(height: windowTop),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, window) => _window(
-                    context,
-                    screen: screen,
-                    boardTop: boardTop,
-                    view: window.maxHeight - EndMetrics.roof,
+                child: ChangePart(
+                  name: ScreenPart.board,
+                  child: LayoutBuilder(
+                    builder: (context, window) => _window(
+                      context,
+                      screen: screen,
+                      boardTop: boardTop,
+                      view: window.maxHeight - EndMetrics.roof,
+                    ),
                   ),
                 ),
               ),
-              _still(
-                context,
-                EndFootBand(
+              ChangePart(
+                name: ScreenPart.foot,
+                child: EndFootBand(
                   foot: EndFoot(
                     host: widget.isHost,
                     whatHappened: outcome.timeline != null,
@@ -407,7 +430,10 @@ class _EndBoardViewState extends State<EndBoardView>
           left: 0,
           right: 0,
           top: windowTop,
-          child: _still(context, BoardRoof(width: screen.width)),
+          child: ChangePart(
+            name: ScreenPart.header,
+            child: BoardRoof(width: screen.width),
+          ),
         ),
         // A thread down to a middle card in the foot, over the board's lip.
         Positioned.fill(child: NightFootLinks(boardTop: boardTop)),
@@ -415,20 +441,23 @@ class _EndBoardViewState extends State<EndBoardView>
           left: 0,
           right: 0,
           top: bannerTop,
-          child: LanternEdge(
-            child: _unrolled(
-              context,
-              _NightBanner(
-                day: BannerSlice.sentences(
-                  forms: banner.forms,
-                  minLines: 2,
-                  red: banner.red,
+          child: ChangePart(
+            name: ScreenPart.header,
+            child: LanternEdge(
+              child: _unrolled(
+                context,
+                _NightBanner(
+                  day: BannerSlice.sentences(
+                    forms: banner.forms,
+                    minLines: 2,
+                    red: banner.red,
+                  ),
                 ),
+                width: screen.width,
+                height: bannerHeight,
+                // At rest the roll lies on the roof.
+                restDrop: windowTop - bannerTop - FurledScroll.thickness,
               ),
-              width: screen.width,
-              height: bannerHeight,
-              // At rest the roll lies on the roof.
-              restDrop: windowTop - bannerTop - FurledScroll.thickness,
             ),
           ),
         ),

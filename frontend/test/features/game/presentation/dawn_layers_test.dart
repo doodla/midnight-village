@@ -17,7 +17,8 @@ import '../../../helpers/shell_setup.dart';
 /// shell: every part that moves is a kept layer, only moved and scaled. No
 /// frame has a clip path or a mask layer, nor a filter layer the screens do
 /// not have at rest; a part's face and a screen's ground are drawn at most
-/// once while they move, the first frame they show.
+/// once while they move, the first frame they show, and a face once more
+/// the frame its screen takes it back, every part at rest.
 const _ms = Duration(milliseconds: 1);
 
 /// The layers of a frame by kind, and each picture's kept layer.
@@ -82,6 +83,13 @@ class _Frame {
   String toString() => 'clips $clips, layers $counts';
 }
 
+RenderPartedScreen? _screenOf(RenderObject node) {
+  for (RenderObject? at = node.parent; at != null; at = at.parent) {
+    if (at is RenderPartedScreen) return at;
+  }
+  return null;
+}
+
 /// A part's kept face, or a screen's ground: what the change moves whole.
 bool _moved(RenderObject owner) =>
     owner.parent is RenderPartMark || owner.parent is RenderPartedScreen;
@@ -142,8 +150,19 @@ void main() {
       );
     }
     expect(drawn, isNotEmpty, reason: 'the talk draws its parts as they land');
+    final grounds = {
+      for (final MapEntry(key: owner, value: times) in drawn.entries)
+        if (owner.parent case final RenderPartedScreen screen) screen: times,
+    };
     for (final MapEntry(key: owner, value: times) in drawn.entries) {
-      expect(times, hasLength(1), reason: '$owner drawn again as it moves');
+      final back = owner.parent is RenderPartMark
+          ? grounds[_screenOf(owner)] ?? const <int>[]
+          : const <int>[];
+      expect(
+        times.where((at) => !back.contains(at)).length,
+        lessThanOrEqualTo(1),
+        reason: '$owner drawn again as it moves: $times',
+      );
     }
     // ignore: avoid_print
     print('$log\nat rest: night $night, talk $talk');

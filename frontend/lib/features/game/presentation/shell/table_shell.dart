@@ -47,13 +47,16 @@ import 'your_card_screen.dart';
 ///   game screen's `/me/` loads it shows that screen's own frame with the
 ///   one waiting body in it (`waits.dart`, [Waiting]): never a bare ground.
 /// - A change of screen is played as [TableChanges] declares it: a quick
-///   fade ([Motion.settle]) unless declared otherwise; two changes the whole
-///   table shares, each a turn of the sky (`SkyStage`): the deal to the card
-///   (nightfall, [Motion.nightfall]) and the night to the talk (dawn,
-///   [Motion.dawn]): the leaving screen folds away over the stage and the
-///   arriving one stands up, its button first. 04 to the board carries the
-///   card. With reduce motion it is instant. Every control of the arriving
-///   screen takes a touch from the first frame: the touch settles the change
+///   fade ([Motion.settle]) unless declared otherwise; four changes the
+///   whole table shares, each over the sky's stage (`SkyStage`): the deal to
+///   the card (nightfall, [Motion.nightfall]), the night to the talk (dawn,
+///   [Motion.dawn]), the talk to the vote (the sun steps on,
+///   [Motion.voteOpens]) and the vote to the end board (dusk,
+///   [Motion.voteEnds]): the leaving screen folds away over the stage and
+///   the arriving one stands up (at the nightfall and the dawn, its button
+///   first). 04 to the board carries the card. With reduce motion it is
+///   instant. Every control of the arriving screen takes a touch from the
+///   first frame: the touch settles the change
 ///   and is the press of what it lands on; nothing waits for any of it. A
 ///   screen whose `/me/` is loading is the change's destination, held: its
 ///   data swaps in in place.
@@ -327,21 +330,25 @@ class _TableShellState extends ConsumerState<TableShell>
           child: CardFlight<_Stage>(
             stage: stage,
             changeBetween: changeBetween,
-            child: SceneSwitcher<_Stage>(
-              stage: stage,
-              held: held,
-              changeBetween: changeBetween,
-              // Every card of the game, on every screen of it, has the game's one
-              // back; the screens that are not a game's (01 to 03) the fallback.
-              child: CardBackScope(
-                back: gameId == null
-                    ? null
-                    : ref.watch(gameCardBackProvider(gameId)),
-                child: WerewolfPortraitScope(
-                  portrait: gameId == null
+            child: SkyHomeScope(
+              home: _home,
+              child: SceneSwitcher<_Stage>(
+                stage: stage,
+                held: held,
+                changeBetween: changeBetween,
+                // Every card of the game, on every screen of it, has the
+                // game's one back; the screens that are not a game's (01 to
+                // 03) the fallback.
+                child: CardBackScope(
+                  back: gameId == null
                       ? null
-                      : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                  child: screen,
+                      : ref.watch(gameCardBackProvider(gameId)),
+                  child: WerewolfPortraitScope(
+                    portrait: gameId == null
+                        ? null
+                        : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                    child: screen,
+                  ),
                 ),
               ),
             ),
@@ -351,6 +358,10 @@ class _TableShellState extends ConsumerState<TableShell>
       ],
     );
   }
+
+  /// Where the end board draws its band, told by it as it lays out: the
+  /// dusk lands there.
+  final _home = SkyHome();
 
   /// The last player whose `/me/` came, and how many times it has changed
   /// to another: a screen waiting for its `/me/` keeps the key it will have
@@ -431,11 +442,12 @@ class _TableShellState extends ConsumerState<TableShell>
       ),
       // The results being read are one wait, however many answers (`/me/`,
       // then the results) come before them: one key, so the wait is not
-      // crossfaded into itself (its sign would blink).
+      // crossfaded into itself (its sign would blink). It is the board's own
+      // frame, held: the board comes in in place.
       AppScreen.end when gameId != null => (
         end?.outcome == null ? '${shown.screen.name}|$gameId|wait' : key,
         EndScreen(gameId: gameId, game: end),
-        false,
+        end?.outcome == null,
       ),
       // 08 while its `/me/` loads: its own frame, the layered dawn and the
       // headline, so the day breaks on the screen it belongs to; the talk
