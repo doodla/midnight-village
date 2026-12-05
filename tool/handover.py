@@ -20,11 +20,12 @@ from facts, not from a summary.
    without a conflict (it says the command that fixes each).
 2. Plans every step this change reaches, each once, cheapest first: `just piece-check`'s
    plan at both widths with every test file the change can reach, the end-to-end harness
-   when the app or the server changed, the deliberate breaks it reaches, the golden tests
-   and every test that scans all of `lib/` (tool/lib_scans.py) when the app's code or
-   assets changed, and the reached screen states drawn beside main at 412x915 and 360x640
-   on contact sheets (tool/handover_pictures.py: none when the change touched nothing
-   they are drawn from, main's side kept on this machine, several drawn at once).
+   when the app or the server changed, the golden tests and every test that scans all of
+   `lib/` (tool/lib_scans.py) when the app's code or assets changed, and the reached
+   screen states drawn beside main at 412x915 and 360x640 on contact sheets
+   (tool/handover_pictures.py: none when the change touched nothing they are drawn from,
+   main's side kept on this machine, several drawn at once). Never the deliberate breaks:
+   GitHub runs them, and `just prove-guards` on demand.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
@@ -59,11 +60,11 @@ import pub_flag  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
 from handover_file import FAILED, RUNNING, SKIPPED, WAITING  # noqa: E402
 
-# What the harness, the golden tests and the breaks cost, in seconds (the medians of 37
-# hand-overs, 22-29 Nov 2026; the pictures: handover_pictures.seconds): said before
-# anything runs, and the order.
+# What the harness and the golden tests cost, in seconds (the medians of 37 hand-overs,
+# 22-29 Nov 2026; the pictures: handover_pictures.seconds): said before anything runs,
+# and the order.
 HARNESS_SECONDS = 220
-GOLDEN_SECONDS, BREAKS_SECONDS = 120, 120
+GOLDEN_SECONDS = 120
 HARNESS_FOR = ("frontend/lib/", "backend/apps/", "backend/config/", "contract_samples/")
 # A change under these can change a golden picture or fail a scan of all of lib/.
 APP_CODE = ("frontend/lib/", "frontend/assets/")
@@ -145,7 +146,6 @@ def steps_for(changed: list[str], piece) -> list[tuple[str, str, list[str]]]:
     steps = piece.plan(changed, everything=True, screens=True, both_widths=True)
     if any(name.startswith(HARNESS_FOR) for name in changed):
         steps.append(("the end-to-end harness", ".", ["just", "test-harness"]))
-    steps += tool("prove_guards").handover_steps(changed)  # breaks the change reaches
     # Imports do not lead to every picture test or to a scan of all of lib/, and
     # GitHub runs both: a change to the app's code or assets runs them here too.
     all_tests = ("frontend", ["just", "flutter-test"])
@@ -187,8 +187,6 @@ def guess(what: str, command: list[str], piece) -> int:
         return piece.FRONTEND_START + piece.FRONTEND_FILE * files
     if what == handover_file.PICTURES:
         return handover_pictures.seconds(command[6:], command[4])
-    if "deliberate breaks" in what:
-        return BREAKS_SECONDS
     return GOLDEN_SECONDS if "golden" in what else piece.guess(what, command)
 
 
