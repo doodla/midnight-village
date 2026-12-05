@@ -46,12 +46,12 @@ final _railedAtRest = <bool>{};
 /// Each phone and text size the rail was drawn at rest on.
 final _railedOn = <String>{};
 
-/// What the board does in view: whether any pile is its words alone, how
-/// many name tags and how many piles lie whole inside the board and above
-/// the fade over its foot (drawn while more of it is below).
 /// How far a part's edge may lie past the view by rounding alone.
 const _slack = 0.5;
 
+/// What the board does in view: whether any pile is its words alone, how
+/// many name tags and how many piles lie whole inside the board and above
+/// the fade over its foot (drawn while more of it is below).
 typedef _View = ({bool words, int names, int piles});
 
 _View _viewOf(WidgetTester tester) {
