@@ -42,6 +42,40 @@ class Table:
         return [g[0] for g in self.games + ([self.guest] if self.guest else [])]
 
 
+class _NoTable:
+    """The bots and the server, doing nothing."""
+
+    async def new_table(self):
+        return "CODE"
+
+    async def join(self, _name):
+        return None
+
+    async def settings(self, _settings):
+        return None
+
+    async def host_settings(self, _settings):
+        return None
+
+    async def host_start(self):
+        return None
+
+    async def host_play_again(self):
+        return None
+
+    def force(self, *_a):
+        return None
+
+    async def all_ready(self, *_a, **_k):
+        return None
+
+    def night(self):
+        return None
+
+    async def all_lock(self):
+        return None
+
+
 TABLES = {
     "four": Table(
         "4 seats: the phone and three bots, 6 kinds of role",

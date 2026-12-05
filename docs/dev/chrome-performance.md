@@ -17,6 +17,8 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
 - **Opening the app**: `tool/chrome_bench/start.py --app <origin> --cpu 4 --runs 5`
   (first visits and repeat visits, the files and bytes fetched; `--trace` says what the open was spent on).
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
+- **The words it looks for** are the measured app's own, by copy key (`tool/phone_frames/app_words.py`).
+  A reworded control needs no bench edit; a key the app lacks stops the run before the build, with one line naming the key and its file.
 
 ### The try-it builds
 
