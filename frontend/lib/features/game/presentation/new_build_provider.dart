@@ -111,17 +111,17 @@ NewBuild? newBuild(Ref ref) {
 /// its way. Reads only what is held: nothing is created to ask.
 bool _tapsOnTheWay(Ref ref) {
   if (playerRequestsOut.value > 0) return true;
-  final table = ref.exists(myTableProvider)
+  final table = ref.read(myTableProvider.exists)
       ? ref.read(myTableProvider).value
       : null;
   if (table == null) return false;
   final gameId = table.gameId;
-  if (gameId != null && ref.exists(liveGameProvider(gameId))) {
+  if (gameId != null && ref.read(liveGameProvider(gameId).exists)) {
     final game = ref.read(liveGameProvider(gameId)).value;
     if (game != null && game.outbox.hasTapsOnTheWay) return true;
   }
   final code = table.lobbyCode;
-  if (ref.exists(lobbyProvider(code))) {
+  if (ref.read(lobbyProvider(code).exists)) {
     if (ref.read(lobbyProvider(code)).value?.settling ?? false) return true;
   }
   return false;

@@ -17,8 +17,13 @@ void main() {
               'the hold\'s finger times round its own long press detector',
           'lib/design_system/feel/card_flight.dart':
               'a touch anywhere lands a card in flight; the page, no part',
+          'lib/design_system/primitives/scene_switcher.dart':
+              'a touch settles a change of screen; the control still takes it',
           'lib/features/game/presentation/end/end_board_view.dart':
               'a touch anywhere settles the end board\'s reveal; the page',
+          'lib/design_system/night/night_board.dart':
+              'the finger that put a result away lifts before the dawn; the '
+              'page, no part',
         },
       ))
         if (listener.hasMatch(file.code)) file.path,

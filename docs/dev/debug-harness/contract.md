@@ -32,8 +32,8 @@ Whole games driven against a real backend: DEBUG-only server endpoints
   `original_role`, `current_role`, `doppelganger_copied_role`, `team` (`werewolf`, `village`,
   `neutral` for the Tanner), `connected` (a fresh socket row), `ready`, `chosen` per window,
   `token`, `seat`), `night_actions_log` (`wave` is the wake-order group 1 to 4, not the
-  window; `made_by_server` for the Drunk's seeded swap), `votes` and `vote_locked` (every
-  player a key; a pick counts locked or not), `results`, `pending_timers` (this game's timer
+  window; `made_by_server` for the Drunk's seeded swap), `votes`, `vote_locked`,
+  `vote_no_one` (every player a key; a pick counts), `results`, `pending_timers` (this game's timer
   keys without the game prefix, plus `host_handover` while the lobby's is armed).
 - **Fire a timer**: `POST /api/onuw/games/<id>/debug-fire-timer/` with `{"key": "wave:1" |
   "wave:2" | "discussion" | "voting" | "look" | "current"}` claims that timer's row and runs

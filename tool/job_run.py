@@ -57,7 +57,7 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 def load(path: Path) -> dict | None:
     try:
         return json.loads(path.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 
@@ -73,7 +73,19 @@ def whole(path: Path, text: str) -> None:
         part.unlink(missing_ok=True)
 
 
-def save(state: dict, path: Path) -> None:
+def state_at(path: Path) -> dict:
+    """A run's state that must be there: a missing or broken file fails saying which."""
+    return a_state(load(path), path)
+
+
+def a_state(state: dict | list | None, path: Path) -> dict:
+    """`state`, read from `path`, as a run's state, or a failure that names the file."""
+    if not isinstance(state, dict):
+        raise FileNotFoundError(f"{path}: no run state to read")
+    return state
+
+
+def save(state: dict | list, path: Path) -> None:
     whole(path, json.dumps(state, indent=1))
 
 
@@ -244,13 +256,13 @@ def stop(info: dict, lock: Path, grace: float = 10.0) -> None:
     """Stops a run and waits for it to let go of its lock."""
     try:
         pid = int(info.get("pid") or 0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         pid = 0
     # 0 or less names the caller's own group: an unreadable lock must never stop us.
     if pid > 0:
         try:
             os.killpg(pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError, OSError):
+        except ProcessLookupError, PermissionError, OSError:
             pass
     end = time.monotonic() + grace
     while holder(lock) and time.monotonic() < end:
@@ -275,7 +287,7 @@ def marked(mark: str) -> list[int]:
                 stat = (entry / "stat").read_text().rsplit(")", 1)[1].split()
                 if stat[0] != "Z":
                     found.append(int(entry.name))
-        except (OSError, IndexError):
+        except OSError, IndexError:
             continue
     return found
 
@@ -287,7 +299,7 @@ def stop_marked(mark: str, grace: float = 3.0) -> int:
         for pid in marked(mark):
             try:
                 os.kill(pid, number)
-            except (ProcessLookupError, PermissionError):
+            except ProcessLookupError, PermissionError:
                 pass
         end = time.monotonic() + grace
         while number == signal.SIGTERM and marked(mark) and time.monotonic() < end:
@@ -383,7 +395,7 @@ def run_steps(
             print(f"== {number}/{len(state['steps'])} {step['what']}", flush=True)
             said = {"at": 0.0}
 
-            def on_output(lines, step=step):
+            def on_output(lines, step=step, said=said):
                 fresh = heard(step, lines)
                 if fresh or time.monotonic() - said["at"] >= 5:
                     said["at"] = time.monotonic()
@@ -505,7 +517,7 @@ def follow(
             if now
             else ""
         )
-        if here and f"{now['what']}: {here.split(' (')[0]}" != where:
+        if now and here and f"{now['what']}: {here.split(' (')[0]}" != where:
             where = f"{now['what']}: {here.split(' (')[0]}"
             say(f"   {now['what']}: {here}")
         if foreground.left(started) <= poll * 2:

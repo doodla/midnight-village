@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
+import '../../helpers/contract/contract_samples.dart';
 import '../../helpers/sheet/sheet_data.dart';
 
 // The faces read from what the server recorded (contract_samples/): every
@@ -50,6 +51,16 @@ FaceContent _myNight(String name) =>
 
 List<String> _lines(FacePage page) => page.lines;
 
+/// The teams [me]'s results tell, of one other player or more.
+List<NightResult> _teams(Map<String, dynamic> me) => [
+  for (final entry in (me['night_results'] as List?) ?? const [])
+    if (entry case {
+      'action_type': 'see_team',
+      'revealed_info': {'teammate_names': List(isNotEmpty: true)},
+    })
+      NightResult.fromEntry(entry.cast<String, dynamic>()),
+];
+
 void main() {
   group('every phone has the same number of pages at the same beat', () {
     test('04: one page, the whole card, for every role', () {
@@ -62,7 +73,8 @@ void main() {
       );
     });
 
-    test('06: one page without a window 1, two in window 2 after one', () {
+    test('06: one page without a window 1, two in window 2 after one; '
+        'a team told at waking is a line, never a page (#341)', () {
       expect({for (final name in _game7Prompts) _you(name).pages.length}, {1});
       expect({for (final name in _game8Prompts) _you(name).pages.length}, {2});
     });
@@ -79,6 +91,56 @@ void main() {
       final seer = _myNight('me_discussion_choose_seer');
       expect(_lines(seer.pages.first), ["Cleo's card was: Werewolf."]);
       expect(_lines(seer.pages.last), ['Dealt: Seer']);
+    });
+  });
+
+  group('a role told its team (#341)', () {
+    final told = [
+      for (final sample in ContractSamples.index)
+        if (sample.name.startsWith('http/game/me_'))
+          if (ContractSamples.map(sample.name) case final me
+              when _teams(me).isNotEmpty)
+            (sample.name, me),
+    ];
+
+    test('at night: the role\'s big title first, the team under it, in the '
+        'present', () {
+      final night = [
+        for (final (name, me) in told)
+          if (me['phase'] == 'night' && me['action_prompt'] != null) (name, me),
+      ];
+      expect(night, isNotEmpty);
+      for (final (name, me) in night) {
+        final face = NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
+        final first = face.pages.first;
+        final every = [for (final page in face.pages) ...page.lines];
+        expect(first.name, isNotNull, reason: name);
+        for (final team in _teams(me)) {
+          expect(first.lines, containsAll(team.team!), reason: name);
+          expect(every, isNot(containsAll(team.lines)), reason: name);
+          for (final line in team.team!) {
+            expect(line, isNot(contains(' were')), reason: name);
+          }
+        }
+      }
+    });
+
+    test('at the talk: My night says it in the past', () {
+      final talk = [
+        for (final (name, me) in told)
+          if (me['phase'] == 'discussion') (name, me),
+      ];
+      expect(talk, isNotEmpty);
+      for (final (name, me) in talk) {
+        final every = [
+          for (final page in NightReport.fromMe(me).myNight.pages)
+            ...page.lines,
+        ];
+        for (final team in _teams(me)) {
+          expect(every, containsAll(team.lines), reason: name);
+          expect(every.join(' '), contains(' were'), reason: name);
+        }
+      }
     });
   });
 

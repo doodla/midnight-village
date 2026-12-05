@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/router/back_policy.dart';
@@ -129,7 +129,7 @@ void main() {
     var leaving = 0;
     Widget at(String stage) => SceneSwitcher<String>(
       stage: stage,
-      sceneBetween: (_, _) => null,
+      changeBetween: (_, _) => PhaseChange.crossfade,
       child: stage == 'a'
           ? BackHandler(onBack: () => leaving++, child: const SizedBox())
           : const SizedBox(),

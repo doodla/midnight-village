@@ -32,6 +32,6 @@ the roofs, one disc arrives; the next screen's parts stand up. No tear, no wipe,
 `round2-lantern.mp4`: the server lost with the table still showing (the lantern is let down from the header, goes out,
 "Try again" alone, relit, drawn back up), then a tap on its way (the button itself lights).
 
-`art/`: made by hand in code (`board/design-partner/source/makeart.py`), no image model: `sun_warm.png` (cut shapes, the grain of the moon's
+`art/`: made by hand in code (by a throwaway script, since dropped; this branch's history has it), no image model: `sun_warm.png` (cut shapes, the grain of the moon's
 own paper), `sky_evening.png`, `sky_reddusk.png`, `sky_night.png` (torn bands, the grain of the dawn sky plate). The roofs
 are the dawn picture's own two roof layers; the gallows only in the vote's end.

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Switch lead mode on or off for the Claude Code session that runs this (.claude/hooks/lead_state.py).
 
 on      make `.claude/lead/` from the templates where a file is missing, write the marker

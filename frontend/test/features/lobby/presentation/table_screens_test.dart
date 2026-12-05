@@ -1,5 +1,5 @@
 import '../../../helpers/finger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -21,6 +21,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/live_game_setup.dart' show recordedMe;
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // 01 Join, 02 Table, 03 Deck and 03b through the app's routes and providers,
 // every answer a recorded server payload (test/helpers/table_setup.dart).
@@ -38,6 +39,13 @@ VoidCallback? _onPressed(WidgetTester tester, String label) =>
       SecondaryButton(:final onPressed) => onPressed,
       _ => null,
     };
+
+/// The control whose tooltip says [message]. `find.byTooltip` knows only the
+/// SDK's own Tooltip, not material_ui's, which the paper dress builds (and it
+/// keeps the tooltip out of semantics, so nothing else names it).
+Finder _byTip(String message) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && widget.message == message,
+);
 
 Future<void> _tap(
   WidgetTester tester,
@@ -312,7 +320,7 @@ void main() {
       await setup.settle(tester);
 
       expect(find.text(BannerCopy.alreadyInLobby), findsOneWidget);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
 
       await _tap(tester, setup, find.text(BannerCopy.goThere));
       await setup.settle(tester);
@@ -697,7 +705,7 @@ void main() {
       );
 
       await _tap(tester, setup, find.text(TableCopy.start));
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
 
       setup.http.answer(
         'POST',
@@ -709,7 +717,7 @@ void main() {
       await _tap(tester, setup, find.text(BannerCopy.tryAgain));
 
       expect(setup.count('POST', '/onuw/lobbies/V9YC2J/start/'), 2);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await setup.close(tester);
     });
 
@@ -824,7 +832,7 @@ void main() {
       );
       setup.shareCopies = true;
 
-      await _tap(tester, setup, find.byTooltip(TableCopy.share));
+      await _tap(tester, setup, _byTip(TableCopy.share));
 
       expect(find.text(BannerCopy.copied), findsOneWidget);
       await setup.close(tester);
@@ -881,13 +889,13 @@ void main() {
         // No reason worth saying: nothing extra, never a bare "Not sent.".
         expect(find.text(BannerCopy.cannotDeal), findsNothing);
         expect(find.byType(Notice), findsNothing);
-        expect(find.text(BannerCopy.notSent), findsNothing);
+        expect(said(BannerCopy.notSent), findsNothing);
         expect(find.text(BannerCopy.tryAgain), findsNothing);
         await setup.close(tester);
       },
     );
 
-    testWidgets('a table that cannot be read says "One moment", and shows '
+    testWidgets('a table that cannot be read puts the lantern out, and shows '
         'once it answers', (tester) async {
       final setup = await TableSetup.pump(
         tester,
@@ -897,7 +905,7 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 2));
       await setup.settle(tester);
-      expect(find.text(BannerCopy.offline), findsOneWidget);
+      expect(said(BannerCopy.offline), findsOneWidget);
 
       setup.serverAt(setup.lobby!);
       await tester.pump(const Duration(seconds: 3));
@@ -919,7 +927,7 @@ void main() {
         viewer: 'Ana',
       );
 
-      await _tap(tester, setup, find.byTooltip(TableCopy.share));
+      await _tap(tester, setup, _byTip(TableCopy.share));
 
       expect(setup.shared, [Uri.parse('https://midnight.example/join/V9YC2J')]);
       await setup.close(tester);

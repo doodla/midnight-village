@@ -1,15 +1,16 @@
 import '../../../helpers/finger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // The owner's report ("If I leave the game it says 'Not sent, try again.'"):
 // a failure of 01's own request is 01's. Once the phone is at a table it is
@@ -37,7 +38,7 @@ void main() {
     await tester.pump();
     await pressLikeAFinger(tester, find.text(JoinCopy.join));
     await setup.settle(tester);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
 
     // The join had got there after all: the server seats the phone, and the
     // app follows it to 02.
@@ -47,7 +48,7 @@ void main() {
     ).invalidate(myTableProvider);
     await setup.settle(tester);
     expect(find.text(JoinCopy.startTable), findsNothing, reason: 'at 02');
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
 
     // Leave: 01 again, with nothing left over.
     setup.http.answer(
@@ -63,7 +64,7 @@ void main() {
     await pressLikeAFinger(tester, find.text(CommonCopy.leave).last);
     await setup.settle(tester);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(find.text(BannerCopy.tryAgain), findsNothing);
     await setup.close(tester);
   });
@@ -95,7 +96,7 @@ void main() {
       matching: find.byType(PrimaryButton),
     );
     expect(
-      find.descendant(of: startButton, matching: find.byType(BusyMark)),
+      find.descendant(of: startButton, matching: find.byType(BusyGlow)),
       findsOneWidget,
       reason: 'busy in the frame of the tap',
     );

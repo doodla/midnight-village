@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/night/night_pick.dart';
@@ -97,14 +98,17 @@ class SquareBoard extends StatelessWidget {
               runSpacing: SquareMetrics.rowGap,
               children: [
                 for (final pile in row)
-                  DeckPile(
-                    role: pile.role,
-                    count: pile.count,
-                    label: pile.label,
-                    portraitWidth: plan.portrait,
-                    nameOnly: plan.nameOnly,
-                    stripHeight: plan.strip,
-                    onOpen: () => unawaited(openRole(context, pile.role)),
+                  ChangePart(
+                    name: ScreenPart.row(i),
+                    child: DeckPile(
+                      role: pile.role,
+                      count: pile.count,
+                      label: pile.label,
+                      portraitWidth: plan.portrait,
+                      nameOnly: plan.nameOnly,
+                      stripHeight: plan.strip,
+                      onOpen: () => unawaited(openRole(context, pile.role)),
+                    ),
                   ),
               ],
             ),
@@ -120,10 +124,13 @@ class SquareBoard extends StatelessWidget {
               runSpacing: SquareMetrics.tagGap,
               children: [
                 for (final seat in seats)
-                  NameTag(
-                    name: seat.name,
-                    token: seat.token,
-                    you: seat.id == you,
+                  ChangePart(
+                    name: ScreenPart.tag,
+                    child: NameTag(
+                      name: seat.name,
+                      token: seat.token,
+                      you: seat.id == you,
+                    ),
                   ),
               ],
             ),

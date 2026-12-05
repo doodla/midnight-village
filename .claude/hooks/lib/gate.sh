@@ -16,9 +16,10 @@
 BACKEND_TEST_INPUTS="docs/specs/onuw/recommended-setups.md"   # tests/onuw/test_auto_deck.py
 
 # GitHub's required checks that `just gate-full` does not run, and why: they need a
-# browser driver or packages set up only there. Every other check's recipes are in the
-# full steps below (guardrails/tests/test_gate_full.py holds both against the workflows).
-GATE_FULL_SKIPS="Integration Tests|Web page smoke"
+# browser driver, packages or (Android build) the Android SDK set up only there. Every
+# other check's recipes are in the full steps below (guardrails/tests/test_gate_full.py
+# holds both against the workflows).
+GATE_FULL_SKIPS="Integration Tests|Web page smoke|Android build"
 
 # The functions a hook needs; a hook that sourced this file checks they exist
 # (gate_require) and blocks if not, so a broken gate never lets a commit through.
@@ -42,14 +43,20 @@ gate_route() {
       contract_samples/*) echo backend; echo frontend ;;
       backend/*.md | frontend/*.md) ;;
       backend/*) echo backend ;;
+      frontend/tool/*.py) echo backend; echo frontend ;;
       frontend/*) echo frontend ;;
+      # Python outside backend/: `just check` lints, formats and type-checks it (ruff, ty,
+      # tool/astral_only.py), as GitHub's Backend Checks does
+      .claude/*.py) echo backend; echo guardrails ;;
       .claude/skills/*) ;;
       .claude/*) echo guardrails ;;
       justfile) echo backend; echo frontend; echo guardrails ;;
-      tool/change_base.py) echo guardrails; echo frontend ;;   # the Dart tests run it too
+      tool/change_base.py) echo backend; echo guardrails; echo frontend ;;   # the Dart tests run it too
+      tool/*.py) echo backend; echo guardrails ;;
       tool/*) echo guardrails ;;           # the link check and its test
       .github/*) echo guardrails ;;        # the workflow test: recipes they call exist
       docs/dev/main-ruleset.json | docs/dev/rulesets/*.json) echo guardrails ;;   # the workflow test: their checks are the jobs
+      docs/*.py) echo backend ;;
       *.md | docs/*) ;;
       *) echo backend; echo frontend ;;   # anything else: be safe, run both
     esac
@@ -67,7 +74,7 @@ gate_staged_paths() {
 # gate_inputs <block>: the tracked paths whose content decides a block's result.
 gate_inputs() {
   case "$1" in
-    backend) echo "backend contract_samples justfile $BACKEND_TEST_INPUTS" ;;
+    backend) echo "backend contract_samples justfile $BACKEND_TEST_INPUTS ruff.toml ty.toml tool .claude frontend/tool docs" ;;
     frontend) echo "frontend contract_samples justfile tool/change_base.py" ;;
     guardrails) echo ".claude .github justfile tool docs/dev/main-ruleset.json docs/dev/rulesets" ;;
   esac
@@ -83,11 +90,11 @@ gate_extra() {
       uv --version 2>/dev/null
       backend/.venv/bin/python --version 2>/dev/null ;;
     frontend)
-      flutter_root="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)" 2>/dev/null)")")"
+      flutter_root="$(tool/flutter_root.sh 2>/dev/null)"
       cat "$flutter_root/bin/cache/flutter.version.json" 2>/dev/null
       cat "$flutter_root/bin/cache/dart-sdk/version" 2>/dev/null ;;
     guardrails)
-      python3 --version 2>/dev/null ;;
+      uv run --quiet --no-project python --version 2>/dev/null ;;
   esac
 }
 
@@ -152,11 +159,11 @@ gate_run_blocks() {
         # the root `just check`: every step of GitHub's first backend step, not the
         # backend's own four (`check-backend`)
         backend:fast) steps="just check" ; dir=. ;;
-        backend:full) steps="just check && just test-backend && just previous-build-check && just guard-edits && just prove-guards --runner backend,guardrails,cmd" ; dir=. ;;
+        backend:full) steps="just check && just test-backend && just test-privacy-wide && just previous-build-check && just guard-edits && just prove-guards --runner backend,guardrails,cmd" ; dir=. ;;
         frontend:fast) steps="just analyze && just flutter-format-check" ; dir=frontend ;;
         # every frontend job of GitHub's but those in GATE_FULL_SKIPS
         frontend:full) steps="just analyze && just flutter-format-check && just gen-check && just flutter-test && just check-release && just screens 360 strict && just screens 390 strict && just test-harness && just prove-guards --runner flutter" ; dir=frontend ;;
-        guardrails:fast) steps="python3 tool/guardrail_run.py --within $((limit * 9 / 10))" ; dir=. ;;
+        guardrails:fast) steps="uv run --quiet tool/guardrail_run.py --within $((limit * 9 / 10))" ; dir=. ;;
         guardrails:full) steps="just test-guardrails" ; dir=. ;;
         *) echo 1 > "$out/$block.status"; exit 0 ;;
       esac

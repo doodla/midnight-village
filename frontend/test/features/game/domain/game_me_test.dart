@@ -130,6 +130,12 @@ void main() {
       );
     });
 
+    test('a vote for no one is read with no target', () {
+      final vote = me('me_voting_no_one').myVote!;
+      expect(vote, const MyVote.local(null, locked: true));
+      expect(vote.targetId, isNull);
+    });
+
     test('progress for another stage does not change the counts', () {
       final talk = me('me_discussion_choose_villager');
       final vote = me('me_voting_locked').progress!;

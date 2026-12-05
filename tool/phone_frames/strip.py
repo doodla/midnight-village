@@ -20,7 +20,7 @@ on both sides, at one scale up to ZOOM times the phone beside them, as many to a
 fit: a name a pixel covers is read there. When they are too many to enlarge, the one
 box where the two differ pixel by pixel (differing_box) is drawn instead.
 
-    python3 tool/phone_frames/strip.py <film folder> [<film beside it>]
+    uv run tool/phone_frames/strip.py <film folder> [<film beside it>]
 """
 
 import math
@@ -174,7 +174,7 @@ def enlarged(a, b, found, tall):
     columns = []
     for picture, side in ((a, 0), (b, 1)):
         column = Image.new("RGB", (PHONE, tall), (24, 22, 30))
-        for (x, y), boxes, (w, h) in zip(laid[0], found, sizes):
+        for (x, y), boxes, (w, h) in zip(laid[0], found, sizes, strict=False):
             part = picture.crop(boxes[side])
             column.paste(
                 part.resize((round(w * times * plain), round(h * times * plain))),
@@ -220,11 +220,12 @@ def draw(folder, beside=None, out=None, shown=None):
     width, height = page_size(size, two)
     tall = phone_height(size)
     head, foot = _font(18), _font(15)
-    folders = [folder, beside]
+    folders = [folder, beside] if beside else [folder]
+    shown = shown or {}
     pages, number = {}, 0
     for name, my_lines, their_lines in moments(mine, theirs):
         cut = ""
-        if name in (shown or {}):
+        if name in shown:
             keep, total = shown[name], (len(my_lines), len(their_lines or []))
             my_lines = [x for x in my_lines if x["n"] in keep[0]]
             their_lines = [x for x in their_lines or [] if x["n"] in keep[1]]

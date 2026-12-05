@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """More of the app's deliberate breaks (tool/prove_guards.py; breaks_app.py is at its line
 limit and ends with these): what a phone draws before a hold tells nothing of the night, and
 what a finger and a screen reader reach on every screen (the sweep's reach rule)."""
@@ -34,8 +33,8 @@ HELPER = (
     "frontend/test/helpers/same_for_every_role_frames.dart",
 )
 NOTE_GAP = (
-    "                  Center(child: _note(me, pressed: _held)),\n"
-    "                  const SizedBox(height: Space.md),\n"
+    "                    Center(child: _note(me, pressed: _held)),\n"
+    "                    const SizedBox(height: Space.md),\n"
 )
 
 
@@ -156,8 +155,8 @@ ROLES: tuple[Break, ...] = (
         "    return ScreenFrame(",
         Edit(
             TALK,
-            "import 'package:flutter/material.dart';\n",
-            "import 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\n",
+            "import 'package:material_ui/material_ui.dart';\n",
+            "import 'package:material_ui/material_ui.dart';\nimport 'package:flutter/services.dart';\n",
         ),
     ),
     _talk_leak(

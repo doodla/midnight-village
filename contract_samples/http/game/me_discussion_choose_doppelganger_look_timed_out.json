@@ -83,8 +83,11 @@
   "night_results": [
     {
       "wave": 1,
-      "action_type": "skip",
+      "action_type": "peek_player",
       "revealed_info": {
+        "target_name": "Esme",
+        "role": "Villager",
+        "copied_role": "Villager",
         "nothing_chosen": true
       }
     }

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/amber_rule.dart';
 import '../../helpers/component_sheet.dart';
 import '../../helpers/fit_checks.dart';
 import '../../helpers/pump_skinned.dart';
@@ -10,7 +11,9 @@ import '../../helpers/truncated_text.dart';
 // every page of the component sheet, in every skin, at the narrow phones'
 // widths and with the text made larger, lays out with no overflow, and no
 // word is broken across two lines (a name or a heading is set smaller, or
-// wraps between words, never inside one).
+// wraps between words, never inside one); and each keeps the amber rule
+// (amber_rule.dart: one amber plaque on a page that is a player's screen, no
+// other amber).
 
 const _widths = [320.0, 360.0, 390.0];
 const _textScales = [1.0, 1.3, 2.0];
@@ -53,6 +56,10 @@ void main() {
                 findings.add('$where: $word');
               }
               findings.addAll([
+                for (final amber in amberProblemsOf(
+                  onePlaque: page.playerScreen,
+                ))
+                  '$where: $amber',
                 for (final card in offBoard(tester)) '$where: $card',
                 for (final cut in truncatedText(tester)) '$where: $cut',
               ]);

@@ -1,23 +1,23 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """`just piece-check` (tool/piece_check.py): which tests a change can reach, and in what
 order they run.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "piece_check.py"
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("piece_check", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "piece_check")
     module.ROOT = root
     return module
 
@@ -164,6 +164,33 @@ class Plan(unittest.TestCase):
         self.assertTrue(any("all backend tests" in s for s in steps), steps)
         self.assertFalse(any("frontend" in s or s == "analyze" for s in steps), steps)
 
+    def test_a_change_that_can_reach_what_a_seat_is_told_runs_the_privacy_cases(self):
+        """The viewers' games leave a plain run (backend/tests/tiers.py); a change that
+        can weaken hidden information (breaks_kit.PROMISES) or that every backend test
+        runs through brings them back."""
+        for path in (
+            "backend/apps/onuw/serializers.py",
+            "backend/apps/core/consumers.py",
+            "backend/apps/onuw/night_results.py",
+            "backend/apps/onuw/engine/behaviors.py",
+            "backend/tests/privacy/cases.py",
+            "backend/tests/contract/recorder.py",
+            "backend/tests/conftest.py",
+            "backend/tests/tiers.py",
+            "backend/pyproject.toml",
+            "contract_samples/http/game/me_x.json",
+        ):
+            plan = load(REPO).plan([path])
+            self.assertIn(
+                ("the privacy cases", "backend", ["just", "test-privacy-wide"]),
+                plan,
+                path,
+            )
+
+    def test_a_test_elsewhere_leaves_the_privacy_cases_out(self):
+        for path in ("backend/tests/onuw/test_voting_api.py", "tool/x.py", "docs/x.md"):
+            self.assertNotIn("the privacy cases", self.names(path), path)
+
     def test_a_migration_adds_the_migration_tests(self):
         steps = self.names("backend/apps/core/migrations/0099_x.py")
         self.assertIn("the migration tests", steps)
@@ -210,13 +237,8 @@ class Plan(unittest.TestCase):
             self.assertFalse(any("tap/hold check" in s for s in self.names(path)), path)
 
     def test_the_lines_the_description_needs_are_said_and_nothing_when_none_are(self):
-        import importlib.util
 
-        spec = importlib.util.spec_from_file_location(
-            "piece_check_said", REPO / "tool" / "piece_check.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        module = by_path.load(REPO / "tool" / "piece_check.py", "piece_check_said")
 
         class Ran:
             def __init__(self, stdout):
@@ -253,11 +275,7 @@ class ScreensThatDrawAChange(unittest.TestCase):
     """tool/piece_screens.py: from each state's widgets to the states a file reaches."""
 
     def setUp(self):
-        spec = importlib.util.spec_from_file_location(
-            "piece_screens", REPO / "tool" / "piece_screens.py"
-        )
-        self.screens = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.screens)
+        self.screens = by_path.load(REPO / "tool" / "piece_screens.py")
         self.widgets = {
             "01-join": ["App", "JoinView", "PrimaryButton"],
             "02-table": ["App", "TableView", "PrimaryButton", "PlayerRow"],

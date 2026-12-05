@@ -28,11 +28,11 @@ class FailureReport {
         'scenario': scenario,
         'checkpoint': checkpoint,
         'message': message,
-        if (expected != null) 'expected': expected,
-        if (actual != null) 'actual': actual,
+        'expected': ?expected,
+        'actual': ?actual,
         if (expected != null && actual != null)
           'diff': diffMaps(expected, actual),
-        if (pngPath != null) 'png': pngPath,
+        'png': ?pngPath,
         'timestamp': DateTime.now().toIso8601String(),
       };
       final file = File(_path);

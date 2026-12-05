@@ -24,7 +24,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `recovery.py` | rebuilding timers that were lost |
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
-| `choose_night.py` | the night's requests: storing a choice, the prompt |
+| `choose_night.py`, `settled.py` | the night's requests (a choice, the prompt); early results |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
@@ -56,16 +56,19 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   (`SERVER_TIMING_DETAIL` off in `backend/config/settings/base.py`) for this reason.
 - **Every stage request names its stage** (`protocol.require_stage`): a late tap or a host
   request for a stage that is over is 409 `wrong_stage` and stores nothing.
-- **Randomness is seeded from the game seed** (the Drunk's server swap, practice players'
-  picks) and logged.
+- **Randomness is seeded from the game seed** (the server's Drunk swap; by seat, so a replay with
+  other accounts draws the same: the Doppelganger look and practice players' picks) and logged.
 - **Timer job names never change** (`night_window`, `card_look`, `discussion_deadline`,
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
 - **Practice players** are played through the functions a phone's request calls
   (`practice.py`), never make anyone wait, and nothing they pick is sent to anyone.
-- **Leaks**: `backend/tests/onuw/test_payloads_no_leak.py` sweeps the payloads for foreign role
-  names; `test_module_directions.py` holds the layer order above.
+- **Leaks**: `backend/tests/privacy/test_two_deals.py` and `test_two_deals_viewers.py` play two
+  games that differ only in what a seat must not know and compare every byte that seat is told
+  (`seen_by(seat)` in `two_deals_viewers.py`); `backend/tests/onuw/test_payloads_no_leak.py`
+  sweeps five seats' payloads for foreign role names; `test_module_directions.py` holds the
+  layer order above.
 
 ## Debug affordances (DEBUG only)
 

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Every word a player reads, on one page, made from the code; and a check that
 the spec only names copy that exists.
 
@@ -48,10 +52,11 @@ def unquote(match: re.Match) -> str:
 
 
 def parse(path: Path) -> list[dict]:
-    """[{name, doc, members: [{name, doc, words, template, built}]}] for one file."""
+    """[{name, doc, members: [{name, doc, words, value, template, built}]}] for one
+    file (`value`: the Dart after the `=`, as written)."""
     classes: list[dict] = []
     doc: list[str] = []
-    current = None
+    current: dict | None = None
     lines = path.read_text().splitlines()
     i = 0
     while i < len(lines):
@@ -77,6 +82,7 @@ def parse(path: Path) -> list[dict]:
                     "name": member.group(1),
                     "doc": " ".join(doc),
                     "words": words,
+                    "value": value,
                     "template": "Template(" in value,
                     "built": False,
                     # with no words of its own it points at another key

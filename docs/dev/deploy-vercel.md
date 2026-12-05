@@ -98,7 +98,17 @@ of instances: good enough for its job, and no shared store is needed.
 
 * **Web**: root `frontend`, build `bash tool/vercel_build.sh` (fetches the pinned Flutter,
   builds with `ENV=prod` and `API_ORIGIN`, writes `/commit.txt`), output `frontend/build/web`.
-  `frontend/vercel.json` sends every path that is not under `/assets/` and has no extension to
+  The build is `flutter build web --wasm --release --no-web-resources-cdn`: it holds both the
+  WebAssembly build, drawing on its own thread, and the JavaScript one. Flutter's loader picks
+  WebAssembly where the browser runs it (Chrome and Edge on Android and desktop, cross-origin
+  isolated: `frontend/vercel.json` gives COOP `same-origin` and COEP `credentialless` to every
+  address but `/.well-known/` and `/app`) and JavaScript elsewhere (Safari, Firefox, a browser
+  with no WasmGC). A WebAssembly build that fails to start, before its first picture, starts the
+  JavaScript one at once (`frontend/web/flutter_bootstrap.js`; no timer, nothing shown). A failed
+  build fails the deploy. Known risk: flutter/flutter#190039, fixed in Flutter 3.50.
+  `just web-smoke` runs the Vercel build and opens it in Chromium, those phones too; the check
+  after each merge (below) reads the live page's `_flutter.buildConfig` and fetches every file
+  of both builds it names. `frontend/vercel.json` sends every path that is not under `/assets/` and has no extension to
   `index.html` (so `<origin>/join/<code>` opens the app) and answers a missing file with a real
   404. `API_ORIGIN` is a project variable (`https://midnight-village-anthelion.vercel.app`).
   Production address `https://midnight-village-app-anthelion.vercel.app`, branch `live-app`.
@@ -110,10 +120,11 @@ of instances: good enough for its job, and no shared store is needed.
 * **Removing or renaming a file the app draws, and a new build reaching an open tab** (owner: "Reload only when nobody
   waits"): `frontend/docs/app-rules.md`, "An app left open". The installed Android app never reloads; it only talks to
   a newer server, which is one more reason every server change is deploy-safe.
-* **Upgrading Flutter**: from 3.41 Flutter drops the service worker (flutter/flutter#156910),
-  so the page then needs long cache headers on hashed files (`--web-content-hash`). An engine
-  change can start one open with the new bootstrap and the old cached `main.dart.js`: check it
-  with `just web-smoke` and a slow `main.dart.js` before shipping.
+* **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
+  the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
+  `fill.cjs` (`vercel_build.sh`, the smoke). An engine change can start one open with the new
+  bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
+  `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`
   (`just build-android`; Android SDK platform 36, build-tools 36.0.0, `ANDROID_HOME`). Hand out
   `app-arm64-v8a-release.apk`. A release build stops without an https `PUBLIC_ORIGIN` with no
@@ -152,12 +163,12 @@ The run's summary on GitHub shows a table per kind of request: the caller's time
 and the server's own `Server-Timing` header (`total`, and `connect` when it made a database connection),
 then how long after the deal and play again were sent the other guests' sockets had the event.
 The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
-`python3 tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
+`uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
 looking at a broken game, so go back (below). By hand:
-`python3 tool/deployed_check.py --api <server origin> --app <app origin>`.
+`uv run tool/deployed_check.py --api <server origin> --app <app origin>`.
 `backend/tests/core/test_deployed_check.py` and `test_deployed_sockets.py` run it against a
 local server on every pull request.
 
@@ -217,17 +228,15 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   never change what the app does: every hook goes through a guard that drops whatever the recorder throws
   (`GuardedRecorder`), and `--dart-define=FIELD_QUIET=true` runs the tests and the harness with it on.
 - **What the server keeps** (`backend/apps/observe/`, `POST /api/observe/summary/`): one row per summary, 8 KB at most,
-  limited per address, stamped to the hour, cleared after 30 days or beyond the newest 2,000. Every label must be made
-  of the closed lists' words (`vocabulary.py`: the app's screens, controls and socket events, and this server's own
-  routes with ids as `·`), so a name, a role, a code or an id cannot be kept whatever a phone sends; of the phone only
-  "android chrome" and the like, its pixel ratio, cores, memory and renderer (no full browser name, graphics chip or
-  screen size).
+  limited per address, stamped to the hour, cleared after 30 days or beyond the newest 2,000. Every label is made of
+  the closed lists' words (`vocabulary.py`: the app's screens, controls, socket events, this server's routes with ids
+  as `·`), so no name, role, code or id can be kept; of the phone only "android chrome" and the like, pixel ratio,
+  cores, memory, renderer, `isolated` and `fallback`, and how often it froze or its page died mid-game.
 - **Reading them is the owner's only**: a summary sent mid-game says which screens and controls one phone used, which
   can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
   `FIELD_REPORT_KEY` (an environment variable, not set today: the report is closed to everyone and the summaries are
-  kept). With the key set on the server and on the owner's machine, `FIELD_REPORT_KEY=... just field-report [--last N]
-  [--json]` (`tool/field_report.py`) prints the last summaries merged; what each part means:
-  `backend/apps/observe/README.md`.
+  kept). With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
+  last summaries merged; its options and parts: `backend/apps/observe/README.md`.
   `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
   to anyone without an account.
 - **Not free, so not on** (each needs Pro): Speed Insights Plus, Observability Plus, drains, Web Analytics custom

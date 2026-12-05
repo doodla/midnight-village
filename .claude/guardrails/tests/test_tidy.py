@@ -1,23 +1,23 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """`just tidy` (tool/tidy.py) clears only what is finished, and never loses work.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = REPO / "tool" / "tidy.py"
 
 
 def load(root: Path):
-    spec = importlib.util.spec_from_file_location("tidy", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "tidy")
     module.ROOT = root
     return module
 
@@ -29,8 +29,14 @@ class Tidy(unittest.TestCase):
         self.remote = base / "remote.git"
         self.root = base / "main"
         self.trees = base / "trees"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.remote), str(self.root)], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True
+        )
+        subprocess.run(
+            ["git", "clone", "-q", str(self.remote), str(self.root)],
+            check=True,
+            capture_output=True,
+        )
         self.git("config", "user.email", "t@t")
         self.git("config", "user.name", "t")
         (self.root / "a.txt").write_text("a")
@@ -44,7 +50,10 @@ class Tidy(unittest.TestCase):
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
         return subprocess.run(
-            ["git", "-C", str(cwd or self.root), *args], check=True, capture_output=True, text=True
+            ["git", "-C", str(cwd or self.root), *args],
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout
 
     def worktree(self, branch: str, *, pushed: bool, merged: bool = False) -> Path:
@@ -64,7 +73,9 @@ class Tidy(unittest.TestCase):
         return folder
 
     def built(self, folder: Path) -> bool:
-        return (folder / "frontend/build").exists() or (folder / "backend/.venv").exists()
+        return (folder / "frontend/build").exists() or (
+            folder / "backend/.venv"
+        ).exists()
 
     LATER = 4 * 3600  # seconds after now: every file here is "hours old"
 
@@ -92,7 +103,9 @@ class Tidy(unittest.TestCase):
         self.assertEqual((done / "notes.txt").read_text(), "not committed")
         self.assertFalse(self.built(done))
 
-    def test_a_helpers_worktree_never_pushed_under_its_name_keeps_everything_while_fresh(self):
+    def test_a_helpers_worktree_never_pushed_under_its_name_keeps_everything_while_fresh(
+        self,
+    ):
         helper = self.worktree("worktree-agent-1", pushed=False)
         self.run_it("--worktrees")
         self.assertTrue(self.built(helper))
@@ -113,7 +126,9 @@ class Tidy(unittest.TestCase):
             running.kill()
             running.wait()
 
-    def test_a_long_run_that_only_writes_build_output_does_not_count_as_source_changing(self):
+    def test_a_long_run_that_only_writes_build_output_does_not_count_as_source_changing(
+        self,
+    ):
         helper = self.worktree("worktree-agent-1", pushed=False)
         self.assertLess(self.tidy.last_change(helper), __import__("time").time() + 1)
         import os

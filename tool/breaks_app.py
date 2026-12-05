@@ -1,10 +1,10 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The app's deliberate breaks (tool/prove_guards.py). They run where Flutter is: on GitHub in
 "Analyze and Format"; locally when `flutter` is on PATH."""
 
-from breaks_app_scans import SCANS
 from breaks_app_roles import ROLES
+from breaks_app_scans import SCANS
 from breaks_app_still import SETTLED_01_JOIN, STILL
+from breaks_app_sweep import AT_REST, SWEEP_RULES, sweep_states
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -372,7 +372,7 @@ APP: tuple[Break, ...] = (
                 "    final ruleRoom = captionHeight + ruleSlack;\n",
             ),
         ),
-        tests=("frontend/test/screen_cases/sweep_3of4_test.dart::06-night-board-4",),
+        tests=sweep_states("06-night-board"),
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(
@@ -394,8 +394,9 @@ APP: tuple[Break, ...] = (
                 " child: HeldFace(content: widget.face, page: 0))))]), padding),\n",
             ),
         ),
-        tests=("frontend/test/screen_cases/own_card_hidden_test.dart",),
-        guards=("frontend/test/helpers/same_for_every_role.dart",),
+        tests=sweep_states("06-night-board"),
+        expect=AT_REST,
+        guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(
         name="card_flight_two_cards_at_once",
@@ -460,3 +461,4 @@ APP: tuple[Break, ...] = (
 APP += ROLES
 APP += SCANS
 APP += STILL
+APP += SWEEP_RULES

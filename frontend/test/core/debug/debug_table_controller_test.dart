@@ -515,6 +515,31 @@ void main() {
       expect(state.votes, hasLength((recorded['votes'] as Map).length));
     });
 
+    test('the oracle tells a vote for no one from no vote', () async {
+      final recorded = ContractSamples.map('http/debug/state_talk_vote');
+      final noOne = withValues(recorded, {
+        'vote_no_one': {
+          ...(recorded['vote_no_one'] as Map).cast<String, Object?>(),
+          '28': true,
+        },
+      });
+      when(
+        () => client.get(
+          '/onuw/games/g2/debug-state/',
+          token: any(named: 'token'),
+        ),
+      ).thenAnswer(
+        (_) async => _answer('GET', '/onuw/games/g2/debug-state/', 200, noOne),
+      );
+
+      final state = await controller.oracle();
+      expect(state.votes[27], 29);
+      expect(state.votes[28], isNull);
+      expect(state.voteNoOne[28], isTrue, reason: 'a vote for no one');
+      expect(state.votes[29], isNull);
+      expect(state.voteNoOne[29], isFalse, reason: 'no vote');
+    });
+
     test('fireTimer posts the timer key', () async {
       when(
         () => client.post(

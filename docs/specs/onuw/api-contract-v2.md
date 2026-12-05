@@ -197,9 +197,9 @@ The caller's own view, the same keys in every phase:
 | `players[]` | `player_id`, `display_name`, `token`, `seat`, in seat order, and `practice: true` for a practice player (who is connected: `GET .../players/`) |
 | `roles_in_game` | the deck |
 | `action_prompt` | in an open window, for every player (section 5); otherwise null |
-| `night_results`, `night_results_seen` | the caller's own results of closed windows (and, in the open window, the Doppelganger's look and any result settled at the caller's choose), and how many the phone has shown |
+| `night_results`, `night_results_seen` | the caller's own results of closed windows (and, in the open window, what is already settled: section 5), and how many the phone has shown |
 | `ready`, `progress` | the caller's own flag and `{stage, done, needed}` in the look and the talk; `progress` in the vote too |
-| `my_vote`, `vote_targets` | in the vote: `{"target_player_id", "locked"}` (own only) and the ids the caller may vote for, in seat order (everyone else) |
+| `my_vote`, `vote_targets` | in the vote: `{"target_player_id", "locked"}` (own only; `target_player_id` null: no one) and the ids the caller may vote for, in seat order (everyone else) |
 
 `404` for an unknown game, `403` for someone who does not play in it.
 
@@ -249,8 +249,8 @@ should still send; 0 from the start when `kind` is `none`: that phone sends noth
   everything else nothing. Her FIRST choose in window 1 is her look; her follow-up is read
   as the copied role.
 - Picks that mean nothing are no error: the window's close applies the role's default (a
-  Drunk is swapped by the server, `made_by_server`; team views and the Insomniac still
-  happen; Seer, Robber, Troublemaker and the look skip).
+  Drunk is swapped and the Doppelganger's look made by the server at once, `made_by_server`;
+  team views and the Insomniac still happen; Seer, Robber and Troublemaker skip).
 - Every choose answers `200 {"status": "submitted", "night_results": [...],
   "chooses_left": n}`: the caller's own `night_results` exactly as `/me/` lists them right
   after the choose (and any close it caused), and its prompt's `chooses_left` (0 once the
@@ -279,19 +279,19 @@ are in each phone's `/me/`; the last window's close moves the game to the talk
 **Own results** (`night_results[]`: `wave`, `action_type`, `revealed_info`): role names are
 canonical (`"Werewolf"`); a `peek_center` result carries `center_indices` (in the order of
 `roles`); a result that is the role's default because nothing chosen meant anything carries
-`"nothing_chosen": true` (the caller's own `skip` entries, the Drunk's server swap, a lone
+`"nothing_chosen": true` (the caller's own `skip` entries, a server swap or look, a lone
 Werewolf who looked at no centre card). The Doppelganger's look is listed as soon as it
-resolves. **A result settled at the choose is listed from the choose on** (in its answer
-and every `/me/` after it), not at the close: one that no step resolving before it in the
-window can change (`backend/apps/onuw/engine/night.py`, `settled_at_choose`, decided from the roles, never
-from who holds what). That is the Seer (she resolves first in window 2; nothing moves cards
-before her), the Robber (only the Seer is before her), the Troublemaker and the Drunk
-(their results name only their own picks; the Drunk's server swap is seeded, so it is
-settled too), a lone Werewolf's centre look (group 2, before every move), and the
-Doppelganger's follow-up as any of these (window 1 holds only her). It is exactly the
-entry the close then writes. Everything else waits for the close: the Insomniac (every
-swap comes first), team views, a Doppelganger who copied the Minion. A window-2 choose
-cannot be changed (`max_chooses` 1), so a shown result is never taken back.
+resolves. **A settled result is listed before the close** (in a choose's answer and every
+`/me/` after), exactly the entry the close then writes: one no earlier step in the window
+can change (`settled_at_choose`, decided from the roles, never from who holds what). From
+the choose: the Seer (she resolves first in window 2), the Robber (only the Seer is before
+her), the Troublemaker and the Drunk (their results name only their own picks; the Drunk's
+server swap is seeded), a lone Werewolf's centre look (group 2, before every move), and
+the Doppelganger's follow-up as any of these (window 1 holds only her). From the turn's
+opening, the teams (from the dealt cards and her copy): in window 2 a Werewolf in a
+pack, the Minion, a Mason and her copy of a Werewolf or Mason; right after her look, her
+copy of the Minion. Only the Insomniac waits for the close (every swap comes first). A
+window-2 choose cannot be changed (`max_chooses` 1), so a shown result is never taken back.
 
 `POST .../night-results/seen/ {"seen": n}` (0 to 10) stores how many results the phone has
 shown: `{"night_results_seen": n}`, monotonic (`GREATEST`), clamped to what the caller can
@@ -313,29 +313,30 @@ server before 27 November 2026 has no `progress`: the phone then reads `/me/` as
 {"target_player_id": 14, "lock": false, "stage": "vote.…"}
 ```
 
-- `lock` is required. `false` picks or re-picks (`{"status": "picked",
-  "target_player_id": 14}`); `true` picks and locks in one call (`{"status": "submitted",
-  "target_player_id": 14, "locked": true, "progress": {...}}`: the stored lock and the count
-  the table was sent). A pick sends no event; a lock sends `progress`.
-- After locking: the same lock again is the same 200 (nothing stored or sent); any other pick
-  or lock is `409 vote_locked`.
+- `target_player_id` `null` is a vote for no one. `lock` is required. `false` picks or re-picks
+  (`{"status": "picked", "target_player_id": 14}`); `true` gives the vote (`{"status":
+  "submitted", "target_player_id": 14, "locked": true, "progress": {...}}`: the stored vote and
+  the count). A pick sends no event; a first given vote sends `progress`.
+- Once given: another given vote replaces it, sending nothing; the same one is the same 200,
+  nothing stored; a pick is `409 vote_locked`.
 - `400`: `invalid_target` (yourself, someone not in the game), `bad_request`
-  (`target_player_id` not a JSON integer, `lock` not a bool, no `stage`); `409
+  (`target_player_id` missing or not a JSON integer or null, `lock` not a bool, no `stage`); `409
   wrong_stage`; `409 stale_request` (an older `asked`, section 9); `403` for someone who
   does not play in the game.
-- The votes are revealed when every present player has locked, at the deadline, or when the
-  host sends `POST .../reveal-votes/ {"stage"}`. At any reveal every stored pick counts,
-  locked or not (an unlocked Hunter pick triggers the Hunter chain); no pick is a non-voter.
-  The table hears `vote_reveal {votes}` and `game_results`; each person's own view of the
-  results comes just before them, and `game_results` carries the results body (`data.results`,
-  `GET .../results/`: public at the end, sent once for the table), so nothing is asked for
-  the end board.
+- The votes are revealed when every present player has given one (that request ends the vote),
+  at the deadline, or on the host's `POST .../reveal-votes/ {"stage"}`. Every stored pick counts,
+  given or not; no pick is a non-voter.
+  The table hears `vote_reveal {votes}` (null: no vote or no one; `voted_no_one` tells them
+  apart) and `game_results`; each person's own view of the results comes just before them,
+  and `game_results` carries the results body (`data.results`, `GET .../results/`: public at
+  the end, sent once for the table), so nothing is asked for the end board.
 
 ## 7. Results and history
 
 `GET .../results/` (results phase only; `403` before, and for someone who did not play):
 `players[]` (`token`, `seat`, `original_role`, `final_role`, `team`, `is_eliminated`,
-`elimination_reason`, `outcome`, `vote_target_id`), `winning_teams`, `reason`,
+`elimination_reason`, `outcome`, `vote_target_id`, `voted_no_one`: a pick or vote for no one,
+`vote_target_id` then null), `winning_teams`, `reason`,
 `eliminated_players`, `center_cards`, `night_actions_log` and `night_timeline`:
 
 - `night_timeline` replays the night over the dealt cards (`backend/apps/onuw/engine/timeline.py`, pure):
@@ -411,8 +412,8 @@ as sending it once did (`backend/tests/onuw/test_resend.py`):
 |---|---|---|
 | `choose` | `chosen` lower than the server's count: the same 200, nothing stored | `409 wrong_stage` |
 | `ready` (look, talk) | sets the same value: same answer | `409 wrong_stage` |
-| `vote` pick | stores the same pick; after its own lock `409 vote_locked` | n/a |
-| `vote` lock | the same 200 (the stored lock and the count read again), nothing stored or sent | `409 wrong_stage` |
+| `vote` pick | stores the same pick; once given `409 vote_locked` | n/a |
+| `vote` lock | the same 200 (the stored vote and the count read again), nothing stored or sent | `409 wrong_stage` |
 | night-results/seen | `GREATEST`: same answer | no stage |
 | `advance-wave`, `end-discussion`, `reveal-votes` | end their stage | `409 wrong_stage` |
 | lobby `start` | n/a | `400` "Lobby is not in waiting state." |
@@ -451,7 +452,7 @@ the stage ends.
 |---|---|---|
 | lobby `PATCH` | per settings key: the newest `asked` that set it, if it was this player's | that key is dropped; the other keys apply (`200`); every key dropped: `409 stale_request`, nothing sent |
 | lobby `practice` | the newest `asked` of this player's practice requests | `409 stale_request` |
-| `vote` (pick or lock) | this player's newest applied vote in this stage | `409 stale_request`; checked after every other refusal, so a locked vote still answers `vote_locked` and its same lock again `200` |
+| `vote` (pick or lock) | this player's newest applied vote in this stage | `409 stale_request`; checked after every other refusal, so a pick after a given vote still answers `vote_locked` and the same given vote `200` |
 | `ready` | this player's newest applied ready in this stage (the look and the talk are compared apart) | `409 stale_request`; checked after every other refusal |
 | `choose`, night-results/seen, stage-ending requests | not read (already safe: `chosen`, `GREATEST`, `stage`) | n/a |
 

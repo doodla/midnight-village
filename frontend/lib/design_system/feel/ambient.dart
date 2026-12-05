@@ -88,7 +88,7 @@ class Ambient extends StatefulWidget {
        assert(cycles > 0);
 
   /// Loops while it may, with no rest: only for something whose job is to
-  /// show that the app is waiting (the waiting sign).
+  /// show that the app is waiting (`HangingLantern`, `BusyGlow`).
   const Ambient.continuous({
     super.key,
     required this.still,
@@ -198,7 +198,7 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticking = TickerMode.of(context);
+    _ticking = TickerMode.valuesOf(context).enabled;
     _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _sync();
   }

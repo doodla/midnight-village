@@ -7,6 +7,7 @@ import '../test/helpers/component_sheet.dart';
 import '../test/helpers/screen_sweep.dart';
 import '../test/helpers/sheet/story_samples.dart';
 import '../test/helpers/shell_setup.dart';
+import 'dawn_fixtures.dart';
 import 'end_board_pages.dart';
 import 'end_night_pages.dart';
 import 'end_reveal_pages.dart';
@@ -39,6 +40,7 @@ class ScreenEntry {
     this.frames,
     this.sweep = const SweepPlan(),
     this.textScale = 1,
+    this.leavesAtTouch = false,
   }) : notBuilt = null;
 
   /// A screen the mocks have and the app does not yet: listed so the summary
@@ -49,7 +51,8 @@ class ScreenEntry {
       playerScreen = false,
       frames = null,
       sweep = const SweepPlan(),
-      textScale = 1;
+      textScale = 1,
+      leavesAtTouch = false;
 
   /// File name stem of the PNG, e.g. `02-table`; states add a suffix.
   final String id;
@@ -86,6 +89,12 @@ class ScreenEntry {
   /// state at 1, which the sweep turns through every text size already: it
   /// is drawn, not swept again.
   final double textScale;
+
+  /// A night board kept past its turn (the table has moved on): the first
+  /// touch puts its result away and the next screen comes as the finger
+  /// lifts, so the own card's touch rule (`touchedEntries`) does not run on
+  /// it; `night_result_at_dawn_test.dart` holds what that touch does.
+  final bool leavesAtTouch;
 }
 
 /// Every screen and state, by screen (each screen's states are its own file,
@@ -142,12 +151,14 @@ const _done =
     'failed is a quiet line with its own Try again';
 
 /// A state with no main action, saying [why] (a wait for the others, a
-/// lock): `SweepPlan.noMainAction`, the sweep's one opt-out.
+/// lock): `SweepPlan.noMainAction`, the sweep's one opt-out; drawn at the
+/// phone's text size [scale].
 class _NoMain {
-  const _NoMain(this.why, this.build);
+  const _NoMain(this.why, this.build, {this.scale = 1});
 
   final String why;
   final _Pump build;
+  final double scale;
 }
 
 /// The state [build] draws, at the phone's text size [scale]: a page of its
@@ -160,8 +171,17 @@ class _AtText {
   final _Pump build;
 }
 
-/// A rebuilt screen's states ([states]: suffix to a builder, a [_NoMain] or
-/// an [_AtText]), each a player screen next to [mock].
+/// A night board kept past its turn at [scale] (`ScreenEntry.leavesAtTouch`):
+/// done, it waits for the player's touch.
+class _KeptAtDawn {
+  const _KeptAtDawn(this.build, {this.scale = 1});
+
+  final _Pump build;
+  final double scale;
+}
+
+/// A rebuilt screen's states ([states]: suffix to a builder, a [_NoMain], an
+/// [_AtText] or a [_KeptAtDawn]), each a player screen next to [mock].
 List<ScreenEntry> _rebuilt(
   String id,
   String? mock,
@@ -175,12 +195,13 @@ List<ScreenEntry> _rebuilt(
         build: build,
         playerScreen: true,
       ),
-      _NoMain(:final why, :final build) => ScreenEntry(
+      _NoMain(:final why, :final build, :final scale) => ScreenEntry(
         '$id$suffix',
         mock: mock,
         build: build,
         playerScreen: true,
         sweep: SweepPlan.noMainAction(why),
+        textScale: scale,
       ),
       _AtText(:final scale, :final build) => ScreenEntry(
         '$id$suffix',
@@ -188,6 +209,15 @@ List<ScreenEntry> _rebuilt(
         build: build,
         playerScreen: true,
         textScale: scale,
+      ),
+      _KeptAtDawn(:final build, :final scale) => ScreenEntry(
+        '$id$suffix',
+        mock: mock,
+        build: build,
+        playerScreen: true,
+        sweep: SweepPlan.noMainAction(_done),
+        textScale: scale,
+        leavesAtTouch: true,
       ),
       _ => throw ArgumentError('$id$suffix: not a state: $state'),
     },

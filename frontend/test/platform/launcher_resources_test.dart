@@ -167,7 +167,7 @@ void main() {
             icon
                 .findElements(layer)
                 .single
-                .getAttribute('drawable', namespace: _android),
+                .getAttribute('drawable', namespaceUri: _android),
             isNotNull,
             reason: '$name: $layer',
           );
@@ -179,7 +179,8 @@ void main() {
       final app = _parse(
         File('$_main/AndroidManifest.xml'),
       ).findAllElements('application').single;
-      String? attr(String name) => app.getAttribute(name, namespace: _android);
+      String? attr(String name) =>
+          app.getAttribute(name, namespaceUri: _android);
       expect(attr('label'), JoinCopy.title);
       expect(attr('icon'), '@mipmap/ic_launcher');
       expect(attr('roundIcon'), '@mipmap/ic_launcher_round');
@@ -268,7 +269,7 @@ void main() {
       final settings = boot.indexOf('serviceWorkerSettings');
       expect(returning, isNonNegative);
       expect(settings, greaterThan(returning));
-      expect(boot, contains('_flutter.loader.load();'));
+      expect(boot, contains('mvLoad({});'));
       expect(boot, contains('window.mvStarted = function'));
       expect(
         File('lib/core/web/start_done_web.dart').readAsStringSync(),

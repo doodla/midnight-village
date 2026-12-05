@@ -79,7 +79,6 @@ def retry_decision(delivery_count: int) -> int | None:
 
 
 try:  # pragma: no cover - only on Vercel, where the package is installed
-    # pyrefly: ignore [missing-import]
     from vercel.queue import Message, RetryAfter, subscribe
 
     @subscribe(topic=f"{timers.queue_topic()}*")

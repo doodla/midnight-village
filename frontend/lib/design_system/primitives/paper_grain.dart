@@ -40,6 +40,71 @@ abstract final class PaperGrain {
     opacity: opacity,
   );
 
+  /// The grain tiled over [rect] on [canvas], exactly as [image] paints it
+  /// in a decoration (a torn piece paints its own, in parts: `DeckleBorder`).
+  static void paintOver(Canvas canvas, Rect rect) {
+    final grain = image;
+    paintImage(
+      canvas: canvas,
+      rect: rect,
+      image: tileImage,
+      scale: grain.scale,
+      opacity: grain.opacity,
+      repeat: grain.repeat,
+      alignment: grain.alignment.resolve(null),
+      filterQuality: grain.filterQuality,
+      isAntiAlias: grain.isAntiAlias,
+    );
+  }
+
+  /// The grain [paintOver] gives over [rect], only within [shape], with no
+  /// clip to [shape]: [shape] filled once with the tile, laid and repeated
+  /// as [paintOver] lays its tiles. A torn band paints its grain so, one
+  /// draw as cheap as its fill on every frame, however many tiles it crosses.
+  /// Where two tiles meet, a smoothed grain at a ratio that is not the
+  /// tile's own blends across the seam instead of stopping at it.
+  static void paintIn(Canvas canvas, Rect rect, Path shape) {
+    if (rect.isEmpty) return;
+    final grain = image;
+    final tile = tileImage;
+    final input = Size(tile.width.toDouble(), tile.height.toDouble());
+    final fitted = applyBoxFit(
+      BoxFit.scaleDown,
+      input / grain.scale,
+      rect.size,
+    );
+    final source = Alignment.center.inscribe(
+      fitted.source * grain.scale,
+      Offset.zero & input,
+    );
+    final at = Alignment.center.inscribe(fitted.destination, rect);
+    final repeat = at.size != rect.size;
+    final (sx, sy) = (at.width / source.width, at.height / source.height);
+    final place = Float64List.fromList([
+      sx, 0, 0, 0, //
+      0, sy, 0, 0, //
+      0, 0, 1, 0, //
+      at.left - source.left * sx, at.top - source.top * sy, 0, 1,
+    ]);
+    final mode = repeat ? TileMode.repeated : TileMode.clamp;
+    canvas.save();
+    canvas.clipRect(repeat ? rect : at, doAntiAlias: repeat);
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, grain.opacity)
+        ..filterQuality = grain.filterQuality
+        ..shader = ImageShader(
+          tile,
+          mode,
+          mode,
+          place,
+          filterQuality: grain.filterQuality,
+        ),
+    );
+    canvas.restore();
+  }
+
   static ui.Image _make() {
     final random = math.Random(_seed);
     final side = tile * density;

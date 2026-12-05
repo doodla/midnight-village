@@ -82,9 +82,13 @@ class ViewerSocket:
         ):
             async_to_sync(work)(*args)
 
-    def deliver(self, index: int, group: str, message: dict[str, Any]) -> None:
+    def deliver(self, index: int, group: str, message: dict[str, Any]) -> bool:
+        """The layer's message, through the consumer's own handler, if it reaches this
+        socket (sent since it opened, to a group it joined): whether it did."""
         if index >= self.since and group in self.joined:
             self._run(self.consumer.dispatch, message)
+            return True
+        return False
 
     def beat(self) -> None:
         with self.table._capture_on_commit(execute=True):

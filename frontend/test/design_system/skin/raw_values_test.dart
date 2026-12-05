@@ -145,8 +145,8 @@ class _Numbers extends RecursiveAstVisitor<void> {
     AstNode? at = node;
     while (at != null) {
       final parent = at.parent;
-      if (parent is NamedExpression) {
-        if (_sizeNames.contains(parent.name.label.name)) return true;
+      if (parent is NamedArgument) {
+        if (_sizeNames.contains(parent.name.lexeme)) return true;
         at = parent;
         continue;
       }
@@ -187,7 +187,7 @@ String? _git(List<String> args) {
 /// Where this branch left the branch it is built on (tool/change_base.py), or
 /// null when git cannot say (no git, no origin/main).
 String? mergeBase() {
-  final r = Process.runSync('python3', ['../tool/change_base.py']);
+  final r = Process.runSync('uv', ['run', '--quiet', '../tool/change_base.py']);
   final found = r.exitCode == 0 ? (r.stdout as String).trim() : '';
   return found.isEmpty ? null : found;
 }

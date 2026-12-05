@@ -453,22 +453,22 @@ class TestOtherRequestsResent:
         assert snapshot(night) == before
         assert len(night.recorder.events) == events  # no second progress
 
-    def test_after_locking_any_other_vote_is_still_refused(self, make_p2) -> None:
+    def test_after_locking_a_pick_is_refused_and_a_lock_moves_it(self, make_p2) -> None:
         night = make_p2(LONE)
         night.start()
         to_vote(night)
         lock = staged(night, {"target_player_id": pid(night, "wolf"), "lock": True})
         send(night, "seer", "onuw:vote", lock)
 
-        other = staged(night, {"target_player_id": pid(night, "robber"), "lock": True})
         same_pick = staged(
             night, {"target_player_id": pid(night, "wolf"), "lock": False}
         )
-        for body in (other, same_pick):
-            reply = send(night, "seer", "onuw:vote", body)
-            assert reply.status_code == status.HTTP_409_CONFLICT
-            assert reply.data["code"] == "vote_locked"
-        assert night.role_of("seer").vote_target_id == pid(night, "wolf")
+        reply = send(night, "seer", "onuw:vote", same_pick)
+        assert reply.status_code == status.HTTP_409_CONFLICT
+        assert reply.data["code"] == "vote_locked"
+        other = staged(night, {"target_player_id": pid(night, "robber"), "lock": True})
+        assert send(night, "seer", "onuw:vote", other).status_code == status.HTTP_200_OK
+        assert night.role_of("seer").vote_target_id == pid(night, "robber")
 
     def test_a_resent_pick_stores_the_same_pick(self, make_p2) -> None:
         night = make_p2(LONE)
@@ -565,7 +565,7 @@ class TestLobbyRequestsResent:
         again = table.start()
 
         assert again.status_code == status.HTTP_400_BAD_REQUEST
-        assert table.lobby().games.count() == 1
+        assert Game.objects.filter(lobby=table.lobby()).count() == 1
 
     def test_a_resent_play_again_answers_alike(self, settings, db) -> None:
         from tests.onuw.test_play_again import Table
@@ -582,7 +582,7 @@ class TestLobbyRequestsResent:
         assert first.status_code == again.status_code == status.HTTP_200_OK
         assert first.data == again.data
         assert table.lobby().status == lobby.status
-        assert table.lobby().games.count() == 1
+        assert Game.objects.filter(lobby=table.lobby()).count() == 1
 
     @staticmethod
     def lobby_state(table) -> tuple:
@@ -912,10 +912,10 @@ def _play_seeded_game(make_p2, seed: int, prefix: str, *, resend: bool) -> dict:
     night = make_p2(roles)
     night.start()
     names = list(roles)
-    seat = {pid(night, n): i for i, n in enumerate(names)}
+    seat: dict[int | None, int] = {pid(night, n): i for i, n in enumerate(names)}
 
     def random_picks(who: str) -> list:
-        board = [player(night, n) for n in names if n != who]
+        board: list[dict[str, Any]] = [player(night, n) for n in names if n != who]
         board += [{"center_index": i} for i in range(3)] + [SELF]
         return rng.sample(board, rng.randint(0, 2))
 

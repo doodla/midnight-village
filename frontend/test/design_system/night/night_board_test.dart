@@ -1,7 +1,7 @@
 import '../../helpers/finger.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -21,6 +21,7 @@ import '../../helpers/component_sheet.dart';
 import '../../helpers/contract/contract_samples.dart';
 import '../../helpers/sheet/sheet_data.dart';
 import 'board_harness.dart';
+import '../../helpers/said.dart';
 
 // The night board's behaviour (first-time play spec, sections 3, 7 and 8),
 // on phones of the recorded games. night_layout_test.dart checks it looks
@@ -600,7 +601,7 @@ void main() {
       await board.pump(tester);
       await tapCard(tester, cleo.name);
       await _choose(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
       expect(lifted(tester), [cleo.name]);
       expect(
@@ -611,7 +612,7 @@ void main() {
       board.answer = () async => _answered('choose_submitted_seer');
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       await tester.pump();
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       expect(board.stages, [board.prompt.stage, board.prompt.stage]);
       expect(board.sent, [
         [PlayerPick(cleo.id)],
@@ -632,7 +633,7 @@ void main() {
         await board.pump(tester);
         await tapCard(tester, cleo.name);
         await _choose(tester);
-        expect(find.text(BannerCopy.notSent), findsNothing);
+        expect(said(BannerCopy.notSent), findsNothing);
         expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
       });
     }
@@ -646,7 +647,7 @@ void main() {
       await board.pump(tester);
       await tapCard(tester, cleo.name);
       await _choose(tester);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       expect(button(tester), ('See Cleo', ButtonPhase.ready));
       expect(lifted(tester), [cleo.name]);
     });
@@ -666,7 +667,7 @@ void main() {
       await tester.pumpWidget(board.build());
       late.complete(ChooseAnswer.notSent);
       await tester.pump();
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
     });
   });
 

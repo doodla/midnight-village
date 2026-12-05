@@ -9,6 +9,7 @@ import '../skin/dress.dart';
 import '../skin/skin.dart';
 import '../skin/paper_parts.dart';
 import 'fit_line.dart';
+import 'hanging_lantern.dart';
 import 'paper_grain.dart';
 
 part 'cut_title_layout.dart';
@@ -80,13 +81,15 @@ class CutTitle extends StatelessWidget {
         Semantics(
           header: true,
           label: text,
-          child: _CutLetters(
-            lines: text.split(RegExp(r'\s+')),
-            style: style,
-            parts: skin.parts.title,
-            face: ground.paper,
-            edge: ground.paperEdge,
-            ink: ground.shadow,
+          child: LanternEdge(
+            child: _CutLetters(
+              lines: text.split(RegExp(r'\s+')),
+              style: style,
+              parts: skin.parts.title,
+              face: ground.paper,
+              edge: ground.paperEdge,
+              ink: ground.shadow,
+            ),
           ),
         ),
         below,

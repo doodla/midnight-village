@@ -73,12 +73,18 @@ def ready(night: Night, who: str, value: bool, asked: Any = None):
     return send(night, who, "onuw:ready", staged(night, body))
 
 
+def _talk_token(game) -> str:
+    token = stage_token(game)
+    assert token is not None
+    return token.replace("vote.", "talk.")
+
+
 def row(night: Night, who: str) -> PlayerRole:
     return PlayerRole.objects.get(game=night.game, user=night.users[who])
 
 
 def voted_for(night: Night, who: str) -> int | None:
-    return row(night, who).vote_target_id  # type: ignore[attr-defined]
+    return row(night, who).vote_target_id
 
 
 @pytest.fixture
@@ -160,7 +166,7 @@ class TestVote:
         """An entry left by another stage (here written as if from the talk) is
         never compared: the vote starts afresh."""
         night = voting
-        talk_token = stage_token(night.game).replace("vote.", "talk.")
+        talk_token = _talk_token(night.game)
         PlayerRole.objects.filter(pk=row(night, "seer").pk).update(
             asked={"vote": [talk_token, 10**12]}
         )
@@ -171,8 +177,8 @@ class TestVote:
         assert voted_for(night, "seer") == pid(night, "robber")
 
     def test_after_the_lock_the_old_rule_still_answers(self, voting) -> None:
-        """Locked is final whatever ``asked`` says: another pick, older or newer,
-        is ``vote_locked``; the same lock again is the same 200."""
+        """After the lock a pick, older or newer, is ``vote_locked`` whatever
+        ``asked`` says; the same lock again is the same 200."""
         night = voting
         assert vote(night, "seer", "wolf", 2000, lock=True).status_code == 200
 
@@ -192,7 +198,7 @@ class TestVote:
         body = {
             "target_player_id": pid(night, "robber"),
             "lock": False,
-            "stage": stage_token(night.game).replace("vote.", "talk."),
+            "stage": _talk_token(night.game),
             "asked": 1000,
         }
 
@@ -342,7 +348,7 @@ class TestReady:
         night = voting
         body = {
             "ready": True,
-            "stage": stage_token(night.game).replace("vote.", "talk."),
+            "stage": _talk_token(night.game),
             "asked": 1,
         }
         reply = send(night, "seer", "onuw:ready", body)

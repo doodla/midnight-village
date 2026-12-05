@@ -5,7 +5,8 @@
 /// - `current_wave` is an INT: the night window (1 = Doppelganger, 2 = everyone
 ///   else), 0 outside night. Log entries carry `wave` = the order group (1-4).
 /// - `team` ∈ {"werewolf","village","neutral"} (Tanner = "neutral").
-/// - `votes` includes EVERY player as a key (null = not voted / abstained).
+/// - `votes` includes EVERY player as a key (null = not voted, or no one);
+///   `vote_no_one` too (true = a pick or vote for no one).
 /// - `winning_teams` (in results) is a list of lowercase tokens ⊂
 ///   {"village","werewolf","tanner"}, asserted as a SET.
 ///
@@ -22,6 +23,7 @@ class DebugOracleState {
     required this.players,
     required this.nightActionsLog,
     required this.votes,
+    required this.voteNoOne,
     required this.results,
   });
 
@@ -45,6 +47,9 @@ class DebugOracleState {
       votes: votesRaw.map(
         (key, value) => MapEntry(int.parse(key), value as int?),
       ),
+      voteNoOne: (json['vote_no_one'] as Map<String, dynamic>).map(
+        (key, value) => MapEntry(int.parse(key), value as bool),
+      ),
       // Null until the results.
       results: resultsRaw == null
           ? null
@@ -59,8 +64,11 @@ class DebugOracleState {
   final List<DebugOraclePlayer> players;
   final List<DebugNightAction> nightActionsLog;
 
-  /// Every player id → their vote target (null = not voted / abstained).
+  /// Every player id → their vote target (null = not voted, or no one).
   final Map<int, int?> votes;
+
+  /// Every player id → whether their pick or vote is for no one.
+  final Map<int, bool> voteNoOne;
   final DebugOracleResults? results;
 
   DebugOraclePlayer playerById(int userId) =>

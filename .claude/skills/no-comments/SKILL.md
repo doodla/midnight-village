@@ -8,14 +8,14 @@ description: At hand-over, sort the comments a change adds, edits or makes untru
 Scope: the comments on the lines your change adds or edits, and the comments it makes
 untrue. Never the rest of the repo; never generated files. Carry on without approval.
 
-1. **List the files**: `python3 tool/comment_rows.py --files`. It reads your working tree
+1. **List the files**: `uv run tool/comment_rows.py --files`. It reads your working tree
    against the main it was built on (`--range A..B` for commits, `-- <paths>` to narrow) and
    prints each file with the lines where the change added a comment, generated files left out.
 2. **Sort each file yourself**: read `.claude/skills/no-comments/sorter.md` once (its rules
    live there only), then per file write its rows to an answer file in your scratchpad. A
    helper has no Agent tool, so no sorter can be sent.
 3. **Check the answers**: run
-   `python3 tool/comment_rows.py <answer files>` with the same range and paths. It drops a row
+   `uv run tool/comment_rows.py <answer files>` with the same range and paths. It drops a row
    whose quotes are not where it says, lists comments no row judged, never deletes an
    always-kept line (a `Guard file` marker, a generated header, a spec link, a licence) or a
    suppression, gives the same words one verdict, and prints the counts and the applied,

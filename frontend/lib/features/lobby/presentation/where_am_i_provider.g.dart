@@ -29,7 +29,7 @@ part of 'where_am_i_provider.dart';
 /// nothing: the server has said it already.
 
 @ProviderFor(myTable)
-const myTableProvider = MyTableProvider._();
+final myTableProvider = MyTableProvider._();
 
 /// Where this player sits (`GET /me/table/`): the first fetch of a cold
 /// start, fetched again (invalidated) when the seat may have changed (play
@@ -74,7 +74,7 @@ final class MyTableProvider
   /// answer: a table started or joined, a deal, play again; or an event:
   /// `game_started`, `play_again`) takes that seat ([SeatSeed]) and sends
   /// nothing: the server has said it already.
-  const MyTableProvider._()
+  MyTableProvider._()
     : super(
         from: null,
         argument: null,
@@ -102,12 +102,12 @@ final class MyTableProvider
 String _$myTableHash() => r'794cec43d958ef27b319bae7eac25cc548c60321';
 
 @ProviderFor(seatSeed)
-const seatSeedProvider = SeatSeedProvider._();
+final seatSeedProvider = SeatSeedProvider._();
 
 final class SeatSeedProvider
     extends $FunctionalProvider<SeatSeed, SeatSeed, SeatSeed>
     with $Provider<SeatSeed> {
-  const SeatSeedProvider._()
+  SeatSeedProvider._()
     : super(
         from: null,
         argument: null,

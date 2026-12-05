@@ -101,8 +101,10 @@ void main() {
       expect(r.button.label, NightCopy.chosen);
       await r.shoot('chosen');
 
-      // The rest of the table chooses; the window closes; the talk.
-      await r.api(() => r.everyoneElse((p) => r.choose(p, [])));
+      await r.tableMovesOn(
+        broughtAResult: true,
+        () => r.everyoneElse((p) => r.choose(p, [])),
+      );
       await r.ui.pumpUntil(r.shows<TalkScreen>, reason: 'the talk');
       await r.shoot('talk');
 
@@ -191,8 +193,8 @@ void main() {
 
       // Nobody else has anything to choose in window 1 (they send nothing);
       // the window ends with her follow-up, or on its timer where it has a
-      // fixed length.
-      await r.api(() async {
+      // fixed length. Her result stays on the board until she touches it.
+      await r.tableMovesOn(broughtAResult: true, () async {
         await r.everyoneElse((p) => r.choose(p, []));
         if ((await t.controller.oracle()).currentWave == 1) {
           expect(await t.controller.fireTimer(TimerKey.wave(1)), isTrue);
@@ -214,11 +216,10 @@ void main() {
 
       final results = (await r.api(() => t.me(alice)))['night_results'] as List;
       expect(results.first['revealed_info']['target_name'], 'Bob');
-      expect(
-        (results.last['revealed_info']['roles'] as List).toSet(),
-        {'Werewolf', 'Tanner'},
-        reason: 'her copied Seer looked at Left and Right',
-      );
+      expect((results.last['revealed_info']['roles'] as List).toSet(), {
+        'Werewolf',
+        'Tanner',
+      }, reason: 'her copied Seer looked at Left and Right');
       await r.talkAndVote(t, accuse: 'Bob');
     });
   });

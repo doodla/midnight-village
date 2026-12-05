@@ -4,8 +4,9 @@ import 'sheet_data.dart';
 
 // Every night My night's picture story tells, each a RECORDED talk `/me/`
 // (contract_samples/http/game/me_discussion_choose_*, the talk of game 7,
-// five at the table, and game 8, nine with the Doppelganger, and the story
-// scenarios of backend/tests/contract/story_scenarios.py), by the name a
+// five at the table, and game 8, nine with the Doppelganger, the story
+// scenarios of backend/tests/contract/story_scenarios.py and the pass table
+// of pass_scenarios.py), by the name a
 // test or a picture gives it. Nothing here is hand-built. The one change a
 // test makes to a recording is `withLongNames`: names are display data, so a
 // long-name check renames the players of a recording (off the contract in
@@ -23,6 +24,7 @@ final nightSamples = <String, String>{
   'seer-timed-out': 'me_discussion_choose_seer_timed_out',
   'troublemaker': 'me_discussion_choose_troublemaker',
   'robber': 'me_discussion_choose_robber',
+  'robber-kept': 'me_discussion_choose_robber_keeps',
   'werewolf-pair': 'me_discussion_choose_werewolf_pack',
   'werewolf-lone-looked': 'me_discussion_choose_werewolf_lone',
   'werewolf-lone': 'me_talk_untimed',
@@ -49,7 +51,7 @@ final nightSamples = <String, String>{
   'doppelganger-mason': 'me_discussion_choose_doppelganger_mason',
   'doppelganger-hunter': 'me_discussion_choose_doppelganger_hunter',
   'doppelganger-tanner': 'me_discussion_choose_doppelganger_tanner',
-  'doppelganger-nothing': 'me_discussion_choose_doppelganger_look_timed_out',
+  'doppelganger-timed-out': 'me_discussion_choose_doppelganger_look_timed_out',
 };
 
 /// Every night, by name: the recorded talk `/me/` that tells it (a new copy

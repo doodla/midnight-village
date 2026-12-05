@@ -74,8 +74,7 @@ def _job_grace_expired(game_id: str, user_id: int) -> None:
 
 def latest_game(lobby: Lobby) -> Game | None:
     """The lobby's current game: its newest one."""
-    # pyrefly: ignore [missing-attribute]
-    return lobby.games.order_by("-created_at", "-id").first()
+    return Game.objects.filter(lobby=lobby).order_by("-created_at", "-id").first()
 
 
 def report_game_presence(game_id: Any, user_id: int, connected: bool) -> None:

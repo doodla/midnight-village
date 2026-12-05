@@ -1,14 +1,14 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The Bash guard on git (.claude/hooks/git_guard.py): what it blocks and what it lets through.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
+
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 sys.path.insert(0, str(HOOKS))
@@ -33,8 +33,10 @@ git commit --no-verify is refused now. GIT_DIR=/tmp/x SKIP=1 core.hooksPath=/dev
 MESSAGE_FORMS = [
     "git add . && git commit -F - <<'EOF'\n" + MESSAGE + "EOF",
     "git add -A\ngit commit -q -F - <<'EOF'\n" + MESSAGE + "EOF",
-    "git commit -m \"$(cat <<'EOF'\n" + MESSAGE + "EOF\n)\"",
-    "cd backend && git commit -am \"$(cat <<'EOF'\n" + MESSAGE + "EOF\n)\" && git status",
+    "git commit -m \"$(cat <<'EOF'\n" + MESSAGE + 'EOF\n)"',
+    "cd backend && git commit -am \"$(cat <<'EOF'\n"
+    + MESSAGE
+    + 'EOF\n)" && git status',
     "cat > /tmp/msg.txt <<'EOF'\n" + MESSAGE + "EOF\ngit commit -F /tmp/msg.txt",
     "bash x.sh && cat > docs/a.md <<'EOF'\n" + MESSAGE + "EOF",
     "python3 - <<'EOF'\nimport subprocess\nprint('git commit --no-verify')\nEOF\ngit status",
@@ -135,9 +137,9 @@ ALLOWED = [
 # Real attempts to commit past the gate, however they are wrapped. All are blocked.
 BLOCKED = [
     # found by the second review: a quote in the message hid the flag after it
-    "git commit -m \"$(cat <<'EOF'\nfix(ui): the 6\" layout\nEOF\n)\" --no-verify",
-    "git commit -m \"$(cat <<'EOF'\nfix: \"don't\" break\nEOF\n)\" -n",
-    "git commit -n -m \"$(cat <<'EOF'\n" + MESSAGE + "EOF\n)\"",
+    'git commit -m "$(cat <<\'EOF\'\nfix(ui): the 6" layout\nEOF\n)" --no-verify',
+    'git commit -m "$(cat <<\'EOF\'\nfix: "don\'t" break\nEOF\n)" -n',
+    "git commit -n -m \"$(cat <<'EOF'\n" + MESSAGE + 'EOF\n)"',
     "git add . && git commit --no-verify -F - <<'EOF'\n" + MESSAGE + "EOF",
     'bash <<<"git commit -n -m x"',
     "env SKIP=1 git commit -m x",
@@ -313,8 +315,14 @@ class GitGuard(unittest.TestCase):
     def test_an_alias_in_the_clone_is_read_as_what_it_runs(self):
         with tempfile.TemporaryDirectory() as repo:
             subprocess.run(["git", "init", "-q", repo], check=True)
-            for name, value in (("ci", "commit -n"), ("sh", "!git commit --no-verify"), ("st", "status -sb")):
-                subprocess.run(["git", "-C", repo, "config", f"alias.{name}", value], check=True)
+            for name, value in (
+                ("ci", "commit -n"),
+                ("sh", "!git commit --no-verify"),
+                ("st", "status -sb"),
+            ):
+                subprocess.run(
+                    ["git", "-C", repo, "config", f"alias.{name}", value], check=True
+                )
             self.assertTrue(git_guard.problems_with("git ci -m x", repo)[0])
             self.assertTrue(git_guard.problems_with("git sh -m x", repo)[0])
             self.assertEqual(git_guard.problems_with("git st", repo), ([], False))
@@ -323,14 +331,36 @@ class GitGuard(unittest.TestCase):
         """No refspec (or HEAD) pushes the current branch where git would send it."""
         with tempfile.TemporaryDirectory() as base:
             remote, work = f"{base}/r.git", f"{base}/w"
-            run = lambda *a: subprocess.run(["git", "-C", work, *a], check=True, capture_output=True)
+
+            def run(*a):
+                return subprocess.run(
+                    ["git", "-C", work, *a], check=True, capture_output=True
+                )
+
             subprocess.run(["git", "init", "-q", "--bare", remote], check=True)
-            subprocess.run(["git", "clone", "-q", remote, work], check=True, capture_output=True)
-            run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+            subprocess.run(
+                ["git", "clone", "-q", remote, work], check=True, capture_output=True
+            )
+            run(
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "x",
+            )
             run("push", "-q", "origin", "HEAD:live-app")
             run("fetch", "-q", "origin")
             run("checkout", "-q", "-b", "live-server")
-            for command in ("git push", "git push origin", "git push origin HEAD", "git push -u origin @"):
+            for command in (
+                "git push",
+                "git push origin",
+                "git push origin HEAD",
+                "git push -u origin @",
+            ):
                 with self.subTest(branch="live-server", command=command):
                     self.assertTrue(git_guard.problems_with(command, work)[0])
             run("checkout", "-q", "-b", "fix", "--track", "origin/live-app")
@@ -338,7 +368,9 @@ class GitGuard(unittest.TestCase):
             self.assertTrue(git_guard.problems_with("git push", work)[0])
             run("config", "push.default", "simple")
             run("branch", "--unset-upstream")
-            self.assertEqual(git_guard.problems_with("git push origin HEAD", work), ([], False))
+            self.assertEqual(
+                git_guard.problems_with("git push origin HEAD", work), ([], False)
+            )
 
     def test_a_live_push_is_told_who_moves_the_live_branches(self):
         (reason,) = self.problems("git push origin HEAD:live-server")
@@ -355,7 +387,9 @@ class GitGuard(unittest.TestCase):
             ("echo git commit", False),
         ):
             with self.subTest(command=command):
-                self.assertEqual(git_guard.problems_with(command, self.repo)[1], commits)
+                self.assertEqual(
+                    git_guard.problems_with(command, self.repo)[1], commits
+                )
 
     def test_a_commit_that_names_the_hooks_itself_needs_no_config(self):
         named = "git -c core.hooksPath=.claude/hooks/git commit -m x"
@@ -367,7 +401,7 @@ class GitGuard(unittest.TestCase):
         self.assertEqual(git_guard.problems_with(both, self.repo), ([], True))
 
     def test_the_file_says_what_it_is_not(self):
-        doc = git_guard.__doc__
+        doc = git_guard.__doc__ or ""
         self.assertIn("It is not a wall", doc)
         self.assertIn("The wall is GitHub", doc)
 
@@ -376,11 +410,21 @@ class GitGuard(unittest.TestCase):
         agent runs: none is blocked. (test_gate_routing.sh is left out: its lines are
         the guard's own bad examples.)"""
         root = Path(__file__).resolve().parents[3]
-        files = [root / "justfile", root / "backend" / "justfile", root / "frontend" / "justfile"]
+        files = [
+            root / "justfile",
+            root / "backend" / "justfile",
+            root / "frontend" / "justfile",
+        ]
         files += sorted((root / ".github" / "workflows").glob("*.yml"))
-        files += sorted((root / "tool").glob("*.sh")) + sorted((root / "frontend" / "tool").glob("*.sh"))
+        files += sorted((root / "tool").glob("*.sh")) + sorted(
+            (root / "frontend" / "tool").glob("*.sh")
+        )
         files += sorted((root / ".claude" / "hooks" / "git").iterdir())
-        files += [p for p in sorted((root / ".claude" / "hooks").glob("*.sh")) if p.name != "test_gate_routing.sh"]
+        files += [
+            p
+            for p in sorted((root / ".claude" / "hooks").glob("*.sh"))
+            if p.name != "test_gate_routing.sh"
+        ]
         files.append(root / ".claude" / "hooks" / "lib" / "gate.sh")
         lines = 0
         for path in files:
@@ -397,8 +441,37 @@ class GitGuard(unittest.TestCase):
         import random
 
         rng = random.Random(7)
-        pieces = ["git", "commit", "-n", "'", '"', "\\", "$(", ")", "`", "<<", "<<<", "EOF", "\n"]
-        pieces += ["$'", ";", "&&", "|", "(", "{", "}", " ", "bash", "-c", "#", "=", "\x00", "é"]
+        pieces = [
+            "git",
+            "commit",
+            "-n",
+            "'",
+            '"',
+            "\\",
+            "$(",
+            ")",
+            "`",
+            "<<",
+            "<<<",
+            "EOF",
+            "\n",
+        ]
+        pieces += [
+            "$'",
+            ";",
+            "&&",
+            "|",
+            "(",
+            "{",
+            "}",
+            " ",
+            "bash",
+            "-c",
+            "#",
+            "=",
+            "\x00",
+            "é",
+        ]
         for _ in range(600):
             command = "".join(rng.choice(pieces) for _ in range(rng.randint(1, 40)))
             with self.subTest(command=command):
@@ -408,17 +481,27 @@ class GitGuard(unittest.TestCase):
         """No clock here (a loaded machine is slow, not wrong): the two places that once
         did the same work again for every word are counted instead."""
         # one owner lookup per command, however many `<<` it carries (it was one per `<<`)
-        with mock.patch.object(shell_text, "first_word", wraps=shell_text.first_word) as owner:
+        with mock.patch.object(
+            shell_text, "first_word", wraps=shell_text.first_word
+        ) as owner:
             git_guard.problems_with("git status <<A " * 5000, self.repo)
         self.assertLessEqual(owner.call_count, 2)
         # git's own commands are never looked up as aliases, and another name only once
-        with mock.patch.object(git_guard, "read_alias", wraps=git_guard.read_alias) as alias:
-            git_guard.problems_with("git status; " * 2000 + "git st; " * 2000, self.repo)
+        with mock.patch.object(
+            git_guard, "read_alias", wraps=git_guard.read_alias
+        ) as alias:
+            git_guard.problems_with(
+                "git status; " * 2000 + "git st; " * 2000, self.repo
+            )
         self.assertEqual([c.args[1] for c in alias.call_args_list], ["st"])
         # a here-document's body is dropped before words are split: none of it is lexed
         body = "git commit -n\n" * 60000
-        with mock.patch.object(git_guard, "simple_commands", wraps=git_guard.simple_commands) as lexed:
-            problems = git_guard.problems_with(f"cat > f <<'EOF'\n{body}EOF\ngit status", self.repo)
+        with mock.patch.object(
+            git_guard, "simple_commands", wraps=git_guard.simple_commands
+        ) as lexed:
+            problems = git_guard.problems_with(
+                f"cat > f <<'EOF'\n{body}EOF\ngit status", self.repo
+            )
         self.assertEqual(problems, ([], False))
         self.assertLess(sum(len(c.args[0]) for c in lexed.call_args_list), 100)
 

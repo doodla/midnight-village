@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """What a break's run proved (tool/prove_guards.py): killed, survived, or broken.
 
 A break is killed only when a NAMED killer test fails an assertion, and (backend) the
@@ -44,7 +43,7 @@ def backend(code: int, junit: str | None, killers: list[str], expect: str = ""):
     if code != 1 or not junit:
         return "broken", set(), f"pytest ended with {code}: no test failed an assertion"
     failed: set[str] = set()
-    for case in ElementTree.fromstring(junit).iter("testcase"):
+    for case in ElementTree.fromstring(junit).iter("testcase"):  # noqa: S314 (our own test run's report)
         where = case.get("classname", "")
         for kind in ("error", "failure"):
             for node in case.iter(kind):
@@ -103,14 +102,26 @@ def guardrails(code: int, output: str, killer: str):
     return "killed", {killer}, ""
 
 
-def flutter(code: int, output: str, killer: str):
+def flutter(code: int, output: str, killer: str, expect: str = ""):
     if code == 0:
         return "survived", set(), ""
     if any(mark in output for mark in FLUTTER_UNBUILT):
         return "broken", set(), "the test file did not build"
     if not any(mark in output for mark in FLUTTER_JUDGED):
         return "broken", set(), "no expectation failed"
+    if expect and _words(expect) not in _words(output):
+        return (
+            "broken",
+            set(),
+            f"a test failed, but not as the break names ({expect!r})",
+        )
     return "killed", {killer}, ""
+
+
+def _words(text: str) -> str:
+    """[text] with every run of spaces and line ends one space: flutter wraps a failure
+    at about 100 columns, anywhere in the line a break names."""
+    return " ".join(text.split())
 
 
 def command(code: int, output: str, expect: str, killer: str):
@@ -123,3 +134,14 @@ def command(code: int, output: str, expect: str, killer: str):
             f"the command failed without saying {expect!r} (exit {code})",
         )
     return "killed", {killer}, ""
+
+
+ERROR_LINE = re.compile(r"^(E {2,}\S|\w*(Error|Exception)\b|ERROR\b|error:|fatal:)")
+
+
+def first_errors(output: str, count: int = 4) -> list[str]:
+    """The first lines that say what went wrong (pytest's `E   `, an exception, `error:`),
+    or the first lines when none does: the last lines are a summary of the stop, not why."""
+    lines = [line.strip()[:200] for line in output.splitlines() if line.strip()]
+    said = [line for line in lines if ERROR_LINE.match(line)]
+    return (said or lines)[:count]

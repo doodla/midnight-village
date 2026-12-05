@@ -405,11 +405,10 @@ void main() {
         final bundled = assets
             .where((path) => path.startsWith('${art.folder}/scenes/'))
             .toSet();
-        expect(
-          bundled,
-          {...declared, ...held},
-          reason: 'a picture nothing draws is dead, or held (ArtSet.held)',
-        );
+        expect(bundled, {
+          ...declared,
+          ...held,
+        }, reason: 'a picture nothing draws is dead, or held (ArtSet.held)');
         expect(CardBack.values, hasLength(5));
       });
 
@@ -514,6 +513,22 @@ void main() {
         expect(SliceArt.frame.ends.left, closeTo(18.8, 0.1));
         expect(SliceArt.bannerRed.slice, SliceArt.banner.slice);
         expect(SliceArt.bannerTall.top, greaterThan(0));
+      });
+
+      test('every piece of the dawn is in the bundle at its declared size, '
+          'and no other file is', () async {
+        final art = skin.art;
+        final declared = <String>{};
+        for (final piece in DawnPiece.values) {
+          final picture = art.dawn(piece);
+          declared.add(picture.path);
+          expect(assets, contains(picture.path));
+          expect(await _pixels(picture.path), piece.pixels, reason: piece.file);
+        }
+        final bundled = assets
+            .where((path) => path.startsWith('${art.folder}/dawn/'))
+            .toSet();
+        expect(bundled, declared, reason: 'a piece nothing declares');
       });
 
       test('every layer of a layered scene is in the bundle at the size its '

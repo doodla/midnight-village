@@ -5,18 +5,21 @@
 # this job runs the whole backend side, against a real PostgreSQL (the tests require
 # it for parity with production), by calling the root recipes (the checks are
 # defined once, in the justfiles):
-#   just check   (ruff lint + format check + pyrefly + makemigrations --check, then
+#   just check   (ruff lint + format check + ty + makemigrations --check, then
 #                 the instruction-link check)
 #   just test    (pytest with the coverage floor of 80%, which includes the contract
 #                 samples being up to date, then the migration tests against the
 #                 real migrations, then the .claude/ guardrail, gate-routing and
 #                 workflow tests)
-#   just prove-guards   (each deliberate break of the server and the tools, in a copy of
-#                 the tree, fails the tests of the guard that holds its promise)
+#   just prove-guards --reached   (each deliberate break of the server and the tools the
+#                 change reaches, every one at night, fails its guard's tests)
 #   just previous-build-check   (when a migration is in the change: main's tests on
 #                 the database this change's migrations build)
+# and, as a job of its own beside it (the tiers a plain run leaves out, backend/tests/tiers.py):
+#   just test-privacy-wide   (the viewers' two-deal games)
 #
-# Required check: "Backend Checks" (the Flutter ones are listed in flutter-tests.yml).
+# Required check: "Backend Checks", which passes only when both jobs ran and passed
+# (the Flutter ones are listed in flutter-tests.yml).
 # No paths filter: a required check that does not start would block the merge for ever.
 
 name: Backend Tests
@@ -26,9 +29,13 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
-    # `edited`: the guard-edits step reads the description, so fixing it re-runs the check.
+    # `edited`: the guard-edits and prove-guards steps read the description, so fixing it
+    # re-runs the check (test_workflows.py).
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
+  # every break once a night, not only those a change reaches (main-red.yml says a failure)
+  schedule:
+    - cron: "17 3 * * *"
 
 # A newer push to the same pull request cancels the run still in progress (never on main).
 concurrency:
@@ -37,7 +44,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend Checks
+    name: Backend checks and tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -76,7 +83,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # The database's own log is dumped at the end of the job, errors our tests cause
       # on purpose included, and buried what failed. It keeps quiet here.
@@ -87,11 +94,12 @@ jobs:
             -c "SELECT pg_reload_conf()"
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.12"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
@@ -110,11 +118,14 @@ jobs:
           PYTEST_ADDOPTS: --junitxml=build/junit.xml
         run: just test
 
-      # Each of the server's and the tools' deliberate breaks, in a copy of the tree,
-      # must fail its guard's tests; every guard file must kill one (tool/prove_guards.py).
+      # Each deliberate break of the server and the tools this change reaches (every one
+      # at night), in a copy of the tree, must fail its guard's tests (tool/prove_guards.py).
+      # It reads the description too: a break removed or left surviving is named there.
       - name: The guards bite
         if: ${{ !cancelled() }}
-        run: just prove-guards --runner backend,guardrails,cmd
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: just prove-guards --runner backend,guardrails,cmd --reached
 
       # A pull request that edits a guard test (a rule held for the whole app) must
       # say so and why in its description. Does nothing on a push to main.
@@ -142,3 +153,81 @@ jobs:
           tool/failed_tests.py junit backend/build/junit.xml
           # No test failed, or not only a test: what the guard-edits step said.
           if [ -s backend/build/guard-edits.txt ]; then echo; cat backend/build/guard-edits.txt; fi
+
+  # The tiers a plain run leaves out (backend/tests/tiers.py), on a machine of their own so
+  # the wall is no slower; backend/tests/test_left_out_runs_on_github.py fails if a tier
+  # is run by no job "Backend Checks" needs.
+  privacy-wide:
+    name: Backend privacy cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: localhost
+      DB_PORT: "5432"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Quiet the database's own log
+        run: |
+          docker exec "$(docker ps -q --filter ancestor=postgres:16)" \
+            psql -U postgres -c "ALTER SYSTEM SET log_min_messages = 'panic'" \
+            -c "SELECT pg_reload_conf()"
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: just install
+
+      - name: The viewers' two-deal games
+        env:
+          PYTEST_ADDOPTS: --junitxml=build/junit.xml
+        run: just test-privacy-wide
+
+      - name: What failed
+        if: failure()
+        run: tool/failed_tests.py junit backend/build/junit.xml
+
+  # The required check: both jobs above run side by side, and this passes only when each
+  # ran and passed (a part that failed, was cancelled or was skipped fails it; `always()`
+  # makes it run when one did not, as GitHub counts a skipped required check as passed).
+  backend-checks:
+    name: Backend Checks
+    needs: [backend, privacy-wide]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both parts ran and passed
+        env:
+          CHECKS: ${{ needs.backend.result }}
+          PRIVACY: ${{ needs.privacy-wide.result }}
+        run: |
+          echo "checks and tests: $CHECKS; privacy cases: $PRIVACY"
+          [ "$CHECKS" = "success" ]
+          [ "$PRIVACY" = "success" ]

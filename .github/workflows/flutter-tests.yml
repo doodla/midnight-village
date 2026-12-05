@@ -4,13 +4,13 @@
 # green, and the commit gate on a builder's machine only runs what takes seconds. So
 # this workflow runs every frontend check, as independent parallel jobs (a failure in
 # one does NOT skip the others). Each job only calls `just` recipes: the checks are
-# defined once, in frontend/justfile. Flutter is pinned to one exact version in every
-# job (see flutter-version).
+# defined once, in frontend/justfile. Flutter is the exact version in
+# frontend/pubspec.yaml (environment: flutter), in every job (flutter-version-file).
 #
 # Required checks (the job names; docs/dev/running-the-work.md has the settings call):
 #   "Analyze and Format", "Release has no debug toolbar", "Widget Tests",
 #   "Golden Tests", "Screens strict at 360", "Screens strict at 390",
-#   "Integration Tests", "End-to-end Harness", "Web page smoke"
+#   "Integration Tests", "End-to-end Harness", "Web page smoke", "Android build"
 # (the backend's is in backend-tests.yml: "Backend Checks"). No job has a paths
 # filter: a required check that does not start would block the merge for ever.
 #
@@ -31,12 +31,17 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
+    # `edited`: the prove-guards step reads the description, so fixing it re-runs the check.
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
     inputs:
       update_goldens:
         description: "Regenerate golden baselines"
         type: boolean
         default: false
+  # every app break once a night, not only those a change reaches
+  schedule:
+    - cron: "17 3 * * *"
 
 # A newer push to the same pull request cancels the run still in progress (never on main).
 concurrency:
@@ -50,25 +55,30 @@ jobs:
   static-checks:
     name: Analyze and Format
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A change that reaches every guard proves all 80 breaks: 13+ min (#364).
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -85,11 +95,13 @@ jobs:
       - name: Generated code is current
         run: just gen-check
 
-      # Each of the app's deliberate breaks, in a copy of the tree, must fail its
-      # guard's tests (tool/breaks_app.py; the server's run in "Backend Checks").
+      # Each app break this change reaches (every one at night), in a copy of the tree,
+      # must fail its guard's tests (tool/breaks_app.py; the server's: "Backend Checks").
       - name: The app's guards bite
         if: ${{ !cancelled() }}
-        run: just prove-guards --runner flutter
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: just prove-guards --runner flutter --reached
 
   # ─── Release has no debug toolbar ──────────────────────────────────────────
   # Builds the web app with no --dart-define (what a forgotten flag gives) and
@@ -104,24 +116,90 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Bare build has no debug toolbar
         run: just check-release
+
+  # The Android app: the release APKs build with the pinned Flutter and Android tools,
+  # and are signed by the committed release key (fingerprint against assetlinks.json).
+  # The publish after a merge (android-download.yml) builds the same way.
+  android-build:
+    name: Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      API_ORIGIN: https://midnight-village-anthelion.vercel.app
+      PUBLIC_ORIGIN: https://midnight-village-app-anthelion.vercel.app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: "temurin"
+          java-version: "17"
+          # Gradle's downloads (plugins, Kotlin, AndroidX) kept between runs, keyed on
+          # the Gradle files: a refused download (Maven Central's 429) holds no deploy.
+          cache: gradle
+
+      # The NDK and CMake the Android build installs into the SDK, kept between runs
+      # (about a gigabyte each run otherwise); keyed on what decides their versions.
+      - name: Where the Android SDK is
+        id: sdk
+        run: echo "home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the NDK and CMake
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ${{ steps.sdk.outputs.home }}/ndk
+            ${{ steps.sdk.outputs.home }}/cmake
+          key: android-ndk-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml', 'frontend/android/**/*.kts', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: frontend/pubspec.yaml
+          cache: true
+          cache-key: "flutter-:version:-:os:"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Release APKs build and are signed by the release key
+        run: just android-check
 
   # ─── Widget Tests ──────────────────────────────────────────────────────────
   # In three parts side by side (`flutter test --total-shards 3`): the suite is
@@ -141,7 +219,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # The asset test compares the bundle with what main holds (a removed
       # picture an open app still asks for): it needs main's file list. The
@@ -153,19 +231,22 @@ jobs:
           git fetch --no-tags $deepen origin +refs/heads/main:refs/remotes/origin/main
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          # Pinned to the exact version frontend/pubspec.lock was resolved with.
-          # A floating "stable" moves on without warning and, once it passed what
-          # the lockfile supports, failed `flutter pub get` in every job. Bump it
-          # here (every job) together with the lockfile.
-          flutter-version: "3.38.10"
-          channel: "stable"
+          # The exact version frontend/pubspec.yaml pins (environment: flutter), the
+          # one place it is written: a floating "stable" once moved past what the
+          # lockfile supports and failed `flutter pub get` in every job.
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -212,18 +293,22 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -236,11 +321,11 @@ jobs:
       - name: The copy page
         if: ${{ always() && matrix.width == 390 }}
         working-directory: .
-        run: python3 tool/copy_page.py --out copy.md
+        run: uv run tool/copy_page.py --out copy.md
 
       - name: Upload the copy page
         if: ${{ always() && matrix.width == 390 }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: copy-page
           path: copy.md
@@ -248,7 +333,7 @@ jobs:
 
       - name: Upload the screens
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: screens-${{ matrix.width }}
           path: frontend/build/screens/
@@ -266,18 +351,22 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get
@@ -289,7 +378,7 @@ jobs:
 
       - name: Upload regenerated Linux baselines
         if: inputs.update_goldens == true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-golden-baselines
           path: frontend/test/design_system/goldens/
@@ -306,7 +395,7 @@ jobs:
 
       - name: Upload golden diff artifacts
         if: failure() && steps.golden-tests.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: golden-diff-report
           path: |
@@ -326,25 +415,29 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       # `flutter drive` on the web needs a WebDriver server listening on :4444.
       # Installing Chrome alone is not enough: without a matching chromedriver
       # the run stops with "Unable to start a WebDriver session for web testing".
       - name: Install Chrome and a matching ChromeDriver
         id: setup-chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: stable
           install-chromedriver: true
@@ -375,7 +468,7 @@ jobs:
 
       - name: Upload ChromeDriver log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chromedriver-log
           path: frontend/chromedriver.log
@@ -384,7 +477,7 @@ jobs:
 
       - name: Upload integration test screenshots
         if: failure() && steps.integration-tests.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: integration-test-screenshots
           path: frontend/integration_test/screenshots/
@@ -423,10 +516,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       # The database's own log is dumped at the end of the job, errors our tests cause
       # on purpose included, and buried what failed. It keeps quiet here.
@@ -437,18 +530,18 @@ jobs:
             -c "SELECT pg_reload_conf()"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.12"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install backend dependencies
         run: just install
@@ -462,7 +555,7 @@ jobs:
 
       - name: Upload failures and filmstrips
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: harness-filmstrips
           path: frontend/integration_test/screenshots/
@@ -476,35 +569,42 @@ jobs:
         run: tool/failed_tests.py flutter frontend/build/harness-report.jsonl
 
   # ─── Web page smoke ────────────────────────────────────────────────────────
-  # The built web page in Chromium, served as Vercel serves it: a first visit
-  # loads without waiting for the service worker, a return is served by it,
-  # and a second build served in its place runs on its first open (a deploy).
+  # The Vercel build as Vercel runs it, then the built page in Chromium, served as
+  # Vercel serves it: a first visit loads without waiting for the service worker, a
+  # return is served by it, and a second build served in its place runs on its first
+  # open (a deploy), each drawing with WebAssembly on its own thread; the JavaScript
+  # build where the WebAssembly one cannot run or fails to start; a phone on main's
+  # JavaScript-only deploy opens the new one.
   # `just web-smoke` (frontend/tool/web_smoke/), the same recipe as local.
   web-smoke:
     name: Web page smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -514,5 +614,6 @@ jobs:
       - name: Install Playwright and Chromium
         run: just web-smoke-setup
 
+      # The Vercel build itself (tool/vercel_build.sh), then the web smoke on what it built.
       - name: Web page smoke
         run: just web-smoke

@@ -34,12 +34,23 @@ import os
 import sys
 
 import httpx
+from playwright.async_api import async_playwright
+
 import script
 import strip
+from capture import Capture
 from film import Film
 from moments import Enough, Lost, Plan, Run
-from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
-from playwright.async_api import async_playwright
+from page_probe import (
+    FILM_WIDTH,
+    HEIGHT,
+    OWING,
+    RECORDER,
+    SLOW,
+    WIDTH,
+    Page,
+    phone_width,
+)
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
 
@@ -148,12 +159,15 @@ async def phone(browser, args, measuring, film=None):
     )
     page = await ctx.new_page()
     await args.seeded.watch(page)
+    if measuring and args.trace:
+        await page.add_init_script("window.__pfMem = true;")
     await page.add_init_script(RECORDER)
     if measuring and args.slow_at:
         await page.add_init_script(SLOW)
     cdp = await ctx.new_cdp_session(page)
     await cdp.send("Network.enable")
     if not measuring:
+        await page.add_init_script(OWING)
         return ctx, Page(page, cdp, args.width)
     await cdp.send(
         "Network.emulateNetworkConditions",
@@ -212,7 +226,9 @@ class Table:
     async def join(self, name):
         r = await self.bots.call("POST", f"/lobbies/{self.seen['code']}/join/", name)
         if r.status_code >= 400:
-            raise RuntimeError(f"{name} could not sit down: {r.status_code} {r.text[:200]}")
+            raise RuntimeError(
+                f"{name} could not sit down: {r.status_code} {r.text[:200]}"
+            )
         return r
 
     async def settings(self, settings):
@@ -298,9 +314,11 @@ def watched(page, me, seen, tokens):
     page.on("response", seen_response)
     page.on(
         "request",
-        lambda req: tokens.__setitem__("h", req.headers["authorization"])
-        if "authorization" in req.headers
-        else None,
+        lambda req: (
+            tokens.__setitem__("h", req.headers["authorization"])
+            if "authorization" in req.headers
+            else None
+        ),
     )
 
 
@@ -322,6 +340,11 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 "--ignore-gpu-blocklist",
             ],
         )
+        # Chrome's own trace of the measured pass (`--trace`): what each frame was
+        # spent on (tool/chrome_bench/causes.py reads it beside the .raw.json).
+        capture = Capture(browser, args.trace) if measuring and args.trace else None
+        if capture:
+            await capture.start()
         ctx, P = await phone(browser, args, measuring, film)
         gpu = await P.page.evaluate(
             """() => { const g = document.createElement('canvas').getContext('webgl2');
@@ -360,6 +383,8 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
                 bots, api, seen, me, tokens, args.seeded.forced, seats.bots(True)
             )
             more, lost = await leg(run, ctx, script.guest_leg(run, table, seats))
+        if capture:
+            await capture.stop()
         await browser.close()
     return runs, gpu, lost
 
@@ -402,6 +427,12 @@ def options():
     )
     a.add_argument("--analyse", default="", help="report a saved .raw.json again")
     a.add_argument("--film", default="", help="keep every frame here, and its strips")
+    a.add_argument(
+        "--trace",
+        default="",
+        help="keep Chrome's trace of the measured pass here (large: use --moments;"
+        " the trace slows the phone, so its run's times are not numbers)",
+    )
     a.add_argument(
         "--width",
         type=int,

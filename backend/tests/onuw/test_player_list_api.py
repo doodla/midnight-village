@@ -11,62 +11,11 @@ from django.urls import reverse
 import pytest
 from rest_framework import status
 
-from apps.core.models import Lobby, LobbyMember, User
-from apps.onuw.models import Game, Phase, PlayerRole
+from apps.core.models import User
+from apps.onuw.models import Phase, PlayerRole
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
-
-
-def _create_game(
-    players_roles: dict[str, str],
-    center_cards: list[str],
-    phase: str = Phase.NIGHT,
-):
-    """
-    Create a game with specific role assignments.
-
-    Returns (game, users_dict, host_user) where users_dict maps username -> User.
-    The first key in players_roles is the host.
-    """
-    usernames = list(players_roles.keys())
-    users = {}
-    for uname in usernames:
-        users[uname] = User.objects.create_user(
-            username=uname,
-            password="pass",
-            display_name=uname.replace("_", " ").title(),
-        )
-
-    host = users[usernames[0]]
-    lobby = Lobby.objects.create(
-        host=host,
-        game_type="onuw",
-        max_players=10,
-        settings={"roles": {}},
-    )
-    for user in users.values():
-        LobbyMember.objects.create(lobby=lobby, user=user)
-    lobby.status = Lobby.Status.IN_GAME
-    lobby.save()
-
-    game = Game.objects.create(
-        lobby=lobby,
-        phase=phase,
-        current_wave=0,
-        random_seed=42,
-        settings=lobby.settings,
-        center_cards=center_cards,
-    )
-
-    for uname, role in players_roles.items():
-        PlayerRole.objects.create(
-            game=game,
-            user=users[uname],
-            original_role=role,
-            current_role=role,
-        )
-
-    return game, users, host
 
 
 def _players_url(game_id):
@@ -83,13 +32,13 @@ class TestPlayerList:
 
     def test_player_list_returns_all_players(self, api_client, db):
         """The player list contains all players in the game."""
-        game, users, host = _create_game(
+        game, users, host = seat_game(
             {
                 "pl_host": "Werewolf",
                 "pl_p1": "Seer",
                 "pl_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
         )
 
         api_client.force_authenticate(user=host)
@@ -112,13 +61,13 @@ class TestPlayerList:
 
     def test_player_list_hides_roles(self, api_client, db):
         """The player list response never contains role information."""
-        game, _users, host = _create_game(
+        game, _users, host = seat_game(
             {
                 "plr_host": "Werewolf",
                 "plr_p1": "Seer",
                 "plr_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
         )
 
         api_client.force_authenticate(user=host)
@@ -148,13 +97,13 @@ class TestPlayerList:
 
     def test_player_list_never_shows_who_voted(self, api_client, db):
         """During voting, the list says nothing of who voted or for whom."""
-        game, users, host = _create_game(
+        game, users, host = seat_game(
             {
                 "plv_host": "Werewolf",
                 "plv_p1": "Seer",
                 "plv_p2": "Villager",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.VOTING,
         )
 
@@ -179,12 +128,12 @@ class TestPlayerList:
 
     def test_non_player_gets_403(self, api_client, db):
         """A user not in the game gets 403 when requesting player list."""
-        game, _users, _host = _create_game(
+        game, _users, _host = seat_game(
             {
                 "pln_host": "Werewolf",
                 "pln_p1": "Seer",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
         )
 
         outsider = User.objects.create_user(username="pl_outsider", password="pass")
@@ -209,12 +158,12 @@ class TestPlayerList:
 
     def test_player_list_no_vote_status_outside_voting_phase(self, api_client, db):
         """Outside the vote, too, entries carry public identity and presence only."""
-        game, _users, host = _create_game(
+        game, _users, host = seat_game(
             {
                 "plnv_host": "Werewolf",
                 "plnv_p1": "Seer",
             },
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=Phase.DISCUSSION,
         )
 

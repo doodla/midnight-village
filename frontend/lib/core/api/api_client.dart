@@ -35,6 +35,10 @@ class ApiClient {
 
   final Dio _dio;
 
+  /// Lets requests under way finish, then closes every connection instead of
+  /// keeping it for the next request (a kept one arms an idle timer).
+  void close() => _dio.close();
+
   Future<Response<T>> get<T>(String path) =>
       inThisTask(() => _dio.get<T>(path));
 

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["pillow==12.3.0"]
+# ///
 """`just play-through [<branch>]`: one bot game filmed at the owner's phone width, beside main's.
 
 The branch (this checkout's commit when none is named) is played merged with main, and

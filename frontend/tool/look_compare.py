@@ -1,3 +1,9 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """Before | after | what changed, for each state `just look` drew.
 
     uv run --with pillow python tool/look_compare.py <folder> <width> [<sheets>]
@@ -62,7 +68,9 @@ def main(argv: list[str]) -> int:
             before = Image.open(old).convert("RGB")
             diff, count = changed(before, after)
             panels = [("before (main)", before), ("after (this change)", after)]
-            panels.append((f"changed: {count} pixels" if count else "changed: nothing", diff))
+            panels.append(
+                (f"changed: {count} pixels" if count else "changed: nothing", diff)
+            )
             said = f"{count} pixels differ" if count else "identical to main"
         else:
             panels = [("after (this change; no picture from main)", after)]

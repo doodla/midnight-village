@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Proves the live server and the live app work together, from outside.
 
 Run by .github/workflows/deployed-check.yml after every merge to main, and by
@@ -9,8 +13,9 @@ hand. It uses only public addresses (no Vercel, database or Redis account):
 2. the server's health answers JSON;
 3. the app's page loads and its bundle names the server it is checked against,
    the app's `/commit.txt` is the merged commit, a picture that is not there
-   answers 404 (never the app's page), and the server lets the app's origin
-   call it (a CORS preflight);
+   answers 404 (never the app's page), the server lets the app's origin call it
+   (a CORS preflight), the app is cross-origin isolated and every file of both builds
+   it names is served as itself (deployed_drawing_thread.py);
 4. a real Start and Join through the deployed routing: guest A is made, opens a
    table, guest B joins by its code, both read the table and see two players;
    while that table is open, the app's own link to it (`/join/<code>`, what every
@@ -52,6 +57,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path
 
 GUEST_NAMES = ("Deploy check A", "Deploy check B")
 TIMEOUT = 30
@@ -252,6 +261,7 @@ def check_app(api, app, commit=None):
             f"the server does not let the app call it: a preflight from {app} answered"
             f" {status} with Access-Control-Allow-Origin {allowed!r}"
         )
+    beside("deployed_drawing_thread").check(app, call, Failed)
 
 
 def start_and_join(api, origin=None, on_table=None):
@@ -353,14 +363,7 @@ _beside = {}
 def beside(name):
     """A tool from beside this file, loaded once (no install, no path)."""
     if name not in _beside:
-        import importlib.util
-        from pathlib import Path
-
-        spec = importlib.util.spec_from_file_location(
-            name, Path(__file__).resolve().parent / f"{name}.py"
-        )
-        _beside[name] = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(_beside[name])
+        _beside[name] = by_path.load(Path(__file__).resolve().parent / f"{name}.py")
     return _beside[name]
 
 
@@ -379,7 +382,7 @@ def deal_is_heard(api, origin=None, patience=90, say=print, timings=None):
     guests = []
     kept = beside("deployed_timing").KeptOpen(api) if timings is not None else None
 
-    def timed(what, method, path, body, token):
+    def timed(kept, timings, what, method, path, body, token):
         sent = {"Accept": "application/json", "User-Agent": AGENT}
         if body is not None:
             sent["Content-Type"] = "application/json"
@@ -402,8 +405,8 @@ def deal_is_heard(api, origin=None, patience=90, say=print, timings=None):
         return status, headers, raw
 
     def request(what, method, path, want, token=None, body=None):
-        if kept is not None:
-            status, headers, raw = timed(what, method, path, body, token)
+        if kept is not None and timings is not None:
+            status, headers, raw = timed(kept, timings, what, method, path, body, token)
         else:
             status, headers, raw = call(
                 method, f"{api}{path}", body=body, token=token, origin=origin

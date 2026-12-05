@@ -177,14 +177,17 @@ void main() {
       });
     }
 
-    test('one whose look timed out has the story of a sleeper', () {
-      for (final night in _nights((r) => r.isDoppelganger && r.copy == null)) {
-        final story = _story(night);
-        expect(story.rows, hasLength(1));
-        expect(story.sleeps, isTrue);
-        expect(story.line.text, isNot(contains('copied')));
-      }
-    });
+    test(
+      'one whose look timed out has the story of the copy the server made',
+      () {
+        final record = _record('doppelganger-timed-out');
+        expect(record.copy, isNotNull);
+        expect(
+          _story('doppelganger-timed-out').line.text,
+          startsWith('You copied ${record.copiedName}'),
+        );
+      },
+    );
   });
 
   group('cards moved unseen stay face down', () {

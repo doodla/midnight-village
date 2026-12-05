@@ -2,8 +2,9 @@
 
 import cv2
 import numpy as np
-from lib import *
 from PIL import Image
+
+from lib import *
 
 WORKD = WORK
 moon = np.asarray(Image.open(WORKD + "out/04_moon.png").convert("RGBA")).astype(
@@ -32,10 +33,14 @@ _rng = np.random.default_rng(7)
 th = np.arctan2(yy + 0.5 - c, xx + 0.5 - c)
 _n = 720
 _ang = np.linspace(-np.pi, np.pi, _n, endpoint=False)
+
+
 def _pn(sig):
     z = _rng.standard_normal(_n * 3).astype(np.float32)
-    z = cv2.GaussianBlur(z.reshape(1, -1), (0, 0), sig).ravel()[_n:2 * _n]
+    z = cv2.GaussianBlur(z.reshape(1, -1), (0, 0), sig).ravel()[_n : 2 * _n]
     return z / z.std()
+
+
 rad = R + 0.36 * _pn(14) + 0.26 * _pn(5) + 0.14 * _pn(1.5)
 for a0, w, depth in ((2.3, 0.05, 1.1), (-0.9, 0.04, 0.9)):
     rad -= depth * np.exp(-0.5 * ((np.angle(np.exp(1j * (_ang - a0)))) / w) ** 2)

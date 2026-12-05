@@ -22,7 +22,7 @@ import '../../helpers/finger.dart';
 // The night board's own card, "You", lies face down like every other card
 // (owner, 28 November 2026: "I remember saying the own role card should be
 // hidden as well"): the back 04 shows, the role only while it is held. Every
-// catalogue state is held to it too (test/screen_cases/own_card_hidden_test.dart).
+// catalogue state is held to it too (the sweep, test/screen_cases/sweep_run.dart).
 
 Finder get _own => find.byKey(OwnNightCard.boardKey);
 
@@ -47,11 +47,10 @@ void main() {
                   .evaluate())
             (e.widget as ArtPicture).image.path,
         ];
-        expect(
-          drawn.toSet(),
-          {at.cardBack.path, at.skin.art.token(me.token!).path},
-          reason: 'the back of 04 (`cardBack`) and the token, nothing else',
-        );
+        expect(drawn.toSet(), {
+          at.cardBack.path,
+          at.skin.art.token(me.token!).path,
+        }, reason: 'the back of 04 (`cardBack`) and the token, nothing else');
         final name = harness.face.pages.first.name!;
         expect(find.text(name), findsNothing);
 

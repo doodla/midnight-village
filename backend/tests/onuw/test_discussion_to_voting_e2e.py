@@ -14,9 +14,9 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
 
@@ -40,60 +40,18 @@ class TestDiscussionToVotingE2E:
 
         Returns (game, users_by_name, host).
         """
-        host = User.objects.create_user(username="e2e_host_dv", password="pass")
-        p1 = User.objects.create_user(username="e2e_p1_dv", password="pass")
-        p2 = User.objects.create_user(username="e2e_p2_dv", password="pass")
-        p3 = User.objects.create_user(username="e2e_p3_dv", password="pass")
-        p4 = User.objects.create_user(username="e2e_p4_dv", password="pass")
-
-        lobby = Lobby.objects.create(
-            host=host,
-            game_type="onuw",
-            max_players=10,
-            settings={
-                "roles": {},
-                "discussion_seconds": 0,
-                "voting_seconds": 0,
+        return seat_game(
+            {
+                "host": "Werewolf",
+                "p1": "Werewolf",
+                "p2": "Seer",
+                "p3": "Robber",
+                "p4": "Villager",
             },
-        )
-        for user in [host, p1, p2, p3, p4]:
-            LobbyMember.objects.create(lobby=lobby, user=user)
-        lobby.status = Lobby.Status.IN_GAME
-        lobby.save()
-
-        game = Game.objects.create(
-            lobby=lobby,
+            ["Drunk", "Insomniac", "Troublemaker"],
             phase=phase,
-            current_wave=0,
-            random_seed=42,
-            settings=lobby.settings,
-            center_cards=["Drunk", "Insomniac", "Troublemaker"],
+            settings={"roles": {}, "discussion_seconds": 0, "voting_seconds": 0},
         )
-
-        role_assignments = {
-            host: "Werewolf",
-            p1: "Werewolf",
-            p2: "Seer",
-            p3: "Robber",
-            p4: "Villager",
-        }
-        for user, role in role_assignments.items():
-            PlayerRole.objects.create(
-                game=game,
-                user=user,
-                original_role=role,
-                current_role=role,
-            )
-
-        users = {
-            "host": host,
-            "p1": p1,
-            "p2": p2,
-            "p3": p3,
-            "p4": p4,
-        }
-
-        return game, users, host
 
     def test_full_discussion_to_voting_flow_with_force_reveal(self, db):
         """
@@ -123,19 +81,14 @@ class TestDiscussionToVotingE2E:
             # ── Step 2: Verify there is no vote during discussion ─────────
             client.force_authenticate(user=users["p1"])
             response = client.get(me_url)
-            # pyrefly: ignore [missing-attribute]
             assert response.status_code == status.HTTP_200_OK
-            # pyrefly: ignore [missing-attribute]
             assert response.data["my_vote"] is None
-            # pyrefly: ignore [missing-attribute]
             assert response.data["deadline"] is None
 
             # ── Step 3: Host ends discussion ──────────────────────────────
             client.force_authenticate(user=host)
             response = client.post(end_discussion_url, _staged(game), format="json")
-            # pyrefly: ignore [missing-attribute]
             assert response.status_code == status.HTTP_200_OK
-            # pyrefly: ignore [missing-attribute]
             assert response.data["status"] == "voting_started"
 
             game.refresh_from_db()
@@ -144,9 +97,7 @@ class TestDiscussionToVotingE2E:
             # ── Step 4: Verify nobody has voted yet ───────────────────────
             client.force_authenticate(user=users["p2"])
             response = client.get(me_url)
-            # pyrefly: ignore [missing-attribute]
             assert response.data["my_vote"] is None
-            # pyrefly: ignore [missing-attribute]
             assert response.data["deadline"] is None
 
             # ── Step 5: 4 of 5 players submit votes ──────────────────────
@@ -156,11 +107,9 @@ class TestDiscussionToVotingE2E:
                 client.force_authenticate(user=users[uname])
                 response = client.post(
                     vote_url,
-                    # pyrefly: ignore [missing-attribute]
                     _staged(game, target_player_id=target.id, lock=True),
                     format="json",
                 )
-                # pyrefly: ignore [missing-attribute]
                 assert response.status_code == status.HTTP_200_OK
 
             # Game should still be in VOTING (only 4/5 voted)
@@ -171,30 +120,23 @@ class TestDiscussionToVotingE2E:
             # p1 (voted) sees its own locked vote
             client.force_authenticate(user=users["p1"])
             response = client.get(me_url)
-            # pyrefly: ignore [missing-attribute]
             assert response.data["my_vote"] == {
                 "target_player_id": target.id,
                 "locked": True,
             }
-            # pyrefly: ignore [missing-attribute]
             assert response.data["deadline"] is None
 
             # p4 (not voted) sees no vote and only the count
             client.force_authenticate(user=users["p4"])
             response = client.get(me_url)
-            # pyrefly: ignore [missing-attribute]
             assert response.data["my_vote"] is None
-            # pyrefly: ignore [missing-attribute]
             assert response.data["progress"]["done"] == 4
-            # pyrefly: ignore [missing-attribute]
             assert response.data["deadline"] is None
 
             # ── Step 7: Host force-reveals ────────────────────────────────
             client.force_authenticate(user=host)
             response = client.post(reveal_url, _staged(game), format="json")
-            # pyrefly: ignore [missing-attribute]
             assert response.status_code == status.HTTP_200_OK
-            # pyrefly: ignore [missing-attribute]
             assert response.data["status"] == "revealed"
 
             # ── Step 8: Game transitions to results ───────────────────────
@@ -204,12 +146,10 @@ class TestDiscussionToVotingE2E:
             # ── Step 9: Verify DB vote state ──────────────────────────────
             for uname in ["host", "p1", "p2", "p3"]:
                 pr = PlayerRole.objects.get(game=game, user=users[uname])
-                # pyrefly: ignore [missing-attribute]
                 assert pr.vote_target_id == target.id
 
             # p4 did not vote
             pr_p4 = PlayerRole.objects.get(game=game, user=users["p4"])
-            # pyrefly: ignore [missing-attribute]
             assert pr_p4.vote_target_id is None
 
     def test_full_discussion_to_voting_flow_with_auto_reveal(self, db):
@@ -239,11 +179,9 @@ class TestDiscussionToVotingE2E:
                 client.force_authenticate(user=users[uname])
                 response = client.post(
                     vote_url,
-                    # pyrefly: ignore [missing-attribute]
                     _staged(game, target_player_id=target.id, lock=True),
                     format="json",
                 )
-                # pyrefly: ignore [missing-attribute]
                 assert response.status_code == status.HTTP_200_OK
 
         # After all 5 votes, game should auto-transition to results
@@ -253,7 +191,6 @@ class TestDiscussionToVotingE2E:
         # All players should have votes recorded
         for uname, target in vote_targets.items():
             pr = PlayerRole.objects.get(game=game, user=users[uname])
-            # pyrefly: ignore [missing-attribute]
             assert pr.vote_target_id == target.id
             assert pr.has_acted is True
 
@@ -276,7 +213,6 @@ class TestDiscussionToVotingE2E:
         with _patch_channels():
             client.post(
                 vote_url,
-                # pyrefly: ignore [missing-attribute]
                 _staged(game, target_player_id=target.id, lock=True),
                 format="json",
             )
@@ -284,15 +220,10 @@ class TestDiscussionToVotingE2E:
         # Another player's /me/ shows the count, never who voted or for whom
         client.force_authenticate(user=users["p2"])
         response = client.get(me_url)
-        # pyrefly: ignore [missing-attribute]
         assert response.status_code == status.HTTP_200_OK
-        # pyrefly: ignore [missing-attribute]
         assert response.data["my_vote"] is None
-        # pyrefly: ignore [missing-attribute]
         assert response.data["progress"]["done"] == 1
-        # pyrefly: ignore [missing-attribute]
         assert response.data["deadline"] is None
-        # pyrefly: ignore [missing-attribute]
         for player in response.data["players"]:
             assert set(player) == {"player_id", "display_name", "token", "seat"}
 
@@ -315,11 +246,9 @@ class TestDiscussionToVotingE2E:
 
         with _patch_channels():
             response = client.post(end_discussion_url, _staged(game), format="json")
-            # pyrefly: ignore [missing-attribute]
             assert response.status_code == status.HTTP_200_OK
 
         # All players should have has_acted=False after transition
         for pr in PlayerRole.objects.filter(game=game):
             assert pr.has_acted is False
-            # pyrefly: ignore [missing-attribute]
             assert pr.vote_target_id is None

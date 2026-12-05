@@ -11,7 +11,7 @@ part of 'lobby_notifier.dart';
 /// Provides the [LobbyService] for HTTP lobby operations.
 
 @ProviderFor(lobbyService)
-const lobbyServiceProvider = LobbyServiceProvider._();
+final lobbyServiceProvider = LobbyServiceProvider._();
 
 /// Provides the [LobbyService] for HTTP lobby operations.
 
@@ -19,7 +19,7 @@ final class LobbyServiceProvider
     extends $FunctionalProvider<LobbyService, LobbyService, LobbyService>
     with $Provider<LobbyService> {
   /// Provides the [LobbyService] for HTTP lobby operations.
-  const LobbyServiceProvider._()
+  LobbyServiceProvider._()
     : super(
         from: null,
         argument: null,
@@ -55,12 +55,12 @@ final class LobbyServiceProvider
 String _$lobbyServiceHash() => r'307575c4fc9b15e2c921330c7fc21ef299e7cd8a';
 
 @ProviderFor(lobbySeed)
-const lobbySeedProvider = LobbySeedProvider._();
+final lobbySeedProvider = LobbySeedProvider._();
 
 final class LobbySeedProvider
     extends $FunctionalProvider<LobbySeed, LobbySeed, LobbySeed>
     with $Provider<LobbySeed> {
-  const LobbySeedProvider._()
+  LobbySeedProvider._()
     : super(
         from: null,
         argument: null,
@@ -98,7 +98,7 @@ String _$lobbySeedHash() => r'0b9b07556d7a756e1fc73b64d7d3dbe9b71ffe77';
 /// Provider for the WebSocket factory. Override in tests with a mock.
 
 @ProviderFor(lobbyWebSocketFactory)
-const lobbyWebSocketFactoryProvider = LobbyWebSocketFactoryProvider._();
+final lobbyWebSocketFactoryProvider = LobbyWebSocketFactoryProvider._();
 
 /// Provider for the WebSocket factory. Override in tests with a mock.
 
@@ -111,7 +111,7 @@ final class LobbyWebSocketFactoryProvider
         >
     with $Provider<LobbyWebSocketFactory> {
   /// Provider for the WebSocket factory. Override in tests with a mock.
-  const LobbyWebSocketFactoryProvider._()
+  LobbyWebSocketFactoryProvider._()
     : super(
         from: null,
         argument: null,
@@ -167,10 +167,10 @@ String _$lobbyWebSocketFactoryHash() =>
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
 @ProviderFor(LobbyNotifier)
-const lobbyProvider = LobbyNotifierFamily._();
+final lobbyProvider = LobbyNotifierFamily._();
 
 /// Manages lobby state for a given lobby code.
 ///
@@ -191,7 +191,7 @@ const lobbyProvider = LobbyNotifierFamily._();
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 final class LobbyNotifierProvider
     extends $AsyncNotifierProvider<LobbyNotifier, LobbyState> {
   /// Manages lobby state for a given lobby code.
@@ -213,8 +213,8 @@ final class LobbyNotifierProvider
   /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
   /// ahead of the phone asks where it sits (lobby_seat.dart).
   /// Its first read heals like every fetch a screen depends on: retried until
-  /// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
-  const LobbyNotifierProvider._({
+  /// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
+  LobbyNotifierProvider._({
     required LobbyNotifierFamily super.from,
     required String super.argument,
   }) : super(
@@ -271,7 +271,7 @@ String _$lobbyNotifierHash() => r'9f3b462843b19511e94d6d8c7e7c8df95eaaba7a';
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
 final class LobbyNotifierFamily extends $Family
     with
@@ -282,7 +282,7 @@ final class LobbyNotifierFamily extends $Family
           FutureOr<LobbyState>,
           String
         > {
-  const LobbyNotifierFamily._()
+  LobbyNotifierFamily._()
     : super(
         retry: retryForever,
         name: r'lobbyProvider',
@@ -310,7 +310,7 @@ final class LobbyNotifierFamily extends $Family
   /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
   /// ahead of the phone asks where it sits (lobby_seat.dart).
   /// Its first read heals like every fetch a screen depends on: retried until
-  /// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+  /// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
   LobbyNotifierProvider call(String code) =>
       LobbyNotifierProvider._(argument: code, from: this);
@@ -338,7 +338,7 @@ final class LobbyNotifierFamily extends $Family
 /// [LobbyState.startedGameId] and seats this phone in the game; a lobby
 /// ahead of the phone asks where it sits (lobby_seat.dart).
 /// Its first read heals like every fetch a screen depends on: retried until
-/// it answers ([retryForever]); 02 and 03 say "One moment" meanwhile.
+/// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 
 abstract class _$LobbyNotifier extends $AsyncNotifier<LobbyState> {
   late final _$args = ref.$arg as String;
@@ -347,8 +347,7 @@ abstract class _$LobbyNotifier extends $AsyncNotifier<LobbyState> {
   FutureOr<LobbyState> build(String code);
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build(_$args);
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AsyncValue<LobbyState>, LobbyState>;
     final element =
         ref.element
@@ -358,6 +357,6 @@ abstract class _$LobbyNotifier extends $AsyncNotifier<LobbyState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, () => build(_$args));
   }
 }

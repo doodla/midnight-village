@@ -10,7 +10,8 @@ part 'face_night_prompt.dart';
 // What a held face says (first-time play spec, sections 3, 7 and 8): pages
 // of a portrait and a few lines, read from what the server sends (see
 // night_report.dart). Hidden information: the page count of a face depends
-// only on the moment (window 1 ran or not), never on the role.
+// only on the moment (window 1 ran or not, a choose's result came), never on
+// the role: a team told at waking is a line of the role's page.
 
 /// What fills a face's portrait slot.
 sealed class FacePortrait {
@@ -130,7 +131,16 @@ sealed class NightResult {
   }
 
   FacePortrait get portrait;
+
+  /// What it says on My night, in the past: a fact of the night.
   List<String> get lines;
+
+  /// The team a role is told when it wakes, said while it is still night
+  /// (in the present), under the role's name; null for every other result.
+  List<String>? get team => null;
+
+  /// What it says while it is still night.
+  List<String> get nightLines => team ?? lines;
 
   FacePage get page => FacePage(portrait: portrait, lines: lines);
 }
@@ -258,6 +268,11 @@ final class WerewolvesResult extends NightResult {
   List<String> get lines => [
     SawCopy.werewolves.fill({'names': nameList(names)}),
   ];
+
+  @override
+  List<String> get team => [
+    NightCopy.werewolvesWithYou.fill({'names': nameList(names)}),
+  ];
 }
 
 /// A lone Werewolf, with the center card it looked at, if it did.
@@ -295,6 +310,13 @@ final class MinionResult extends NightResult {
         ? SawCopy.noWerewolves
         : SawCopy.werewolves.fill({'names': nameList(names)}),
   ];
+
+  @override
+  List<String> get team => [
+    names.isEmpty
+        ? SawCopy.noWerewolves
+        : NightCopy.werewolves.fill({'names': nameList(names)}),
+  ];
 }
 
 /// The Masons saw each other, or a lone Mason saw nobody.
@@ -312,6 +334,13 @@ final class MasonsResult extends NightResult {
     names.isEmpty
         ? SawCopy.onlyYou
         : SawCopy.masons.fill({'names': nameList(names)}),
+  ];
+
+  @override
+  List<String> get team => [
+    names.isEmpty
+        ? SawCopy.onlyYou
+        : NightCopy.masonsWithYou.fill({'names': nameList(names)}),
   ];
 }
 
@@ -352,7 +381,11 @@ sealed class WindowOneResult {
     );
   }
 
+  /// Its page on My night.
   FacePage get page;
+
+  /// Its page while it is still night (window 2's "You").
+  FacePage get nightPage => page;
 }
 
 final class CopiedResult extends WindowOneResult {
@@ -366,11 +399,16 @@ final class CopiedResult extends WindowOneResult {
   final NightResult? followUp;
 
   @override
-  FacePage get page => FacePage(
+  FacePage get page => _page(followUp?.lines);
+
+  @override
+  FacePage get nightPage => _page(followUp?.nightLines);
+
+  FacePage _page(List<String>? followed) => FacePage(
     portrait: RoleFacePortrait(role),
     lines: [
       NightCopy.copied.fill({'name': name}),
-      ...?followUp?.lines,
+      ...?followed,
     ],
   );
 }
@@ -412,8 +450,9 @@ class FaceContent {
     ]);
   }
 
-  /// "You" on the night board: the dealt role's name and what the prompt
-  /// asks; in window 2, after a window 1, what window 1 told this phone on a
+  /// "You" on the night board: the dealt role's name, the team it was told
+  /// when it woke ([saw]'s `team`, in the present) and what the prompt asks;
+  /// in window 2, after a window 1, what window 1 told this phone on a
   /// second page (every phone has one). Once the choose's answer has brought
   /// a result already settled ([saw]: the Seer's look, the Robber's new card,
   /// the Troublemaker's swap, the Drunk's slot, a lone Werewolf's look), it is
@@ -424,13 +463,13 @@ class FaceContent {
     WindowOneResult? windowOne,
     NightResult? saw,
   }) => FaceContent([
-    ?saw?.page,
+    if (saw?.team == null) ?saw?.page,
     FacePage(
       portrait: RoleFacePortrait(dealt),
       name: dealt.displayName,
-      lines: [prompt.instruction],
+      lines: [...?saw?.team, prompt.instruction],
     ),
-    ?windowOne?.page,
+    ?windowOne?.nightPage,
   ]);
 
   /// "You" in window 1 once the Doppelganger's look has come back: whom she
@@ -444,7 +483,7 @@ class FaceContent {
           name: look.role.displayName,
           lines: [
             NightCopy.copied.fill({'name': look.name}),
-            ...look.followUp?.lines ?? [followUp.instruction],
+            ...look.followUp?.nightLines ?? [followUp.instruction],
           ],
         ),
       ]);

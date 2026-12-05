@@ -1,25 +1,25 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The recorder of the last release's files (frontend/tool/record_release_assets.py) cannot
 be used to regenerate the list over a removal: a file of the last release that is gone from
 the bundle and has no dated "removedOnPurpose" line stops it (the removed picture an app left
 open on the last release still asks for). Run with:
-python3 -m unittest discover -s .claude/guardrails/tests
+uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import importlib.util
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
 SCRIPT = ROOT / "frontend" / "tool" / "record_release_assets.py"
 
 
 def load(frontend: pathlib.Path):
-    spec = importlib.util.spec_from_file_location("record_release_assets", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = by_path.load(SCRIPT, "record_release_assets")
     module.frontend = frontend
     module.target = frontend / "tool" / "release_assets.json"
     module.files_at_origin_main = lambda: None  # no git: the committed list alone

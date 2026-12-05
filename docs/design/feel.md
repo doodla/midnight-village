@@ -15,9 +15,9 @@ and 8 first); a difference found later is put to the owner. Status: **exists** i
 1. **Every touch answers in the first frame.** Anything tappable shows a press the frame the
    finger lands; the commit happens on release, on the same frame. A touch that is ignored still
    answers (it presses and returns); its words already say what is missing.
-2. **Motion never blocks and never waits.** A new screen takes touches from its first frame; any
-   tap finishes a running motion; nothing is locked behind an animation. Every stage length is
-   the table's setting.
+2. **Motion never blocks and never waits.** The arriving screen takes every touch from its
+   first frame, where things rest: a touch finishes the motion and is that control's press.
+   Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers,
    flips and breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound
@@ -37,31 +37,27 @@ and 8 first); a difference found later is put to the owner. Status: **exists** i
 
 ## 1a. Material, light and placement (the night polish)
 
-Static: nothing here moves, so reduced motion is unaffected. All of it is in the design system,
-so every screen has it; no screen asks.
+Static (reduce motion is unaffected), and all in the design system, so every screen has it.
 
 **Paper is a material.** Tokens in `frontend/lib/design_system/skin/elevation.dart`, `frontend/lib/design_system/skin/skins/shadow_paper.dart`.
 
 | Token | Value | What it does |
 |---|---|---|
-| `PaperShadow` | a tight CONTACT shadow (alpha .62, 0.5 px + 0.2 x the drop down) and a soft CAST of 5 stacked copies (spread 2.4 x the drop, fall 1.0 x the drop, alpha .075 each, leaning away from the screen's light) | Every cast shadow of a card, row, chip, button or sheet. The cast is stepped flat copies, not a blur: no blur, no saveLayer, nothing per frame. Light falls from above; a press scales the drop |
+| `PaperShadow` | a tight CONTACT shadow (alpha .62, 0.5 px + 0.2 x the drop down) and a soft CAST of 5 stacked copies (spread 2.4 x the drop, fall 1.0 x the drop, alpha .075 each, leaning away from the screen's light) | Every cast shadow. Stepped flat copies: no blur, no saveLayer, nothing per frame. Light from above; a press scales the drop |
 | `HardShadow(offset, ink)` | a DROP: how high the paper lies, in the ink it casts (night `#07091A`, day `#2A1D2B`, paper `#3B2E22`) | Becomes the paper shadow. `Elevation.drop` heights: badge 2, card 4, lying 5, raised 6, selected 8 (day) or 10 (night), slab and hero 12 to 14 |
 | `HardShadow.edge` | a hard copy in the paper's own colour | The thickness of paper: a stack of sheets (`slab`, `heroSlab`), the plaque's backing |
 | `SkinShape.radius` | 5 for every cut of paper (`radiusSmall`, `radiusTiny` are the same) | One corner |
-| `PaperGrain` | a 96 px tile of speckle and fibre, drawn once from a fixed seed, tiled at alpha .5 over a paper fill | `cutPaper` puts it on every paper surface (a `BoxDecoration.image`; the image is there on the first frame, so no golden or screen ever shows a bare paper) |
+| `PaperGrain` | a 96 px tile of speckle and fibre, drawn once from a fixed seed, tiled at alpha .5 over a paper fill | `cutPaper` puts it on every paper surface, there from the first frame |
 
 **Torn edges and pins.** `DeckleBorder` (`frontend/lib/design_system/primitives/deckle.dart`): depth 2.4 px for cards,
 rows, scraps, the field; 3.2 for the plaque; 4.5 and long bites (`torn`) for a banner; seeded from the piece's id;
 only the paint is torn. `PaperPin`: a flat matte pin (9 px), its shadow leaning away from the light.
 
-**Parts.** The primary button is a PLAQUE: deckled amber paper on a darker amber paper backing
-(`HardShadow.edge` 5 px) with the paper shadow, a cut line and a pin at each end, a seeded tilt;
-still the only amber control. Every secondary button is a PINNED SCRAP, torn at its edge, with a
-pin and a seeded tilt, sinking into its shadow under a finger as the plaque does: bone by day and
-for `SecondaryButton.paper`, a darker scrap (`ground.panel`) with a bone rim on the night. Player
-rows (the table, the vote) are paper slips with a pin through the top edge; the join code is a
-pinned notice (two pins). The deck strip is a fan of small cards. Touch targets are as they were
-(48 and up).
+**Parts.** The primary button is a PLAQUE: deckled amber paper on a darker backing
+(`HardShadow.edge` 5 px), a pin at each end, a seeded tilt; the only amber control. A secondary
+button is a PINNED SCRAP, torn, pinned, tilted, sinking under a finger: bone by day and for
+`SecondaryButton.paper`, a darker scrap with a bone rim at night. Player rows are pinned paper
+slips; the join code a notice with two pins; the deck strip a fan of small cards. Targets 48 and up.
 
 **Headers on paper: `PaperBanner`.** The question and the timer sit on a ribbon of torn bone
 paper, a hair off square (-0.7 degrees), a pin at each end, set in the day's ink (`ground.text`
@@ -75,11 +71,10 @@ card wear it on the upper corner (`PaperMarkCorner`, 22 px, hanging 8 px over th
 a button that is done (`done`, "Ready ✓") wears it before its word. Picking is still lift plus the
 selection outline; the mark is what says "this one".
 
-**Light and ground per phase: `Mood`** (`frontend/lib/design_system/primitives/mood.dart`), the layer under every
-`ScreenFrame` (the screen's `mood:` overrides what its ground gives: the results take dawn). One
-picture painted once (a repaint boundary: nothing per frame): a ground, the game's own village as
-the scene art already in the app (`LayeredArt`: a few image layers), one light and a heavy
-vignette, and shadows that fall AWAY from the light (`Mood.leanOf`, read as `PaperLight`):
+**Light and ground per phase: `Mood`** (`frontend/lib/design_system/primitives/mood.dart`), under every
+`ScreenFrame` (its `mood:` overrides the ground's: the results take dawn). One picture painted
+once: a ground, the village (`LayeredArt`), one light, a heavy vignette, and shadows falling AWAY
+from the light (`Mood.leanOf`, read as `PaperLight`):
 
 | Mood | Village | Light | Vignette | Shadows lean |
 |---|---|---|---|---|
@@ -108,35 +103,36 @@ turns. None on text fields, the timer or the night board's cards (their scatter 
 | `press` | 90 ms | A button going down and coming back; a quiet word dimming; your card turning back to its cover and dipping under a finger (04) |
 | `quick` | 160 ms | A pick: card, row or chip lifts (4 to 8 px) and its outline; a row or card dimming; your card turning to its face (04) |
 | `settle` | 260 ms | A part of a screen arriving: the shell's crossfade; a count row or night step landing |
-| `carry` | 450 ms | 04's card to "You" (`CardFlight`) |
+| `carry` | 450 ms | 04's card to "You" (`CardFlight`, the carry of `TableChanges.nightFalls`) |
 | `reveal` | 400 ms | The end board's held beats |
 | `stagger` | 150 ms | Between one row and the next turning (the end board) |
 | `beat` | 1200 ms | Nothing today |
-| `scene` | 500 ms | The dusk (deal to night) and the dawn (night to talk), nothing else: one screen moves on a paper edge for the first 85% of it, the other stays; the destination's header travels further than its screen and its layers (the moon, the clouds; the roofs, the sun, the birds) each travel their own distance |
-| `signAfter` | 300 ms | A wait's sign of life comes in after this: an answer that arrives sooner shows none. It delays the sign only, never what is loading (issue 10) |
-| `slowAfter` | 5 s | A wait that has lasted this long is named once, plainly: "Still on its way." (issue 10) |
-| `waitLoop` | 1500 ms | One round of the sign of life: three paper lanterns lit one after another (issue 10) |
+| `scene` | 500 ms | The dusk (deal to night), nothing else (`TableChanges`): one screen moves on a paper edge for the first 85% of it, the other stays. 04 comes down, its header picture further than the sheet, the clouds drift in and the moon comes last |
+| `dawn` | 2200 ms | The dawn on its stage (`DawnSky`); the sky takes the time, the paper stays quick. The sky's stretches are fractions of it in `Motion` (`moonSets`, `dayBreaks`, `sunRises`, the discs on `arc`, easing in and out): the moon sets behind the roofs in clear night (350 to 900 ms), the sky turns to day bottom first (850 to 1200 ms), the sun rises alone over the roofs on its arc (950 to 1650 ms) and rests in the sky where the talk's board stands in front of it (1500 to 1850 ms), never faded; once the board covers it, it is no longer drawn: one disc at a time. The moon is drawn at 0.85 of its cut (owner, 4 December 2026: the moon felt much bigger than the sun). Data late: it lands on the talk's waiting frame |
+| `fold`, `foldStagger` | 200 ms, 30 ms | A leaving part tipping flat on its bottom edge (`fall`), top down, face shown |
+| `standWithin` | 100 ms | An arriving part standing up from its bottom edge where it sits (`stand`, a small overshoot); parts standing together within 100 ms |
+| `reshape`, `wordsTurn` | 100 ms, 40 ms | The foot both screens have is one button: one outline going to the talk's while the talk's paper fades in over the night's; the night's words gone by 40 ms, the talk's in from 40 ms. Ready takes a touch from 0 ms |
+| `groundFade`, `groundIn`, `groundArrives` | 220, 2030, 170 ms | What no part holds fades: the night's from 0 ms, the talk's in from 2030 ms (its board and header upright) to 2200 ms |
+| `dawnStand`, `boardStand`, `dawnCards`, `dawnHeader`, `cardStand` | 1500, 350, 1750, 1900, 250 ms | The talk's board stands as one piece from 1500 ms over 350 ms (`climb`), its cards from 1750 ms bottom first, its header from 1900 ms, each over 250 ms (`stand`); all at rest by 2200 ms |
+| `signAfter` | 300 ms | A wait's sign comes in after this; a sooner answer shows none. It delays the sign only, never the loading |
+| `swing` | 1700 ms | One swing of the waiting lantern (`HangingLantern`) |
+| `smoke` | 1300 ms | The curl of smoke as it goes out |
+| `breath` | 1200 ms | One breath of `BusyGlow` |
 | `curve` | easeOutCubic | Everything above; inside a scene, each part runs its stretch of the 500 ms in this curve |
 | `Motion.within(context, d)` | `d`, or zero under reduce motion | The shell, the scene switcher, `CardFlight`; the rest move to it |
 | `ambient` | 4 s | One round of something that idles (`Ambient`'s default period) |
 | `breathe` | easeInOutSine | `Ambient`'s default curve: a breath, slow at both ends |
 | `restLeast`, `restMost` | 8 s, 16 s | How long something that idles rests, still, between bursts: a length in this range taken from its own id, the same on every phone |
 
-Every tappable part is to press through `Pressable` (`frontend/lib/design_system/feel/press.dart`: down on the pointer-down, `press` on `curve`; up over `quick` on `land`).
-(the list: `frontend/lib/design_system/README.md`).
-Everything that loops goes through `Ambient` (`frontend/lib/design_system/feel/ambient.dart`; its doc comment holds the
-rules): an effect is a small layer over a still picture, played in bursts with true rests between (`restLeast` to
-`restMost`); only a wait's sign loops without rest (`Ambient.continuous`); teaching is finite (the hold cue breathes
-three times, then stands still); a touch anywhere ends every burst at once; nothing runs hidden, covered or under
-reduce motion. Both are in `frontend/lib/design_system/README.md`, "Press and Ambient".
+Every tappable part presses through `Pressable` (`frontend/lib/design_system/feel/press.dart`), and everything that
+loops goes through `Ambient` (`frontend/lib/design_system/feel/ambient.dart`); their doc comments hold the rules, and
+`frontend/lib/design_system/README.md`, "Press and Ambient", the rest.
 
 Their own constants (not `Motion`): `PaperFlip` (`frontend/lib/design_system/primitives/paper_flip.dart`, the one card
-turn-over: turning to the face `PaperFlip.turn` = `quick` 160 ms, back to the cover
-`PaperFlip.turnBack` = `press` 90 ms, lift 8 px, grow 3%, the shadow falling 4 px further, a
-2% dip under a finger, a settle of 3% of the turn, the paper's edge 3 px, perspective 0.001;
-`HoldToReveal.flip` is its `turn`); `HoldToReveal.holdDelay` 120 ms (a touch shorter than this is
-a tap, longer is a hold: the face shows after it) and `revealedAfter` 800 ms (a reveal counts once
-seen this long; a count, not a wait); `CueWave` 120 ms each, 90 ms apart, lifts 8 px (night) and
+turn-over: to the face `turn` = `quick`, back `turnBack` = `press`, lift 8 px, grow 3%, shadow 4 px
+further, a 2% dip, a 3% settle, edge 3 px, perspective 0.001; `HoldToReveal.flip` is its `turn`);
+`HoldToReveal.holdDelay` 120 ms (shorter is a tap, longer a hold) and `revealedAfter` 800 ms (a
+reveal counts once seen this long; a count, not a wait); `CueWave` 120 ms each, 90 ms apart, lifts 8 px (night) and
 6 px (vote); `HoldCue` breath 1400 ms, scale 1.06, three breaths then still; a replayed cue runs 3 s.
 `Motion.land` (`Curves.easeOutBack`, at most 10% overshoot) is the lock stamp and a row dropping in. A tap finishes
 any list that staggers. To do (passes 4 and 8): every reduce-motion check goes through `Motion.within`.
@@ -167,19 +163,16 @@ No exception at night. The owner, 23 Nov 2026: "The vibration on the card after 
 it so maybe get rid of it." Nothing vibrates when a card is held, turned or revealed: your
 card, "You", "My night"; the card on 04 passes no `PaperFlip.onLanded`.
 
-Never fires: at night (04, 05, 06, the deal's dusk); on any hold or reveal of a card; on 01 to 03; on a
-banner, error, disabled tap, timer tick, reconnect or a player arriving or leaving; for anything
-that only one phone gets because of its role or what it did at night; no `heavyImpact`, no long
-`vibrate`.
+Never fires: at night; on a card held or revealed; on 01 to 03; on a banner, error, disabled tap,
+timer tick, reconnect or a player coming or going; for anything only one phone gets; no
+`heavyImpact`, no long `vibrate`.
 
 How it is built: `Haptics` (`frontend/lib/design_system/feel/haptics.dart`) is the one place that asks for a vibration
-(`haptics_only_here_test.dart`); its calls do nothing on the night's ground (make them from under the screen's own
-ground); there is no call for a card landing, and none may be added (the owner's line above).
-A vibration goes with a visible change on the same frame and is never the only sign.
+(`haptics_only_here_test.dart`); it does nothing on the night's ground (call it from under the screen's own); no call
+for a card landing may be added. A vibration goes with a visible change on its frame, never alone.
 
-Where there is nothing to vibrate it does nothing, and the screen is complete without it: a phone
-with no motor, or with touch feedback off in the system; the browser on iPhone and on desktop
-(the page may not vibrate there). No app switch: the system's own setting rules.
+With nothing to vibrate (no motor, feedback off, iPhone's or a desktop browser) it does nothing,
+and the screen is complete without it. No app switch: the system's setting rules.
 
 ## 4. The micro-interactions
 
@@ -194,10 +187,10 @@ One row per moment ("Today": what the code does where it is not yet the target).
 | Typing a name | Field focused on arrival. Both buttons stay outlined and go from faint to full ink with the first letter | `press` (colour) | Same | exists |
 | Press "Start a table" / "Join a table" | The outline fills with a hairline while down, clears on release | `press` | Same | exists |
 | "Join a table" opens | The code field and amber "Join" arrive in place, focus moves to the code. Today a cut | `settle` | Cut | pass 7 |
-| Join or Start sent | The tapped button (Join, or Start a table) shows its busy mark beside the label in the frame of the tap; the other way in and the field are dim and take nothing; the screen it leads to is up before anything is live again. A failure is "Not sent." or the server's reason above the buttons, with "Try again" where it helps | none | Same | exists |
+| Join or Start sent | The tapped button's busy mark in the frame of the tap; the other way in and the field dim and take nothing until the next screen is up. A failure is "Not sent." or the server's reason above the buttons, "Try again" where it helps | none | Same | exists |
 | Opened from a join link | Name field and amber "Join" on the first frame | none | Same | exists |
-| Tap the scan glyph | The glyph's outline fills with a hairline while down. The scanner arrives as the screen (no sheet, no slide), the window and its corners on the first frame, the camera's picture when the browser or phone has it ready; the camera is not touched before this tap | `press` | Same | exists |
-| A code is read | The camera stops the same frame and the code stands in the window at once, on paper, with no fade through an empty window; the corners snap in from the window's inside to its edge and turn from cream to ink; the join starts at once, nothing waits for the motion. No vibration (01 to 03 have none) | `press` | Cut | exists |
+| Tap the scan glyph | The glyph fills with a hairline while down. The scanner arrives as the screen (no sheet, no slide), its window on the first frame, the picture when the camera has it; the camera is not touched before this tap | `press` | Same | exists |
+| A code is read | The camera stops and the code stands in the window at once, on paper; the corners snap to its edge and turn from cream to ink; the join starts at once. No vibration | `press` | Cut | exists |
 | The light (Android) | The glyph shows it is on with the hairline fill and a stronger outline, never amber | `press` | Same | exists |
 | The camera cannot be used | The window shows a closed, shuttered paper window (the village's, not a stock icon), one line and the amber "Type the code" under it; no dead end | none | Same | exists |
 | Back from the scanner | Back, the glyph or the phone's, ends the camera and lands on 01 as it was left (name and all) | none | Same | exists |
@@ -212,45 +205,45 @@ One row per moment ("Today": what the code does where it is not yet the target).
 | Tap a deck chip | The chip lifts 4 px with the selection outline; the strip's counts follow | `quick` | Cut | exists |
 | A card added or removed in the editor (03) | The count badge ticks and the card lifts or settles, so "Add 2 cards" reads as cards. The editor is #8; polish waits on it | `quick` | Cut | no pass |
 | Guest waits | "{host} deals" large, a quiet underlined "Leave" that dims while pressed | `press` | Same | exists |
-| Host taps "Start game" | The busy mark on the button in the frame of the tap, taps ignored until the dusk lands (`LobbyNotifier.deal` returns only when `/me/table/` has named the next screen, so 02's own busy covers the gap; Leave is the same, a `Pending` until 01 is named) | none | Same | exists |
+| Host taps "Start game" | The busy mark in the frame of the tap, taps ignored until the dusk lands (`LobbyNotifier.deal` returns once `/me/table/` names the next screen; Leave is a `Pending` until 01 is named) | none | Same | exists |
 
 ### The deal
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| The deal commits (02 or 03 to 04, on every phone together) | The dusk, 500 ms: the night falls. The card's screen is lowered over the table's from above on a paper lip with a hard shadow that shortens as it lands, over the first 425 ms; the table under it dims to half; the header (the layered village) comes down 30% further than the sheet, and in it, each in its own window of the 500 ms and on the same curve: the clouds drift 16 px (canvas px; 8 on the phone) into place from 150 to 425 ms (the dark ones from the left, the cream from the right, their shadows with them), and last, from 250 to 500 ms, the moon is lowered into its sky from above the top edge, 220 px (110 on the phone), when the sheet is already down to the eye (within 2 px of rest from about 370 ms), its paper shadow and the clouds' shadows sliding over it. Nothing is faded through anything. The Ready button is on screen from 35 ms (7% of the scene). 04 takes touches from frame one, where it rests, even while it is still above the screen. While `/me/` loads, the card's own frame (village and headline) is what is lowered. No vibration. A change that comes mid-scene swaps in place | `scene` | Cut | exists |
-| The village at rest (04) | The layered village is the picture it always was, and nothing in it idles: no drifting cloud, no flicker, nothing that moves for one player's action or draws an eye to a neighbour (principle 4). Only the dusk moves it | none | Same | exists |
-| The card arrives | A face-down card as large as the room under the headline allows, 3 by 4: its width is the smaller of the room's width and three quarters of its height; in a first game the ring breathes with "Hold" | breath 1400 ms | Ring still | exists |
+| The deal commits (02 or 03 to 04, on every phone together) | The dusk, 500 ms: 04 is lowered over the table on a paper lip whose hard shadow shortens as it lands (0 to 425 ms); the table dims to half; the village header falls 30% further than the sheet; the clouds drift 16 canvas px in (150 to 425 ms, dark from the left, cream from the right), then the moon is lowered 220 canvas px into its sky (250 to 500 ms), shadows sliding over it. Nothing fades through anything. Ready is on screen from 35 ms. A touch before the sheet rests (about 407 ms) brings it to rest and presses nothing. While `/me/` loads, the card's own frame is lowered. No vibration; a change mid-scene swaps in place | `scene` | Cut | exists |
+| The village at rest (04) | Nothing in the village idles or moves for one player's action (principle 4). Only the dusk moves it | none | Same | exists |
+| The card arrives | A face-down card, 3 by 4, as large as the room under the headline allows; in a first game the ring breathes with "Hold" | breath 1400 ms | Ring still | exists |
 
 ### Your card (04)
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Finger lands on the card | The frame after the finger lands the card is pressed (`Pressable`, `holds: true`, by paint alone): it shrinks 2% (`PaperFlip.dip`) and sinks toward its shadow, which tightens to half (`FaceDownCard.heroPressKeep`), and stays down while held; before the 120 ms that make it a hold; a tap gives it back, and as the card turns both ease out by its edge, where the face takes over with no jump | `press` down, `quick` on `land` back | The shadow tightens, nothing moves | exists |
-| Hold | After 120 ms the card turns over in place like a piece of cut paper (`PaperFlip`): from its back (the game's back) it lifts 8 px and grows 3% as it goes through its edge, its shadow falls further from it, and it lands face up a few degrees past flat and settles; the face is never mirrored; it is built offstage from the moment the turn is asked for and shown only once past the edge. Release hides the face within one frame. In a first game the ring fills over the 0.8 s it takes to count. No vibration | 120 ms, then `quick` | Cut | exists |
-| Release | The card turns back through its edge to its back at once, never slower than `press`; let go mid-turn it goes back from where it is, taken again it goes on from there | `press` | Cut | exists |
+| Finger lands on the card | The frame after the finger lands, the card is pressed by paint (`Pressable`, `holds: true`): 2% smaller (`PaperFlip.dip`), its shadow tightened to half (`FaceDownCard.heroPressKeep`), down while held; a tap gives it back; as it turns both ease out by its edge, with no jump | `press` down, `quick` on `land` back | The shadow tightens, nothing moves | exists |
+| Hold | After 120 ms the card turns over in place (`PaperFlip`): it lifts 8 px and grows 3% through its edge, its shadow falling further, and lands face up a little past flat and settles; the face, built offstage, is never mirrored and shows only past the edge. Release hides it within one frame. In a first game the ring fills over the 0.8 s it takes to count. No vibration | 120 ms, then `quick` | Cut | exists |
+| Release | The card turns back at once, never slower than `press`, from wherever it is in the turn | `press` | Cut | exists |
 | A reveal counts (0.8 s seen) | "Ready" locked becomes amber; the ring stops for good | `press` | Cut | exists |
-| The card arrives (first game) | The `hold` ring breathes three times (1.4 s each), then stands still on the card: the same ring and word, nothing drawing. A touch ends a breath under way (the ring is still at once) | 3 × 1400 ms | Ring still, visible | exists |
-| A tap on "Ready" before holding | The ring breathes once more, then rests; on a phone that has learned it, "Ready" shows the ring for 3 s; the button does not move | 1400 ms; 3 s | Ring still, visible | exists |
+| The card arrives (first game) | The `hold` ring breathes three times (1.4 s each), then stands still on the card. A touch stills it at once | 3 × 1400 ms | Ring still, visible | exists |
+| A tap on "Ready" before holding | The ring breathes once more; on a phone that has learned it, the ring shows for 3 s; the button does not move | 1400 ms; 3 s | Ring still, visible | exists |
 | "Ready" tapped | "Ready ✓", settled (no fill or outline), the pips count up on the tap, not on the answer. No vibration | `press` | Cut | exists |
-| Everyone ready, or the backstop | All phones go to the board together; night to night, so a plain crossfade, no wipe | `settle` | Cut | exists |
+| Everyone ready, or the backstop | All phones go to the board together (`TableChanges.nightFalls`): the board fades in over 04 while 04's card, face down, flies to "You" and shrinks to its size there; no wipe | `settle`; the card `carry` | Cut, the card in its place | exists |
 
 ### Night action (06)
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Board opens | The clock banner (the title and the seconds) over the night village, the cards using the height the phone gives them with no dead band (3 to 10 players, 320 wide and up), the Choose button waiting as a slot. Nothing moves; the same on every phone | none | Same | exists |
-| Board opens (first game only) | Each card lifts 8 px in one left-to-right wave; learned at the first taken Choose, never again | 120 ms each, 90 ms apart | No wave | exists |
-| Finger on a card | The frame the finger lands the card dips 2 px and its shadow stays where it was (`Pressable`); every card, whatever the role, whether or not a pick could take it (a dimmed card, a sleeper's card too). No vibration | `press` down, `quick` on `land` back | The shadow tightens, nothing moves | exists |
-| Tap picks a card | The card lifts 8 px with the selection outline (bone), a soft bone glow and the deeper hard shadow, tweened together; the cards that cannot join dim | `quick` | Cut to the end state: the lift, the outline and the glow still show | exists |
+| Board opens | The clock banner over the night village, the cards filling the height with no dead band (3 to 10 players, 320 wide up), Choose waiting as a slot. Nothing moves; the same on every phone | none | Same | exists |
+| Board opens (first game only) | The cards lift 8 px in one left-to-right wave, until the first taken Choose | 120 ms each, 90 ms apart | No wave | exists |
+| Finger on a card | The card dips 2 px the frame the finger lands, its shadow staying (`Pressable`); every card, any role, dimmed or a sleeper's too. No vibration | `press` down, `quick` on `land` back | The shadow tightens, nothing moves | exists |
+| Tap picks a card | The card lifts 8 px with the bone outline, a soft bone glow and a deeper shadow; cards that cannot join dim | `quick` | Cut to the end state: the lift, the outline and the glow still show | exists |
 | Tap a picked card; a third tap | The card settles back, the glow out, the shadow and ring as before; a third pick drops the oldest as the new one rises, in one frame | `quick` | Cut | exists |
-| Choose button waits | "Choose a card" and "Choose 1 more" sit as a slot on purpose: the spec's outline with no fill (copy rule 10), clearly drawn, a dark lip inside its top edge and its words in full ink, 56 tall; not a faded button | none | Same | exists |
-| Choose button follows the picks | The slot becomes "See Cleo" or the role's pass such as "Skip" (amber): the amber paper rises out of the slot, drawn down in it for one frame and eased up, and takes the tap from the first frame; the label cuts. Taking the pick back returns it to the slot | `quick` | Cut | exists |
+| Choose button waits | "Choose a card" and "Choose 1 more" sit as a slot (copy rule 10): outline, no fill, a dark lip inside its top edge, words in full ink, 56 tall; not a faded button | none | Same | exists |
+| Choose button follows the picks | The slot becomes "See Cleo" or the role's pass ("Skip", amber): the paper rises out of the slot and takes the tap from its first frame; the label cuts. Taking the pick back returns the slot | `quick` | Cut | exists |
 | Tap the locked Choose | The wave plays again over the cards | 120 / 90 ms | No wave | exists |
 | Choose pressed | "Chosen" at once, before any answer; picks stay lifted; nothing flashes. No vibration | `press` | Cut | exists |
-| Hold "You" | The face is cut in above the thumb 120 ms after the press and cut out on release | 120 ms | Same | exists |
-| A sleeper taps a card | The card bobs 8 px once; nothing is picked or sent; there is no button | 120 ms | No bob (the press state answers) | exists |
-| Seconds | The banner's number steps each second (the server's own window) in a slot of fixed width, and the line along its foot shortens with it; no tween, nothing else moves | 1 s steps | Same | exists |
+| Hold "You" | The face cuts in above the thumb after 120 ms, out on release | 120 ms | Same | exists |
+| A sleeper taps a card | The card bobs 8 px once; nothing is picked or sent | 120 ms | No bob (the press state answers) | exists |
+| Seconds | The number steps each second (the server's window) in a fixed slot, the line under it shortening; no tween | 1 s steps | Same | exists |
 | Doppelganger's result arrives | Her picks drop and Choose locks again; only her held face changes | `quick` | Cut | exists |
 
 ### Waiting
@@ -269,21 +262,20 @@ nothing is held back.
 
 | Wait so far | The player sees | Reduce motion |
 |---|---|---|
-| 0 to 300 ms | The frame only: ground, header, headline. No sign: an answer that comes now gives way with nothing having flashed | Same |
-| 300 ms to 5 s | Three paper lanterns hung from the header's edge, coming in over `settle`, lit one after another over `waitLoop` | Burning steadily, in view |
-| 5 s on | The same, with "Still on its way." under them (its place kept from the first frame), fading in; nothing on the screen moves | Cut in |
-| A fetch failing (offline, a 5xx) | "One moment" with "Try again" (the fetch now instead of at its next turn: the opening, 04, 08 and 09 offer it), alone on one line where the lanterns hung; it is made again by itself with backoff | Same |
-| The answer | The screen's content crossfades in (`settle`) over the frame; one wait is one key, so the wait is never faded into itself | Cut |
-| Over a screen already shown, the phone loses the server | "One moment" settles in over the top; the screen and the seat stay | Cut in |
-| A tap's request in flight | The tapped control's busy mark in the frame of the tap, busy until the next screen is up; its flame breathes for as long as the request is on its way, with no rest: its job is to show the wait (`Ambient.continuous`) | Same |
-| A tap's request that failed | Words and "Try again" above the control, nothing else moves; or the server's reason with no button | Same |
+| 0 to 300 ms | The frame only: ground, header, headline; no sign, so nothing flashes | Same |
+| 300 ms on | One lantern let down on its cord (`settle`), lit, swinging (`swing`) while the wait lasts; no words | Still, lit |
+| A fetch failing (offline, a 5xx) | The lantern goes out, one curl of smoke (`smoke`), then stillness; beside it a pinned "Try again" (fetch now; the opening, 04, 08, 09). Retried by itself; back, it relights | Still, out |
+| The answer | 04, the board, 08 and 09: the content takes the frame's place with no fade. The end board's results crossfade in (`settle`); one wait is one key, never faded into itself | Cut |
+| Over a screen already shown, the phone loses the server | The screen's lantern (`ScreenLantern`, from the header's foot, over the screen, moving nothing) is let down, out; back, it relights and is drawn up | Still |
+| A tap's request in flight | The control presses in and is lit (`BusyGlow`: dark words from inside, light words at their edge) in the frame of the tap, until the next screen is up; the light breathes with no rest (`Ambient.continuous`) | The light still |
+| A tap's request that failed | The lantern, out, beside a pinned "Try again" (the same request) where the control was; or the server's reason, no button | Same |
 
 ### Talk (08)
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Dawn (night to talk, all phones together) | 500 ms: the day breaks. The night sinks off the phone on its top edge over the first 425 ms (its lip's shadow thins as it goes); the talk, whole and live underneath, is uncovered with its clock banner, My night sealed (owner, 29 November 2026: "Hide it until I hold") and Ready still. Ready is uncovered at 285 ms (57% of the scene) and takes touches from frame one. No vibration | `scene` | Cut | exists |
-| The timer | The banner's digits tick each second and its line steps with them, a jump with no tween (as on 06 and 09). While `/me/` loads the banner has no number | 1 s | Same | exists |
+| Dawn (night to talk, all phones together) | 2200 ms: the night's parts fold flat, top down, over the dawn's stage; the night's button becomes the talk's Ready at once, then the board, cards and banner stand; the sun rises and rests behind the board as it stands, before the banner stands. My night is sealed (owner, 29 November 2026: "Hide it until I hold"). A touch finishes the dawn and presses. No vibration | `dawn`, `fold`, `reshape` | Cut to the talk | exists |
+| The timer | The digits tick each second and the line steps with them, no tween. While `/me/` loads, no number | 1 s | Same | exists |
 | My night, hold not yet learned | Never opens by itself: the seal lifts and settles once as the talk opens, for every role alike | `SealedNote.stirTime` | None | exists |
 | Hold "My night" | The night shows on the board, from its top, only while held | 120 ms | Same | exists |
 | "Ready to vote" tapped | "Ready ✓" at once, pips up; a light vibration on the tap | `press`, `light` | Cut | pass 4 |
@@ -295,13 +287,13 @@ nothing is held back.
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
 | Rows arrive (first game) | The rows nudge 6 px in one wave; learned at the first taken lock | 120 / 90 ms | No wave | exists |
-| Finger on a row | The row sinks into its shadow the frame it lands: it dips 2 px and the shadow stays where it was (`Pressable`; a dressed slip the same); it comes back on release or when the finger slides past the tap's slop (no pick) | `press` down, `quick` on `land` back | The shadow tightens and the paper tints, nothing moves | exists |
-| Tap picks a row | The row rises 6 px into the room kept above it, with the ink outline and the deeper hard shadow; a tap on another row moves the pick (one settles as the other rises) | `quick` | Cut | exists |
+| Finger on a row | The row dips 2 px the frame the finger lands, its shadow staying (`Pressable`); back on release or past the tap's slop (no pick) | `press` down, `quick` on `land` back | The shadow tightens and the paper tints, nothing moves | exists |
+| Tap picks a row | The row rises 6 px with the ink outline and a deeper shadow; a tap on another row moves the pick | `quick` | Cut | exists |
 | A vote pick has a vibration | A tick each time the pick moves (day only) | `tick` | The vibration still fires | exists |
 | First pick | "Pick a name" (outlined) becomes the one amber "Lock in {name}" | `press` | Cut | exists |
-| "Lock in {name}" tapped | A seal with a scalloped cut edge and a padlock is stamped inside the lower right corner of the pick's token (a blood-red disc with a bone padlock on the bone paper): it comes down from 1.4 times its size, growing up and left away from the name, and settles (`land` over `quick`, tilted a little), the button reads "Locked" (cut in, never blended from amber) and the other rows dim to 40%; your pick stays lifted and outlined and keeps its bone paper (`LockedFill.sealOnly`, the spec's "stays as it is"). The owner may instead choose `LockedFill.bloodFill`: the pick's paper cut in dried-blood red on the same frame with its words in bone, the seal a bone disc. A light vibration on the tap, not on the answer. A screen that opens already locked has the seal in place, no stamp | `land` over `quick`, `light` | Cut: the end state in one frame | exists |
+| "Lock in {name}" tapped | A scalloped seal with a padlock (blood-red disc, bone padlock) is stamped in the lower right of the pick's token, down from 1.4 times its size, away from the name, and settles tilted; the button reads "Locked" (cut in, never blended from amber); the other rows dim to 40%; your pick stays lifted, outlined, on bone paper (`LockedFill.sealOnly`; the owner may choose `LockedFill.bloodFill`: blood-red paper, bone words and seal). A light vibration on the tap. A screen opening locked has the seal in place, no stamp | `land` over `quick`, `light` | Cut: the end state in one frame | exists |
 | A tap on a dimmed row | Nothing moves, nothing sounds | none | Same | exists |
-| A tap on a dimmed night card | The pick switches to it (lift and outline move). Dimmed on the night board means "cannot join this pick", not switched off; a screen reader hears "Switches your pick". Nothing is dimmed until the first pick, so no role shows across the table | `quick` | Same | exists |
+| A tap on a dimmed night card | The pick switches to it. Dimmed means "cannot join this pick", not off; a screen reader hears "Switches your pick". Nothing dims before the first pick | `quick` | Same | exists |
 | Others lock | The pips count up, with no names and no vibration | none | Same | exists |
 | Vote ends to the end board | A plain crossfade, no wipe; the reveal follows | `settle` | Cut | exists |
 
@@ -313,32 +305,32 @@ nothing is held back.
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Host taps "Play again" | The busy mark on that button only ("Edit deck" and "Leave" dim and take nothing), until 02 is up; every phone then takes the same dusk as the first deal | the dusk (the deal's first row) | Cut | exists |
+| Host taps "Play again" | The busy mark on that button only ("Edit deck" and "Leave" dim and take nothing) until 02 is up; then a crossfade | `settle` | Cut | exists |
 | Guest waits | "{host} deals next." and a quiet "Leave" word that dims while pressed; no button | `press` | Same | exists |
 
 ### Everywhere
 
 | Moment | The player sees and feels | Token / timing | Reduce motion | Status |
 |---|---|---|---|---|
-| Press, amber button (the plaque) | The paper shadow collapses to 20% and the plaque sinks by its drop, the frame after the finger lands (`Pressable`, by paint: `PressSink`, `PressDecoration`); back on release with a small settle | `press` down, `quick` on `land` back | The shadow collapses, nothing moves | exists |
-| Press, outlined button | A hairline fill while down, from the frame after the finger lands (`Pressable`); an outlined main button also dips 2 px (`PressSink.dip`); dressed up, the scrap sinks into its shadow | `press` | Fill only | exists |
-| Press, quiet word | Dims to 40% while down, from the frame after the finger lands (`TextAction`, a plain `PaperScrap`; a glyph, `IconAction`, to 60%) | `press` | Same | exists |
-| Press, any other tappable (chips, steppers, the panel, the scan glyph, deck piles, role cards) | The frame the finger lands (`Pressable`): a chip, a stepper's sign, the panel and the scan glyph fill with a hairline (dressed: their paper sinks); a deck pile and a role card settle 2 px down and 2% smaller (`PressSettle`); the grid's minus dims to 60% | `press` down, `quick` on `land` back | The fill, the shadow, or a card's ink dimmed to 80%; nothing moves | exists |
-| Tap target size | Chips and steppers' signs are 44 px (the quiet word and the grid card's minus 48); they become 48 px wherever the layout holds at 320 wide. One that cannot fit stays 44 and is named in the pass (decided 22 Nov 2026) | none | Same | pass 8 |
-| Release, or slide off | It comes back; sliding off cancels with no commit and no other sign; a scroll that starts on it cancels too | `press` | Same | exists |
+| Press, amber button (the plaque) | The frame after the finger lands, the shadow collapses to 20% and the plaque sinks by its drop (`PressSink`, `PressDecoration`); back on release with a small settle | `press` down, `quick` on `land` back | The shadow collapses, nothing moves | exists |
+| Press, outlined button | A hairline fill while down (`Pressable`); an outlined main button also dips 2 px (`PressSink.dip`); dressed, the scrap sinks | `press` | Fill only | exists |
+| Press, quiet word | Dims to 40% while down (`TextAction`; a glyph, `IconAction`, to 60%) | `press` | Same | exists |
+| Press, any other tappable (chips, steppers, the panel, the scan glyph, deck piles, role cards) | The frame the finger lands (`Pressable`): a chip, a stepper's sign, the panel and the scan glyph fill with a hairline (dressed: the paper sinks); a deck pile and a role card settle 2 px and 2% (`PressSettle`); the grid's minus dims to 60% | `press` down, `quick` on `land` back | The fill, the shadow, or a card's ink dimmed to 80%; nothing moves | exists |
+| Tap target size | Chips and steppers' signs 44 px (the quiet word and the grid's minus 48); 48 wherever 320 wide holds it, else 44 and named in the pass (22 Nov 2026) | none | Same | pass 8 |
+| Release, or slide off | It comes back; sliding off or a scroll starting on it cancels, with no other sign | `press` | Same | exists |
 | A disabled tap ("Pick a name", "Need 3 players") | The button presses and returns as any does (a locked or waiting main or secondary button), no shake, no vibration; its words say what is missing | `press` | Colour only | exists |
-| Request in flight | A tap that leads to another screen (Start, Join, Deal, Leave, Play again, Edit deck): the button sinks into its shadow and a small lantern burns in its own padding (the words never move), in the frame of the tap, a second tap sends nothing, and it stays busy until the screen it leads to is up (never live again in the gap after the answer). A tap whose result the phone shows at once (Choose, Ready, a vote, a deck or timer change) shows its done state at once (the outbox and the settings queue). Both send through `playerRequest` | none | Same | exists |
-| An error | One quiet line of at most 6 words above the control that asked (no box), calm: no shake, no red, no vibration; "Not sent." with "Try again" where nothing the player did was wrong (it sends the same request again), the server's own reason ("That table is playing now.") with no button where it was refused; the screen keeps its picks. The failure belongs to the control: it goes with the screen, never shows up later on another. Today it cuts in | `settle`, 8 px | Cut | no pass |
+| Request in flight | A tap that leads to another screen (Start, Join, Deal, Leave, Play again, Edit deck): the button presses in and is lit (`BusyGlow`; the words never move), in the frame of the tap, a second tap sends nothing, and it stays busy until the screen it leads to is up (never live again in the gap after the answer). A tap whose result the phone shows at once (Choose, Ready, a vote, a deck or timer change) shows its done state at once (the outbox and the settings queue). Both send through `playerRequest` | none | Same | exists |
+| An error | One quiet line of at most 6 words above the control that asked (no box), calm: no shake, no red, no vibration; where nothing the player did was wrong, no words: the lantern goes out beside "Try again" (the same request); the server's own reason ("That table is playing now.") with no button where it was refused; the screen keeps its picks. The failure belongs to the control: it goes with the screen, never shows up later on another. The words cut in; the lantern is let down and smokes once | `settle`, `smoke` | Cut, no smoke | exists |
 | Empty | The ground and the one thing to do, never a message: a nearly empty table keeps the code loudest | none | Same | exists |
-| Loading | As in "What a wait shows, over time" above: the frame at once, the one waiting body (`Waiting`) where the content will be; no time added to real content | `signAfter`, `settle` in, `waitLoop`, `slowAfter` | The lanterns burn steadily, in view | exists |
-| A player arrives | Their row drops in on the paper and settles, the lantern in the art flickers once; no vibration, no sound. Today it appears | `settle`, `land`, 2 x `quick` | Appears | pass 6 |
-| A phone drops, or comes back | The token dims to 40% in the idle ring, or lifts back, at once; no words. Today a cut with no animation; animating it over `quick` is to build | `quick` | Cut | pass 6 |
+| Loading | As in "What a wait shows, over time" above: the frame at once, the one waiting body (`Waiting`) where the content will be; no time added to real content | `signAfter`, `settle` in, `swing` | Still, lit | exists |
+| A player arrives | Their row drops in and settles, the art's lantern flickers once; no vibration, no sound. Today it appears | `settle`, `land`, 2 x `quick` | Appears | pass 6 |
+| A phone drops, or comes back | The token dims to 40% in the idle ring, or lifts back; no words. Today a cut | `quick` | Cut | pass 6 |
 | A player leaves | Their row fades and the rows below close up. Today a cut | `settle` | Cut | no pass |
 | Host handover | That phone's layout changes in place (QR and Deal appear), no words. Today a cut | `settle` | Cut | no pass |
-| This phone loses its connection | "One moment" over the top of the screen it is on, whenever the fetches that keep that screen true fail (the socket down or not); the seat and the screen stay as they are, nothing else moves; it goes when the phone is back, with no welcome-back. It comes in over `settle` and 8 px | `settle`, 8 px | Cut | exists |
+| This phone loses its connection | The screen's lantern is let down, out, while the fetches that keep the screen true fail; no words, nothing else moves; back, it relights and is drawn up | `settle`, `smoke` | Hangs still, out | exists |
 | The app comes back from the background | Any held face is gone; the screen heals from `/me/` | none | Same | exists |
-| A role sheet (03b) | Hold a portrait: the sheet rises over the scrim, closes with "Close" or a tap outside. It is Flutter's own sheet motion, not a token | framework | Framework | exists |
-| Any other change of screen | A crossfade, input live on the new screen from frame one | `settle` | Cut | exists |
+| A role sheet (03b) | Hold a portrait: the sheet rises over the scrim; "Close" or a tap outside closes it. Flutter's own motion | framework | Framework | exists |
+| Any other change of screen | A crossfade; the new screen takes touches at full ink (within half a step, about 240 ms); a touch before finishes the fade and presses nothing | `settle` | Cut | exists |
 | Progress pips advance | The pip fills, a small settle. Today a cut | `quick` | Cut | no pass |
 | Reduce motion: button press | A cut: the pressed shadow or fill on the frame the finger lands, gone on the lift; nothing moves (`Pressable`, `PressSink`) | the helper | Cut | exists |
 | Reduce motion: quiet word and chip | The quiet word's dim and a chip's lift and outline still tween. They should cut | the helper | Cut | pass 8 |
@@ -348,20 +340,18 @@ nothing is held back.
 
 ## 5. How to judge it
 
-**What a builder shows.** For each moment the pass changes, at phone size (390 x 844, and 360 x
-640 for anything near the foot), in motion: either a short recording of the running web build, or
-a strip of 6 to 10 frames laid side by side: the frame before the touch, the touch frame, +1
-frame, `press`, `quick`, `settle` and the end. Show the same moment
-with reduce motion on. Hand over before and after with the pictures from `just screens`, as the
-frontend rules say; the owner sees them before the pass merges.
+**What a builder shows.** Each moment the pass changes, at 390 x 844 (and 360 x 640 near the
+foot), in motion: a recording, or a strip of 6 to 10 frames (before the touch, the touch, +1
+frame, `press`, `quick`, `settle`, the end), and again with reduce motion. Before and after from
+`just screens`; the owner sees them before the pass merges.
 
 **What a reviewer checks.** Yes or no on each:
 
 1. The touch answers in the first frame (press), and the commit lands on release in one frame.
 2. Every duration and curve is a token in section 2 (or a new one added to this page and to
    `Motion` in the same change).
-3. Nothing waits: the new screen takes touches at frame one; any tap finishes the motion; no
-   minimum time was added.
+3. Nothing waits: a tap finishes the motion and presses what it lands on; no minimum time was
+   added.
 4. With reduce motion the same information shows at once, with no movement.
 5. Night: no vibration, no sound but what every phone plays alike, same layout and motion on every role's phone; faces held above
    the thumb are cut in and out, never faded half-seen.
@@ -378,12 +368,11 @@ nice, eery and it should be loopable for the main theme... Proper sfx as well." 
 "Every tap was delayed... I need a focus on performance". So the rule: **sound never delays a
 start, a tap or a frame.**
 
-**Built (the mechanism; nothing is heard yet).** `Sounds` (`frontend/lib/design_system/feel/sounds.dart`)
-is the one place a screen asks for a sound, as `Haptics` is for a vibration
-(`sounds_only_here_test.dart`): `Sounds.play(Sfx.x)` for a cue, and for the stage's piece of the
-theme a `ThemeDriver` (`Sounds.claimTheme()`). Neither throws nor waits. The engine is `SoundEngine`
-(`frontend/lib/core/audio/`, pure Dart, tested over a fake backend; its doc comments hold the rules below in full);
-on the web it plays through Web Audio, elsewhere it is silent for now.
+**Built (nothing is heard yet).** `Sounds` (`frontend/lib/design_system/feel/sounds.dart`) is the one
+place a screen asks for a sound (`sounds_only_here_test.dart`): `Sounds.play(Sfx.x)` for a cue, a
+`ThemeDriver` (`Sounds.claimTheme()`) for the theme. Neither throws nor waits. The engine,
+`SoundEngine` (`frontend/lib/core/audio/`, its doc comments hold the rules below in full), plays
+through Web Audio on the web and is silent elsewhere for now.
 
 - **The theme has ONE owner**, the shell; screens never drive it. A second claim throws.
 - **What plays is data** (`Sounds.catalogue`); with it empty the app creates nothing.

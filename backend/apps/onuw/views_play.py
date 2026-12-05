@@ -37,6 +37,7 @@ from .view_helpers import MAX_NIGHT_RESULTS_SEEN, _bad_request, _stage_of, _wron
 from .voting import (
     READY_ERROR_CODES,
     VOTE_ERROR_CODES,
+    VOTE_GIVEN,
     end_discussion,
     reveal_votes,
     set_ready,
@@ -64,7 +65,7 @@ class NightActionView(APIView):
         (``choose_night``)."""
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -88,7 +89,7 @@ class NightActionView(APIView):
         try:
             errors, answer = submit_choose(
                 game,
-                request.user.id,  # type: ignore[misc]
+                request.user.id,
                 body["picks"],
                 stage,
                 answered,
@@ -122,7 +123,7 @@ class NightResultsSeenView(APIView):
     def post(self, request: Request, game_id: str) -> Response:
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -139,7 +140,7 @@ class NightResultsSeenView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        stored = acknowledge_night_results(game, request.user.id, seen)  # type: ignore[misc]
+        stored = acknowledge_night_results(game, request.user.id, seen)
         if stored is None:
             return Response(
                 {"detail": "You are not a player in this game."},
@@ -158,14 +159,14 @@ class WaveAdvanceView(APIView):
         # Look up game (unlocked read for 404 and auth checks)
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         # Host-only check
-        if not game.lobby.is_host(request.user.id):  # type: ignore[misc]
+        if not game.lobby.is_host(request.user.id):
             return Response(
                 {"detail": "Only the host can force-advance the wave."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -210,14 +211,14 @@ class EndDiscussionView(APIView):
         # Look up game (unlocked read for 404 and auth checks)
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         # Host-only check
-        if not game.lobby.is_host(request.user.id):  # type: ignore[misc]
+        if not game.lobby.is_host(request.user.id):
             return Response(
                 {"detail": "Only the host can end the discussion."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -250,7 +251,7 @@ class VoteView(APIView):
         # Look up game
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -263,14 +264,14 @@ class VoteView(APIView):
         if body is None:
             return refuse("Body must be an object.", "bad_request", 400)
 
-        # A plain JSON integer only: a bool, float or string is never coerced.
-        target_player_id = body.get("target_player_id")
-        if target_player_id is None:
+        # A plain JSON integer, or null for no one: nothing else is coerced.
+        if "target_player_id" not in body:
             return refuse("target_player_id is required.", "bad_request", 400)
-        if type(target_player_id) is not int:
+        target_player_id = body["target_player_id"]
+        if target_player_id is not None and type(target_player_id) is not int:
             return refuse("target_player_id must be an integer.", "bad_request", 400)
 
-        # ``lock`` is required: a pick (false) or a lock (true), never guessed.
+        # ``lock`` is required: a pick (false) or a given vote (true), never guessed.
         lock = body.get("lock")
         if type(lock) is not bool:
             return refuse("lock must be true or false", "bad_request", 400)
@@ -296,7 +297,7 @@ class VoteView(APIView):
                 request.user.id,
                 target_player_id,
                 lock=lock,
-                stage=stage,  # type: ignore[misc]
+                stage=stage,
                 asked=asked,
                 told=told,
             )
@@ -305,11 +306,7 @@ class VoteView(APIView):
         except ask.StaleRequestError as stale:
             return ask.stale_response(stale.newest)
         except AlreadyActedError:
-            return refuse(
-                "You have already locked in your vote.",
-                "vote_locked",
-                status.HTTP_409_CONFLICT,
-            )
+            return refuse(VOTE_GIVEN, "vote_locked", status.HTTP_409_CONFLICT)
         if errors:
             # One message, a string, as every other refusal's ``detail`` is.
             return refuse(
@@ -319,8 +316,8 @@ class VoteView(APIView):
             )
 
         if lock:
-            # The stored lock and the count the table was sent (a resend of the
-            # stored lock sends nothing and answers the same, the count read again).
+            # The given vote and the count (sent to the table for a first vote;
+            # a move or a resend sends nothing and answers the count read again).
             return Response(
                 {
                     "status": "submitted",
@@ -346,7 +343,7 @@ class ReadyView(APIView):
     def post(self, request: Request, game_id: str) -> Response:
         try:
             game = Game.objects.get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -371,7 +368,7 @@ class ReadyView(APIView):
             return refusal
         told: dict[str, Any] = {}
         try:
-            errors = set_ready(game, request.user.id, ready, stage, asked, told)  # type: ignore[misc]
+            errors = set_ready(game, request.user.id, ready, stage, asked, told)
         except WrongStageError:
             return _wrong_stage()
         except ask.StaleRequestError as stale:
@@ -398,14 +395,14 @@ class ForceRevealView(APIView):
         # Look up game (unlocked read for 404 and auth checks)
         try:
             game = Game.objects.select_related("lobby").get(id=game_id)
-        except (Game.DoesNotExist, ValueError, ValidationError):
+        except Game.DoesNotExist, ValueError, ValidationError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         # Host-only check
-        if not game.lobby.is_host(request.user.id):  # type: ignore[misc]
+        if not game.lobby.is_host(request.user.id):
             return Response(
                 {"detail": "Only the host can force-reveal votes."},
                 status=status.HTTP_403_FORBIDDEN,

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# ///
 """What a change was built on: the one answer every "what did this change do?" check
 compares with. Every tool asks here; a tool that names main itself takes `MAIN` from
 here (test_change_base.py fails one that writes it out).
@@ -66,21 +70,33 @@ def _target(root: Path, head: str) -> str | None:
     return f"origin/{name}" if github_made_it else None
 
 
-def _built_on(root: Path) -> str | None:
-    """First parent of GitHub's merge commit, read from the commit itself (a shallow
-    checkout hides parents from `git log`, not from the object)."""
+def _parents(root: Path) -> list[str]:
+    """HEAD's parents, read from the commit itself (a shallow checkout hides parents
+    from `git log`, not from the object)."""
     raw = _git(root, "cat-file", "-p", "HEAD").stdout
-    parents = [
+    return [
         line.split()[1]
         for line in raw.split("\n\n", 1)[0].splitlines()
         if line.startswith("parent ")
     ]
-    if len(parents) != 2:
-        return None
-    first = parents[0]
-    if not _has(root, first):
-        _git(root, "fetch", "-q", "--no-tags", "--depth=1", "origin", first)
-    return first if _has(root, first) else None
+
+
+def _fetched(root: Path, commit: str) -> str | None:
+    if not _has(root, commit):
+        _git(root, "fetch", "-q", "--no-tags", "--depth=1", "origin", commit)
+    return commit if _has(root, commit) else None
+
+
+def _built_on(root: Path) -> str | None:
+    """First parent of GitHub's merge commit."""
+    parents = _parents(root)
+    return _fetched(root, parents[0]) if len(parents) == 2 else None
+
+
+def last_parent(root: Path = ROOT) -> str | None:
+    """What HEAD's own commit was built on: on main, the main its last merge left."""
+    parents = _parents(root)
+    return _fetched(root, parents[0]) if parents else None
 
 
 def _branch(ref: str) -> tuple[str, str]:

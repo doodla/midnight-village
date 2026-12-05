@@ -60,6 +60,7 @@ class ReferenceGame {
     required this.views,
     required this.teams,
     required this.votes,
+    this.noOne = const [],
     required this.votedOut,
     required this.dead,
     required this.winners,
@@ -97,6 +98,7 @@ class ReferenceGame {
               for (final e in votesRaw.entries)
                 int.parse(e.key): (e.value as num?)?.toInt(),
             },
+      noOne: json.containsKey('no_one') ? ints(json['no_one']) : const [],
       votedOut: json.containsKey('voted_out') ? ints(json['voted_out']) : null,
       dead: json.containsKey('dead') ? ints(json['dead']) : null,
       winners: json.containsKey('winners') ? strings(json['winners']) : null,
@@ -130,6 +132,9 @@ class ReferenceGame {
 
   // Full games only (the night-only games stop after the night):
   final Map<int, int?>? votes;
+
+  /// The voters who voted for no one (their entry in [votes] is null).
+  final List<int> noOne;
   final List<int>? votedOut;
   final List<int>? dead;
   final List<String>? winners;
@@ -174,6 +179,7 @@ class ReferenceGame {
     views: views,
     teams: teams,
     votes: votes,
+    noOne: noOne,
     votedOut: votedOut,
     dead: dead,
     winners: winners,

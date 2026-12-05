@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Checks the answers of the no-comments sort (.claude/skills/no-comments/SKILL.md).
 
 The sort of each file (by sorter.md's rules) answers one JSON line per comment it judged:
@@ -210,7 +214,7 @@ def one_verdict(rows: list[dict], change: Change) -> list[str]:
             groups.setdefault(text, []).append(row)
     notes = []
     for same in groups.values():
-        verdict = max((r["verdict"] for r in same), key=CAREFUL.get)
+        verdict = max((r["verdict"] for r in same), key=CAREFUL.__getitem__)
         for row in same:
             if row["verdict"] != verdict:
                 notes.append(

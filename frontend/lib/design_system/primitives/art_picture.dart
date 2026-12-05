@@ -14,6 +14,8 @@ class ArtPicture extends StatelessWidget {
     this.focus,
     this.decodeAt,
     this.inset = 0,
+    this.opacity,
+    this.tint,
   });
 
   final ArtImage image;
@@ -30,6 +32,14 @@ class ArtPicture extends StatelessWidget {
   /// the inside of its print, framed in paper); the picture itself is as it
   /// was.
   final double inset;
+
+  /// How much of the picture shows, drawn into its own paint (never a
+  /// layer): a picture that fades in over another.
+  final Animation<double>? opacity;
+
+  /// Its shape alone in this colour, drawn into its own paint: a picture's
+  /// paper shadow.
+  final Color? tint;
 
   /// Test hooks (`test/flutter_test_config.dart`); null in the app. Quietly
   /// drawing nothing is right for a player on a bad line, but it let a missing
@@ -52,6 +62,9 @@ class ArtPicture extends StatelessWidget {
           image: image.decodedFor(decodeAt ?? constraints.biggest, ratio),
           fit: BoxFit.cover,
           alignment: focus ?? image.focus,
+          opacity: opacity,
+          color: tint,
+          colorBlendMode: tint == null ? null : BlendMode.srcIn,
           gaplessPlayback: true,
           excludeFromSemantics: true,
           // Bytes that are not a picture (a Wi-Fi sign-in page answered for

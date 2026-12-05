@@ -1,0 +1,20 @@
+[environment]
+python = "backend/.venv"
+python-version = "3.14"
+root = ["backend"]
+extra-paths = ["tool", "tool/phone_frames", "tool/chrome_bench", "tool/tap_hold", "tool/phone_timing", ".claude/hooks", ".claude/hooks/lib", ".claude/guardrails", ".claude/guardrails/tests", "frontend/tool", "frontend/tool/layers"]
+
+[src]
+include = ["backend", "tool", ".claude", "frontend/tool", "docs"]
+exclude = ["frontend/tool/layers/s04_layers2.py", "frontend/tool/layers/s04_export2.py", "frontend/tool/layers/s08_c.py", "frontend/tool/layers/s08_d.py", "frontend/tool/layers/s08_export.py"]
+
+[rules]
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"
+
+[analysis]
+respect-type-ignore-comments = false
+allowed-unresolved-imports = ["PIL.**", "numpy.**", "cv2.**", "scipy.**", "playwright.**", "httpx.**", "matplotlib.**"]
+
+[terminal]
+error-on-warning = true

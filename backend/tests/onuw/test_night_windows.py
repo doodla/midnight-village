@@ -19,7 +19,6 @@ still open). Covered here:
 - side effects wait for the commit; garbage timer settings cannot break a night
 """
 
-import functools
 import logging
 from datetime import timedelta
 from typing import Any
@@ -33,9 +32,6 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.core import timers
-from apps.core.lobbies import add_member
-from apps.core.models import Lobby, User
 from apps.core.wire import wire_time
 from apps.onuw import (
     basics,
@@ -46,6 +42,7 @@ from apps.onuw import (
     turns,
 )
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.seating import seat_game
 from tests.onuw.stages import staged
 
 pytestmark = pytest.mark.integration
@@ -102,52 +99,14 @@ class Night:
         recorder: _Recorder,
         scheduled: list[tuple[str, float, Any]],
         capture_on_commit: Any,
+        **seating: Any,
     ) -> None:
         self.recorder = recorder
         self.scheduled = scheduled
         self._capture_on_commit = capture_on_commit
-        # Seat order (the order of ``roles``, the host first) is the REVERSE of
-        # user-id order, so a list that comes back in user-id order is not mistaken
-        # for one in seat order.
-        created = {
-            # Every player has a name of their own, and it is not their username: a
-            # body that named anyone by username would show here.
-            name: User.objects.create_user(
-                username=f"nw_{name}", password="pass", display_name=f"Named {name}"
-            )
-            for name in reversed(list(roles))
-        }
-        self.users = {name: created[name] for name in roles}
-        host = self.users[next(iter(roles))]
-        lobby = Lobby.objects.create(
-            host=host,
-            game_type="onuw",
-            max_players=10,
-            settings={"roles": {}},
+        self.game, self.users, self.host = seat_game(
+            roles, center, settings=settings, **seating
         )
-        members = {}
-        for user in self.users.values():
-            members[user.id] = add_member(lobby, user.id)
-        lobby.status = Lobby.Status.IN_GAME
-        lobby.save()
-        self.game = Game.objects.create(
-            lobby=lobby,
-            phase=Phase.NIGHT,
-            random_seed=42,
-            settings=settings,
-            center_cards=center,
-        )
-        for seat, (name, role) in enumerate(roles.items()):
-            user = self.users[name]
-            PlayerRole.objects.create(
-                game=self.game,
-                user=user,
-                original_role=role,
-                current_role=role,
-                seat=seat,
-                token=members[user.id].token,
-            )
-        self.host = host
         self.client = APIClient()
 
     # -- driving the game ---------------------------------------------------
@@ -297,51 +256,6 @@ class Night:
         return [e["window"] for e in self.broadcasts("night.window")]
 
 
-@pytest.fixture
-def make_night(db, django_capture_on_commit_callbacks):
-    """Factory for a Night; channel layer and timers are recorded, not run."""
-    recorder = _Recorder()
-    scheduled: list[tuple[str, float, Any]] = []
-
-    def fake_schedule(key, delay, job, params=None):
-        # Record the timer; calling the callback runs the job as a firing would.
-        scheduled.append(
-            (key, delay, functools.partial(timers.run_job_quietly, job, params))
-        )
-
-    mock_layer = type("Layer", (), {"group_send": recorder.group_send})()
-    with (
-        patch("apps.core.effects.get_channel_layer", return_value=mock_layer),
-        patch("apps.core.effects.async_to_sync", side_effect=lambda f: f),
-        patch("apps.core.timers.schedule", side_effect=fake_schedule),
-    ):
-
-        def factory(
-            roles: dict[str, str],
-            center: list[str] | None = None,
-            **settings: Any,
-        ) -> Night:
-            # Defaults: no minimum length and no fixed Doppelganger window, so
-            # windows close as soon as every phone with a choice has chosen. Tests of those
-            # rules set them explicitly.
-            merged = {
-                "roles": {},
-                "night_min_window_seconds": 0,
-                "night_doppelganger_window_seconds": 0,
-                **settings,
-            }
-            return Night(
-                roles,
-                center or ["Villager", "Tanner", "Hunter"],
-                merged,
-                recorder,
-                scheduled,
-                django_capture_on_commit_callbacks,
-            )
-
-        yield factory
-
-
 # ── Window 2: everyone is asked together ─────────────────────────────────────
 
 
@@ -454,11 +368,13 @@ class TestResultsOnlyWhenTheWindowCloses:
         night.post("insomniac", "none")
         night.post("villager", "none")
 
-        # The Robber has not chosen: the window is open. Only the Seer's look,
-        # settled at her choose, shows; nothing is resolved or logged.
+        # The Robber has not chosen: the window is open. Only what is settled
+        # shows (the Seer's look from her choose, the pack from the opening);
+        # nothing is resolved or logged.
         assert night.refresh().phase == Phase.NIGHT
-        for name in ("wolf_a", "wolf_b", "insomniac"):
-            assert night.results(name) == [], name
+        assert night.results("insomniac") == []
+        for name in ("wolf_a", "wolf_b"):
+            assert [r["action_type"] for r in night.results(name)] == ["see_team"]
         assert [r["action_type"] for r in night.results("seer")] == ["peek_player"]
         for name in ("wolf_a", "wolf_b", "seer", "insomniac"):
             assert "wave_2_result" not in night.role_of(name).night_action_data
@@ -1145,17 +1061,6 @@ class TestFixedDoppelgangerWindow:
             if e["player_id"] == night.users["d"].id
         ]
         assert [e["action_type"] for e in entries] == ["peek_player", "skip"]
-
-    def test_look_not_chosen_is_skipped_when_the_timer_fires(self, make_night) -> None:
-        night = self._night(
-            make_night, {"d": "Doppelganger", "s": "Seer", "v": "Villager"}
-        )
-        night.start()
-
-        night.fire_timer(1)
-
-        assert night.game.current_wave == 2
-        assert "copied_role" not in night.role_of("d").night_action_data
 
     def test_host_may_still_close_it_immediately(self, make_night) -> None:
         night = self._night(

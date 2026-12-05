@@ -53,8 +53,8 @@ def _transform_revealed_info(
     ``peek_center`` (which two centre cards, in the order of ``roles``), and
     ``"nothing_chosen": true`` on a result that is the role's default because
     nothing the player picked meant anything (or they did not choose): a ``skip``,
-    the Drunk's swap made by the server, a lone Werewolf who looked at no centre
-    card.
+    the Drunk's swap and the Doppelganger's look made by the server, a lone
+    Werewolf who looked at no centre card.
     """
     raw = result.revealed_info
     action_type = action.action_type
@@ -77,6 +77,8 @@ def _transform_revealed_info(
         # Preserve copied_role for Doppelganger follow-up logic.
         if "copied_role" in raw:
             out["copied_role"] = raw["copied_role"]
+        if action.made_by_server:
+            out["nothing_chosen"] = True
         return out
 
     if action_type == "peek_center":
@@ -208,7 +210,7 @@ def _visible_result_entries(
             continue
         try:
             window = window_for_order_group(entry["wave"])
-        except (KeyError, ValueError):
+        except KeyError, ValueError:
             continue
         is_early_look = (
             early_look

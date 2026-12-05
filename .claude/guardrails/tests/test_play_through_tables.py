@@ -6,32 +6,43 @@ phone's role in some game of some table, so a role added to the server cannot be
 out of the film; the Seer among them at a table of four (her "or" between the players
 and the centre, the owner's fault at 4 players). Each table seats as many bots as it
 has seats but the phone's, deals each game from its own deck, and names each moment
-once. Each night ends on the phone's last choice, after the bots', and that tap lasts
-until the talk has come; a phone with nothing to choose films the bots ending its night
-(one film caught the talk inside the Swap, another after it: 49% of the screen).
+once. Some card dealt to a player chooses at night in every game, or that night ends as
+it opens (its least window is 0) and the phone never shows it. Each night ends on the
+phone's last choice, after the bots': its result comes up by itself and the board stays
+until a touch puts it away, and that touch lasts until the talk has come (#330); a
+phone with nothing to choose films the bots ending its night (one film caught the talk
+inside the Swap, another after it: 49% of the screen).
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import collections
-import importlib.util
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tool"))
+import by_path  # noqa: E402
+
 FRAMES = ROOT / "tool" / "phone_frames"
 ROLES = ROOT / "backend" / "apps" / "onuw" / "engine" / "roles.py"
 sys.path.insert(0, str(FRAMES))
 import script  # noqa: E402
 
 
+def keyed(how, *args, **values):
+    """What the script looks for, walked without a browser: the copy key itself."""
+    with script.keys_only():
+        return how(*args, **values)
+
+
+TURNS = keyed(script.turns)
+
+
 def server_roles():
     """The server's role registry, loaded from its file (pure Python, no Django)."""
-    spec = importlib.util.spec_from_file_location("onuw_roles", ROLES)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    module = by_path.load(ROLES, "onuw_roles", keep=True)
     return module.ROLE_REGISTRY
 
 
@@ -58,8 +69,8 @@ def played_nights(at, film):
         async def rest(self, name, *_a, **_k):
             log.append(("rest", name))
 
-        async def tap(self, name, _pattern, final, **k):
-            log.append(("tap", name, tuple(final), k.get("screen", False)))
+        async def tap(self, name, pattern, final, **k):
+            log.append(("tap", name, tuple(final), k.get("screen", False), pattern))
 
         async def wait(self, name, trigger, *_a, **_k):
             log.append(("moment", name))
@@ -84,7 +95,8 @@ def played_nights(at, film):
         if at.guest:
             await script.guest_leg(Notes("guest", film), Bots(), at)
 
-    asyncio.run(both())
+    with script.keys_only():
+        asyncio.run(both())
     return log
 
 
@@ -127,8 +139,8 @@ class EveryNightTurnIsFilmed(unittest.TestCase):
             for role in table.roles():
                 with self.subTest(table=name, role=role):
                     self.assertTrue(
-                        role in script.TURNS or role in kinds,
-                        f"tool/phone_frames/script.py:{line_of('TURNS = {', 'script.py')}:"
+                        role in TURNS or role in kinds,
+                        f"tool/phone_frames/script.py:{line_of('def turns(', 'script.py')}:"
                         f" the phone is the {role} at `{name}` but TURNS has no taps"
                         " for it. Fix: add its night's taps to TURNS.",
                     )
@@ -179,8 +191,12 @@ class EachTable(unittest.TestCase):
 
         run = Notes("host", film=True)
         owners = script.TABLES["owners"]
-        asyncio.run(script.host_leg(run, script._NoTable(), owners, 1))
-        self.assertEqual(seen, [[f"={n} of 6"] for n in range(2, 7)])
+        with script.keys_only():
+            asyncio.run(script.host_leg(run, script._NoTable(), owners, 1))
+        count = [
+            ["=" + keyed(script.say, "TableCopy.seated", d=n, n=6)] for n in range(2, 7)
+        ]
+        self.assertEqual(seen, count)
 
     def test_a_phone_with_nothing_to_choose_films_the_bots_ending_its_night(self):
         for name, at in script.TABLES.items():
@@ -188,13 +204,28 @@ class EachTable(unittest.TestCase):
                 log = played_nights(at, film)
                 for still, start in nights(log):
                     mine = log[still][1].split(": night ")[1]
-                    if mine in script.TURNS:
+                    if mine in TURNS:
                         continue
                     with self.subTest(table=name, film=film, game=log[still][1]):
                         self.assertEqual(log[start - 1][0], "moment")
                         self.assertIn("night -> talk", log[start - 1][1])
 
-    def test_the_phones_last_choice_ends_the_night_and_its_tap_waits_for_the_talk(
+    def test_every_night_has_someone_who_chooses_so_it_waits_to_be_seen(self):
+        self.assertEqual(script.LENGTHS["night_min_window_seconds"], 0)
+        for name, at in script.TABLES.items():
+            for mine, theirs, _centre in at.games + ([at.guest] if at.guest else []):
+                dealt = [mine, *theirs]
+                with self.subTest(table=name, game=mine):
+                    self.assertTrue(
+                        any(r in TURNS for r in dealt) or dealt.count("Werewolf") == 1,
+                        f"tool/phone_frames/tables.py:{line_of('TABLES = {')}: in"
+                        f" `{name}`'s game of {mine} nobody dealt a card chooses at"
+                        " night, so the night ends as it opens (its least window is"
+                        " 0) and the phone never shows it. Fix: deal a bot a role in"
+                        " TURNS or a lone Werewolf.",
+                    )
+
+    def test_the_phones_last_choice_ends_the_night_and_a_touch_puts_its_result_away(
         self,
     ):
         self.assertEqual(script.LENGTHS["night_min_window_seconds"], 0)
@@ -206,9 +237,12 @@ class EachTable(unittest.TestCase):
                     for e in log
                     if e[0] == "rest" and ": night " in e[1]
                 }:
-                    if mine not in script.TURNS or mine in script.FIRST_WINDOW:
+                    away = [e for e in log if e[1:2] == (f"{tag}: {script.AWAY}",)]
+                    if mine not in TURNS or mine in script.FIRST_WINDOW:
+                        with self.subTest(table=name, film=film, game=tag):
+                            self.assertEqual(away, [])
                         continue
-                    last = f"{tag}: night {script.TURNS[mine][-1][0]}"
+                    last = f"{tag}: night {TURNS[mine][-1][0]}"
                     at_tap = next(i for i, e in enumerate(log) if e[1:2] == (last,))
                     with self.subTest(table=name, film=film, game=tag):
                         before = log[:at_tap]
@@ -216,7 +250,23 @@ class EachTable(unittest.TestCase):
                             i for i, e in enumerate(before) if e == ("bots start",)
                         )
                         self.assertIn(("bots",), before[started:])
-                        self.assertEqual(log[at_tap][2:], (("Ready to vote",), True))
+                        self.assertEqual(
+                            log[at_tap][2:4],
+                            (("=" + keyed(script.say, script.RESULT),), True),
+                        )
+                        self.assertEqual(
+                            log[at_tap + 1],
+                            (
+                                "tap",
+                                f"{tag}: {script.AWAY}",
+                                (keyed(script.say, "TalkCopy.readyToVote"),),
+                                True,
+                                keyed(script.whole, script.RESULT),
+                            ),
+                        )
+
+    def test_the_touch_that_puts_a_result_away_has_the_owners_words(self):
+        self.assertIn(script.AWAY, script.PLAIN)
 
     def test_phone_frames_plays_four_as_before_and_a_film_adds_the_guest(self):
         self.assertEqual(script.legs("four", False), {"join", "host"})

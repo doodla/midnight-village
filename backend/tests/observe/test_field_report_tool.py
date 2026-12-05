@@ -46,6 +46,8 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "No recent cause x2, counted, not timed:" in printed
     assert "1 database waking, in 1 of 1 summaries" in printed
     assert "412 s after the phone's last request" in printed
+    assert "froze for a second or more: 1 phone of 1 measured, worst 1.4 s" in printed
+    assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
 
 
 def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() -> None:
@@ -87,6 +89,137 @@ def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() 
 
 def test_no_summaries_says_so() -> None:
     assert "no summaries yet" in field_report.text({"summaries": 0})
+    assert "no summaries match (only commit abc)" in field_report.text(
+        {"summaries": 0, "filter": {"commit": "abc"}}
+    )
+
+
+def made_row(commit: str, renderer: str, day: int, hour: int, **env: object):
+    body = summary(commit=commit)
+    body["env"]["renderer"] = renderer
+    body["env"].update(env)
+    return SimpleNamespace(
+        body=body,
+        device="android chrome",
+        commit=commit,
+        received_at=datetime(2026, 12, day, hour, tzinfo=UTC),
+    )
+
+
+def test_each_group_has_a_line_saying_its_build_renderer_phone_and_time() -> None:
+    rows = [
+        made_row("14ac810aa", "skwasm", 4, 2, isolated=True),
+        made_row("14ac810aa", "skwasm", 4, 1, isolated=True),
+        made_row("14ac810aa", "skwasm", 4, 1, isolated=False),
+        made_row("8279a87bb", "canvaskit", 4, 1),
+        made_row("8279a87bb", "canvaskit", 3, 23),
+    ]
+    rows[1].body["end"] = "hidden"
+
+    printed = field_report.text(report.build(rows, groups=5))
+
+    assert (
+        "build 14ac810 · skwasm (own thread) · android chrome: 2 summaries "
+        "(1 at game end), 4 Dec 01h to 02h (UTC)"
+    ) in printed
+    assert (
+        "build 14ac810 · skwasm (same thread) · android chrome: 1 summary "
+        "(1 at game end), 4 Dec 01h (UTC)"
+    ) in printed
+    assert (
+        "build 8279a87 · canvaskit · android chrome: "
+        "2 summaries (2 at game end), 3 Dec 23h to 4 Dec 01h (UTC)"
+    ) in printed
+    group = printed.split("build 14ac810 · skwasm (own thread)")[1].split("build ")[0]
+    assert "talk tap main_button POST /api/onuw/games/·/ready/ x12" in group
+    assert "talk: 1800, 24, 6, 180 ms" in group
+    assert printed.index("Field report:") < printed.index("build 14ac810")
+
+
+def test_a_group_that_fell_back_says_so_in_plain_words() -> None:
+    rows = [
+        made_row("14ac810aa", "canvaskit", 4, 2, fallback="wasm_start_failed"),
+        made_row("14ac810aa", "canvaskit", 4, 1),
+    ]
+
+    printed = field_report.text(report.build(rows))
+
+    assert (
+        "build 14ac810 · canvaskit · WebAssembly did not start · android chrome: "
+        "1 summary (1 at game end), 4 Dec 02h (UTC)"
+    ) in printed
+    assert "build 14ac810 · canvaskit · android chrome: 1 summary" in printed
+
+
+def test_groups_left_out_are_counted_in_the_text() -> None:
+    rows = [made_row(f"{n:07x}", "skwasm", 4, n) for n in range(5, 0, -1)]
+
+    printed = field_report.text(report.build(rows, groups=2))
+
+    assert printed.count("\nbuild ") == 2
+    assert "3 more groups left out (5 in all)" in printed
+
+
+def test_stalls_and_restarts_are_said_in_plain_words_at_the_top_and_per_group() -> None:
+    rows = [
+        made_row("14ac810aa", "skwasm", 4, 4, isolated=True),
+        made_row("14ac810aa", "skwasm", 4, 3, isolated=True),
+        made_row("14ac810aa", "skwasm", 4, 2, isolated=True),
+        made_row("8279a87bb", "canvaskit", 4, 1),
+    ]
+    rows[0].body["stalls"] = {"tasks": 3, "frames": 1, "worst": 4200.0}
+    rows[0].body["restart"] = "died"
+    rows[1].body["stalls"] = {"tasks": 0, "frames": 0, "worst": 0.0}
+    rows[1].body["restart"] = "reloaded"
+    rows[2].body["restart"] = "discarded"
+    del rows[2].body["stalls"]
+    rows[3].body["stalls"] = {"frames": 1, "worst": 1100.0}
+
+    printed = field_report.text(report.build(rows))
+
+    top = printed.split("\nTaps,")[0]
+    assert (
+        "  froze for a second or more: 2 phones of 3 measured, worst 4.2 s "
+        "(2 frames, 3 tasks)"
+    ) in top
+    assert "  came back after the page died: 1" in top
+    assert "  came back after the page was reloaded: 1" in top
+    assert "  came back after the browser dropped the page: 1" in top
+    own = printed.split("build 14ac810 · skwasm (own thread)")[1].split("build ")[0]
+    assert (
+        "  froze for a second or more: 1 phone of 2 measured, worst 4.2 s "
+        "(1 frame, 3 tasks)"
+    ) in own
+    assert "  came back after the page died: 1" in own
+    other = printed.split("build 8279a87 · canvaskit")[1]
+    assert "froze for a second or more: 1 phone of 1 measured, worst 1.1 s" in other
+    assert "came back" not in other.split("  Taps")[0]
+
+
+def test_a_report_with_no_stalls_measured_says_nothing_of_them() -> None:
+    row = made_row("14ac810aa", "skwasm", 4, 1)
+    del row.body["stalls"]
+
+    printed = field_report.text(report.build([row]))
+
+    assert "froze" not in printed
+    assert "came back" not in printed
+
+
+def test_phones_that_measured_and_never_froze_are_said_to() -> None:
+    row = made_row("14ac810aa", "skwasm", 4, 1)
+    row.body["stalls"] = {"tasks": 0, "frames": 0, "worst": 0.0}
+
+    printed = field_report.text(report.build([row]))
+
+    assert "froze for a second or more: 0 phones of 1 measured\n" in printed
+
+
+def test_a_filtered_report_says_what_it_was_filtered_to() -> None:
+    built = {**report.build([made_row("14ac810aa", "skwasm", 4, 1)])}
+    built["filter"] = {"commit": "14ac", "renderer": "skwasm"}
+
+    assert "(only commit 14ac, renderer skwasm)" in field_report.text(built)
 
 
 @pytest.mark.integration
@@ -106,6 +239,16 @@ def test_it_reads_a_real_server_with_the_owners_key(
     assert "Field report: 1 summaries" in capsys.readouterr().out
     assert field_report.main(["--api", live_server.url, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["summaries"] == 1
+
+    assert field_report.main(["--api", live_server.url, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["by"][0]["renderer"] == "canvaskit"
+    assert field_report.main(["--api", live_server.url, "--renderer", "skwasm"]) == 0
+    assert "no summaries match (only renderer skwasm)" in capsys.readouterr().out
+    assert field_report.main(["--api", live_server.url, "--commit", "faf6"]) == 0
+    printed = capsys.readouterr().out
+    assert "build faf62a1 · canvaskit · android chrome" in printed
+    assert field_report.main(["--api", live_server.url, "--groups", "1"]) == 0
+    capsys.readouterr()
 
     monkeypatch.setenv("FIELD_REPORT_KEY", "a-guess")
     assert field_report.main(["--api", live_server.url]) == 2

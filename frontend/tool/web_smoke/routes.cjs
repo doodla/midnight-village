@@ -10,8 +10,17 @@ const fs = require('fs');
 const path = require('path');
 const { getTransformedRoutes } = require('@vercel/routing-utils');
 
-function compile(file = path.join(__dirname, '../../vercel.json')) {
-  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+const VERCEL_JSON = path.join(__dirname, '../../vercel.json');
+
+function read(file = VERCEL_JSON) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function compile(file = VERCEL_JSON) {
+  return compileConfig(read(file));
+}
+
+function compileConfig(config) {
   const { routes, error } = getTransformedRoutes({
     redirects: config.redirects,
     rewrites: config.rewrites,
@@ -50,4 +59,4 @@ function resolve(routes, url, exists) {
   return { notFound: true, headers };
 }
 
-module.exports = { compile, resolve };
+module.exports = { read, compile, compileConfig, resolve };

@@ -57,8 +57,8 @@ void main() {
   };
 
   group('API: the look, the choose night, the day', () {
-    test('look stage, one choose from every phone, ready to vote and a '
-        'lock-in vote', () async {
+    test('look stage, one choose from every phone, ready to vote, a given '
+        'vote moved and a change after the end refused', () async {
       final t = await LiveTable.open(
         playerNames: ['Alice', 'Bob', 'Cara', 'Dan', 'Eve'],
         roleCounts: {
@@ -294,18 +294,28 @@ void main() {
         'done': 1,
         'needed': 5,
       });
-      await expectLater(
-        vote(alice, cara),
-        throwsA(
-          isA<UnhandledHttpException>().having((e) => e.statusCode, 's', 409),
-        ),
-      );
+      expect(await vote(alice, cara), {
+        'status': 'submitted',
+        'target_player_id': cara.userId,
+        'locked': true,
+        'progress': {'stage': 'vote', 'done': 1, 'needed': 5},
+      });
+      final voteStage = (await t.me(alice))['stage'] as String;
       for (final p in [bob, dan, eve, cara]) {
         await vote(p, p == cara ? dan : cara);
       }
       expect(await t.phase(), 'results');
+      await expectLater(
+        _staged(t, alice, 'vote', {
+          'target_player_id': dan.userId,
+          'lock': true,
+        }, stage: voteStage),
+        throwsA(
+          isA<UnhandledHttpException>().having((e) => e.statusCode, 's', 409),
+        ),
+      );
       final oracle = await t.oracleJson();
-      expect((oracle['votes'] as Map)['${alice.userId}'], dan.userId);
+      expect((oracle['votes'] as Map)['${alice.userId}'], cara.userId);
       expect(
         (oracle['vote_locked'] as Map).values.every((v) => v == true),
         isTrue,

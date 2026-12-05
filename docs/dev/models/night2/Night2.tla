@@ -24,6 +24,7 @@ Stages == {"look", "w1", "w2", "talk", "vote"}
 Allowed == {<<"look","w1">>, <<"w1","w2">>, <<"w2","talk">>, <<"talk","vote">>, <<"vote","results">>}
 RoleOf == [r |-> "Robber", v |-> "Villager"]
 VoteFor == [d |-> "r", r |-> "v", v |-> "d"]
+Choices(p) == {VoteFor[p], "o"}   \* "o": a vote for no one
 
 VARIABLES
   phase,      \* look | w1 | w2 | talk | vote | results
@@ -149,17 +150,22 @@ Ready(p) ==
 \* services.submit_vote with lock=true (a pick changes nothing a rule here reads)
 Lock(p) ==
   /\ phase = "vote" /\ ~locked[p]
-  /\ LET lk == [locked EXCEPT ![p] = TRUE] IN
-     /\ votes' = [votes EXCEPT ![p] = VoteFor[p]] /\ locked' = lk
-     /\ lockedAt' = [lockedAt EXCEPT ![p] = VoteFor[p]]
+  /\ \E t \in Choices(p) : LET lk == [locked EXCEPT ![p] = TRUE] IN
+     /\ votes' = [votes EXCEPT ![p] = t] /\ locked' = lk
+     /\ lockedAt' = [lockedAt EXCEPT ![p] = t]
      /\ IF VotesReady(lk)
           THEN phase' = "results" /\ Emit(<<Can("vote"), CanAll>>)
           ELSE UNCHANGED phase /\ UNCHANGED effects
      /\ UNCHANGED <<ready, outVars>>
   /\ UNCHANGED phoneIn /\ Keep
 
-\* a late lock / pick after locking: 409 vote_locked, nothing stored
-LateVote(p) == phase = "vote" /\ locked[p] /\ UNCHANGED vars
+\* another given vote moves it while the vote is open: no count change, no reveal, nothing sent
+\* (a pick after giving is 409 vote_locked, nothing stored: a stutter)
+Change(p) ==
+  /\ phase = "vote" /\ locked[p]
+  /\ \E t \in Choices(p) \ {votes[p]} :
+       votes' = [votes EXCEPT ![p] = t] /\ lockedAt' = [lockedAt EXCEPT ![p] = t]
+  /\ UNCHANGED <<phase, ready, locked, outVars, effects>> /\ UNCHANGED phoneIn /\ Keep
 
 \* WaveAdvanceView / EndDiscussionView / ForceRevealView (host), naming the current stage
 Host ==
@@ -253,7 +259,7 @@ Room == Cardinality(effects) < MaxPending
 
 ChooseStep == Room /\ PhoneChoose
 ReadyStep == Room /\ \E p \in P : Ready(p)
-LockStep == Room /\ \E p \in P : Lock(p) \/ LateVote(p)
+LockStep == Room /\ \E p \in P : Lock(p) \/ Change(p)
 HostStep == Room /\ Host
 FireStep == Room /\ Fire
 DropStep == Room /\ Drop
@@ -292,5 +298,6 @@ FollowUpFromFollowUpRequest == followSrc # "look"
 FollowUpNotRefused == ~fRefused
 LockedVoteKept == \A p \in P : locked[p] => votes[p] = lockedAt[p]
 PhaseForward == [][phase' # phase => <<phase, phase'>> \in Allowed]_phase
+VotesFinalAtReveal == [][phase = "results" => UNCHANGED voteVars]_vars
 ReachesResults == <>(phase = "results")
 =============================================================================

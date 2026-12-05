@@ -1,3 +1,9 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """Make the app's icons and launch marks from the Shadow paper art.
 
     uv run --with pillow python tool/app_icon.py            # write every file
@@ -162,7 +168,11 @@ def _source(mark: Mark) -> tuple[Image.Image, int]:
     for i in range(pad // EDGE + 1):
         flip = i % 2 == 0
         for side in ("top", "bottom"):
-            box = (0, 0, wide.width, EDGE) if side == "top" else (0, h - EDGE, wide.width, h)
+            box = (
+                (0, 0, wide.width, EDGE)
+                if side == "top"
+                else (0, h - EDGE, wide.width, h)
+            )
             strip = wide.crop(box)
             if flip:
                 strip = strip.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
@@ -183,7 +193,7 @@ def _press_shadows(im: Image.Image, mark: Mark) -> Image.Image:
             else round(255 * mark.press * (1 - v / mark.shadow_below) ** 0.6)
         )
     )
-    r, g, b = im.split()
+    r, _g, b = im.split()
     # The lantern's warm glass (red well above blue) is not pressed.
     warm = ImageChops.subtract(r, b).point(lambda v: 255 if v > 60 else 0)
     weight = ImageChops.subtract(weight, warm)
@@ -222,7 +232,9 @@ def _mono_master(mark: Mark) -> Image.Image:
     scale = size / (mark.px_per_dp() * CANVAS_DP)  # master px per source px
 
     def at(x: float, y: float) -> tuple[float, float]:
-        return (x - mark.centre[0]) * scale + size / 2, (y - mark.centre[1]) * scale + size / 2
+        return (x - mark.centre[0]) * scale + size / 2, (
+            y - mark.centre[1]
+        ) * scale + size / 2
 
     if mark.mono_open:
         k = int(mark.mono_open * scale) // 2 * 2 + 1
@@ -338,7 +350,8 @@ def write_android(mark: Mark) -> None:
         # A pre-Android 8 launcher shows the picture as it is: the visible
         # 72 dp, shaped like the masks the newer ones apply.
         _save(
-            masked(window(mark, VISIBLE_DP, legacy), "rounded"), mip / "ic_launcher.webp"
+            masked(window(mark, VISIBLE_DP, legacy), "rounded"),
+            mip / "ic_launcher.webp",
         )
         _save(
             masked(window(mark, VISIBLE_DP, legacy), "circle"),

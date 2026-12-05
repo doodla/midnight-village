@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """The play-tester's report, checked, and the verdict it makes: `Play-through`.
 
 The play-tester (`.claude/agents/play-tester.md`) returns `CLEAN` or `FAULTS: <n>` and one
@@ -332,8 +336,8 @@ def later(fault, moment):
             f"line {n}: {LATER}: #{named[0]} is not a frame of main's {name!r}"
             f" ({sorted(own)}). Fix: one number under main's frames, as `#n`"
         ]
-    ms = dict(zip(moment.get("frames", []), moment.get("ms") or []))
-    main_ms = dict(zip(own, moment.get("main_ms") or []))
+    ms = dict(zip(moment.get("frames", []), moment.get("ms") or [], strict=False))
+    main_ms = dict(zip(own, moment.get("main_ms") or [], strict=False))
     change = [
         ms[int(x)]
         for x in FRAME.findall(fault["change"][1])

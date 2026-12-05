@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
@@ -95,10 +96,13 @@ class TalkWait extends StatelessWidget {
     fitsHeight: true,
     minBodyHeight: context.skin.parts.squareLeastBody,
     // On the board, where the square will be.
-    body: BoardFrame(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+    body: ChangePart(
+      name: ScreenPart.board,
+      child: BoardFrame(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+        ),
       ),
     ),
   );
@@ -130,9 +134,9 @@ class VoteWait extends StatelessWidget {
 }
 
 /// The end board before the results have loaded: the night's village as the
-/// header and the wait ([Waiting]: the lanterns, a plain line when it is
-/// slow, "One moment" while the fetch is failing; it is made again by itself
-/// until it succeeds), so the board arrives into a place.
+/// header and the wait ([Waiting]: its lantern, out while the fetch is
+/// failing; it is made again by itself until it succeeds), so the board
+/// arrives into a place.
 class EndWaiting extends StatelessWidget {
   const EndWaiting({super.key, required this.failing});
 

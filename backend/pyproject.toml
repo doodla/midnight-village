@@ -2,16 +2,15 @@
 name = "midnight-village-backend"
 version = "0.1.0"
 description = "Backend for Midnight Village game"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
-    "django>=5.2",
-    "djangorestframework>=3.15.2",
-    "psycopg[binary]>=3.1.8",
+    "django>=6.1.4",
+    "djangorestframework>=3.18.3",
+    "psycopg[binary]>=3.3.9",
     "psycopg-pool>=3.2.0",
     "python-dotenv>=1.0.0",
-    "gunicorn>=23.0.0",
     "channels[daphne]>=4.0.0",
-    "channels-redis>=4.2.0",
+    "channels-redis>=4.3.0",
     "djangorestframework-simplejwt>=5.3.0",
     "django-cors-headers>=4.9.0",
     # Only imported where the timers fire from Vercel Queues (ONUW_TIMER_BACKEND =
@@ -26,14 +25,15 @@ dev = [
     "pytest-django>=4.8.0",
     "pytest-cov>=4.1.0",
     "model-bakery>=1.18.0",
-    "pyrefly>=0.44.0",
     "pytest-asyncio>=0.23.0",
     "pytest-xdist>=3.6.0",
+    "pytest-timeout==2.4.0",
+    "pytest-randomly==5.1.0",
 ]
 lint = [
-    "ruff>=0.8.0",
-    "pre-commit>=3.7.0",
-    "django-types>=0.19.0",
+    "ruff==0.17.6",
+    "ty==1.1.0",
+    "django-types==0.24.0",
 ]
 
 [tool.pytest.ini_options]
@@ -46,6 +46,9 @@ addopts = [
     "-q",
     "--strict-markers",
     "--nomigrations",
+    # a worker that runs out takes queued tests from a busy one: the two-deal games are
+    # long, and the whole suite alone on 4 cores went from 677 s to 338 s (4 Dec 2026)
+    "--dist=worksteal",
     "--cov=apps",
     # the table of uncovered lines is in htmlcov/ and coverage.xml; the terminal
     # gets the one line that decides (the total against the floor)
@@ -56,12 +59,18 @@ addopts = [
 ]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# A hung test is stopped with every thread's stack (pytest-timeout). The limit counts the
+# test's own setup too (the first test of a run builds its database).
+timeout = 120
+timeout_method = "signal"
 markers = [
     "unit: pure unit tests — no HTTP requests, only logic and ORM",
     "integration: tests that exercise the full HTTP or WebSocket stack",
     "contract: tests that verify API response shape and schema contracts",
     "uses_timers: opt out of the auto-mock that patches timers.schedule to a no-op",
     "migration: runs the real migrations (skipped under --nomigrations; `just test-migrations`)",
+    "privacy_wide: the viewers' two-deal games; a plain run leaves them out (tests/tiers.py; `just test-privacy-wide`)",
 ]
 
 [tool.coverage.run]
@@ -83,17 +92,6 @@ exclude_lines = [
     "raise NotImplementedError",
     "if TYPE_CHECKING:",
 ]
-
-[tool.pyrefly]
-python_version = "3.12"
-search_path = [".", "../tool"]
-# Suppress Django ORM false positives (pyrefly doesn't understand Django's
-# metaclass-generated attributes like .objects, ForeignKey field access, etc.)
-[tool.pyrefly.errors]
-missing-attribute = "ignore"
-bad-override = "ignore"
-bad-assignment = "ignore"
-bad-context-manager = "ignore"
 
 # Vercel (see docs/dev/deploy-vercel.md). The queue subscriber receives the
 # durable-timer messages; the app itself is found through ASGI_APPLICATION.

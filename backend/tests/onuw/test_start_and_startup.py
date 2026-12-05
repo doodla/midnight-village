@@ -11,6 +11,7 @@ Two start-up safety nets.
 import asyncio
 import threading
 from datetime import timedelta
+from typing import Any
 from unittest.mock import patch
 
 from django.core.exceptions import SynchronousOnlyOperation
@@ -23,10 +24,11 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.core.models import Lobby, LobbyMember, User
+from apps.core.models import Lobby
 from apps.onuw import recovery
-from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
+from apps.onuw.models import Game, Phase, SocketPresence
 from apps.onuw.views import GameStartView
+from tests.onuw.seating import seat_game
 from tests.onuw.test_play_again import Table
 
 pytestmark = pytest.mark.integration
@@ -59,7 +61,7 @@ class TestStartDealsOneGame:
         assert Game.objects.filter(lobby__code=table.code).count() == 2
 
     def test_the_status_check_runs_under_the_lobby_lock(self, table) -> None:
-        seen: dict[str, object] = {}
+        seen: dict[str, Any] = {}
         real_deal = GameStartView._deal
 
         def spy(self, request, lobby):
@@ -77,7 +79,7 @@ class TestStartDealsOneGame:
         assert seen["in_atomic"] is True
         locked = [
             sql
-            for sql in seen["queries_before_check"]  # type: ignore[union-attr]
+            for sql in seen["queries_before_check"]
             if 'FROM "core_lobby"' in sql and "FOR UPDATE" in sql
         ]
         assert locked, "the lobby row must be locked before its status is read"
@@ -137,27 +139,14 @@ class TestStartupRecoveryInsideAnEventLoop:
         self, settings
     ) -> None:
         settings.ONUW_RECOVER_TIMERS_ON_START = True
-        host = User.objects.create_user(username="loop_host", password="x")
-        other = User.objects.create_user(username="loop_other", password="x")
-        lobby = Lobby.objects.create(
-            host=host, game_type="onuw", settings={"roles": {}}
-        )
-        game = Game.objects.create(
-            lobby=lobby,
+        game, users, _host = seat_game(
+            {"loop_host": "Villager", "loop_other": "Villager"},
+            ["Villager"] * 3,
             phase=Phase.DISCUSSION,
-            random_seed=1,
             settings={},
-            center_cards=["Villager"] * 3,
             phase_deadline=timezone.now() - timedelta(seconds=30),
         )
-        for user in (host, other):
-            LobbyMember.objects.create(lobby=lobby, user=user)
-            PlayerRole.objects.create(
-                game=game,
-                user=user,
-                original_role="Villager",
-                current_role="Villager",
-            )
+        for user in users.values():
             SocketPresence.objects.create(
                 user=user,
                 game=game,

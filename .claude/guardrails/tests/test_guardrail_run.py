@@ -1,9 +1,8 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """Every guardrail test runs, side by side, at every commit that reaches them and on GitHub
 (tool/guardrail_run.py): none can be left out, a stopped run leaves nothing behind, and a
 run past its time says plainly it is too slow.
 
-Run with: python3 -m unittest discover -s .claude/guardrails/tests
+Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
 import contextlib
@@ -20,8 +19,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import guardrail_run
-from waits import BOUND, until
+import guardrail_run  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 TESTS = ".claude/guardrails/tests"
 PASSING = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n"
@@ -136,7 +135,7 @@ class NoneLeftOut(Tree):
         gate = (REPO / ".claude/hooks/lib/gate.sh").read_text()
         recipe = (REPO / "justfile").read_text().split("\ntest-guardrails")[1]
         self.assertTrue(
-            "python3 tool/guardrail_run.py --within" in gate,
+            "uv run --quiet tool/guardrail_run.py --within" in gate,
             "Fix: .claude/hooks/lib/gate.sh runs the guardrail tests through the runner",
         )
         self.assertIn("tool/guardrail_run.py", recipe.split("\n\n")[0])
@@ -306,6 +305,7 @@ class NothingLeftBehind(Tree):
             "guardrail_run.py: a test file's heavy commands wait in the machine's queue"
             f" (or another run's). Fix: HEAVY_DIR inside its own temp folder.\n{said}",
         )
+
 
 if __name__ == "__main__":
     unittest.main()

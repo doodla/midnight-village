@@ -6,10 +6,10 @@ import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
+import 'busy_glow.dart';
 import 'fit_line.dart';
 import 'paper_pin.dart';
 import 'paper_piece.dart';
-import 'secondary_button.dart' show BusyMark;
 
 export '../copy/copy.dart' show Words;
 
@@ -39,14 +39,13 @@ class PaperScrap extends StatelessWidget {
   final Words label;
   final VoidCallback onTap;
 
-  /// Its tap sends a request, so it can be [busy]: its paper keeps the busy
-  /// mark's room at its end, as a button's padding does, so the mark never
-  /// lies on its words and the words never move.
+  /// Its tap sends a request, so it can be [busy].
   final bool sends;
 
   /// Its request is on its way: as on `PrimaryButton` and `SecondaryButton`,
-  /// the busy mark turns in the paper's own end room, the words stay in their
-  /// place in their full ink, and a tap does nothing.
+  /// the paper is pressed in and lit from inside (bare words on the ground
+  /// are lit at their edge, [BusyGlow.around]), the words stay in their place
+  /// in their full ink, and a tap does nothing.
   final bool busy;
 
   /// Seeds the tear and the tilt (the label when null).
@@ -65,19 +64,22 @@ class PaperScrap extends StatelessWidget {
   /// What a finger can hit: the paper and the invisible margin round it.
   static const touchHeight = 48.0;
 
-  /// The end room of a scrap that [sends]: the busy mark, [Space.sm] in from
-  /// the paper's end, and air between it and the words.
+  /// The end room of a scrap that [sends]: what a scrap at rest has always
+  /// kept at its end, so lighting it never changes its size or what sits
+  /// beside it (12's "Play again" takes the rest of the row).
   static const busyRoom = Space.sm + Space.xl + Space.xxs;
-
-  Widget _busy(BuildContext context, Widget scrap) =>
-      _busyOver(context, scrap, busy);
 
   @override
   Widget build(BuildContext context) {
-    final words = _Words(
-      label,
-      pinned: pinned && context.dress.isPaper,
-      endRoom: sends ? busyRoom : Space.md,
+    final words = _lit(
+      context,
+      busy,
+      _Words(
+        label,
+        pinned: pinned && context.dress.isPaper,
+        endRoom: sends ? busyRoom : Space.md,
+        lit: busy,
+      ),
     );
     final tap = busy ? null : onTap;
     return Semantics(
@@ -95,27 +97,25 @@ class PaperScrap extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               heightFactor: 1,
-              child: _busy(
-                context,
-                context.dress.isPaper
-                    ? SizedBox(
-                        width: width,
-                        child: PaperPiece(
-                          part: PaperPart.scrap,
-                          id: id ?? label,
-                          press: press,
-                          child: words,
-                        ),
-                      )
-                    : SizedBox(
-                        width: width,
-                        child: PressFade(
-                          press: press,
-                          to: context.skin.dimmed,
-                          child: words,
-                        ),
+              child: context.dress.isPaper
+                  ? SizedBox(
+                      width: width,
+                      child: PaperPiece(
+                        part: PaperPart.scrap,
+                        id: id ?? label,
+                        press: press,
+                        pressed: busy,
+                        child: words,
                       ),
-              ),
+                    )
+                  : SizedBox(
+                      width: width,
+                      child: PressFade(
+                        press: press,
+                        to: context.skin.dimmed,
+                        child: words,
+                      ),
+                    ),
             ),
           ),
         ),
@@ -124,23 +124,14 @@ class PaperScrap extends StatelessWidget {
   }
 }
 
-/// While busy: the busy mark turning in the scrap's own end room
-/// ([PaperScrap.busyRoom]), in its words' ink; the words keep their place and
-/// their ink, and nothing beside it moves (the form of `PrimaryButton`'s and
-/// `SecondaryButton`'s `Pending`).
-Widget _busyOver(BuildContext context, Widget scrap, bool busy) {
-  if (!busy) return scrap;
-  final ink = context.dress.isPaper
-      ? PaperPiece.inkOf(context, PaperPart.scrap)
-      : context.ground.text;
+/// While busy: paper is lit from inside, under its dark ink (light words on
+/// the ground are lit at their edge, by [_Words]).
+Widget _lit(BuildContext context, bool busy, Widget words) {
+  if (!busy || !context.dress.isPaper) return words;
   return Stack(
-    alignment: Alignment.center,
     children: [
-      scrap,
-      PositionedDirectional(
-        end: Space.sm,
-        child: BusyMark(size: Space.xl, color: ink),
-      ),
+      const Positioned.fill(child: BusyGlow()),
+      words,
     ],
   );
 }
@@ -198,13 +189,17 @@ class _Words extends StatelessWidget {
     required this.pinned,
     this.maxLines,
     this.endRoom = Space.md,
+    this.lit = false,
   });
 
   final String label;
   final bool pinned;
   final int? maxLines;
 
-  /// The padding at its end: more on a scrap that sends, for the busy mark.
+  /// Busy: bare on the ground, its words are lit at their edge.
+  final bool lit;
+
+  /// The padding at its end: more on a scrap that sends.
   final double endRoom;
 
   @override
@@ -218,6 +213,12 @@ class _Words extends StatelessWidget {
           : context.ground.text,
     );
     final pin = context.skin.parts.pinSize;
+    final text = FitWords(
+      label,
+      style: style,
+      textAlign: TextAlign.center,
+      maxLines: lines,
+    );
     final body = ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: drawn > 1
@@ -234,12 +235,7 @@ class _Words extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: FitWords(
-            label,
-            style: style,
-            textAlign: TextAlign.center,
-            maxLines: lines,
-          ),
+          child: lit && !paper ? BusyGlow.around(child: text) : text,
         ),
       ),
     );

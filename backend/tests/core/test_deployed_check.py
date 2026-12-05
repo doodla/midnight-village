@@ -7,6 +7,7 @@ break the check after a merge fails here first, on the pull request.
 
 import http.server
 import importlib.util
+import json
 import threading
 from pathlib import Path
 
@@ -21,6 +22,8 @@ spec = importlib.util.spec_from_file_location("deployed_check", SCRIPT)
 assert spec and spec.loader
 deployed_check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deployed_check)
+
+drawing = deployed_check.beside("deployed_drawing_thread")
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
@@ -126,15 +129,14 @@ class AppStub(http.server.BaseHTTPRequestHandler):
     extension, a 404 for any other missing file (frontend/vercel.json)."""
 
     files: dict = {}
+    built: dict = {}  # the files every deploy has
     serve_page_for_files = False
     rewrite_app_routes = True
-    page = (
-        b"<!DOCTYPE html><html><body>"
-        b'<script src="flutter_bootstrap.js" async></script></body></html>'
-    )
+    headers_for: dict = {}  # path prefix: the headers vercel.json gives it, the longest wins
+    page = b""
 
     def do_GET(self):
-        body = self.files.get(self.path)
+        body = self.files.get(self.path, self.built.get(self.path))
         if self.path == "/":  # index.html is a real file: no rewrite needed
             body = self.page
         is_route = "." not in self.path and self.rewrite_app_routes
@@ -145,14 +147,52 @@ class AppStub(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         self.send_response(200)
-        self.send_header(
-            "Content-Type", "text/html" if body is self.page else "text/plain"
-        )
+        page = body is self.page
+        self.send_header("Content-Type", "text/html" if page else "text/plain")
+        prefixes = [p for p in self.headers_for if self.path.startswith(p)]
+        for key, value in self.headers_for.get(
+            max(prefixes, key=len, default=""), {}
+        ).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *args):
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         pass
+
+
+WASM = b"\0asm\x01\0\0\0"
+BUILDS = [
+    {
+        "compileTarget": "dart2wasm",
+        "renderer": "skwasm",
+        "mainWasmPath": "main.dart.wasm",
+        "jsSupportRuntimePath": "main.dart.mjs",
+    },
+    {
+        "compileTarget": "dart2js",
+        "renderer": "canvaskit",
+        "mainJsPath": "main.dart.js",
+    },
+]
+CONFIG = {"engineRevision": "e" * 40, "builds": BUILDS, "useLocalCanvasKit": True}
+ENGINES = (
+    "/canvaskit/skwasm",
+    "/canvaskit/skwasm_heavy",
+    "/canvaskit/canvaskit",
+    "/canvaskit/chromium/canvaskit",
+)
+
+
+def page(config: dict) -> bytes:
+    """index.html as Flutter builds it: the bootstrap, and its build config, inline."""
+    return (
+        b'<!DOCTYPE html><html><head><base href="/"></head><body>'
+        b"<!-- flutter_bootstrap.js, inlined --><script>"
+        b"if (!window._flutter) {\n  window._flutter = {};\n}\n"
+        b"_flutter.buildConfig = " + json.dumps(config).encode() + b";\n"
+        b"_flutter.loader.load();</script></body></html>"
+    )
 
 
 @pytest.fixture
@@ -163,13 +203,32 @@ def app_stub():
     AppStub.files = {}
     AppStub.serve_page_for_files = False
     AppStub.rewrite_app_routes = True
+    AppStub.headers_for = {
+        "/": dict(drawing.ISOLATED),
+        "/.well-known/": {},
+        "/app": {},
+    }
+    AppStub.page = page(CONFIG)
+    AppStub.built = {
+        "/commit.txt": b"abc123\n",
+        "/main.dart.wasm": WASM,
+        "/main.dart.mjs": b"export async function instantiate() {}",
+        "/main.dart.js": b"(function dartProgram() {})()",
+        **{f"{name}.js": b"var engine;" for name in ENGINES},
+        **{f"{name}.wasm": WASM for name in ENGINES},
+    }
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
     thread.join()
 
 
+def check(app):
+    drawing.check(app, deployed_check.call, deployed_check.Failed)
+
+
 def test_the_apps_page_served_for_commit_txt_is_not_a_commit(live_server, app_stub):
     # a build from before commit.txt answers every unknown path with the page
+    AppStub.built = {}
     assert deployed_check.live_commits(live_server.url, app_stub) == ("", "")
     AppStub.files = {"/commit.txt": b"abc123\n"}
     assert deployed_check.live_commits(live_server.url, app_stub) == ("", "abc123")
@@ -217,6 +276,79 @@ def test_the_join_link_answered_with_something_else_fails(app_stub):
         deployed_check.check_join_link(app_stub, "ABC123")
 
 
+def test_the_drawing_thread_passes_on_the_app_as_it_is_built(app_stub):
+    check(app_stub)
+
+
+@pytest.mark.parametrize("path", ["/", "/join/ABCD"])
+def test_the_app_without_its_isolation_fails(app_stub, path):
+    AppStub.headers_for[path] = {"Cross-Origin-Embedder-Policy": "credentialless"}
+    with pytest.raises(
+        deployed_check.Failed,
+        match=rf"the app: GET \S+{path} has the headers \{{'Cross-Origin-Embedder-Policy'"
+        r"[^}]*\}, wanted .*Cross-Origin-Opener-Policy.*still draws with WebAssembly"
+        r".*main thread",
+    ):
+        check(app_stub)
+
+
+@pytest.mark.parametrize("served", [None, b"<!DOCTYPE html><html>flutter</html>"])
+def test_an_app_deployed_without_its_webassembly_build_fails(app_stub, served):
+    if served is None:
+        del AppStub.built["/main.dart.wasm"]
+    else:
+        AppStub.files = {"/main.dart.wasm": served}
+    with pytest.raises(
+        deployed_check.Failed,
+        match=r"the WebAssembly build: GET \S+/main.dart.wasm answered \d+ .*"
+        r"wanted WebAssembly",
+    ):
+        check(app_stub)
+
+
+@pytest.mark.parametrize(
+    ("path", "who"),
+    [
+        ("/main.dart.mjs", "the WebAssembly build"),
+        ("/canvaskit/skwasm.js", "the WebAssembly build"),
+        ("/canvaskit/skwasm.wasm", "the WebAssembly build"),
+        ("/canvaskit/skwasm_heavy.js", "the WebAssembly build"),
+        ("/canvaskit/skwasm_heavy.wasm", "the WebAssembly build"),
+        ("/main.dart.js", "the JavaScript build"),
+        ("/canvaskit/canvaskit.js", "the JavaScript build"),
+        ("/canvaskit/canvaskit.wasm", "the JavaScript build"),
+        ("/canvaskit/chromium/canvaskit.js", "the JavaScript build"),
+        ("/canvaskit/chromium/canvaskit.wasm", "the JavaScript build"),
+    ],
+)
+@pytest.mark.parametrize("served", ["missing", "the page"])
+def test_each_file_the_build_config_names_must_be_served_as_itself(
+    app_stub, path, who, served
+):
+    if served == "missing":
+        del AppStub.built[path]
+    else:
+        AppStub.files = {path: AppStub.page}
+    with pytest.raises(
+        deployed_check.Failed, match=rf"{who}: GET \S+{path} answered (404|200)"
+    ):
+        check(app_stub)
+
+
+@pytest.mark.parametrize("target", ["dart2wasm", "dart2js"])
+def test_a_build_config_without_both_builds_fails(app_stub, target):
+    kept = [b for b in BUILDS if b["compileTarget"] != target]
+    AppStub.page = page({**CONFIG, "builds": kept})
+    with pytest.raises(deployed_check.Failed, match=rf"names no {target} build"):
+        check(app_stub)
+
+
+def test_a_page_without_its_build_config_fails(app_stub):
+    AppStub.page = b"<!DOCTYPE html><html><body>flutter</body></html>"
+    with pytest.raises(deployed_check.Failed, match=r"no _flutter.buildConfig"):
+        check(app_stub)
+
+
 def test_the_apps_commit_must_be_the_merged_one(live_server, app_stub, settings):
     settings.CORS_ALLOWED_ORIGINS = [app_stub]
     AppStub.files = {
@@ -237,5 +369,10 @@ def test_a_run_probes_the_join_link_of_the_table_it_opened(
 
     AppStub.rewrite_app_routes = False
     failures = deployed_check.run(live_server.url, app_stub)
-    assert len(failures) == 1 and "the table's link" in failures[0]
+    assert [f.split(":")[0] for f in failures] == [
+        "the app and its server",
+        "Start and Join",
+    ]
+    assert "/join/ABCD answered 404" in failures[0]
+    assert "the table's link" in failures[1]
     assert Lobby.objects.count() == 0  # the failed probe still left the table

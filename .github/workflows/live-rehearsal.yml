@@ -30,13 +30,18 @@ jobs:
 
     steps:
       - name: Checkout with the release job's key
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 2
           ssh-key: ${{ secrets.LIVE_DEPLOY_KEY }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Push as the release job does, and as anything else would
         env:
           GH_TOKEN: ${{ github.token }}
           HAS_KEY: ${{ secrets.LIVE_DEPLOY_KEY != '' }}
-        run: python3 tool/rehearse_live_rule.py
+        run: uv run tool/rehearse_live_rule.py

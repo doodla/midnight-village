@@ -1,13 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/busy_glow.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/coiled_rope.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/count_badge.dart';
 import 'package:midnight_village/design_system/primitives/cut_title.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
 import 'package:midnight_village/design_system/primitives/fanned.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/icon_action.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/panels.dart';
@@ -79,7 +82,7 @@ final List<PartSample> partsCatalogue = [
           onLockedTap: () {},
         ),
         PartState.picked => const PrimaryButton.done(
-          label: Words.forTest('Locked'),
+          label: Words.forTest('1 of 5 voted'),
         ),
         _ => PrimaryButton(
           label: Words.forTest('Start the game'),
@@ -483,6 +486,7 @@ final List<PartSample> partsCatalogue = [
     PartState.rest,
     (c) => const PaperSeal(size: 34, lands: false),
   ),
+  PartSample('CoiledRope', PartState.rest, (c) => const CoiledRope(size: 40)),
   PartSample(
     'PaperPin',
     PartState.rest,
@@ -490,11 +494,26 @@ final List<PartSample> partsCatalogue = [
   ),
   // ---- Waiting
   PartSample(
-    'Pending / BusyMark',
+    'BusyGlow',
     PartState.rest,
-    (c) => const BusyMark(size: 24),
+    (c) => const SizedBox(width: 120, height: 48, child: BusyGlow()),
   ),
-  PartSample('Waiting', PartState.rest, (c) => const WaitingSign()),
+  PartSample(
+    'HangingLantern',
+    PartState.rest,
+    (c) => const HangingLantern(lit: true),
+  ),
+  PartSample(
+    'HangingLantern',
+    PartState.locked,
+    (c) => const HangingLantern(lit: false),
+  ),
+  PartSample('Waiting', PartState.rest, (c) => const Waiting()),
+  PartSample(
+    'LostSign',
+    PartState.rest,
+    (c) => LostSign(spoken: BannerCopy.notSent, onRetry: () {}),
+  ),
   PartSample(
     'PaperLantern',
     PartState.rest,

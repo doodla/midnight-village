@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
 import '../layout/space.dart';
@@ -31,7 +31,10 @@ class QrPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = QrImage(
-      QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
+      QrCode(
+        payload: QrPayload.fromString(data),
+        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      ),
     );
     return Semantics(
       image: true,

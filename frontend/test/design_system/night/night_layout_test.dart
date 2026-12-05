@@ -1,7 +1,7 @@
 import '../../helpers/finger.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 
 import '../../helpers/sheet/sheet_data.dart';
 import 'board_harness.dart';
+import '../../helpers/said.dart';
 
 // The night board looks and moves the same for every role (first-time play
 // spec, section 8): the same cards in the same places, the same lift, the
@@ -171,7 +172,7 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton));
       await tester.pump();
       await tester.pump();
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       expect(find.text(BannerCopy.tryAgain), findsOneWidget);
       expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
       expect(lifted(tester), [cleo.name]);

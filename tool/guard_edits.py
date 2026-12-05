@@ -1,10 +1,14 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """A pull request that edits a guard says so, and why.
 
-A guard is a test that holds a rule for everyone (sizes, words, contrast, what
-may import what). Twice a guard was loosened for the whole app to get one change
-through, and nobody saw it go by. Editing a guard is sometimes right; doing it
-quietly is not.
+A guard is a test that holds a rule for everyone (privacy, votes, roles, sizes,
+words, what may import what); a tool and its tests are none (#364). Twice a guard
+was loosened for the whole app to get one change through, and nobody saw it go by.
+Editing a guard is sometimes right; doing it quietly is not.
 
 A file is a guard when its first lines carry the words `Guard file` in a comment.
 There is no list: a new guard joins by carrying the line.
@@ -16,8 +20,9 @@ request's description must hold a line for it:
     Guards changed
     - type_guard_test.dart: the discussion clock gets its own role, others keep the floor
 
-On GitHub (`PR_BODY` is set) a missing line fails the check. Locally it prints
-what the description will need and passes.
+On a pull request's run a missing line fails the check; anywhere else it prints
+what the description will need and passes (`description`, which words_added.py and
+breaks_rules.py read it through too).
 
 usage: tool/guard_edits.py [--base <ref>]
 """
@@ -33,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import base_ref, change_base  # noqa: E402
 
 MARK = re.compile(r"^\s*(#|//)\s*Guard file\b", re.M)
+NO_GUARDS = ("tool/", ".claude/")
 HEAD_LINES = 30
 MIN_REASON = 10
 NEEDS = (
@@ -45,7 +51,10 @@ def git(*args: str) -> str:
     # A changed file may be a picture: never fail on bytes that are not text.
     return subprocess.run(
         ["git", "-C", str(ROOT), *args],
-        capture_output=True, text=True, errors="replace", check=True,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=True,
     ).stdout
 
 
@@ -58,8 +67,8 @@ def edited_guards(base: str) -> list[tuple[str, int, int]]:
     found = []
     for line in git("diff", "--numstat", "--no-renames", base).splitlines():
         added, removed, path = line.split("\t", 2)
-        if added == "-":
-            continue  # a binary file (git counts no lines): a guard is text
+        if added == "-" or path.startswith(NO_GUARDS):
+            continue  # a tool, or a binary file (git counts no lines): a guard is text
         try:
             before = git("show", f"{base}:{path}")
         except subprocess.CalledProcessError:
@@ -71,31 +80,59 @@ def edited_guards(base: str) -> list[tuple[str, int, int]]:
 
 def explained(path: str, body: str) -> bool:
     name = re.escape(Path(path).name)
-    return bool(re.search(rf"^\W*`?{name}`?\s*:\s*\S.{{{MIN_REASON - 1},}}", body, re.M))
+    return bool(
+        re.search(rf"^\W*`?{name}`?\s*:\s*\S.{{{MIN_REASON - 1},}}", body, re.M)
+    )
+
+
+NOT_GIVEN = (
+    "this step is not given the description."
+    " Fix: its env needs `PR_BODY: ${{ github.event.pull_request.body }}`"
+)
+
+
+def description(env=None) -> tuple[str | None, str]:
+    """(the pull request's description, what kept it from this step). A pull request's
+    run (GitHub's `pull_request` event) is judged by `PR_BODY`; a step not given it reads
+    an empty one and says NOT_GIVEN. A GitHub run of any other event has none (None): its
+    changes came through pull requests that were read. Anywhere else `PR_BODY` stands for
+    it when set. None: a missing line is said, never failed."""
+    env = os.environ if env is None else env
+    event = env.get("GITHUB_EVENT_NAME")
+    if event == "pull_request":
+        return env.get("PR_BODY", ""), "" if "PR_BODY" in env else NOT_GIVEN
+    return (env.get("PR_BODY") if event is None else None), ""
 
 
 def main(argv: list[str]) -> int:
     wanted = argv[argv.index("--base") + 1] if "--base" in argv else None
     base = change_base(ROOT, wanted)
     if base is None:
-        print(f"guard edits: no {wanted or base_ref(ROOT)} to compare with; nothing checked.")
+        print(
+            f"guard edits: no {wanted or base_ref(ROOT)} to compare with; nothing checked."
+        )
         return 0
     guards = edited_guards(base)
     if not guards:
         print("guard edits: no guard file is edited.")
         return 0
-    body = os.environ.get("PR_BODY")
+    body, unread = description()
     missing = []
     for path, added, removed in guards:
         said = body is not None and explained(path, body)
-        print(f"guard edited: {path} (+{added} -{removed}){'' if said else '  <- needs its line'}")
+        print(
+            f"guard edited: {path} (+{added} -{removed}){'' if said else '  <- needs its line'}"
+        )
         if not said:
             missing.append(path)
     if not missing:
         return 0
     if body is None:
-        print(NEEDS + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing))
-        print("(not on GitHub: this is a reminder, not a failure)")
+        print(
+            NEEDS
+            + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
+        )
+        print("(no pull request's description here: a reminder, not a failure)")
         return 0
     if os.environ.get("GITHUB_ACTIONS"):
         # shown on the run's own page, above the log
@@ -107,12 +144,14 @@ def main(argv: list[str]) -> int:
             )
     # last, where a reader of a failed step looks
     print(
-        NEEDS + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
+        NEEDS
+        + "".join(f"- {Path(p).name}: <why, in a sentence>\n" for p in missing)
         + "\nA guard holds a rule for the whole app: say why it moves. Editing the"
-        " description runs this check again.",
+        " description runs this check again." + (f"\nBut {unread}" if unread else ""),
         file=sys.stderr,
     )
     return 1
+
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

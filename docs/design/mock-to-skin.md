@@ -131,7 +131,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Three cards 84 x 112, radius 6, 0 4 deep + 2 hairline ring, rotated -4 / 1 / 5 deg, gap 18 | `FaceDownCard(size: FaceDownSize.scatter, tilt: Tilt.scatter(i))` (`elevation.lying`, `SkinTilt.scatter`); not on 05 any more (05 is only the clock banner) |
 | "Tap the cards while you wait" 15/600 quiet | **Cut** by the first-time play spec (05 is only the clock banner) |
 | Waiting token 26 at 0.35 with a quiet ring | **Cut** by the first-time play spec (no names in progress); a dropped member's token on 02 is `PlayerToken(away: true)` at `skin.dimmed` |
-| "Waiting for Dev to reconnect" 14/600 quiet, gap 10 | **Cut** by the first-time play spec ("Waiting for Dev to reconnect"); this phone's banner "One moment" |
+| "Waiting for Dev to reconnect" 14/600 quiet, gap 10 | **Cut** by the first-time play spec ("Waiting for Dev to reconnect"); this phone's own lantern, out |
 
 ## S06 Night, your action (night)
 
@@ -173,7 +173,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | "In the deck tonight" 12/700 day quiet, gap 10 | **Cut** by the first-time play spec ("In the deck tonight") |
 | Deck thumbnails 50 x 68, ring 2 indigo, "×2" badges, gap 10 | `RoleCard(size: RoleCardSize.mini)` in `Flexible` (they shrink: the mock's six overrun 342) |
 | Token pips 30, waiting ring #8f8a99 at 0.35; "2 of 5 ready to vote" 14/700 day quiet | `ProgressPips` plain, "{d} of {n} ready" (`type.body`) |
-| "I'm ready to vote": indigo, 5,5 blood | `PrimaryButton.quiet`, never locked (section 8): outlined, never amber (08 must not shout "end the talk") |
+| "I'm ready to vote": indigo, 5,5 blood | `PrimaryButton`, never locked (section 8): 08's one amber fill (the owner, 23 November 2026; `frontend/docs/app-rules.md`) |
 
 ## S09 Vote (day)
 

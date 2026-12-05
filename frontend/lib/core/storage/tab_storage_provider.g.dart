@@ -11,7 +11,7 @@ part of 'tab_storage_provider.dart';
 /// This tab's own storage (`TabStorage`); a test overrides it with memory.
 
 @ProviderFor(tabStorage)
-const tabStorageProvider = TabStorageProvider._();
+final tabStorageProvider = TabStorageProvider._();
 
 /// This tab's own storage (`TabStorage`); a test overrides it with memory.
 
@@ -19,7 +19,7 @@ final class TabStorageProvider
     extends $FunctionalProvider<TabStorage, TabStorage, TabStorage>
     with $Provider<TabStorage> {
   /// This tab's own storage (`TabStorage`); a test overrides it with memory.
-  const TabStorageProvider._()
+  TabStorageProvider._()
     : super(
         from: null,
         argument: null,

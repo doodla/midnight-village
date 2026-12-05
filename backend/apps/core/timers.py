@@ -159,8 +159,6 @@ def queue_topic() -> str:
 def _send_to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None:
     """The real sender: Vercel Queues (the package is imported only here)."""
     from asgiref.sync import async_to_sync
-
-    # pyrefly: ignore [missing-import]
     from vercel.queue import send
 
     async_to_sync(send)(topic, payload, delay=max(0, math.ceil(delay_seconds)))
@@ -327,7 +325,7 @@ def _live_token(key: str) -> str | None:
         timer = _registry.get(key)
         if timer is None or not timer.is_alive() or timer.finished.is_set():
             return None
-        return timer.args[1]  # pyrefly: ignore [bad-index]
+        return tuple(timer.args)[1]
 
 
 def _seconds(value) -> float:
@@ -415,7 +413,7 @@ def _cancel_thread_if_other(key: str, token: str) -> None:
         timer = _registry.get(key)
         if (
             timer is not None
-            and timer.args[1] == token  # pyrefly: ignore [bad-index]
+            and tuple(timer.args)[1] == token
             and not timer.finished.is_set()
         ):
             if threading.current_thread() is not timer:

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/press.dart';
@@ -7,9 +7,9 @@ import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
+import 'busy_glow.dart';
 import 'cut_paper.dart';
 import 'fit_line.dart';
-import 'paper_lantern.dart';
 import 'paper_piece.dart';
 import 'primary_button.dart';
 
@@ -81,8 +81,9 @@ class SecondaryButton extends StatefulWidget {
   final ButtonSize size;
   final bool _paper;
 
-  /// Tapped and on its way (02's "Leave"): the label keeps its ink, a turning
-  /// mark beside it, and a second tap does nothing.
+  /// Tapped and on its way (02's "Leave"): pressed in and lit, the label in
+  /// its ink ([BusyGlow.around] its words on the ground; [BusyGlow] from
+  /// inside a scrap), and a second tap does nothing.
   final bool busy;
 
   @override
@@ -138,6 +139,12 @@ class _SecondaryButtonState extends State<SecondaryButton> {
           .copyWith(color: enabled ? ground.text : ground.faintText);
     }
 
+    final words = FitWords(
+      widget.label,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      style: style,
+    );
     return Semantics(
       button: true,
       enabled: enabled,
@@ -156,7 +163,7 @@ class _SecondaryButtonState extends State<SecondaryButton> {
         child: Pressable(
           builder: (context, press, child) => PressDecoration(
             press: press,
-            rest: decoration(false),
+            rest: decoration(busy),
             down: decoration(true),
             duration: Motion.within(context, Motion.press),
             child: child,
@@ -167,33 +174,16 @@ class _SecondaryButtonState extends State<SecondaryButton> {
               onTap: busy ? null : _onTap,
               highlightColor: Colors.transparent,
               borderRadius: radius,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Space.lg,
-                      vertical: Space.sm,
-                    ),
-                    child: Center(
-                      heightFactor: 1,
-                      widthFactor: 1,
-                      child: FitWords(
-                        widget.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: style,
-                      ),
-                    ),
-                  ),
-                  // Busy: the lantern burns in the button's own end padding,
-                  // so the words stay where they are.
-                  if (busy)
-                    PositionedDirectional(
-                      end: Space.smPlus,
-                      child: BusyMark(size: Space.xl, color: style.color),
-                    ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.lg,
+                  vertical: Space.sm,
+                ),
+                child: Center(
+                  heightFactor: 1,
+                  widthFactor: 1,
+                  child: busy ? BusyGlow.around(child: words) : words,
+                ),
               ),
             ),
           ),
@@ -235,6 +225,7 @@ class _SecondaryButtonState extends State<SecondaryButton> {
             part: PaperPart.scrap,
             id: widget.label,
             press: press,
+            pressed: busy,
             lifted: _focused,
             enabled: enabled,
             child: child!,
@@ -252,6 +243,7 @@ class _SecondaryButtonState extends State<SecondaryButton> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
+                  if (busy) const Positioned.fill(child: BusyGlow()),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: Space.lg,
@@ -268,13 +260,6 @@ class _SecondaryButtonState extends State<SecondaryButton> {
                       ),
                     ),
                   ),
-                  // Busy: the lantern burns in the button's own end padding,
-                  // so the words stay where they are.
-                  if (busy)
-                    PositionedDirectional(
-                      end: Space.smPlus,
-                      child: BusyMark(size: Space.xl, color: style.color),
-                    ),
                 ],
               ),
             ),
@@ -283,17 +268,4 @@ class _SecondaryButtonState extends State<SecondaryButton> {
       ),
     );
   }
-}
-
-/// The mark beside a button's words while its tap is on its way: a small
-/// lantern in the label's ink, its flame breathing (`LanternMark`).
-class BusyMark extends StatelessWidget {
-  const BusyMark({super.key, required this.size, this.color});
-
-  final double? size;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) =>
-      LanternMark(size: size ?? 16, color: color);
 }

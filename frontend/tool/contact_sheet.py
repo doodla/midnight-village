@@ -1,3 +1,9 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "pillow==12.3.0",
+# ]
+# ///
 """One image of many screens: each scaled to about 240 px wide, its file name under it.
 
     uv run --with pillow python tool/contact_sheet.py [folder] [out.png]
@@ -24,7 +30,10 @@ def main(argv):
     out = Path(argv[2] if len(argv) > 2 else folder / "contact_sheet.png")
     files = sorted(p for p in folder.glob("*.png") if p.resolve() != out.resolve())
     if not files:
-        print(f"contact_sheet: no PNGs in {folder} (run `just screens` first)", file=sys.stderr)
+        print(
+            f"contact_sheet: no PNGs in {folder} (run `just screens` first)",
+            file=sys.stderr,
+        )
         return 1
     cells = []
     for p in files:
@@ -38,7 +47,7 @@ def main(argv):
     sheet = Image.new("RGB", (cols * (CELL_W + GAP) + GAP, sum(row_h) + GAP), BG)
     draw = ImageDraw.Draw(sheet)
     y = GAP
-    for r, rh in zip(rows, row_h):
+    for r, rh in zip(rows, row_h, strict=False):
         for i, (name, im) in enumerate(r):
             x = GAP + i * (CELL_W + GAP)
             sheet.paste(im, (x, y))

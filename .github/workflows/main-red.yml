@@ -1,6 +1,6 @@
 # Main is red: say so in one place, and take it back when main is green.
 #
-# Every merge is checked again on main itself. Two pull requests that were each green can
+# Every merge is checked again on main itself, and every break once a night. Two pull requests that were each green can
 # still break main between them; until this, nobody was told, and the next builder met the
 # failure as if it were theirs. After each of main's own runs, tool/main_red.py opens ONE
 # issue titled "main is red" (or adds a line to it), and closes it when the newest run of
@@ -22,7 +22,7 @@ permissions:
 jobs:
   say-so:
     name: Main is red, or green again
-    if: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' }}
+    if: ${{ (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') && github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -31,9 +31,14 @@ jobs:
       issues: write  # the one "main is red" issue, nothing else
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false  # main_red.py writes the issue through gh, not git
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
 
       - name: Open, add to or close the issue
         env:
@@ -41,6 +46,7 @@ jobs:
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_COMMIT: ${{ github.event.workflow_run.head_commit.message }}
-        run: python3 tool/main_red.py
+        run: uv run tool/main_red.py

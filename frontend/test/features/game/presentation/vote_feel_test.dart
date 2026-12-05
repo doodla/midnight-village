@@ -1,7 +1,7 @@
 import '../../../helpers/finger.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +14,6 @@ import 'package:midnight_village/design_system/primitives/paper_seal.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/player_token.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/tilted_paper.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
@@ -31,11 +30,12 @@ import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/truncated_text.dart';
+import '../../../helpers/said.dart';
 
-// 09 choosing and locking (feel.md, "Vote (09)"): a finger on a slip sinks it
-// the frame it lands, a pick lifts it, a lock stamps a seal on it and turns its
-// paper dried-blood red while the others lie down and dim, a tick and a light
-// knock go with the pick and the lock (the vote is the day's, under its night
+// 09 choosing and giving (feel.md, "Vote (09)"): a finger on a slip sinks it
+// the frame it lands, a pick lifts it, a vote stamps a seal on it and turns its
+// paper dried-blood red while the others stay as they were, a tick and a light
+// knock go with the pick and the vote (the vote is the day's, under its night
 // sky: `OpenDay`), reduce motion cuts every move, and a name is whole at ten
 // players on the narrowest phone.
 
@@ -49,8 +49,8 @@ class _Host extends StatefulWidget {
   });
 
   final GameMe me;
-  final ValueChanged<int>? onPick;
-  final ValueChanged<int>? onLock;
+  final ValueChanged<VoteChoice>? onPick;
+  final ValueChanged<VoteChoice>? onLock;
   final bool Function() accepts;
 
   @override
@@ -64,6 +64,8 @@ class _HostState extends State<_Host> {
   /// The screen's timer ticking: a rebuild of everything under it.
   void tick() => setState(() => _seconds--);
 
+  void heard(GameMe me) => setState(() => _me = me);
+
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: learnedOverrides(Cue.values.toSet()),
@@ -71,13 +73,18 @@ class _HostState extends State<_Host> {
       me: _me,
       clock: Countdown.held(_seconds),
       accepts: widget.accepts,
-      onPick: (id) {
-        widget.onPick?.call(id);
-        setState(() => _me = _me.withVote(MyVote.local(id, locked: false)));
+      onPick: (choice) {
+        widget.onPick?.call(choice);
+        setState(
+          () =>
+              _me = _me.withVote(MyVote.local(choice.playerId, locked: false)),
+        );
       },
-      onLock: (id) {
-        widget.onLock?.call(id);
-        setState(() => _me = _me.withVote(MyVote.local(id, locked: true)));
+      onLock: (choice) {
+        widget.onLock?.call(choice);
+        setState(
+          () => _me = _me.withVote(MyVote.local(choice.playerId, locked: true)),
+        );
       },
     ),
   );
@@ -89,8 +96,8 @@ Future<void> _pump(
   Size phone = const Size(360, 740),
   bool reduce = false,
   double textScale = 1,
-  ValueChanged<int>? onPick,
-  ValueChanged<int>? onLock,
+  ValueChanged<VoteChoice>? onPick,
+  ValueChanged<VoteChoice>? onLock,
   bool Function() accepts = VoteRows.defaultAccepts,
 }) async {
   tester.view.physicalSize = phone;
@@ -142,6 +149,11 @@ Color _paintedPaper(WidgetTester tester, String name) =>
 
 Ground _groundOf(WidgetTester tester, String name) =>
     tester.element(_paper(name)).ground;
+
+final _rowSeal = find.descendant(
+  of: find.byType(VoteSlip),
+  matching: find.byType(PaperSeal),
+);
 
 Rect _bounds(Iterable<Offset> points) {
   final xs = points.map((p) => p.dx), ys = points.map((p) => p.dy);
@@ -195,7 +207,7 @@ void main() {
     testWidgets('sliding off a slip cancels the press, with no pick', (
       tester,
     ) async {
-      final picks = <int>[];
+      final picks = <VoteChoice>[];
       await _pump(tester, unpicked, onPick: picks.add);
       final rest = _paperTop(tester, ben);
       final finger = await tester.startGesture(tester.getCenter(_row(ben)));
@@ -214,14 +226,14 @@ void main() {
         'on another moves the pick; your own name is not listed', (
       tester,
     ) async {
-      final picks = <int>[];
+      final picks = <VoteChoice>[];
       await _pump(tester, unpicked, onPick: picks.add);
       expect(_row(ana), findsNothing, reason: 'this phone is never listed');
       await pressLikeAFinger(tester, _row(cleo));
       await tester.pump(Motion.quick);
       expect(_rowOf(tester, cleo).picked, isTrue);
       expect(_rowOf(tester, ben).picked, isFalse);
-      expect(find.text(VoteCopy.lockIn.fill({'name': cleo})), findsOneWidget);
+      expect(find.text(VoteCopy.voteFor.fill({'name': cleo})), findsOneWidget);
       await pressLikeAFinger(tester, _row(ben));
       await tester.pump(Motion.quick);
       expect(_rowOf(tester, ben).picked, isTrue);
@@ -261,7 +273,7 @@ void main() {
     });
   });
 
-  group('locking', () {
+  group('giving', () {
     Future<void> lock(WidgetTester tester) async {
       await pressLikeAFinger(tester, _row(cleo));
       await tester.pump(Motion.quick);
@@ -272,24 +284,38 @@ void main() {
       );
     }
 
-    testWidgets('a lock stamps a seal on the pick and dims '
-        'the rest; the button says Locked', (tester) async {
+    testWidgets('a vote stamps a seal on the pick, the rest stay as they '
+        'were; the plaque rests as a check and the count, never red', (
+      tester,
+    ) async {
       await _pump(tester, unpicked);
-      expect(find.byType(PaperSeal), findsNothing);
+      expect(_rowSeal, findsNothing);
       await lock(tester);
       await tester.pump(Motion.quick);
-      expect(find.byType(PaperSeal), findsOneWidget);
+      expect(_rowSeal, findsOneWidget);
       expect(
-        find.descendant(of: _row(cleo), matching: find.byType(PaperSeal)),
+        find.descendant(of: _row(cleo), matching: _rowSeal),
         findsOneWidget,
       );
       expect(_rowOf(tester, cleo).sealed, isTrue);
       expect(_rowOf(tester, cleo).picked, isTrue, reason: 'stays lifted');
       // The lock turns the pick's paper dried-blood red.
       expect(_paintedPaper(tester, cleo), _groundOf(tester, cleo).danger);
-      expect(_rowOf(tester, ben).dimmed, isTrue);
+      expect(_rowOf(tester, ben).dimmed, isFalse);
       expect(_rowOf(tester, ben).sealed, isFalse);
-      expect(find.text(VoteCopy.locked), findsOneWidget);
+      expect(_rowOf(tester, ben).onTap, isNotNull);
+      final plaque = tester.widget<PrimaryButton>(
+        find.byType(PrimaryButton).last,
+      );
+      expect(plaque.phase, ButtonPhase.done);
+      expect(
+        find.descendant(
+          of: find.byWidget(plaque),
+          matching: find.byType(PaperSeal),
+        ),
+        findsNothing,
+        reason: "the seal is the row's: red is never the plaque's",
+      );
       await tester.pump(Motion.settle);
       expect(tester.takeException(), isNull);
     });
@@ -330,24 +356,8 @@ void main() {
       await lock(tester);
       await tester.pump();
       expect(_paintedPaper(tester, cleo), _groundOf(tester, cleo).danger);
-      expect(
-        tester
-            .widget<AnimatedOpacity>(
-              find.descendant(
-                of: _row(ben),
-                matching: find.byType(AnimatedOpacity),
-              ),
-            )
-            .duration,
-        Duration.zero,
-      );
       final seal = tester.widget<Opacity>(
-        find
-            .descendant(
-              of: find.byType(PaperSeal),
-              matching: find.byType(Opacity),
-            )
-            .first,
+        find.descendant(of: _rowSeal, matching: find.byType(Opacity)).first,
       );
       expect(seal.opacity, 1);
     });
@@ -360,10 +370,7 @@ void main() {
       double scale() => tester
           .widget<Transform>(
             find
-                .descendant(
-                  of: find.byType(PaperSeal),
-                  matching: find.byType(Transform),
-                )
+                .descendant(of: _rowSeal, matching: find.byType(Transform))
                 .last,
           )
           .transform
@@ -375,19 +382,17 @@ void main() {
       expect(scale(), closeTo(1, 0.001));
     });
 
-    testWidgets('a screen that opens already locked has the seal in place, '
+    testWidgets('a screen that opens with the vote given has the seal in '
+        'place, '
         'no stamp', (tester) async {
       await _pump(tester, sheet.recordedMe('me_voting_locked'));
-      expect(find.byType(PaperSeal), findsOneWidget);
-      expect(tester.widget<PaperSeal>(find.byType(PaperSeal)).lands, isFalse);
+      expect(_rowSeal, findsOneWidget);
+      expect(tester.widget<PaperSeal>(_rowSeal).lands, isFalse);
       expect(
         tester
             .widget<Opacity>(
               find
-                  .descendant(
-                    of: find.byType(PaperSeal),
-                    matching: find.byType(Opacity),
-                  )
+                  .descendant(of: _rowSeal, matching: find.byType(Opacity))
                   .first,
             )
             .opacity,
@@ -395,22 +400,57 @@ void main() {
       );
     });
 
-    testWidgets('a tap on a dimmed slip does nothing', (tester) async {
-      final picks = <int>[];
-      await _pump(tester, unpicked, onPick: picks.add);
+    testWidgets('after the vote a tap on another slip lifts it and sends '
+        'nothing; "Change to" moves the seal', (tester) async {
+      final picks = <VoteChoice>[];
+      final votes = <VoteChoice>[];
+      await _pump(tester, unpicked, onPick: picks.add, onLock: votes.add);
       await lock(tester);
-      // The others lie down (from the lock's frame), then are still.
-      await tester.pump(Motion.settle);
       await tester.pump(Motion.settle);
       picks.clear();
+      votes.clear();
       final rest = _paperTop(tester, ben);
-      final finger = await tester.startGesture(tester.getCenter(_row(ben)));
-      await tester.pump(Motion.press);
-      expect(_paperTop(tester, ben), rest, reason: 'no press either');
-      await finger.up();
+      final board = tester.getRect(find.byType(VoteRows));
+      await pressLikeAFinger(tester, _row(ben));
       await tester.pump(Motion.quick);
-      expect(picks, isEmpty);
-      expect(_rowOf(tester, ben).picked, isFalse);
+      expect(_paperTop(tester, ben), lessThan(rest), reason: 'lifted');
+      expect(
+        tester.getRect(find.byType(VoteRows)),
+        board,
+        reason: 'the plaque keeps its height, so the rows do not move',
+      );
+      expect(_rowOf(tester, cleo).sealed, isTrue, reason: 'the seal stays');
+      expect(picks, isEmpty, reason: 'nothing sent');
+      expect(find.text(VoteCopy.changeTo.fill({'name': ben})), findsOneWidget);
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await tester.pump(Motion.settle);
+      expect(votes, [VoteChoice.player(sheet.fiveSeats[1].id)]);
+      expect(_rowOf(tester, ben).sealed, isTrue);
+      expect(_rowOf(tester, cleo).sealed, isFalse);
+      expect(_rowOf(tester, cleo).picked, isFalse);
+    });
+
+    testWidgets('the slip picked to change to leaves the seats mid-vote: the '
+        'pick is let go and the plaque rests again', (tester) async {
+      final me = sheet.recordedMe('me_voting_locked');
+      await _pump(tester, me);
+      await pressLikeAFinger(tester, _row(ben));
+      await tester.pump(Motion.quick);
+      expect(find.text(VoteCopy.changeTo.fill({'name': ben})), findsOneWidget);
+      final gone = sheet.fiveSeats[1].id;
+      me['vote_targets'] = [
+        for (final id in (me['vote_targets'] as List).cast<int>())
+          if (id != gone) id,
+      ];
+      tester.state<_HostState>(find.byType(_Host)).heard(GameMe.fromJson(me));
+      await tester.pump(Motion.settle);
+      expect(tester.takeException(), isNull);
+      expect(_row(ben), findsNothing);
+      final plaque = tester.widget<PrimaryButton>(
+        find.byType(PrimaryButton).last,
+      );
+      expect(plaque.phase, ButtonPhase.done);
+      expect(_rowOf(tester, cleo).sealed, isTrue);
     });
   });
 
@@ -507,7 +547,7 @@ void main() {
     }
 
     void expectChoosable(WidgetTester tester) {
-      expect(find.byType(PaperSeal), findsNothing, reason: 'no seal');
+      expect(_rowSeal, findsNothing, reason: 'no seal');
       for (final seat in sheet.fiveSeats.skip(1)) {
         final row = _rowOf(tester, seat.name);
         expect(row.sealed, isFalse, reason: '${seat.name} not sealed');
@@ -518,7 +558,10 @@ void main() {
           PaperPiece.fillOf(tester.element(_paper(seat.name)), PaperPart.scrap),
         );
       }
-      expect(find.text(VoteCopy.locked), findsNothing);
+      expect(
+        tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase,
+        isNot(ButtonPhase.done),
+      );
     }
 
     testWidgets('refused by the server: the slips are choosable again, no '
@@ -538,12 +581,12 @@ void main() {
       s.failPost('/vote/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text(BannerCopy.notSent), findsOneWidget);
+      expect(said(BannerCopy.notSent), findsOneWidget);
       s.answerPost('/vote/', 'game/vote_self', status: 400);
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       await s.settle(tester);
       expectChoosable(tester);
-      expect(find.text(BannerCopy.notSent), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
   });
@@ -559,7 +602,7 @@ void main() {
 
     for (final locked in [false, true]) {
       testWidgets('ten players at 360 x 640: every name whole, nothing '
-          'overflows, the plaque on screen${locked ? ', locked' : ''}', (
+          'overflows, the plaque on screen${locked ? ', given' : ''}', (
         tester,
       ) async {
         await _pump(tester, _tableOf(5, long), phone: const Size(360, 640));
@@ -586,12 +629,14 @@ void main() {
       tester,
     ) async {
       await _pump(tester, unpicked);
-      final last = tester.getRect(_row(sheet.fiveSeats.last.name)).bottom;
-      final foot = tester.getTopLeft(find.byType(SquareFoot)).dy;
+      final rows = tester.getRect(find.byType(VoteRows));
+      final first = tester.getRect(find.byType(VoteSlip).first).top;
+      final last = tester.getRect(find.byType(VoteSlip).last).bottom;
       // The slips are capped at VoteRows.maxRowHeight, so on a tall phone the
-      // rest of the room is shared above and below them: the last slip ends
-      // within two gaps of the board's foot.
-      expect(foot - last, lessThan(Space.xxl + Space.xl));
+      // rest of the room is shared above and below them: they stand in its
+      // middle, the room under the last no more than two gaps.
+      expect(rows.bottom - last, closeTo(first - rows.top, Space.md));
+      expect(rows.bottom - last, lessThan(Space.xxl + Space.xl));
       expect(tester.takeException(), isNull);
     });
   });
@@ -694,8 +739,8 @@ void main() {
       tester,
     ) async {
       listen(tester);
-      final picks = <int>[];
-      final locks = <int>[];
+      final picks = <VoteChoice>[];
+      final locks = <VoteChoice>[];
       await _pump(
         tester,
         sheet.recordedMe('me_voting_unpicked'),
