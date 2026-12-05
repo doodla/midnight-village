@@ -167,8 +167,8 @@ abstract final class Motion {
   /// the roofs once the table has folded, slow out of them and easing into
   /// its rest where the card will stand over it ([moonRises]), gone once it
   /// is covered ([moonCovered]). With nothing standing over its rest (the
-  /// night board) it goes on to the screen's own moon under its header
-  /// ([moonHome]), there as that screen's ground comes in.
+  /// night board, 04's waiting frame) it goes straight on from there to the
+  /// screen's own moon ([moonHome]).
   static const lightEbbs = Interval(
     200 / _nightfall,
     1500 / _nightfall,
@@ -181,12 +181,13 @@ abstract final class Motion {
   );
   static const moonRises = Interval(
     250 / _nightfall,
-    1480 / _nightfall,
+    _moonRests / _nightfall,
     curve: Curves.ease,
   );
+  static const _moonRests = 1480;
   static const moonHome = Interval(
+    _moonRests / _nightfall,
     1750 / _nightfall,
-    2030 / _nightfall,
     curve: arc,
   );
   static const moonCovered = (_nightFrom + _boardFor) / _nightfall;

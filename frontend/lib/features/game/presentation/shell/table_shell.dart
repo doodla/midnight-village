@@ -11,6 +11,7 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/scene_switcher.dart';
+import '../../../../design_system/primitives/layered_art.dart' show SceneLead;
 import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
@@ -327,21 +328,26 @@ class _TableShellState extends ConsumerState<TableShell>
           child: CardFlight<_Stage>(
             stage: stage,
             changeBetween: changeBetween,
-            child: SceneSwitcher<_Stage>(
-              stage: stage,
-              held: held,
-              changeBetween: changeBetween,
-              // Every card of the game, on every screen of it, has the game's one
-              // back; the screens that are not a game's (01 to 03) the fallback.
-              child: CardBackScope(
-                back: gameId == null
-                    ? null
-                    : ref.watch(gameCardBackProvider(gameId)),
-                child: WerewolfPortraitScope(
-                  portrait: gameId == null
+            child: SceneLead(
+              layer: SkyStage.moonLayer,
+              child: SceneSwitcher<_Stage>(
+                stage: stage,
+                held: held,
+                landed: (played, to) => TableChanges.landed(played, to.screen),
+                changeBetween: changeBetween,
+                // Every card of the game, on every screen of it, has the
+                // game's one back; the screens that are not a game's (01 to
+                // 03) the fallback.
+                child: CardBackScope(
+                  back: gameId == null
                       ? null
-                      : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                  child: screen,
+                      : ref.watch(gameCardBackProvider(gameId)),
+                  child: WerewolfPortraitScope(
+                    portrait: gameId == null
+                        ? null
+                        : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                    child: screen,
+                  ),
                 ),
               ),
             ),

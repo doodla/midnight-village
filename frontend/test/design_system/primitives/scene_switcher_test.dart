@@ -97,6 +97,7 @@ Widget _app(
   bool still = false,
   bool held = false,
   Widget Function(String stage)? build,
+  PhaseChange Function(PhaseChange played, String to)? landed,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: skinTheme(SkinId.fallback.skin),
@@ -107,6 +108,7 @@ Widget _app(
   home: SceneSwitcher<String>(
     stage: stage,
     held: held,
+    landed: landed,
     changeBetween: _between,
     child: build?.call(stage) ?? _Screen(stage, taps),
   ),
@@ -384,6 +386,44 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('button-night-card')), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('held, its data landing mid-change goes on with the change '
+      'declared for where it lands, its sky with it', (tester) async {
+    Widget sky(String name) => SizedBox.expand(key: Key('sky-$name'));
+    final wait = PhaseChange(
+      'nightfall',
+      lasts: scene,
+      beats: _beats,
+      sky: (_, _) => sky('wait'),
+    );
+    final board = PhaseChange(
+      'nightfall',
+      lasts: scene,
+      beats: _beats,
+      sky: (_, _) => sky('board'),
+    );
+    PhaseChange landed(PhaseChange played, String to) =>
+        to == 'board' ? board : played;
+    PhaseChange between(String from, String to) => wait;
+    Widget app(String stage, {bool held = false}) => MaterialApp(
+      home: SceneSwitcher<String>(
+        stage: stage,
+        held: held,
+        landed: landed,
+        changeBetween: between,
+        child: _Screen(stage, {}),
+      ),
+    );
+    await tester.pumpWidget(app('table'));
+    await tester.pumpWidget(app('night', held: true));
+    await tester.pump(ms * 600);
+    expect(find.byKey(const Key('sky-wait')), findsOneWidget);
+    await tester.pumpWidget(app('board'));
+    await tester.pump();
+    expect(find.byKey(const Key('sky-board')), findsOneWidget);
+    expect(find.byKey(const Key('button-board')), findsOneWidget);
+    expect(tester.hasRunningAnimations, isTrue, reason: 'one change, going on');
   });
 
   testWidgets('the next change cuts the running one short: it settles at '

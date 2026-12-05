@@ -52,7 +52,7 @@ neighbour who acted or what role someone holds.
 Each moment lives in the code and its tests; these are the rulings a picture does not show.
 
 - **The deal (02 or 03 to 04 or 06):** the nightfall needs no wait: a touch finishes it and presses; data late
-  lands on 04's waiting frame; a change mid-scene ends it; reduce motion is a cut.
+  lands on 04's waiting frame, its moon becoming the village's; a change mid-scene ends it; reduce motion is a cut.
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
 - **Night (06):** every card, any role, dips under a finger alike; Choose shows "Chosen" at once, before any answer.

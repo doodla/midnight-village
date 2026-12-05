@@ -63,6 +63,47 @@ class SceneGeometry {
   int get hashCode => Object.hash(box, scale, origin);
 }
 
+/// One layer of a scene led by a picture drawn elsewhere for a while (the
+/// nightfall's moon coming home to 04's village): put above both, it lets a
+/// [LayeredArt] that may be [LayeredArt.led] draw its layer named [layer]
+/// where the leader is, in its own place among its layers, so what lies in
+/// front of that layer stays in front. With no leader drawn, the layer is
+/// where it sits.
+class SceneLead extends StatefulWidget {
+  const SceneLead({super.key, required this.layer, required this.child});
+
+  final String layer;
+  final Widget child;
+
+  /// The link a picture leads the [layer] of the scenes below by.
+  static LayerLink? linkOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Lead>()?.link;
+
+  static String? _layerOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Lead>()?.layer;
+
+  @override
+  State<SceneLead> createState() => _SceneLeadState();
+}
+
+class _SceneLeadState extends State<SceneLead> {
+  final _link = LayerLink();
+
+  @override
+  Widget build(BuildContext context) =>
+      _Lead(layer: widget.layer, link: _link, child: widget.child);
+}
+
+class _Lead extends InheritedWidget {
+  const _Lead({required this.layer, required this.link, required super.child});
+
+  final String layer;
+  final LayerLink link;
+
+  @override
+  bool updateShouldNotify(_Lead old) => old.layer != layer || old.link != link;
+}
+
 /// What the screen draws at a [SceneSlot], laid over the whole box.
 typedef SceneSlotBuilder =
     Widget Function(
@@ -81,7 +122,13 @@ typedef SceneSlotBuilder =
 /// It is its own repaint boundary: the screen around it repainting (a button
 /// press, the hold ring breathing) does not draw the layers again.
 class LayeredArt extends StatelessWidget {
-  const LayeredArt(this.id, {super.key, this.slots = const {}, this.from});
+  const LayeredArt(
+    this.id, {
+    super.key,
+    this.slots = const {},
+    this.from,
+    this.led = false,
+  });
 
   final LayeredSceneId id;
 
@@ -92,6 +139,9 @@ class LayeredArt extends StatelessWidget {
   /// box starts at, the box showing the picture from there down. Null: the
   /// scene's own focus.
   final double? from;
+
+  /// Whether a [SceneLead] above may lead one of its layers.
+  final bool led;
 
   /// The focus that puts canvas row [from] at the top of a [box] the scene
   /// covers.
@@ -128,6 +178,8 @@ class LayeredArt extends StatelessWidget {
     final art = context.skin.art;
     final flat = art.layeredScene(id);
     final ratio = MediaQuery.devicePixelRatioOf(context);
+    final link = led ? SceneLead.linkOf(context) : null;
+    final ledLayer = led ? SceneLead._layerOf(context) : null;
     return RepaintBoundary(
       child: ClipRect(
         child: LayoutBuilder(
@@ -161,6 +213,14 @@ class LayeredArt extends StatelessWidget {
                 (cast[clipTo] ??= []).add(entry);
               }
             }
+            Widget following(SceneLayer layer, Widget drawn) => Positioned.fill(
+              child: CompositedTransformFollower(
+                link: link!,
+                offset: -geometry.rect(layer.anchor, layer.size).topLeft,
+                child: Stack(fit: StackFit.expand, children: [drawn]),
+              ),
+            );
+
             final children = <Widget>[];
             for (final entry in scene.layers) {
               switch (entry) {
@@ -168,17 +228,20 @@ class LayeredArt extends StatelessWidget {
                   break;
                 case SceneLayer():
                   final shadows = cast[entry.file];
-                  children.add(
-                    shadows == null
-                        ? placed(entry)
-                        : Positioned.fill(
-                            child: _SrcAtopStack(
-                              children: [
-                                placed(entry),
-                                for (final shadow in shadows) placed(shadow),
-                              ],
-                            ),
+                  final drawn = shadows == null
+                      ? placed(entry)
+                      : Positioned.fill(
+                          child: _SrcAtopStack(
+                            children: [
+                              placed(entry),
+                              for (final shadow in shadows) placed(shadow),
+                            ],
                           ),
+                        );
+                  children.add(
+                    link != null && entry.file == ledLayer
+                        ? following(entry, drawn)
+                        : drawn,
                   );
                 case SceneSlot():
                   final builder = slots[entry.name];

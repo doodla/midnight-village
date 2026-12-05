@@ -49,6 +49,7 @@ class SceneSwitcher<T> extends StatefulWidget {
     required this.child,
     required this.changeBetween,
     this.held = false,
+    this.landed,
     this.late = Duration.zero,
   });
 
@@ -58,6 +59,10 @@ class SceneSwitcher<T> extends StatefulWidget {
   final Widget child;
   final PhaseChange Function(T from, T to) changeBetween;
   final bool held;
+
+  /// The change to go on with when a held frame's data lands mid-change on
+  /// [to], from the one [played]; by default the one played.
+  final PhaseChange Function(PhaseChange played, T to)? landed;
   final Duration late;
 
   /// Decodes the layers of 04's header (the night's village) at the size its
@@ -96,7 +101,9 @@ class _Run<T> {
     _motions();
   }
 
-  final PhaseChange change;
+  /// The change played; a held frame's data landing may go on with another
+  /// of the same name ([SceneSwitcher.landed]).
+  PhaseChange change;
   final AnimationController controller;
   final T from;
   T to;
@@ -204,6 +211,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         old.stage == run.to &&
         widget.changeBetween(run.from, widget.stage).name == run.change.name) {
       run
+        ..change = widget.landed?.call(run.change, widget.stage) ?? run.change
         ..to = widget.stage
         ..toKey = GlobalKey();
       return;

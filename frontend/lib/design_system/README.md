@@ -53,7 +53,8 @@ its line out.
 - A screen marks its parts (`ChangePart`); the rest is the ground, faded in its own paint (`ScreenPart.ground`).
 - The dawn's sky takes the dawn's time and the paper stays quick: the sky's stretches are fractions of `Motion.dawn`.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
-  roofs (`lightEbbs`), the moon rises alone and rests behind 04's card, on 06 at the board's moon (`moonHome`).
+  roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that
+  screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder

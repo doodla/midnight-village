@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
-import '../../../../design_system/primitives/primary_button_kinds.dart';
+import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -11,7 +11,6 @@ import '../../../../design_system/primitives/waiting_sign.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
-import 'your_card_screen.dart';
 
 // The frames a game screen has while its `/me/` is not here (issue 10): each
 // is the screen's own frame (ground, header, headline), so what arrives
@@ -41,10 +40,8 @@ class GameWait extends StatelessWidget {
 /// edge, measured from the top of the body.
 const double hangsFromVillage = 322;
 
-/// 04 while its `/me/` loads: 04's frame, the clock banner with no number
-/// yet, and the wait on a board the card's size where 04 lays its card
-/// (`CardPlace`), over a foot the button's height. The nightfall stands the
-/// board over its moon as it would the card; the card comes in its place.
+/// 04 while its `/me/` loads: the frame the card is laid in, the headline
+/// and, where the card will be, the wait.
 class CardWait extends StatelessWidget {
   const CardWait({super.key, required this.failing, required this.onRetry});
 
@@ -54,24 +51,30 @@ class CardWait extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScreenFrame(
     ground: GroundKind.night,
-    dress: Dress.paper,
     topScene: LayeredSceneId.nightVillage,
     topArtLayout: TopArtLayout.backdrop,
     fitsHeight: true,
-    topSlot: const ClockBanner(title: CardCopy.headline, countdown: null),
-    body: CardPlace(
-      card: (width, height) => SizedBox(
-        width: width,
-        height: height,
-        child: BoardFrame(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+    body: Stack(
+      children: [
+        Align(
+          alignment: Alignment.topLeft,
+          child: Semantics(
+            header: true,
+            child: FitLine(
+              CardCopy.headline,
+              style: context.skin.typography.screenTitle,
+            ),
           ),
         ),
-      ),
+        // Hung from the village's lower edge, where the card will be.
+        Positioned(
+          top: hangsFromVillage,
+          left: 0,
+          right: 0,
+          child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+        ),
+      ],
     ),
-    actions: [SizedBox(height: ButtonSize.large.primaryHeight)],
   );
 }
 
