@@ -19,6 +19,7 @@ function build(extra = {}) {
     'flutter_bootstrap.js': 'boot',
     'flutter_service_worker.js': 'Flutter stub: registration.unregister()',
     '.last_build_id': 'x',
+    '.well-known/assetlinks.json': '[]',
     'assets/FontManifest.json': '[]',
     'canvaskit/a.part.js.map': 'map',
     ...extra,
@@ -37,6 +38,7 @@ const core = (text) => JSON.parse(between(text, 'const CORE = ', ';\n'));
 test('every file of the build is listed with its md5, and / is index.html', () => {
   const text = worker(build());
   assert.deepEqual(resources(text), {
+    '.well-known/assetlinks.json': md5('[]'),
     '/': md5('<html>'),
     'assets/FontManifest.json': md5('[]'),
     'flutter_bootstrap.js': md5('boot'),

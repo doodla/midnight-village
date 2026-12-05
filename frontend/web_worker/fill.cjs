@@ -14,8 +14,9 @@ const TEMPLATE = path.join(__dirname, WORKER);
 function files(dir, base = dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.name.startsWith('.')) return [];
     if (entry.isDirectory()) return files(full, base);
+    // As Flutter: a dot-named file is left out, a dot-named folder's files are not.
+    if (entry.name.startsWith('.')) return [];
     return [path.relative(base, full).split(path.sep).join('/')];
   });
 }
