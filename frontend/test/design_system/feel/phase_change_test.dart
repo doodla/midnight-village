@@ -60,6 +60,7 @@ Widget _app(
   Duration late = Duration.zero,
   bool still = false,
   PhaseChange Function(String from, String to)? between,
+  PhaseChange? lands,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: skinTheme(SkinId.fallback.skin),
@@ -70,6 +71,7 @@ Widget _app(
   home: SceneSwitcher<String>(
     stage: stage,
     held: held,
+    landed: lands == null ? null : (played, _) => played ?? lands,
     late: late,
     changeBetween: between ?? (_, _) => change,
     child: _Toy(stage, taps ?? []),
@@ -386,6 +388,45 @@ void main() {
       expect(_there('to'), isFalse);
       expect([for (final p in _parts) _shown(tester, 'board', p)], [1, 1, 1]);
       expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('at rest, held, the data stands up on the frame from the '
+        'frame it comes, by the landing declared for its screen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app('to', halfway, held: true));
+      await tester.pumpWidget(_app('to', halfway, lands: _beats));
+      await tester.pump();
+      expect(find.byKey(const Key('to-board')), findsNWidgets(2));
+      await tester.pump(_ms(250));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(_ms(151));
+      await tester.pump();
+      expect(find.byKey(const Key('to-board')), findsOneWidget);
+      expect([for (final p in _parts) _shown(tester, 'to', p)], [1, 1, 1]);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('at rest, held, the data with reduce motion comes in in '
+        'place, by whatever landing is declared', (tester) async {
+      await tester.pumpWidget(_app('to', halfway, held: true, still: true));
+      await tester.pumpWidget(_app('to', halfway, lands: _beats, still: true));
+      await tester.pump();
+      expect(find.byKey(const Key('to-board')), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('at rest, held, a touch on the data standing up settles it '
+        'and presses what it lands on', (tester) async {
+      final taps = <String>[];
+      await tester.pumpWidget(_app('to', halfway, taps: taps, held: true));
+      await tester.pumpWidget(_app('to', halfway, taps: taps, lands: _beats));
+      await tester.pump();
+      await tester.pump(_ms(30));
+      final board = tester.getCenter(find.byKey(const Key('to-board')).last);
+      await pressAtLikeAFinger(tester, board);
+      expect(taps, ['to-board']);
+      expect(find.byKey(const Key('to-board')), findsOneWidget);
     });
 
     testWidgets('refused, it runs back from where it is to the screen it '

@@ -54,7 +54,7 @@ Future<ShellSetup> _late(
 }
 
 /// The shell at the vote; then voting ends and [viewer]'s phone goes on to
-/// the end board, its reveal just begun.
+/// the end board through the dusk, its reveal just begun as the dusk ends.
 Future<ShellSetup> _fromVote(
   WidgetTester tester,
   Map<String, dynamic> results, {
@@ -73,6 +73,8 @@ Future<ShellSetup> _fromVote(
   for (var i = 0; i < 60 && _driver(tester) == null; i++) {
     await tester.pump(_ms);
   }
+  await tester.pump(Motion.voteEnds + _ms * 2);
+  await tester.pump();
   return s;
 }
 

@@ -80,6 +80,7 @@ abstract final class TableChanges {
     sky: _nightSkyOnWait,
     beats: [
       ..._folds,
+      _groundIn,
       _cardStands,
       Beat.land(
         at: Motion.nightStand,
@@ -94,6 +95,7 @@ abstract final class TableChanges {
 
   static const _nightBeats = [
     ..._folds,
+    _groundIn,
     _cardStands,
     Beat.land(
       at: Motion.nightParts,
@@ -190,6 +192,7 @@ abstract final class TableChanges {
     sky: _dawnSky,
     beats: [
       ..._folds,
+      _groundIn,
       Beat.land(
         at: Motion.dawnStand,
         length: Motion.boardStand,
@@ -214,17 +217,139 @@ abstract final class TableChanges {
     ],
   );
 
-  /// The start of a turn of the sky, the same at the dawn and the
-  /// nightfall: the leaving screen's parts fold flat, top down, its ground
-  /// fades, its foot becomes the arriving screen's, and the arriving
-  /// screen's ground comes in at the end.
+  /// The vote opening (the talk to the vote): the day goes on. The talk's
+  /// parts tip flat as at the dawn, over the same stage, and the sun steps a
+  /// short way on (`SkyStage`). In front of it the vote's board stands as
+  /// one piece, then its rows from the bottom up, the header last; its
+  /// ground comes in once they are up. The vote's data late, its waiting
+  /// frame stands instead and the vote stands on it when it comes ([boardLands]).
+  static const voteOpens = PhaseChange(
+    'vote_opens',
+    lasts: Motion.voteOpens,
+    sky: _afternoonSky,
+    beats: [
+      ..._folds,
+      Beat.land(
+        at: Motion.voteGround,
+        length: Motion.groundArrives,
+        parts: [ScreenPart.ground],
+      ),
+      Beat.land(
+        at: Motion.voteStand,
+        length: Motion.boardStand,
+        parts: [ScreenPart.board],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
+      Beat.land(
+        at: Motion.voteRows,
+        length: Motion.cardStand,
+        parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.voteHeader,
+        length: Motion.cardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+    ],
+  );
+
+  /// The vote ending (the vote to the end board): dusk. The vote's parts tip
+  /// flat; the sun sets behind the roofs, the sky reddens and the gallows
+  /// stand on the skyline (`SkyStage`). The end board stands as one piece in
+  /// front of the village, which goes as one to the band over it; then the
+  /// board's header (its roof and furled banner); its ground comes in last,
+  /// as the village comes to rest. The board's reveal starts once the board
+  /// is up. The results late, the board's waiting frame stands instead and
+  /// the board stands on it when they come ([boardLands]).
+  static const voteEnds = PhaseChange(
+    'vote_ends',
+    lasts: Motion.voteEnds,
+    sky: _duskSky,
+    beats: [
+      ..._folds,
+      Beat.land(
+        at: Motion.endGround,
+        length: Motion.endGroundFor,
+        parts: [ScreenPart.ground],
+      ),
+      Beat.land(
+        at: Motion.endStand,
+        length: Motion.boardStand,
+        parts: [ScreenPart.board],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
+      Beat.land(
+        at: Motion.endHeader,
+        length: Motion.cardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+    ],
+  );
+
+  /// 09's or 10's data landing on its waiting frame once the frame is up:
+  /// the wait folds flat, and from the frame the data lands on the board
+  /// stands as one piece, as at the scene into it, then its other parts
+  /// from the bottom up, the header after; its ground comes in last, over
+  /// the waiting frame's, which stays. No sky: the frame is already there.
+  static const boardLands = PhaseChange(
+    'board_lands',
+    beats: [
+      Beat.leave(
+        length: Motion.fold,
+        parts: [Marked()],
+        stagger: Motion.foldStagger,
+        move: PartMove.fold,
+        curve: Motion.fall,
+      ),
+      Beat.land(
+        length: Motion.boardStand,
+        parts: [ScreenPart.board],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
+      Beat.land(
+        at: Motion.landParts,
+        length: Motion.cardStand,
+        parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.landHeader,
+        length: Motion.cardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.landGround,
+        length: Motion.groundArrives,
+        parts: [ScreenPart.ground],
+      ),
+    ],
+  );
+
+  /// The arriving screen's ground at the dawn and the nightfalls: in at the
+  /// end, once its parts are up.
+  static const _groundIn = Beat.land(
+    at: Motion.groundIn,
+    length: Motion.groundArrives,
+    parts: [ScreenPart.ground],
+  );
+
+  /// The start of a change in the sky, the same in every one: the leaving
+  /// screen's parts fold flat, top down, its ground fades, and its foot
+  /// becomes the arriving screen's.
   static const _folds = [
     Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
-    Beat.land(
-      at: Motion.groundIn,
-      length: Motion.groundArrives,
-      parts: [ScreenPart.ground],
-    ),
     Beat.leave(
       length: Motion.fold,
       parts: [ScreenPart.foot],
@@ -258,6 +383,16 @@ abstract final class TableChanges {
 
   static Widget _nightSky(BuildContext context, Animation<double> clock) =>
       SkyStage(clock: clock, turn: SkyTurn.nightfall);
+
+  static Widget _afternoonSky(BuildContext context, Animation<double> clock) =>
+      SkyStage(clock: clock, turn: SkyTurn.afternoon);
+
+  static Widget _duskSky(BuildContext context, Animation<double> clock) =>
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.dusk,
+        band: SkyHomeScope.maybeOf(context),
+      );
 
   static Widget _nightSkyOnBoard(
     BuildContext context,
@@ -302,10 +437,17 @@ abstract final class TableChanges {
     // decoded under it.
     TableChange(dawn, from: {AppScreen.yourCard}, to: {AppScreen.talk}),
     TableChange(
-      PhaseChange.crossfade,
+      voteOpens,
       from: {AppScreen.talk},
       to: {AppScreen.vote},
-      ready: _voteSigils,
+      ready: _vote,
+    ),
+    // The vote decodes the end board's own pictures (`EndBoardArt.warm`).
+    TableChange(
+      voteEnds,
+      from: {AppScreen.vote},
+      to: {AppScreen.end},
+      ready: _stage,
     ),
   ];
 
@@ -321,11 +463,18 @@ abstract final class TableChanges {
     ...ArtAhead.voteSigils(me, skin),
   ];
 
-  static List<(ArtImage, Size)> _voteSigils(
+  /// The vote the talk brings: its stage and the vote's sigils.
+  static List<(ArtImage, Size)> _vote(
     GameMe me,
     Skin skin,
     WerewolfPortrait wolf,
-  ) => ArtAhead.voteSigils(me, skin);
+  ) => [...SkyStage.art(skin), ...ArtAhead.voteSigils(me, skin)];
+
+  static List<(ArtImage, Size)> _stage(
+    GameMe me,
+    Skin skin,
+    WerewolfPortrait wolf,
+  ) => SkyStage.art(skin);
 
   /// The declared changes, each once, the crossfade among them.
   static List<PhaseChange> get declared {
@@ -354,11 +503,16 @@ abstract final class TableChanges {
   /// The change to play when the data of a held frame lands on [to]. Mid
   /// the change [played]: the night board has no village, so the moon goes
   /// on to its own moon; 04 draws the wait's village, so its moon stays the
-  /// one to become. On 04's frame at rest ([played] null): the card lands
-  /// on it ([cardLands]); any other frame takes its data in place.
+  /// one to become. On a frame that is up ([played] null): on 04's the card
+  /// lands ([cardLands]), on 09's and 10's the board ([boardLands]); any
+  /// other frame takes its data in place.
   static PhaseChange? landed(PhaseChange? played, AppScreen? to) =>
       switch (played) {
-        null => to == AppScreen.yourCard ? cardLands : null,
+        null => switch (to) {
+          AppScreen.yourCard => cardLands,
+          AppScreen.vote || AppScreen.end => boardLands,
+          _ => null,
+        },
         _ when played == nightfallOnWait && to == AppScreen.nightBoard =>
           nightfallOnBoard,
         _ => played,

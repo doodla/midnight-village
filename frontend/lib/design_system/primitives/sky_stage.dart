@@ -6,12 +6,15 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/mood_palette.dart';
+import '../skin/paper_parts.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
 import 'layered_art.dart' show SceneGeometry, SceneLead;
 import 'mood.dart';
 import 'screen_frame.dart' show TopArtLayout;
 
+part 'sky_stage_drift.dart';
+part 'sky_stage_dusk.dart';
 part 'sky_stage_paint.dart';
 
 /// Which way the sky turns ([SkyStage]).
@@ -23,6 +26,15 @@ enum SkyTurn {
   /// The deal (02 or 03) to the card (04, or the night board): the table's
   /// evening ebbs, the sky turns to night from its top, the moon rises.
   nightfall,
+
+  /// The talk (08) to the vote (09): the day goes on, the sun steps a short
+  /// way along its arc.
+  afternoon,
+
+  /// The vote (09) to the end board (10): the sun sets behind the roofs, the
+  /// sky reddens, the gallows stand on the skyline, and the village goes to
+  /// the end board's band ([SkyHome]).
+  dusk,
 }
 
 /// Where the nightfall's moon ends ([SkyStage.home]).
@@ -54,6 +66,14 @@ enum MoonHome {
 /// The sun, a quarter of the stage wide, has its glow round it and its paper
 /// shadow under it. Drawn on the change's one [clock], 0 to 1.
 ///
+/// The afternoon has no turn of the sky: the sun steps on from its rest to
+/// rest again a little further, where the vote's board stands over it. At
+/// the dusk the scene is the end board's own, drawn big (the sky's picture,
+/// the far hills, the birds, the roofs, the gallows): the sun sets behind it
+/// as the sky reddens under the skin's dusk, the hills and the gallows rise
+/// and the birds come; then all of it goes, as one, to where the end board
+/// draws it in its band ([band]), and lands there as that board's band.
+///
 /// The stage is laid out on a 390 x 844 phone and covers any other, anchored
 /// at its bottom centre, so the roofs meet the bottom edge on every phone.
 /// Each picture is decoded at its box on that phone ([art]), the boxes the
@@ -65,11 +85,15 @@ class SkyStage extends StatelessWidget {
     required this.clock,
     required this.turn,
     this.home = MoonHome.covered,
+    this.band,
   });
 
   final Animation<double> clock;
   final SkyTurn turn;
   final MoonHome home;
+
+  /// Where the dusk's village lands: the end board's band.
+  final SkyHome? band;
 
   static const design = Size(390, 844);
 
@@ -81,6 +105,17 @@ class SkyStage extends StatelessWidget {
   static const _roofsLeft = -434.5;
   static const _roofsScale = 1.1;
   static const _roofs = ['roofs_mid', 'roofs_near'];
+
+  /// The dusk's scene, back to front: the end board's band, its sun's slot
+  /// (the stage's own disc and dusk) after the sky's picture.
+  static const _scene = [
+    'sky_plate',
+    'hills_far',
+    'birds',
+    'roofs_mid',
+    'gallows',
+    'roofs_near',
+  ];
 
   /// Below this line the roofs cover the stage from side to side: a picture
   /// whose box lies under it is out of sight.
@@ -128,6 +163,19 @@ class SkyStage extends StatelessWidget {
     Offset(195, sunRest),
   ];
   static const sunRest = 350.0;
+
+  /// At the afternoon the sun steps from its rest a little way along a low
+  /// arc to [sunOn], the same height, where the vote's board stands over it
+  /// on every phone. At the dusk it sets from there behind the roofs, a whole
+  /// disc under the [roofLine] at its end, so its glow is gone with it, and
+  /// turns as it rose.
+  static const sunOn = Offset(285, sunRest);
+  static const _sunSteps = [Offset(195, sunRest), Offset(240, 335), sunOn];
+  static const _sunSets = [
+    sunOn,
+    Offset(330, 380),
+    Offset(335, roofLine + _sunWidth + _behind),
+  ];
   static const _sunWidth = 390 / 4;
   static const _sunTurn = -24.0;
 
@@ -156,19 +204,8 @@ class SkyStage extends StatelessWidget {
 
   /// Every picture of the stage and the box it is decoded at.
   static List<(ArtImage, Size)> art(Skin skin) {
-    final art = skin.art;
-    final dawn = art.layeredScene(LayeredSceneId.dawnGallows);
-    final night = art.layeredScene(LayeredSceneId.nightVillage);
-    final moon = _layer(night, moonLayer);
-    return [
-      (art.layer(LayeredSceneId.nightVillage, moon), _moonBox(night, moon)),
-      (art.dawn(DawnPiece.sun), const Size.square(_sunWidth)),
-      for (final name in _roofs)
-        (
-          art.layer(LayeredSceneId.dawnGallows, _layer(dawn, name)),
-          _layer(dawn, name).size * _roofsScale,
-        ),
-    ];
+    final pictures = _Pictures.of(skin);
+    return [pictures.moon, pictures.sun, ...pictures.scene.values];
   }
 
   static SceneLayer _layer(LayeredScene scene, String file) =>
@@ -189,9 +226,8 @@ class SkyStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    final pictures = art(skin);
+    final pictures = _Pictures.of(skin);
     final parts = skin.parts;
-    final dawnTurn = turn == SkyTurn.dawn;
     final safeTop = MediaQuery.paddingOf(context).top;
     final lead = home == MoonHome.backdrop ? SceneLead.linkOf(context) : null;
     return LayoutBuilder(
@@ -208,90 +244,115 @@ class SkyStage extends StatelessWidget {
         Rect place(Rect rect) =>
             (origin + rect.topLeft * scale) & rect.size * scale;
         final dawn = skin.art.layeredScene(LayeredSceneId.dawnGallows);
-        final CustomPainter sky = dawnTurn
-            ? _Sky(
-                from: parts.nightSky,
-                to: parts.dawnSky,
-                bottomFirst: true,
-                top: origin.dy,
-                bottom: origin.dy + roofLine * scale,
-                turn: _Watch(clock, Motion.dayBreaks.transform),
-              )
-            : _Dusk(
-                night: parts.nightSky,
-                palette: skin.mood,
-                lightAt: skin.mood.lanternHighAt,
-                top: origin.dy,
-                bottom: origin.dy + roofLine * scale,
-                clock: clock,
-              );
+        final top = origin.dy;
+        final bottom = origin.dy + roofLine * scale;
+        final CustomPainter sky = switch (turn) {
+          SkyTurn.dawn => _Sky(
+            from: parts.nightSky,
+            to: parts.dawnSky,
+            bottomFirst: true,
+            top: top,
+            bottom: bottom,
+            turn: _Watch(clock, Motion.dayBreaks.transform),
+          ),
+          SkyTurn.nightfall => _Dusk(
+            night: parts.nightSky,
+            palette: skin.mood,
+            lightAt: skin.mood.lanternHighAt,
+            top: top,
+            bottom: bottom,
+            turn: _Dusk.turnOf(clock),
+          ),
+          SkyTurn.afternoon || SkyTurn.dusk => _Sky(
+            from: parts.dawnSky,
+            to: parts.dawnSky,
+            bottomFirst: true,
+            top: top,
+            bottom: bottom,
+            turn: kAlwaysCompleteAnimation,
+          ),
+        };
         final rest = homeOf(skin, home, screen, safeTop);
-        final moon = pictures[0];
+        final moon = pictures.moon;
         final moonBox = moon.$2 * (screen.width / design.width / scale);
-        final sun = pictures[1];
+        final sun = pictures.sun;
         final sunBox = sun.$2 * scale;
         final reach = parts.sunGlowReach;
         final inset = sunBox.bottomRight(Offset.zero) * ((reach - 1) / 2);
         final cast = sunBox
             .bottomRight(Offset.zero)
             .scale(parts.sunCast.dx, parts.sunCast.dy);
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: RepaintBoundary(child: CustomPaint(painter: sky)),
-            ),
-            ValueListenableBuilder<_Disc>(
-              valueListenable: _Watch(
-                clock,
-                (t) => _Disc.at(turn, t, covered: rest == null),
-              ),
-              builder: (context, disc, _) => switch (disc) {
-                _Disc.moon => _Drift(
-                  clock: clock,
-                  size: moonBox * scale,
-                  at: (t) => _moonAt(turn, t, moonBox, place, rest),
-                  child: switch (lead) {
-                    final link? => CompositedTransformTarget(
-                      link: link,
-                      child: ArtPicture(moon.$1, decodeAt: moon.$2),
-                    ),
-                    null => ArtPicture(moon.$1, decodeAt: moon.$2),
-                  },
+        final disc = ValueListenableBuilder<_Disc>(
+          valueListenable: _Watch(
+            clock,
+            (t) => _Disc.at(turn, t, covered: rest == null),
+          ),
+          builder: (context, disc, _) => switch (disc) {
+            _Disc.moon => _Drift(
+              clock: clock,
+              size: moonBox * scale,
+              at: (t) => _moonAt(turn, t, moonBox, place, rest),
+              child: switch (lead) {
+                final link? => CompositedTransformTarget(
+                  link: link,
+                  child: ArtPicture(moon.$1, decodeAt: moon.$2),
                 ),
-                _Disc.sun => _Drift(
-                  clock: clock,
-                  size: sunBox * reach,
-                  at: (t) => _sunAt(t, place, sunBox * reach, reach),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(painter: _Glow(parts.sunGlow)),
-                      ),
-                      Positioned.fromRect(
-                        rect: (inset + cast) & sunBox,
-                        child: ArtPicture(
-                          sun.$1,
-                          decodeAt: sun.$2,
-                          tint: parts.sunShadow,
-                        ),
-                      ),
-                      Positioned.fromRect(
-                        rect: inset & sunBox,
-                        child: ArtPicture(sun.$1, decodeAt: sun.$2),
-                      ),
-                    ],
-                  ),
-                ),
-                _Disc.none => const SizedBox.shrink(),
+                null => ArtPicture(moon.$1, decodeAt: moon.$2),
               },
             ),
+            _Disc.sun => _Drift(
+              clock: clock,
+              size: sunBox * reach,
+              at: (t) => _sunAt(turn, t, place, sunBox * reach, reach),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(painter: _Glow(parts.sunGlow)),
+                  ),
+                  Positioned.fromRect(
+                    rect: (inset + cast) & sunBox,
+                    child: ArtPicture(
+                      sun.$1,
+                      decodeAt: sun.$2,
+                      tint: parts.sunShadow,
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: inset & sunBox,
+                    child: ArtPicture(sun.$1, decodeAt: sun.$2),
+                  ),
+                ],
+              ),
+            ),
+            _Disc.none => const SizedBox.shrink(),
+          },
+        );
+        final ground = Positioned.fill(
+          child: RepaintBoundary(child: CustomPaint(painter: sky)),
+        );
+        if (turn == SkyTurn.dusk) {
+          final scene = _DuskScene(
+            clock: clock,
+            dawn: dawn,
+            pictures: pictures.scene,
+            screen: screen,
+            stage: place(Offset(_roofsLeft, 0) & dawn.canvas * _roofsScale),
+            home: band,
+            parts: parts,
+          );
+          return Stack(children: [ground, ...scene.back, disc, ...scene.front]);
+        }
+        return Stack(
+          children: [
+            ground,
+            disc,
             // Cut to the stage inside their own picture: no clip layer.
             Positioned.fill(
               child: RepaintBoundary(
                 child: ClipRect(
                   child: Stack(
                     children: [
-                      for (final (i, name) in _roofs.indexed)
+                      for (final name in _roofs)
                         Positioned.fromRect(
                           rect: place(
                             Offset(
@@ -300,11 +361,11 @@ class SkyStage extends StatelessWidget {
                                           _roofsScale,
                                   _layer(dawn, name).anchor.dy * _roofsScale,
                                 ) &
-                                pictures[2 + i].$2,
+                                pictures.scene[name]!.$2,
                           ),
                           child: ArtPicture(
-                            pictures[2 + i].$1,
-                            decodeAt: pictures[2 + i].$2,
+                            pictures.scene[name]!.$1,
+                            decodeAt: pictures.scene[name]!.$2,
                           ),
                         ),
                     ],
@@ -335,7 +396,7 @@ class SkyStage extends StatelessWidget {
         Motion.moonSets.transform(t.clamp(0.0, 1.0)),
         (double u) => u * _moonTurn,
       ),
-      SkyTurn.nightfall => (
+      _ => (
         [
           Offset(_moonUp, leftRoofLine + _turnedHalf(box, _moonTurn) + _under),
           _moonUpVia,
@@ -359,18 +420,32 @@ class SkyStage extends StatelessWidget {
     return _turned(rect, rect.size, _degrees(angle(u)));
   }
 
-  /// The dawn's sun at [t]: its box of [size] (the disc with its glow round
-  /// it, [reach] times as wide) turned and moved to its place.
+  /// The sun at [t]: its box of [size] (the disc with its glow round it,
+  /// [reach] times as wide) turned and moved to its place.
   static Matrix4 _sunAt(
+    SkyTurn turn,
     double t,
     Rect Function(Rect) place,
     Size size,
     double reach,
   ) {
-    final u = Motion.sunRises.transform(t.clamp(0.0, 1.0));
+    final at = t.clamp(0.0, 1.0);
+    final (path, u, angle) = switch (turn) {
+      SkyTurn.afternoon => (_sunSteps, Motion.sunSteps.transform(at), 0.0),
+      SkyTurn.dusk => (
+        _sunSets,
+        Motion.sunSets.transform(at),
+        -_sunTurn * Motion.sunSets.transform(at),
+      ),
+      _ => (
+        _sunPath,
+        Motion.sunRises.transform(at),
+        _sunTurn * (1 - Motion.sunRises.transform(at)),
+      ),
+    };
     final disc = place(
       Rect.fromCenter(
-        center: _bezier(_sunPath, u),
+        center: _bezier(path, u),
         width: _sunWidth,
         height: _sunWidth,
       ),
@@ -382,7 +457,7 @@ class SkyStage extends StatelessWidget {
         height: disc.height * reach,
       ),
       size,
-      _degrees(_sunTurn * (1 - u)),
+      _degrees(angle),
     );
   }
 
@@ -420,6 +495,8 @@ enum _Disc {
 
   static _Disc at(SkyTurn turn, double t, {required bool covered}) =>
       switch (turn) {
+        SkyTurn.afternoon => t < Motion.voteSunCovered ? sun : none,
+        SkyTurn.dusk => t < Motion.sunSets.end ? sun : none,
         SkyTurn.dawn =>
           t < SkyStage.moonGone
               ? moon
@@ -431,141 +508,4 @@ enum _Disc {
               ? moon
               : none,
       };
-}
-
-/// What [_of] makes of [_clock] now, telling its listeners only when that
-/// changes: what is drawn from it paints again only then.
-class _Watch<T> extends Animation<T>
-    with
-        AnimationLazyListenerMixin,
-        AnimationLocalListenersMixin,
-        AnimationLocalStatusListenersMixin {
-  _Watch(this._clock, this._of) : _value = _of(_clock.value);
-
-  final Animation<double> _clock;
-  final T Function(double t) _of;
-  T _value;
-
-  @override
-  T get value => isListening ? _value : _of(_clock.value);
-
-  @override
-  AnimationStatus get status => _clock.status;
-
-  void _tick() {
-    final now = _of(_clock.value);
-    if (now == _value) return;
-    _value = now;
-    notifyListeners();
-  }
-
-  @override
-  void didStartListening() {
-    _value = _of(_clock.value);
-    _clock
-      ..addListener(_tick)
-      ..addStatusListener(notifyStatusListeners);
-  }
-
-  @override
-  void didStopListening() {
-    _clock
-      ..removeListener(_tick)
-      ..removeStatusListener(notifyStatusListeners);
-  }
-}
-
-/// [child], [size] big and drawn once on its own layer, moved where [at]
-/// says for the clock's value: a frame moves it and paints nothing again.
-class _Drift extends SingleChildRenderObjectWidget {
-  _Drift({
-    required this.clock,
-    required this.size,
-    required this.at,
-    required Widget child,
-  }) : super(
-         child: RepaintBoundary(
-           child: SizedBox.fromSize(size: size, child: child),
-         ),
-       );
-
-  final Animation<double> clock;
-  final Size size;
-  final Matrix4 Function(double t) at;
-
-  @override
-  _RenderDrift createRenderObject(BuildContext context) =>
-      _RenderDrift(clock, at);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderDrift renderObject) {
-    renderObject
-      ..clock = clock
-      ..at = at;
-  }
-}
-
-class _RenderDrift extends RenderProxyBox {
-  _RenderDrift(this._clock, this._at);
-
-  Animation<double> _clock;
-  set clock(Animation<double> clock) {
-    if (clock == _clock) return;
-    if (attached) _clock.removeListener(markNeedsPaint);
-    _clock = clock;
-    if (attached) _clock.addListener(markNeedsPaint);
-    markNeedsPaint();
-  }
-
-  Matrix4 Function(double t) _at;
-  set at(Matrix4 Function(double t) at) {
-    _at = at;
-    markNeedsPaint();
-  }
-
-  final _layer = LayerHandle<TransformLayer>();
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _clock.addListener(markNeedsPaint);
-  }
-
-  @override
-  void detach() {
-    _clock.removeListener(markNeedsPaint);
-    super.detach();
-  }
-
-  @override
-  void dispose() {
-    _layer.layer = null;
-    super.dispose();
-  }
-
-  @override
-  void performLayout() {
-    child!.layout(const BoxConstraints(), parentUsesSize: true);
-    size = constraints.biggest;
-  }
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      false;
-
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) {
-    transform.multiply(_at(_clock.value));
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    _layer.layer = context.pushTransform(
-      needsCompositing,
-      offset,
-      _at(_clock.value),
-      super.paint,
-      oldLayer: _layer.layer,
-    );
-  }
 }

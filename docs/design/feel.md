@@ -31,6 +31,7 @@ costing usability", "include vibration". What moves and how is the code (`Motion
 new timing adds it to `Motion` first. Every loop goes through `Ambient`, every press through `Pressable`. The moon
 at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: the moon felt much bigger than the sun).
 `Motion.nightfall` (2200 ms) is the dawn the other way: no sun, the table's own evening, the moon alone.
+`Motion.voteOpens` and `Motion.voteEnds` (2000 ms each) are the day going on and the dusk on the same stage.
 
 ## 3. Vibration
 
@@ -53,7 +54,9 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
 
 - **The deal (02 or 03 to 04 or 06):** the nightfall needs no wait: a touch finishes it and presses; data late
   lands on 04's waiting frame, its moon becoming the village's, and the card stands on that frame the moment it
-  lands; a change mid-scene ends it; reduce motion is a cut.
+  lands; a change mid-scene ends it; reduce motion is a cut. The vote opening (08 to 09) and the vote ending (09 to
+  10) keep the same rules, each landing on its screen's own waiting frame, where the board stands the same way
+  (`TableChanges.boardLands`), never a cut.
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
 - **Night (06):** every card, any role, dips under a finger alike; Choose shows "Chosen" at once, before any answer.

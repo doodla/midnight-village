@@ -1,4 +1,4 @@
-// The nightfall and the dawn in motion: each scene change of the table's shell
+// The nightfall, the dawn, the vote opening and the vote ending in motion: each scene change of the table's shell
 // pumped to fixed times, a PNG per frame and one strip of them side by side.
 // Run it with `just scene-frames` (see frontend/CLAUDE.md); it is not part of
 // `just flutter-test`. The same run on a shell that crossfades gives the "before".
@@ -15,10 +15,13 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
+import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
 import '../test/helpers/contract/server_json.dart' show serverMyTable;
+import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/shell_setup.dart';
 
 /// Where the frames go: `--dart-define=SCENE_FRAMES_DIR=/some/folder`.
@@ -245,6 +248,115 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await s.close(tester);
   });
+
+  testWidgets('vote: the talk to the vote', (tester) async {
+    final s = await _atTalk(tester);
+    await _film(
+      tester,
+      'vote',
+      arrived: find.byType(VoteScreen),
+      over: _voteOpens + _lead,
+      frames: 11,
+      trigger: () {
+        s.answerMe(recordedMe('me_voting_unpicked'));
+        s.resume();
+      },
+    );
+    await s.close(tester);
+  });
+
+  testWidgets('vote held: the vote\'s /me/ not in yet', (tester) async {
+    final s = await _atTalk(tester);
+    final held = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/${s.gameId}/me/',
+    );
+    s.answerMe(recordedMe('me_voting_unpicked'));
+    s.resume();
+    await _film(
+      tester,
+      'vote-held',
+      arrived: find.byType(SkyStage),
+      over: _voteOpens * 2 + _letGo,
+      frames: 5,
+      midway: (_voteOpens + _letGo, held.releaseAll),
+    );
+    expect(find.byType(VoteWait), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    await s.close(tester);
+  });
+
+  testWidgets('end: the vote to the end board', (tester) async {
+    final (s, results) = await _atVote(tester);
+    await _film(
+      tester,
+      'end',
+      arrived: find.byType(EndScreen),
+      over: _voteEnds + _lead,
+      frames: 11,
+      trigger: () {
+        s.answerMe(resultsMeFor(results, viewer: 'Ben', host: 'Ana'));
+        s.resume();
+      },
+    );
+    await tester.pump(const Duration(seconds: 10));
+    await s.close(tester);
+  });
+
+  testWidgets('end held: the results not in yet', (tester) async {
+    final (s, results) = await _atVote(tester);
+    final held = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/${s.gameId}/results/',
+    );
+    s.answerMe(resultsMeFor(results, viewer: 'Ben', host: 'Ana'));
+    s.resume();
+    await _film(
+      tester,
+      'end-held',
+      arrived: find.byType(SkyStage),
+      over: _voteEnds * 2 + _letGo,
+      frames: 5,
+      midway: (_voteEnds + _letGo, held.releaseAll),
+    );
+    expect(find.byType(EndWaiting), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+    await s.close(tester);
+  });
+}
+
+/// The talk (08), its pictures loaded, before the vote opens.
+Future<ShellSetup> _atTalk(WidgetTester tester) async {
+  await _phone(tester);
+  final s = await ShellSetup.pump(
+    tester,
+    recordedMe('me_talk_ready'),
+    learned: Cue.values.toSet(),
+    before: (s) => s.answerNightResultsSeen(),
+  );
+  await s.settle(tester);
+  expect(find.byType(TalkScreen), findsOneWidget);
+  await _loadPictures(tester);
+  await tester.pump(const Duration(seconds: 1));
+  return s;
+}
+
+/// The vote (09), a vote given, its pictures loaded, before it ends; and the
+/// results the end board will show.
+Future<(ShellSetup, Map<String, dynamic>)> _atVote(WidgetTester tester) async {
+  await _phone(tester);
+  final results = recordedResults('results_doppelganger');
+  final s = await ShellSetup.pump(
+    tester,
+    recordedMe('me_voting_locked'),
+    learned: Cue.values.toSet(),
+    before: (s) => s.answerResults(results),
+  );
+  await s.settle(tester);
+  expect(find.byType(VoteScreen), findsOneWidget);
+  await _loadPictures(tester);
+  await tester.pump(const Duration(seconds: 1));
+  return (s, results);
 }
 
 /// The length of a scene ([Motion.nightfall], [Motion.dawn]); a crossfade
@@ -252,6 +364,8 @@ void main() {
 /// finished screen.
 final _nightfall = Motion.nightfall;
 final _dawn = Motion.dawn;
+final _voteOpens = Motion.voteOpens;
+final _voteEnds = Motion.voteEnds;
 
 /// How much of the screen before a triggered change is filmed, and after it.
 const _lead = Duration(milliseconds: 300);

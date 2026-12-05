@@ -1,6 +1,7 @@
 import '../../../helpers/finger.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -163,6 +164,7 @@ void main() {
       s.answerMe(vote);
       s.resume();
       await s.settle(tester);
+      await tester.pump(Motion.voteOpens);
       expect(s.screenOn(tester), AppScreen.vote);
       expect(find.byType(TalkScreen), findsNothing);
       expect(find.byType(VoteScreen), findsNothing);
