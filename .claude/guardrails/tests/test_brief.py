@@ -287,6 +287,11 @@ class Areas(unittest.TestCase):
         for part in ("## The rules that bite here", "## Files", "## Tests", "someone:"):
             self.assertIn(part, text)
 
+    def test_the_server_brief_names_who_may_see_what_and_the_samples(self):
+        text = self.areas.brief("server", lambda files: {}, code=False)
+        self.assertIn("docs/specs/onuw/api-contract-v2.md", text)
+        self.assertIn("contract_samples/", text)
+
     def test_a_long_list_is_a_line_a_folder(self):
         paths = [f"a/b/f{i}.py" for i in range(60)]
         self.assertEqual(self.areas.listed(paths, lambda p: p), "   60 files  a/b/")

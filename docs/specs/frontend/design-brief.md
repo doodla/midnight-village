@@ -94,13 +94,13 @@ one illustrator tidies the set so they look like one hand made them.
 1. **Doppelganger window**, only if that card is in the deck.
    The Doppelganger looks at a player, copies the role, and if that role acts (Seer, Robber, Troublemaker, Drunk) does the action straight away.
    This window always lasts the same time, whatever she does and even if the card is in the center, so its length gives nothing away.
-   Anything she has not done in that time is skipped.
+   If she has not looked when it closes, the server makes her look (a seeded pick).
 2. **Shared window.** Everyone with a choice chooses at once, from the same board (`first-time-play.md`).
    - When the window closes the server works through the choices in the official order: team views, Seer, Robber, Troublemaker, Drunk.
    - Each player is shown their result (Werewolves, Minion and Masons their team, a lone Werewolf the center card they
      picked, the Seer what they looked at, the Robber the card they took) as soon as nothing earlier in the window can
      change it, so most see it on their choose (`settled_at_choose`, `api-contract-v2.md` section 5).
-     A team is shown only on "My night", never when the window opens (`first-time-play.md`).
+     A team is shown when the window opens (`first-time-play.md`).
    - A window never closes sooner than the table's minimum after it opens, even if everyone has chosen, and it always runs, even if nobody at the table has a choice.
 3. **Dawn.** The Insomniac (and a Doppelganger who copied it) is shown their own card. Every phone goes to the talk (8) at once, so theirs does not stand out.
 

@@ -189,6 +189,10 @@ AREAS: dict[str, dict] = {
         "rules": [
             (DEPLOY, "section", "Deploy-safe changes"),
         ],
+        "also": [
+            "docs/specs/onuw/api-contract-v2.md: the owner of who may see what",
+            "contract_samples/: the payloads tests use; `just samples` re-records them",
+        ],
     },
 }
 
@@ -332,6 +336,8 @@ def doc_part(name: str) -> list[str]:
             out.append(f"Read: {document}:{line}  {text}\n")
         else:
             out.append(f"({document}:{line})\n\n{text}\n")
+    if area.get("also"):
+        out += [f"Also read: {line}\n" for line in area["also"]]
     if area.get("app_rules"):  # the ones the bullets above do not already quote
         out += app_rules("\n".join(out))
     return out

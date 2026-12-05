@@ -15,7 +15,7 @@ import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
 
-// 04, your card under a finger, turning over (feel.md, "Your card"): the
+// 04, your card under a finger, turning over (feel.md, "The micro-interactions"): the
 // press shrinks the back and sinks it toward its shadow, and the face is
 // drawn unpressed, so the press gives itself back as the turn begins and is
 // gone by the edge. At the edge, where one side gives way to the other, the
