@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The deploy's build (frontend/tool/vercel_build.sh), run as Vercel runs it: one Flutter
 build, WebAssembly with the JavaScript build beside it, both carrying the server and the
 commit, and commit.txt written. The /debug toolbar in either build, or a build that
@@ -36,6 +35,8 @@ TODAY = ["build", "web", "--wasm", "--release", "--no-web-resources-cdn", *DEFIN
 TOOLBAR = "lib/features/debug/presentation/debug_toolbar_screen.dart"
 
 COPIED = (
+    "pubspec.yaml",
+    "tool/flutter_pin.sh",
     "tool/vercel_build.sh",
     "tool/check_release_has_no_debug.sh",
     TOOLBAR,
@@ -134,10 +135,12 @@ def stand_in_home(home: Path, scratch: Path) -> None:
 
 
 def real_home(home: Path) -> None:
-    found = shutil.which("flutter")
-    if not found:
+    done = subprocess.run(
+        [str(ROOT / "tool" / "flutter_root.sh")], capture_output=True, text=True
+    )
+    if done.returncode != 0:
         raise RuntimeError("VERCEL_BUILD_REAL_FLUTTER=1 needs flutter on PATH")
-    (home / "flutter").symlink_to(Path(found).resolve().parents[1])
+    (home / "flutter").symlink_to(Path(done.stdout.strip()))
 
 
 class Built(unittest.TestCase):

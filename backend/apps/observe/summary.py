@@ -12,8 +12,14 @@ and one of the play before its tab was hidden. This keeps only:
 * at most ``MOST_ENTRIES`` labels per part and ``MOST_VALUES`` values per leg;
 * of what the phone says about itself, the kind of phone and browser (``device``,
   derived from the browser's name for itself, which is then dropped) and a few coarse
-  numbers. No graphics chip, no screen size, no full browser name: nothing that could
-  tell one phone from the next.
+  numbers, the renderer and whether the page was cross-origin isolated (``isolated``, a
+  boolean), and ``fallback`` (the one word ``wasm_start_failed``). No
+  graphics chip, no screen size, no full browser name: nothing that could
+  tell one phone from the next;
+* ``stalls``: in a game with the page visible, how many main-thread ``tasks`` and
+  ``frames`` lasted a second or more (whole numbers, at most ``MOST_STALLS``) and the
+  ``worst`` (a time); ``restart``: one word of ``RESTARTS``, the last time this page
+  was in a game it did not end normally.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """
@@ -32,8 +38,10 @@ MOST_ENTRIES = 16
 MOST_VALUES = 16
 MOST_COLD = 8
 MOST_MS = 3_600_000.0
+# An hour of stalls of one second each.
+MOST_STALLS = 3_600
 
-_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
+_COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
 TAP_LEGS = ("heard", "screen", "left", "answer", "applied", "shown", "total")
 # A tap that started nothing (no request, screen change or frame): counted, not timed.
@@ -45,6 +53,9 @@ REQUEST_LEGS = ("round", "server", "connect", "outside", "setup", "before", "wai
 ENDS = ("end_board", "hidden")
 COLD_KINDS = ("boot", "db_wake")
 RENDERERS = ("canvaskit", "skwasm")
+FALLBACKS = ("wasm_start_failed",)
+RESTARTS = ("died", "reloaded", "discarded")
+STALL_COUNTS = ("tasks", "frames")
 ENV_NUMBERS = (
     "pixel_ratio",
     "cores",
@@ -152,7 +163,24 @@ def _env(raw: dict[str, Any]) -> dict[str, Any]:
             env[name] = number
     if raw.get("renderer") in RENDERERS:
         env["renderer"] = raw["renderer"]
+    if isinstance(raw.get("isolated"), bool):
+        env["isolated"] = raw["isolated"]
+    if raw.get("fallback") in FALLBACKS:
+        env["fallback"] = raw["fallback"]
     return env
+
+
+def _stalls(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return {}
+    kept: dict[str, Any] = {}
+    for name in STALL_COUNTS:
+        number = _number(raw.get(name))
+        if number is not None and number.is_integer() and number <= MOST_STALLS:
+            kept[name] = int(number)
+    if (worst := _number(raw.get("worst"))) is not None:
+        kept["worst"] = worst
+    return kept
 
 
 def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
@@ -170,7 +198,7 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
             else {}
         ),
         "commit": commit
-        if isinstance(commit, str) and _COMMIT.match(commit[:40])
+        if isinstance(commit, str) and _COMMIT.fullmatch(commit)
         else "",
         "end": raw.get("end") if raw.get("end") in ENDS else "hidden",
         "env": _env(env),
@@ -186,6 +214,10 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
             for name in ("events", "opened", "dropped")
         },
     }
+    if stalls := _stalls(raw.get("stalls")):
+        summary["stalls"] = stalls
+    if raw.get("restart") in RESTARTS:
+        summary["restart"] = raw["restart"]
     if not summary["taps"] and not summary["requests"]:
         return None
     agent = env.get("agent")

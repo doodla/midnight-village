@@ -70,14 +70,30 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "17"
+          # Gradle's downloads (plugins, Kotlin, AndroidX) kept between runs, keyed on
+          # the Gradle files: a refused download (Maven Central's 429) holds no deploy.
+          cache: gradle
+
+      # The NDK and CMake the Android build installs into the SDK, kept between runs
+      # (about a gigabyte each run otherwise); keyed on what decides their versions.
+      - name: Where the Android SDK is
+        id: sdk
+        run: echo "home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the NDK and CMake
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ${{ steps.sdk.outputs.home }}/ndk
+            ${{ steps.sdk.outputs.home }}/cmake
+          key: android-ndk-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml', 'frontend/android/**/*.kts', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
         with:
-          flutter-version: "3.38.10"
-          channel: "stable"
+          flutter-version-file: frontend/pubspec.yaml
           cache: true
-          cache-key: flutter-3.38.10-${{ runner.os }}
+          cache-key: "flutter-:version:-:os:"
 
       - name: Install dependencies
         run: flutter pub get

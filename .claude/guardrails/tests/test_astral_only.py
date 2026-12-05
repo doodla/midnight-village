@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """tool/astral_only.py: Python tooling is Astral's, and nothing names a tool it replaced.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests

@@ -46,9 +46,14 @@ class Mood extends StatefulWidget {
     required this.kind,
     this.scene = true,
     this.light = MoodLight.standard,
+    this.ink,
   });
 
   final MoodKind kind;
+
+  /// How much of it is drawn, in its own paint (a change fading the
+  /// screen's ground); null: all.
+  final Animation<double>? ink;
 
   /// Whether the village stands behind (a screen with a picture of its own
   /// has no need of it).
@@ -239,6 +244,7 @@ class _MoodState extends State<Mood> {
                       height: size.height,
                       scale: ratio,
                       fit: BoxFit.fill,
+                      opacity: widget.ink,
                     )
                   // Till the layers are decoded: the ground and the lights.
                   : CustomPaint(size: size, painter: _LivePainter(spec)),

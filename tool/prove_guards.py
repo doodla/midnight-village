@@ -3,14 +3,13 @@
 # requires-python = ">=3.14"
 # dependencies = []
 # ///
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """A guard counts only if a recorded deliberate break proves it bites.
 
     just prove-guards                    every break this machine can run
     just prove-guards <name>...          only those
     just prove-guards --list             the breaks, their promises and their killers
-    just prove-guards --reached          only the breaks whose promise this change touches
-                                         (what `just handover` runs)
+    just prove-guards --reached          only the breaks this change reaches (Break.reach:
+                                         `just handover`, GitHub; every one at night)
     just prove-guards --runner backend,guardrails,cmd   only breaks of those kinds
                                          (GitHub: "Backend Checks"; flutter: "Analyze and Format")
     just prove-guards --redundant [guard file]...   run EVERY killer of each break, not the
@@ -18,7 +17,6 @@
                                          kills another guard kills too. It lists; it never
                                          deletes. Naming guard files runs only the breaks they
                                          kill (their verdict is whole); naming none runs all (80 breaks: 470 s on 2 jobs, 29 Nov 2026).
-                                         A model's verdict is never a killer.
 
 Each break (tool/breaks_server.py, breaks_tools.py, breaks_app.py) is a small realistic
 mistake, the CLAUDE.md promise it breaks, and the focused tests that must FAIL on it. Each
@@ -39,14 +37,11 @@ run prints its first error lines, then its last. `just prove-guards` fails when:
 - the list grew where it may only shrink and the pull request's description does not say
   why (tool/breaks_rules.py; elsewhere that is only said), or a break cannot run on
   GitHub (no Flutter where Flutter breaks are asked for).
-
-usage: tool/prove_guards.py [--list] [--reached] [--redundant] [--runner kinds] [--jobs n] [name...]
 """
 
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -61,19 +56,21 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import breaks_verdict as verdicts  # noqa: E402
 from breaks_app import APP  # noqa: E402
-from breaks_kit import PROMISES, Break, NoLongerApplies, apply_edit  # noqa: E402
+from breaks_kit import Break, NoLongerApplies, apply_edit  # noqa: E402
 from breaks_rules import (  # noqa: E402
     description_rule,
     git,
     guard_files,
     list_problems,
     lists_at,
-    reads,
+    proved,
+    unproved,
     was_guard_on,
 )
 from breaks_server import SERVER  # noqa: E402
 from breaks_tools import NOT_YET_PROVED, TOOLS  # noqa: E402
-from change_base import change_base  # noqa: E402
+from breaks_verdict import first_errors  # noqa: E402
+from change_base import change_base, last_parent  # noqa: E402
 
 BREAKS: tuple[Break, ...] = SERVER + TOOLS + APP
 RUNNERS: tuple[str, ...] = ("backend", "guardrails", "cmd", "flutter")
@@ -84,6 +81,9 @@ EXTRAS = (
     "frontend/.dart_tool/package_graph.json",
     "frontend/.dart_tool/version",
 )
+# never handed to a break: its run is what its env says (PR_BODY: a pull request's,
+# even on a push to main), never the kind of run proving it, nor this venv
+OUTER = ("PR_BODY", "GITHUB_EVENT_NAME", "VIRTUAL_ENV")
 PYTEST = [
     "-x",
     "-q",
@@ -94,9 +94,15 @@ PYTEST = [
     "addopts=",
     "--nomigrations",
     "--strict-markers",
+    "-p",
+    "randomly",
+    "--randomly-dont-reorganize",
+    "--randomly-seed=1",
 ]
 FLUTTER = ["--dart-define=ENV=dev", "--reporter", "failures-only"]
 JUNIT = "prove-guards-junit.xml"
+VENV = ROOT / "backend/.venv/bin/python"
+READY: set[Path] = set()
 TAIL = 12
 STEP = (
     "the deliberate breaks this change reaches",
@@ -105,24 +111,39 @@ STEP = (
 )
 
 
-def changed_files(base: str) -> list[str]:
-    tracked = git(ROOT, "diff", "--name-only", "--no-renames", base).split()
-    loose = git(ROOT, "ls-files", "--others", "--exclude-standard").split()
+def changed_files(base: str, root: Path = ROOT) -> list[str] | None:
+    """What the change touched; with nothing of its own (a push to main), what its last
+    commit changed; None when that commit's parent cannot be fetched (unknown, never empty)."""
+    tracked = git(root, "diff", "--name-only", "--no-renames", base).split()
+    loose = git(root, "ls-files", "--others", "--exclude-standard").split()
+    if not (tracked or loose):
+        if (parent := last_parent(root)) is None:
+            return None
+        tracked = git(
+            root, "diff", "--name-only", "--no-renames", parent, "HEAD"
+        ).split()
     return sorted(set(tracked + loose))
 
 
 def reached(breaks, changed: list[str]):
-    """The breaks whose promise, files or killers the change touches."""
-    out = []
-    for m in breaks:
-        paths = PROMISES[m.promise][1]
-        if any(c in m.files() or c.startswith(paths) for c in changed):
-            out.append(m)
-    return out
+    """The breaks whose own files or tier's paths the change touches (Break.reach)."""
+    return [
+        m
+        for m in breaks
+        if any(c in m.files() or c.startswith(m.reach()) for c in changed)
+    ]
+
+
+def reached_now(breaks, base: str | None, env, root: Path = ROOT) -> list[Break]:
+    """`--reached`: a nightly run, a run by hand or an unknown change runs them all."""
+    if env.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+        base = None
+    changed = None if base is None else changed_files(base, root)
+    return list(breaks) if changed is None else reached(breaks, changed)
 
 
 def handover_steps(changed: list[str]) -> list[tuple[str, str, list[str]]]:
-    """`just handover`'s step: the breaks of the promises the change touches."""
+    """`just handover`'s step: the breaks the change reaches."""
     return [STEP] if reached(BREAKS, changed) else []
 
 
@@ -162,8 +183,32 @@ def make_copy(dest: Path, root: Path = ROOT) -> None:
     )
 
 
+def ready(venv: Path) -> bool:
+    try:
+        done = subprocess.run([venv, "-c", "import pytest"], capture_output=True)
+    except OSError:
+        return False
+    return done.returncode == 0
+
+
 def python() -> str:
-    return str(ROOT / "backend" / ".venv" / "bin" / "python")
+    """The backend's interpreter (a copy has none: it runs the outer's), synced while it
+    cannot import pytest: missing, or half made by a sync that failed. A failed sync stops."""
+    venv = Path(os.environ.get("PROVE_GUARDS_PYTHON") or VENV)
+    if venv not in READY and not ready(venv):
+        backend = venv.parents[2]
+        argv = ["uv", "sync", "-q", "--frozen"]
+        done = subprocess.run(argv, cwd=backend, capture_output=True, text=True)
+        if done.returncode or not ready(venv):
+            said = first_errors(done.stderr + done.stdout, 1) or [
+                "it cannot import pytest"
+            ]
+            sys.exit(
+                f"prove-guards: `uv sync --frozen` in {backend} failed ({said[0]}); the breaks"
+                " cannot run. Fix: run it there and mend what it says"
+            )
+    READY.add(venv)
+    return str(venv)
 
 
 def commands(
@@ -248,17 +293,6 @@ def resample(copy: Path, env: dict) -> str | None:
     )
 
 
-ERROR_LINE = re.compile(r"^(E {2,}\S|\w*(Error|Exception)\b|ERROR\b|error:|fatal:)")
-
-
-def first_errors(output: str, count: int = 4) -> list[str]:
-    """The first lines that say what went wrong (pytest's `E   `, an exception, `error:`),
-    or the first lines when none does: the last lines are a summary of the stop, not why."""
-    lines = [line.strip()[:200] for line in output.splitlines() if line.strip()]
-    said = [line for line in lines if ERROR_LINE.match(line)]
-    return (said or lines)[:count]
-
-
 def run_one(m: Break, copy: Path, every: bool = False) -> dict:
     started = time.monotonic()
     saved: dict[Path, str] = {}
@@ -284,13 +318,12 @@ def run_one(m: Break, copy: Path, every: bool = False) -> dict:
             "seconds": 0,
             "why": f"break no longer applies: update it. {problem}",
         }
-    env = {
-        **os.environ,
-        **dict(m.env),
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "HEAVY_SLOT": os.environ.get("HEAVY_SLOT", "prove-guards"),
-    }
-    env.pop("VIRTUAL_ENV", None)
+    own = dict(m.env)
+    if "PR_BODY" in own:
+        own.setdefault("GITHUB_EVENT_NAME", "pull_request")
+    defaults = {"HEAVY_SLOT": "prove-guards", "PROVE_GUARDS_PYTHON": str(VENV)}
+    env = defaults | {k: v for k, v in os.environ.items() if k not in OUTER} | own
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         failed = resample(copy, env) if m.resample else None
         if failed:
@@ -359,38 +392,6 @@ def verdict(m: Break, result: dict) -> str | None:
     return f"{m.name}: {status}: {result.get('why', '')}"
 
 
-def proved(breaks, results, root: Path = ROOT) -> set[str]:
-    """The guard files a run saw bite: a killer test that failed, and the helper guards
-    that test (or a conftest above it) imports."""
-    by_name = {m.name: m for m in breaks}
-    seen: set[str] = set()
-    for result in results:
-        m = by_name[result["name"]]
-        if result["status"] != "killed" or m.survives or m.proves_nothing:
-            continue
-        seen |= result["failed"]
-        for helper in m.guards:
-            if (
-                helper in result["failed"]
-                or any(reads(root, f, helper) for f in result["failed"])
-                or (m.command and helper == m.command[0] and result["failed"])
-            ):
-                seen.add(helper)
-    return seen
-
-
-def unproved(breaks, ran: set[str], seen: set[str], guards: set[str]) -> list[str]:
-    """Guard files every break of which ran, and none of which saw it bite."""
-    out = []
-    biting = [m for m in breaks if not (m.survives or m.proves_nothing)]
-    named = {k for m in biting for k in m.killers()}
-    for guard in sorted(named & guards):
-        naming = [m for m in biting if guard in m.killers()]
-        if all(m.name in ran for m in naming) and guard not in seen:
-            out.append(f"{guard}: its breaks ran and no test in it was seen to fail")
-    return out
-
-
 def run_all(breaks, jobs: int, every: bool = False) -> list[dict]:
     copies: Queue = Queue()
     scratch = Path(tempfile.mkdtemp(prefix="prove-guards-"))
@@ -399,6 +400,8 @@ def run_all(breaks, jobs: int, every: bool = False) -> list[dict]:
             folder = scratch / str(number)
             make_copy(folder)
             copies.put(folder)
+        if any(m.runner() == "backend" for m in breaks):
+            python()
 
         def work(m: Break) -> dict:
             folder = copies.get()
@@ -541,6 +544,11 @@ def main(argv: list[str]) -> int:
     )
     flags = {a for a in args if a.startswith("--")}
     names = [a for a in args if not a.startswith("--")]
+    for flag in sorted(flags - {"--list", "--redundant", "--reached"}):
+        print(
+            f"prove-guards: unknown flag {flag}; the usage:\n{__doc__.split('\n\n')[1]}"
+        )
+        return 2
     base = change_base(ROOT)
     problems = problems_before_running(base)
     for problem in problems:
@@ -558,7 +566,7 @@ def main(argv: list[str]) -> int:
         return 1
     chosen = [m for m in BREAKS if not names or m.name in names]
     if "--reached" in flags:
-        chosen = reached(chosen, changed_files(base)) if base else chosen
+        chosen = reached_now(chosen, base, os.environ)
     chosen = [m for m in chosen if m.runner() in runners or (names and m.name in names)]
     for m in [m for m in chosen if not can_run(m.runner())]:
         if os.environ.get("CI"):

@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The server's deliberate leaks (tool/prove_guards.py; breaks_server.py ends with them):
 each one a two-deal test (backend/tests/privacy/test_two_deals.py, main's cases, or
 test_two_deals_viewers.py, the host and seat 1 holding every role) must see by its
@@ -269,11 +268,13 @@ LEAKS: tuple[Break, ...] = (
     ),
     _two_deals(
         "L21_a_refused_vote_names_a_card",
-        "a vote the game refuses (for yourself, for nobody) names seat 4's card",
+        "a vote the game refuses (for yourself, for nobody) names every other seat's card",
         Edit(
             "backend/apps/onuw/views_play.py",
             "                errors[0],\n                VOTE_ERROR_CODES",
-            "                errors[0] + game.player_roles.get(seat=4).original_role,\n"
+            '                errors[0] + "".join(game.player_roles.exclude('
+            'user_id=request.user.id).order_by("seat")'
+            '.values_list("original_role", flat=True)),\n'
             "                VOTE_ERROR_CODES",
         ),
         viewers=True,

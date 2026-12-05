@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """tool/tool_imports.py: an import between the tools that no longer resolves fails in seconds.
 
 `just tap-hold` died on `from script import DECK` for weeks after the deck moved to

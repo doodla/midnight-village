@@ -23,6 +23,7 @@ class EndSeat {
     required this.won,
     required this.diedBy,
     required this.votedFor,
+    required this.votedNoOne,
   });
 
   final NightSeat seat;
@@ -47,8 +48,10 @@ class EndSeat {
   /// Null: alive.
   final EliminationReason? diedBy;
 
-  /// Whom they voted for (null: no vote).
+  /// Whom they voted for (null: no vote, or [votedNoOne]).
   final int? votedFor;
+
+  final bool votedNoOne;
 
   bool get died => diedBy != null;
 
@@ -83,6 +86,7 @@ List<EndSeat> endSeatsOf(GameOutcome outcome) {
                     (throw FormatException('A death with no reason', p.id))
               : null,
           votedFor: p.voteTargetId == null ? null : int.parse(p.voteTargetId!),
+          votedNoOne: p.votedNoOne,
         ),
   ];
 }

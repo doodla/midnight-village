@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The chief-of-staff skill keeps the owner's own sections word for word.
 
 His text is kept beside this test (`owner_chief_of_staff.txt`). Every paragraph of it must

@@ -7,6 +7,7 @@ import '../skin/dress.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import 'paper_grain.dart';
+import 'screen_lantern.dart';
 
 /// A picture cut in slices that stretch, drawn with its ends and corners at
 /// the size the board shows them and only the middle stretched: a nine-slice
@@ -128,6 +129,36 @@ class BannerSlice extends StatelessWidget {
     p.dispose();
     final paper = height - 2 * line;
     return math.max(height, set.lines.length * line * set.factor + paper);
+  }
+
+  /// The least top of a banner across the screen's top, so that its words
+  /// start under the phone's inset and the screen's lantern
+  /// ([ScreenLantern.wordsTop]), turned as it is. [words]: all it may show.
+  static double leastTop(BuildContext context, String words) {
+    final style = context.skin.typography.screenTitle;
+    final scaler = MediaQuery.textScalerOf(context);
+    double lineAt(TextScaler at) {
+      final p = TextPainter(
+        text: TextSpan(style: style),
+        textDirection: Directionality.of(context),
+        textScaler: at,
+      );
+      final line = p.preferredLineHeight;
+      p.dispose();
+      return line;
+    }
+
+    // The paper above the first line: the art's, above two lines at the
+    // headline's own size; more lines or larger text stretch the middle by
+    // the lines' measure ([heightOf]), and a line drawn is a little taller.
+    final line = lineAt(TextScaler.noScaling);
+    final taller = math.max(0.0, lineAt(scaler) - scaler.scale(line));
+    final above = (height - 2 * line) / 2 - mostLines * taller / 2;
+    final tilt = ScreenLantern.column / 2 * math.sin(turn.abs());
+    return MediaQuery.paddingOf(context).top +
+        ScreenLantern.wordsTop(words, style, scaler) +
+        tilt -
+        above;
   }
 
   /// How [forms] are set at [room] wide in [style] at [scale] (the phone's

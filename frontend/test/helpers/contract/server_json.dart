@@ -77,6 +77,7 @@ class ResultSeat {
     this.won = true,
     this.eliminatedBy,
     this.votedFor,
+    this.votedNoOne = false,
   }) : finalRole = finalRole ?? originalRole;
 
   final Seat seat;
@@ -92,6 +93,9 @@ class ResultSeat {
   /// `vote` or `hunter_chain` when eliminated.
   final String? eliminatedBy;
   final int? votedFor;
+
+  /// A vote for no one (then [votedFor] is null): not the same as no vote.
+  final bool votedNoOne;
 }
 
 /// `GET /onuw/games/<id>/results/`. Defaults: [defaultSeats], all Villagers
@@ -135,6 +139,7 @@ Map<String, dynamic> serverResults({
           'elimination_reason': p.eliminatedBy,
           'outcome': p.won ? 'win' : 'lose',
           'vote_target_id': p.votedFor,
+          'voted_no_one': p.votedNoOne,
         }),
     ],
     'center_cards': centerCards,

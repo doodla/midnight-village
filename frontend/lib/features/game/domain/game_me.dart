@@ -28,22 +28,54 @@ enum GamePhase {
       values.where((p) => p.server == name).firstOrNull;
 }
 
+/// One row of the vote's board: a player, or "No one" ([noOne], the last
+/// row). Sent as `target_player_id`, null for no one.
+@immutable
+class VoteChoice {
+  const VoteChoice.player(int this.playerId);
+
+  const VoteChoice._noOne() : playerId = null;
+
+  static const noOne = VoteChoice._noOne();
+
+  /// The player; null for no one.
+  final int? playerId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoteChoice && other.playerId == playerId;
+
+  @override
+  int get hashCode => playerId.hashCode;
+
+  @override
+  String toString() => 'VoteChoice(${playerId ?? 'no one'})';
+}
+
 /// This phone's own vote in the vote (`/me/`'s `my_vote`): picked, or
-/// locked in. Nobody else's is ever sent.
+/// given ([locked]). A given vote can still be changed until the vote ends.
+/// Nobody else's is ever sent.
 @immutable
 class MyVote {
   const MyVote._(this.targetId, {required this.locked});
 
-  factory MyVote.fromJson(Map<String, dynamic> json) =>
-      MyVote._(json['target_player_id'] as int, locked: json['locked'] as bool);
+  factory MyVote.fromJson(Map<String, dynamic> json) => MyVote._(
+    json['target_player_id'] as int?,
+    locked: json['locked'] as bool,
+  );
 
   /// The vote as this phone holds it from the tap on (see `LiveGame`).
   const MyVote.local(this.targetId, {required this.locked});
 
-  final int targetId;
+  /// The player voted for; null for a vote for no one.
+  final int? targetId;
 
-  /// Locked in: final, the server takes no other pick.
+  /// Given: it counts. The server takes no more picks, only another given
+  /// vote, which moves it.
   final bool locked;
+
+  VoteChoice get choice =>
+      targetId == null ? VoteChoice.noOne : VoteChoice.player(targetId!);
 
   @override
   bool operator ==(Object other) =>

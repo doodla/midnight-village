@@ -31,8 +31,11 @@ abstract class PlayerResult with _$PlayerResult {
     required bool isEliminated,
     required bool isWinner,
 
-    /// Who this player voted for (null for abstainers).
+    /// Who this player voted for (null for no vote, or a vote for no one).
     String? voteTargetId,
+
+    /// They gave their vote to no one (not the same as no vote).
+    @Default(false) bool votedNoOne,
 
     /// Display name of the vote target (null for abstainers).
     String? voteTargetName,

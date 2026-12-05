@@ -206,8 +206,9 @@ loading-clips folder="build/loading_clips_webp":
       --dart-define=CLIPS_DIR=build/loading_clips
     tool/loading_clips.py build/loading_clips {{folder}}
 
-# The dusk and the dawn in motion: eight frames of each and a strip, to
-# <folder>/dusk and <folder>/dawn (test/README.md). No backend.
+# The dusk and the dawn in motion: frames and a strip of each, to
+# <folder>/dusk (eight), <folder>/dawn (every 100 ms) and <folder>/dawn-held
+# (the dawn waiting for the talk's /me/) (test/README.md). No backend.
 # Usage: just scene-frames [folder] [label]
 scene-frames folder="build/scene_frames" label="after":
     ../tool/heavy.py -- flutter test test_screens/scene_frames_test.dart --reporter expanded \
@@ -358,6 +359,12 @@ build-ios:
 # Needs API_ORIGIN and PUBLIC_ORIGIN in the environment: stops, saying so, without them.
 build-android:
     bash tool/build_android.sh
+
+# The release APKs build and are signed by the release key (assetlinks.json's fingerprint):
+# GitHub's "Android build" runs it on every pull request. Same addresses as build-android.
+android-check:
+    bash tool/build_android.sh
+    bash tool/apk_signed_by_release_key.sh build/app/outputs/flutter-apk/app-*-release.apk
 
 # --- Utilities ---
 

@@ -35,12 +35,12 @@ class LiveGame {
   final bool tableClosed;
 
   /// The last `/me/` fetch got no answer (it is being made again): with the
-  /// socket down, this phone is offline ("One moment"). A socket refused
-  /// while fetches work is not shown.
+  /// socket down, this phone is offline (`BannerCopy.offline`). A socket
+  /// refused while fetches work is not shown.
   final bool fetchFailing;
 
   /// The last results fetch failed (it is being made again, with backoff):
-  /// The end board says "One moment" until [outcome] arrives.
+  /// The end board waits (`EndWaiting`) until [outcome] arrives.
   final bool outcomeFailing;
 
   /// What the screens show: `/me/` with this phone's taps on it. Everything

@@ -176,6 +176,13 @@
     "30": false,
     "31": false
   },
+  "vote_no_one": {
+    "27": false,
+    "28": false,
+    "29": false,
+    "30": false,
+    "31": false
+  },
   "results": null,
   "pending_timers": [
     "voting"

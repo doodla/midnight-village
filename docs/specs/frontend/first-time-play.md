@@ -23,7 +23,7 @@ wins over it. Sections 7 and 8 override the text above them.
      04's "Ready" is "Look first" until the card has been looked at, then "Ready".
      The night board's Choose waits for a whole pick ("Choose a card", "Choose 1 more").
      "Done" and "Ready to vote" are never locked.
-   - After the action, the button shows the state in one word and stays disabled: "Chosen", "Locked", "Ready ✓".
+   - After the action, the button shows the state in one word and stays disabled: "Chosen", "Ready ✓".
 5. **Where rules are stated.** Rules appear only in the role text (cards and 03b) and on the night face of "You". Every other screen states facts only, for example "Nobody got 2 or more votes."
 6. **Gestures are never explained in text.** The only exception is the one-word cue "Hold".
 7. **Reading floor.**
@@ -31,7 +31,7 @@ wins over it. Sections 7 and 8 override the text above them.
      the owner, 23 November 2026: "Tight sizes, but keep the serif names").
    - 12 px minimum for small labels: captions under cards and tokens, tags, badges.
    - Contrast of at least 4.5:1; words that say something true or are read to follow the game
-     ("✓ Nothing to do", "✓ Locked", every count, a quiet "Leave") in full ink, not the quiet one
+     ("✓ Nothing to do", every count, a quiet "Leave") in full ink, not the quiet one
      (playtest, 21 November 2026: "small and pale").
      Counts are set a step larger than body text (15, bold).
    - No uppercase, letter-spaced micro-labels on player screens.
@@ -146,7 +146,7 @@ Shared rules for every phone at night:
 
 | Moment | What every phone shows | Held face of `NightCopy.you` | What the phone sends |
 |---|---|---|---|
-| Opens | A fresh board, Choose locked | Page 1: the role name and the instruction. Page 2, on every phone whenever window 1 ran: the window-1 result (Doppelganger: `NightCopy.copied` plus her follow-up result; everyone else: `NightCopy.slept`) | `GET /me` |
+| Opens | A fresh board, Choose locked | Page 1: the role name, its team for a role told one (section 3, "Where the team shows"), and the instruction. Page 2, on every phone whenever window 1 ran: the window-1 result (Doppelganger: `NightCopy.copied` plus her follow-up result; everyone else: `NightCopy.slept`) | `GET /me` |
 | Taps, Choose | As in window 1, then `NightCopy.chosen` with the picks lifted. The board stays. | same | one `POST choose` → the same 200 for everyone |
 | Window closes | Every phone goes to 08 (section 7) | — | `GET /me` |
 | Timeout with no Choose | The same transition | — | nothing; the server applies the timeout (a Drunk gets the seeded swap) |
@@ -155,7 +155,7 @@ Shared rules for every phone at night:
 
 | Moment | That phone | Every other phone | Sends |
 |---|---|---|---|
-| Socket lost | A `BannerCopy.offline` banner | No change, no name. The server waits up to 25 s grace for this phone, whatever its role. | — |
+| Socket lost | While its reads fail, the lantern goes out | No change, no name. The server waits up to 25 s grace for this phone, whatever its role. | — |
 | Back inside the same window | The same screen. Picks are kept while the app stays open. | — | `GET /me` |
 | Back after a close | The current phase (on 08, My night sealed until held). In results phase it lands on the end board, settled (the reveal plays only for a phone in the game as the results came). | — | `GET /me` |
 | Missed the close event | 2 s after the local deadline it fetches, then follows the phase | — | `GET /me` |
@@ -169,12 +169,12 @@ Shared rules for every phone at night:
 | Troublemaker | The first two picks are two other players → swap them. Otherwise → skip. |
 | Drunk | The first center card → swap. Otherwise → the server's seeded swap. |
 | Lone Werewolf | The first center card → look. Otherwise → skip. |
-| Doppelganger's look | The first other player → copy. Otherwise → no copy (handled as a timeout). |
+| Doppelganger's look | The first other player → copy. Otherwise → the server's seeded look. |
 | Doppelganger follow-up | As the copied role. A follow-up with no choice runs automatically. |
 | No choice | Sleep. |
 
 **Trade-off.** A pick that holds no valid action for your role does nothing, and My night says so (`SawCopy.didNothing`).
-A Drunk who keeps their card is still swapped, as the rules require.
+A Drunk who keeps their card is still swapped, and a Doppelganger still copies, as the rules require.
 
 ### Night instructions (face of `NightCopy.you`)
 
@@ -260,9 +260,9 @@ Village lines (the Wins column): `RoleCopy.villageWins` / `RoleCopy.villageNoWer
 
 | Role | Tag | Night | Wins | Total words |
 |---|---|---|---|---|
-| Werewolf | `RoleCopy.werewolfTeam` | `RoleCopy.werewolfNight` / `RoleCopy.werewolfAlone` | `RoleCopy.werewolfWins` | 23 |
-| Minion | `RoleCopy.werewolfTeam` | `RoleCopy.minionNight` / `RoleCopy.minionUnseen` | `RoleCopy.minionWins` / `RoleCopy.minionNoWerewolf` | 28 |
-| Mason | `RoleCopy.village` | `RoleCopy.masonNight` | Village lines | 19 |
+| Werewolf | `RoleCopy.werewolfTeam` | `RoleCopy.werewolfNight` / `RoleCopy.werewolfAlone` | `RoleCopy.werewolfWins` | 21 |
+| Minion | `RoleCopy.werewolfTeam` | `RoleCopy.minionNight` / `RoleCopy.minionUnseen` | `RoleCopy.minionWins` / `RoleCopy.minionNoWerewolf` | 26 |
+| Mason | `RoleCopy.village` | `RoleCopy.masonNight` | Village lines | 17 |
 | Seer | `RoleCopy.village` | `RoleCopy.seerNight` | Village lines | 20 |
 | Robber | `RoleCopy.village` | `RoleCopy.robberNight` | Village lines | 22 |
 | Troublemaker | `RoleCopy.village` | `RoleCopy.troublemakerNight` | Village lines | 20 |
@@ -276,9 +276,10 @@ Village lines (the Wins column): `RoleCopy.villageWins` / `RoleCopy.villageNoWer
 **Team tags** on the end board come from the server's `team`:
 `village` → `RoleCopy.village`, `werewolf` → the Werewolf role's name (`RoleCopy.werewolfTeam` beside a role's name), `neutral` → `RoleCopy.alone`.
 
-**Where the team shows** (issue 37): the other Werewolves, the Minion's Werewolves and the other Mason are shown only at dawn, when the talk opens, in My
-night's picture story (your card, the cards you touched, the one sentence: `NightStoryCopy.werewolves`),
-never at night; so these role texts say "At dawn", as the Insomniac's does, and a sleeper's night face says only `NightCopy.noChoice`.
+**Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when that role wakes, on the held
+`NightCopy.you` under the role's name, in the present (`NightCopy.werewolvesWithYou`, `NightCopy.werewolves`, `NightCopy.masonsWithYou`; a Minion
+with no Werewolves `SawCopy.noWerewolves`, a lone Mason `SawCopy.onlyYou`), and again at dawn, in the past, in My night's picture story
+(`NightStoryCopy.werewolves`). So these role texts say "See", not "At dawn".
 A lone Werewolf's center look is at night ("Alone at night").
 
 **Where I chose brevity over precision** (each string was checked against `roles.md` and `voting-and-resolution.md`):
@@ -312,7 +313,7 @@ she looks last.
 | Minion | Minion | `SawCopy.werewolves` or `SawCopy.noWerewolves` |
 | Masons | Mason | `SawCopy.masons` or `SawCopy.onlyYou` |
 | No choice, or timeout | Moon | `NightCopy.slept` |
-| Chose, nothing happened (the viewer's own `skip`, marked `nothing_chosen`, also the Doppelganger's look with no other player; a Drunk's server-made swap and a lone Werewolf who looked at nothing keep their own rows) | Moon | `SawCopy.didNothing` |
+| Chose, nothing happened (the viewer's own `skip`, marked `nothing_chosen`; a Drunk's server-made swap and a lone Werewolf who looked at nothing keep their own rows) | Moon | `SawCopy.didNothing` |
 
 ### Per-screen sheet
 
@@ -515,7 +516,7 @@ she looks last.
   the clock banner. Button: `NightCopy.chooseNone` (disabled), `NightCopy.chooseMore`, then what will happen (`NightCopy.see`, `NightCopy.swap`) or the role's
   pass (`NightCopy.skip`, `NightCopy.keep`, `NightCopy.chooseForMe`: `NightCopy.you` alone picked), then `NightCopy.chosen`.
   `CommonCopy.hold` is on `NightCopy.you` only as on 04: on a device that has never held a face.
-  Held face: role name, instruction, window-1 page.
+  Held face: role name, the team for a role told one, instruction, window-1 page.
 - **Layout (product owner, 20 November 2026):** the other players' cards in balanced rows;
   the player's own card (`NightCopy.you`) is not among them but in front of them, on a paper place beside the table's three cards, in the same place and size on
   every phone.
@@ -568,23 +569,21 @@ she looks last.
 - **One thing / loudest:** pick a name; the rows.
 - **Shadow paper:** the square's world:
   the clock banner, `VoteCopy.headline` its title;
-  a board with every player as a slip of paper in seat order;
+  a board with every player as a slip of paper in seat order, `VoteCopy.noOne` last (night-blue, a coiled rope);
   your own name is never listed; the pick lifts with the paper mark;
-  on the cobbles the one plaque with the count (`VoteCopy.progress`) under its words, where the pips were.
+  on the cobbles the one plaque with the count (`VoteCopy.progress`) under its words.
   The night's ground, never the day's.
-- **Locked until:** a pick is made: until then the plaque is the locked form and says `VoteCopy.pickName`; a tap on it nudges the names.
-- **Copy:** `VoteCopy.headline`; `VoteCopy.pickName`, then `VoteCopy.lockIn` (with a padlock glyph), then `VoteCopy.locked`; `VoteCopy.progress` under the plaque's words; timer digits.
+- **Locked until:** a pick: the plaque says `VoteCopy.pickName`, locked; a tap on it nudges the names.
+- **Copy:** `VoteCopy.headline`; `VoteCopy.pickName`, `VoteCopy.voteFor`, `VoteCopy.changeTo` (`VoteCopy.noOneInLine` as a name); timer digits.
 - **Removed:** the pre-selected Cleo. The red X. Tokens on the pips. "Seconds to choose". The host's "Don't wait".
-- **A locked vote** (the owner, 22 November 2026: "B: red row and seal"): the pick's row turns dried-blood red with the seal.
+- **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a wax seal on its sigil.
 - **States:**
-  - Your own row is never listed.
   - The picked row lifts and gets an ink outline. Tapping another row moves the pick.
-  - After locking, the player's own pick stays lifted and outlined and the other rows dim;
-    the button reads `VoteCopy.locked`.
-    (Owner, 20 November 2026: a neighbour could already read `VoteCopy.lockIn` before the lock; hiding the pick afterwards only costs the player the sight of their own choice.)
-  - A practice player's row carries `TableCopy.practice` after the name, as on 02: `VoteCopy.headline`, `VoteCopy.lockIn`, `VoteCopy.progress` and `TableCopy.practice` are 8 of 8 words.
+  - Given, the plaque is a check and the count, no button. Every other row stays tappable (issue #339): a tap
+    lifts it, sends nothing and asks `VoteCopy.changeTo`, which moves the seal.
+  - A practice player's row carries `TableCopy.practice` after the name.
   - The vote's length is the table's `DeckCopy.vote` (03).
-- **Pass:** "Tap a name, then Lock in."
+- **Pass:** "Tap a name, then Vote for it."
 
 **10: the end board**
 - **One thing / loudest:** who was hanged and whether you won, on one notice board; the reveal plays once on a
@@ -602,9 +601,9 @@ she looks last.
 | `lobby_closed` | `BannerCopy.lobbyClosed` |
 | `already_in_lobby` | `BannerCopy.alreadyInLobby` + `BannerCopy.goThere` |
 | The table was closed | `BannerCopy.tableClosed` + `BannerCopy.goHome` |
-| A request failed | `BannerCopy.notSent` + `BannerCopy.tryAgain` |
-| This phone is offline, any phase | `BannerCopy.offline` (with `BannerCopy.tryAgain` where a load is waiting on it) |
-| A wait that has lasted 5 s, nothing failed | `BannerCopy.slow` |
+| A request failed | No words: the lantern goes out (`LostSign`, read out `BannerCopy.notSent`) beside a `BannerCopy.tryAgain` scrap |
+| This phone is offline, any phase | No words: the lantern goes out (read out `BannerCopy.offline`), with `BannerCopy.tryAgain` where a load waits on it |
+| A wait that lasts, nothing failed | No words: the lantern keeps swinging |
 | Storage was wiped mid-game | `BannerCopy.leftGame` + `BannerCopy.goHome` |
 
 ### Deck chips
@@ -629,7 +628,7 @@ for eight.
 ## 6. Open risks
 
 1. **A screen reader speaks the held face aloud**; only earphones prevent it.
-2. **"Lock in {name}" is readable by a neighbour before the lock.** It was kept because naming the person tested well.
+2. **"Vote for {name}" is readable by a neighbour before the vote.** It was kept because naming the person tested well.
 3. **The first-valid-action rule can surprise a newcomer** (a Seer who taps a player, then the center). My night tells them the truth afterwards.
 4. **A short window 1** is tight for the Doppelganger. Simple decks leave her out.
 5. **Faces can still be read from the side up close.**
@@ -658,9 +657,9 @@ where this spec says "15 s" or "30 s", read "the table's setting".
   centre look, the Doppelganger's follow-up as any of them) gets it in the choose's answer.
   It opens right after Choose, on the held `NightCopy.you` face; a touch puts it away, then
   it is on that held face like any other. A reload or a poll never reopens it.
-  Every other result (the Insomniac, team views, a Doppelganger who copied the Minion) waits
-  for the window's close, on a held face. No tell beyond section 8's. If the answer cannot be
-  built, the choose stands and the phone reads `/me/` for it.
+  A team comes when its role wakes; the Insomniac waits for the window's close, on a held
+  face. No tell beyond section 8's. If the answer cannot be built, the choose stands and the
+  phone reads `/me/` for it.
 - **The result is never lost to the dawn** (owner, 4 December 2026: "Delaying information
   is not a good thing"). A window ending while this phone's result is up or coming (1 to 2
   too) keeps the board on its turn, clock at 0, until a touch; the dawn comes as it lifts.

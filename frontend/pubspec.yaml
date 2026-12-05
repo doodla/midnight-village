@@ -5,6 +5,9 @@ version: 1.0.0+1
 
 environment:
   sdk: ^3.10.4
+  # The one place Flutter's version is pinned: CI, the Vercel build and
+  # tool/bootstrap_container.sh all read this line.
+  flutter: 3.38.10
 
 dependencies:
   flutter:
@@ -84,6 +87,7 @@ flutter:
     - assets/skins/shadow_paper/layers/night_village/
     - assets/skins/shadow_paper/layers/dawn_gallows/
     - assets/skins/shadow_paper/end/
+    - assets/skins/shadow_paper/dawn/
     # Shown on the licences page (registerFontLicences in lib/main.dart).
     - assets/fonts/gloock/OFL.txt
     - assets/fonts/figtree/OFL.txt

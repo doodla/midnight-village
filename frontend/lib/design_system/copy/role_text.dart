@@ -4,7 +4,7 @@ import '../models/role.dart';
 import 'copy.dart';
 
 /// One row of a role's text: a small [label] ("Night", "Vote", "Wins") and
-/// its short [lines], one per case ("At dawn, see the other Werewolves." /
+/// its short [lines], one per case ("See the other Werewolves." /
 /// "Alone: you may see 1 center card.").
 @immutable
 class RolePart {

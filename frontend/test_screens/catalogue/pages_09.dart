@@ -7,12 +7,18 @@ final _pages09 = <ScreenEntry>[
     '-waiting': const _NoMain(_waits, pumpVoteWaiting),
     '-not-sent': pumpVoteNotSent,
     '-offline': const _NoMain(_waits, pumpVoteOffline),
+    '-10-long-offline': const _NoMain(_waits, pumpVoteTenLongOffline),
+    '-waiting-socket-down': const _NoMain(_waits, pumpVoteWaitingSocketDown),
   }),
   ..._rebuilt('09-vote', '09-vote.png', {
     // "Pick a name" is the locked plaque: pressed, it nudges the slips.
     '': (tester) => pumpVoteOpen(tester),
     '-picked': pumpVotePicked,
     '-locked': const _NoMain(_done, pumpVoteLocked),
+    '-no-one-picked': pumpVoteNoOnePicked,
+    '-no-one-given': const _NoMain(_done, pumpVoteNoOneGiven),
+    '-changing': pumpVoteChanging,
+    '-changing-to-no-one': pumpVoteChangingToNoOne,
     '-restart-picked': pumpVoteRestartPicked,
     '-restart-locked': const _NoMain(_done, pumpVoteRestartLocked),
     '-3': pumpVoteThree,

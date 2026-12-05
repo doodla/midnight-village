@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 // web/flutter_bootstrap.js run as the page runs it, Flutter's loader a stand-in that
 // records what it is asked: a WebAssembly build that fails to start, before its first
 // picture, starts the JavaScript build at once (no timer), once. Run by `just web-smoke`

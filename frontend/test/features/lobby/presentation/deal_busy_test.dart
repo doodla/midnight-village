@@ -12,6 +12,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/live_game_setup.dart' show recordedMe;
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // The deal is a tap that leads to another screen: Deal is busy in the frame
 // of the tap and is never live again before the next screen (the gap the
@@ -67,7 +68,7 @@ void main() {
     }
     expect(screen(), isNot(AppScreen.table));
     await setup.settle(tester);
-    expect(find.text(BannerCopy.notSent), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
     expect(starts(), 1);
     // Where the host sits is the answer: never read after it.
     expect(

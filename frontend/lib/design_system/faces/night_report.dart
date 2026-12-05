@@ -83,8 +83,9 @@ class NightReport {
     _ => true,
   };
 
-  /// "You" on the board for [prompt] begins with a result to read: the one
-  /// window 2 told, or what the Doppelganger's follow-up showed in window 1.
+  /// "You" on the board for [prompt] holds a result to read: the one window
+  /// 2 told (first, or a team under the role's name), or what the
+  /// Doppelganger's follow-up showed in window 1.
   /// The board opens it by itself when a choose's answer brings it.
   bool readsOn(ChoosePrompt prompt) => switch (windowOne) {
     final CopiedResult look when prompt.window == 1 => _tells(look.followUp),

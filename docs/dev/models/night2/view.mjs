@@ -34,7 +34,7 @@ export const step = (action, from, to) => {
     case "ReadyStep":
       return "a phone taps ready";
     case "LockStep":
-      return "a phone locks its vote";
+      return "a phone gives or moves its vote";
     case "HostStep":
       return "the host moves on";
     case "FireStep":

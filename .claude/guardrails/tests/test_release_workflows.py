@@ -1,4 +1,3 @@
-# Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 """The release's own rules, beside the merge wall's (test_workflows.py):
 
 - the rulesets on the live branches (docs/dev/rulesets/): the rehearsal is the real rule

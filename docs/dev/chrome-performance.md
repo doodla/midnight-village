@@ -27,6 +27,7 @@ e.g. `opened as: main.dart.wasm, drawing with skwasm, cross-origin isolated`.
 
 - **The JavaScript build with CanvasKit**: `PHONE_FRAMES_FLAGS= PHONE_FRAMES_HEADERS= just phone-frames ...` (empty means none).
 - **Default against JavaScript, a verdict**: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS= --head-env PHONE_FRAMES_HEADERS=`.
+  "Across moments": slower on 16 of 16 is a shift, not "level".
 
 The wasm build draws on a thread of its own (the drawing thread); the run's frame times are the main thread's only.
 causes.py prints `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);

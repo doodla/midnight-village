@@ -48,7 +48,7 @@ class JoinFlowState {
   final bool goThere;
 
   /// The way in worked (the phone has a seat) but `/me/table/` could not be
-  /// read after it: the app says "One moment" (the opening) until it is,
+  /// read after it: the opening waits, its lantern out, until it is,
   /// never 01 again, whose buttons would ask for a second seat.
   final bool seatUnread;
 }
@@ -228,7 +228,7 @@ class JoinFlow extends _$JoinFlow {
       // The table's screen follows /me/table/; wait for it so the app does
       // not show 01 again in between. A read that is failing frees 01's
       // button all the same: the seat is taken, and the app's opening says
-      // "One moment" with "Try again" until it is read (`OpeningWait`),
+      // its lantern out with "Try again" until it is read (`OpeningWait`),
       // instead of 01 spinning for as long as the phone is out of reach.
       final bool read;
       try {
