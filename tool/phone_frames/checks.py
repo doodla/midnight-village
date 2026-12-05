@@ -10,9 +10,8 @@ it did the same, outside the timed window:
 - its actions: the requests that change something (not reads) the map pass's step sent
   at once (within ACT_SOON of the finger), e.g. `POST /onuw/games/{id}/ready/`;
 - its answer: the picture of the words the step waited for ("Ready"), cropped where the
-  map pass saw them, must be the same picture (at most ANSWER_DIFF of it differs); for
-  a step that brings a screen, the map pass keeps that picture only once it is drawn
-  (`drawn`: changed from before the step, and settled);
+  map pass saw them, must be the same picture (at most ANSWER_DIFF of it differs); the
+  map pass keeps that picture only once it is drawn and holds still (`Settling`);
 - a hold shows something while it is held; a tap that opens a screen opens one; the
   page got the finger at all.
 
@@ -42,7 +41,7 @@ HOLD_SHOWS = 0.03
 HOLD_FACE = 0.5
 HOLD_SHOWS_MOST = 20.0
 HOLD_CHECKED = 0.3  # holds at least this long (s) are checked so
-# The map pass waits at most this long (s) for a step's answer to be drawn (`drawn`).
+# The map pass waits at most this long (s) for a step's answer to be drawn and still.
 ANSWER_DRAWN_MOST = 10.0
 
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -124,16 +123,45 @@ def cut(img, box, k=1.0):
     )
 
 
-def drawn(before, previous, now):
-    """Is `now`, the crop of a step's answer, the answer drawn? It must differ from
-    `before` (the same box before the step) and match `previous` (the crop a moment
-    ago: it has settled). A fast page puts the words in semantics before it draws
-    them: the map pass of "Play again" cropped the vote's "4 of 4 locked", which the
-    vote's "1 of 4 locked" also matched, so the end board was "on the screen before it
-    began" and the run was lost."""
-    if differs(before, now) <= ANSWER_DIFF:
-        return False
-    return previous is not None and differs(previous, now) <= ANSWER_DIFF
+class Settling:
+    """The map pass's crops of a step's answer, word by word: one is kept once it is
+    the answer drawn and holding still.
+
+    Drawn: it differs from the same box in `before` (the screen before a step that
+    brings another; None when its words were there already). A fast page puts the words
+    in semantics before it draws them: the map pass of "Play again" cropped the vote's
+    "4 of 4 locked", which the vote's "1 of 4 locked" also matched, so the end board was
+    "on the screen before it began" and the run was lost.
+
+    Still: the same as the crop before it, and the drawing thread owed the page no frame
+    while it was taken (`owed`, page_probe.OWING). The WebAssembly build draws on a
+    thread of its own and shows the frame when that thread answers, after the page's own
+    frame has ended: its map pass kept "Need 3 players" half-drawn, the same in two crops
+    in a row, the button's last frame still to come, and the measured pass, right, was
+    lost ("never came", phone-frames-72); a step with no screen before it kept its first
+    crop ("Ready" dim, phone-frames-71)."""
+
+    def __init__(self, before):
+        self.before, self.last, self.changed = before, {}, before is None
+
+    def kept(self, word, box, now, owed):
+        was, then = self.last.get(word, (None, None))
+        self.last[word] = (box, now)
+        if (
+            self.before is not None
+            and differs(cut(self.before, box), now) <= ANSWER_DIFF
+        ):
+            return False
+        self.changed = True
+        return not owed and was == box and differs(then, now) <= ANSWER_DIFF
+
+    def why(self, words):
+        if not self.changed:
+            return f"{words} never looked different from before it"
+        return (
+            f"{words} never held still: no two crops in a row alike with no frame owed"
+            f" by the drawing thread within {ANSWER_DRAWN_MOST:.0f} s"
+        )
 
 
 def shows(answer, frame, width):
