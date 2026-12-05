@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -255,6 +256,42 @@ void main() {
       _endVote(s, results);
       await _begun(tester, find.byType(EndBoardView));
       await _movesEveryFrame(tester, Motion.voteEnds);
+      await s.close(tester);
+    });
+
+    testWidgets('the gallows stand on their far hill at every moment, at '
+        'the place the canvas gives them', (tester) async {
+      final (s, results) = await _atVote(tester);
+      _endVote(s, results);
+      await _begun(tester, find.byType(EndBoardView));
+      Finder layer(Size canvasSize) => find.byWidgetPredicate(
+        (w) =>
+            w is ArtPicture &&
+            w.decodeAt != null &&
+            (w.decodeAt!.width - canvasSize.width * 1.1).abs() < 0.01 &&
+            (w.decodeAt!.height - canvasSize.height * 1.1).abs() < 0.01,
+      );
+      final hills = layer(const Size(771, 208));
+      final gallows = layer(const Size(284, 248));
+      for (var at = 0; at <= Motion.voteEnds.inMilliseconds; at += 100) {
+        final h = tester.getRect(hills);
+        final g = tester.getRect(gallows);
+        final k = h.width / 771;
+        reason(String what) => '$what at $at ms';
+        expect(g.width / 284, closeTo(k, 0.001), reason: reason('size'));
+        expect(
+          (g.left - h.left) / k,
+          closeTo(433 - 253, 0.5),
+          reason: reason('across'),
+        );
+        expect(
+          (g.top - h.top) / k,
+          closeTo(204 - 267, 0.5),
+          reason: reason('down'),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(Motion.voteEnds);
       await s.close(tester);
     });
 

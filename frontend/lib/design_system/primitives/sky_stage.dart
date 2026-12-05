@@ -70,7 +70,7 @@ enum MoonHome {
 /// rest again a little further, where the vote's board stands over it. At
 /// the dusk the scene is the end board's own, drawn big (the sky's picture,
 /// the far hills, the birds, the roofs, the gallows): the sun sets behind it
-/// as the sky reddens under the skin's dusk, the hills and the gallows rise
+/// as the sky reddens under the skin's dusk, the hills and the gallows stay put
 /// and the birds come; then all of it goes, as one, to where the end board
 /// draws it in its band ([band]), and lands there as that board's band.
 ///

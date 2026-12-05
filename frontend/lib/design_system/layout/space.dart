@@ -241,9 +241,9 @@ abstract final class Motion {
   static const _voteEnds = 2000;
 
   /// The vote's end, each a stretch of [voteEnds]: the sun sets ([sunSets]),
-  /// the sky reddens ([duskComes]); the far hills rise a little
-  /// ([hillsRise]), the gallows climb from behind the roofs ([gallowsRise])
-  /// and the birds come ([birdsCome]); the village goes to its place over
+  /// the sky reddens ([duskComes]) and the birds come ([birdsCome]); the
+  /// hills and the gallows never move on their own, the roofs and the rows in
+  /// front of them do; the village goes to its place over
   /// the board ([duskHome]). The board stands from [endStand] over
   /// [boardStand], its header from [endHeader] over [cardStand]; its ground
   /// comes in from [endGround] to the end, slow enough that a waiting frame,
@@ -257,16 +257,6 @@ abstract final class Motion {
     250 / _voteEnds,
     1400 / _voteEnds,
     curve: turnOfSky,
-  );
-  static const hillsRise = Interval(
-    350 / _voteEnds,
-    1100 / _voteEnds,
-    curve: climb,
-  );
-  static const gallowsRise = Interval(
-    500 / _voteEnds,
-    1250 / _voteEnds,
-    curve: climb,
   );
   static const birdsCome = Interval(
     600 / _voteEnds,
