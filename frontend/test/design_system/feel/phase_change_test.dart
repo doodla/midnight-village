@@ -259,7 +259,15 @@ void main() {
     await tester.pump(_ms(110));
     final later = _look(tester, 'to', 'foot');
     expect(later.height, greaterThan(look.height));
-    expect(find.byType(SnapshotWidget), findsNothing);
+    // Inside the change: the route's own page transition (material_ui's) keeps
+    // an idle SnapshotWidget around every page, which takes no picture.
+    expect(
+      find.descendant(
+        of: find.byType(SceneSwitcher<String>),
+        matching: find.byType(SnapshotWidget),
+      ),
+      findsNothing,
+    );
     await tester.pump(_ms(41));
     final rest = _look(tester, 'to', 'foot');
     expect((rest.height, rest.tilt, rest.ink), (1, 0, 1), reason: 'at rest');
