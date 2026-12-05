@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -84,6 +85,8 @@ Future<void> _film(
   String name, {
   required Finder arrived,
   required Duration over,
+  int frames = _frames,
+  (Duration, void Function())? midway,
 }) async {
   for (var i = 0; i < 40 && arrived.evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 5));
@@ -93,13 +96,18 @@ Future<void> _film(
   await tester.pump();
   await _loadPictures(tester);
   final out = Directory('$_dir/$name')..createSync(recursive: true);
-  final frames = <img.Image>[];
+  final shots = <img.Image>[];
   var at = Duration.zero;
-  final count = _stepMs > 0 ? over.inMilliseconds ~/ _stepMs + 1 : _frames;
+  final count = _stepMs > 0 ? over.inMilliseconds ~/ _stepMs + 1 : frames;
   for (var i = 0; i < count; i++) {
     final when = _stepMs > 0
         ? Duration(milliseconds: i * _stepMs)
-        : over * i ~/ (_frames - 1);
+        : over * i ~/ (frames - 1);
+    if (midway case (final from, final act)? when from > at && from <= when) {
+      await tester.pump(from - at);
+      act();
+      at = from;
+    }
     await tester.pump(when - at);
     at = when;
     await _loadPictures(tester);
@@ -108,9 +116,9 @@ Future<void> _film(
       '${out.path}/$_label-${i.toString().padLeft(2, '0')}'
       '-${when.inMilliseconds}ms.png',
     ).writeAsBytesSync(png);
-    frames.add(img.decodePng(png)!);
+    shots.add(img.decodePng(png)!);
   }
-  if (_stepMs == 0) _writeStrip(frames, '$_dir/$name/$_label-strip.png');
+  if (_stepMs == 0) _writeStrip(shots, '$_dir/$name/$_label-strip.png');
   // Let the rest of the change finish before the test ends.
   await tester.pump(const Duration(seconds: 1));
 }
@@ -182,11 +190,51 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     s.answerMe(recordedMe('me_discussion_choose_seer'));
     s.resume();
-    await _film(tester, 'dawn', arrived: find.byType(TalkScreen), over: _scene);
+    await _film(
+      tester,
+      'dawn',
+      arrived: find.byType(TalkScreen),
+      over: _dawn,
+      frames: 11,
+    );
+    await s.close(tester);
+  });
+
+  testWidgets('dawn held: the talk\'s /me/ not in yet', (tester) async {
+    await _phone(tester);
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold},
+      before: (s) => s.answerNightResultsSeen(),
+    );
+    await s.settle(tester);
+    await _loadPictures(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final held = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/${s.gameId}/me/',
+    );
+    s.answerMe(recordedMe('me_discussion_choose_seer'));
+    s.resume();
+    await _film(
+      tester,
+      'dawn-held',
+      arrived: find.byType(DawnSky),
+      over: _dawn * 2 + _letGo,
+      frames: 5,
+      midway: (_dawn + _letGo, held.releaseAll),
+    );
+    await tester.pump(const Duration(seconds: 2));
     await s.close(tester);
   });
 }
 
-/// The length of a scene ([Motion.scene]); a crossfade is shorter, so the
-/// "before" run films the same span and ends on the finished screen.
+/// The length of a scene ([Motion.scene], the dusk; [Motion.dawn]); a
+/// crossfade is shorter, so the "before" run films the same span and ends on
+/// the finished screen.
 final _scene = Motion.scene;
+final _dawn = Motion.dawn;
+
+/// How long the held dawn rests on its picture before the talk's `/me/` comes.
+const _letGo = Duration(milliseconds: 300);

@@ -200,3 +200,65 @@ def test_an_empty_window_has_no_groups() -> None:
     assert got["by"] == []
     assert got["groups"] == 0
     assert got["groups_left_out"] == 0
+    assert got["stalls"] == {
+        "measured": 0,
+        "with_any": 0,
+        "tasks": 0,
+        "frames": 0,
+        "worst": None,
+    }
+    assert got["restarts"] == {"died": 0, "reloaded": 0, "discarded": 0}
+
+
+def test_a_group_shows_at_most_three_of_its_latest_cold_starts() -> None:
+    row = made("aaaaaaa1", "skwasm")
+    row.body["cold"] = row.body["cold"] * 5
+
+    got = report.build([row])
+
+    assert got["by"][0]["cold"]["db_wake"] == 5
+    assert len(got["by"][0]["cold"]["latest"]) == 3
+    assert len(got["cold"]["latest"]) == 5
+
+
+def _stalled(hour: int, stalls: object = None, restart: str | None = None, **kw):
+    row = made("aaaaaaa1", "skwasm", hour=hour, **kw)
+    del row.body["stalls"]
+    if stalls is not None:
+        row.body["stalls"] = stalls
+    if restart:
+        row.body["restart"] = restart
+    return row
+
+
+def test_stalls_and_restarts_are_counted_per_group_and_split_no_group() -> None:
+    rows = [
+        _stalled(6, {"tasks": 2, "frames": 1, "worst": 4200.0}, "died"),
+        _stalled(5, {"frames": 3, "worst": 1500.0}),
+        _stalled(4, {"tasks": 0, "frames": 0, "worst": 0.0}, "reloaded"),
+        _stalled(3, None, "died"),
+        _stalled(2),
+        _stalled(1, {"tasks": 1, "frames": 0, "worst": 1100.0}, device="iphone safari"),
+    ]
+
+    got = report.build(rows)
+
+    assert [g["summaries"] for g in got["by"]] == [5, 1]
+    assert got["by"][0]["stalls"] == {
+        "measured": 3,
+        "with_any": 2,
+        "tasks": 2,
+        "frames": 4,
+        "worst": 4200.0,
+    }
+    assert got["by"][0]["restarts"] == {"died": 2, "reloaded": 1, "discarded": 0}
+    assert got["by"][1]["stalls"]["with_any"] == 1
+    assert got["by"][1]["restarts"] == {"died": 0, "reloaded": 0, "discarded": 0}
+    assert got["stalls"] == {
+        "measured": 4,
+        "with_any": 3,
+        "tasks": 3,
+        "frames": 4,
+        "worst": 4200.0,
+    }
+    assert got["restarts"]["died"] == 2

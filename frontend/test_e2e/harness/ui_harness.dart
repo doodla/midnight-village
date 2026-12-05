@@ -17,6 +17,7 @@ import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/game/presentation/live_game.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
@@ -300,13 +301,20 @@ class UiHarness {
   /// landing, its cards not turned yet). Reset by that capture.
   bool captureMidMotion = false;
 
-  /// Lets the phase cross-fade (400ms `AnimatedSwitcher`) finish, so the outgoing
-  /// view is really gone (assertions and filmstrip frames see one screen). Two
-  /// steps: a change that lands during the first starts its fade there.
+  /// Lets a change of screen finish, so the outgoing view is really gone and
+  /// the arriving one stands and takes touches (assertions, filmstrip frames
+  /// and the next tap see one screen at rest). Two steps, each as long as the
+  /// longest change the table plays: a change that starts during the first
+  /// ends in the second.
   Future<void> settle() async {
-    await tester.pump(const Duration(milliseconds: 450));
-    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(_changeStep);
+    await tester.pump(_changeStep);
   }
+
+  static final _changeStep = [
+    const Duration(milliseconds: 450),
+    for (final change in TableChanges.declared) change.length,
+  ].reduce((a, b) => a > b ? a : b);
 
   /// The router's current location URI (for diagnostics / wait conditions).
   String get currentLocation =>

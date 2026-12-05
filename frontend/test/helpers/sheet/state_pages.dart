@@ -78,8 +78,7 @@ class ButtonsPage extends StatelessWidget {
       ),
       PrimaryButton(
         key: pressedKey,
-        label: VoteCopy.lockIn.fill({'name': cleo.name}),
-        icon: Icons.lock_outline,
+        label: VoteCopy.voteFor.fill({'name': cleo.name}),
         onPressed: () {},
       ),
       PrimaryButton(label: TableCopy.start, onPressed: () {}, busy: true),

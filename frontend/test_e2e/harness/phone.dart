@@ -204,7 +204,7 @@ class Phone {
     final target = t.player(accuse);
     await ui.tapAndSubmit(
       find.text(accuse),
-      until: () => button.label == 'Lock in $accuse',
+      until: () => button.label == VoteCopy.voteFor.fill({'name': accuse}),
     );
     await api(
       () => pollUntil(
@@ -217,7 +217,7 @@ class Phone {
     expect((await api(oracle))['vote_locked']['${alice.userId}'], isFalse);
     await shoot('vote-picked');
 
-    await tapButton(until: () => button.label == VoteCopy.locked);
+    await tapButton(until: () => button.phase == ButtonPhase.done);
     await api(
       () => pollUntil(
         () async => (await oracle())['vote_locked']['${alice.userId}'] == true,

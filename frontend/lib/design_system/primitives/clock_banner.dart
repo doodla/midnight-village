@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
@@ -143,15 +144,18 @@ class ClockBanner extends StatelessWidget {
                 Space.gutter,
                 Space.md,
               ),
-        child: PaperBanner(
-          id: #clock,
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            _paperTop,
-            Space.lg,
-            Space.md,
+        child: ChangePart(
+          name: ScreenPart.header,
+          child: PaperBanner(
+            id: #clock,
+            padding: const EdgeInsets.fromLTRB(
+              Space.lg,
+              _paperTop,
+              Space.lg,
+              Space.md,
+            ),
+            child: _line,
           ),
-          child: _line,
         ),
       ),
     );

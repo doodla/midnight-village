@@ -82,6 +82,14 @@ final endBoardEntries = <ScreenEntry>[
       '12-end-werewolves-nobody-hanged',
       (t) => pumpEndBoard(t, recordedResults('results_nobody_dies')),
     ),
+    (
+      '12-end-no-one-wins',
+      (t) => pumpEndBoard(t, recordedResults('results_no_one_wins')),
+    ),
+    (
+      '12-end-no-one-ties',
+      (t) => pumpEndBoard(t, recordedResults('results_no_one_ties')),
+    ),
     ('12-end-tie', (t) => pumpEndBoard(t, recordedResults('results_tie'))),
     ('12-end-hunter', (t) => pumpEndBoard(t, recordedResults('results'))),
     (

@@ -253,7 +253,7 @@ enum DeclineReason {
   /// The tap names a stage `/me/` is not in, or one that takes no such tap.
   notThisStage,
 
-  /// The vote is locked in.
+  /// The vote is given: a pick is not sent, only another given vote.
   locked,
 
   /// Looking at your card cannot be taken back.

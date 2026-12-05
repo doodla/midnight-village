@@ -137,7 +137,19 @@
       "count": 1
     }
   ],
-  "night_results": [],
+  "night_results": [
+    {
+      "wave": 2,
+      "action_type": "see_team",
+      "revealed_info": {
+        "teammate_names": [
+          "Cleo",
+          "Ida"
+        ],
+        "role_acting_as": "Minion"
+      }
+    }
+  ],
   "night_results_seen": 0,
   "player_id": 35,
   "my_vote": null,

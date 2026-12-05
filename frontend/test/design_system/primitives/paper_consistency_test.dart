@@ -100,7 +100,7 @@ void main() {
       ),
       'features/game/presentation/shell/vote_screen.dart': (
         says: VoteCopy.pickName,
-        unlocked: VoteCopy.lockIn.raw,
+        unlocked: VoteCopy.voteFor.raw,
         why: 'the pick it waits for; a tap nudges the slips',
       ),
       'features/lobby/presentation/join_ways.dart': (

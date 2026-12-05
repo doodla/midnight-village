@@ -34,6 +34,9 @@ enum BoardPaper {
   /// A Werewolf-team card of the deck in play (08): the darker red, so its
   /// bone words keep 7:1, its portrait in full colour.
   werewolfDeck,
+
+  /// No one's piece on the end board: night-blue, its words the night's.
+  noOne,
 }
 
 /// A player's card pinned on the board: the name (when there is one), the
@@ -56,7 +59,11 @@ class BoardCard extends StatelessWidget {
     this.stripHeight = defaultStripHeight,
     this.headerHeight = defaultHeaderHeight,
     this.semantics,
+    this.picture,
   });
+
+  /// Drawn in the portrait's window instead of [role]'s art (No one's rope).
+  final Widget? picture;
 
   /// The player's name; null on a card nobody held (the middle).
   final String? name;
@@ -111,6 +118,7 @@ class BoardCard extends StatelessWidget {
       BoardPaper.werewolfLost ||
       BoardPaper.werewolfDeck => parts.werewolfLostPaper,
       BoardPaper.night => parts.nightPaper,
+      BoardPaper.noOne => context.skin.night.panel,
     };
   }
 
@@ -124,7 +132,11 @@ class BoardCard extends StatelessWidget {
     final skin = context.skin;
     final parts = skin.parts;
     final type = skin.typography;
-    final ink = _red ? parts.onTeamTag : skin.paper.text;
+    final ink = _red
+        ? parts.onTeamTag
+        : paper == BoardPaper.noOne
+        ? skin.night.text
+        : skin.paper.text;
     final plain = !context.dress.isPaper;
     if (plain) {
       return Semantics(
@@ -145,7 +157,8 @@ class BoardCard extends StatelessWidget {
         ? elevation.boxShadowsLeaning(lean)
         : paperShadows(light, rect, elevation);
     final loser = paper == BoardPaper.loser || paper == BoardPaper.werewolfLost;
-    Widget portrait = ArtPicture(context.roleArt(role), focus: portraitFocus);
+    Widget portrait =
+        picture ?? ArtPicture(context.roleArt(role), focus: portraitFocus);
     if (loser) {
       portrait = ColorFiltered(
         colorFilter: ColorFilter.mode(
@@ -232,7 +245,7 @@ class BoardCard extends StatelessWidget {
                 if (!nameOnly) window,
               ],
             ),
-            stripBar,
+            if (strip.isNotEmpty) stripBar,
           ],
         ),
       ),

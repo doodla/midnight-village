@@ -292,8 +292,9 @@ as String?,
 /// @nodoc
 mixin _$PlayerResult {
 
- String get id; String get displayName; RoleId get originalRole; RoleId get finalRole; TeamId get team; bool get isEliminated; bool get isWinner;/// Who this player voted for (null for abstainers).
- String? get voteTargetId;/// Display name of the vote target (null for abstainers).
+ String get id; String get displayName; RoleId get originalRole; RoleId get finalRole; TeamId get team; bool get isEliminated; bool get isWinner;/// Who this player voted for (null for no vote, or a vote for no one).
+ String? get voteTargetId;/// They gave their vote to no one (not the same as no vote).
+ bool get votedNoOne;/// Display name of the vote target (null for abstainers).
  String? get voteTargetName;/// How this player was eliminated (null if not eliminated).
  EliminationReason? get eliminationReason;
 /// Create a copy of PlayerResult
@@ -307,20 +308,20 @@ $PlayerResultCopyWith<PlayerResult> get copyWith => _$PlayerResultCopyWithImpl<P
 @override
 bool operator ==(Object other) {
   final _this = this as PlayerResult;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlayerResult&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.originalRole, _this.originalRole) || other.originalRole == _this.originalRole)&&(identical(other.finalRole, _this.finalRole) || other.finalRole == _this.finalRole)&&(identical(other.team, _this.team) || other.team == _this.team)&&(identical(other.isEliminated, _this.isEliminated) || other.isEliminated == _this.isEliminated)&&(identical(other.isWinner, _this.isWinner) || other.isWinner == _this.isWinner)&&(identical(other.voteTargetId, _this.voteTargetId) || other.voteTargetId == _this.voteTargetId)&&(identical(other.voteTargetName, _this.voteTargetName) || other.voteTargetName == _this.voteTargetName)&&(identical(other.eliminationReason, _this.eliminationReason) || other.eliminationReason == _this.eliminationReason));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlayerResult&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.originalRole, _this.originalRole) || other.originalRole == _this.originalRole)&&(identical(other.finalRole, _this.finalRole) || other.finalRole == _this.finalRole)&&(identical(other.team, _this.team) || other.team == _this.team)&&(identical(other.isEliminated, _this.isEliminated) || other.isEliminated == _this.isEliminated)&&(identical(other.isWinner, _this.isWinner) || other.isWinner == _this.isWinner)&&(identical(other.voteTargetId, _this.voteTargetId) || other.voteTargetId == _this.voteTargetId)&&(identical(other.votedNoOne, _this.votedNoOne) || other.votedNoOne == _this.votedNoOne)&&(identical(other.voteTargetName, _this.voteTargetName) || other.voteTargetName == _this.voteTargetName)&&(identical(other.eliminationReason, _this.eliminationReason) || other.eliminationReason == _this.eliminationReason));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PlayerResult;
-  return Object.hash(runtimeType,_this.id,_this.displayName,_this.originalRole,_this.finalRole,_this.team,_this.isEliminated,_this.isWinner,_this.voteTargetId,_this.voteTargetName,_this.eliminationReason);
+  return Object.hash(runtimeType,_this.id,_this.displayName,_this.originalRole,_this.finalRole,_this.team,_this.isEliminated,_this.isWinner,_this.voteTargetId,_this.votedNoOne,_this.voteTargetName,_this.eliminationReason);
 }
 
 @override
 String toString() {
   final _this = this as PlayerResult;
-  return 'PlayerResult(id: ${_this.id}, displayName: ${_this.displayName}, originalRole: ${_this.originalRole}, finalRole: ${_this.finalRole}, team: ${_this.team}, isEliminated: ${_this.isEliminated}, isWinner: ${_this.isWinner}, voteTargetId: ${_this.voteTargetId}, voteTargetName: ${_this.voteTargetName}, eliminationReason: ${_this.eliminationReason})';
+  return 'PlayerResult(id: ${_this.id}, displayName: ${_this.displayName}, originalRole: ${_this.originalRole}, finalRole: ${_this.finalRole}, team: ${_this.team}, isEliminated: ${_this.isEliminated}, isWinner: ${_this.isWinner}, voteTargetId: ${_this.voteTargetId}, votedNoOne: ${_this.votedNoOne}, voteTargetName: ${_this.voteTargetName}, eliminationReason: ${_this.eliminationReason})';
 }
 
 
@@ -331,7 +332,7 @@ abstract mixin class $PlayerResultCopyWith<$Res>  {
   factory $PlayerResultCopyWith(PlayerResult value, $Res Function(PlayerResult) _then) = _$PlayerResultCopyWithImpl;
 @useResult
 $Res call({
- String id, String displayName, RoleId originalRole, RoleId finalRole, TeamId team, bool isEliminated, bool isWinner, String? voteTargetId, String? voteTargetName, EliminationReason? eliminationReason
+ String id, String displayName, RoleId originalRole, RoleId finalRole, TeamId team, bool isEliminated, bool isWinner, String? voteTargetId, bool votedNoOne, String? voteTargetName, EliminationReason? eliminationReason
 });
 
 
@@ -348,7 +349,7 @@ class _$PlayerResultCopyWithImpl<$Res>
 
 /// Create a copy of PlayerResult
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? originalRole = null,Object? finalRole = null,Object? team = null,Object? isEliminated = null,Object? isWinner = null,Object? voteTargetId = freezed,Object? voteTargetName = freezed,Object? eliminationReason = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? originalRole = null,Object? finalRole = null,Object? team = null,Object? isEliminated = null,Object? isWinner = null,Object? voteTargetId = freezed,Object? votedNoOne = null,Object? voteTargetName = freezed,Object? eliminationReason = freezed,}) {
   return _then(PlayerResult(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -358,7 +359,8 @@ as RoleId,team: null == team ? _self.team : team // ignore: cast_nullable_to_non
 as TeamId,isEliminated: null == isEliminated ? _self.isEliminated : isEliminated // ignore: cast_nullable_to_non_nullable
 as bool,isWinner: null == isWinner ? _self.isWinner : isWinner // ignore: cast_nullable_to_non_nullable
 as bool,voteTargetId: freezed == voteTargetId ? _self.voteTargetId : voteTargetId // ignore: cast_nullable_to_non_nullable
-as String?,voteTargetName: freezed == voteTargetName ? _self.voteTargetName : voteTargetName // ignore: cast_nullable_to_non_nullable
+as String?,votedNoOne: null == votedNoOne ? _self.votedNoOne : votedNoOne // ignore: cast_nullable_to_non_nullable
+as bool,voteTargetName: freezed == voteTargetName ? _self.voteTargetName : voteTargetName // ignore: cast_nullable_to_non_nullable
 as String?,eliminationReason: freezed == eliminationReason ? _self.eliminationReason : eliminationReason // ignore: cast_nullable_to_non_nullable
 as EliminationReason?,
   ));
@@ -445,10 +447,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  RoleId originalRole,  RoleId finalRole,  TeamId team,  bool isEliminated,  bool isWinner,  String? voteTargetId,  String? voteTargetName,  EliminationReason? eliminationReason)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  RoleId originalRole,  RoleId finalRole,  TeamId team,  bool isEliminated,  bool isWinner,  String? voteTargetId,  bool votedNoOne,  String? voteTargetName,  EliminationReason? eliminationReason)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PlayerResult() when $default != null:
-return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_that.team,_that.isEliminated,_that.isWinner,_that.voteTargetId,_that.voteTargetName,_that.eliminationReason);case _:
+return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_that.team,_that.isEliminated,_that.isWinner,_that.voteTargetId,_that.votedNoOne,_that.voteTargetName,_that.eliminationReason);case _:
   return orElse();
 
 }
@@ -466,10 +468,10 @@ return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  RoleId originalRole,  RoleId finalRole,  TeamId team,  bool isEliminated,  bool isWinner,  String? voteTargetId,  String? voteTargetName,  EliminationReason? eliminationReason)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  RoleId originalRole,  RoleId finalRole,  TeamId team,  bool isEliminated,  bool isWinner,  String? voteTargetId,  bool votedNoOne,  String? voteTargetName,  EliminationReason? eliminationReason)  $default,) {final _that = this;
 switch (_that) {
 case _PlayerResult():
-return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_that.team,_that.isEliminated,_that.isWinner,_that.voteTargetId,_that.voteTargetName,_that.eliminationReason);case _:
+return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_that.team,_that.isEliminated,_that.isWinner,_that.voteTargetId,_that.votedNoOne,_that.voteTargetName,_that.eliminationReason);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -486,10 +488,10 @@ return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  RoleId originalRole,  RoleId finalRole,  TeamId team,  bool isEliminated,  bool isWinner,  String? voteTargetId,  String? voteTargetName,  EliminationReason? eliminationReason)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  RoleId originalRole,  RoleId finalRole,  TeamId team,  bool isEliminated,  bool isWinner,  String? voteTargetId,  bool votedNoOne,  String? voteTargetName,  EliminationReason? eliminationReason)?  $default,) {final _that = this;
 switch (_that) {
 case _PlayerResult() when $default != null:
-return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_that.team,_that.isEliminated,_that.isWinner,_that.voteTargetId,_that.voteTargetName,_that.eliminationReason);case _:
+return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_that.team,_that.isEliminated,_that.isWinner,_that.voteTargetId,_that.votedNoOne,_that.voteTargetName,_that.eliminationReason);case _:
   return null;
 
 }
@@ -501,7 +503,7 @@ return $default(_that.id,_that.displayName,_that.originalRole,_that.finalRole,_t
 
 
 class _PlayerResult implements PlayerResult {
-  const _PlayerResult({required this.id, required this.displayName, required this.originalRole, required this.finalRole, required this.team, required this.isEliminated, required this.isWinner, this.voteTargetId, this.voteTargetName, this.eliminationReason});
+  const _PlayerResult({required this.id, required this.displayName, required this.originalRole, required this.finalRole, required this.team, required this.isEliminated, required this.isWinner, this.voteTargetId, this.votedNoOne = false, this.voteTargetName, this.eliminationReason});
   
 
 @override final  String id;
@@ -511,8 +513,10 @@ class _PlayerResult implements PlayerResult {
 @override final  TeamId team;
 @override final  bool isEliminated;
 @override final  bool isWinner;
-/// Who this player voted for (null for abstainers).
+/// Who this player voted for (null for no vote, or a vote for no one).
 @override final  String? voteTargetId;
+/// They gave their vote to no one (not the same as no vote).
+@override@JsonKey() final  bool votedNoOne;
 /// Display name of the vote target (null for abstainers).
 @override final  String? voteTargetName;
 /// How this player was eliminated (null if not eliminated).
@@ -528,18 +532,18 @@ _$PlayerResultCopyWith<_PlayerResult> get copyWith => __$PlayerResultCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlayerResult&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.originalRole, originalRole) || other.originalRole == originalRole)&&(identical(other.finalRole, finalRole) || other.finalRole == finalRole)&&(identical(other.team, team) || other.team == team)&&(identical(other.isEliminated, isEliminated) || other.isEliminated == isEliminated)&&(identical(other.isWinner, isWinner) || other.isWinner == isWinner)&&(identical(other.voteTargetId, voteTargetId) || other.voteTargetId == voteTargetId)&&(identical(other.voteTargetName, voteTargetName) || other.voteTargetName == voteTargetName)&&(identical(other.eliminationReason, eliminationReason) || other.eliminationReason == eliminationReason));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlayerResult&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.originalRole, originalRole) || other.originalRole == originalRole)&&(identical(other.finalRole, finalRole) || other.finalRole == finalRole)&&(identical(other.team, team) || other.team == team)&&(identical(other.isEliminated, isEliminated) || other.isEliminated == isEliminated)&&(identical(other.isWinner, isWinner) || other.isWinner == isWinner)&&(identical(other.voteTargetId, voteTargetId) || other.voteTargetId == voteTargetId)&&(identical(other.votedNoOne, votedNoOne) || other.votedNoOne == votedNoOne)&&(identical(other.voteTargetName, voteTargetName) || other.voteTargetName == voteTargetName)&&(identical(other.eliminationReason, eliminationReason) || other.eliminationReason == eliminationReason));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,displayName,originalRole,finalRole,team,isEliminated,isWinner,voteTargetId,voteTargetName,eliminationReason);
+    return Object.hash(runtimeType,id,displayName,originalRole,finalRole,team,isEliminated,isWinner,voteTargetId,votedNoOne,voteTargetName,eliminationReason);
 }
 
 @override
 String toString() {
-    return 'PlayerResult(id: $id, displayName: $displayName, originalRole: $originalRole, finalRole: $finalRole, team: $team, isEliminated: $isEliminated, isWinner: $isWinner, voteTargetId: $voteTargetId, voteTargetName: $voteTargetName, eliminationReason: $eliminationReason)';
+    return 'PlayerResult(id: $id, displayName: $displayName, originalRole: $originalRole, finalRole: $finalRole, team: $team, isEliminated: $isEliminated, isWinner: $isWinner, voteTargetId: $voteTargetId, votedNoOne: $votedNoOne, voteTargetName: $voteTargetName, eliminationReason: $eliminationReason)';
 }
 
 
@@ -550,7 +554,7 @@ abstract mixin class _$PlayerResultCopyWith<$Res> implements $PlayerResultCopyWi
   factory _$PlayerResultCopyWith(_PlayerResult value, $Res Function(_PlayerResult) _then) = __$PlayerResultCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String displayName, RoleId originalRole, RoleId finalRole, TeamId team, bool isEliminated, bool isWinner, String? voteTargetId, String? voteTargetName, EliminationReason? eliminationReason
+ String id, String displayName, RoleId originalRole, RoleId finalRole, TeamId team, bool isEliminated, bool isWinner, String? voteTargetId, bool votedNoOne, String? voteTargetName, EliminationReason? eliminationReason
 });
 
 
@@ -567,7 +571,7 @@ class __$PlayerResultCopyWithImpl<$Res>
 
 /// Create a copy of PlayerResult
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? originalRole = null,Object? finalRole = null,Object? team = null,Object? isEliminated = null,Object? isWinner = null,Object? voteTargetId = freezed,Object? voteTargetName = freezed,Object? eliminationReason = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? originalRole = null,Object? finalRole = null,Object? team = null,Object? isEliminated = null,Object? isWinner = null,Object? voteTargetId = freezed,Object? votedNoOne = null,Object? voteTargetName = freezed,Object? eliminationReason = freezed,}) {
   return _then(_PlayerResult(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
@@ -577,7 +581,8 @@ as RoleId,team: null == team ? _self.team : team // ignore: cast_nullable_to_non
 as TeamId,isEliminated: null == isEliminated ? _self.isEliminated : isEliminated // ignore: cast_nullable_to_non_nullable
 as bool,isWinner: null == isWinner ? _self.isWinner : isWinner // ignore: cast_nullable_to_non_nullable
 as bool,voteTargetId: freezed == voteTargetId ? _self.voteTargetId : voteTargetId // ignore: cast_nullable_to_non_nullable
-as String?,voteTargetName: freezed == voteTargetName ? _self.voteTargetName : voteTargetName // ignore: cast_nullable_to_non_nullable
+as String?,votedNoOne: null == votedNoOne ? _self.votedNoOne : votedNoOne // ignore: cast_nullable_to_non_nullable
+as bool,voteTargetName: freezed == voteTargetName ? _self.voteTargetName : voteTargetName // ignore: cast_nullable_to_non_nullable
 as String?,eliminationReason: freezed == eliminationReason ? _self.eliminationReason : eliminationReason // ignore: cast_nullable_to_non_nullable
 as EliminationReason?,
   ));

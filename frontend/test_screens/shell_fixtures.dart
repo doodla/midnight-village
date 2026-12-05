@@ -185,13 +185,7 @@ Future<void> pumpNightChosenSeen(
   await pumpNightChosen(tester, robber: robber);
   await pressAtLikeAFinger(tester, const Offset(8, 300));
   await tester.pump();
-  await holdDown(
-    tester,
-    find.ancestor(
-      of: find.text(NightCopy.you),
-      matching: find.byType(FaceDownCard),
-    ),
-  );
+  await _holdYou(tester);
 }
 
 /// 06, the Doppelganger's follow-up: her look is back with `/me/`, the board
@@ -210,14 +204,51 @@ Future<void> pumpNightFollowUp(WidgetTester tester) async {
   await tester.pump();
   await plainTap(tester, find.byType(PrimaryButton).last, why: timed);
   await setup.settle(tester);
-  await holdDown(
-    tester,
-    find.ancestor(
-      of: find.text(NightCopy.you),
-      matching: find.byType(FaceDownCard),
-    ),
-  );
+  await _holdYou(tester);
 }
+
+/// 06 on the phone of a role told its team when it woke (#341: a Werewolf
+/// of a pack, the Minion, a Mason; game 8), "You" held: the role's name, the
+/// team under it, then the night's instruction. [long]: ten at the table, the
+/// team's names as long as the server allows.
+Future<void> pumpNightTeamHeld(
+  WidgetTester tester,
+  String recordedPrompt, {
+  bool long = false,
+}) async {
+  final me = sheet.recordedMe(recordedPrompt);
+  if (long) {
+    sheet.tableOf(me, add: 1, rename: _longTeam);
+    for (final result in (me['night_results'] as List).cast<Map>()) {
+      final info = result['revealed_info'] as Map;
+      info['teammate_names'] = [
+        for (final name in (info['teammate_names'] as List).cast<String>())
+          _longTeam[name] ?? name,
+      ];
+    }
+  }
+  await _shell(tester, me);
+  await _holdYou(tester);
+}
+
+/// Holds the board's "You" card down, when the board drew one: a board with
+/// no own card is the sweep's own-card rule to name, not a setup error.
+Future<void> _holdYou(WidgetTester tester) async {
+  final you = find.ancestor(
+    of: find.text(NightCopy.you),
+    matching: find.byType(FaceDownCard),
+  );
+  if (you.evaluate().isEmpty) return;
+  await holdDown(tester, you);
+}
+
+/// Game 8's long names, the team's at the server's 20 characters.
+final _longTeam = {
+  ...sheet.longNames,
+  'Cleo': 'Philippa Ravenscroft',
+  'Ida': 'Bartholomew Longname',
+  'Fin': 'Wilhelmina Thornbury',
+};
 
 /// 06 at game 8's nine-seat table, on the Drunk's phone.
 Future<void> pumpNightNine(WidgetTester tester) =>
@@ -404,7 +435,7 @@ Future<ShellSetup> pumpVoteOpen(WidgetTester tester, {double textScale = 1}) =>
       textScale: textScale,
     );
 
-/// 09 with Cleo picked: "Lock in Cleo", the one amber action.
+/// 09 with Cleo picked: "Vote for Cleo", the one amber action.
 Future<ShellSetup> pumpVotePicked(WidgetTester tester) async {
   final setup = await pumpVoteOpen(tester);
   setup.answerPost('/vote/', 'game/vote_repicked');
@@ -413,11 +444,51 @@ Future<ShellSetup> pumpVotePicked(WidgetTester tester) async {
   return setup;
 }
 
-/// 09 after Lock in: "Locked", every row dimmed alike.
+/// 09 after "Vote for Cleo": her row red and sealed, the others as they
+/// were; the plaque rests as a check and the count.
 Future<void> pumpVoteLocked(WidgetTester tester) async {
   final setup = await pumpVotePicked(tester);
   setup.answerPost('/vote/', 'game/vote_locked');
   await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await setup.settle(tester);
+}
+
+/// 09 with No one picked, the last row: "Vote for no one".
+Future<void> pumpVoteNoOnePicked(WidgetTester tester) async {
+  final setup = await pumpVoteOpen(tester);
+  setup.answerPost('/vote/', 'game/vote_picked_no_one');
+  await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
+  await setup.settle(tester);
+}
+
+/// 09 with the vote given to no one (`/me/` says so): the No one row red and
+/// sealed.
+Future<void> pumpVoteNoOneGiven(WidgetTester tester) => _shell(
+  tester,
+  sheet.recordedMe('me_voting_no_one'),
+  learned: Cue.values.toSet(),
+);
+
+/// 09 given to Cleo, then Ben tapped: Cleo's row still sealed, Ben's lifted,
+/// "Change to Ben".
+Future<void> pumpVoteChanging(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_voting_locked'),
+    learned: Cue.values.toSet(),
+  );
+  await pressLikeAFinger(tester, find.text(sheet.ben.name));
+  await setup.settle(tester);
+}
+
+/// 09 given to Cleo, then No one tapped: "Change to no one".
+Future<void> pumpVoteChangingToNoOne(WidgetTester tester) async {
+  final setup = await _shell(
+    tester,
+    sheet.recordedMe('me_voting_locked'),
+    learned: Cue.values.toSet(),
+  );
+  await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
   await setup.settle(tester);
 }
 
@@ -428,7 +499,7 @@ Future<void> pumpVoteRestartPicked(WidgetTester tester) => _shell(
   learned: Cue.values.toSet(),
 );
 
-/// 09 on a restart after Lock in: `/me/` says locked.
+/// 09 on a restart after the vote was given: `/me/` says locked.
 Future<void> pumpVoteRestartLocked(WidgetTester tester) => _shell(
   tester,
   sheet.recordedMe('me_voting_locked'),

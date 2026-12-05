@@ -57,13 +57,13 @@ class HomeGate extends ConsumerWidget {
       // own change in place (the opening's village is 01's).
       child: SceneSwitcher<bool>(
         stage: screen is TableShell,
-        sceneBetween: _crossfade,
+        changeBetween: _crossfade,
         child: screen,
       ),
     );
   }
 
-  static SceneKind? _crossfade(bool from, bool to) => null;
+  static PhaseChange _crossfade(bool from, bool to) => PhaseChange.crossfade;
 
   /// The screen for where this phone is, which screen it is, and what Back
   /// does on it.

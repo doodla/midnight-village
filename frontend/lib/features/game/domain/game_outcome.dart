@@ -79,6 +79,7 @@ GameResult gameResultFromServer(Map<String, dynamic> data) {
           },
           voteTargetId: (p['vote_target_id'] as int?)?.toString(),
           voteTargetName: names[(p['vote_target_id'] as int?)?.toString()],
+          votedNoOne: p['voted_no_one'] as bool,
           eliminationReason: _eliminationFromServer(
             p['elimination_reason'] as String?,
           ),

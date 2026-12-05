@@ -16,8 +16,13 @@ started nothing, which have no times.
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
 ``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
 each group holds the blocks of ``taps``, ``screens``, ``changes``,
-``uncaused``, ``requests`` and ``cold`` over its own summaries. The totals above it are
-unchanged.
+``uncaused``, ``requests``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
+The totals above it are unchanged.
+
+``stalls``: of the summaries that sent stalls (``measured``), how many had a task or a
+frame of a second or more (``with_any``), their totals and the ``worst`` (ms; None when
+none measured). ``restarts``: how many summaries came after a page that died, was
+reloaded or was discarded mid-game. Neither splits a group.
 """
 
 from __future__ import annotations
@@ -29,7 +34,15 @@ from typing import Any
 
 from apps.core.wire import wire_time
 
-from .summary import CHANGE_LEGS, FALLBACKS, REQUEST_LEGS, TAP_COUNTS, TAP_LEGS
+from .summary import (
+    CHANGE_LEGS,
+    FALLBACKS,
+    REQUEST_LEGS,
+    RESTARTS,
+    STALL_COUNTS,
+    TAP_COUNTS,
+    TAP_LEGS,
+)
 
 MOST_ROWS = 30
 MOST_LATEST_COLD = 10
@@ -80,6 +93,30 @@ def _group_key(row: Any) -> tuple[str, str, str, bool | None, str | None]:
         isolated if isinstance(isolated, bool) else None,
         fallback if fallback in FALLBACKS else None,
     )
+
+
+def _stalls(rows: list[Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {"measured": 0, "with_any": 0, "tasks": 0, "frames": 0}
+    worst: float | None = None
+    for row in rows:
+        stalls = row.body.get("stalls")
+        if not isinstance(stalls, dict):
+            continue
+        out["measured"] += 1
+        out["with_any"] += 1 if any(stalls.get(n) for n in STALL_COUNTS) else 0
+        for name in STALL_COUNTS:
+            out[name] += stalls.get(name, 0)
+        if "worst" in stalls:
+            worst = max(worst or 0.0, stalls["worst"])
+    return {**out, "worst": worst}
+
+
+def _restarts(rows: list[Any]) -> dict[str, int]:
+    out = dict.fromkeys(RESTARTS, 0)
+    for row in rows:
+        if row.body.get("restart") in out:
+            out[row.body["restart"]] += 1
+    return out
 
 
 def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
@@ -181,6 +218,8 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "uncaused": uncaused_rows[:most],
         "requests": request_rows[:most],
         "cold": {**cold_counts, "latest": cold_latest},
+        "stalls": _stalls(rows),
+        "restarts": _restarts(rows),
     }
 
 

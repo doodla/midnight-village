@@ -23,16 +23,16 @@ abstract final class RoleCopy {
   /// the name twice.
   static const werewolfTeam = Template('{role} team');
 
-  static const werewolfNight = Words._('At dawn, see the other Werewolves.');
+  static const werewolfNight = Words._('See the other Werewolves.');
   static const werewolfAlone = Words._('Alone: you may see 1 center card.');
   static const werewolfWins = Words._('No Werewolf and no Tanner dies.');
-  static const minionNight = Words._('At dawn, see the Werewolves.');
+  static const minionNight = Words._('See the Werewolves.');
   static const minionUnseen = Words._("They don't see you.");
   static const minionWins = Words._('With the Werewolves, even if you die.');
   static const minionNoWerewolf = Words._(
     'No Werewolf player: another dies, not the Tanner.',
   );
-  static const masonNight = Words._('At dawn, see the other Mason.');
+  static const masonNight = Words._('See the other Mason.');
   static const seerNight = Words._("See 1 player's card or 2 center cards.");
   static const robberNight = Words._('Swap with a player. See your new card.');
   static const troublemakerNight = Words._(

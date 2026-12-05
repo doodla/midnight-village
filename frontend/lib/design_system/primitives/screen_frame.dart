@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -453,6 +454,7 @@ class ScreenFrame extends StatelessWidget {
 
   Widget _scaffold(BuildContext context, Ground colors, Widget main) {
     final light = _moodKind(context);
+    final ink = ChangeScope.maybeOf(context)?.ground;
     final stack = ScreenLantern(
       child: Stack(
         fit: StackFit.expand,
@@ -464,7 +466,10 @@ class ScreenFrame extends StatelessWidget {
               // behind it.
               scene: topArt == null && topScene == null,
               light: moodLight,
-            ),
+              ink: ink,
+            )
+          else if (ink != null)
+            CustomPaint(painter: _GroundPaint(colors.ground, ink)),
           if (backdrop case final backdrop?)
             Center(
               child: ConstrainedBox(
@@ -482,7 +487,12 @@ class ScreenFrame extends StatelessWidget {
                 children: [
                   // A lost sign among the actions hangs from the foot of what
                   // the body shows, or where the body is cut off when it runs on.
-                  Expanded(child: LanternEdge(child: main)),
+                  Expanded(
+                    child: ChangePart(
+                      name: ScreenPart.body,
+                      child: LanternEdge(child: main),
+                    ),
+                  ),
                   if (actions.isNotEmpty &&
                       !(actionsFollow && topArtLayout == TopArtLayout.fill))
                     SafeArea(
@@ -494,7 +504,10 @@ class ScreenFrame extends StatelessWidget {
                           Space.gutter,
                           Space.screenBottom,
                         ),
-                        child: _actions,
+                        child: ChangePart(
+                          name: ScreenPart.foot,
+                          child: _actions,
+                        ),
                       ),
                     ),
                 ],
@@ -505,7 +518,7 @@ class ScreenFrame extends StatelessWidget {
       ),
     );
     return Scaffold(
-      backgroundColor: colors.ground,
+      backgroundColor: ink == null ? colors.ground : Colors.transparent,
       body: GroundScope(
         ground: ground,
         child: light == null
