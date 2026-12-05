@@ -48,7 +48,9 @@ Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest
 (`frontend/test/helpers/still_screen.dart`: no frame but from a source on `restSources`). A
 sweep renders in the screen's own dress (`sweep_dress_test.dart`). Every place the app waits
-and every request that can fail has a state in the catalogue.
+and every request that can fail has a state in the catalogue. The suite runs the sweep in four
+parts (`sweep_1of4_test.dart` ...); `sweep_all.dart`, which it skips, is the whole sweep in one
+file, so a deliberate break runs one named state of it wherever the parts put that state.
 
 ## How long the tests take
 
