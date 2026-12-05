@@ -55,7 +55,7 @@ Not part of the wall: the release and live-check workflows, told in `docs/dev/de
 `.claude/guardrails/tests/test_workflows.py`.
 
 **The try-it links** (`docs/dev/deploy-vercel.md`, "The try-it links") are held by
-`test_try_it_build.py` (every file and hash of `frontend/build/web` around the try-it step; a
+`test_try_it_build.py` (every file and hash of `frontend/build/web`, our worker filled in, around the try-it step; a
 stand-in Flutter in "Backend Checks", the real one in "Web page smoke"), `test_vercel_routes.py`
 (Vercel's own routing-utils on `frontend/vercel.json`) and `test_workflows.py` (one
 `/<link>/index.html` rewrite per link, before the app's).
