@@ -319,16 +319,18 @@ class _TableShellState extends ConsumerState<TableShell>
     // cannot reach). The waits above say it in their own frame.
     final offline =
         shown != null && ((game?.fetchFailing ?? false) || tableFailing);
+    PhaseChange changeBetween(_Stage from, _Stage to) =>
+        TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
       children: [
         Positioned.fill(
           child: CardFlight<_Stage>(
             stage: stage,
-            changeBetween: _changeBetween,
+            changeBetween: changeBetween,
             child: SceneSwitcher<_Stage>(
               stage: stage,
               held: held,
-              changeBetween: _changeBetween,
+              changeBetween: changeBetween,
               // Every card of the game, on every screen of it, has the game's one
               // back; the screens that are not a game's (01 to 03) the fallback.
               child: CardBackScope(
@@ -463,9 +465,6 @@ class _TableShellState extends ConsumerState<TableShell>
 /// Which screen the shell shows: its key (it changes with the screen, the
 /// game and the player) and the screen the table names.
 typedef _Stage = ({String key, AppScreen? screen});
-
-PhaseChange _changeBetween(_Stage from, _Stage to) =>
-    TableChanges.between(from.screen, to.screen);
 
 /// This phone cannot reach the server: said by the screen's own lantern
 /// going out (`LostSign`, `ScreenLantern`), which takes no room, so the seat

@@ -155,29 +155,38 @@ abstract final class Motion {
   static const sunCovered = (_boardFrom + _boardFor) / _dawn;
   static const arc = Curves.easeInOutSine;
 
-  /// The nightfall (the deal to the card): the sun sets, the sky turns to
+  /// The nightfall (the deal to the card): the table's evening ebbs to
   /// night, the moon rises and rests behind the card. It never waits for the
   /// card's data, and a touch ends it.
   static const nightfall = Duration(milliseconds: _nightfall);
   static const _nightfall = 2200;
 
-  /// The nightfall's sky, each a stretch of [nightfall]: the sun sets once
-  /// the table has folded; the sky turns to night as it goes, its top
-  /// first; the moon rises alone over the roofs and rests where the card
-  /// will stand over it, gone once it is covered ([moonCovered]).
-  static const sunSets = Interval(
-    350 / _nightfall,
-    900 / _nightfall,
-    curve: arc,
+  /// The nightfall's sky, each a stretch of [nightfall]: the table's last
+  /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to
+  /// night, its top first ([nightComes]); the moon rises alone from behind
+  /// the roofs once the table has folded, slow out of them and easing into
+  /// its rest where the card will stand over it ([moonRises]), gone once it
+  /// is covered ([moonCovered]). With nothing standing over its rest (the
+  /// night board) it goes on to the screen's own moon under its header
+  /// ([moonHome]), there as that screen's ground comes in.
+  static const lightEbbs = Interval(
+    200 / _nightfall,
+    1500 / _nightfall,
+    curve: Curves.easeInSine,
   );
   static const nightComes = Interval(
-    500 / _nightfall,
-    1100 / _nightfall,
+    250 / _nightfall,
+    1300 / _nightfall,
     curve: turnOfSky,
   );
   static const moonRises = Interval(
-    950 / _nightfall,
-    1650 / _nightfall,
+    250 / _nightfall,
+    1480 / _nightfall,
+    curve: Curves.ease,
+  );
+  static const moonHome = Interval(
+    1750 / _nightfall,
+    2030 / _nightfall,
     curve: arc,
   );
   static const moonCovered = (_nightFrom + _boardFor) / _nightfall;

@@ -454,9 +454,6 @@ class TableSetup {
   /// still fire), and whatever that sets moving is drawn out too. A screen
   /// that never stops moving gets every frame, as before. A turn of the sky
   /// (the nightfall, the dawn) is drawn out to its end, as long as it is.
-  ///
-  /// (It used to draw twelve frames after every tap, moving or not: a test
-  /// of fifty taps spent twenty seconds drawing a still screen.)
   Future<void> settle(WidgetTester tester) async {
     var left = settleFor;
     while (left > Duration.zero) {

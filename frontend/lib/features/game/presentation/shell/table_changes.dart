@@ -19,23 +19,26 @@ typedef ReadyArt =
     );
 
 /// One change of screen the table's shell plays: its declaration, the
-/// screens it goes between, and what the screen it brings draws ([ready]),
+/// screens it goes between, whether only to the screen itself and not its
+/// waiting frame ([shown]), and what the screen it brings draws ([ready]),
 /// decoded ahead.
 class TableChange {
   const TableChange(
     this.change, {
     required this.from,
     required this.to,
+    this.shown = false,
     this.ready,
   });
 
   final PhaseChange change;
   final Set<AppScreen> from;
   final Set<AppScreen> to;
+  final bool shown;
   final ReadyArt? ready;
 
-  bool between(AppScreen? from, AppScreen? to) =>
-      this.from.contains(from) && this.to.contains(to);
+  bool between(AppScreen? from, AppScreen? to, {bool held = false}) =>
+      this.from.contains(from) && this.to.contains(to) && !(shown && held);
 }
 
 /// Every change of screen of a game, declared once ([PhaseChange]); a change
@@ -53,31 +56,44 @@ abstract final class TableChanges {
     'nightfall',
     lasts: Motion.nightfall,
     sky: _nightSky,
-    beats: [
-      ..._folds,
-      Beat.land(
-        at: Motion.nightStand,
-        length: Motion.boardStand,
-        parts: [ScreenPart.board],
-        move: PartMove.fold,
-        curve: Motion.climb,
-      ),
-      Beat.land(
-        at: Motion.nightParts,
-        length: Motion.cardStand,
-        parts: [Marked(upward: true, within: Motion.standWithin)],
-        move: PartMove.fold,
-        curve: Motion.stand,
-      ),
-      Beat.land(
-        at: Motion.nightHeader,
-        length: Motion.cardStand,
-        parts: [ScreenPart.header],
-        move: PartMove.fold,
-        curve: Motion.stand,
-      ),
-    ],
+    beats: _nightBeats,
   );
+
+  /// The deal straight to the night board: the same nightfall, but nothing
+  /// stands where the moon rests, so it goes on to the board's own moon
+  /// under its header (`SkyStage.uncovered`). The board's data late, its
+  /// waiting frame's card stands over the moon as 04's does ([nightfall]).
+  static const nightfallOnBoard = PhaseChange(
+    'nightfall',
+    lasts: Motion.nightfall,
+    sky: _nightSkyOnBoard,
+    beats: _nightBeats,
+  );
+
+  static const _nightBeats = [
+    ..._folds,
+    Beat.land(
+      at: Motion.nightStand,
+      length: Motion.boardStand,
+      parts: [ScreenPart.board],
+      move: PartMove.fold,
+      curve: Motion.climb,
+    ),
+    Beat.land(
+      at: Motion.nightParts,
+      length: Motion.cardStand,
+      parts: [Marked(upward: true, within: Motion.standWithin)],
+      move: PartMove.fold,
+      curve: Motion.stand,
+    ),
+    Beat.land(
+      at: Motion.nightHeader,
+      length: Motion.cardStand,
+      parts: [ScreenPart.header],
+      move: PartMove.fold,
+      curve: Motion.stand,
+    ),
+  ];
 
   /// 04 to the night board: the board fades in over 04 while 04's card, face
   /// down, is carried to "You".
@@ -174,11 +190,27 @@ abstract final class TableChanges {
   static Widget _nightSky(BuildContext context, Animation<double> clock) =>
       SkyStage(clock: clock, turn: SkyTurn.nightfall);
 
+  static Widget _nightSkyOnBoard(
+    BuildContext context,
+    Animation<double> clock,
+  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, uncovered: true);
+
   static const all = <TableChange>[
     TableChange(
       nightfall,
       from: {AppScreen.table, AppScreen.deck},
-      to: {AppScreen.yourCard, AppScreen.nightBoard},
+      to: {AppScreen.yourCard},
+    ),
+    TableChange(
+      nightfallOnBoard,
+      from: {AppScreen.table, AppScreen.deck},
+      to: {AppScreen.nightBoard},
+      shown: true,
+    ),
+    TableChange(
+      nightfall,
+      from: {AppScreen.table, AppScreen.deck},
+      to: {AppScreen.nightBoard},
     ),
     TableChange(
       nightFalls,
@@ -231,9 +263,15 @@ abstract final class TableChanges {
     return [...named.values];
   }
 
-  static PhaseChange between(AppScreen? from, AppScreen? to) {
+  /// The change from [from] to [to], [held] when what arrives is its
+  /// waiting frame.
+  static PhaseChange between(
+    AppScreen? from,
+    AppScreen? to, {
+    bool held = false,
+  }) {
     for (final entry in all) {
-      if (entry.between(from, to)) return entry.change;
+      if (entry.between(from, to, held: held)) return entry.change;
     }
     return PhaseChange.crossfade;
   }

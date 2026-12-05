@@ -108,6 +108,36 @@ class Mood extends StatefulWidget {
       ? math.min(size.height * 0.40, size.width * 0.9)
       : math.min(size.height * 0.66, size.width * 4 / 3);
 
+  /// The village's box on a screen [size]: hung from the top, or standing at
+  /// the foot.
+  static Rect sceneBox(MoodKind kind, Size size) {
+    final height = sceneHeight(kind, size);
+    final atFoot = kind == MoodKind.lantern || kind == MoodKind.day;
+    return Rect.fromLTWH(
+      0,
+      atFoot ? size.height - height : 0,
+      size.width,
+      height,
+    );
+  }
+
+  /// A lantern evening's light over its ground ([MoodKind.lantern]), as its
+  /// picture paints it: the warm pool at [at], [glow] of its warmth, then
+  /// the vignette. The nightfall's sky starts as the table's and lets it ebb.
+  static void paintEvening(
+    Canvas canvas,
+    Size size,
+    MoodPalette palette, {
+    required Alignment at,
+    double glow = 1,
+  }) {
+    _lanternLight(canvas, size, palette, at, glow);
+    _vignette(canvas, size, palette.vignetteInk, palette.nightVignette);
+  }
+
+  /// How far a lantern's pool reaches above and below its centre.
+  static double lanternReach(Size size) => size.width * 0.62;
+
   static final _cache = <_Spec, ui.Image>{};
 
   @override
@@ -285,17 +315,7 @@ class _Spec {
           MoodKind.dawn => null,
         };
 
-  /// The village's box: hung from the top, or standing at the foot.
-  Rect get sceneRect {
-    final height = Mood.sceneHeight(kind, size);
-    final atFoot = kind == MoodKind.lantern || kind == MoodKind.day;
-    return Rect.fromLTWH(
-      0,
-      atFoot ? size.height - height : 0,
-      size.width,
-      height,
-    );
-  }
+  Rect get sceneRect => Mood.sceneBox(kind, size);
 
   @override
   bool operator ==(Object other) =>

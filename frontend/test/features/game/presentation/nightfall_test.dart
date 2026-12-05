@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
@@ -22,9 +23,9 @@ import '../../../helpers/shell_setup.dart';
 
 /// The nightfall through the real shell, as the dawn is held
 /// (scene_shell_test.dart): the deal (02) folds away over its own stage
-/// ([Motion.nightfall]), the sun sets, the sky turns to night, the moon
-/// rises and rests behind 04's card, which stands first; the rest of 04
-/// stands bottom up, its header last. It never waits for 04's data.
+/// ([Motion.nightfall]), the table's evening ebbs to night with no sun, the
+/// moon rises and rests behind 04's card, which stands first; the rest of
+/// 04 stands bottom up, its header last. It never waits for 04's data.
 const _ms = Duration(milliseconds: 1);
 
 Future<void> _begun(WidgetTester tester, Finder screen) async {
@@ -117,7 +118,7 @@ double _cardGround(WidgetTester tester) {
 }
 
 /// Every sun and moon the stage draws now, by name, with its box's top
-/// against the roof line (above it: less than 0) and its box.
+/// against the left roofs (above them: less than 0) and its box.
 List<(String, double, Rect)> _discs(WidgetTester tester) {
   final stage = find.byType(SkyStage);
   if (stage.evaluate().isEmpty) return [];
@@ -129,7 +130,7 @@ List<(String, double, Rect)> _discs(WidgetTester tester) {
     box.height / SkyStage.design.height,
   );
   final line =
-      box.bottom - (SkyStage.design.height - SkyStage.roofLine) * scale;
+      box.bottom - (SkyStage.design.height - SkyStage.leftRoofLine) * scale;
   return [
     for (final element in find.byType(ArtPicture).evaluate())
       if ((element.widget as ArtPicture).tint == null)
@@ -176,12 +177,12 @@ Map<String, PartLook> _marks(WidgetTester tester, Finder of) {
 }
 
 /// Walks the nightfall begun now to its end, [step] a frame, 04's `/me/`
-/// let go after [release] when held: one disc at a time, 04's ground
-/// counted; the sun out of sight behind the roofs as it goes and the moon
-/// as it comes; each on its arc (never back, never a jump); the moon gone
-/// only once 04's card stands whole in front of it, before the header
-/// stands. No part of 04 cuts in; its ground comes after its card and
-/// header are upright.
+/// let go after [release] when held: no sun ever; the moon alone, 04's
+/// ground counted, out of sight behind the roofs as it comes, on its arc
+/// (always on to the right, up to its top and then only down into its rest,
+/// never a jump); gone only once 04's card stands whole in front of it,
+/// before the header stands. No part of 04 cuts in; its ground comes after
+/// its card and header are upright.
 Future<void> _walkNightfall(
   WidgetTester tester, {
   HeldReplies? held,
@@ -191,7 +192,7 @@ Future<void> _walkNightfall(
   const frame = Duration(milliseconds: 16);
   var before = _arriving(tester);
   var discs = {for (final (name, _, _) in _discs(tester)) name};
-  expect(discs, {'sun'}, reason: 'the sun is up as the deal is made');
+  expect(discs, isEmpty, reason: 'no sun in the table\'s evening');
   var at = Duration.zero;
   final stood = <String>{};
   final upright = <String>{};
@@ -211,6 +212,7 @@ Future<void> _walkNightfall(
     at += step;
     final drawnNow = _discs(tester);
     final now = {for (final (name, _, _) in drawnNow) name};
+    expect(now.contains('sun'), isFalse, reason: 'no sun at $at');
     final ground = _cardGround(tester);
     if (discs.contains('moon') && !now.contains('moon')) {
       final (_, _, _, last) = drawn.lastWhere((d) => d.$2 == 'moon');
@@ -264,36 +266,34 @@ Future<void> _walkNightfall(
   }
   expect(
     [for (final (name, _, _) in turns) name],
-    ['sun', 'moon', 'moon'],
-    reason: 'the sun goes, the moon comes, the moon goes',
+    ['moon', 'moon'],
+    reason: 'the moon comes, the moon goes',
   );
+  final (_, comes, risen) = turns.first;
   final (_, _, moonGoes) = turns.last;
-  for (final (i, (name, from, to)) in turns.indexed) {
-    if (i == 2) continue;
-    for (final (time, disc, edge, _) in drawn) {
-      if (disc == name && time >= from && time <= to) {
-        expect(edge, greaterThanOrEqualTo(0), reason: '$name at $time');
-      }
+  for (final (time, _, edge, _) in drawn) {
+    if (time >= comes && time <= risen) {
+      expect(edge, greaterThanOrEqualTo(0), reason: 'the moon at $time');
     }
   }
-  List<(Duration, Offset)> path(String disc) => [
-    for (final (time, name, _, rect) in drawn)
-      if (name == disc) (time, rect.center),
-  ];
-  for (final (disc, down) in [('sun', true), ('moon', false)]) {
-    final centres = path(disc);
-    for (var i = 1; i < centres.length; i++) {
-      final (time, now) = centres[i];
-      final (_, was) = centres[i - 1];
-      expect(now.dx, greaterThanOrEqualTo(was.dx - 1e-6), reason: '$time');
-      if (down) {
-        expect(now.dy, greaterThanOrEqualTo(was.dy - 1e-6), reason: '$time');
-      } else {
-        expect(now.dy, lessThanOrEqualTo(was.dy + 1e-6), reason: '$time');
-      }
-      expect((now - was).distance, lessThan(Space.lg), reason: '$time');
+  final centres = [for (final (time, _, _, rect) in drawn) (time, rect.center)];
+  var sinking = false;
+  for (var i = 1; i < centres.length; i++) {
+    final (time, now) = centres[i];
+    final (_, was) = centres[i - 1];
+    expect(now.dx, greaterThanOrEqualTo(was.dx - 1e-6), reason: '$time');
+    if (now.dy > was.dy + 1e-6) sinking = true;
+    if (sinking) {
+      expect(now.dy, greaterThanOrEqualTo(was.dy - 1e-6), reason: '$time');
     }
+    expect((now - was).distance, lessThan(Space.lg), reason: '$time');
   }
+  final top = centres.map((c) => c.$2.dy).reduce(math.min);
+  expect(
+    centres.last.$2.dy - top,
+    inInclusiveRange(1, Space.xl * 2),
+    reason: 'a high arc that eases a little way down into its rest',
+  );
   expect(moonGoes, lessThan(headerUp!), reason: 'before the header stands');
   expect(stood, containsAll(['${ScreenPart.foot}', '${ScreenPart.header}']));
 }
@@ -375,8 +375,8 @@ void main() {
   });
 
   for (final late in [null, _ms * 201, _ms * 600, _ms * 3000]) {
-    testWidgets('one disc at a time: the sun sets behind the roofs, the moon '
-        'rises on its arc and rests behind the standing card; no part of '
+    testWidgets('one disc at a time: no sun, the moon rises from behind the '
+        'roofs on its arc and rests behind the standing card; no part of '
         '04 cuts in (${late == null ? 'the card with the table\'s word' : '04 '
                   '${late.inMilliseconds} ms late'})', (tester) async {
       final s = await _atTable(tester);
@@ -395,6 +395,43 @@ void main() {
       await s.close(tester);
     });
   }
+
+  testWidgets('straight to the night board, where nothing stands over its '
+      'rest, the moon is drawn to the end and ends on the board\'s own '
+      'moon, under its header', (tester) async {
+    final s = await _atTable(tester);
+    s
+      ..answerMe(recordedMe('me_choose_prompt_seer'))
+      ..resume();
+    final board = find.byType(NightBoard);
+    await _begun(tester, board);
+    var at = Duration.zero;
+    Rect? last;
+    var risen = false;
+    while (find.byType(SkyStage).evaluate().isNotEmpty) {
+      final discs = _discs(tester);
+      expect(discs.length, lessThanOrEqualTo(1), reason: '$at: $discs');
+      if (discs.isNotEmpty) {
+        expect(discs.single.$1, 'moon');
+        risen = true;
+        last = discs.single.$3;
+      } else {
+        expect(risen, isFalse, reason: 'the moon never vanishes: $at');
+      }
+      await tester.pump(_ms * 8);
+      at += _ms * 8;
+      expect(at, lessThan(Motion.nightfall * 2), reason: 'it ends');
+    }
+    final home = SkyStage.homeOf(SkinId.fallback.skin, const Size(390, 844));
+    expect((last!.center - home.center).distance, lessThan(1.5));
+    expect((last.width - home.width).abs(), lessThan(1.5));
+    expect(
+      last.overlaps(tester.getRect(_banner(board).first)),
+      isTrue,
+      reason: 'under the header',
+    );
+    await s.close(tester);
+  });
 
   testWidgets('no frame leaves a gap anywhere in the window', (tester) async {
     final s = await _atTable(tester);

@@ -250,17 +250,27 @@ void _moonLight(Canvas canvas, _Spec spec) {
   );
 }
 
-void _lanternPool(Canvas canvas, _Spec spec) {
-  final p = spec.palette;
+void _lanternPool(Canvas canvas, _Spec spec) =>
+    _lanternLight(canvas, spec.size, spec.palette, spec.lightAt, 1);
+
+/// The lantern's warm pool at [at], [glow] of its warmth.
+void _lanternLight(
+  Canvas canvas,
+  Size size,
+  MoodPalette p,
+  Alignment at,
+  double glow,
+) {
+  final alpha = p.lanternAlpha * glow;
   _pool(
     canvas,
-    spec.size,
-    at: spec.lightAt,
-    rx: spec.size.width * 0.85,
-    ry: spec.size.width * 0.62,
+    size,
+    at: at,
+    rx: size.width * 0.85,
+    ry: Mood.lanternReach(size),
     colors: [
-      p.lantern.withValues(alpha: p.lanternAlpha),
-      p.lantern.withValues(alpha: p.lanternAlpha * 0.45),
+      p.lantern.withValues(alpha: alpha),
+      p.lantern.withValues(alpha: alpha * 0.45),
       p.lantern.withValues(alpha: 0),
     ],
     stops: const [0, 0.5, 1],

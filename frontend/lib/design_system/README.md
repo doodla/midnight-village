@@ -68,10 +68,12 @@ type or assert holds yet: keep it true, and when a check comes to hold one, take
   bottom up, its header, its ground last. `SkyStage` paints the sky night to day and moves one disc at a time, from behind the roofs
   (`SkyStage.roofLine`); nothing of it is left at the end. The sky takes the dawn's time, the paper stays quick:
   the sky's stretches are fractions of `Motion.dawn` (`Motion.moonSets`, `dayBreaks`, `sunRises`).
-- The nightfall (the deal, 02 or 03 to 04 or 06) is the same stage the other way (`SkyTurn.nightfall`): the table folds
-  top down, the sun sets to the right, the sky turns to night top first, the moon rises from the left once the sun is
-  gone and rests where 04's card stands; the card as one piece, the other parts bottom up, the header, the ground last
-  (`Motion.nightfall`, `sunSets`, `nightComes`, `moonRises`).
+- The nightfall (the deal, 02 or 03 to 04 or 06) is the same stage the other way (`SkyTurn.nightfall`), with no sun:
+  it starts as the table's own evening (its mood's ground, lantern pool and vignette, `Mood.paintEvening`); the table
+  folds top down, the warm light drains down behind the roofs as the sky turns to night top first, and the moon rises
+  from behind the left roofs on a high arc and rests where 04's card stands; the card as one piece, the other parts
+  bottom up, the header, the ground last (`Motion.nightfall`, `lightEbbs`, `nightComes`, `moonRises`). Nothing stands
+  over its rest on the night board, so there it goes on to the board's own moon under the header (`moonHome`).
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder
