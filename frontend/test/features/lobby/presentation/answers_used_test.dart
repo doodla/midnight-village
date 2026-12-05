@@ -1,5 +1,5 @@
 import '../../../helpers/finger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
@@ -9,6 +9,7 @@ import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/live_game_setup.dart' show recordedMe;
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // The requests a way in sends, counted (audit, Part 3, "Requests in a
 // row"): an answer that says where the player sits is used, never read
@@ -175,7 +176,7 @@ void main() {
 
     await pressLikeAFinger(tester, find.text(JoinCopy.join));
     await setup.settle(tester);
-    expect(find.text(BannerCopy.notSent), findsOneWidget);
+    expect(said(BannerCopy.notSent), findsOneWidget);
 
     setup.http.answer(
       'POST',

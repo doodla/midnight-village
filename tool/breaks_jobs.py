@@ -220,9 +220,9 @@ BENCH: tuple[Break, ...] = (
         edits=(
             Edit(
                 "tool/phone_frames/checks.py",
-                "    if differs(before, now) <= ANSWER_DIFF:\n        return False\n",
-                "",
-                within="drawn",
+                "and differs(cut(self.before, box), now) <= ANSWER_DIFF",
+                "and False",
+                within="Settling.kept",
             ),
         ),
         tests=(
@@ -237,9 +237,9 @@ BENCH: tuple[Break, ...] = (
         edits=(
             Edit(
                 "tool/phone_frames/checks.py",
-                "    return previous is not None and differs(previous, now) <= ANSWER_DIFF",
-                "    return True",
-                within="drawn",
+                "return not owed and was == box and differs(then, now) <= ANSWER_DIFF",
+                "return True",
+                within="Settling.kept",
             ),
         ),
         tests=(
@@ -253,10 +253,10 @@ BENCH: tuple[Break, ...] = (
         " still sliding in is kept where it was a moment ago",
         edits=(
             Edit(
-                "tool/phone_frames/moments.py",
-                "then = then if was == box else None",
-                "then = then",
-                within="Run._answer",
+                "tool/phone_frames/checks.py",
+                "and was == box and",
+                "and then is not None and",
+                within="Settling.kept",
             ),
         ),
         tests=(

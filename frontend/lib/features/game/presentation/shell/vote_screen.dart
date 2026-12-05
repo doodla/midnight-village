@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
@@ -29,12 +29,13 @@ export 'vote_rows.dart';
 
 /// 09 Vote, wired to the server: [VoteView] fed from `/me/` (with this
 /// phone's taps on it), the clock counting to the stage's deadline
-/// ([stageCountdown]: a second going by redraws the clock alone); a tap on a slip is a pick and "Lock in
-/// {name}" the lock, both through the game's outbox (one lane, so a lock
-/// goes after the picks before it). A restart opens on `/me/`'s own
-/// `my_vote`, picked or locked. The first lock the server takes teaches the
-/// slips' nudge away. The vote ends on the server (every lock, or its
-/// deadline); this screen never decides it.
+/// ([stageCountdown]: a second going by redraws the clock alone). A tap on a
+/// slip is a pick and "Vote for {name}" gives it, both through the game's
+/// outbox (one lane, so the vote goes after the picks before it); "Change to
+/// {name}" gives it again. A restart opens on `/me/`'s own `my_vote`. The
+/// first vote the server takes teaches the slips' nudge away. The vote ends
+/// on the server (every vote given, or its deadline); this screen never
+/// decides it.
 class VoteScreen extends ConsumerStatefulWidget {
   const VoteScreen({super.key, required this.game, required this.gameId});
 
@@ -50,8 +51,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
-  /// The server has this phone's lock: answered (taken, or a 409 that it
-  /// was locked already), or `/me/` says so.
+  /// The server has this phone's vote: answered (taken, or a 409 that it
+  /// was given already), or `/me/` says so.
   static bool _lockTaken(LiveGame game) {
     final item = game.outbox.current(OutboxLane.vote);
     final answered =
@@ -63,8 +64,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // The first lock the server takes teaches the rows' nudge away (a lock
-    // can wait behind a pick, so it is read from the game, not the tap).
+    // The first vote the server takes teaches the rows' nudge away (it can
+    // wait behind a pick, so it is read from the game, not the tap).
     ref.listen(liveGameProvider(widget.gameId), (_, next) {
       final game = next.value;
       if (game != null && _lockTaken(game)) {
@@ -79,8 +80,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
         deadline: me.deadline,
         startedAt: me.stageStartedAt,
       ),
-      onPick: (id) => unawaited(_notifier.pickVote(id)),
-      onLock: (id) => unawaited(_notifier.lockVote(id)),
+      onPick: (choice) => unawaited(_notifier.pickVote(choice.playerId)),
+      onLock: (choice) => unawaited(_notifier.lockVote(choice.playerId)),
       accepts: () => _notifier.voteDeclined == null,
       notSent: widget.game.unsent.contains(OutboxLane.vote),
       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.vote)),
@@ -89,20 +90,19 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 }
 
 /// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner,
-/// "Who dies today?"; on the board every player as a slip of paper in
-/// seat order ([VoteRows], [VoteSlip]): those this phone may vote for are
-/// buttons, its own is never listed.
+/// "Who dies today?"; on the board every player as a slip of paper in seat
+/// order ([VoteRows], [VoteSlip]), its own never listed, and "No one" last.
 /// None is picked until a tap; the pick lifts and wears the paper mark, a tap
 /// on another moves it. On the cobbles the one plaque: "Pick a name" in the
-/// kit's locked form while there is no pick (a tap nudges the slips),
-/// "Lock in {name}" in amber, then "Locked"; under its words how many have
-/// locked in (this phone's own lock counted at once), never who. Locking is
-/// final: the pick turns dried-blood red with a seal stamped on its sigil
-/// (owner, 22 November 2026: "red row and seal") and the other slips dim
-/// (owner, 20 November 2026: a neighbour could read "Lock in Cleo" already;
-/// a lock seen across the table is the point of the stamp). In a first vote
-/// the slips nudge once, in a wave. The pick ticks and the lock knocks
-/// ([OpenDay]: the vote is the day's, whatever its sky).
+/// kit's locked form while there is no pick (a tap nudges the slips), then
+/// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
+/// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
+/// and the plaque rests as a check and how many have voted (this phone's
+/// own counted at once), never who. Every other row stays a button: a tap
+/// lifts it, nothing is sent, and the plaque says "Change to {name}"; given,
+/// the seal moves there. A tap on the sealed row puts the change down. In a
+/// first vote the slips nudge once, in a wave. A pick ticks and a vote
+/// knocks ([OpenDay]: the vote is the day's, whatever its sky).
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.myVote]).
@@ -123,17 +123,17 @@ class VoteView extends StatefulWidget {
   /// What the clock counts down; null: the vote has no deadline (no number).
   final Countdown? clock;
 
-  /// A slip tapped: pick that player.
-  final ValueChanged<int> onPick;
+  /// A slip tapped before the vote is given: pick it.
+  final ValueChanged<VoteChoice> onPick;
 
-  /// "Lock in {name}" tapped, with the player picked.
-  final ValueChanged<int> onLock;
+  /// "Vote for {name}" or "Change to {name}" tapped, with the row picked.
+  final ValueChanged<VoteChoice> onLock;
 
-  /// Whether a tap would be taken now (the vote is on and not locked): a
-  /// declined tap makes no tick and no knock.
+  /// Whether a tap would be taken now (the vote is on): a declined tap makes
+  /// no tick and no knock.
   final bool Function() accepts;
 
-  /// The last pick or lock got no answer: "Not sent." with [onTryAgain].
+  /// The last pick or vote got no answer: "Not sent." with [onTryAgain].
   final bool notSent;
   final VoidCallback? onTryAgain;
 
@@ -156,6 +156,25 @@ class _VoteViewState extends State<VoteView> {
   /// A tap on "Pick a name" nudges the slips again.
   final _replay = CueReplay();
 
+  /// The row picked after the vote was given, not yet given; this screen's
+  /// alone (nothing is sent until "Change to {name}").
+  VoteChoice? _changing;
+
+  @override
+  void didUpdateWidget(VoteView old) {
+    super.didUpdateWidget(old);
+    if (old.me.myVote != widget.me.myVote) _changing = null;
+  }
+
+  void _picked(VoteChoice choice) {
+    final vote = widget.me.myVote;
+    if (vote == null || !vote.locked) {
+      widget.onPick(choice);
+      return;
+    }
+    setState(() => _changing = choice == vote.choice ? null : choice);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -177,10 +196,14 @@ class _VoteViewState extends State<VoteView> {
     final me = widget.me;
     final others = VoteView.votable(me);
     final vote = me.myVote;
-    final locked = vote?.locked ?? false;
-    final pick = others.where((s) => s.id == vote?.targetId).firstOrNull;
+    final given = vote != null && vote.locked ? vote.choice : null;
+    bool onBoard(VoteChoice? choice) =>
+        choice != null &&
+        (choice.playerId == null || others.any((s) => s.id == choice.playerId));
+    final changing = _changing, mine = vote?.choice;
+    final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
     final progress = me.progress;
-    final count = progress == null
+    final Words? count = progress == null
         ? null
         : VoteCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     return OpenDay(
@@ -211,12 +234,12 @@ class _VoteViewState extends State<VoteView> {
                           cue: Cue.voteLock,
                           replay: _replay,
                           builder: (context, teaching) => VoteRows(
-                            seats: VoteView.votable(me),
+                            seats: others,
                             practice: me.practiceIds,
-                            pick: pick?.id,
-                            locked: locked,
-                            nudge: teaching && !locked,
-                            onPick: widget.onPick,
+                            pick: pick,
+                            sealed: given,
+                            nudge: teaching && given == null,
+                            onPick: _picked,
                             accepts: widget.accepts,
                           ),
                         ),
@@ -234,7 +257,7 @@ class _VoteViewState extends State<VoteView> {
                       onAction: widget.onTryAgain,
                     )
                   : null,
-              action: _plaque(count, pick, locked),
+              action: _plaque(count, others, pick, given),
             ),
           ],
         ),
@@ -242,10 +265,19 @@ class _VoteViewState extends State<VoteView> {
     );
   }
 
-  /// The one plaque: what unlocks it, the lock, or that it is locked.
-  Widget _plaque(String? count, NightSeat? pick, bool locked) {
-    if (locked) {
-      return PrimaryButton.done(label: VoteCopy.locked, detail: count);
+  /// The one plaque: what unlocks it, the vote, the change, or the vote at
+  /// rest (a check and the count, no button: the seal is the row's).
+  Widget _plaque(
+    Words? count,
+    List<NightSeat> others,
+    VoteChoice? pick,
+    VoteChoice? given,
+  ) {
+    if (given != null && (pick == null || pick == given)) {
+      return PrimaryButton.done(
+        label: count ?? VoteCopy.voted,
+        roomForDetail: count != null,
+      );
     }
     if (pick == null) {
       return PrimaryButton.locked(
@@ -254,17 +286,20 @@ class _VoteViewState extends State<VoteView> {
         onLockedTap: _replay.replay,
       );
     }
+    final name = pick.playerId == null
+        ? VoteCopy.noOneInLine
+        : others.firstWhere((s) => s.id == pick.playerId).name;
+    final words = given == null ? VoteCopy.voteFor : VoteCopy.changeTo;
     // Under the frame (and [OpenDay]), where a knock is allowed.
     return Builder(
       builder: (context) => PrimaryButton(
-        label: VoteCopy.lockIn.fill({'name': pick.name}),
-        icon: Icons.lock_outline,
+        label: words.fill({'name': name}),
         detail: count,
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap
           // the phone declines.
           if (widget.accepts()) Haptics.light(context);
-          widget.onLock(pick.id);
+          widget.onLock(pick);
         },
       ),
     );

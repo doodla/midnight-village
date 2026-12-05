@@ -10,12 +10,12 @@ part of 'home_service.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(homeService)
-const homeServiceProvider = HomeServiceProvider._();
+final homeServiceProvider = HomeServiceProvider._();
 
 final class HomeServiceProvider
     extends $FunctionalProvider<HomeService, HomeService, HomeService>
     with $Provider<HomeService> {
-  const HomeServiceProvider._()
+  HomeServiceProvider._()
     : super(
         from: null,
         argument: null,

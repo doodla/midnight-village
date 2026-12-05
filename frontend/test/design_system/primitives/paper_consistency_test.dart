@@ -1,7 +1,7 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
@@ -100,7 +100,7 @@ void main() {
       ),
       'features/game/presentation/shell/vote_screen.dart': (
         says: VoteCopy.pickName,
-        unlocked: VoteCopy.lockIn.raw,
+        unlocked: VoteCopy.voteFor.raw,
         why: 'the pick it waits for; a tap nudges the slips',
       ),
       'features/lobby/presentation/join_ways.dart': (

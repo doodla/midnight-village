@@ -13,7 +13,7 @@ part of 'learned_store.dart';
 /// that has not learned a cue shows it at the same moment).
 
 @ProviderFor(LearnedCues)
-const learnedCuesProvider = LearnedCuesProvider._();
+final learnedCuesProvider = LearnedCuesProvider._();
 
 /// The cues learned on this device. Whether a cue shows depends on the
 /// device's history only, never on the role (hidden information: every phone
@@ -23,7 +23,7 @@ final class LearnedCuesProvider
   /// The cues learned on this device. Whether a cue shows depends on the
   /// device's history only, never on the role (hidden information: every phone
   /// that has not learned a cue shows it at the same moment).
-  const LearnedCuesProvider._()
+  LearnedCuesProvider._()
     : super(
         from: null,
         argument: null,
@@ -60,8 +60,7 @@ abstract class _$LearnedCues extends $Notifier<Set<Cue>> {
   Set<Cue> build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<Set<Cue>, Set<Cue>>;
     final element =
         ref.element
@@ -71,6 +70,6 @@ abstract class _$LearnedCues extends $Notifier<Set<Cue>> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

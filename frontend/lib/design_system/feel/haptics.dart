@@ -22,7 +22,7 @@ abstract final class Haptics {
   static void tick(BuildContext context) =>
       _day(context, HapticFeedback.selectionClick);
 
-  /// "Ready to vote" tapped; "Lock in {name}" tapped, on the tap and not on
+  /// "Ready to vote" tapped; "Vote for {name}" tapped, on the tap and not on
   /// the answer; the result landing.
   static void light(BuildContext context) =>
       _day(context, HapticFeedback.lightImpact);

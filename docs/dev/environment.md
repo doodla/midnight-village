@@ -17,7 +17,7 @@ environment's setup script does not set up this repository. At every session sta
 ## Tools (what the command installs)
 
 - `just`: `uv tool install rust-just`.
-- Flutter: each checkout runs the version its `frontend/pubspec.yaml` pins (`tool/flutter_shim.sh`).
+- Flutter: `tool/flutter_shim.sh`.
 - Postgres 16 with user and password `postgres`/`postgres` (the image has Postgres; the
   password is set by the command). After a container restart it is down: the session-start
   hook starts it, or `service postgresql start`.

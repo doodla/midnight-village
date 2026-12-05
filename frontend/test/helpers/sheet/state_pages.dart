@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
@@ -78,8 +78,7 @@ class ButtonsPage extends StatelessWidget {
       ),
       PrimaryButton(
         key: pressedKey,
-        label: VoteCopy.lockIn.fill({'name': cleo.name}),
-        icon: Icons.lock_outline,
+        label: VoteCopy.voteFor.fill({'name': cleo.name}),
         onPressed: () {},
       ),
       PrimaryButton(label: TableCopy.start, onPressed: () {}, busy: true),

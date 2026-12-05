@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
@@ -70,6 +70,17 @@ final List<PartSample> talkPartsCatalogue = [
       sealed: true,
     ),
   ),
+  PartSample('VoteSlip', PartState.rest, (c) => VoteSlip.noOne(onTap: () {})),
+  PartSample(
+    'VoteSlip',
+    PartState.picked,
+    (c) => VoteSlip.noOne(picked: true, onTap: () {}),
+  ),
+  PartSample(
+    'VoteSlip',
+    PartState.picked,
+    (c) => const VoteSlip.noOne(picked: true, sealed: true),
+  ),
   PartSample(
     'SquareFoot',
     PartState.rest,
@@ -77,8 +88,8 @@ final List<PartSample> talkPartsCatalogue = [
       height: 120,
       child: SquareFoot(
         action: PrimaryButton(
-          label: Words.forTest('Lock in Cleo'),
-          detail: '1 of 5 locked',
+          label: Words.forTest('Change to Cleo'),
+          detail: '1 of 5 voted',
           onPressed: () {},
         ),
       ),

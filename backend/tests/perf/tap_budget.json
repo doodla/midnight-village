@@ -242,8 +242,8 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w1] (Doppelganger hand)": {
-      "queries": 19,
-      "lock_span": 14,
+      "queries": 20,
+      "lock_span": 15,
       "sends": 0,
       "redis_trips": 0,
       "publishes": 0,
@@ -266,8 +266,8 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/advance-wave/ [w1] (Doppelganger hand) closes": {
-      "queries": 33,
-      "lock_span": 18,
+      "queries": 34,
+      "lock_span": 19,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,
@@ -306,16 +306,16 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/ready/ [look] (Doppelganger hand) closes": {
-      "queries": 33,
-      "lock_span": 18,
+      "queries": 34,
+      "lock_span": 19,
       "sends": 2,
       "redis_trips": 4,
       "publishes": 1,
       "own_views": 10
     },
     "POST /onuw/games/{game_id}/ready/ [look] closes": {
-      "queries": 33,
-      "lock_span": 18,
+      "queries": 34,
+      "lock_span": 19,
       "sends": 2,
       "redis_trips": 4,
       "publishes": 1,

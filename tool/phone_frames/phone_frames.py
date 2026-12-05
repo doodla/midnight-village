@@ -41,7 +41,16 @@ import strip
 from capture import Capture
 from film import Film
 from moments import Enough, Lost, Plan, Run
-from page_probe import FILM_WIDTH, HEIGHT, RECORDER, SLOW, WIDTH, Page, phone_width
+from page_probe import (
+    FILM_WIDTH,
+    HEIGHT,
+    OWING,
+    RECORDER,
+    SLOW,
+    WIDTH,
+    Page,
+    phone_width,
+)
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
 
@@ -158,6 +167,7 @@ async def phone(browser, args, measuring, film=None):
     cdp = await ctx.new_cdp_session(page)
     await cdp.send("Network.enable")
     if not measuring:
+        await page.add_init_script(OWING)
         return ctx, Page(page, cdp, args.width)
     await cdp.send(
         "Network.emulateNetworkConditions",

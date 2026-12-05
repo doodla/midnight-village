@@ -10,5 +10,7 @@ final _pages12 = <ScreenEntry>[
     '-leaving': const _NoMain(_onItsWay, pumpResultsLeaving),
     '-not-sent': pumpResultsNotSent,
     '-refused': pumpResultsRefused,
+    '-offline': pumpResultsOffline,
+    '-offline-status-bar': pumpResultsOfflineUnderStatusBar,
   }),
 ];

@@ -655,7 +655,7 @@
       "method": "GET",
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
-      "description": "/me/ in the talk: she sent no look; window 1 ended on its timer and she copied nobody."
+      "description": "/me/ in the talk: she sent no look; window 1 ended on its timer and the server looked for her."
     },
     {
       "name": "http/game/me_discussion_choose_doppelganger_mason",
@@ -1018,6 +1018,14 @@
       "description": "/me/ after a vote for no one: my_vote.target_player_id is null."
     },
     {
+      "name": "http/game/me_voting_no_one_picked",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ with a pick of no one that is not given yet (`my_vote.target_player_id` null, `locked` false)."
+    },
+    {
       "name": "http/game/me_voting_picked",
       "kind": "http",
       "method": "GET",
@@ -1338,6 +1346,22 @@
       "description": "The Robber took a Werewolf's card and is voted out holding it: the dead player's dealt card (Robber) is not their final card (Werewolf); the village wins."
     },
     {
+      "name": "http/game/results_no_one_ties",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/results/",
+      "status": 200,
+      "description": "No one and Dev tie on two votes each: Dev dies, no one adds no death; the Werewolves win."
+    },
+    {
+      "name": "http/game/results_no_one_wins",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/results/",
+      "status": 200,
+      "description": "Four of six vote for no one: nobody dies (`voted_no_one` on each); a Werewolf is at the table, so the Werewolves win."
+    },
+    {
       "name": "http/game/results_nobody_dies",
       "kind": "http",
       "method": "GET",
@@ -1584,6 +1608,14 @@
       "path": "/onuw/games/{game_id}/vote/",
       "status": 200,
       "description": "A pick: nothing is sent to anyone else; the answer echoes the pick."
+    },
+    {
+      "name": "http/game/vote_picked_no_one",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/vote/",
+      "status": 200,
+      "description": "A pick of no one: the answer echoes the pick (null)."
     },
     {
       "name": "http/game/vote_repicked",

@@ -14,7 +14,7 @@ AGENT = (
 
 
 def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
-    """Two kinds of tap, three screens, two paths, one cold start."""
+    """Two kinds of tap, three screens, two paths, one cold start, a few stalls."""
     rng = random.Random(seed)  # noqa: S311 — seeded on purpose, not cryptographic
 
     def ms(low: float, high: float, n: int = 6) -> list[float]:
@@ -92,6 +92,7 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
             }
         ],
         "socket": {"events": 40, "opened": 2, "dropped": 0},
+        "stalls": {"tasks": 1, "frames": 2, "worst": 1350.0},
     }
     body.update(copy.deepcopy(over))
     return body

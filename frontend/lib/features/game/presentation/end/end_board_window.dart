@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/layout/space.dart';
 
@@ -140,10 +140,11 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     if (night == null || shown == null) return;
     if (!widget.plan.scrolls || !c.hasClients) return;
     final position = c.position;
+    final plan = widget.plan.atNight;
     final to = nightStandOf(
-      widget.plan,
+      plan,
       night.current,
-      nightPlayersOf(widget.plan, night),
+      nightPlayersOf(plan, night),
       deal: night.opening,
     ).scroll.clamp(position.minScrollExtent, position.maxScrollExtent);
     final aim = (shown, to);
@@ -206,7 +207,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
             ),
           ),
           Positioned.fill(
-            child: NightBoard(plan: plan, origin: origin),
+            child: NightBoard(plan: plan.atNight, origin: origin),
           ),
         ],
       ),
@@ -223,7 +224,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     still(content),
-                    _NightRoom(plan: plan),
+                    _NightRoom(plan: plan.atNight),
                   ],
                 ),
               )

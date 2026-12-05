@@ -1,5 +1,5 @@
 import '../../../helpers/finger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -16,6 +16,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/fake_code_scanner.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
+import '../../../helpers/said.dart';
 
 // 01's scan action and the scanner (01b), through the app's routes with a
 // camera the test drives. What it sees is text, as a camera gives it; the
@@ -346,7 +347,7 @@ void main() {
         await setup.settle(tester);
 
         expect(find.byType(ScanView), findsNothing);
-        expect(find.text(BannerCopy.notSent), findsOneWidget);
+        expect(said(BannerCopy.notSent), findsOneWidget);
         expect(find.text(BannerCopy.tryAgain), findsOneWidget);
         expect(
           tester

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
@@ -12,8 +12,10 @@ import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/teach/cue_wave.dart';
+import '../../domain/game_me.dart';
 
-/// The vote's slips ([VoteSlip]: every player but this phone's own), sized to the room they are given: [PlayerRowSize.grand]
+/// The vote's slips ([VoteSlip]: every player but this phone's own, then
+/// [VoteSlip.noOne] last), sized to the room they are given: [PlayerRowSize.grand]
 /// or [PlayerRowSize.large] with [Space.md] between when every row fits,
 /// else [PlayerRowSize.compact] with [Space.sm], else the compact rows
 /// scrolling ([FadingScroll]). Each row's height is measured from its name at
@@ -31,7 +33,7 @@ class VoteRows extends StatefulWidget {
     super.key,
     required this.seats,
     required this.pick,
-    required this.locked,
+    required this.sealed,
     required this.nudge,
     required this.onPick,
     this.practice = const {},
@@ -46,10 +48,15 @@ class VoteRows extends StatefulWidget {
   /// The practice players among [seats], tagged "Practice".
   final Set<int> practice;
 
-  final int? pick;
-  final bool locked;
+  /// The row lifted as picked.
+  final VoteChoice? pick;
+
+  /// The row the given vote is on: red, with the seal.
+  final VoteChoice? sealed;
   final bool nudge;
-  final ValueChanged<int> onPick;
+
+  /// A row tapped that is not [pick]. Every row stays a button.
+  final ValueChanged<VoteChoice> onPick;
 
   /// Whether a tap would be taken now; a declined tap ticks nothing.
   final bool Function() accepts;
@@ -66,7 +73,8 @@ class VoteRows extends StatefulWidget {
   @visibleForTesting
   static var measured = 0;
 
-  /// The height [seats] take at [size] with [gap] between, [width] wide.
+  /// The height [seats] and the No one row take at [size] with [gap]
+  /// between, [width] wide.
   static double heightOf(
     BuildContext context,
     List<NightSeat> seats,
@@ -82,16 +90,19 @@ class VoteRows extends StatefulWidget {
     final nameRoom =
         width - Space.sm - size.token.size - size.gap - size.endPadding;
     var total = 0.0;
-    for (final seat in seats) {
-      // A practice player's tag sits on the name's line: measured as one
-      // more word in the name's face (wider than the tag's own).
-      final tagged = practice.contains(seat.id);
+    final names = [
+      for (final seat in seats)
+        // A practice player's tag sits on the name's line: measured as one
+        // more word in the name's face (wider than the tag's own).
+        practice.contains(seat.id)
+            ? '${seat.name} ${TableCopy.practice}'
+            : seat.name,
+      VoteCopy.noOne,
+    ];
+    for (final name in names) {
       measured++;
       final painter = TextPainter(
-        text: TextSpan(
-          text: tagged ? '${seat.name} ${TableCopy.practice}' : seat.name,
-          style: style,
-        ),
+        text: TextSpan(text: name, style: style),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
         maxLines: 2,
@@ -100,7 +111,7 @@ class VoteRows extends StatefulWidget {
       painter.dispose();
       total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;
     }
-    return total + (gap - _lift) * math.max(0, seats.length - 1);
+    return total + (gap - _lift) * math.max(0, names.length - 1);
   }
 
   /// The room each row keeps above it for the lift, lifted or not, so the
@@ -171,12 +182,13 @@ class _VoteRowsState extends State<VoteRows> {
     // What the room still holds is shared out between the rows, so a table
     // of few fills the screen instead of leaving the foot empty.
     final spare = room.height - height(size, gap);
-    var stretch = !fits || seats.isEmpty
+    final rows = seats.length + 1;
+    var stretch = !fits
         ? 0.0
         : math.max(
             0.0,
             math.min(
-              spare / seats.length,
+              spare / rows,
               math.min(
                 size.height * VoteRows.maxStretch,
                 VoteRows.maxRowHeight - size.height,
@@ -189,9 +201,7 @@ class _VoteRowsState extends State<VoteRows> {
       stretch = math.max(0, stretch - 2);
     }
     final rest = math.max(0.0, room.height - height(size, gap, stretch));
-    final spread = fits && seats.length > 1
-        ? math.min(rest / (seats.length + 1), gap)
-        : 0.0;
+    final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
     _measured = key;
     return _layout = (
       size: size,
@@ -221,6 +231,12 @@ class _VoteRowsState extends State<VoteRows> {
               distance: CueWave.rowNudge,
               child: _row(context, seat, size, stretch),
             ),
+          CueWave(
+            play: widget.nudge,
+            index: widget.seats.length,
+            distance: CueWave.rowNudge,
+            child: _row(context, null, size, stretch),
+          ),
         ],
       );
       return Align(
@@ -232,39 +248,40 @@ class _VoteRowsState extends State<VoteRows> {
 
   Widget _row(
     BuildContext context,
-    NightSeat seat,
+    NightSeat? seat,
     PlayerRowSize size,
     double stretch,
   ) {
-    final (pick, locked, practice) = (
-      widget.pick,
-      widget.locked,
-      widget.practice,
-    );
-    final mine = seat.id == pick;
-    final row = VoteSlip(
-      token: seat.token,
-      name: seat.name,
-      size: size,
-      stretch: stretch,
-      practice: practice.contains(seat.id),
-      picked: mine,
-      sealed: locked && mine,
-      // Once locked, the others dim; this phone's own pick stays as it is.
-      dimmed: locked && !mine,
-      onTap: locked
-          ? null
-          : mine
-          // The picked slip stays a button (it reads as selected); a tap on
-          // it changes nothing.
-          ? () {}
-          : () {
-              // A tick each time the pick moves; none for a tap the phone
-              // declines.
-              if (widget.accepts()) Haptics.tick(context);
-              widget.onPick(seat.id);
-            },
-    );
+    final choice = seat == null ? VoteChoice.noOne : VoteChoice.player(seat.id);
+    final picked = choice == widget.pick;
+    final sealed = choice == widget.sealed;
+    // The picked slip stays a button (it reads as selected); a tap on it
+    // changes nothing. A tick each time the pick moves; none for a tap the
+    // phone declines.
+    final onTap = picked
+        ? () {}
+        : () {
+            if (widget.accepts()) Haptics.tick(context);
+            widget.onPick(choice);
+          };
+    final row = seat == null
+        ? VoteSlip.noOne(
+            size: size,
+            stretch: stretch,
+            picked: picked,
+            sealed: sealed,
+            onTap: onTap,
+          )
+        : VoteSlip(
+            token: seat.token,
+            name: seat.name,
+            size: size,
+            stretch: stretch,
+            practice: widget.practice.contains(seat.id),
+            picked: picked,
+            sealed: sealed,
+            onTap: onTap,
+          );
     // The room a lift needs sits above every row (lifted or not), so the
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
     return Padding(

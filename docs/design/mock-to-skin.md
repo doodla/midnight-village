@@ -131,7 +131,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Three cards 84 x 112, radius 6, 0 4 deep + 2 hairline ring, rotated -4 / 1 / 5 deg, gap 18 | `FaceDownCard(size: FaceDownSize.scatter, tilt: Tilt.scatter(i))` (`elevation.lying`, `SkinTilt.scatter`); not on 05 any more (05 is only the clock banner) |
 | "Tap the cards while you wait" 15/600 quiet | **Cut** by the first-time play spec (05 is only the clock banner) |
 | Waiting token 26 at 0.35 with a quiet ring | **Cut** by the first-time play spec (no names in progress); a dropped member's token on 02 is `PlayerToken(away: true)` at `skin.dimmed` |
-| "Waiting for Dev to reconnect" 14/600 quiet, gap 10 | **Cut** by the first-time play spec ("Waiting for Dev to reconnect"); this phone's banner "One moment" |
+| "Waiting for Dev to reconnect" 14/600 quiet, gap 10 | **Cut** by the first-time play spec ("Waiting for Dev to reconnect"); this phone's own lantern, out |
 
 ## S06 Night, your action (night)
 

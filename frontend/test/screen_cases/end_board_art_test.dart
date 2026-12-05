@@ -36,12 +36,12 @@ String? _path(ImageProvider provider) => switch (provider) {
 /// Every file the screen shown paints, by path.
 Set<String> _painted(WidgetTester tester) => {
   for (final e in find.byType(Image).evaluate())
-    if (_path((e.widget as Image).image) case final path?) path,
+    ?_path((e.widget as Image).image),
   for (final e in find.byType(DecoratedBox).evaluate())
     if ((e.widget as DecoratedBox).decoration case BoxDecoration(
       image: DecorationImage(:final image),
     ))
-      if (_path(image) case final path?) path,
+      ?_path(image),
 };
 
 Future<void> _show(WidgetTester tester, ScreenEntry entry) async {

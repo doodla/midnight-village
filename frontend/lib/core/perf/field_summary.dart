@@ -98,7 +98,7 @@ Map<String, Object?>? fieldSummary(
         'main_bundle_ms',
         'engine_ms',
       ])
-        if (env[key] case final value?) key: value,
+        key: ?env[key],
       if (r.firstFrameAt case final first?) 'first_frame_ms': first.round(),
     },
     'taps': {

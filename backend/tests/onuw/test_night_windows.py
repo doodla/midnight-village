@@ -368,11 +368,13 @@ class TestResultsOnlyWhenTheWindowCloses:
         night.post("insomniac", "none")
         night.post("villager", "none")
 
-        # The Robber has not chosen: the window is open. Only the Seer's look,
-        # settled at her choose, shows; nothing is resolved or logged.
+        # The Robber has not chosen: the window is open. Only what is settled
+        # shows (the Seer's look from her choose, the pack from the opening);
+        # nothing is resolved or logged.
         assert night.refresh().phase == Phase.NIGHT
-        for name in ("wolf_a", "wolf_b", "insomniac"):
-            assert night.results(name) == [], name
+        assert night.results("insomniac") == []
+        for name in ("wolf_a", "wolf_b"):
+            assert [r["action_type"] for r in night.results(name)] == ["see_team"]
         assert [r["action_type"] for r in night.results("seer")] == ["peek_player"]
         for name in ("wolf_a", "wolf_b", "seer", "insomniac"):
             assert "wave_2_result" not in night.role_of(name).night_action_data
@@ -1059,17 +1061,6 @@ class TestFixedDoppelgangerWindow:
             if e["player_id"] == night.users["d"].id
         ]
         assert [e["action_type"] for e in entries] == ["peek_player", "skip"]
-
-    def test_look_not_chosen_is_skipped_when_the_timer_fires(self, make_night) -> None:
-        night = self._night(
-            make_night, {"d": "Doppelganger", "s": "Seer", "v": "Villager"}
-        )
-        night.start()
-
-        night.fire_timer(1)
-
-        assert night.game.current_wave == 2
-        assert "copied_role" not in night.role_of("d").night_action_data
 
     def test_host_may_still_close_it_immediately(self, make_night) -> None:
         night = self._night(

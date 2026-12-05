@@ -12,7 +12,9 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 
 import asyncio
 import base64
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -422,14 +424,16 @@ def share(a, b):
 class MapPage:
     """A page whose screen is drawn after its semantics: each crop shows the next
     screen (a picture here is the words it shows); `there`: the words in semantics;
-    `ys`: where they are, one per crop (the last one stays)."""
+    `ys`: where they are, one per crop (the last one stays); `owed`: the drawing
+    thread owes the page a frame until this many crops are taken."""
 
     measuring = False
     inflight = 0
     sent = ()
 
-    def __init__(self, screens, there, ys):
+    def __init__(self, screens, there, ys, owed=0):
         self.screens, self.there, self.ys = list(screens), there, list(ys)
+        self.owed, self.crops = owed, 0
         page = self
 
         class Inner:
@@ -440,10 +444,13 @@ class MapPage:
                     return {**FOOTER, "y": page.ys[0], "role": "button"}
                 if "window.__pf.seen" in js:
                     return {"Play again": 1.0}
+                if js == page_probe.OWED:
+                    return int(page.crops < page.owed)
                 return 1e9
 
             async def screenshot(self, clip=None, **_k):
                 words = page.screens[0]
+                page.crops += bool(clip)
                 if clip and len(page.screens) > 1:
                     page.screens.pop(0)
                 if clip and len(page.ys) > 1:
@@ -459,9 +466,9 @@ class MapPage:
         return "Play again"
 
 
-def mapped(screens, there=False, how="event", ys=(FOOTER["y"],)):
+def mapped(screens, there=False, how="event", ys=(FOOTER["y"],), owed=0):
     """The answer the map pass keeps: (the words its picture shows, its box's y)."""
-    page = MapPage(screens, there, ys)
+    page = MapPage(screens, there, ys, owed)
     r = moments.Run(Args(), page, None, {}, False)
 
     async def trigger():
@@ -503,6 +510,30 @@ class MapAnswers(unittest.TestCase):
     def test_an_answer_whose_box_still_moves_is_kept_where_it_stops(self):
         frames = ["1 of 4 locked", "Play again"]
         self.assertEqual(mapped(frames, ys=[900, 870, 860, 847])[1], 847)
+
+    def test_an_answer_with_nothing_before_it_is_kept_only_once_it_holds_still(self):
+        # g1 Drunk's "04 hold the card" (phone-frames-71): its Ready pictured dim, mid-change.
+        got = mapped(
+            ["Play again, dim", "Play again", "Play again"], there=True, how="wait"
+        )
+        self.assertEqual(got[0], "Play again")
+
+    def test_an_answer_is_not_kept_while_the_drawing_thread_owes_a_frame(self):
+        # "Start a table -> 02" (phone-frames-72): the same half-drawn button in two crops
+        # in a row, its last frame still on the drawing thread.
+        half = "Play again, half drawn"
+        frames = ["1 of 4 locked", "1 of 4 locked", half, half, half, "Play again"]
+        self.assertEqual(mapped(frames, owed=5)[0], "Play again")
+
+    def test_an_answer_that_never_holds_still_is_unchecked_and_says_so(self):
+        restless = ["Play again, a", "Play again, b"] * 100_000
+        said = io.StringIO()
+        with (
+            mock.patch.object(checks, "ANSWER_DRAWN_MOST", 0.2),
+            contextlib.redirect_stdout(said),
+        ):
+            self.assertIsNone(mapped(restless, there=True, how="wait"))
+        self.assertIn("never held still", said.getvalue())
 
 
 class AppServer(unittest.TestCase):

@@ -38,11 +38,14 @@ LOBBY_CODES = (
     # The pass table's run.table() slot (never a lobby's code). The pass table
     # (pass_scenarios, last) is given K5NW2Y by the generator.
     "L8PX3V",
+    # The no-one table's run.table() slot (never a lobby's code). The no-one
+    # table (no_one_scenarios, last) is given L8PX3V by the generator.
+    "M9QZ4B",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (
     "7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f",
     "9a1e5c7b-3d2f-4b6a-8c0e-2f4a6b8c0d1e",
-    *(f"00000000-0000-4000-a000-{n:012d}" for n in range(3, 45)),
+    *(f"00000000-0000-4000-a000-{n:012d}" for n in range(3, 47)),
 )
 FORCED_SEED = 424242

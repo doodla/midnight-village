@@ -9,7 +9,7 @@
 # folder of the finished build and nothing else on stdout (the build's own
 # output goes to stderr). The folder is the caller's to READ, never to write.
 #
-# Built again only when what goes into the build changed: lib/, web/, assets/,
+# Built again only when what goes into the build changed: lib/, web/, web_worker/, assets/,
 # test_screens/, pubspec.yaml, pubspec.lock, the arguments, or Flutter's
 # version. Tracked or not, committed or not: the files' contents are hashed.
 # Kept under build/web_cache/ (ignored by git), the newest KEEP builds only.
@@ -27,7 +27,7 @@ for arg in "$@"; do
 done
 inputs() {
   # every file the build reads, by content, in one fixed order
-  find lib web assets test_screens pubspec.yaml pubspec.lock -type f -print0 2>/dev/null |
+  find lib web web_worker assets test_screens pubspec.yaml pubspec.lock -type f -print0 2>/dev/null |
     LC_ALL=C sort -z | xargs -0 sha256sum
 }
 # no Flutter here (a test with a stand-in build): no version, and the build says so itself
@@ -49,6 +49,8 @@ if [ ! -f "$out/.built" ]; then
   else
     # a build is heavy: it waits its turn in the queue (tool/heavy.py; inside a heavy command it runs at once)
     ../tool/heavy.py -- flutter build web "$@" --output "$tmp/web" >&2
+    # our service worker, as tool/vercel_build.sh writes it (web_worker/)
+    node web_worker/fill.cjs "$tmp/web"
   fi
   touch "$tmp/web/.built"
   if [ ! -f "$out/.built" ]; then

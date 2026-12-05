@@ -11,14 +11,14 @@ part of 'new_build_provider.dart';
 /// This build's commit (`BuildId.mine`). A test says which build the app is.
 
 @ProviderFor(buildId)
-const buildIdProvider = BuildIdProvider._();
+final buildIdProvider = BuildIdProvider._();
 
 /// This build's commit (`BuildId.mine`). A test says which build the app is.
 
 final class BuildIdProvider extends $FunctionalProvider<String, String, String>
     with $Provider<String> {
   /// This build's commit (`BuildId.mine`). A test says which build the app is.
-  const BuildIdProvider._()
+  BuildIdProvider._()
     : super(
         from: null,
         argument: null,
@@ -56,7 +56,7 @@ String _$buildIdHash() => r'f357712a35958b5ed74cdeced6d1b3eb7ee42aac';
 /// The commit the live site was built from, or null when it cannot be read.
 
 @ProviderFor(liveBuildFetch)
-const liveBuildFetchProvider = LiveBuildFetchProvider._();
+final liveBuildFetchProvider = LiveBuildFetchProvider._();
 
 /// The commit the live site was built from, or null when it cannot be read.
 
@@ -69,7 +69,7 @@ final class LiveBuildFetchProvider
         >
     with $Provider<Future<String?> Function()> {
   /// The commit the live site was built from, or null when it cannot be read.
-  const LiveBuildFetchProvider._()
+  LiveBuildFetchProvider._()
     : super(
         from: null,
         argument: null,
@@ -109,7 +109,7 @@ String _$liveBuildFetchHash() => r'3df37d10a33da48cdaae39add7ccc871031729f3';
 /// could not. A test says how it goes.
 
 @ProviderFor(workerRenewal)
-const workerRenewalProvider = WorkerRenewalProvider._();
+final workerRenewalProvider = WorkerRenewalProvider._();
 
 /// Brings the page's service worker up to date before a reload; false when it
 /// could not. A test says how it goes.
@@ -124,7 +124,7 @@ final class WorkerRenewalProvider
     with $Provider<Future<bool> Function()> {
   /// Brings the page's service worker up to date before a reload; false when it
   /// could not. A test says how it goes.
-  const WorkerRenewalProvider._()
+  WorkerRenewalProvider._()
     : super(
         from: null,
         argument: null,
@@ -163,7 +163,7 @@ String _$workerRenewalHash() => r'0ce5e7db2102a4f314961877cb33f9100f63bc15';
 /// Reloads the page. A test counts reloads instead.
 
 @ProviderFor(pageReload)
-const pageReloadProvider = PageReloadProvider._();
+final pageReloadProvider = PageReloadProvider._();
 
 /// Reloads the page. A test counts reloads instead.
 
@@ -176,7 +176,7 @@ final class PageReloadProvider
         >
     with $Provider<Future<void> Function()> {
   /// Reloads the page. A test counts reloads instead.
-  const PageReloadProvider._()
+  PageReloadProvider._()
     : super(
         from: null,
         argument: null,
@@ -216,7 +216,7 @@ String _$pageReloadHash() => r'2ecda1181f7f70fc6e25676289d5bd20d2f824d0';
 /// clock; a test moves its own).
 
 @ProviderFor(newBuildClock)
-const newBuildClockProvider = NewBuildClockProvider._();
+final newBuildClockProvider = NewBuildClockProvider._();
 
 /// The clock `NewBuild` measures how long the tab was away by (the healing
 /// clock; a test moves its own).
@@ -231,7 +231,7 @@ final class NewBuildClockProvider
     with $Provider<DateTime Function()> {
   /// The clock `NewBuild` measures how long the tab was away by (the healing
   /// clock; a test moves its own).
-  const NewBuildClockProvider._()
+  NewBuildClockProvider._()
     : super(
         from: null,
         argument: null,
@@ -272,7 +272,7 @@ String _$newBuildClockHash() => r'43d5584d2c7279349d754f567e71648521f70fb9';
 /// local run, a test, the installed app. Started by `App`.
 
 @ProviderFor(newBuild)
-const newBuildProvider = NewBuildProvider._();
+final newBuildProvider = NewBuildProvider._();
 
 /// The app learning of a newer build and renewing itself at a safe moment
 /// (`NewBuild`, `mayReloadNow`). Null where there is nothing to renew: a
@@ -284,7 +284,7 @@ final class NewBuildProvider
   /// The app learning of a newer build and renewing itself at a safe moment
   /// (`NewBuild`, `mayReloadNow`). Null where there is nothing to renew: a
   /// local run, a test, the installed app. Started by `App`.
-  const NewBuildProvider._()
+  NewBuildProvider._()
     : super(
         from: null,
         argument: null,

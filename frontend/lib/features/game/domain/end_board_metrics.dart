@@ -54,6 +54,9 @@ abstract final class EndMetrics {
   static const tagRoom = 28.0;
 
   static double portraitHeight(double width) => width * 3 / 4;
+
+  /// No one's coiled rope, as a share of its portrait's height.
+  static const rope = 0.82;
   static double cardHeight(
     double portraitWidth, {
     double header = headerHeight,
@@ -196,14 +199,22 @@ abstract final class EndMetrics {
   static double tallness(double screenHeight) =>
       ((screenHeight - shortScreen) / (tallScreen - shortScreen)).clamp(0, 1);
 
-  /// The banner's top: less sky on a short phone.
-  static double bannerTopFor(double screenHeight) =>
-      bannerTopShort +
-      (bannerTopTall - bannerTopShort) * tallness(screenHeight);
+  /// The banner's top: less sky on a short phone, and never above [least]
+  /// (under the phone's status bar, its words under the screen's lantern).
+  static double bannerTopFor(double screenHeight, {double least = 0}) =>
+      math.max(
+        least,
+        bannerTopShort +
+            (bannerTopTall - bannerTopShort) * tallness(screenHeight),
+      );
 
-  /// Where the board's frame begins under a banner [bannerHeight] tall.
-  static double boardTopFor(double screenHeight, double bannerHeight) =>
-      bannerTopFor(screenHeight) + bannerHeight + bannerBelow;
+  /// Where the board's frame begins under a banner [bannerHeight] tall, its
+  /// top kept as [bannerTopFor] keeps it.
+  static double boardTopFor(
+    double screenHeight,
+    double bannerHeight, {
+    double least = 0,
+  }) => bannerTopFor(screenHeight, least: least) + bannerHeight + bannerBelow;
 
   // ---- Tilt (spec 3, rule 6).
   static const tiltDegrees = 2.0;

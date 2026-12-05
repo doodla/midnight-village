@@ -1,28 +1,22 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
-import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
-import 'package:midnight_village/design_system/primitives/paper_banner.dart';
-import 'package:midnight_village/design_system/primitives/paper_card.dart';
-import 'package:midnight_village/design_system/primitives/paper_piece.dart';
-import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
-import 'package:midnight_village/design_system/primitives/paper_seal.dart';
+import 'package:midnight_village/design_system/primitives/kit_pieces.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
-import 'package:midnight_village/design_system/primitives/player_token.dart';
-import 'package:midnight_village/design_system/primitives/role_card.dart';
-import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
-import 'package:midnight_village/design_system/primitives/you_seal.dart';
 
 import 'contract/contract_samples.dart';
 import 'truncated_text.dart';
+
+export 'package:midnight_village/design_system/primitives/kit_pieces.dart'
+    show isKitPiece;
 
 // A player's name, wherever the screen shows it, is whole and nothing lies on
 // it: no piece of the kit drawn after it (a card, a tag, a slip, the banner, a
@@ -30,24 +24,6 @@ import 'truncated_text.dart';
 // names come from the table (every name the server's samples seat, and every
 // name the kit's pieces are given in the tree), the pieces from the kit's own
 // types, so a screen lists nothing.
-
-/// A piece of the kit: paper, a card, a tag, a slip, the banner, a seal, a
-/// token. What a player sees as a thing lying on the screen.
-bool isKitPiece(Widget w) =>
-    w is PaperPiece ||
-    w is PaperCard ||
-    w is BoardCard ||
-    w is BoardCardBack ||
-    w is FaceDownCard ||
-    w is RoleCard ||
-    w is PaperSlip ||
-    w is BannerSlice ||
-    w is PaperBanner ||
-    w is VoteTag ||
-    w is YouSeal ||
-    w is DeathRibbon ||
-    w is PaperSeal ||
-    w is PlayerToken;
 
 Set<String>? _sampleNames;
 

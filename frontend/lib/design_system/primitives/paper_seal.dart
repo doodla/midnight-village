@@ -1,19 +1,20 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
 
-/// A seal cut from paper: a scalloped disc with a hard shadow under it and a
-/// padlock cut out of it. It is what a locked vote is stamped with (09), on
-/// the pick's dried-blood red paper: a bone disc with a red padlock.
+/// A seal cut from paper: a scalloped disc with a hard shadow under it, and
+/// the stamp's impression pressed in it (a ring and a dot). It is what a
+/// given vote is stamped with (09), on the dried-blood red row: red wax with
+/// a bone impression.
 ///
 /// It lands once when it first appears with [lands] true: it comes down from
 /// [landFrom] times its size to rest over [Motion.quick] on [Motion.land] (a
 /// short overshoot, under a tenth) and fades in over [Motion.press]; with
-/// reduce motion, or [lands] false (a screen that opens already locked), it
+/// reduce motion, or [lands] false (a screen that opens already given), it
 /// is just there. It grows from its lower right corner, so the growth goes up
 /// and to the left, over the token it is stamped on and away from the name
 /// beside it.
@@ -105,22 +106,13 @@ class _PaperSealState extends State<PaperSeal>
         child: CustomPaint(
           size: Size.square(widget.size),
           painter: _SealPainter(
-            // Dressed up the seal is a disc of red wax with the padlock cut
-            // out of bone paper, no ring; plain, a bone disc with a red ring.
+            // Dressed up the seal is a disc of red wax pressed in bone; plain,
+            // a bone disc pressed in red.
             paper: paper ? ground.danger : ground.paper,
             shadow:
                 ground.elevation.card.layers.firstOrNull?.color ??
                 ground.shadow,
-            mark: ground.danger,
-            ring: !paper,
-          ),
-          child: SizedBox.square(
-            dimension: widget.size,
-            child: Icon(
-              Icons.lock,
-              size: widget.size * 0.5,
-              color: paper ? ground.onDanger : ground.danger,
-            ),
+            mark: paper ? ground.onDanger : ground.danger,
           ),
         ),
       ),
@@ -129,17 +121,11 @@ class _PaperSealState extends State<PaperSeal>
 }
 
 class _SealPainter extends CustomPainter {
-  _SealPainter({
-    required this.paper,
-    required this.shadow,
-    required this.mark,
-    required this.ring,
-  });
+  _SealPainter({required this.paper, required this.shadow, required this.mark});
 
   final Color paper;
   final Color shadow;
   final Color mark;
-  final bool ring;
 
   Path _edge(Offset centre, double radius) {
     final path = Path();
@@ -170,22 +156,15 @@ class _SealPainter extends CustomPainter {
         Paint()..color = shadow,
       )
       ..drawPath(edge, Paint()..color = paper);
-    if (ring) {
-      canvas.drawCircle(
-        centre,
-        radius * 0.78,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.5, radius * 0.07)
-          ..color = mark,
-      );
-    }
+    final impression = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addOval(Rect.fromCircle(center: centre, radius: radius * 0.62))
+      ..addOval(Rect.fromCircle(center: centre, radius: radius * 0.48))
+      ..addOval(Rect.fromCircle(center: centre, radius: radius * 0.2));
+    canvas.drawPath(impression, Paint()..color = mark);
   }
 
   @override
   bool shouldRepaint(_SealPainter old) =>
-      paper != old.paper ||
-      shadow != old.shadow ||
-      mark != old.mark ||
-      ring != old.ring;
+      paper != old.paper || shadow != old.shadow || mark != old.mark;
 }

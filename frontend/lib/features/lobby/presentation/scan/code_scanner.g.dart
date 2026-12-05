@@ -12,7 +12,7 @@ part of 'code_scanner.dart';
 /// the screen gallery override this with their own.
 
 @ProviderFor(codeScannerFactory)
-const codeScannerFactoryProvider = CodeScannerFactoryProvider._();
+final codeScannerFactoryProvider = CodeScannerFactoryProvider._();
 
 /// The camera the app uses: `mobile_scanner` (Android and the web). Tests and
 /// the screen gallery override this with their own.
@@ -27,7 +27,7 @@ final class CodeScannerFactoryProvider
     with $Provider<CodeScannerFactory> {
   /// The camera the app uses: `mobile_scanner` (Android and the web). Tests and
   /// the screen gallery override this with their own.
-  const CodeScannerFactoryProvider._()
+  CodeScannerFactoryProvider._()
     : super(
         from: null,
         argument: null,

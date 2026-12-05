@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +11,7 @@ import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
+import '../../../design_system/primitives/hanging_lantern.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/mood.dart';
 import '../../../design_system/primitives/nudge.dart';
@@ -136,9 +137,9 @@ class JoinScreen extends ConsumerWidget {
 
 /// The app opening: this device's saved account read back, then where this
 /// player sits. 01's village and title, so it reads as the game opening,
-/// and under them the one waiting body ([Waiting]): the lanterns, "Still
-/// on its way." when it is slow, "One moment" once a try got no
-/// answer (it is made again by itself; [onRetry] makes it now). No field
+/// and under them the one waiting body ([Waiting]): its lantern, out once
+/// a try got no answer (it is made again by itself; [onRetry] makes it
+/// now). No field
 /// and no button: nothing here can make a second account. It keeps 01's
 /// shape, unseen (the room of its form and of its quiet lines; from a
 /// table's [link], that 01's), so the title stands where 01 draws it and

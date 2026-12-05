@@ -25,7 +25,10 @@ case " $* " in
   # The moments, from the script itself: nothing to build or serve.
   *" --list "*) exec uv run --quiet --no-project "$root/tool/phone_frames/script.py" "$@" ;;
 esac
-front=${PHONE_FRAMES_FRONTEND:-$root/frontend}
+front=$(cd "${PHONE_FRAMES_FRONTEND:-$root/frontend}" && pwd)
+# The words the bench looks for are $front's own, by copy key (app_words.py): a key it
+# lacks stops the run here, before anything is built or started.
+uv run --quiet --no-project python -I "$root/tool/phone_frames/app_words.py" "$front" || exit 2
 app_server() { uv run --quiet --no-project python -I "$root/tool/phone_frames/app_server.py" "$@"; }
 headers=${PHONE_FRAMES_HEADERS:-}
 app_server check "$headers" || exit 2
@@ -115,6 +118,6 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
   [ -x "$c" ] && chrome=$c && break
 done
 cd "$root"
-uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/phone_frames/phone_frames.py \
+PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/phone_frames/phone_frames.py \
   --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"
