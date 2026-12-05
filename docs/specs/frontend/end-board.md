@@ -222,7 +222,7 @@ what came of it.
 |---|---|---|
 | Tap "What happened" | Night falls; the moon becomes the light; every card turns to its dealt face, on night paper. Tags, ribbons and dealt cards fade out; the seal stays | sky `scene`; turns `PaperFlip` |
 | Each step | The step's cards come whole into view; the link is tied; moved cards turn; the banner says the step | scroll `settle`; twine and turns `settle` + `quick` |
-| "The result" | Dawn returns, the final faces, tags, ribbon and pool; the banner says the result | `scene` |
+| "The result" | A cut back to the day: the final faces, tags, ribbon and pool; the night's veil lifts off it; the banner says the result. Not a scene: nothing slides | veil `scene`; the rest a cut |
 
 - **Reduce motion:** every change is a cut; the steps still go one a tap.
 - **Screen reader:** the banner is a live region read at each step, and a button that plays the next step.

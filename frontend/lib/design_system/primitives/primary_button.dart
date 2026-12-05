@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../copy/copy.dart';
+import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../layout/space.dart';
@@ -384,19 +385,22 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                       child: Center(
                         heightFactor: 1,
                         widthFactor: 1,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: Space.md,
-                          children: [
-                            if (widget.icon case final icon?)
-                              Icon(icon, color: ink, size: style.fontSize),
-                            Flexible(
-                              child: _withDetail(
-                                _label(style.copyWith(color: ink)),
-                                ink,
+                        child: _words(
+                          context,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: Space.md,
+                            children: [
+                              if (widget.icon case final icon?)
+                                Icon(icon, color: ink, size: style.fontSize),
+                              Flexible(
+                                child: _withDetail(
+                                  _label(style.copyWith(color: ink)),
+                                  ink,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -463,6 +467,14 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       ),
     );
   }
+
+  /// In a screen's foot, its words are a part of their own
+  /// ([ScreenPart.words]): a change can show them going and coming apart
+  /// from the paper they are on.
+  static Widget _words(BuildContext context, Widget words) =>
+      ChangePart.within(context) == ScreenPart.foot
+      ? ChangePart(name: ScreenPart.words, child: words)
+      : words;
 
   /// The label, and under it the [PrimaryButton.detail] line where there is
   /// one.
