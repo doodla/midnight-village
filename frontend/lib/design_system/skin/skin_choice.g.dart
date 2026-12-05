@@ -10,7 +10,7 @@ part of 'skin_choice.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(devicePreferences)
-const devicePreferencesProvider = DevicePreferencesProvider._();
+final devicePreferencesProvider = DevicePreferencesProvider._();
 
 final class DevicePreferencesProvider
     extends
@@ -20,7 +20,7 @@ final class DevicePreferencesProvider
           DevicePreferences
         >
     with $Provider<DevicePreferences> {
-  const DevicePreferencesProvider._()
+  DevicePreferencesProvider._()
     : super(
         from: null,
         argument: null,
@@ -60,7 +60,7 @@ String _$devicePreferencesHash() => r'e563ed37adaae5fb4703086c62aaf296483ff934';
 /// ([SkinId.fallback]); a future look is a separate design, not a switch.
 
 @ProviderFor(appTheme)
-const appThemeProvider = AppThemeProvider._();
+final appThemeProvider = AppThemeProvider._();
 
 /// The app's Material theme, from the skin. There is one look
 /// ([SkinId.fallback]); a future look is a separate design, not a switch.
@@ -70,7 +70,7 @@ final class AppThemeProvider
     with $Provider<ThemeData> {
   /// The app's Material theme, from the skin. There is one look
   /// ([SkinId.fallback]); a future look is a separate design, not a switch.
-  const AppThemeProvider._()
+  AppThemeProvider._()
     : super(
         from: null,
         argument: null,

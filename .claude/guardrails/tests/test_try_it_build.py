@@ -65,6 +65,7 @@ COPIED = (
     "tool/check_release_has_no_debug.sh",
     "lib/features/debug/presentation/debug_toolbar_screen.dart",
     "web",
+    "web_worker",
 )
 
 STAND_IN = r"""

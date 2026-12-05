@@ -18,7 +18,7 @@ part of 'app_router.dart';
 ///   first screen, for a URL change only).
 
 @ProviderFor(appRouter)
-const appRouterProvider = AppRouterProvider._();
+final appRouterProvider = AppRouterProvider._();
 
 /// Application router with auth redirect guard.
 ///
@@ -40,7 +40,7 @@ final class AppRouterProvider
   ///   which shows the game they are in from `/me/table/` with no extra
   ///   request (a "which game" look-up here cost a round trip before the
   ///   first screen, for a URL change only).
-  const AppRouterProvider._()
+  AppRouterProvider._()
     : super(
         from: null,
         argument: null,

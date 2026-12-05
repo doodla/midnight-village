@@ -10,12 +10,12 @@ part of 'app_download.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(appDownload)
-const appDownloadProvider = AppDownloadProvider._();
+final appDownloadProvider = AppDownloadProvider._();
 
 final class AppDownloadProvider
     extends $FunctionalProvider<AppDownload?, AppDownload?, AppDownload?>
     with $Provider<AppDownload?> {
-  const AppDownloadProvider._()
+  AppDownloadProvider._()
     : super(
         from: null,
         argument: null,

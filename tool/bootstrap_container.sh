@@ -28,7 +28,8 @@ if [ -d /opt/flutter ] && [ ! -L /opt/flutter ]; then
   fi
 fi
 pinned="$("$root/tool/flutter_sdk.sh" "$FLUTTER_VERSION")"
-[ -d /opt/flutter ] && [ ! -L /opt/flutter ] && mv /opt/flutter "/opt/flutter-sdks/.old-$(date +%s)"
+# still a folder: a copy of a version already kept (and checked) in /opt/flutter-sdks
+if [ -d /opt/flutter ] && [ ! -L /opt/flutter ]; then rm -rf /opt/flutter; fi
 ln -sfn "$pinned" /opt/flutter
 # `flutter` and `dart` run the version the nearest pubspec pins (tool/flutter_shim.sh), so a
 # worktree on another pin needs no PATH of its own. A copy, not a link into this checkout:

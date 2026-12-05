@@ -23,6 +23,8 @@ BUILD_COMMIT="${VERCEL_GIT_COMMIT_SHA:-}"
 defines=(--dart-define=ENV=prod --dart-define="API_ORIGIN=$API_ORIGIN"
   --dart-define="BUILD_COMMIT=$BUILD_COMMIT")
 flutter build web --release "${defines[@]}"
+# Our service worker, over the stub Flutter now writes (frontend/web_worker/).
+node web_worker/fill.cjs build/web
 printf '%s\n' "$BUILD_COMMIT" > build/web/commit.txt
 # Fail the deploy if the toolbar slipped in.
 bash tool/check_release_has_no_debug.sh build/web

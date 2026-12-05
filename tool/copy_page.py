@@ -52,7 +52,8 @@ def unquote(match: re.Match) -> str:
 
 
 def parse(path: Path) -> list[dict]:
-    """[{name, doc, members: [{name, doc, words, template, built}]}] for one file."""
+    """[{name, doc, members: [{name, doc, words, value, template, built}]}] for one
+    file (`value`: the Dart after the `=`, as written)."""
     classes: list[dict] = []
     doc: list[str] = []
     current: dict | None = None
@@ -81,6 +82,7 @@ def parse(path: Path) -> list[dict]:
                     "name": member.group(1),
                     "doc": " ".join(doc),
                     "words": words,
+                    "value": value,
                     "template": "Template(" in value,
                     "built": False,
                     # with no words of its own it points at another key

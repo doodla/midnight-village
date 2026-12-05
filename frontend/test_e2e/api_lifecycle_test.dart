@@ -440,11 +440,9 @@ void main() {
         expect(end['phase'], 'results');
         expect(end['votes'], cast);
         expect(_player(end, alice)['current_role'], 'Werewolf');
-        expect(
-          ((end['results'] as Map)['eliminated_players'] as List),
-          [alice.userId],
-          reason: 'Alice has two votes; the dropped Dave voted for nobody',
-        );
+        expect(((end['results'] as Map)['eliminated_players'] as List), [
+          alice.userId,
+        ], reason: 'Alice has two votes; the dropped Dave voted for nobody');
       },
     );
 

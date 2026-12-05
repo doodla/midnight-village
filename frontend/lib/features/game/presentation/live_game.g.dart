@@ -31,7 +31,7 @@ part of 'live_game.dart';
 /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
 
 @ProviderFor(LiveGameNotifier)
-const liveGameProvider = LiveGameNotifierFamily._();
+final liveGameProvider = LiveGameNotifierFamily._();
 
 /// A game for the shell's screens, keyed by game id. The game id comes from
 /// `/me/table/` (`tableScreenProvider`), so a new deal replaces this game.
@@ -77,7 +77,7 @@ final class LiveGameNotifierProvider
   ///
   /// Riverpod's own retry is off ([noRetry]): this notifier retries its
   /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
-  const LiveGameNotifierProvider._({
+  LiveGameNotifierProvider._({
     required LiveGameNotifierFamily super.from,
     required String super.argument,
   }) : super(
@@ -113,7 +113,7 @@ final class LiveGameNotifierProvider
   }
 }
 
-String _$liveGameNotifierHash() => r'a5f43f7edbe10ab77ec54b37226dcd5009b83a96';
+String _$liveGameNotifierHash() => r'ec36e49b41dffce26a6dd92cac0af4fe2102ad60';
 
 /// A game for the shell's screens, keyed by game id. The game id comes from
 /// `/me/table/` (`tableScreenProvider`), so a new deal replaces this game.
@@ -146,7 +146,7 @@ final class LiveGameNotifierFamily extends $Family
           FutureOr<LiveGame>,
           String
         > {
-  const LiveGameNotifierFamily._()
+  LiveGameNotifierFamily._()
     : super(
         retry: noRetry,
         name: r'liveGameProvider',
@@ -213,8 +213,7 @@ abstract class _$LiveGameNotifier extends $AsyncNotifier<LiveGame> {
   FutureOr<LiveGame> build(String gameId);
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build(_$args);
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AsyncValue<LiveGame>, LiveGame>;
     final element =
         ref.element
@@ -224,6 +223,6 @@ abstract class _$LiveGameNotifier extends $AsyncNotifier<LiveGame> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, () => build(_$args));
   }
 }

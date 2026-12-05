@@ -75,8 +75,9 @@ void main(List<String> args) {
   final failuresDir = positional.isNotEmpty
       ? positional[0]
       : 'test/design_system/failures';
-  final outputDir =
-      positional.length > 1 ? positional[1] : 'test/golden_diff_report';
+  final outputDir = positional.length > 1
+      ? positional[1]
+      : 'test/golden_diff_report';
 
   final failures = scanForFailures(failuresDir);
   if (failures.isEmpty) {
@@ -96,8 +97,10 @@ void main(List<String> args) {
     if (result.errorMessage != null) {
       stdout.writeln('ERROR: ${result.errorMessage}');
     } else {
-      stdout.writeln('${result.changedPixels} pixel(s) changed '
-          '(${result.changePercent.toStringAsFixed(2)}%)');
+      stdout.writeln(
+        '${result.changedPixels} pixel(s) changed '
+        '(${result.changePercent.toStringAsFixed(2)}%)',
+      );
     }
   }
 
@@ -138,11 +141,13 @@ List<FailurePair> scanForFailures(String dirPath) {
       continue;
     }
 
-    pairs.add(FailurePair(
-      testName: key.replaceAll('_', ' '),
-      masterFile: masterFile,
-      testFile: entity,
-    ));
+    pairs.add(
+      FailurePair(
+        testName: key.replaceAll('_', ' '),
+        masterFile: masterFile,
+        testFile: entity,
+      ),
+    );
   }
 
   return pairs;
@@ -176,8 +181,10 @@ DiffResult processPair(FailurePair pair, String outputDir) {
     final totalPixels = masterImage.width * masterImage.height;
 
     // Save diff image alongside the source files.
-    final keyRaw = pair.masterFile.uri.pathSegments.last
-        .replaceAll('_masterImage.png', '');
+    final keyRaw = pair.masterFile.uri.pathSegments.last.replaceAll(
+      '_masterImage.png',
+      '',
+    );
     final diffPath = '$outputDir/${keyRaw}_diff.png';
     File(diffPath).writeAsBytesSync(img.encodePng(diffImage));
 
@@ -195,14 +202,14 @@ DiffResult processPair(FailurePair pair, String outputDir) {
 }
 
 DiffResult _errorResult(FailurePair pair, String message) => DiffResult(
-      testName: pair.testName,
-      changedPixels: 0,
-      totalPixels: 0,
-      baselineBase64: '',
-      actualBase64: '',
-      diffBase64: '',
-      errorMessage: message,
-    );
+  testName: pair.testName,
+  changedPixels: 0,
+  totalPixels: 0,
+  baselineBase64: '',
+  actualBase64: '',
+  diffBase64: '',
+  errorMessage: message,
+);
 
 // ---------------------------------------------------------------------------
 // Diff overlay generation (T028)
@@ -216,10 +223,10 @@ DiffResult _errorResult(FailurePair pair, String message) => DiffResult(
 /// intersection; pixels outside the smaller dimension are always marked
 /// as changed (magenta).
 img.Image generateDiffOverlay(img.Image baseline, img.Image actual) {
-  final width =
-      baseline.width > actual.width ? baseline.width : actual.width;
-  final height =
-      baseline.height > actual.height ? baseline.height : actual.height;
+  final width = baseline.width > actual.width ? baseline.width : actual.width;
+  final height = baseline.height > actual.height
+      ? baseline.height
+      : actual.height;
 
   final diff = img.Image(width: width, height: height);
 
@@ -237,7 +244,8 @@ img.Image generateDiffOverlay(img.Image baseline, img.Image actual) {
       final basePixel = baseline.getPixel(x, y);
       final actualPixel = actual.getPixel(x, y);
 
-      final same = basePixel.r == actualPixel.r &&
+      final same =
+          basePixel.r == actualPixel.r &&
           basePixel.g == actualPixel.g &&
           basePixel.b == actualPixel.b &&
           basePixel.a == actualPixel.a;
@@ -269,11 +277,14 @@ img.Image generateDiffOverlay(img.Image baseline, img.Image actual) {
 int countChangedPixels(img.Image baseline, img.Image actual) {
   if (baseline.width != actual.width || baseline.height != actual.height) {
     // Size mismatch: count everything outside the intersection as changed.
-    final intersectW =
-        baseline.width < actual.width ? baseline.width : actual.width;
-    final intersectH =
-        baseline.height < actual.height ? baseline.height : actual.height;
-    final outsideCount = (baseline.width * baseline.height) -
+    final intersectW = baseline.width < actual.width
+        ? baseline.width
+        : actual.width;
+    final intersectH = baseline.height < actual.height
+        ? baseline.height
+        : actual.height;
+    final outsideCount =
+        (baseline.width * baseline.height) -
         (intersectW * intersectH) +
         (actual.width * actual.height) -
         (intersectW * intersectH);
@@ -352,19 +363,24 @@ void generateReport(List<DiffResult> results, String outputDir) {
   buffer.writeln('</thead>');
   buffer.writeln('<tbody>');
   for (final result in results) {
-    final status =
-        result.errorMessage != null ? 'ERROR' : '${result.changedPixels} px';
+    final status = result.errorMessage != null
+        ? 'ERROR'
+        : '${result.changedPixels} px';
     final pct = result.errorMessage != null
         ? '—'
         : '${result.changePercent.toStringAsFixed(2)}%';
     final rowClass = result.errorMessage != null ? 'row-error' : 'row-fail';
     buffer.writeln('<tr class="$rowClass">');
-    buffer.writeln('<td><a href="#${_anchor(result.testName)}">'
-        '${_escape(result.testName)}</a></td>');
+    buffer.writeln(
+      '<td><a href="#${_anchor(result.testName)}">'
+      '${_escape(result.testName)}</a></td>',
+    );
     buffer.writeln('<td>$status</td>');
     buffer.writeln('<td>$pct</td>');
-    buffer.writeln('<td>${result.errorMessage != null ? "Error" : "Mismatch"}'
-        '</td>');
+    buffer.writeln(
+      '<td>${result.errorMessage != null ? "Error" : "Mismatch"}'
+      '</td>',
+    );
     buffer.writeln('</tr>');
   }
   buffer.writeln('</tbody>');
@@ -377,25 +393,25 @@ void generateReport(List<DiffResult> results, String outputDir) {
     buffer.writeln('<h2>${_escape(result.testName)}</h2>');
 
     if (result.errorMessage != null) {
-      buffer.writeln('<p class="error-msg">Error: '
-          '${_escape(result.errorMessage!)}</p>');
+      buffer.writeln(
+        '<p class="error-msg">Error: '
+        '${_escape(result.errorMessage!)}</p>',
+      );
       buffer.writeln('</div>');
       continue;
     }
 
-    buffer.writeln('<p class="stats">'
-        '${result.changedPixels} pixel(s) changed '
-        '(${result.changePercent.toStringAsFixed(2)}% of '
-        '${result.totalPixels} total)</p>');
+    buffer.writeln(
+      '<p class="stats">'
+      '${result.changedPixels} pixel(s) changed '
+      '(${result.changePercent.toStringAsFixed(2)}% of '
+      '${result.totalPixels} total)</p>',
+    );
 
     buffer.writeln('<div class="comparison">');
     _writeImagePanel(buffer, result.baselineBase64, 'Baseline (expected)');
     _writeImagePanel(buffer, result.actualBase64, 'Actual (test output)');
-    _writeImagePanel(
-      buffer,
-      result.diffBase64,
-      'Diff (magenta = changed)',
-    );
+    _writeImagePanel(buffer, result.diffBase64, 'Diff (magenta = changed)');
     buffer.writeln('</div>');
 
     buffer.writeln('</div>');
@@ -405,8 +421,9 @@ void generateReport(List<DiffResult> results, String outputDir) {
   buffer.writeln('</html>');
 
   Directory(outputDir).createSync(recursive: true);
-  File('$outputDir/golden_diff_report.html')
-      .writeAsStringSync(buffer.toString());
+  File(
+    '$outputDir/golden_diff_report.html',
+  ).writeAsStringSync(buffer.toString());
 }
 
 void _writeImagePanel(StringBuffer buf, String base64Data, String label) {
@@ -416,9 +433,7 @@ void _writeImagePanel(StringBuffer buf, String base64Data, String label) {
     buf.writeln('<p class="no-image">Image unavailable</p>');
   } else {
     // Clicking the thumbnail opens the full-size image.
-    buf.writeln(
-      '<a href="data:image/png;base64,$base64Data" target="_blank">',
-    );
+    buf.writeln('<a href="data:image/png;base64,$base64Data" target="_blank">');
     buf.writeln(
       '<img src="data:image/png;base64,$base64Data" '
       'alt="$label" class="thumbnail">',

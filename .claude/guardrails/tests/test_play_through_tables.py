@@ -31,6 +31,15 @@ sys.path.insert(0, str(FRAMES))
 import script  # noqa: E402
 
 
+def keyed(how, *args, **values):
+    """What the script looks for, walked without a browser: the copy key itself."""
+    with script.keys_only():
+        return how(*args, **values)
+
+
+TURNS = keyed(script.turns)
+
+
 def server_roles():
     """The server's role registry, loaded from its file (pure Python, no Django)."""
     module = by_path.load(ROLES, "onuw_roles", keep=True)
@@ -86,7 +95,8 @@ def played_nights(at, film):
         if at.guest:
             await script.guest_leg(Notes("guest", film), Bots(), at)
 
-    asyncio.run(both())
+    with script.keys_only():
+        asyncio.run(both())
     return log
 
 
@@ -129,8 +139,8 @@ class EveryNightTurnIsFilmed(unittest.TestCase):
             for role in table.roles():
                 with self.subTest(table=name, role=role):
                     self.assertTrue(
-                        role in script.TURNS or role in kinds,
-                        f"tool/phone_frames/script.py:{line_of('TURNS = {', 'script.py')}:"
+                        role in TURNS or role in kinds,
+                        f"tool/phone_frames/script.py:{line_of('def turns(', 'script.py')}:"
                         f" the phone is the {role} at `{name}` but TURNS has no taps"
                         " for it. Fix: add its night's taps to TURNS.",
                     )
@@ -181,8 +191,12 @@ class EachTable(unittest.TestCase):
 
         run = Notes("host", film=True)
         owners = script.TABLES["owners"]
-        asyncio.run(script.host_leg(run, script._NoTable(), owners, 1))
-        self.assertEqual(seen, [[f"={n} of 6"] for n in range(2, 7)])
+        with script.keys_only():
+            asyncio.run(script.host_leg(run, script._NoTable(), owners, 1))
+        count = [
+            ["=" + keyed(script.say, "TableCopy.seated", d=n, n=6)] for n in range(2, 7)
+        ]
+        self.assertEqual(seen, count)
 
     def test_a_phone_with_nothing_to_choose_films_the_bots_ending_its_night(self):
         for name, at in script.TABLES.items():
@@ -190,7 +204,7 @@ class EachTable(unittest.TestCase):
                 log = played_nights(at, film)
                 for still, start in nights(log):
                     mine = log[still][1].split(": night ")[1]
-                    if mine in script.TURNS:
+                    if mine in TURNS:
                         continue
                     with self.subTest(table=name, film=film, game=log[still][1]):
                         self.assertEqual(log[start - 1][0], "moment")
@@ -203,8 +217,7 @@ class EachTable(unittest.TestCase):
                 dealt = [mine, *theirs]
                 with self.subTest(table=name, game=mine):
                     self.assertTrue(
-                        any(r in script.TURNS for r in dealt)
-                        or dealt.count("Werewolf") == 1,
+                        any(r in TURNS for r in dealt) or dealt.count("Werewolf") == 1,
                         f"tool/phone_frames/tables.py:{line_of('TABLES = {')}: in"
                         f" `{name}`'s game of {mine} nobody dealt a card chooses at"
                         " night, so the night ends as it opens (its least window is"
@@ -225,11 +238,11 @@ class EachTable(unittest.TestCase):
                     if e[0] == "rest" and ": night " in e[1]
                 }:
                     away = [e for e in log if e[1:2] == (f"{tag}: {script.AWAY}",)]
-                    if mine not in script.TURNS or mine in script.FIRST_WINDOW:
+                    if mine not in TURNS or mine in script.FIRST_WINDOW:
                         with self.subTest(table=name, film=film, game=tag):
                             self.assertEqual(away, [])
                         continue
-                    last = f"{tag}: night {script.TURNS[mine][-1][0]}"
+                    last = f"{tag}: night {TURNS[mine][-1][0]}"
                     at_tap = next(i for i, e in enumerate(log) if e[1:2] == (last,))
                     with self.subTest(table=name, film=film, game=tag):
                         before = log[:at_tap]
@@ -238,16 +251,17 @@ class EachTable(unittest.TestCase):
                         )
                         self.assertIn(("bots",), before[started:])
                         self.assertEqual(
-                            log[at_tap][2:4], ((f"={script.RESULT}",), True)
+                            log[at_tap][2:4],
+                            (("=" + keyed(script.say, script.RESULT),), True),
                         )
                         self.assertEqual(
                             log[at_tap + 1],
                             (
                                 "tap",
                                 f"{tag}: {script.AWAY}",
-                                ("Ready to vote",),
+                                (keyed(script.say, "TalkCopy.readyToVote"),),
                                 True,
-                                f"^{script.RESULT}$",
+                                keyed(script.whole, script.RESULT),
                             ),
                         )
 

@@ -23,7 +23,7 @@ part of 'join_flow.dart';
 /// server has not refused (`AuthNotifier.createGuest`).
 
 @ProviderFor(JoinFlow)
-const joinFlowProvider = JoinFlowProvider._();
+final joinFlowProvider = JoinFlowProvider._();
 
 /// The ways in from 01, outside any widget so a screen that is swapped
 /// mid-way (the sign-in that comes first puts the app in the table's shell)
@@ -53,7 +53,7 @@ final class JoinFlowProvider
   ///   `/me/table/` is read to say so.
   /// The account step never makes a second account over a saved one the
   /// server has not refused (`AuthNotifier.createGuest`).
-  const JoinFlowProvider._()
+  JoinFlowProvider._()
     : super(
         from: null,
         argument: null,
@@ -100,8 +100,7 @@ abstract class _$JoinFlow extends $Notifier<JoinFlowState> {
   JoinFlowState build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<JoinFlowState, JoinFlowState>;
     final element =
         ref.element
@@ -111,6 +110,6 @@ abstract class _$JoinFlow extends $Notifier<JoinFlowState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

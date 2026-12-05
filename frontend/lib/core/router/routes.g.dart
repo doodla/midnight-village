@@ -8,8 +8,11 @@ part of 'routes.dart';
 
 List<RouteBase> get $appRoutes => [$homeRoute, $joinRoute, $gameRoute];
 
-RouteBase get $homeRoute =>
-    GoRouteData.$route(path: '/', factory: $HomeRoute._fromState);
+RouteBase get $homeRoute => GoRouteData.$route(
+  path: '/',
+  hasOverriddenOnExit: false,
+  factory: $HomeRoute._fromState,
+);
 
 mixin $HomeRoute on GoRouteData {
   static HomeRoute _fromState(GoRouterState state) => const HomeRoute();
@@ -31,8 +34,11 @@ mixin $HomeRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
-RouteBase get $joinRoute =>
-    GoRouteData.$route(path: '/join/:code', factory: $JoinRoute._fromState);
+RouteBase get $joinRoute => GoRouteData.$route(
+  path: '/join/:code',
+  hasOverriddenOnExit: false,
+  factory: $JoinRoute._fromState,
+);
 
 mixin $JoinRoute on GoRouteData {
   static JoinRoute _fromState(GoRouterState state) =>
@@ -58,8 +64,11 @@ mixin $JoinRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
-RouteBase get $gameRoute =>
-    GoRouteData.$route(path: '/game/:gameId', factory: $GameRoute._fromState);
+RouteBase get $gameRoute => GoRouteData.$route(
+  path: '/game/:gameId',
+  hasOverriddenOnExit: false,
+  factory: $GameRoute._fromState,
+);
 
 mixin $GameRoute on GoRouteData {
   static GameRoute _fromState(GoRouterState state) =>

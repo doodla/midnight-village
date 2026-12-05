@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderBase;
@@ -79,9 +79,11 @@ class UiHarness {
     // guest sign-up use this client; left at the dev `:8000` URL it fires
     // async `Connection refused` errors (dev backend isn't running) that
     // surface as flaky test failures even though the perspective loads fine.
-    apiClientProvider.overrideWithValue(
-      ApiClient(baseUrl: HarnessConfig.apiBaseUrl),
-    ),
+    apiClientProvider.overrideWith((ref) {
+      final client = ApiClient(baseUrl: HarnessConfig.apiBaseUrl);
+      ref.onDispose(client.close);
+      return client;
+    }),
     // Re-target the authenticated REST client at the harness backend. Keep the
     // real interceptor so the adopted token is injected per request.
     authenticatedClientProvider.overrideWith((ref) {
@@ -90,10 +92,12 @@ class UiHarness {
         unauthenticatedClient: ref.watch(apiClientProvider),
         onAuthFailure: () => ref.invalidate(authProvider),
       );
-      return AuthenticatedClient(
+      final client = AuthenticatedClient(
         baseUrl: HarnessConfig.apiBaseUrl,
         interceptor: interceptor,
       );
+      ref.onDispose(client.close);
+      return client;
     }),
     // A LIVE game socket, pointed at the harness backend with the Origin header
     // channels' OriginValidator demands (dart:io sends none): the events that
@@ -331,7 +335,10 @@ class UiHarness {
   ///    off by the last pump) inside `runAsync` BEFORE disposing the container,
   ///    so those futures complete against a live container rather than throwing
   ///    `UnmountedRefException` when they touch a disposed `ref`.
-  /// 3. Dispose the container (tears down providers + their resources).
+  /// 3. Dispose the container (tears down providers + their resources). Its
+  ///    HTTP clients close: an answer still under way lands, but its
+  ///    connection is closed, not pooled, so no keep-alive idle timer is armed
+  ///    after the drain below (one did, from a late answer, on Flutter 3.50).
   /// 4. Unmount again and advance the fake clock past every residual timer:
   ///    HTTP keep-alive idle timers (`_HttpClientConnection.startTimer`, 15 s
   ///    by default) and any heal or poll timer a late answer armed

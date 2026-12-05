@@ -51,6 +51,10 @@ class AuthenticatedClient {
 
   final Dio _dio;
 
+  /// Lets requests under way finish, then closes every connection instead of
+  /// keeping it for the next request (a kept one arms an idle timer).
+  void close() => _dio.close();
+
   /// How long a request waits to connect, and for its answer.
   static const timeout = Duration(seconds: 10);
 
