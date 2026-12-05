@@ -24,7 +24,7 @@ side by side (`tool/guardrail_run.py`); a Python file anywhere, the root `just c
 every commit.
 
 `just gate-full` runs every required GitHub check that can run here and names the ones only GitHub runs; a pass is
-recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). An old recipe name stays in
+recorded (`.claude/guardrails/tests/test_gate_full.py` holds it to the workflows). An old recipe name the root has stays in
 its folder as a stub in the `renamed` group, never falling back to the root's recipe of that name.
 
 ## GitHub: the wall (`.github/workflows/`)
@@ -47,18 +47,18 @@ side: "Backend Checks" needs its tests' job and the privacy cases' job (the tier
 | `Screens strict at 390` | `just screens 390 strict` |
 | `Integration Tests` | `just test-integration-ci` |
 | `End-to-end Harness` | `just test-harness` |
-| `Web page smoke` | `just try-it-check` |
+| `Web page smoke` | `just web-smoke` |
 | `Android build` | `just android-check` |
 <!-- end generated -->
 
 Not part of the wall: the release and live-check workflows, told in `docs/dev/deploy-vercel.md` and held by
 `.claude/guardrails/tests/test_workflows.py`.
 
-**The try-it links** (`docs/dev/deploy-vercel.md`, "The try-it links") are held by
-`test_try_it_build.py` (every file and hash of `frontend/build/web`, our worker filled in, around the try-it step; a
-stand-in Flutter in "Backend Checks", the real one in "Web page smoke"), `test_vercel_routes.py`
-(Vercel's own routing-utils on `frontend/vercel.json`) and `test_workflows.py` (one
-`/<link>/index.html` rewrite per link, before the app's).
+**The web build** (`docs/dev/deploy-vercel.md`, "The app") is held by `test_vercel_build.py`
+(`frontend/tool/vercel_build.sh` with a stand-in Flutter in "Backend Checks", the real one in "Web
+page smoke": a failed build, no `--wasm` build, our worker not filled in or the `/debug` toolbar fails the deploy),
+`test_vercel_routes.py` (Vercel's own routing-utils on `frontend/vercel.json`: isolated but for
+`/.well-known/` and `/app`) and, after each merge, `tool/deployed_drawing_thread.py`.
 
 **Words added.** `tool/words_added.py` (in `just guard-edits`): a copy class with more words
 than on main needs a line under `Words added` in the pull request's description

@@ -269,7 +269,7 @@ void main() {
       final settings = boot.indexOf('serviceWorkerSettings');
       expect(returning, isNonNegative);
       expect(settings, greaterThan(returning));
-      expect(boot, contains('_flutter.loader.load();'));
+      expect(boot, contains('mvLoad({});'));
       expect(boot, contains('window.mvStarted = function'));
       expect(
         File('lib/core/web/start_done_web.dart').readAsStringSync(),
