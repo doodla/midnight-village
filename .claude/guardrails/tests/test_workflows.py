@@ -793,12 +793,9 @@ class WorkflowPublishing(unittest.TestCase):
             "https://github.com/doodla/midnight-village/releases/download/"
             "android-latest/midnight-village.apk",
         )
-        # The single-page rewrite stays, last; Vercel answers redirects before rewrites.
-        # The ones before it are the try-it links' (/next/, ...), each to its own page.
-        *tried, rewrite = cfg["rewrites"]
+        # The single-page rewrite stays; Vercel answers redirects before rewrites.
+        (rewrite,) = cfg["rewrites"]
         self.assertEqual(rewrite["destination"], "/index.html")
-        for r in tried:
-            self.assertRegex(r["destination"], r"^/[a-z0-9-]+/index\.html$")
         # Which paths it takes (app routes only; a removed picture is a 404) is
         # judged on what Vercel compiles from the file: frontend/tool/web_smoke/
         # routes.test.cjs, run by "Web page smoke".

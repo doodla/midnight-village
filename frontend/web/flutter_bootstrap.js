@@ -8,6 +8,18 @@ window.addEventListener('flutter-first-frame', function () {
   if (launch) launch.remove();
 }, { once: true });
 
+// Flutter's loader runs the WebAssembly build where the browser can and the
+// JavaScript one elsewhere. A WebAssembly build that fails to start, before
+// its first picture, starts the JavaScript one in its place at once, so the
+// page never stays on the launch mark.
+function mvLoad(settings) {
+  _flutter.loader.load(settings).catch(function (error) {
+    if (!document.getElementById('launch')) return;
+    console.warn('The WebAssembly build did not start; starting the JavaScript build.', error);
+    _flutter.loader.load({ config: { renderer: 'canvaskit' } });
+  });
+}
+
 // Flutter's service worker serves repeat visits from its cache. This script
 // is inlined in index.html (which the worker always fetches from the network
 // first), so it always knows this build's version.
@@ -19,16 +31,14 @@ window.addEventListener('flutter-first-frame', function () {
     // build's (the usual open), there is nothing to wait for; after a deploy
     // the worker is updated first (Flutter's loader, at most 4 s), so the new
     // build loads, not the one in the cache.
-    _flutter.loader.load({
-      serviceWorkerSettings: { serviceWorkerVersion: version }
-    });
+    mvLoad({ serviceWorkerSettings: { serviceWorkerVersion: version } });
     return;
   }
   // A first visit: the app loads at once, nothing waited for. The worker,
   // for the next visits, is registered once the app's own start is in (its
   // first picture and the secrets' art: lib/core/web/start_done_web.dart
   // calls this), since installing it downloads the app again.
-  _flutter.loader.load();
+  mvLoad({});
   if (workers && version) {
     window.mvStarted = function () {
       window.mvStarted = undefined;
