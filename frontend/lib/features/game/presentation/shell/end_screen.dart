@@ -56,8 +56,9 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   deal straight after it lands on 04 from the lobby's `game_started`
 ///   (the host's own answer seats the host with its lobby).
 /// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
-/// - Until the results arrive: the board's own frame, empty, and the wait,
-///   its lantern out while their fetch is failing ([EndWaiting]).
+/// - Until the results arrive: the board's own picture over it and the
+///   wait hung below it, its lantern out while their fetch is failing
+///   ([EndWaiting]); the board stands up there when they come.
 class EndScreen extends ConsumerStatefulWidget {
   const EndScreen({super.key, required this.gameId, required this.game});
 

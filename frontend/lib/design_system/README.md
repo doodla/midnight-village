@@ -57,6 +57,8 @@ its line out.
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the gallows rise, and
   the village goes as one to the band the end board tells it (`SkyHome`), where the board's own sky takes over.
+- Data that comes to a waiting frame at rest stands up on it (`SceneSwitcher.lands`): the screen's own parts, the board
+  first, the header after, the ground last. A screen opts in in `TableChanges.landsOn`; the others come in in place.
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
 ## Sound and the field recorder

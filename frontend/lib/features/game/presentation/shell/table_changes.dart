@@ -152,7 +152,7 @@ abstract final class TableChanges {
   /// short way on (`SkyStage`). In front of it the vote's board stands as
   /// one piece, then its rows from the bottom up, the header last; its
   /// ground comes in once they are up. The vote's data late, its waiting
-  /// frame stands instead and the vote comes in place.
+  /// frame stands instead and the vote stands on it when it comes ([lands]).
   static const voteOpens = PhaseChange(
     'vote_opens',
     lasts: Motion.voteOpens,
@@ -193,9 +193,9 @@ abstract final class TableChanges {
   /// stand on the skyline (`SkyStage`). The end board stands as one piece in
   /// front of the village, which goes as one to the band over it; then the
   /// board's header (its roof and furled banner); its ground comes in last,
-  /// where the village has come to rest. The board's reveal starts once the
-  /// board is up. The results late, the board's waiting frame stands instead
-  /// and the board comes in place.
+  /// as the village comes to rest. The board's reveal starts once the board
+  /// is up. The results late, the board's waiting frame stands instead and
+  /// the board stands on it when they come ([lands]).
   static const voteEnds = PhaseChange(
     'vote_ends',
     lasts: Motion.voteEnds,
@@ -203,8 +203,8 @@ abstract final class TableChanges {
     beats: [
       ..._folds,
       Beat.land(
-        at: Motion.voteGround,
-        length: Motion.groundArrives,
+        at: Motion.endGround,
+        length: Motion.endGroundFor,
         parts: [ScreenPart.ground],
       ),
       Beat.land(
@@ -223,6 +223,59 @@ abstract final class TableChanges {
       ),
     ],
   );
+
+  /// A held screen's data landing on its waiting frame at rest ([landsOn]):
+  /// the wait folds flat as at a change, and from the frame the data lands
+  /// the screen's board stands as one piece, then its other parts from the
+  /// bottom up, the header after; its ground comes in last, over the
+  /// waiting frame's, which stays. No sky: the frame is already there.
+  static const lands = PhaseChange(
+    'lands',
+    lasts: Motion.lands,
+    beats: [
+      Beat.leave(
+        length: Motion.fold,
+        parts: [Marked()],
+        stagger: Motion.foldStagger,
+        move: PartMove.fold,
+        curve: Motion.fall,
+      ),
+      Beat.land(
+        length: Motion.boardStand,
+        parts: [ScreenPart.board],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
+      Beat.land(
+        at: Motion.landParts,
+        length: Motion.cardStand,
+        parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.landHeader,
+        length: Motion.cardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.landGround,
+        length: Motion.groundArrives,
+        parts: [ScreenPart.ground],
+      ),
+    ],
+  );
+
+  /// The screens whose data stands up by [lands] when it comes to their
+  /// waiting frame at rest; on any other the data comes in in place.
+  static const landsOn = {AppScreen.vote, AppScreen.end};
+
+  /// How a held [screen]'s data lands on its waiting frame at rest, or null:
+  /// in place.
+  static PhaseChange? landing(AppScreen? screen) =>
+      landsOn.contains(screen) ? lands : null;
 
   /// The arriving screen's ground at the dawn and the nightfall: in at the
   /// end, once its parts are up.

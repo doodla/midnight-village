@@ -16,8 +16,8 @@ import '../../../helpers/shell_setup.dart';
 // real shell, each a scene over its own stage ([Motion.voteOpens],
 // [Motion.voteEnds]): something moves in every frame, the arriving screen
 // is all that is left at the end, a touch finishes it, reduce motion is a
-// cut, late data lands on the arriving screen's own waiting frame and a
-// phase change in the middle ends it.
+// cut, late data lands on the arriving screen's own waiting frame and stands
+// up there, and a phase change in the middle ends it.
 
 const _ms = Duration(milliseconds: 1);
 
@@ -113,6 +113,19 @@ Future<void> _movesEveryFrame(WidgetTester tester, Duration length) async {
   }
 }
 
+/// The held data released: [screen] stands up over [wait] from the frame it
+/// comes (`TableChanges.lands`), moving in every frame, and is all that is
+/// left once it is up.
+Future<void> _lands(WidgetTester tester, Finder screen, Finder wait) async {
+  await _begun(tester, screen);
+  expect(wait, findsOneWidget, reason: 'the waiting frame, under it');
+  await _movesEveryFrame(tester, Motion.lands);
+  await tester.pump(Motion.lands);
+  await tester.pump();
+  expect(wait, findsNothing);
+  expect(screen, findsOneWidget);
+}
+
 void main() {
   group('the vote opens', () {
     testWidgets('runs for Motion.voteOpens over its own stage and leaves '
@@ -163,7 +176,7 @@ void main() {
     });
 
     testWidgets('the vote\'s /me/ late: the scene lands on its waiting '
-        'frame, and the vote comes in place', (tester) async {
+        'frame, and the vote stands up on it', (tester) async {
       final s = await _atTalk(tester);
       final held = s.http.hold(
         method: 'GET',
@@ -177,8 +190,7 @@ void main() {
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(VoteWait), findsOneWidget);
       held.releaseAll();
-      await s.settle(tester);
-      expect(find.byType(VoteScreen), findsOneWidget);
+      await _lands(tester, find.byType(VoteScreen), find.byType(VoteWait));
       expect(find.byType(SkyStage), findsNothing);
       await s.close(tester);
     });
@@ -279,7 +291,7 @@ void main() {
     });
 
     testWidgets('the results late: the scene lands on the end board\'s '
-        'waiting frame, and the board comes in place', (tester) async {
+        'waiting frame, and the board stands up on it', (tester) async {
       final (s, results) = await _atVote(tester);
       final held = s.http.hold(
         method: 'GET',
@@ -293,8 +305,7 @@ void main() {
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(EndWaiting), findsOneWidget);
       held.releaseAll();
-      await s.settle(tester);
-      expect(find.byType(EndBoardView), findsOneWidget);
+      await _lands(tester, find.byType(EndBoardView), find.byType(EndWaiting));
       expect(find.byType(SkyStage), findsNothing);
       await s.close(tester);
     });

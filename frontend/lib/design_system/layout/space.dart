@@ -234,7 +234,8 @@ abstract final class Motion {
   /// and the birds come ([birdsCome]); the village goes to its place over
   /// the board ([duskHome]). The board stands from [endStand] over
   /// [boardStand], its header from [endHeader] over [cardStand]; its ground
-  /// comes in from [voteGround].
+  /// comes in from [endGround] to the end, slow enough that a waiting frame,
+  /// all ground under the band, darkens without a step.
   static const sunSets = Interval(
     250 / _voteEnds,
     1100 / _voteEnds,
@@ -267,6 +268,20 @@ abstract final class Motion {
   );
   static const endStand = Duration(milliseconds: 1250);
   static const endHeader = Duration(milliseconds: 1650);
+  static const endGround = Duration(milliseconds: _endGround);
+  static const _endGround = 1600;
+  static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
+
+  /// A held screen's data landing on its waiting frame at rest
+  /// (`TableChanges.lands`), from the frame it lands: the board stands at
+  /// once over [boardStand], the screen's other parts from [landParts], its
+  /// header from [landHeader], each over [cardStand]; its ground comes in
+  /// from [landGround] over [groundArrives]. The dawn's landing, its beats
+  /// as far apart. A touch ends it.
+  static const lands = Duration(milliseconds: 700);
+  static const landParts = Duration(milliseconds: 250);
+  static const landHeader = Duration(milliseconds: 400);
+  static const landGround = Duration(milliseconds: 530);
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will

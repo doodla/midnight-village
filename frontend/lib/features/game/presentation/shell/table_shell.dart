@@ -59,7 +59,8 @@ import 'your_card_screen.dart';
 ///   first frame: the touch settles the change
 ///   and is the press of what it lands on; nothing waits for any of it. A
 ///   screen whose `/me/` is loading is the change's destination, held: its
-///   data swaps in in place.
+///   data stands up on its frame from when it comes (09 and the end board
+///   at rest by [TableChanges.lands]; on the others it comes in in place).
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`), its
 ///   lantern out with "Try again" when that fetch fails (it is retried until
@@ -336,6 +337,7 @@ class _TableShellState extends ConsumerState<TableShell>
                 stage: stage,
                 held: held,
                 changeBetween: changeBetween,
+                lands: (stage) => TableChanges.landing(stage.screen),
                 // Every card of the game, on every screen of it, has the
                 // game's one back; the screens that are not a game's (01 to
                 // 03) the fallback.
@@ -365,7 +367,7 @@ class _TableShellState extends ConsumerState<TableShell>
 
   /// The last player whose `/me/` came, and how many times it has changed
   /// to another: a screen waiting for its `/me/` keeps the key it will have
-  /// when the `/me/` comes, so its data swaps in in place.
+  /// when the `/me/` comes, so its data lands on the same screen.
   Object? _player;
   var _phone = 0;
 
@@ -443,7 +445,7 @@ class _TableShellState extends ConsumerState<TableShell>
       // The results being read are one wait, however many answers (`/me/`,
       // then the results) come before them: one key, so the wait is not
       // crossfaded into itself (its sign would blink). It is the board's own
-      // frame, held: the board comes in in place.
+      // frame, held: the board stands up on it (`TableChanges.lands`).
       AppScreen.end when gameId != null => (
         end?.outcome == null ? '${shown.screen.name}|$gameId|wait' : key,
         EndScreen(gameId: gameId, game: end),
@@ -457,7 +459,8 @@ class _TableShellState extends ConsumerState<TableShell>
         TalkWait(failing: failing, onRetry: onRetry),
         true,
       ),
-      // 09 while its `/me/` loads: its own frame, the band and the headline.
+      // 09 while its `/me/` loads: its own frame, the band and the headline;
+      // the vote stands up on it (`TableChanges.lands`).
       AppScreen.vote => (
         key,
         VoteWait(failing: failing, onRetry: onRetry),

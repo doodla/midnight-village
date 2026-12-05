@@ -29,11 +29,13 @@ export '../feel/phase_change.dart' show PhaseChange;
 /// hinge or one fade of a layer already painted.
 ///
 /// - [held]: the arriving screen's data is not there yet. Its waiting frame
-///   is what arrives, and the data swaps in place (no second fade). The data
-///   naming another screen than the one held for, the change lands on that
-///   one when the change to it is the same; else it settles on the frame and
-///   plays the change from there to that screen. At rest, held, the data
-///   naming another screen comes in in place too.
+///   is what arrives; data that comes during the change stands its parts up
+///   from the frame it comes. The data naming another screen than the one
+///   held for, the change lands on that one when the change to it is the
+///   same; else it settles on the frame and plays the change from there to
+///   that screen. At rest, held, the data plays the change [lands] declares
+///   for the screen it names, from the frame it comes; none, it comes in in
+///   place.
 /// - The stage going back to the screen the change left (the server
 ///   refusing): the change runs back from where it is.
 /// - [late]: how far into this change the table already is; a phone that
@@ -49,6 +51,7 @@ class SceneSwitcher<T> extends StatefulWidget {
     required this.child,
     required this.changeBetween,
     this.held = false,
+    this.lands,
     this.late = Duration.zero,
   });
 
@@ -58,6 +61,10 @@ class SceneSwitcher<T> extends StatefulWidget {
   final Widget child;
   final PhaseChange Function(T from, T to) changeBetween;
   final bool held;
+
+  /// How the data of a held screen [stage] stands up on its waiting frame at
+  /// rest; null, or none given: it comes in in place.
+  final PhaseChange? Function(T stage)? lands;
   final Duration late;
 
   /// Decodes the layers of 04's header (the night's village) at the size its
@@ -190,6 +197,19 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
     final run = _run;
+    if (run == null && old.held && !widget.held) {
+      final lands = widget.lands?.call(widget.stage);
+      final leaving = _key;
+      _key = GlobalKey();
+      if (lands == null ||
+          Motion.within(context, Motion.settle) == Duration.zero) {
+        return;
+      }
+      _play(lands, from: old.stage, to: widget.stage, fromKey: leaving)
+        ..kept = old.child
+        ..go();
+      return;
+    }
     if (old.stage == widget.stage) return;
     if (run != null && old.stage == run.shown && widget.stage == run.other) {
       run
@@ -208,10 +228,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         ..toKey = GlobalKey();
       return;
     }
-    if (run == null && old.held && !widget.held) {
-      _key = GlobalKey();
-      return;
-    }
     final leaving = _settle();
     final change = widget.changeBetween(old.stage, widget.stage);
     final reduce = Motion.within(context, Motion.settle) == Duration.zero;
@@ -225,19 +241,14 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     }
     final forward = change.backwards ? change.reversed : change;
     final arriving = GlobalKey();
-    final next = _Run<T>(
-      this,
+    final next = _play(
       forward,
-      length: forward.length,
       from: change.backwards ? widget.stage : old.stage,
       to: change.backwards ? old.stage : widget.stage,
       fromKey: change.backwards ? arriving : leaving,
       toKey: change.backwards ? leaving : arriving,
       back: change.backwards,
     )..kept = old.child;
-    _run = next;
-    Perf.recorder.moving(_moves, change.name);
-    next.controller.addStatusListener((status) => _status(next, status));
     if (next.back) {
       next.controller.value = 1;
     } else if (late > Duration.zero) {
@@ -245,6 +256,32 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
           forward.landsAt.inMicroseconds / forward.length.inMicroseconds;
     }
     next.go();
+  }
+
+  /// [change] in motion from [from]'s screen to [to]'s, not yet going;
+  /// [toKey] none: the shown screen's own.
+  _Run<T> _play(
+    PhaseChange change, {
+    required T from,
+    required T to,
+    required GlobalKey fromKey,
+    GlobalKey? toKey,
+    bool back = false,
+  }) {
+    final next = _Run<T>(
+      this,
+      change,
+      length: change.length,
+      from: from,
+      to: to,
+      fromKey: fromKey,
+      toKey: toKey ?? _key,
+      back: back,
+    );
+    _run = next;
+    Perf.recorder.moving(_moves, change.name);
+    next.controller.addStatusListener((status) => _status(next, status));
+    return next;
   }
 
   @override
