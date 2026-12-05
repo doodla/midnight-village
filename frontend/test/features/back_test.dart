@@ -4,7 +4,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/router/back_policy.dart';
@@ -172,7 +172,7 @@ AppScreen? _screen(WidgetTester tester) {
   final container = ProviderScope.containerOf(
     tester.element(find.byType(HomeGate)),
   );
-  if (!container.exists(tableScreenProvider)) return null;
+  if (!container.read(tableScreenProvider.exists)) return null;
   return container.read(tableScreenProvider).value?.screen;
 }
 

@@ -11,7 +11,7 @@ part of 'auth_notifier.dart';
 /// Provides the API client.
 
 @ProviderFor(apiClient)
-const apiClientProvider = ApiClientProvider._();
+final apiClientProvider = ApiClientProvider._();
 
 /// Provides the API client.
 
@@ -19,7 +19,7 @@ final class ApiClientProvider
     extends $FunctionalProvider<ApiClient, ApiClient, ApiClient>
     with $Provider<ApiClient> {
   /// Provides the API client.
-  const ApiClientProvider._()
+  ApiClientProvider._()
     : super(
         from: null,
         argument: null,
@@ -58,7 +58,7 @@ String _$apiClientHash() => r'90c807f03b90249684265cc91739139c2c89eeb9';
 /// read ([TokenStorage]).
 
 @ProviderFor(tokenStorage)
-const tokenStorageProvider = TokenStorageProvider._();
+final tokenStorageProvider = TokenStorageProvider._();
 
 /// Provides the token storage: the session's tokens, held in memory once
 /// read ([TokenStorage]).
@@ -68,7 +68,7 @@ final class TokenStorageProvider
     with $Provider<TokenStorage> {
   /// Provides the token storage: the session's tokens, held in memory once
   /// read ([TokenStorage]).
-  const TokenStorageProvider._()
+  TokenStorageProvider._()
     : super(
         from: null,
         argument: null,
@@ -106,7 +106,7 @@ String _$tokenStorageHash() => r'd80620ed4fcc8328583d0e00a6d7a65a5af56056';
 /// Provides the user storage.
 
 @ProviderFor(userStorage)
-const userStorageProvider = UserStorageProvider._();
+final userStorageProvider = UserStorageProvider._();
 
 /// Provides the user storage.
 
@@ -114,7 +114,7 @@ final class UserStorageProvider
     extends $FunctionalProvider<UserStorage, UserStorage, UserStorage>
     with $Provider<UserStorage> {
   /// Provides the user storage.
-  const UserStorageProvider._()
+  UserStorageProvider._()
     : super(
         from: null,
         argument: null,
@@ -152,7 +152,7 @@ String _$userStorageHash() => r'ee46eb5d1e89c58e6e430d8f0dbfc73d34944924';
 /// Provides the auth service.
 
 @ProviderFor(authService)
-const authServiceProvider = AuthServiceProvider._();
+final authServiceProvider = AuthServiceProvider._();
 
 /// Provides the auth service.
 
@@ -160,7 +160,7 @@ final class AuthServiceProvider
     extends $FunctionalProvider<AuthService, AuthService, AuthService>
     with $Provider<AuthService> {
   /// Provides the auth service.
-  const AuthServiceProvider._()
+  AuthServiceProvider._()
     : super(
         from: null,
         argument: null,
@@ -198,7 +198,7 @@ String _$authServiceHash() => r'36a036816d4bcbf1c7e30dce4d5ccfd86fd0fd70';
 /// Provides the auth repository.
 
 @ProviderFor(authRepository)
-const authRepositoryProvider = AuthRepositoryProvider._();
+final authRepositoryProvider = AuthRepositoryProvider._();
 
 /// Provides the auth repository.
 
@@ -206,7 +206,7 @@ final class AuthRepositoryProvider
     extends $FunctionalProvider<AuthRepository, AuthRepository, AuthRepository>
     with $Provider<AuthRepository> {
   /// Provides the auth repository.
-  const AuthRepositoryProvider._()
+  AuthRepositoryProvider._()
     : super(
         from: null,
         argument: null,
@@ -249,7 +249,7 @@ String _$authRepositoryHash() => r'833c3aaef5bca9ba35799a3c74f84a55afaa6f2d';
 /// resets auth state to unauthenticated.
 
 @ProviderFor(authenticatedClient)
-const authenticatedClientProvider = AuthenticatedClientProvider._();
+final authenticatedClientProvider = AuthenticatedClientProvider._();
 
 /// Provides the authenticated HTTP client with JWT injection and auto-refresh.
 ///
@@ -272,7 +272,7 @@ final class AuthenticatedClientProvider
   /// 401 responses by refreshing the access token. On refresh failure, the
   /// interceptor signals auth failure by invalidating [authProvider], which
   /// resets auth state to unauthenticated.
-  const AuthenticatedClientProvider._()
+  AuthenticatedClientProvider._()
     : super(
         from: null,
         argument: null,
@@ -320,7 +320,7 @@ String _$authenticatedClientHash() =>
 /// the saved account (it is gone) signs out.
 
 @ProviderFor(AuthNotifier)
-const authProvider = AuthNotifierProvider._();
+final authProvider = AuthNotifierProvider._();
 
 /// Manages authentication state.
 ///
@@ -342,7 +342,7 @@ final class AuthNotifierProvider
   /// answers; meanwhile the state stays [AuthInitial] (`unanswered`), never
   /// "signed out", so no screen offers a new account. Only the server refusing
   /// the saved account (it is gone) signs out.
-  const AuthNotifierProvider._()
+  AuthNotifierProvider._()
     : super(
         from: null,
         argument: null,
@@ -385,8 +385,7 @@ abstract class _$AuthNotifier extends $Notifier<AuthState> {
   AuthState build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AuthState, AuthState>;
     final element =
         ref.element
@@ -396,6 +395,6 @@ abstract class _$AuthNotifier extends $Notifier<AuthState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

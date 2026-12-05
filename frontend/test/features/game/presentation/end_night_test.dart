@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -154,8 +154,9 @@ void main() {
     Offset board() => tester.getTopLeft(find.byType(BoardFrame));
     final settled = {
       for (final e in find.byType(BoardCard).evaluate())
-        if ((e.widget as BoardCard).name case final name?)
-          name: tester.getRect(find.byWidget(e.widget)).shift(-board()),
+        ?(e.widget as BoardCard).name: tester
+            .getRect(find.byWidget(e.widget))
+            .shift(-board()),
     };
     final day = _banner(tester);
     await _tapScrap(tester, EndCopy.whatHappened);

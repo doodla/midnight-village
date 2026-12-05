@@ -6,9 +6,9 @@
 // pushes no name or pile the whole width shows out of view (under the board's
 // fade); held, it is drawn, where it stands at rest.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';

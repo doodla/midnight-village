@@ -11,7 +11,7 @@ part of 'debug_providers.dart';
 /// The §D2 explicit-per-player-token client used by the toolbar.
 
 @ProviderFor(debugApiClient)
-const debugApiClientProvider = DebugApiClientProvider._();
+final debugApiClientProvider = DebugApiClientProvider._();
 
 /// The §D2 explicit-per-player-token client used by the toolbar.
 
@@ -19,7 +19,7 @@ final class DebugApiClientProvider
     extends $FunctionalProvider<DebugApiClient, DebugApiClient, DebugApiClient>
     with $Provider<DebugApiClient> {
   /// The §D2 explicit-per-player-token client used by the toolbar.
-  const DebugApiClientProvider._()
+  DebugApiClientProvider._()
     : super(
         from: null,
         argument: null,
@@ -64,7 +64,7 @@ String _$debugApiClientHash() => r'b4528bb875e1acdf3a1db4a08b9d57e8223a0a5e';
 /// previous player's `/me/`, `/me/table/` and local steps.
 
 @ProviderFor(debugTableController)
-const debugTableControllerProvider = DebugTableControllerProvider._();
+final debugTableControllerProvider = DebugTableControllerProvider._();
 
 /// The §D1 table controller, wired to the real auth notifier, the game's
 /// socket providers (`game_socket.dart`) and the game's state.
@@ -91,7 +91,7 @@ final class DebugTableControllerProvider
   /// `gameConnectionStateProvider` so the prior player's socket is disposed and
   /// the new player's attaches (exactly one live socket), and drops the
   /// previous player's `/me/`, `/me/table/` and local steps.
-  const DebugTableControllerProvider._()
+  DebugTableControllerProvider._()
     : super(
         from: null,
         argument: null,

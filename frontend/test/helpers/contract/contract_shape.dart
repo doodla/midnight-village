@@ -244,8 +244,7 @@ List<String> _check(
   for (final MapEntry(key: path, value: part) in parts.entries) {
     final pool = _pools['$key>$path'] ??= [
       for (final s in samples)
-        for (final v in _at(s, path))
-          if (v != null) v,
+        for (final v in _at(s, path)) ?v,
     ];
     for (final value in _at(payload, path)) {
       if (value == null) continue;

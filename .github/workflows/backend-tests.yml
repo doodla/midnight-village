@@ -83,7 +83,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # The database's own log is dumped at the end of the job, errors our tests cause
       # on purpose included, and buried what failed. It keeps quiet here.
@@ -94,12 +94,12 @@ jobs:
             -c "SELECT pg_reload_conf()"
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
@@ -183,7 +183,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Quiet the database's own log
         run: |
@@ -192,12 +192,12 @@ jobs:
             -c "SELECT pg_reload_conf()"
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 

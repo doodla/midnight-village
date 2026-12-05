@@ -13,7 +13,7 @@ part of 'card_back_provider.dart';
 /// screen gallery can pin it (`test_screens/`); nothing else overrides it.
 
 @ProviderFor(gameCardBack)
-const gameCardBackProvider = GameCardBackFamily._();
+final gameCardBackProvider = GameCardBackFamily._();
 
 /// The card back of game [gameId]: one for the whole game and every phone at
 /// the table (`CardBack.forGame`, from the game's id). A provider only so the
@@ -25,7 +25,7 @@ final class GameCardBackProvider
   /// The card back of game [gameId]: one for the whole game and every phone at
   /// the table (`CardBack.forGame`, from the game's id). A provider only so the
   /// screen gallery can pin it (`test_screens/`); nothing else overrides it.
-  const GameCardBackProvider._({
+  GameCardBackProvider._({
     required GameCardBackFamily super.from,
     required String super.argument,
   }) : super(
@@ -84,7 +84,7 @@ String _$gameCardBackHash() => r'd2b4676c307e2c51f1df392bdf4d07b1416bb2f0';
 
 final class GameCardBackFamily extends $Family
     with $FunctionalFamilyOverride<CardBack, String> {
-  const GameCardBackFamily._()
+  GameCardBackFamily._()
     : super(
         retry: null,
         name: r'gameCardBackProvider',
@@ -109,7 +109,7 @@ final class GameCardBackFamily extends $Family
 /// provider only so the screen gallery can pin it.
 
 @ProviderFor(gameWerewolfPortrait)
-const gameWerewolfPortraitProvider = GameWerewolfPortraitFamily._();
+final gameWerewolfPortraitProvider = GameWerewolfPortraitFamily._();
 
 /// The Werewolf's portrait in game [gameId]: one for the whole game and every
 /// phone at the table (`WerewolfPortrait.forGame`, from the game's id). A
@@ -126,7 +126,7 @@ final class GameWerewolfPortraitProvider
   /// The Werewolf's portrait in game [gameId]: one for the whole game and every
   /// phone at the table (`WerewolfPortrait.forGame`, from the game's id). A
   /// provider only so the screen gallery can pin it.
-  const GameWerewolfPortraitProvider._({
+  GameWerewolfPortraitProvider._({
     required GameWerewolfPortraitFamily super.from,
     required String super.argument,
   }) : super(
@@ -186,7 +186,7 @@ String _$gameWerewolfPortraitHash() =>
 
 final class GameWerewolfPortraitFamily extends $Family
     with $FunctionalFamilyOverride<WerewolfPortrait, String> {
-  const GameWerewolfPortraitFamily._()
+  GameWerewolfPortraitFamily._()
     : super(
         retry: null,
         name: r'gameWerewolfPortraitProvider',

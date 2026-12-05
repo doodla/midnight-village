@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -182,6 +183,11 @@ class DrawnFrom(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, r"tool/flutter_sdk\.sh 7\.0\.9"):
                 self.drawn.flutter_for("7.0.9")
 
+    def test_a_pin_the_reader_refuses_stops_the_drawing(self):
+        self.assertIsNone(self.drawn.pinned("name: app\n"))
+        with self.assertRaisesRegex(RuntimeError, "must pin one exact Flutter"):
+            self.drawn.pinned("name: app\nenvironment:\n  flutter: stable\n")
+
     def test_main_s_key_follows_the_flutter_main_pins(self):
         look = "import 'screen_catalogue.dart';\n"
         sdks = Path(self.tmp.name) / "sdks"
@@ -321,6 +327,54 @@ class Reached(unittest.TestCase):
         )
         self.assertIn("Seen by players, not drawable here", "\n".join(said))
         self.assertIn("`frontend/tool/vercel_build.sh`", "\n".join(said))
+
+    def test_each_checkout_is_drawn_by_the_flutter_it_pins(self):
+        """draw() runs the Flutter the drawn checkout's own pubspec pins: main's side
+        by main's pin, this change's by its own."""
+        drawn = self.pictures.drawn_from
+        sdks = Path(self.tmp.name) / "sdks"
+        drawn.FLUTTER = {"flutter": ("7.2.0", "rev-7.2.0")}
+        ran = []
+
+        class Finished:
+            returncode = 0
+
+            def __init__(self, argv, **_):
+                ran.append(argv[0])
+
+            def wait(self, timeout=None):
+                return 0
+
+        for pin in ("7.1.0", "7.2.0"):
+            flutter = sdks / pin / "bin" / "flutter"
+            flutter.parent.mkdir(parents=True, exist_ok=True)
+            flutter.write_text("")
+            checkout = Path(self.tmp.name) / f"checkout-{pin}"
+            (checkout / "frontend").mkdir(parents=True)
+            (checkout / "frontend" / "pubspec.yaml").write_text(
+                f"name: app\nenvironment:\n  flutter: {pin}\n"
+            )
+            with (
+                mock.patch.dict(os.environ, {"FLUTTER_SDKS": str(sdks)}),
+                mock.patch.object(
+                    self.pictures,
+                    "subprocess",
+                    types.SimpleNamespace(
+                        Popen=Finished,
+                        STDOUT=subprocess.STDOUT,
+                        TimeoutExpired=subprocess.TimeoutExpired,
+                    ),
+                ),
+            ):
+                out = checkout / "out"
+                self.assertTrue(
+                    self.pictures.draw(checkout, ["09-vote"], 1, 1, out, "x")
+                )
+        self.assertEqual(
+            ran,
+            [str(sdks / "7.1.0" / "bin" / "flutter"), "flutter"],
+            "the 7.1.0 checkout runs its own SDK; the one pinned like `flutter` runs it",
+        )
 
     def test_main_s_key_holds_how_main_is_drawn(self):
         self.pictures.drawn_from.FLUTTER = {"flutter": ("7.1.0", "rev-7.1.0")}

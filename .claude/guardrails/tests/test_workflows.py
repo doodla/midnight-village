@@ -285,8 +285,41 @@ class FlutterPin(unittest.TestCase):
         )
 
     def test_the_scripts_that_fetch_flutter_use_the_reader(self):
+        """Each script's one FLUTTER_VERSION line, run as the script runs it: the pin
+        it reads is the reader's, and a broken pin stops it (no fallback version)."""
         for script in ("frontend/tool/vercel_build.sh", "tool/bootstrap_container.sh"):
-            self.assertIn("flutter_pin.sh", (ROOT / script).read_text(), script)
+            lines = re.findall(r"(?m)^FLUTTER_VERSION=.*$", (ROOT / script).read_text())
+            self.assertEqual(len(lines), 1, f"{script}: one FLUTTER_VERSION line")
+            with tempfile.TemporaryDirectory() as tmp:
+                frontend = Path(tmp) / "frontend"
+                (frontend / "tool").mkdir(parents=True)
+                shutil.copy2(self.READER, frontend / "tool" / "flutter_pin.sh")
+                pubspec = frontend / "pubspec.yaml"
+
+                def run(
+                    text: str, line=lines[0], here=frontend, pubspec=pubspec
+                ) -> subprocess.CompletedProcess:
+                    pubspec.write_text(text)
+                    return subprocess.run(
+                        [
+                            "bash",
+                            "-c",
+                            f'set -euo pipefail; root="{here.parent}"; {line};'
+                            ' echo "$FLUTTER_VERSION"',
+                        ],
+                        cwd=here,
+                        capture_output=True,
+                        text=True,
+                    )
+
+                good = run("name: app\nenvironment:\n  flutter: 9.9.9\n")
+                self.assertEqual(
+                    good.stdout.strip(), "9.9.9", f"{script}: {good.stderr}"
+                )
+                broken = run("name: app\nenvironment:\n  flutter: stable\n")
+                self.assertNotEqual(
+                    broken.returncode, 0, f"{script} goes on past a broken pin"
+                )
 
     def test_the_sdk_root_is_the_one_flutter_runs_here(self):
         """tool/flutter_root.sh names the SDK `flutter` runs: through the shim, the
@@ -375,6 +408,13 @@ class FlutterPin(unittest.TestCase):
                 env={**env, "FLUTTER_SHIM_ROOT": "1"},
             )
             self.assertEqual(done.stdout.strip(), "/opt/flutter", done.stderr)
+            # an SDK whose own bin/flutter is the shim stops, never runs itself for ever
+            looping = base / "sdks" / "9.9.7" / "bin"
+            looping.mkdir(parents=True)
+            (looping / "flutter").symlink_to(ROOT / "tool" / "flutter_shim.sh")
+            loop = run("9.9.7")
+            self.assertNotEqual(loop.returncode, 0)
+            self.assertIn("is this shim", loop.stderr)
 
     def test_an_sdk_already_in_place_is_not_fetched_again(self):
         with tempfile.TemporaryDirectory() as tmp:

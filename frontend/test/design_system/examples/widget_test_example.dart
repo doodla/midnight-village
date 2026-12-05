@@ -13,7 +13,7 @@
 //   3. Find it by text or semantics, as a player (or a screen reader) would.
 //   4. Test each state that matters: enabled, disabled, busy, picked.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -102,7 +102,7 @@ void main() {
 
         expect(
           tester.getSemantics(find.widgetWithText(PlayerRow, 'Ben')),
-          containsSemantics(isButton: true, isSelected: true),
+          isSemantics(isButton: true, isSelected: true),
         );
         semantics.dispose();
       });

@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -36,7 +36,10 @@ void main() {
     final (width, data) = bytes;
 
     final code = QrImage(
-      QrCode.fromData(data: link, errorCorrectLevel: QrErrorCorrectLevel.M),
+      QrCode(
+        payload: QrPayload.fromString(link),
+        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      ),
     );
     final count = code.moduleCount + 2 * QrPicture.quietModules;
     final module = width / count;

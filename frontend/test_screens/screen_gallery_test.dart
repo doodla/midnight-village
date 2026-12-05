@@ -1,7 +1,7 @@
 // Proves the gallery's detector: what goes wrong on a screen is reported, and
 // a screen that cannot be built is a failure, not a picture. Runs with
 // `just screens`, through the same capture path as the catalogue.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'reading_floor.dart';

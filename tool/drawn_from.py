@@ -179,14 +179,19 @@ def flutter_version(flutter: str = "flutter") -> str:
 
 def pinned(pubspec: str) -> str | None:
     """The Flutter version a pubspec's text pins, read by frontend/tool/flutter_pin.sh (the
-    one reader); None when it pins none."""
+    one reader); None when it pins none (a commit from before the pin). A pin the reader
+    refuses raises: drawing it with some other Flutter would hide the fault."""
     done = subprocess.run(
         ["bash", str(READER), "-"],
         input=pubspec,
         capture_output=True,
         text=True,
     )
-    return done.stdout.strip() if done.returncode == 0 else None
+    if done.returncode == 0:
+        return done.stdout.strip()
+    if "found: ''" in done.stderr:
+        return None
+    raise RuntimeError(done.stderr.strip())
 
 
 def pin_in(checkout: Path) -> str | None:
