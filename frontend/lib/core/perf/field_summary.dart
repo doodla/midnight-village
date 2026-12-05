@@ -91,6 +91,8 @@ Map<String, Object?>? fieldSummary(
         'agent',
         'pixel_ratio',
         'renderer',
+        'isolated',
+        'fallback',
         'cores',
         'memory_gb',
         'main_bundle_ms',

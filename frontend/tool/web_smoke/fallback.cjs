@@ -1,10 +1,12 @@
 // Rows of the web smoke (smoke.cjs) for the phones the WebAssembly build is not for:
 // a browser with no WasmGC and a Safari engine get the JavaScript build from Flutter's
 // own loader, the WebAssembly build never fetched; a WebAssembly build that fails to
-// start gives way to the JavaScript one at once (web/flutter_bootstrap.js), never the
-// launch mark left on screen; and a phone that holds the deploy before this one (main's:
-// JavaScript only, not cross-origin isolated, its own service worker and cached page)
-// opens this build, painted, isolated, drawing on its own thread.
+// start, in its load or its engine's start, gives way to the JavaScript one at once
+// (web/flutter_bootstrap.js), never the launch mark left on screen, says so to the field
+// summary (window.mvWasmStartFailed) and is remembered until the next deploy;
+// and a phone that holds the deploy before this one (main's: JavaScript only, not
+// cross-origin isolated, its own service worker and cached page) opens this build,
+// painted, isolated, drawing on its own thread.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -25,6 +27,26 @@ function noWasmGC() {
 // (flutter.js, `defaultWasmSupport`), so Safari and Firefox get the JavaScript build.
 function safariEngine() {
   Object.defineProperty(Navigator.prototype, 'vendor', { get: () => 'Apple Computer, Inc.' });
+}
+
+// An engine whose start throws: the first engine Flutter hands the page (the
+// WebAssembly build's) rejects initializeEngine, as a renderer that cannot set up would.
+function engineThrows() {
+  let first = true;
+  Object.defineProperty(Object.prototype, 'didCreateEngineInitializer', {
+    configurable: true,
+    set(hand) {
+      Object.defineProperty(this, 'didCreateEngineInitializer', {
+        configurable: true,
+        writable: true,
+        value: (initializer) => {
+          if (!first) return hand(initializer);
+          first = false;
+          return hand({ initializeEngine: () => Promise.reject(new Error('the engine did not start')) });
+        },
+      });
+    },
+  });
 }
 
 const ISOLATION = ['Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy'];
@@ -70,6 +92,7 @@ async function rows({ browser, url, open, check, onItsThread, deployed }) {
   const onJavaScript = (seen, what) => {
     check(seen.painted && seen.errors.length === 0, `${what} paints, no page errors ${seen.errors.join(' | ')}`);
     check(seen.drawing === 'canvaskit', `${what} draws with CanvasKit (${seen.drawing})`);
+    check(!seen.startFailed, `${what} reports no failed WebAssembly start: the loader chose JavaScript`);
     check(seen.code.includes('main.dart.js') && !seen.code.includes('main.dart.wasm'),
       `${what} runs the JavaScript build, the WebAssembly one never fetched (${seen.code.join(', ')})`);
   };
@@ -86,17 +109,44 @@ async function rows({ browser, url, open, check, onItsThread, deployed }) {
     await context.close();
   }
 
-  // 9. A WebAssembly build that fails to start: the JavaScript one at once, never the launch mark.
+  // 9. A WebAssembly build that fails to start, in its load or in its engine's start:
+  // the JavaScript one at once, never the launch mark; the next open of that build
+  // goes straight to JavaScript; the next deploy tries WebAssembly again.
+  const fellBack = (seen, what) => {
+    check(seen.painted && seen.errors.length === 0, `${what} paints, no page errors ${seen.errors.join(' | ')}`);
+    check(seen.drawing === 'canvaskit' && seen.code.includes('main.dart.js'),
+      `${what} runs the JavaScript build (${seen.drawing}, ${seen.code.join(', ')})`);
+    check(seen.startFailed && seen.isolated === true,
+      `${what} flags the failed start for the field summary (${seen.startFailed}, isolated ${seen.isolated})`);
+  };
   const broken = await browser.newContext({ serviceWorkers: 'block' });
   await broken.route('**/main.dart.wasm', (r) =>
     r.fulfill({ status: 200, contentType: 'application/wasm', body: Buffer.from('\0asm broken') }));
-  for (const p of ['', 'join/ABCD']) {
-    const seen = await open(broken, `${url}${p}`, `/${p} with its WebAssembly build broken`);
-    check(seen.painted && seen.drawing === 'canvaskit' && seen.code.includes('main.dart.js'),
-      `/${p} with its WebAssembly build broken paints the JavaScript build (painted ${seen.painted}, ${seen.drawing}, ${seen.code.join(', ')})`);
-    await seen.page.close();
-  }
+  const failed = await open(broken, url, '/ with its WebAssembly build broken');
+  fellBack(failed, '/ with its WebAssembly build broken');
+  check(failed.code.includes('main.dart.wasm'), `it tried WebAssembly first (${failed.code.join(', ')})`);
+  await failed.page.close();
+  const again = await open(broken, `${url}join/ABCD`, '/join/ABCD, the next open of that build');
+  fellBack(again, '/join/ABCD, the next open of that build');
+  check(!again.code.includes('main.dart.wasm'),
+    `the next open of that build does not fetch main.dart.wasm (${again.code.join(', ')})`);
+  await again.page.close();
+  await broken.unroute('**/main.dart.wasm');
+  deployed('A');
+  const next = await open(broken, url, 'the next deploy after a remembered failure');
+  onItsThread(next, 'the next deploy after a remembered failure');
+  check(next.errors.length === 0, `no page errors there ${next.errors.join(' | ')}`);
+  await next.page.close();
+  deployed('B');
   await broken.close();
+
+  const engine = await browser.newContext({ serviceWorkers: 'block' });
+  await engine.addInitScript(engineThrows);
+  const thrown = await open(engine, url, '/ with its engine start throwing');
+  fellBack(thrown, '/ with its engine start throwing');
+  check(thrown.code.includes('main.dart.wasm'), `the engine that threw was WebAssembly's (${thrown.code.join(', ')})`);
+  await thrown.page.close();
+  await engine.close();
 
   // 10. A phone on main's deploy (JavaScript only, not isolated), its worker and its
   // cached page in, meets this deploy: its next open is this build, never blank.

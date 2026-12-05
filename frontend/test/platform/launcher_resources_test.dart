@@ -269,8 +269,9 @@ void main() {
       final settings = boot.indexOf('serviceWorkerSettings');
       expect(returning, isNonNegative);
       expect(settings, greaterThan(returning));
-      expect(boot, contains('mvLoad({});'));
-      expect(boot, contains('window.mvStarted = function'));
+      final firstVisit = boot.lastIndexOf('mvLoad(settings, version);');
+      expect(firstVisit, greaterThan(boot.indexOf('return;', settings)));
+      expect(firstVisit, lessThan(boot.indexOf('window.mvStarted = function')));
       expect(
         File('lib/core/web/start_done_web.dart').readAsStringSync(),
         contains("@JS('mvStarted')"),

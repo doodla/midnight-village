@@ -4,6 +4,7 @@ import 'dart:js_interop_unsafe';
 import 'package:flutter/foundation.dart' show kIsWasm;
 import 'package:web/web.dart' as web;
 
+import 'drawing_env.dart';
 import 'perf_records.dart';
 
 /// The page's own clock (`performance.now()`, ms since the page opened): the
@@ -35,7 +36,19 @@ Map<String, Object?> perfEnvironment() {
     () => '${web.window.screen.width}x${web.window.screen.height}',
   );
   read('window', () => '${web.window.innerWidth}x${web.window.innerHeight}');
-  read('renderer', () => kIsWasm ? 'skwasm' : 'canvaskit');
+  Object? isolated;
+  Object? startFailed;
+  try {
+    isolated = web.window.crossOriginIsolated;
+  } catch (_) {}
+  try {
+    startFailed = (web.window as JSObject)
+        .getProperty<JSAny?>(wasmStartFailedFlag.toJS)
+        .dartify();
+  } catch (_) {}
+  env.addAll(
+    drawingEnv(wasm: kIsWasm, isolated: isolated, startFailed: startFailed),
+  );
   read('main_bundle_ms', () => _loaded(RegExp(r'main\.dart\.(js|wasm)$')));
   read('engine_ms', () => _loaded(RegExp(r'(canvaskit|skwasm)\.wasm$')));
   read('page_ready_ms', () {
