@@ -29,7 +29,8 @@ export '../feel/phase_change.dart' show PhaseChange;
 /// hinge or one fade of a layer already painted.
 ///
 /// - [held]: the arriving screen's data is not there yet. Its waiting frame
-///   is what arrives, and the data swaps in place (no second fade). The data
+///   is what arrives, and the data swaps in place (no second fade), or, once
+///   the frame's board is up, lands on it as [landed] says. The data
 ///   naming another screen than the one held for, the change lands on that
 ///   one when the change to it is the same; else it settles on the frame and
 ///   plays the change from there to that screen. At rest, held, the data
@@ -60,9 +61,10 @@ class SceneSwitcher<T> extends StatefulWidget {
   final PhaseChange Function(T from, T to) changeBetween;
   final bool held;
 
-  /// The change to go on with when a held frame's data lands mid-change on
-  /// [to], from the one [played]; by default the one played.
-  final PhaseChange Function(PhaseChange played, T to)? landed;
+  /// The change to play when a held frame's data lands on [to]: mid-change,
+  /// from the one [played] (null: the one played); at rest ([played] null),
+  /// from the frame (null: the data comes in place).
+  final PhaseChange? Function(PhaseChange? played, T to)? landed;
   final Duration late;
 
   /// Decodes the layers of 04's header (the night's village) at the size its
@@ -197,6 +199,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
     final run = _run;
+    if (old.held && !widget.held && _lands(old)) return;
     if (old.stage == widget.stage) return;
     if (run != null && old.stage == run.shown && widget.stage == run.other) {
       run
@@ -220,10 +223,33 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       _key = GlobalKey();
       return;
     }
+    _play(old, widget.changeBetween(old.stage, widget.stage), widget.late);
+  }
+
+  /// The data of [old]'s held frame landed, on its screen or another.
+  /// Mid-change, before the arriving board is up, it comes in place and
+  /// stands on with the change; after that, or at rest, the change
+  /// [SceneSwitcher.landed] names plays from the frame, starting on this
+  /// frame. False: the change goes on as for any other new screen.
+  bool _lands(SceneSwitcher<T> old) {
+    final run = _run;
+    final same = old.stage == widget.stage;
+    if (run != null) {
+      if (run.back || old.stage != run.to) return false;
+      final board = run.change.beat(BeatKind.land, ScreenPart.board);
+      if (board == null || run.controller.value < run.change.endOf(board)) {
+        return same;
+      }
+    }
+    final change = widget.landed?.call(null, widget.stage);
+    if (change == null) return same;
+    _play(old, change, Duration.zero);
+    return true;
+  }
+
+  void _play(SceneSwitcher<T> old, PhaseChange change, Duration late) {
     final leaving = _settle();
-    final change = widget.changeBetween(old.stage, widget.stage);
     final reduce = Motion.within(context, Motion.settle) == Duration.zero;
-    final late = widget.late;
     if (reduce ||
         change.length == Duration.zero ||
         late >= change.length ||

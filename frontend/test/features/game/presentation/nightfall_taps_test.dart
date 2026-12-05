@@ -135,7 +135,7 @@ Future<int> _nightfall(
 void main() {
   final paths = [
     (name: 'the card with the table\'s word', late: 0, still: false),
-    for (final late in [201, 701])
+    for (final late in [201, 701, 2401])
       (name: 'the card $late ms after the deal', late: late, still: false),
     (name: 'reduce motion', late: 0, still: true),
   ];

@@ -97,7 +97,7 @@ Widget _app(
   bool still = false,
   bool held = false,
   Widget Function(String stage)? build,
-  PhaseChange Function(PhaseChange played, String to)? landed,
+  PhaseChange? Function(PhaseChange? played, String to)? landed,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: skinTheme(SkinId.fallback.skin),
@@ -403,7 +403,7 @@ void main() {
       beats: _beats,
       sky: (_, _) => sky('board'),
     );
-    PhaseChange landed(PhaseChange played, String to) =>
+    PhaseChange? landed(PhaseChange? played, String to) =>
         to == 'board' ? board : played;
     PhaseChange between(String from, String to) => wait;
     Widget app(String stage, {bool held = false}) => MaterialApp(

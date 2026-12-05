@@ -41,7 +41,8 @@ class GameWait extends StatelessWidget {
 const double hangsFromVillage = 322;
 
 /// 04 while its `/me/` loads: the frame the card is laid in, the headline
-/// and, where the card will be, the wait.
+/// and, where the card will be, the wait; the card lands on it
+/// (`TableChanges.cardLands`).
 class CardWait extends StatelessWidget {
   const CardWait({super.key, required this.failing, required this.onRetry});
 
@@ -58,20 +59,27 @@ class CardWait extends StatelessWidget {
       children: [
         Align(
           alignment: Alignment.topLeft,
-          child: Semantics(
-            header: true,
-            child: FitLine(
-              CardCopy.headline,
-              style: context.skin.typography.screenTitle,
+          child: ChangePart(
+            name: ScreenPart.header,
+            child: Semantics(
+              header: true,
+              child: FitLine(
+                CardCopy.headline,
+                style: context.skin.typography.screenTitle,
+              ),
             ),
           ),
         ),
-        // Hung from the village's lower edge, where the card will be.
+        // Hung from the village's lower edge, where the card will be: the
+        // board the card stands in when its data lands.
         Positioned(
           top: hangsFromVillage,
           left: 0,
           right: 0,
-          child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+          child: ChangePart(
+            name: ScreenPart.board,
+            child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+          ),
         ),
       ],
     ),

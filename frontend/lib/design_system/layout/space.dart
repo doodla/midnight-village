@@ -197,8 +197,19 @@ abstract final class Motion {
   /// header from [nightHeader]; each over [cardStand].
   static const nightStand = Duration(milliseconds: _nightFrom);
   static const _nightFrom = 1500;
-  static const nightParts = Duration(milliseconds: 1750);
-  static const nightHeader = Duration(milliseconds: 1900);
+  static const nightParts = Duration(milliseconds: _nightParts);
+  static const _nightParts = 1750;
+  static const nightHeader = Duration(milliseconds: _nightHeader);
+  static const _nightHeader = 1900;
+
+  /// 04's data landing on its waiting frame: the card stands from the frame
+  /// it lands on, over [cardStand], as the wait's title and lantern fold
+  /// away; then the nightfall's own stand from its start: the other parts
+  /// from [landParts], the header from [landHeader], the ground last from
+  /// [landGround].
+  static const landParts = Duration(milliseconds: _nightParts - _nightFrom);
+  static const landHeader = Duration(milliseconds: _nightHeader - _nightFrom);
+  static const landGround = Duration(milliseconds: _groundIn - _nightFrom);
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will
@@ -230,7 +241,8 @@ abstract final class Motion {
   /// and header are upright, over [groundArrives], ending with the dawn or
   /// the nightfall.
   static const groundFade = Duration(milliseconds: 220);
-  static const groundIn = Duration(milliseconds: 2030);
+  static const groundIn = Duration(milliseconds: _groundIn);
+  static const _groundIn = 2030;
   static const groundArrives = Duration(milliseconds: 170);
 
   /// A wait's lantern (`Waiting`) comes down after this: an answer that
