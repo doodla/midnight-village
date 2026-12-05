@@ -65,4 +65,8 @@ extension RoleArtContext on BuildContext {
   /// ([WerewolfPortraitScope]). Every role portrait is drawn from this.
   ArtImage roleArt(RoleId role) =>
       skin.art.role(role, wolf: WerewolfPortraitScope.of(this));
+
+  /// Night role [role]'s face at this place, the game's Werewolf's for it.
+  ArtImage roleFace(RoleId role) =>
+      skin.art.face(role, wolf: WerewolfPortraitScope.of(this));
 }

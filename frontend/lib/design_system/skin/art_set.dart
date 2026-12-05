@@ -351,6 +351,7 @@ class ArtSet {
   const ArtSet({
     required this.folder,
     required this.rolePixels,
+    required this.facePixels,
     required this.tokenPixels,
     required this.scenePixels,
     required this.cardBackPixels,
@@ -383,6 +384,10 @@ class ArtSet {
   /// Every role portrait's size in pixels.
   final Size rolePixels;
 
+  /// Every night role's face's size in pixels (`faces/<role>.webp`: a square
+  /// cut of its portrait around the face, for the talk's night order).
+  final Size facePixels;
+
   /// Every token's size in pixels.
   final Size tokenPixels;
 
@@ -414,6 +419,18 @@ class ArtSet {
         : '$folder/roles/${role.name}.webp',
     pixels: rolePixels,
     focus: portraitFocus,
+  );
+
+  /// The face of night role [role] (one of [nightOrder]), the Werewolf's from
+  /// portrait [wolf]. Screens draw `context.roleFace(role)`.
+  ArtImage face(
+    RoleId role, {
+    WerewolfPortrait wolf = WerewolfPortrait.fallback,
+  }) => ArtImage(
+    role == RoleId.werewolf
+        ? '$folder/faces/werewolf_${wolf.fileName}.webp'
+        : '$folder/faces/${role.name}.webp',
+    pixels: facePixels,
   );
 
   ArtImage token(TokenId token) =>

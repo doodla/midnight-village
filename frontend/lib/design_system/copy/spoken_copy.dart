@@ -17,6 +17,11 @@ abstract final class SpokenCopy {
   static const higher = Words._('Higher');
   static const takeOut = Template('Take one {role} out');
 
+  /// 08's night order, the pictures said as one line ("Night order: Seer,
+  /// Robber, Troublemaker"); held, the player's own is "{role}, you".
+  static const nightOrder = Template('Night order: {roles}');
+  static const nightOrderYou = Template('{role}, you');
+
   /// A team drawn as cards on a held face (`NightCopy.werewolves`, the
   /// names on them): "Werewolves: You, Ida."
   static const team = Template('{team}: {names}.');

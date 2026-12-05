@@ -656,6 +656,9 @@ final spoken = [
   SpokenCopy.lower,
   SpokenCopy.higher,
   SpokenCopy.takeOut,
+  // 08's night order, said as one line.
+  SpokenCopy.nightOrder,
+  SpokenCopy.nightOrderYou,
   // A team drawn as cards on a held face, as one line.
   SpokenCopy.team,
 ];

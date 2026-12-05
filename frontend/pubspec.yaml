@@ -84,6 +84,7 @@ flutter:
     # The skin's art (lib/design_system/skin/art_set.dart). Phone-sized WebP
     # copies; the originals are in docs/design/art/.
     - assets/skins/shadow_paper/roles/
+    - assets/skins/shadow_paper/faces/
     - assets/skins/shadow_paper/tokens/
     - assets/skins/shadow_paper/scenes/
     - assets/skins/shadow_paper/candle/

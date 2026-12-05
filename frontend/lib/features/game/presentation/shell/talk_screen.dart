@@ -8,6 +8,7 @@ import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
+import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
@@ -156,13 +157,34 @@ class _TalkViewState extends ConsumerState<TalkView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: _held
-                          ? _panelOf(me)
-                          : SquareBoard(
+                      child: LayoutBuilder(
+                        builder: (context, box) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _held
+                                  ? _panelOf(me)
+                                  : SquareBoard(
+                                      deck: me.deck,
+                                      seats: me.seats,
+                                      you: me.playerId,
+                                    ),
+                            ),
+                            if (SquareBoard.drawsRail(
+                              context,
                               deck: me.deck,
                               seats: me.seats,
-                              you: me.playerId,
-                            ),
+                              room: box.biggest,
+                              rail: NightRail.widthOf(context, me.deck),
+                              held: _held,
+                            ))
+                              NightRail(
+                                deck: me.deck,
+                                you: _held ? me.dealt : null,
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: Space.sm),
                     Center(child: _note(me, pressed: _held)),

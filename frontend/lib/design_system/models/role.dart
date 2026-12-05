@@ -20,6 +20,21 @@ enum RoleId {
       values.where((role) => role.displayName == name).firstOrNull;
 }
 
+/// The roles that wake at night, in the order they wake (the rules' wake
+/// order, `docs/specs/onuw/night-phase.md`). The server sends no order before
+/// the end board, so the app keeps this one table (the talk's `NightRail`).
+const nightOrder = [
+  RoleId.doppelganger,
+  RoleId.werewolf,
+  RoleId.minion,
+  RoleId.mason,
+  RoleId.seer,
+  RoleId.robber,
+  RoleId.troublemaker,
+  RoleId.drunk,
+  RoleId.insomniac,
+];
+
 extension RoleIdX on RoleId {
   TeamId get team => switch (this) {
     RoleId.werewolf => TeamId.werewolf,
