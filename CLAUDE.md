@@ -66,8 +66,9 @@ More: `just --list`. Setup: `docs/dev/environment.md`.
 
 ## Where each thing is written (one owner each)
 
-- Game rules: `docs/specs/onuw/index.md`. Server API: `docs/specs/onuw/api-contract-v2.md`.
-- Screens and copy: `docs/specs/frontend/first-time-play.md`; the end board: `docs/specs/frontend/end-board.md`.
+- Game rules: `docs/specs/onuw/index.md`. Who sees what on the server: `docs/specs/onuw/api-contract-v2.md`;
+  its bodies: `contract_samples/`.
+- Screens' rules and copy rules: `docs/specs/frontend/first-time-play.md`; the end board: `docs/specs/frontend/end-board.md`.
 - The look (art, mocks, motion): `docs/design/README.md`. The app's rules: `frontend/docs/app-rules.md`.
 - The live server and deploys: `docs/dev/deploy-vercel.md`. Model-checked slices: `docs/dev/models/README.md`.
 - Hooks, checks, agents, the GitHub wall: `docs/claude-architecture.md`. Running the work: `docs/dev/running-the-work.md`.

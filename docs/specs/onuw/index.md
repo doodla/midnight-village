@@ -10,12 +10,12 @@ These specs cover the 12 roles targeted for initial implementation.
 |----------|----------|
 | [overview.md](overview.md) | Setup, game flow, phases, teams, information architecture |
 | [roles.md](roles.md) | All 12 v1 roles — team, wave, action, special rules |
-| [night-phase.md](night-phase.md) | Wake order, wave system, narrator scripts, action types, timer model, optionality |
+| [night-phase.md](night-phase.md) | Wake order, wave system, action types, timer model, optionality |
 | [voting-and-resolution.md](voting-and-resolution.md) | Discussion, voting mechanics, death threshold, win conditions, algorithm |
 | [doppelganger.md](doppelganger.md) | Complete Doppelganger interaction matrix for all 12 copied roles |
-| [reference-games.md](reference-games.md) | 23 complete games and 6 short Doppelganger games, traced from deal to result and checked against the rules, with a table of what each covers |
 
-Ideas for later games are in `docs/later/`; not for building from.
+The reference games (traced from deal to result) are data in `backend/tests/onuw/data/reference_games.json`, their
+prose parked in `docs/later/`; ideas for later games are there too, not for building from.
 
 ## Series Reference
 

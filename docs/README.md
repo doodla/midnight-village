@@ -6,8 +6,8 @@ the code is described by a README where it lives. This folder holds the rest.
 | Where | What |
 |---|---|
 | `docs/specs/index.md` | Game rules and the server API: what the game must do. |
-| `docs/specs/frontend/first-time-play.md` | Screens and copy (the end board: `end-board.md`). |
-| `docs/design/README.md` | The look: mocks, art, feel. |
+| `docs/specs/frontend/first-time-play.md` | The screens' rules and copy rules (the end board: `end-board.md`). |
+| `docs/design/README.md` | The look: art, first mocks, feel. |
 | `docs/dev/status.md` | Where the work stands. |
 | `docs/dev/owner-feedback.md` | What the owner hit in the live app (`just brief <screen>` quotes the lines about a screen). |
 | `docs/dev/environment.md` | Setting up a machine or a cloud container. |

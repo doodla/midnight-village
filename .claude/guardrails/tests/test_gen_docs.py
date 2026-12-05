@@ -1,5 +1,5 @@
-"""tool/gen_docs.py: the design system's map of parts is made from the code, so it
-cannot say what the code does not.
+"""tool/gen_docs.py: the design system's map of files is made from the code, so it
+cannot name a file that is gone.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
@@ -30,37 +30,29 @@ class TheKitsMap(unittest.TestCase):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(source)
 
-    def test_a_part_is_its_file_its_names_and_its_own_first_sentence(self):
+    def test_a_folder_is_one_line_of_its_files(self):
         self.part(
             "primitives/vote_slip.dart",
-            "/// How a slip lies.\nenum SlipPose { flat, lifted }\n\n"
-            "/// A player on the vote's board (09). Pressed, it sinks.\n"
-            "///\n/// - picked: it lifts.\n@immutable\n"
-            "class VoteSlip extends StatelessWidget {}\n"
-            "class _Seal {}\n",
+            "/// A player on the vote's board (09).\nclass VoteSlip extends StatelessWidget {}\n",
         )
+        self.part("primitives/seal.dart", "class Seal {}\n")
         self.assertEqual(
             self.tool.kit_parts(),
-            "In `frontend/lib/design_system/primitives/`:\n\n"
-            "- `vote_slip.dart`: `SlipPose`, `VoteSlip`. A player on the vote's board (09).\n",
+            "- `primitives/`: `seal`, `vote_slip`\n",
         )
 
-    def test_a_part_with_no_doc_comment_is_only_its_names_and_path(self):
-        self.part("night/seat.dart", "class Seat {}\nvoid seatOf(int at) {}\n")
-        self.assertEqual(
-            self.tool.kit_parts(),
-            "In `frontend/lib/design_system/night/`:\n\n- `seat.dart`: `Seat`, `seatOf`\n",
-        )
+    def test_a_file_with_no_public_part_is_not_listed(self):
+        self.part("night/seat.dart", "class Seat {}\n")
+        self.part("night/_private.dart", "class _Hidden {}\n")
+        self.assertEqual(self.tool.kit_parts(), "- `night/`: `seat`\n")
 
-    def test_each_folder_is_named_once_above_its_files(self):
+    def test_folders_keep_the_maps_order_and_nested_files_their_path(self):
         self.part("night/seat.dart", "class Seat {}\n")
         self.part("night/deep/well.dart", "class Well {}\n")
         self.part("primitives/slip.dart", "class Slip {}\n")
         self.assertEqual(
             self.tool.kit_parts(),
-            "In `frontend/lib/design_system/primitives/`:\n\n- `slip.dart`: `Slip`\n\n"
-            "In `frontend/lib/design_system/night/`:\n\n"
-            "- `deep/well.dart`: `Well`\n- `seat.dart`: `Seat`\n",
+            "- `primitives/`: `slip`\n- `night/`: `deep/well`, `seat`\n",
         )
 
     def test_generated_code_and_the_copy_library_are_not_parts(self):
@@ -69,12 +61,12 @@ class TheKitsMap(unittest.TestCase):
         self.assertEqual(self.tool.kit_parts(), "\n")
 
     def test_a_long_line_is_wrapped_under_the_prose_limit(self):
-        names = "\n".join(f"class Piece{i} {{}}" for i in range(30))
-        self.part("skin/pieces.dart", names)
+        for i in range(40):
+            self.part(f"skin/piece_number_{i}.dart", f"class PieceNumber{i} {{}}\n")
         lines = self.tool.kit_parts().splitlines()
         self.assertGreater(len(lines), 3)
         self.assertTrue(all(len(line) <= self.tool.LONG for line in lines))
-        self.assertTrue(all(line.startswith("  ") for line in lines[3:]))
+        self.assertTrue(all(line.startswith("  ") for line in lines[1:]))
 
 
 if __name__ == "__main__":

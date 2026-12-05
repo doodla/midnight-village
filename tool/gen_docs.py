@@ -14,8 +14,8 @@ So each such fact lives in a block the tool writes:
     <!-- end generated -->
 
 NAME is one of BLOCKS: the commands of a CLAUDE.md (each recipe's own comment in its
-justfile, and the steps of a recipe that is only steps), the design system's parts
-(each file's public names and its doc comment's first sentence), the screens and the sizes
+justfile, and the steps of a recipe that is only steps), the design system's files
+(one line per folder), the screens and the sizes
 they are judged at (from the app and the tests), GitHub's required checks (from the
 workflows and the ruleset, tool/github_checks.py) and the agents (their front matter).
 
@@ -253,7 +253,6 @@ def agents() -> str:
 
 
 KIT = "frontend/lib/design_system"
-PART_WIDE = 80
 # tool/doc_lines.py's longest line.
 LONG = 200
 # The kit's folders a screen builds from, in the order the map lists them.
@@ -288,38 +287,24 @@ def dart_declarations(source: str) -> list[tuple[str, str]]:
 
 
 def kit_parts() -> str:
-    """Per folder of the kit, one line per file: its public names and the first sentence
-    of the doc comment of the one named like the file (else the first with one)."""
-    blocks = []
+    """One line per folder of the kit: the files that declare a public part. What a
+    part does is its own doc comment; this only says where to look."""
+    rows = []
     for folder in KIT_FOLDERS:
-        rows = []
-        for path in sorted((ROOT / KIT / folder).rglob("*.dart")):
-            if path.name.endswith(".g.dart"):
-                continue
-            found = dart_declarations(path.read_text())
-            if not found:
-                continue
-            stem = path.stem.replace("_", "")
-            main = next(
-                (d for d in found if d[0].lower() == stem),
-                next((d for d in found if d[1]), found[0]),
-            )
-            names = ", ".join(f"`{n}`" for n, _ in found)
-            said = first_sentence(main[1], PART_WIDE)
-            if said.count("`") % 2:
-                said = said[: said.rfind("`")].rstrip() + " ..."
-            line = f"- `{path.relative_to(ROOT / KIT / folder)}`: {names}"
-            line += f". {said}" if said else ""
+        files = [
+            str(path.relative_to(ROOT / KIT / folder).with_suffix(""))
+            for path in sorted((ROOT / KIT / folder).rglob("*.dart"))
+            if not path.name.endswith(".g.dart") and dart_declarations(path.read_text())
+        ]
+        if files:
             rows += textwrap.wrap(
-                line,
+                f"- `{folder}/`: " + ", ".join(f"`{f}`" for f in files),
                 LONG,
                 subsequent_indent="  ",
                 break_long_words=False,
                 break_on_hyphens=False,
             )
-        if rows:
-            blocks.append(f"In `{KIT}/{folder}/`:\n\n" + "\n".join(rows))
-    return "\n\n".join(blocks) + "\n"
+    return "\n".join(rows) + "\n"
 
 
 BLOCKS = {

@@ -317,6 +317,13 @@ class TheAppsRules(unittest.TestCase):
         self.assertIn("No uppercase micro-labels", text)
         self.assertIn("never amber", text)
 
+    def test_a_screens_brief_points_at_the_pictures_the_words_and_the_payloads(self):
+        tool = self.tool
+        sections = tool.spec_sections(tool.DOCS.text(tool.SPEC))
+        text = tool.screen_brief("09", tool.which_screens("09", [], sections), None)
+        for where in ("just look", "just copy-page", "contract_samples/"):
+            self.assertIn(where, text)
+
     def test_the_design_system_and_copy_briefs_quote_every_rule_once(self):
         for name in ("design-system", "copy"):
             text = self.areas.brief(name, None, code=False)

@@ -60,7 +60,8 @@ read every sample (`just piece-check` runs them); a body still written by hand
 (`frontend/integration_test/helpers/server_bodies.dart`) is this piece's to fix. An open app on
 the previous build ignores a key it does not know and fails on a missing one it needs
 (`_alwaysSent` in `GameMe.fromJson`): add a key, never rename or drop one in a single push.
-Say what the key means in `docs/specs/onuw/api-contract-v2.md`.
+The sample is the shape; a key that changes who may see what is a line in
+`docs/specs/onuw/api-contract-v2.md`.
 
 ## Adding things
 
