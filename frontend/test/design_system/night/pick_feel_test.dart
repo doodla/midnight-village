@@ -16,8 +16,8 @@ import '../../helpers/frame_pixels.dart';
 import '../../helpers/sheet/sheet_data.dart';
 import 'board_harness.dart';
 
-// How picking a card feels (polish pass 2, docs/design/feel.md, "Night
-// action"): a finger dips the card the frame it lands, by paint alone
+// How picking a card feels (docs/design/feel.md, "The
+// micro-interactions"): a finger dips the card the frame it lands, by paint alone
 // (`Pressable`, press piece 2: a moved picture, never a rebuild); a pick lifts it with
 // the selection's outline, a soft bone glow and a deeper hard shadow; letting
 // go of a pick returns it cleanly; the same for every card and every role;

@@ -15,8 +15,8 @@ breaks. So the reading is measured, as tokens (characters / 4), and held to limi
   definition, every document those or its brief tell it to read, and its brief;
 - each file of our skills (tool/skills.py), read whole when the skill is called;
 - the whole instruction surface: every tracked Markdown file but the parked ones
-  (`PARKED`: later games and parked records; `ART_RECORDS`: how each picture was
-  made) and the owner-started skills, and
+  (`PARKED`: later games and parked records) and the art's PROVENANCE.md records
+  (`ART_RECORDS`, never counted) and the owner-started skills, and
   any file one of them tells its reader to read, parked or not.
 
 An owner-started skill (`disable-model-invocation: true` in its own front matter) is
@@ -69,8 +69,9 @@ BACKEND = ["CLAUDE.md", "backend/CLAUDE.md"]
 FRONTEND = ["CLAUDE.md", "frontend/CLAUDE.md"]
 SCREENS = "<every screen>"
 PARKED = "docs/later/"
-# Beside the art, how each picture was made: read when that art is remade, never on a path.
+# Beside the art, how each picture was made: read when that art is remade, never counted.
 ART_RECORDS = "docs/design/art/"
+PROVENANCE = "PROVENANCE.md"
 # role: (its agent definition, the CLAUDE.md files it works under, its briefs)
 ROLES = {
     "backend builder": ("backend-developer", BACKEND, ["server"]),
@@ -101,21 +102,27 @@ def load(name: str):
     return by_path.load(ROOT / "tool" / f"{name}.py")
 
 
+def art_record(path: str) -> bool:
+    return path.startswith(ART_RECORDS) and path.endswith("/" + PROVENANCE)
+
+
 def surface(problems: list[str] | None = None) -> list[str]:
-    """Every instruction file: tracked Markdown outside PARKED and ART_RECORDS, skills
-    included, and every file they tell their reader to read. (A role path adds any
+    """Every instruction file: tracked Markdown outside PARKED and the art's PROVENANCE.md
+    records, skills included, and every file they tell their reader to read. (A role path adds any
     other text file it is told to read: `measure`.) Every read sentence in them is
     checked for a file the budget cannot count."""
     hidden = set(owner_started(DOCS.glob("*.md")))
     docs = [
         p
         for p in DOCS.glob("*.md")
-        if not p.startswith((PARKED, ART_RECORDS)) and p not in hidden
+        if not p.startswith(PARKED) and not art_record(p) and p not in hidden
     ]
     told: set[str] = set()
     for path in docs:
         told.update(named_reads(path, DOCS.text(path), problems))
-    return docs + sorted(p for p in told if p.endswith(".md") and p not in docs)
+    return docs + sorted(
+        p for p in told if p.endswith(".md") and p not in docs and not art_record(p)
+    )
 
 
 def owner_started(paths: list[str]) -> list[str]:

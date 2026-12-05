@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// brief section 2). Read it as `Space.md`, with no skin in reach.
 ///
 /// The mocks' odd gaps snap to the nearest step: 5 to [xs], 7 to [sm], 22 and
-/// 26 to [xl], 30 to [screenBottom] (docs/later/mock-to-skin.md lists each).
+/// 26 to [xl], 30 to [screenBottom].
 abstract final class Space {
   /// Between a label and the value under it (a pace tile).
   static const hairline = 2.0;
