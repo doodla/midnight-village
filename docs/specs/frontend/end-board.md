@@ -62,6 +62,8 @@ one you are with; with neither, the first in `winning_teams`. The first time onl
 
 ## 8. Motion
 
+Section numbers jump from 4 to 8 on purpose: code comments cite section 8.
+
 Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations.
 
 ### The reveal, in place

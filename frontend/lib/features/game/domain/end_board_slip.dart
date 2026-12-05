@@ -4,8 +4,8 @@ import 'dart:ui';
 import 'end_board.dart';
 import 'end_board_metrics.dart';
 
-// Where the Hunter's slip hangs (docs/specs/frontend/end-board.md, section 2,
-// "The Hunter's pick"), once every card is placed: it costs the board no
+// Where the Hunter's slip hangs (docs/specs/frontend/end-board.md, section 2),
+// once every card is placed: it costs the board no
 // height. Pure arithmetic on rectangles.
 
 /// The Hunter's slip: hung between [from] and [to] under the twine, where

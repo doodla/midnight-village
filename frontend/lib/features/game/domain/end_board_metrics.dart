@@ -2,8 +2,7 @@ import 'dart:math' as math;
 
 import 'dart:ui';
 
-// The end board's numbers (docs/specs/frontend/end-board.md, sections 2 and
-// 3), in points, in one place so the layout, the widgets and the tests read the
+// The end board's numbers (the rules: docs/specs/frontend/end-board.md), in points, in one place so the layout, the widgets and the tests read the
 // same. Where a number is also a part's own (the tag's apron, the ribbon's
 // size), `end_board_view_test.dart` holds the two equal. Heights that hold
 // words are never a number here: they come from the words measured at the
