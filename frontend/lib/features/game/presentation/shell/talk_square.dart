@@ -144,7 +144,8 @@ class SquareBoard extends StatelessWidget {
   /// Whether the night rail, [rail] wide, is drawn beside this board in
   /// [room] (the board's whole width): always while My night is [held]; at
   /// rest only where its width costs no pile the portrait the whole width
-  /// draws (the portraits outrank the rail).
+  /// draws, and pushes no name tag or pile the whole width shows out of view
+  /// (the portraits and the names outrank the rail).
   static bool drawsRail(
     BuildContext context, {
     required Map<RoleId, int> deck,
@@ -154,13 +155,13 @@ class SquareBoard extends StatelessWidget {
     required bool held,
   }) {
     if (held || rail <= 0) return true;
-    bool words(double width) => _Plan.of(
-      context,
-      pilesOf(deck),
-      seats,
-      Size(width, room.height),
-    ).nameOnly;
-    return !words(room.width - rail) || words(room.width);
+    _Plan at(double width) =>
+        _Plan.of(context, pilesOf(deck), seats, Size(width, room.height));
+    final whole = at(room.width);
+    final narrow = at(room.width - rail);
+    return (!narrow.nameOnly || whole.nameOnly) &&
+        narrow.tagsInView >= whole.tagsInView &&
+        narrow.pilesInView >= whole.pilesInView;
   }
 
   /// A role's sheet (03b), from a tap or a hold on its pile.
@@ -193,6 +194,8 @@ class _Plan {
     required this.used,
     required this.spare,
     required this.fits,
+    required this.tagsInView,
+    required this.pilesInView,
   });
 
   /// The height it takes with no spare.
@@ -208,6 +211,11 @@ class _Plan {
   final double spare;
   final bool fits;
 
+  /// How many name tags and piles lie whole in view: all where it fits, else
+  /// those above the fade over the foot of the scrolling board.
+  final int tagsInView;
+  final int pilesInView;
+
   static _Plan of(
     BuildContext context,
     List<Pile> piles,
@@ -220,15 +228,18 @@ class _Plan {
     // The tags, wrapped as the Wrap will.
     final tagHeight = NameTag.heightOf(type.name, scaler);
     var tagRows = 1;
+    final tagsOnRow = [0];
     var line = 0.0;
     for (final seat in seats) {
       final w = math.min(width, NameTag.widthOf(seat.name, type.name, scaler));
       if (line > 0 && line + SquareMetrics.tagGap + w > width) {
         tagRows++;
+        tagsOnRow.add(0);
         line = w;
       } else {
         line += (line > 0 ? SquareMetrics.tagGap : 0) + w;
       }
+      tagsOnRow.last++;
     }
     final tags = tagRows * tagHeight + (tagRows - 1) * SquareMetrics.tagGap;
     final parts = context.skin.parts;
@@ -306,8 +317,13 @@ class _Plan {
       final rows = portrait > 0 ? grid : packed;
       final gaps = <double>[];
       var cardHeight = 0.0;
+      // Each pile's foot as the column draws it (each row as tall as its
+      // tallest pile), from the top of the deck.
+      final pileFeet = <double>[];
+      var rowTop = 0.0;
       for (final row in rows) {
         var content = 0.0;
+        var rowHeight = 0.0;
         for (final pile in row) {
           final card = DeckPile.cardSize(portrait, labels[pile.label]!, strip);
           final size = DeckPile.sizeOf(
@@ -316,8 +332,11 @@ class _Plan {
             nameOnly: portrait <= 0,
           );
           cardHeight = math.max(cardHeight, size.height);
+          rowHeight = math.max(rowHeight, size.height);
           content += size.width;
+          pileFeet.add(rowTop + size.height);
         }
+        rowTop += rowHeight + SquareMetrics.rowGap;
         gaps.add(
           row.length < 2
               ? SquareMetrics.pileGap
@@ -331,6 +350,18 @@ class _Plan {
           rows.length * cardHeight + (rows.length - 1) * SquareMetrics.rowGap;
       final used =
           2 * SquareMetrics.tagGap + deck + SquareMetrics.rowGap + tags;
+      // Scrolling, the column is as tall as its rows draw; the fade covers
+      // what is under the view's foot.
+      final drawn = 2 * SquareMetrics.tagGap + rowTop + tags;
+      final view = fits
+          ? double.infinity
+          : room.height - FadingScroll.fadeOver(drawn - room.height);
+      final tagsTop = SquareMetrics.tagGap + rowTop;
+      var tagsInView = 0;
+      for (final (i, count) in tagsOnRow.indexed) {
+        final foot = tagsTop + (i + 1) * tagHeight + i * SquareMetrics.tagGap;
+        if (foot <= view) tagsInView += count;
+      }
       return _Plan(
         rows: rows,
         gaps: gaps,
@@ -340,6 +371,10 @@ class _Plan {
         used: used,
         spare: math.max(0.0, room.height - used),
         fits: fits,
+        tagsInView: tagsInView,
+        pilesInView: pileFeet
+            .where((foot) => SquareMetrics.tagGap + foot <= view)
+            .length,
       );
     }
 

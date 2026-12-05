@@ -13,6 +13,11 @@ class FadingScroll extends StatelessWidget {
 
   final Widget child;
 
+  /// How tall the fade over its foot is while [below] of the child lies past
+  /// the edge: what it covers is out of view.
+  static double fadeOver(double below) =>
+      math.max(0.0, math.min(below, _ScrollBody.fade));
+
   @override
   Widget build(BuildContext context) =>
       _ScrollBody(fadeTo: context.ground.ground, bottom: 0, child: child);
