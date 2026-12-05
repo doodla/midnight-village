@@ -75,8 +75,8 @@ FRONTEND_ALL = (
     "frontend/analysis_options.yaml",
 )
 # The tiers a plain backend run leaves out (backend/tests/tiers.py) run when a change can
-# weaken hidden information (the promise's paths, which `just handover` picks leak breaks
-# by) or is what every backend test runs through.
+# weaken hidden information (the promise's paths, by which a change reaches the leak
+# breaks) or is what every backend test runs through.
 PRIVACY_REACH = (
     *PROMISES["hidden-information"][1],
     "backend/pyproject.toml",
