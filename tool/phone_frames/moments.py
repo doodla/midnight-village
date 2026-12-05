@@ -31,6 +31,7 @@ from page_probe import (
     FIND_ANY,
     HEIGHT,
     NODES,
+    OWED,
     SLOWER,
     TYPED,
     TYPING,
@@ -191,7 +192,7 @@ class Run:
 
     async def before(self, markers):
         """Map pass: the screen before a step that brings another, so its answer is
-        kept only once drawn (checks.drawn); None if its words are already there."""
+        kept only once drawn (checks.Settling); None if its words are already there."""
         if self.measuring:
             return None
         for word in (m for m in markers if m[:1] not in ("!", "~", "=")):
@@ -200,25 +201,23 @@ class Run:
         return checks.png(await self.P.page.screenshot(scale="css", type="png"))
 
     async def _answer(self, words, before):
-        """The first of `words` on the screen as a picture (and, after `before`, drawn)."""
+        """The first of `words` on the screen as a picture, drawn and still
+        (checks.Settling): (the answer, None), or (None, why there is none)."""
         end = time.monotonic() + checks.ANSWER_DRAWN_MOST
-        last = {}
+        settling = checks.Settling(before)
         while True:
             for word in words:
                 box = await self.P.page.evaluate(FIND_ANY, [re.escape(word), 0])
                 # Words only: a picture (the table's QR code) differs from table to table.
                 if not box or box["role"] == "img":
                     continue
+                owed = await self.P.page.evaluate(OWED)
                 crop = await self._crop(box)
-                if before is None:
-                    return {"word": word, "box": box, "png": crop}
-                now, (was, then) = checks.png(crop), last.get(word, (None, None))
-                then = then if was == box else None
-                if checks.drawn(checks.cut(before, box), then, now):
-                    return {"word": word, "box": box, "png": crop}
-                last[word] = (box, now)
-            if before is None or time.monotonic() >= end:
-                return None
+                owed = owed or await self.P.page.evaluate(OWED)
+                if settling.kept(word, box, checks.png(crop), owed):
+                    return {"word": word, "box": box, "png": crop}, None
+            if time.monotonic() >= end:
+                return None, settling.why(words)
             await asyncio.sleep(0.25)
 
     async def record(self, name, wall, markers, before=None):
@@ -227,11 +226,10 @@ class Run:
         seen = await self.P.page.evaluate("window.__pf.seen") or {}
         order = sorted(seen, key=lambda m: seen[m])
         words = [m for m in order if m[:1] not in ("!", "~", "=")]
-        answer = await self._answer(words, before) if words else None
+        answer, why = await self._answer(words, before) if words else (None, None)
         if answer:
             answer["png"] = base64.b64encode(answer["png"]).decode()
-        elif words and before is not None:
-            why = f"{words} never looked different from before it"
+        elif why:
             print(f"[phone-frames] map: {name}: {why}: answer unchecked", flush=True)
         elif any(m[:1] not in ("!", "~", "=") for m in markers):
             # Words it waits for that never showed: the script's words are stale.
