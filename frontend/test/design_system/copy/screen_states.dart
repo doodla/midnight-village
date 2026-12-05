@@ -647,4 +647,7 @@ final spoken = [
   SpokenCopy.lower,
   SpokenCopy.higher,
   SpokenCopy.takeOut,
+  // 08's night order, said as one line.
+  SpokenCopy.nightOrder,
+  SpokenCopy.nightOrderYou,
 ];

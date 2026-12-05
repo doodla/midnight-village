@@ -6,6 +6,10 @@ The Werewolf has three masters, one drawn for a whole game (`frontend/lib/design
 chosen from the game's id like the card back, with a different salt; the lunge outside a game):
 `werewolf_lunge.jpg`, `werewolf_stare.jpg`, `werewolf_snarl.jpg`. The other ten roles' history was not recorded.
 
+The night order's faces (08's rail) are cut from the same masters, no new art: `just skin-art` crops a square
+round each night role's face (`frontend/tool/skin_art.py`, FACES: centre and side by eye) to
+`frontend/assets/skins/shadow_paper/faces/<name>.webp`, 96 x 96, one per Werewolf portrait.
+
 ## The owner's words (23 November 2026)
 
 The first Werewolf portrait was "dopey and not dangerous". Shown five redraws (A to E), the owner chose:

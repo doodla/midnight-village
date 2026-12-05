@@ -327,6 +327,14 @@ const inventory = <PartEntry>[
     plain: 'takes no room',
     paper: 'a flat pin: only where something is pinned (a notice, a slip)',
   ),
+  PartEntry(
+    'NightRail',
+    'primitives/night_rail.dart',
+    part: PaperPart.disc,
+    plain: 'not drawn (08 is paper only)',
+    paper:
+        '08\'s night order down the board\'s right edge: a paper moon, one cut-round face per role that wakes (the Werewolf team\'s on red paper), a straw paper sun, one thin thread through them; held, the own face lifted with a filled ring and the "You" tag under it',
+  ),
   // ---- Waiting
   PartEntry(
     'BusyGlow',

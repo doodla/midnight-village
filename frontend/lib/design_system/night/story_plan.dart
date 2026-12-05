@@ -129,6 +129,18 @@ class StoryPlan {
     return lines;
   }
 
+  /// The width of [span]'s widest word: narrower, a word (a name) is broken.
+  static double _widestWord(InlineSpan span, TextScaler scaler) {
+    final painter = TextPainter(
+      text: span,
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final width = painter.minIntrinsicWidth;
+    painter.dispose();
+    return width;
+  }
+
   static double _gap(NightStory story, int row) {
     final n = story.rows[row].length;
     for (final link in story.links) {
@@ -176,10 +188,10 @@ class StoryPlan {
       maxWidth: slipWidth - slipPadding.horizontal,
     );
     // Wrapped, the lines are evened out: the narrowest width that keeps as
-    // many lines (no word left alone on the last).
+    // many lines (no word left alone on the last) and every word whole.
     final lines = _lines(words, scaler, slipWidth - slipPadding.horizontal);
     if (lines > 1) {
-      var low = text.width / lines;
+      var low = math.max(text.width / lines, _widestWord(words, scaler));
       var high = text.width;
       while (high - low > 1) {
         final mid = (low + high) / 2;

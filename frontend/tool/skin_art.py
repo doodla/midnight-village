@@ -15,6 +15,10 @@ resized to the size the skin's ArtSet declares
 backs, docs/design/art/card-backs/<name>.jpg, go to scenes/card_back_<name>.webp). The
 output is deterministic: run it twice and the files do not change.
 
+The night roles' faces (the talk's night order, NightRail) are square cuts of
+their portraits around the face, assets/skins/shadow_paper/faces/<name>.webp,
+so a disc a finger wide decodes a small picture, never a whole portrait.
+
 The layered scenes (docs/design/art/layers/<scene>/*.png, full-canvas alpha
 masters, see PROVENANCE.md there) become assets/skins/shadow_paper/layers/
 <scene>/<layer>.webp, each cut to the box its paint covers, so a cloud holds a
@@ -42,6 +46,7 @@ OUT = ROOT / "frontend" / "assets" / "skins" / "shadow_paper"
 ROLE = (576, 768)
 TOKEN = (192, 192)
 CARD_BACK = (600, 800)  # drawn at most 250 wide (S07): sharp at 2.4x
+FACE = (96, 96)  # drawn at most 32 wide: sharp at 3x
 QUALITY = 75
 LAYER_QUALITY = 80
 # The layered scenes' canvases (the flat picture each was cut from), in pixels.
@@ -76,6 +81,36 @@ def _layer_jobs():
         for src in sorted(scene.glob("*.png")):
             match = re.fullmatch(r"(.+)_bleed\d+", src.stem)
             yield src, scene.name.replace("-", "_"), match[1] if match else src.stem
+
+
+# Each night role's face in its portrait (576x768): centre x, centre y, side.
+FACES = {
+    "doppelganger": (290, 330, 300),
+    "werewolf_lunge": (370, 300, 320),
+    "werewolf_snarl": (300, 430, 340),
+    "werewolf_stare": (290, 340, 340),
+    "minion": (296, 400, 300),
+    "mason": (290, 305, 280),
+    "seer": (290, 340, 290),
+    "robber": (300, 320, 280),
+    "troublemaker": (290, 300, 280),
+    "drunk": (272, 300, 280),
+    "insomniac": (284, 335, 280),
+}
+
+
+def _faces() -> None:
+    folder = OUT / "faces"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, (x, y, side) in FACES.items():
+        im = Image.open(ART / "roles" / f"{name}.jpg").convert("RGB")
+        assert im.size == ROLE, name
+        half = side // 2
+        im = im.crop((x - half, y - half, x + half, y + half))
+        im.resize(FACE, Image.LANCZOS).save(
+            folder / f"{name}.webp", "WEBP", method=6, quality=QUALITY
+        )
+        print(f"faces/{name}.webp")
 
 
 def _layers() -> None:
@@ -187,6 +222,7 @@ def _dawn() -> None:
 def main() -> None:
     _layers()
     _end()
+    _faces()
     _dawn()
     for src, folder, name, size in _jobs():
         im = Image.open(src).convert("RGB")
