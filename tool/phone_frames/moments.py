@@ -24,6 +24,7 @@ import re
 import time
 
 import checks
+from app_words import starts
 from clock_box import clock_box
 from page_probe import (
     FIELDS,
@@ -475,7 +476,7 @@ class Run:
         P = self.P
         key = "name field (fresh)" if fresh else "name field"
         if not self.measuring:
-            self.boxes[key] = await P.find("^Your name")
+            self.boxes[key] = await P.find(starts("JoinCopy.nameHint"))
         box = self.boxes[key]
         if fresh:
             await P.touch(P.width / 2, 8)
