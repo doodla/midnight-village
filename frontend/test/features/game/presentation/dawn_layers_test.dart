@@ -6,7 +6,7 @@ import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
-import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
@@ -161,7 +161,7 @@ void main() {
     s.resume();
     await tester.pump(_ms * 40);
     await tester.pump(Motion.dawn + _ms);
-    expect(find.byType(DawnSky), findsNothing);
+    expect(find.byType(SkyStage), findsNothing);
     expect(find.byType(TalkWait), findsOneWidget);
     final landed = _Frame(tester);
     expect(landed.count('clipPath'), 0);

@@ -22,7 +22,7 @@ import 'table_changes.dart';
 /// first (already being drawn, so they cost nothing more), then the next
 /// one's.
 ///
-/// - The night board (06): the dawn's stage (`DawnSky`), drawn first, then
+/// - The night board (06): the dawn's stage (`SkyStage`), drawn first, then
 ///   the talk (08) and the vote's sigils (09).
 /// - The talk (08): the same, for a phone that arrives at it (its header's
 ///   still sun is the stage's).

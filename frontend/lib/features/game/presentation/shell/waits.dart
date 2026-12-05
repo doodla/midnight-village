@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
-import '../../../../design_system/primitives/fit_line.dart';
+import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/primitives/face_down_card.dart';
+import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -11,6 +13,7 @@ import '../../../../design_system/primitives/waiting_sign.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
+import 'your_card_screen.dart';
 
 // The frames a game screen has while its `/me/` is not here (issue 10): each
 // is the screen's own frame (ground, header, headline), so what arrives
@@ -40,8 +43,11 @@ class GameWait extends StatelessWidget {
 /// edge, measured from the top of the body.
 const double hangsFromVillage = 322;
 
-/// 04 while its `/me/` loads: the frame the card is laid in, the headline
-/// and, where the card will be, the wait.
+/// 04 while its `/me/` loads: 04's frame, the clock banner with no number
+/// yet, the card face down where 04 lays it (`CardPlace`), its locked
+/// button, and the wait hung from the banner in front of the card. The
+/// nightfall stands this card in front of its moon when the card's data is
+/// late; the data swaps in in place.
 class CardWait extends StatelessWidget {
   const CardWait({super.key, required this.failing, required this.onRetry});
 
@@ -51,30 +57,39 @@ class CardWait extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScreenFrame(
     ground: GroundKind.night,
+    dress: Dress.paper,
     topScene: LayeredSceneId.nightVillage,
     topArtLayout: TopArtLayout.backdrop,
     fitsHeight: true,
+    topSlot: const ClockBanner(title: CardCopy.headline, countdown: null),
     body: Stack(
       children: [
-        Align(
-          alignment: Alignment.topLeft,
-          child: Semantics(
-            header: true,
-            child: FitLine(
-              CardCopy.headline,
-              style: context.skin.typography.screenTitle,
+        Positioned.fill(
+          child: CardPlace(
+            card: (width, height) => FaceDownCard(
+              size: FaceDownSize.hero,
+              cardWidth: width,
+              cardHeight: height,
             ),
           ),
         ),
-        // Hung from the village's lower edge, where the card will be.
+        // Hung from the clock banner, over the card's margin.
         Positioned(
-          top: hangsFromVillage,
+          top: 0,
           left: 0,
           right: 0,
           child: Waiting(failing: failing, onRetry: onRetry, centred: true),
         ),
       ],
     ),
+    actionGap: Space.lg,
+    actions: [
+      PrimaryButton.locked(
+        label: CardCopy.readyLocked,
+        onLockedTap: () {},
+        size: ButtonSize.large,
+      ),
+    ],
   );
 }
 

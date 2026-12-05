@@ -60,7 +60,7 @@ enum Scene {
   final String fileName;
 }
 
-/// The dawn's own pieces (`DawnSky`), each at its size in pixels; the rest of
+/// The dawn's own pieces (`SkyStage`), each at its size in pixels; the rest of
 /// its stage is the layered scenes'.
 enum DawnPiece {
   /// The sun, rays and all, cut from paper.
@@ -72,8 +72,8 @@ enum DawnPiece {
   final Size pixels;
 }
 
-/// The two header pictures that are drawn in layers, so a part of them can
-/// move on its own when a scene brings its screen in.
+/// The two header pictures that are drawn in layers, each cut of paper laid
+/// on its own (the stage of a turn of the sky draws some of them alone).
 enum LayeredSceneId {
   /// 04's village at night: the plate, the moon and the clouds.
   nightVillage,
@@ -88,18 +88,6 @@ sealed class SceneEntry {
   const SceneEntry();
 }
 
-/// The share of a scene (0 to 1 of `Motion.scene`) a layer takes to travel
-/// from where it starts to where it rests, in `Motion.curve`: it holds still
-/// before [begin] and rests from [end].
-@immutable
-class ArrivalSpan {
-  const ArrivalSpan(this.begin, this.end)
-    : assert(0 <= begin && begin < end && end <= 1);
-
-  final double begin;
-  final double end;
-}
-
 /// One cut of paper: a picture with its own alpha, laid where it belongs on
 /// the scene's canvas.
 @immutable
@@ -108,8 +96,6 @@ class SceneLayer extends SceneEntry {
     this.file, {
     required this.size,
     this.anchor = Offset.zero,
-    this.from = Offset.zero,
-    this.span,
     this.clipTo,
   });
 
@@ -124,19 +110,6 @@ class SceneLayer extends SceneEntry {
   /// A layer that slides sideways carries paper beyond the canvas, so its
   /// anchor can be negative.
   final Offset anchor;
-
-  /// Where the layer starts, from where it rests, in canvas pixels, when a
-  /// scene brings the screen in (`SceneArrival`): it travels from here to
-  /// rest over the arrival, so a layer that starts further away arrives
-  /// last. Zero: it stays. Never further than the art was cut for (the paper
-  /// under an overlap and the ends of a shadow are only drawn so far;
-  /// `docs/design/art/layers/*/PROVENANCE.md`).
-  final Offset from;
-
-  /// When in the scene it travels. Null: with the screen, over the sheet's
-  /// own landing. A span later than that (the moon's) is its own arrival,
-  /// after the sheet has landed.
-  final ArrivalSpan? span;
 
   /// The [file] of an earlier layer this one is drawn over only where that
   /// one has paint (a shadow cast on the moon), the two moving apart as
@@ -155,7 +128,6 @@ class SceneArc {
     required this.end,
     required this.rise,
     required this.set,
-    required this.dip,
   });
 
   final Offset start;
@@ -165,10 +137,6 @@ class SceneArc {
   /// Where the sun stands at 0 of the talk and at 1 of it.
   final double rise;
   final double set;
-
-  /// How far below its place the sun starts, in canvas pixels, when a scene
-  /// brings it in: behind the hills, so it comes up from behind them.
-  final double dip;
 }
 
 /// A place in the draw order the screen fills itself: the talk's sun and the

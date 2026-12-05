@@ -10,10 +10,9 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
-import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
-import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
@@ -25,21 +24,19 @@ import 'package:midnight_village/features/game/presentation/shell/talk_screen.da
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
-import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
 import '../../../helpers/act_time.dart';
-import '../../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/mock_http_client.dart' show HeldReplies;
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 
-/// The dusk and the dawn through the real shell: the dusk is a scene
-/// ([Motion.scene]), the dawn folds the night's parts away over its own
-/// stage ([Motion.dawn]); every other change stays a crossfade
-/// ([Motion.settle]). With reduce motion the dusk is a cut and the dawn a
-/// crossfade. The moment of the change is the one the shell shows the new
-/// screen in (a fetch answered).
+/// The dawn through the real shell: it folds the night's parts away over
+/// its own stage ([Motion.dawn]); the nightfall is held the same way
+/// (nightfall_test.dart); every other change stays a crossfade
+/// ([Motion.settle]). With reduce motion the dawn is a cut. The moment of
+/// the change is the one the shell shows the new screen in (a fetch
+/// answered).
 const _ms = Duration(milliseconds: 1);
 
 /// Pumps until [screen] is in the tree and the frame that starts its
@@ -50,24 +47,6 @@ Future<void> _begun(WidgetTester tester, Finder screen) async {
   }
   expect(screen, findsOneWidget);
   await tester.pump();
-}
-
-/// The paper edge of the sinking screen, while a scene runs.
-Finder get _sceneArt => find.byKey(const ValueKey('scene'));
-
-/// The arriving screen's primary button is on show by [share] of the scene:
-/// on the screen.
-Future<void> _buttonShownBy(
-  WidgetTester tester, {
-  required Finder button,
-  required double share,
-}) async {
-  await tester.pump(Motion.scene * share);
-  final rect = tester.getRect(button);
-  final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-  final reason = 'the button is on show by ${share * 100} % of the scene';
-  expect(rect.top, greaterThanOrEqualTo(0), reason: reason);
-  expect(rect.bottom, lessThanOrEqualTo(height), reason: reason);
 }
 
 /// The parted screen [found] is drawn in, and its box in it.
@@ -134,10 +113,7 @@ void _phone(WidgetTester tester) {
 /// Every frame of the change running now, [length] long, each 40 ms: no
 /// pixel of the window is left unpainted (no gap opens at an edge of the
 /// screen).
-Future<void> _noGaps(
-  WidgetTester tester, [
-  Duration length = Motion.scene,
-]) async {
+Future<void> _noGaps(WidgetTester tester, Duration length) async {
   await _loadPictures(tester);
   for (var at = 0; at <= length.inMilliseconds + 40; at += 40) {
     await _loadPictures(tester);
@@ -157,25 +133,6 @@ Future<ShellSetup> _atNight(WidgetTester tester, {bool still = false}) async {
   );
   await s.settle(tester);
   expect(find.byType(NightBoard), findsOneWidget);
-  return s;
-}
-
-Future<ShellSetup> _atTable(WidgetTester tester, {bool still = false}) async {
-  final s = await ShellSetup.pump(
-    tester,
-    recordedMe('me_look_stage'),
-    disableAnimations: still,
-  );
-  await s.settle(tester);
-  final code = s.me['lobby_code'] as String;
-  s.answerLobby(code);
-  s.answerTable(
-    serverMyTable(code: code, isHost: true, gameId: s.gameId, phase: 'results'),
-  );
-  s.resume();
-  await s.settle(tester);
-  await s.settle(tester);
-  expect(find.byType(AtTableScreen), findsOneWidget);
   return s;
 }
 
@@ -204,16 +161,17 @@ Future<bool> _asked(
 /// under which the roofs hide everything (above it: less than 0), and its
 /// box in the window.
 List<(String, double, Rect)> _discs(WidgetTester tester) {
-  final stage = find.byType(DawnSky);
+  final stage = find.byType(SkyStage);
   if (stage.evaluate().isEmpty) return [];
-  final art = DawnSky.art(SkinId.fallback.skin);
+  final art = SkyStage.art(SkinId.fallback.skin);
   final names = {art[0].$1.path: 'moon', art[1].$1.path: 'sun'};
   final box = tester.getRect(stage);
   final scale = math.max(
-    box.width / DawnSky.design.width,
-    box.height / DawnSky.design.height,
+    box.width / SkyStage.design.width,
+    box.height / SkyStage.design.height,
   );
-  final line = box.bottom - (DawnSky.design.height - DawnSky.roofLine) * scale;
+  final line =
+      box.bottom - (SkyStage.design.height - SkyStage.roofLine) * scale;
   return [
     for (final element in find.byType(ArtPicture).evaluate())
       if ((element.widget as ArtPicture).tint == null)
@@ -229,7 +187,7 @@ List<(String, double, Rect)> _discs(WidgetTester tester) {
 
 /// Whether anything over the sun the stage draws now fades it.
 bool _sunFaded(WidgetTester tester) {
-  final sun = DawnSky.art(SkinId.fallback.skin)[1].$1.path;
+  final sun = SkyStage.art(SkinId.fallback.skin)[1].$1.path;
   for (final element in find.byType(ArtPicture).evaluate()) {
     final picture = element.widget as ArtPicture;
     if (picture.tint != null || picture.image.path != sun) continue;
@@ -311,7 +269,7 @@ Future<void> _walkDawn(
       !look.moving && look.height >= 1 && look.alpha >= 1;
   bool absent(PartLook? look) =>
       look == null || look.height <= 0 || look.alpha <= 0;
-  while (find.byType(DawnSky).evaluate().isNotEmpty) {
+  while (find.byType(SkyStage).evaluate().isNotEmpty) {
     if (held != null && at >= release) {
       held.releaseAll();
       held = null;
@@ -345,7 +303,7 @@ Future<void> _walkDawn(
       lessThanOrEqualTo(1),
       reason: '$at: $drawnNow, the talk\'s ground at $ground',
     );
-    if (find.byType(DawnSky).evaluate().isNotEmpty) {
+    if (find.byType(SkyStage).evaluate().isNotEmpty) {
       for (final (name, edge, rect) in drawnNow) {
         drawn.add((at, name, edge, rect));
       }
@@ -451,8 +409,7 @@ void main() {
       s.resume();
       await _begun(tester, find.byType(TalkScreen));
       expect(find.byType(NightBoard), findsOneWidget, reason: 'leaving');
-      expect(find.byType(DawnSky), findsOneWidget, reason: 'the stage');
-      expect(_sceneArt, findsNothing, reason: 'no sheet slides');
+      expect(find.byType(SkyStage), findsOneWidget, reason: 'the stage');
       await tester.pump(Motion.settle + _ms * 40);
       expect(
         find.byType(NightBoard),
@@ -462,7 +419,7 @@ void main() {
       await tester.pump(Motion.dawn);
       await tester.pump();
       expect(find.byType(NightBoard), findsNothing);
-      expect(find.byType(DawnSky), findsNothing);
+      expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(TalkScreen), findsOneWidget);
       // The seal stirs as it opens (a night not yet seen), then all is still.
       await tester.pump(SealedNote.stirTime);
@@ -565,7 +522,7 @@ void main() {
         findsNothing,
         reason: 'the touch settled the dawn',
       );
-      expect(find.byType(DawnSky), findsNothing);
+      expect(find.byType(SkyStage), findsNothing);
       expect(tester.widget<PrimaryButton>(ready).label, CommonCopy.readyDone);
       await tester.pump(_ms * 20);
       expect(s.posts('/ready/'), 1, reason: 'no tap is lost');
@@ -591,7 +548,7 @@ void main() {
       expect(find.byType(NightBoard), findsOneWidget, reason: 'leaving');
       await tester.pump(Motion.dawn + _ms);
       await tester.pump();
-      expect(find.byType(DawnSky), findsNothing, reason: 'never waits');
+      expect(find.byType(SkyStage), findsNothing, reason: 'never waits');
       expect(find.byType(NightBoard), findsNothing);
       expect(find.byType(TalkWait), findsOneWidget);
       expect(_look(tester, _talkBanner()).height, 1, reason: 'whole');
@@ -650,7 +607,7 @@ void main() {
       var blank = Duration.zero;
       final labels = <String>[];
       final widths = <double>[];
-      while (find.byType(DawnSky).evaluate().isNotEmpty) {
+      while (find.byType(SkyStage).evaluate().isNotEmpty) {
         final drawn = [
           for (final (who, screen) in [('night', night), ('talk', talk)])
             if (screen.attached)
@@ -733,176 +690,8 @@ void main() {
       s.answerMe(recordedMe('me_discussion_choose_villager'));
       s.resume();
       await _begun(tester, find.byType(TalkScreen));
-      expect(find.byType(DawnSky), findsNothing, reason: 'no stage');
+      expect(find.byType(SkyStage), findsNothing, reason: 'no stage');
       expect(find.byType(NightBoard), findsNothing, reason: 'a cut');
-      await s.close(tester);
-    });
-  });
-
-  group('the dusk: the deal to the night', () {
-    testWidgets(
-      'the moon is lowered into its sky after the sheet has landed: '
-      'still moving against the plate when the sheet is within 2 px of rest',
-      (tester) async {
-        _phone(tester);
-        final s = await _atTable(tester);
-        s.answerMe(recordedMe('me_look_stage'));
-        s.resume();
-        await _begun(tester, find.byType(YourCardScreen));
-        final art = SkinId.fallback.skin.art;
-        final scene = art.layeredScene(LayeredSceneId.nightVillage);
-        Finder layer(String file) => find.byWidgetPredicate(
-          (w) =>
-              w is Image &&
-              w.image is ResizeImage &&
-              ((w.image as ResizeImage).imageProvider as AssetImage).assetName
-                  .endsWith('/$file.webp'),
-        );
-        final moon = scene.files.firstWhere((l) => l.file == 'moon');
-        final plate = scene.files.firstWhere((l) => l.file == 'village_plate');
-        final scale =
-            tester.getSize(layer('village_plate')).width / plate.size.width;
-        // Where the moon lies against the plate, less where it rests.
-        double away() =>
-            (tester.getTopLeft(layer('moon')) -
-                    tester.getTopLeft(layer('village_plate')) -
-                    (moon.anchor - plate.anchor) * scale)
-                .distance;
-        // How far the sheet (the card's screen) is from where it lands, in px.
-        double sheet() =>
-            tester
-                .widget<SlideTransition>(
-                  find
-                      .ancestor(
-                        of: find.byType(YourCardScreen),
-                        matching: find.byType(SlideTransition),
-                      )
-                      .first,
-                )
-                .position
-                .value
-                .dy
-                .abs() *
-            844;
-        expect(away(), closeTo(moon.from.distance * scale, 0.5));
-        var passed = 0;
-        while (sheet() > 2 && passed < 500) {
-          await tester.pump(_ms * 5);
-          passed += 5;
-        }
-        expect(passed, lessThan(Motion.scene.inMilliseconds));
-        final landed = away();
-        expect(
-          landed,
-          greaterThan(10),
-          reason: 'the sheet is down and the moon is still coming',
-        );
-        await tester.pump(_ms * 50);
-        expect(away(), lessThan(landed - 5), reason: 'and it keeps moving');
-        // It starts after the sheet is down to the eye, not with it: at the
-        // first frames it has not begun (it is where it started).
-        await tester.pump(Motion.scene);
-        expect(away(), closeTo(0, 0.01), reason: 'then it rests');
-        await s.close(tester);
-      },
-    );
-
-    testWidgets('runs for Motion.scene, the table sinking off the card, '
-        'and finishes', (tester) async {
-      final s = await _atTable(tester);
-      s.answerMe(recordedMe('me_look_stage'));
-      s.resume();
-      await _begun(tester, find.byType(YourCardScreen));
-      expect(find.byType(AtTableScreen), findsOneWidget, reason: 'leaving');
-      expect(_sceneArt, findsOneWidget, reason: 'the paper edge');
-      await tester.pump(Motion.settle + const Duration(milliseconds: 40));
-      expect(find.byType(AtTableScreen), findsOneWidget);
-      await tester.pump(Motion.scene);
-      await tester.pump();
-      expect(find.byType(AtTableScreen), findsNothing);
-      expect(_sceneArt, findsNothing);
-      await s.close(tester);
-    });
-
-    testWidgets('the Ready button is uncovered by 60% of the scene', (
-      tester,
-    ) async {
-      final s = await _atTable(tester);
-      s.answerMe(recordedMe('me_look_stage'));
-      s.resume();
-      await _begun(tester, find.byType(YourCardScreen));
-      await _buttonShownBy(
-        tester,
-        button: find.descendant(
-          of: find.byType(YourCardScreen),
-          matching: find.byType(PrimaryButton),
-        ),
-        share: 0.6,
-      );
-      await tester.pump(Motion.scene);
-      await s.close(tester);
-    });
-
-    testWidgets('the table answering before /me/: the night still comes down '
-        'on the card\'s own frame, and the card arrives into the scene', (
-      tester,
-    ) async {
-      // A phone that has not read this game yet: at its table (02), the
-      // game's `/me/` never fetched.
-      final s = await ShellSetup.pump(
-        tester,
-        recordedMe('me_look_stage'),
-        holdMe: true,
-      );
-      await s.settle(tester);
-      final code = s.me['lobby_code'] as String;
-      s.answerLobby(code);
-      s.answerTable(serverMyTable(code: code, isHost: true));
-      s.resume();
-      await s.settle(tester);
-      await s.settle(tester);
-      expect(find.byType(AtTableScreen), findsOneWidget);
-      final held = s.http.hold(
-        method: 'GET',
-        path: '/onuw/games/${s.gameId}/me/',
-      );
-      s.answerMe(recordedMe('me_look_stage'));
-      s.resume();
-      // The card's own frame, its village and headline, no card yet.
-      await _begun(tester, find.text(CardCopy.headline));
-      expect(find.byType(YourCardScreen), findsNothing, reason: '/me/ held');
-      expect(find.byType(FaceDownCard), findsNothing);
-      expect(find.byType(AtTableScreen), findsOneWidget, reason: 'leaving');
-      expect(_sceneArt, findsOneWidget);
-      await tester.pump(_ms * 100);
-      held.releaseAll();
-      await tester.pump(_ms * 60);
-      expect(find.byType(YourCardScreen), findsOneWidget, reason: 'arrived');
-      expect(_sceneArt, findsOneWidget, reason: 'into the scene that runs');
-      await tester.pump(Motion.scene);
-      await tester.pump();
-      expect(find.byType(AtTableScreen), findsNothing);
-      expect(_sceneArt, findsNothing);
-      await s.close(tester);
-    });
-
-    testWidgets('no frame leaves a gap anywhere in the window', (tester) async {
-      _phone(tester);
-      final s = await _atTable(tester);
-      s.answerMe(recordedMe('me_look_stage'));
-      s.resume();
-      await _begun(tester, find.byType(YourCardScreen));
-      await _noGaps(tester);
-      await s.close(tester);
-    });
-
-    testWidgets('with reduce motion it is a cut', (tester) async {
-      final s = await _atTable(tester, still: true);
-      s.answerMe(recordedMe('me_look_stage'));
-      s.resume();
-      await _begun(tester, find.byType(YourCardScreen));
-      expect(find.byType(AtTableScreen), findsNothing);
-      expect(_sceneArt, findsNothing);
       await s.close(tester);
     });
   });
@@ -943,7 +732,7 @@ void main() {
       s.resume();
       await _begun(tester, find.byType(VoteScreen));
       expect(find.byType(TalkScreen), findsOneWidget, reason: 'leaving');
-      expect(_sceneArt, findsNothing);
+      expect(find.byType(SkyStage), findsNothing);
       await tester.pump(Motion.settle + _ms * 3);
       await tester.pump();
       expect(find.byType(TalkScreen), findsNothing);
@@ -967,7 +756,7 @@ void main() {
       s.resume();
       await _begun(tester, find.byType(EndScreen));
       expect(find.byType(VoteScreen), findsOneWidget, reason: 'leaving');
-      expect(_sceneArt, findsNothing);
+      expect(find.byType(SkyStage), findsNothing);
       await tester.pump(Motion.settle + _ms * 3);
       await tester.pump();
       expect(find.byType(VoteScreen), findsNothing);
@@ -981,7 +770,7 @@ void main() {
       s.answerMe(recordedMe('me_choose_prompt_seer'));
       s.resume();
       await _begun(tester, find.byType(NightBoard));
-      expect(_sceneArt, findsNothing);
+      expect(find.byType(SkyStage), findsNothing);
       await tester.pump(Motion.carry + _ms * 3);
       await tester.pump();
       expect(find.byType(YourCardScreen), findsNothing);

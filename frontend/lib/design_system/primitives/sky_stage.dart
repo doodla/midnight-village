@@ -8,24 +8,37 @@ import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
 
-/// The dawn's stage (night board 06 to talk 08), drawn under both screens
-/// while their parts fold away and stand up: the night's sky turns to the
-/// day's, one painted gradient, its bottom first; the moon sets behind the
-/// village's roofs in clear sky; the sun, a quarter of the stage wide, its
-/// glow round it and its paper shadow under it, climbs from behind them and
-/// rests where the talk's board stands up in front of it: one disc at a
-/// time, and none of the dawn's is left when the talk is up. Drawn on the
-/// change's one [clock], 0 to 1.
+/// Which way the sky turns ([SkyStage]).
+enum SkyTurn {
+  /// The night board (06) to the talk (08): the moon sets, the sky turns to
+  /// day from its bottom, the sun rises.
+  dawn,
+
+  /// The deal (02 or 03) to the card (04, or the night board): the sun sets,
+  /// the sky turns to night from its top, the moon rises.
+  nightfall,
+}
+
+/// The stage of a turn of the sky ([turn]), drawn under both screens while
+/// their parts fold away and stand up: the sky turns from the leaving
+/// screen's to the arriving one's, one painted gradient; the leaving disc
+/// sets behind the village's roofs in clear sky; the arriving one, its own
+/// size, climbs from behind them and rests where the arriving screen's main
+/// piece (the talk's board, the card) stands up in front of it: one disc at
+/// a time, and none is left when the arriving screen is up. The sun, a
+/// quarter of the stage wide, has its glow round it and its paper shadow
+/// under it. Drawn on the change's one [clock], 0 to 1.
 ///
 /// The stage is laid out on a 390 x 844 phone and covers any other, anchored
 /// at its bottom centre, so the roofs meet the bottom edge on every phone.
 /// Each picture is decoded at its box on that phone ([art]), the boxes the
 /// talk decodes ahead (`ArtAhead.talk`). Each disc is drawn once and moved
 /// as it is: a frame repaints only the sky while it turns.
-class DawnSky extends StatelessWidget {
-  const DawnSky({super.key, required this.clock});
+class SkyStage extends StatelessWidget {
+  const SkyStage({super.key, required this.clock, required this.turn});
 
   final Animation<double> clock;
+  final SkyTurn turn;
 
   static const design = Size(390, 844);
 
@@ -38,28 +51,37 @@ class DawnSky extends StatelessWidget {
   /// whose box lies under it is out of sight.
   static const roofLine = 512.0;
 
-  /// One disc at a time: the moon is under the [roofLine] when it is gone,
-  /// the sun under it when it starts, and the sun starts after the moon
-  /// goes ([Motion.moonSets], [Motion.sunRises]).
+  /// One disc at a time: the leaving disc is under the [roofLine] when it is
+  /// gone, the arriving one under it when it starts, and that starts after
+  /// the leaving one goes ([Motion.moonSets], [Motion.sunRises];
+  /// [Motion.sunSets], [Motion.moonRises]).
   static final moonGone = Motion.moonSets.end;
+  static final sunGone = Motion.sunSets.end;
 
   /// How far under the [roofLine] a disc's box is where its path ends or
   /// starts: out of sight for some frames (16 ms) as it eases to its end.
   static const _behind = 20.0;
 
-  /// The moon's centre sinks from [_moonFrom] by [_moonVia] to [_moonTo]
-  /// across, under the [roofLine], turning [_moonTurn] degrees as it goes.
+  /// At the dawn the moon's centre sinks from [_moonFrom] by [_moonVia] to
+  /// [_moonTo] across, under the [roofLine], turning [_moonTurn] degrees as
+  /// it goes. At the nightfall it climbs from [_moonUp] across, under the
+  /// [roofLine], turned [_moonTurn] degrees back, by [_moonUpVia], to rest
+  /// upright at [sunRest], where the card stands in front of it.
   static const _moonFrom = Offset(292, 159);
   static const _moonVia = Offset(350, 199);
   static const _moonTo = 372.0;
   static const _moonTurn = 18.0;
+  static const _moonUp = 30.0;
+  static const _moonUpVia = Offset(60, sunRest);
 
-  /// The sun climbs from behind the roofs on its arc, turning from
-  /// [_sunTurn] degrees to upright, and rests in the sky, with its glow,
-  /// where the talk's board (its waiting frame's too) stands in front of it
-  /// on every phone: below the header, above the foot. It is drawn until the
-  /// board has covered it ([Motion.sunCovered]), and nothing is done to it to
-  /// make it go.
+  /// The sun climbs at the dawn from behind the roofs on its arc, turning
+  /// from [_sunTurn] degrees to upright, and rests in the sky, with its
+  /// glow, where the talk's board (its waiting frame's too) stands in front
+  /// of it on every phone: below the header, above the foot. It is drawn
+  /// until the board has covered it ([Motion.sunCovered]), and nothing is
+  /// done to it to make it go. At the nightfall it sets from that rest on
+  /// the same arc turned about the stage's middle, to the right, turning as
+  /// far the other way.
   static const _sunPath = [
     Offset(40, roofLine + _sunWidth + _behind),
     Offset(70, sunRest),
@@ -69,8 +91,8 @@ class DawnSky extends StatelessWidget {
   static const _sunWidth = 390 / 4;
   static const _sunTurn = -24.0;
 
-  /// Each band of the day's gradient comes in over [_bandTurns] of
-  /// [Motion.dayBreaks], the bottom one first.
+  /// Each band of the gradient turns over [_bandTurns] of the sky's turn:
+  /// at the dawn the bottom one first, at the nightfall the top one.
   static const _bandTurns = 0.6;
 
   /// Every picture of the stage and the box it is decoded at.
@@ -110,6 +132,7 @@ class DawnSky extends StatelessWidget {
     final skin = context.skin;
     final pictures = art(skin);
     final parts = skin.parts;
+    final dawnTurn = turn == SkyTurn.dawn;
     return LayoutBuilder(
       builder: (context, constraints) {
         final screen = constraints.biggest;
@@ -125,11 +148,15 @@ class DawnSky extends StatelessWidget {
             (origin + rect.topLeft * scale) & rect.size * scale;
         final dawn = skin.art.layeredScene(LayeredSceneId.dawnGallows);
         final sky = _Sky(
-          night: parts.nightSky,
-          day: parts.dawnSky,
+          from: dawnTurn ? parts.nightSky : parts.dawnSky,
+          to: dawnTurn ? parts.dawnSky : parts.nightSky,
+          bottomFirst: dawnTurn,
           top: origin.dy,
           bottom: origin.dy + roofLine * scale,
-          turn: _Watch(clock, Motion.dayBreaks.transform),
+          turn: _Watch(
+            clock,
+            (dawnTurn ? Motion.dayBreaks : Motion.nightComes).transform,
+          ),
         );
         final moon = pictures[0];
         final moonBox = moon.$2 * (screen.width / design.width / scale);
@@ -146,18 +173,18 @@ class DawnSky extends StatelessWidget {
               child: RepaintBoundary(child: CustomPaint(painter: sky)),
             ),
             ValueListenableBuilder<_Disc>(
-              valueListenable: _Watch(clock, _Disc.at),
+              valueListenable: _Watch(clock, (t) => _Disc.at(turn, t)),
               builder: (context, disc, _) => switch (disc) {
                 _Disc.moon => _Drift(
                   clock: clock,
                   size: moonBox * scale,
-                  at: (t) => _moonAt(t, moonBox, place),
+                  at: (t) => _moonAt(turn, t, moonBox, place),
                   child: ArtPicture(moon.$1, decodeAt: moon.$2),
                 ),
                 _Disc.sun => _Drift(
                   clock: clock,
                   size: sunBox * reach,
-                  at: (t) => _sunAt(t, place, sunBox * reach, reach),
+                  at: (t) => _sunAt(turn, t, place, sunBox * reach, reach),
                   child: Stack(
                     children: [
                       Positioned.fill(
@@ -215,13 +242,25 @@ class DawnSky extends StatelessWidget {
   }
 
   /// The moon at [t]: turned about its centre and moved to its place.
-  static Matrix4 _moonAt(double t, Size box, Rect Function(Rect) place) {
-    final u = Motion.moonSets.transform(t.clamp(0.0, 1.0));
-    final path = [
-      _moonFrom,
-      _moonVia,
-      Offset(_moonTo, roofLine + box.height / 2 + _behind),
-    ];
+  static Matrix4 _moonAt(
+    SkyTurn turn,
+    double t,
+    Size box,
+    Rect Function(Rect) place,
+  ) {
+    final behind = roofLine + box.height / 2 + _behind;
+    final (path, u, angle) = switch (turn) {
+      SkyTurn.dawn => (
+        [_moonFrom, _moonVia, Offset(_moonTo, behind)],
+        Motion.moonSets.transform(t.clamp(0.0, 1.0)),
+        (double u) => u * _moonTurn,
+      ),
+      SkyTurn.nightfall => (
+        [Offset(_moonUp, behind), _moonUpVia, const Offset(195, sunRest)],
+        Motion.moonRises.transform(t.clamp(0.0, 1.0)),
+        (double u) => -_moonTurn * (1 - u),
+      ),
+    };
     final rect = place(
       Rect.fromCenter(
         center: _bezier(path, u),
@@ -229,21 +268,37 @@ class DawnSky extends StatelessWidget {
         height: box.height,
       ),
     );
-    return _turned(rect, rect.size, _degrees(u * _moonTurn));
+    return _turned(rect, rect.size, _degrees(angle(u)));
   }
 
   /// The sun at [t]: its box of [size] (the disc with its glow round it,
   /// [reach] times as wide) turned and moved to its place.
   static Matrix4 _sunAt(
+    SkyTurn turn,
     double t,
     Rect Function(Rect) place,
     Size size,
     double reach,
   ) {
-    final u = Motion.sunRises.transform(t.clamp(0.0, 1.0));
+    final clamped = t.clamp(0.0, 1.0);
+    final (path, u, angle) = switch (turn) {
+      SkyTurn.dawn => (
+        _sunPath,
+        Motion.sunRises.transform(clamped),
+        _sunTurn * (1 - Motion.sunRises.transform(clamped)),
+      ),
+      SkyTurn.nightfall => (
+        [
+          for (final point in _sunPath.reversed)
+            Offset(design.width - point.dx, point.dy),
+        ],
+        Motion.sunSets.transform(clamped),
+        -_sunTurn * Motion.sunSets.transform(clamped),
+      ),
+    };
     final disc = place(
       Rect.fromCenter(
-        center: _bezier(_sunPath, u),
+        center: _bezier(path, u),
         width: _sunWidth,
         height: _sunWidth,
       ),
@@ -255,7 +310,7 @@ class DawnSky extends StatelessWidget {
         height: disc.height * reach,
       ),
       size,
-      _degrees(_sunTurn * (1 - u)),
+      _degrees(angle),
     );
   }
 
@@ -274,19 +329,28 @@ class DawnSky extends StatelessWidget {
   static double _degrees(double degrees) => degrees * math.pi / 180;
 }
 
-/// Which disc the stage draws at a moment: the moon till it has set, the
-/// sun from its rise till the board covers it, and none between or after
-/// (nothing to move or paint).
+/// Which disc the stage draws at a moment: the leaving one till it has set,
+/// the arriving one from its rise till the main piece covers it, and none
+/// between or after (nothing to move or paint).
 enum _Disc {
   moon,
   sun,
   none;
 
-  static _Disc at(double t) => t < DawnSky.moonGone
-      ? moon
-      : t >= Motion.sunRises.begin && t < Motion.sunCovered
-      ? sun
-      : none;
+  static _Disc at(SkyTurn turn, double t) => switch (turn) {
+    SkyTurn.dawn =>
+      t < SkyStage.moonGone
+          ? moon
+          : t >= Motion.sunRises.begin && t < Motion.sunCovered
+          ? sun
+          : none,
+    SkyTurn.nightfall =>
+      t < SkyStage.sunGone
+          ? sun
+          : t >= Motion.moonRises.begin && t < Motion.moonCovered
+          ? moon
+          : none,
+  };
 }
 
 /// What [_of] makes of [_clock] now, telling its listeners only when that
@@ -332,19 +396,21 @@ class _Watch<T> extends Animation<T>
 }
 
 /// The sky: one gradient from [top] to [bottom] (the roofs), each of its
-/// colours turning from [night] to [day] as [turn] goes 0 to 1, the bottom's
-/// first.
+/// colours turning [from] one sky [to] the other as [turn] goes 0 to 1, the
+/// bottom's first ([bottomFirst]) or the top's.
 class _Sky extends CustomPainter {
   _Sky({
-    required this.night,
-    required this.day,
+    required this.from,
+    required this.to,
+    required this.bottomFirst,
     required this.top,
     required this.bottom,
     required this.turn,
   }) : super(repaint: turn);
 
-  final List<Color> night;
-  final List<Color> day;
+  final List<Color> from;
+  final List<Color> to;
+  final bool bottomFirst;
   final double top;
   final double bottom;
   final Animation<double> turn;
@@ -352,14 +418,17 @@ class _Sky extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = turn.value;
-    final last = night.length - 1;
+    final last = from.length - 1;
     final colors = [
       for (var i = 0; i <= last; i++)
         Color.lerp(
-          night[i],
-          day[i],
-          ((p - (last - i) / last * (1 - DawnSky._bandTurns)) /
-                  DawnSky._bandTurns)
+          from[i],
+          to[i],
+          ((p -
+                      (bottomFirst ? last - i : i) /
+                          last *
+                          (1 - SkyStage._bandTurns)) /
+                  SkyStage._bandTurns)
               .clamp(0.0, 1.0),
         )!,
     ];
@@ -373,8 +442,9 @@ class _Sky extends CustomPainter {
 
   @override
   bool shouldRepaint(_Sky old) =>
-      night != old.night ||
-      day != old.day ||
+      from != old.from ||
+      to != old.to ||
+      bottomFirst != old.bottomFirst ||
       top != old.top ||
       bottom != old.bottom ||
       turn.value != old.turn.value;

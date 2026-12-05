@@ -4,16 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
-import 'package:midnight_village/design_system/primitives/scene_arrival.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 import '../../helpers/frame_pixels.dart';
 import '../../helpers/pump_skinned.dart';
 
-// The layered scenes (`LayeredScene`): their description is consistent, a
-// layer never shows its own edge at the start of a scene, and drawn at rest
-// the layers make the flat picture they were cut from.
+// The layered scenes (`LayeredScene`): their description is consistent, and
+// drawn at rest the layers make the flat picture they were cut from.
 
 final _art = SkinId.fallback.skin.art;
 
@@ -22,21 +20,6 @@ const _flats = {
   LayeredSceneId.nightVillage:
       '../docs/design/art/layers/night-village/flat.jpg',
   LayeredSceneId.dawnGallows: '../docs/design/art/layers/dawn-gallows/flat.jpg',
-};
-
-/// How far a layer of 04 may start from where it rests, in canvas pixels:
-/// what the art was cut for (the clouds' shadows end and the moon's rim are
-/// only drawn that far; `docs/design/art/layers/night-village/PROVENANCE.md`).
-const _nightTravel = {
-  // Nothing of the plate is under the moon and its shadows are cast by the
-  // clouds, so it may come from anywhere: from above the top edge.
-  'moon': Offset(0, 240),
-  'moon_shadow_dark': Offset(16, 0),
-  'moon_shadow_cream': Offset(16, 0),
-  'clouds_dark': Offset(16, 0),
-  'clouds_dark_shadow': Offset(16, 0),
-  'clouds_cream': Offset(16, 0),
-  'clouds_cream_shadow': Offset(16, 0),
 };
 
 void main() {
@@ -68,82 +51,8 @@ void main() {
             );
           }
         });
-
-        test('a layer that reaches the canvas edge at rest still does where '
-            'it starts', () {
-          final canvas = scene.canvas;
-          for (final layer in scene.layers.whereType<SceneLayer>()) {
-            // A shadow cast on another layer is only ever seen on it.
-            if (layer.clipTo != null) continue;
-            final rest = layer.anchor & layer.size;
-            final start = rest.shift(layer.from);
-            reason(String edge) => '${layer.file} shows its $edge edge';
-            if (rest.left <= 0) {
-              expect(start.left, lessThanOrEqualTo(0), reason: reason('left'));
-            }
-            if (rest.top <= 0) {
-              expect(start.top, lessThanOrEqualTo(0), reason: reason('top'));
-            }
-            if (rest.right >= canvas.width) {
-              expect(
-                start.right,
-                greaterThanOrEqualTo(canvas.width),
-                reason: reason('right'),
-              );
-            }
-            if (rest.bottom >= canvas.height) {
-              expect(
-                start.bottom,
-                greaterThanOrEqualTo(canvas.height),
-                reason: reason('bottom'),
-              );
-            }
-          }
-        });
       });
     }
-
-    test('04 travels no further than its art was cut for', () {
-      for (final layer
-          in _art
-              .layeredScene(LayeredSceneId.nightVillage)
-              .layers
-              .whereType<SceneLayer>()) {
-        final limit = _nightTravel[layer.file] ?? Offset.zero;
-        expect(
-          layer.from.dx.abs(),
-          lessThanOrEqualTo(limit.dx),
-          reason: layer.file,
-        );
-        expect(
-          layer.from.dy.abs(),
-          lessThanOrEqualTo(limit.dy),
-          reason: layer.file,
-        );
-      }
-    });
-
-    test('the dawn\'s hills, roofs and gallows rise as one bank: no edge of '
-        'one is shown free of what hides it', () {
-      final layers = {
-        for (final l
-            in _art
-                .layeredScene(LayeredSceneId.dawnGallows)
-                .layers
-                .whereType<SceneLayer>())
-          l.file: l,
-      };
-      final bank = layers['hills_far']!.from;
-      expect(layers['roofs_mid']!.from, bank);
-      expect(layers['gallows']!.from, bank);
-      // The paper under the seams is drawn 12 px deep: the near roofs may
-      // lead or lag the rest by that much, for the parallax, and no more.
-      expect(
-        (layers['roofs_near']!.from - bank).distance,
-        inInclusiveRange(1, 12),
-      );
-      expect(bank.dy, greaterThan(0), reason: 'they rise from below');
-    });
 
     test('the sun is more than half in view from the first second to the '
         'last of the talk', () {
@@ -324,41 +233,5 @@ void main() {
       expect(mean, lessThan(2.2));
       expect(far, lessThan(0.014));
     });
-  });
-
-  testWidgets('a scene brings the layers in from where they start, and they '
-      'rest where the flat picture had them', (tester) async {
-    const id = LayeredSceneId.nightVillage;
-    final scene = _art.layeredScene(id);
-    final arrival = AnimationController(vsync: tester);
-    addTearDown(arrival.dispose);
-    await pumpSkinned(
-      tester,
-      SizedBox(
-        width: 384,
-        height: 512,
-        child: SceneArrival(progress: arrival, child: const LayeredArt(id)),
-      ),
-    );
-    final moonFile = scene.files.firstWhere((l) => l.file == 'moon');
-    Offset moon() {
-      final image = find.byWidgetPredicate(
-        (w) =>
-            w is Image &&
-            w.image is ResizeImage &&
-            ((w.image as ResizeImage).imageProvider as AssetImage).assetName
-                .endsWith('/${moonFile.file}.webp'),
-      );
-      return tester.getTopLeft(image);
-    }
-
-    final start = moon();
-    arrival.value = 1;
-    await tester.pump();
-    final rest = moon();
-    // 384 wide for a canvas 768 wide: half the scale; it starts as far from
-    // its place as the scene says.
-    expect(rest.dy - start.dy, closeTo(-moonFile.from.dy * 0.5, 0.01));
-    expect(rest.dx, start.dx);
   });
 }

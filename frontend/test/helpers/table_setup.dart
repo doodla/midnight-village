@@ -20,6 +20,8 @@ import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/core/websocket/socket_health.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart'
     show WebSocketConnectionState;
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
@@ -450,7 +452,8 @@ class TableSetup {
   /// time, drawn frame by frame only while something is moving. Once the
   /// screen is still, the rest of the time passes in one step (its timers
   /// still fire), and whatever that sets moving is drawn out too. A screen
-  /// that never stops moving gets every frame, as before.
+  /// that never stops moving gets every frame, as before. A turn of the sky
+  /// (the nightfall, the dawn) is drawn out to its end, as long as it is.
   ///
   /// (It used to draw twelve frames after every tap, moving or not: a test
   /// of fifty taps spent twenty seconds drawing a still screen.)
@@ -461,12 +464,23 @@ class TableSetup {
       left -= _frame;
       if (!tester.binding.hasScheduledFrame) break;
     }
-    if (left == Duration.zero) return;
+    if (left == Duration.zero) return _skyEnds(tester);
     await tester.pump(left);
     for (
       var i = 0;
       i < _settleFrames && tester.binding.hasScheduledFrame;
       i++
+    ) {
+      await tester.pump(_frame);
+    }
+    await _skyEnds(tester);
+  }
+
+  Future<void> _skyEnds(WidgetTester tester) async {
+    for (
+      var drawn = Duration.zero;
+      drawn < Motion.nightfall && find.byType(SkyStage).evaluate().isNotEmpty;
+      drawn += _frame
     ) {
       await tester.pump(_frame);
     }

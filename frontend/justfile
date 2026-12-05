@@ -206,15 +206,17 @@ loading-clips folder="build/loading_clips_webp":
       --dart-define=CLIPS_DIR=build/loading_clips
     tool/loading_clips.py build/loading_clips {{folder}}
 
-# The dusk and the dawn in motion: frames and a strip of each, to
-# <folder>/dusk (eight), <folder>/dawn (every 100 ms) and <folder>/dawn-held
-# (the dawn waiting for the talk's /me/) (test/README.md). No backend.
-# Usage: just scene-frames [folder] [label]
-scene-frames folder="build/scene_frames" label="after":
+# The nightfall and the dawn in motion: frames and a strip of each, to
+# <folder>/nightfall, /nightfall-held (waiting for the card's /me/), /dawn and
+# /dawn-held (test/README.md); with a step, a frame every <step> ms instead.
+# No backend.
+# Usage: just scene-frames [folder] [label] [step]
+scene-frames folder="build/scene_frames" label="after" step="0":
     ../tool/heavy.py -- flutter test test_screens/scene_frames_test.dart --reporter expanded \
       --dart-define=ENV=dev \
       --dart-define=SCENE_FRAMES_DIR={{folder}} \
-      --dart-define=SCENE_FRAMES_LABEL={{label}}
+      --dart-define=SCENE_FRAMES_LABEL={{label}} \
+      --dart-define=SCENE_FRAMES_STEP_MS={{step}}
 
 # The night board's small moments in motion (frontend/test/README.md): a finger
 # on a card, the pick, the pick taken back, and the clock across a window, one

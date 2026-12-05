@@ -276,7 +276,7 @@ mixin _LobbyTaps on _$LobbyNotifier {
       // The deal worked. 02's Deal stays busy (the caller's busy lasts as
       // long as this call) until `/me/table/` names the next screen, so the
       // button is never live again in the gap between the answer and the
-      // dusk. (`startGame` has made the table's game known, which has the
+      // nightfall. (`startGame` has made the table's game known, which has the
       // table read again; a phone that listens to no table, or a read that
       // is not wanted, waits for nothing.)
       // A read that is failing frees the button all the same (the screen

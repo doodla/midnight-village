@@ -43,31 +43,33 @@ void main() {
     });
   }
 
-  testWidgets('a held change is usable on its frame as soon as it lands, '
-      'whatever the data takes', (tester) async {
-    final now = await ActTime.measure(
-      tester,
-      (stage) => SceneSwitcher<String>(
-        stage: stage,
-        held: stage == ActTime.to,
-        changeBetween: (_, _) => TableChanges.dawn,
-        child: ActTime.screen(stage),
-      ),
-    );
-    expect(now, lessThanOrEqualTo(main[TableChanges.dawn.name]!));
-  });
+  for (final change in [TableChanges.dawn, TableChanges.nightfall]) {
+    testWidgets('a held ${change.name} is usable on its frame as soon as it '
+        'lands, whatever the data takes', (tester) async {
+      final now = await ActTime.measure(
+        tester,
+        (stage) => SceneSwitcher<String>(
+          stage: stage,
+          held: stage == ActTime.to,
+          changeBetween: (_, _) => change,
+          child: ActTime.screen(stage),
+        ),
+      );
+      expect(now, lessThanOrEqualTo(main[change.name]!));
+    });
 
-  testWidgets('with reduce motion the dawn is a cut: usable on its first '
-      'frame', (tester) async {
-    final now = await ActTime.measure(
-      tester,
-      (stage) => SceneSwitcher<String>(
-        stage: stage,
-        changeBetween: (_, _) => TableChanges.dawn,
-        child: ActTime.screen(stage),
-      ),
-      still: true,
-    );
-    expect(now, 0);
-  });
+    testWidgets('with reduce motion the ${change.name} is a cut: usable on its '
+        'first frame', (tester) async {
+      final now = await ActTime.measure(
+        tester,
+        (stage) => SceneSwitcher<String>(
+          stage: stage,
+          changeBetween: (_, _) => change,
+          child: ActTime.screen(stage),
+        ),
+        still: true,
+      );
+      expect(now, 0);
+    });
+  }
 }

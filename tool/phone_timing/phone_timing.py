@@ -6,7 +6,7 @@ the host's request:
 
 - event: the socket event (`game_started`, `play_again`) reaching the guest's page;
 - screen: the guest's screen showing its content: the card or the night board with
-  this player's own seat (not the empty frame the dusk lands on), or 02 with its
+  this player's own seat (not the waiting frame the nightfall lands on), or 02 with its
   code ("Scan to join").
 
 Rounds: `--rounds` with the socket connected, then `--missed` deals with the guest's

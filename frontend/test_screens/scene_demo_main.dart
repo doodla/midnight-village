@@ -1,8 +1,8 @@
-// A standalone web entry that hosts the dusk and the dawn on screens built
+// A standalone web entry that hosts the nightfall and the dawn on screens built
 // from the real primitives and art, for the browser frame-timing check
 // (`tool/scene_web_check.sh`). Not part of the app: nothing imports it.
 //
-//   d  the deal: table to your card (dusk)
+//   d  the deal: table to your card (nightfall)
 //   n  your card to the night board (a crossfade)
 //   w  the night board to the talk (dawn)
 //   r  back to the table (a crossfade)
@@ -50,7 +50,7 @@ class _DemoState extends State<_Demo> {
   }
 
   PhaseChange _between(int from, int to) => switch ((from, to)) {
-    (0, 1) => const PhaseChange('deal', scene: SceneKind.dusk, beats: []),
+    (0, 1) => TableChanges.nightfall,
     (2, 3) => TableChanges.dawn,
     _ => PhaseChange.crossfade,
   };

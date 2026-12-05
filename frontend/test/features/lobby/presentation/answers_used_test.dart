@@ -16,7 +16,7 @@ import '../../../helpers/said.dart';
 // again. Start = the guest account, then the table (its answer is the
 // lobby); Join = the account, then the join; Deal = the start, then the
 // dealt game's `/me/` only (a new deal is always at the night: the answer is
-// where the host sits, and the dusk starts on it). Every request the app
+// where the host sits, and the nightfall starts on it). Every request the app
 // sends is listed (a request with no mock fails the test), so a read added
 // back fails here.
 

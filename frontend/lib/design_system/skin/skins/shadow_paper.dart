@@ -274,17 +274,9 @@ const shadowPaperArt = ArtSet(
 /// `just skin-art` prints for each cut; it cuts the moon at 0.85 about its
 /// centre (smaller beside the dawn's sun; owner, 4 December 2026), the
 /// clouds' shadows still only on its paint. At rest they make the flat
-/// picture, the moon smaller in it.
-/// Brought in by the dusk the plate comes with the sheet (and further, the
-/// screen's own `ArrivalShift`); then, inside the one scene, the clouds drift
-/// to their places (`span` 0.3 to 0.85: the sheet lands at 0.85 of the
-/// scene, 0.64 to the eye) and last the moon is lowered into its sky from
-/// above the top edge, 220 canvas px (110 on a phone), over the second half
-/// of the scene, after the sheet has landed. The paper is cut for 16 px of a
-/// cloud's drift (the bleed); the moon may be anywhere, nothing of the plate
-/// is under it and its shadows are cast by the clouds, not by where it is,
-/// so they slide across it as it comes. Light from the upper left, so
-/// shadows fall down and to the right.
+/// picture, the moon smaller in it. Nothing of the plate is under the moon,
+/// so the nightfall's stage draws it alone (`SkyStage`). Light from the upper
+/// left, so shadows fall down and to the right.
 const _nightVillage = LayeredScene(
   folder: 'night_village',
   canvas: Size(768, 1024),
@@ -295,60 +287,29 @@ const _nightVillage = LayeredScene(
       'clouds_dark_shadow',
       size: Size(800, 311),
       anchor: Offset(-16, 4),
-      from: Offset(-16, 0),
-      span: _clouds,
     ),
     SceneLayer(
       'clouds_cream_shadow',
       size: Size(429, 332),
       anchor: Offset(355, 99),
-      from: Offset(16, 0),
-      span: _clouds,
     ),
-    SceneLayer(
-      'moon',
-      size: Size(250, 282),
-      anchor: Offset(475, 36),
-      from: Offset(0, -220),
-      span: _moon,
-    ),
+    SceneLayer('moon', size: Size(250, 282), anchor: Offset(475, 36)),
     SceneLayer(
       'moon_shadow_dark',
       size: Size(183, 115),
       anchor: Offset(585, 149),
-      from: Offset(-16, 0),
-      span: _clouds,
       clipTo: 'moon',
     ),
     SceneLayer(
       'moon_shadow_cream',
       size: Size(147, 48),
       anchor: Offset(412, 173),
-      from: Offset(16, 0),
-      span: _clouds,
       clipTo: 'moon',
     ),
-    SceneLayer(
-      'clouds_dark',
-      size: Size(800, 166),
-      anchor: Offset(-16, 79),
-      from: Offset(-16, 0),
-      span: _clouds,
-    ),
-    SceneLayer(
-      'clouds_cream',
-      size: Size(362, 177),
-      anchor: Offset(422, 178),
-      from: Offset(16, 0),
-      span: _clouds,
-    ),
+    SceneLayer('clouds_dark', size: Size(800, 166), anchor: Offset(-16, 79)),
+    SceneLayer('clouds_cream', size: Size(362, 177), anchor: Offset(422, 178)),
   ],
 );
-
-/// The clouds settle after the sheet is down to the eye, and the moon after
-/// them (`Motion.scene` is 500 ms: 150 to 425 ms, and 250 to 500 ms).
-const _clouds = ArrivalSpan(0.3, 0.85);
-const _moon = ArrivalSpan(0.5, 1);
 
 /// The dawn gallows (1024 x 768, `docs/design/art/layers/dawn-gallows/`): the sky,
 /// the sun, the far hills, the birds, the middle roofs with the gallows
@@ -370,46 +331,18 @@ const _dawnGallows = LayeredScene(
         end: Offset(972.8, 543.4),
         // Just clear of the ridge at the start of the talk, and at its end
         // 60% of the disc still in view above the roofs (the timer's picture
-        // is not gone before time is up); when a scene brings it in it starts 158 px
-        // below the hills (which start 300 below their place) and comes up
-        // from behind them.
+        // is not gone before time is up).
         rise: 0.33,
         set: 0.79,
-        dip: 458,
       ),
       // Its disc is 50 px in radius, the sprite's centre at (75, 75).
       sprite: SceneLayer('sun', size: Size(150, 150), anchor: Offset(-75, -75)),
     ),
-    SceneLayer(
-      'hills_far',
-      size: Size(771, 208),
-      anchor: Offset(253, 267),
-      from: Offset(0, 300),
-    ),
-    SceneLayer(
-      'birds',
-      size: Size(921, 184),
-      anchor: Offset(52, 58),
-      from: Offset(-40, 30),
-    ),
-    SceneLayer(
-      'roofs_mid',
-      size: Size(627, 533),
-      anchor: Offset(242, 247),
-      from: Offset(0, 300),
-    ),
-    SceneLayer(
-      'gallows',
-      size: Size(284, 248),
-      anchor: Offset(433, 204),
-      from: Offset(0, 300),
-    ),
-    SceneLayer(
-      'roofs_near',
-      size: Size(1048, 620),
-      anchor: Offset(-12, 160),
-      from: Offset(0, 312),
-    ),
+    SceneLayer('hills_far', size: Size(771, 208), anchor: Offset(253, 267)),
+    SceneLayer('birds', size: Size(921, 184), anchor: Offset(52, 58)),
+    SceneLayer('roofs_mid', size: Size(627, 533), anchor: Offset(242, 247)),
+    SceneLayer('gallows', size: Size(284, 248), anchor: Offset(433, 204)),
+    SceneLayer('roofs_near', size: Size(1048, 620), anchor: Offset(-12, 160)),
   ],
 );
 
@@ -436,8 +369,6 @@ final shadowPaper = Skin(
     pipEmptyStroke: 0,
     pipStretch: false,
     archRoundness: 1,
-    paperLip: 3,
-    paperShadow: 8,
   ),
   tilt: const SkinTilt(
     card: 0,

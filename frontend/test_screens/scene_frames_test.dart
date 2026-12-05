@@ -1,4 +1,4 @@
-// The dusk and the dawn in motion: each scene change of the table's shell
+// The nightfall and the dawn in motion: each scene change of the table's shell
 // pumped to fixed times, a PNG per frame and one strip of them side by side.
 // Run it with `just scene-frames` (see frontend/CLAUDE.md); it is not part of
 // `just flutter-test`. The same run on a shell that crossfades gives the "before".
@@ -10,10 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
@@ -77,9 +78,10 @@ Future<Uint8List> _png(WidgetTester tester) async {
   return png!;
 }
 
-/// Pumps until [arrived] is on screen (the change has begun), loads what
-/// the scene draws, then captures [_frames] frames evenly from the start
-/// to [over] later, and writes them and a strip.
+/// With a [trigger], first films [_lead] of the screen before it at the
+/// step, then pulls it. Pumps until [arrived] is on screen (the change has
+/// begun), loads what the scene draws, then captures [_frames] frames evenly
+/// from the start to [over] later, and writes them and a strip.
 Future<void> _film(
   WidgetTester tester,
   String name, {
@@ -87,7 +89,20 @@ Future<void> _film(
   required Duration over,
   int frames = _frames,
   (Duration, void Function())? midway,
+  void Function()? trigger,
 }) async {
+  var lead = 0;
+  if (trigger != null && _stepMs > 0) {
+    final out = Directory('$_dir/$name')..createSync(recursive: true);
+    for (var ms = -_lead.inMilliseconds; ms < 0; ms += _stepMs) {
+      await tester.pump(const Duration(milliseconds: _stepMs));
+      File(
+        '${out.path}/$_label-${(lead++).toString().padLeft(3, '0')}'
+        '-${ms}ms.png',
+      ).writeAsBytesSync(await _png(tester));
+    }
+  }
+  trigger?.call();
   for (var i = 0; i < 40 && arrived.evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 5));
   }
@@ -113,7 +128,7 @@ Future<void> _film(
     await _loadPictures(tester);
     final png = await _png(tester);
     File(
-      '${out.path}/$_label-${i.toString().padLeft(2, '0')}'
+      '${out.path}/$_label-${(lead + i).toString().padLeft(3, '0')}'
       '-${when.inMilliseconds}ms.png',
     ).writeAsBytesSync(png);
     shots.add(img.decodePng(png)!);
@@ -139,40 +154,42 @@ void _writeStrip(List<img.Image> frames, String to) {
 }
 
 void main() {
-  testWidgets('dusk: the deal to the night', (tester) async {
-    await _phone(tester);
-    final s = await ShellSetup.pump(
-      tester,
-      recordedMe('me_look_stage'),
-      learned: const {},
-    );
-    await s.settle(tester);
-    // The table waits (02), as it does before a deal.
-    final code = s.me['lobby_code'] as String;
-    s.answerLobby(code);
-    s.answerTable(
-      serverMyTable(
-        code: code,
-        isHost: true,
-        gameId: s.gameId,
-        phase: 'results',
-      ),
-    );
-    s.resume();
-    await s.settle(tester);
-    await s.settle(tester);
-    expect(find.byType(AtTableScreen), findsOneWidget);
-    await _loadPictures(tester);
-    await tester.pump(const Duration(seconds: 1));
-    // The deal commits.
-    s.answerMe(recordedMe('me_look_stage'));
-    s.resume();
+  testWidgets('nightfall: the deal to the card', (tester) async {
+    final s = await _atTable(tester);
     await _film(
       tester,
-      'dusk',
+      'nightfall',
       arrived: find.byType(YourCardScreen),
-      over: _scene,
+      over: _nightfall + _lead,
+      frames: 11,
+      trigger: () {
+        s.answerMe(recordedMe('me_look_stage'));
+        s.resume();
+      },
     );
+    await s.close(tester);
+  });
+
+  testWidgets('nightfall held: the card\'s /me/ not in yet', (tester) async {
+    final s = await _atTable(tester);
+    final held = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/${s.gameId}/me/',
+    );
+    await _film(
+      tester,
+      'nightfall-held',
+      arrived: find.byType(SkyStage),
+      over: _nightfall * 2 + _letGo,
+      frames: 5,
+      midway: (_nightfall + _letGo, held.releaseAll),
+      trigger: () {
+        s.answerMe(recordedMe('me_look_stage'));
+        s.resume();
+      },
+    );
+    expect(find.byType(CardWait), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
     await s.close(tester);
   });
 
@@ -220,7 +237,7 @@ void main() {
     await _film(
       tester,
       'dawn-held',
-      arrived: find.byType(DawnSky),
+      arrived: find.byType(SkyStage),
       over: _dawn * 2 + _letGo,
       frames: 5,
       midway: (_dawn + _letGo, held.releaseAll),
@@ -230,11 +247,37 @@ void main() {
   });
 }
 
-/// The length of a scene ([Motion.scene], the dusk; [Motion.dawn]); a
-/// crossfade is shorter, so the "before" run films the same span and ends on
-/// the finished screen.
-final _scene = Motion.scene;
+/// The length of a scene ([Motion.nightfall], [Motion.dawn]); a crossfade
+/// is shorter, so the "before" run films the same span and ends on the
+/// finished screen.
+final _nightfall = Motion.nightfall;
 final _dawn = Motion.dawn;
+
+/// How much of the screen before a triggered change is filmed, and after it.
+const _lead = Duration(milliseconds: 300);
+
+/// The table (02) waiting, as it does before a deal, its pictures loaded.
+Future<ShellSetup> _atTable(WidgetTester tester) async {
+  await _phone(tester);
+  final s = await ShellSetup.pump(
+    tester,
+    recordedMe('me_look_stage'),
+    learned: const {},
+  );
+  await s.settle(tester);
+  final code = s.me['lobby_code'] as String;
+  s.answerLobby(code);
+  s.answerTable(
+    serverMyTable(code: code, isHost: true, gameId: s.gameId, phase: 'results'),
+  );
+  s.resume();
+  await s.settle(tester);
+  await s.settle(tester);
+  expect(find.byType(AtTableScreen), findsOneWidget);
+  await _loadPictures(tester);
+  await tester.pump(const Duration(seconds: 1));
+  return s;
+}
 
 /// How long the held dawn rests on its picture before the talk's `/me/` comes.
 const _letGo = Duration(milliseconds: 300);

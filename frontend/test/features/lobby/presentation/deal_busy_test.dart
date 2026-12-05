@@ -16,7 +16,7 @@ import '../../../helpers/said.dart';
 
 // The deal is a tap that leads to another screen: Deal is busy in the frame
 // of the tap and is never live again before the next screen (the gap the
-// audit found: Deal tappable again between the answer and the dusk). The
+// audit found: Deal tappable again between the answer and the nightfall). The
 // deal's answer is where the host sits (`SeatSeed`): the answer itself names
 // the next screen, so there is no gap left to wait in.
 
@@ -63,7 +63,11 @@ void main() {
     // Frames only, no time passing (02's slow poll never comes due): the
     // answer alone moves the screen.
     for (var i = 0; i < 50 && screen() == AppScreen.table; i++) {
-      expect(deal().busy, isTrue, reason: 'never live again before the dusk');
+      expect(
+        deal().busy,
+        isTrue,
+        reason: 'never live again before the nightfall',
+      );
       await tester.pump(Duration.zero);
     }
     expect(screen(), isNot(AppScreen.table));

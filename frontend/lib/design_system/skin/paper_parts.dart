@@ -274,9 +274,9 @@ class PaperParts {
   final double foldShade;
   final double flapLight;
 
-  /// The dawn's sky (`DawnSky`), top to bottom, the same number of colours
-  /// at night and at day: each moves from one to the other, the bottom's
-  /// first.
+  /// The sky of a turn of it (`SkyStage`), top to bottom, the same number
+  /// of colours at night and at day: each moves from one to the other, at
+  /// the dawn the bottom's first, at the nightfall the top's.
   final List<Color> nightSky;
   final List<Color> dawnSky;
 
