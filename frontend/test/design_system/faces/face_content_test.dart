@@ -121,6 +121,11 @@ void main() {
           expect(first.told, team.told, reason: name);
           expect(every, isNot(containsAll(team.lines)), reason: name);
           expect(first.told!.spoken, isNot(contains(' were')), reason: name);
+          expect(
+            first.spoken,
+            startsWith(first.told!.spoken),
+            reason: '$name: the team is said first, as it is seen',
+          );
         }
         expect(every, isNot(contains(NightCopy.noChoice)), reason: name);
       }

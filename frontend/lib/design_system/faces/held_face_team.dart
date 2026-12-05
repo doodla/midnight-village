@@ -116,12 +116,12 @@ class _TeamLayout {
       BoardCard.defaultStripHeight,
       stripLine.height + 2 * BoardCard.stripUp,
     );
-    final names = {
-      for (final name in team.names) name: _measure(context, name, type.name),
-    };
+    final names = [
+      for (final name in team.names) (name, _measure(context, name, type.name)),
+    ];
     final header = math.max(
       BoardCard.defaultHeaderHeight,
-      names.values.fold(0.0, (most, s) => math.max(most, s.height)) +
+      names.fold(0.0, (most, n) => math.max(most, n.$2.height)) +
           BoardCard.inset,
     );
     final stripWidth =
@@ -133,7 +133,7 @@ class _TeamLayout {
           : header + strip + BoardCard.inset;
       final rows = <List<(String, Size)>>[];
       var used = 0.0;
-      for (final MapEntry(key: name, value: line) in names.entries) {
+      for (final (name, line) in names) {
         final width = math.min(
           room.width,
           [

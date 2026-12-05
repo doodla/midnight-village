@@ -73,7 +73,7 @@ class FacePage {
 
   /// Everything on the page, in reading order: what is read aloud when the
   /// player asks for it.
-  String get spoken => [?name, ?tag, ?told?.spoken, ...lines].join('. ');
+  String get spoken => [?told?.spoken, ?name, ?tag, ...lines].join('. ');
 }
 
 /// A center card by its index: "Left", "Middle", "Right".

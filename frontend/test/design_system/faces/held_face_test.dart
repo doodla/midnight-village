@@ -405,6 +405,40 @@ void main() {
       }
     });
 
+    testWidgets('two teammates with the same name are two cards, not one', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var pairs = 0;
+      for (final name in teams) {
+        final face = faceOf(
+          name,
+          rename: const {
+            'Ben': 'Sam',
+            'Cleo': 'Sam',
+            'Esme': 'Sam',
+            'Fin': 'Sam',
+            'Ida': 'Sam',
+          },
+        );
+        final team = face.pages.first.told!;
+        if (team.names.length > 1) pairs++;
+        await heightOf(tester, face);
+        final drawn = cards().evaluate().length;
+        expect(
+          drawn,
+          team.names.length,
+          reason:
+              '$name: a team of ${team.names.length} names drew $drawn cards: '
+              'a name is not a key. Fix: lay the cards out from team.names as '
+              'a list (held_face_team.dart)',
+        );
+      }
+      expect(pairs, greaterThan(0), reason: 'a team of two shares a name');
+    });
+
     testWidgets('nobody to show: no card, "Only you" or "No one" in their '
         'place', (tester) async {
       tester.view.physicalSize = const Size(412, 915);
