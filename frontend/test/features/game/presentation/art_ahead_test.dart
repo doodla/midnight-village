@@ -4,7 +4,7 @@
 // picture once.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
@@ -35,7 +35,7 @@ void main() {
       for (final screen in [AppScreen.nightBoard, AppScreen.talk]) {
         expect(
           ArtAhead.of(screen, me, skin, wolf),
-          {...DawnSky.art(skin), ...talk, ...sigils}.toList(),
+          {...SkyStage.art(skin), ...talk, ...sigils}.toList(),
           reason: '$name at $screen',
         );
       }

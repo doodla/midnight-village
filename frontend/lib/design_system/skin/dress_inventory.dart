@@ -520,8 +520,8 @@ const notAComponent = <String, String>{
   'primitives/card_back_paper.dart':
       'part of the FaceDownCard row: the card back and a role face on layered paper',
   'primitives/cut_paper.dart': 'the plain decoration helpers',
-  'primitives/dawn_sky.dart':
-      'the dawn\'s stage: pictures of the art set under a scene change',
+  'primitives/sky_stage.dart':
+      'the sky of the dawn and the nightfall: pictures of the art set under a scene change',
   'primitives/primary_button_kinds.dart':
       "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
   'primitives/deckle.dart': 'the torn-edge shape',
@@ -549,7 +549,6 @@ const notAComponent = <String, String>{
   'primitives/paper_piece.dart': 'the body of every paper component',
   'primitives/role_rules.dart':
       'the role text\'s rows, part of `HeldFace` and `RoleSheetBody`; draws only words',
-  'primitives/scene_arrival.dart': 'a scene change\'s clock',
   'primitives/scene_switcher.dart': 'a scene change',
   'primitives/until_touched.dart':
       'a mark, nothing drawn: a layer up until one touch puts it away',

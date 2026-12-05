@@ -130,9 +130,8 @@ abstract final class Motion {
   /// turning). A tap skips it; nothing waits on it.
   static const beat = Duration(milliseconds: 1200);
 
-  /// The dusk (the deal to the night): the one scene change the whole table
-  /// shares (`SceneSwitcher`). Nowhere else; the screen it arrives on takes
-  /// touches once its sheet is at rest.
+  /// A larger arrival on the end board: the night's story opening, and the
+  /// reveal's banner coming down.
   static const scene = Duration(milliseconds: 500);
 
   /// The dawn (the night to the talk): the moon sets, the sky turns to day,
@@ -155,6 +154,62 @@ abstract final class Motion {
   static const sunRises = Interval(950 / _dawn, 1650 / _dawn, curve: arc);
   static const sunCovered = (_boardFrom + _boardFor) / _dawn;
   static const arc = Curves.easeInOutSine;
+
+  /// The nightfall (the deal to the card): the table's evening ebbs to
+  /// night, the moon rises and rests behind the card. It never waits for the
+  /// card's data, and a touch ends it.
+  static const nightfall = Duration(milliseconds: _nightfall);
+  static const _nightfall = 2200;
+
+  /// The nightfall's sky, each a stretch of [nightfall]: the table's last
+  /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to
+  /// night, its top first ([nightComes]); the moon rises alone from behind
+  /// the roofs once the table has folded, slow out of them and easing into
+  /// its rest where the card will stand over it ([moonRises]), gone once it
+  /// is covered ([moonCovered]). With nothing standing over its rest (the
+  /// night board, 04's waiting frame) it goes straight on from there to the
+  /// screen's own moon ([moonHome]).
+  static const lightEbbs = Interval(
+    200 / _nightfall,
+    1500 / _nightfall,
+    curve: Curves.easeInSine,
+  );
+  static const nightComes = Interval(
+    250 / _nightfall,
+    1300 / _nightfall,
+    curve: turnOfSky,
+  );
+  static const moonRises = Interval(
+    250 / _nightfall,
+    _moonRests / _nightfall,
+    curve: Curves.ease,
+  );
+  static const _moonRests = 1480;
+  static const moonHome = Interval(
+    _moonRests / _nightfall,
+    1750 / _nightfall,
+    curve: arc,
+  );
+  static const moonCovered = (_nightFrom + _boardFor) / _nightfall;
+
+  /// The card stands from here as one piece over [boardStand], in front of
+  /// the resting moon; the screen's other parts stand from [nightParts], its
+  /// header from [nightHeader]; each over [cardStand].
+  static const nightStand = Duration(milliseconds: _nightFrom);
+  static const _nightFrom = 1500;
+  static const nightParts = Duration(milliseconds: _nightParts);
+  static const _nightParts = 1750;
+  static const nightHeader = Duration(milliseconds: _nightHeader);
+  static const _nightHeader = 1900;
+
+  /// 04's data landing on its waiting frame: the card stands from the frame
+  /// it lands on, over [cardStand], as the wait's title and lantern fold
+  /// away; then the nightfall's own stand from its start: the other parts
+  /// from [landParts], the header from [landHeader], the ground last from
+  /// [landGround].
+  static const landParts = Duration(milliseconds: _nightParts - _nightFrom);
+  static const landHeader = Duration(milliseconds: _nightHeader - _nightFrom);
+  static const landGround = Duration(milliseconds: _groundIn - _nightFrom);
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will
@@ -182,10 +237,12 @@ abstract final class Motion {
   static const cardStand = Duration(milliseconds: 250);
 
   /// A screen's ground (all it does not mark as parts) fading while its
-  /// parts tip; the talk's comes in from [groundIn], once its board and
-  /// header are upright, over [groundArrives], ending with the dawn.
+  /// parts tip; the arriving one's comes in from [groundIn], once its board
+  /// and header are upright, over [groundArrives], ending with the dawn or
+  /// the nightfall.
   static const groundFade = Duration(milliseconds: 220);
-  static const groundIn = Duration(milliseconds: 2030);
+  static const groundIn = Duration(milliseconds: _groundIn);
+  static const _groundIn = 2030;
   static const groundArrives = Duration(milliseconds: 170);
 
   /// A wait's lantern (`Waiting`) comes down after this: an answer that
@@ -219,9 +276,9 @@ abstract final class Motion {
   /// under a twentieth.
   static const stand = StandBack(1.1);
 
-  /// A paper piece landing where it sits at the dawn (the talk's board, the
-  /// foot's outline), quick then easing; and the sky's turn, its colours
-  /// moving evenly, never in one frame's jump.
+  /// A paper piece landing where it sits at the dawn or the nightfall (the
+  /// board or the card, the foot's outline), quick then easing; and the
+  /// sky's turn, its colours moving evenly, never in one frame's jump.
   static const climb = Curves.easeOutCubic;
   static const turnOfSky = Curves.easeInOutSine;
 

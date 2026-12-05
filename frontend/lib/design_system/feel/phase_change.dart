@@ -9,16 +9,6 @@ export 'part_mark.dart' show PartRoll;
 export 'parted_screen.dart'
     show PartLook, PartPair, PartedScreen, RenderPartedScreen;
 
-/// The scene change of the game the whole table shares as one sheet of
-/// paper. A scene is made of nothing but the two screens and a paper edge.
-enum SceneKind {
-  /// The deal to the night: the night comes down. The card's screen, a sheet
-  /// of paper, is lowered over the table's from above on a lip and its
-  /// shadow while the table dims; its own header picture comes down further
-  /// than the sheet, so the moon arrives last.
-  dusk,
-}
-
 /// How a part of a screen comes in or goes out in its beat.
 enum PartMove {
   /// It does not move: it is there, or gone, for the whole beat.
@@ -175,9 +165,8 @@ typedef ChangeSky =
 /// One change of phase, declared once and played by the shell
 /// (`SceneSwitcher` and `CardFlight` read it): what [stays], what is
 /// carried ([carries]), and the [beats] of what leaves and lands, as offsets
-/// on one clock of [lasts] (none: as long as its last beat). A [scene] is
-/// the dusk's sheet, for the whole change. A [sky] is drawn between the two
-/// screens, or, when parts fold ([folds]), under both.
+/// on one clock of [lasts] (none: as long as its last beat). A [sky] is
+/// drawn between the two screens, or, when parts fold ([folds]), under both.
 ///
 /// - Parts: a change whose beats name parts ([parted]) moves each part a
 ///   screen marks on its own, in its own outline; the parts of one name in
@@ -198,7 +187,6 @@ typedef ChangeSky =
 class PhaseChange {
   const PhaseChange(
     this.name, {
-    this.scene,
     this.beats = const [Beat.land(length: Motion.settle)],
     this.carries = const [],
     this.stays = const [],
@@ -213,7 +201,6 @@ class PhaseChange {
 
   /// Its name in the speed report and the no-added-wait measure.
   final String name;
-  final SceneKind? scene;
   final List<Beat> beats;
   final List<Carry> carries;
 
@@ -227,7 +214,6 @@ class PhaseChange {
   /// the leaving one.
   PhaseChange get reversed => PhaseChange(
     name,
-    scene: scene,
     beats: beats,
     carries: [for (final carry in carries) Carry(carry.to, carry.from)],
     stays: stays,
@@ -239,7 +225,7 @@ class PhaseChange {
   Duration get length =>
       lasts ??
       beats.fold(
-        scene == null ? Duration.zero : Motion.scene,
+        Duration.zero,
         (longest, beat) => beat.end > longest ? beat.end : longest,
       );
 
@@ -331,8 +317,8 @@ class PhaseChange {
     return null;
   }
 
-  /// Where the landing starts: a late phone plays from here. No land beat
-  /// (a scene): the whole change is its landing.
+  /// Where the landing starts: a late phone plays from here. No land beat:
+  /// the whole change is its landing.
   Duration get landsAt {
     Duration? first;
     for (final beat in beats) {

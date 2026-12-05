@@ -11,6 +11,8 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/scene_switcher.dart';
+import '../../../../design_system/primitives/layered_art.dart' show SceneLead;
+import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
@@ -47,15 +49,15 @@ import 'your_card_screen.dart';
 ///   one waiting body in it (`waits.dart`, [Waiting]): never a bare ground.
 /// - A change of screen is played as [TableChanges] declares it: a quick
 ///   fade ([Motion.settle]) unless declared otherwise; two changes the whole
-///   table shares: the deal to the night (dusk, [Motion.scene],
-///   `SceneSwitcher`) and the night to the talk (dawn, [Motion.dawn]: the
-///   night folds away over its own stage and the talk stands up, its button
-///   first); 04 to the board carries the card. With reduce motion it is
-///   instant, the dawn one crossfade. No one presses a control they have not
-///   seen: a touch before the screen arriving is drawn whole there settles
-///   the change and presses nothing; nothing waits for any of it. A screen
-///   whose `/me/` is loading is the change's destination, held: its data
-///   swaps in in place.
+///   table shares, each a turn of the sky (`SkyStage`): the deal to the card
+///   (nightfall, [Motion.nightfall]) and the night to the talk (dawn,
+///   [Motion.dawn]): the leaving screen folds away over the stage and the
+///   arriving one stands up, its button first. 04 to the board carries the
+///   card. With reduce motion it is instant. Every control of the arriving
+///   screen takes a touch from the first frame: the touch settles the change
+///   and is the press of what it lands on; nothing waits for any of it. A
+///   screen whose `/me/` is loading is the change's destination, held: its
+///   data swaps in in place.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`), its
 ///   lantern out with "Try again" when that fetch fails (it is retried until
@@ -156,15 +158,22 @@ class _TableShellState extends ConsumerState<TableShell>
     _warmVillage();
   }
 
-  /// The layers of a header decoded before the scene that brings it in, at
-  /// the size the screen draws them, so a scene never lands on an empty
-  /// header and the same decoded pictures are found. Not awaited: the app
-  /// does not start slower for it. 04's village, when the shell first shows,
-  /// since the deal comes to every phone.
+  /// What the nightfall draws, decoded before it, at the size it draws it,
+  /// so it never plays over an empty sky and the same decoded pictures are
+  /// found: its stage ([SkyStage.art]) and 04's village. Not awaited: the
+  /// app does not start slower for it. When the shell first shows, since the
+  /// deal comes to every phone (the table has no game to decode ahead for).
   void _warmVillage() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       SceneSwitcher.precacheHeader(context);
+      unawaited(
+        precacheArt(
+          SkyStage.art(context.skin),
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+          bundle: DefaultAssetBundle.of(context),
+        ),
+      );
     });
   }
 
@@ -311,27 +320,34 @@ class _TableShellState extends ConsumerState<TableShell>
     // cannot reach). The waits above say it in their own frame.
     final offline =
         shown != null && ((game?.fetchFailing ?? false) || tableFailing);
+    PhaseChange changeBetween(_Stage from, _Stage to) =>
+        TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
       children: [
         Positioned.fill(
           child: CardFlight<_Stage>(
             stage: stage,
-            changeBetween: _changeBetween,
-            child: SceneSwitcher<_Stage>(
-              stage: stage,
-              held: held,
-              changeBetween: _changeBetween,
-              // Every card of the game, on every screen of it, has the game's one
-              // back; the screens that are not a game's (01 to 03) the fallback.
-              child: CardBackScope(
-                back: gameId == null
-                    ? null
-                    : ref.watch(gameCardBackProvider(gameId)),
-                child: WerewolfPortraitScope(
-                  portrait: gameId == null
+            changeBetween: changeBetween,
+            child: SceneLead(
+              layer: SkyStage.moonLayer,
+              child: SceneSwitcher<_Stage>(
+                stage: stage,
+                held: held,
+                landed: (played, to) => TableChanges.landed(played, to.screen),
+                changeBetween: changeBetween,
+                // Every card of the game, on every screen of it, has the
+                // game's one back; the screens that are not a game's (01 to
+                // 03) the fallback.
+                child: CardBackScope(
+                  back: gameId == null
                       ? null
-                      : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                  child: screen,
+                      : ref.watch(gameCardBackProvider(gameId)),
+                  child: WerewolfPortraitScope(
+                    portrait: gameId == null
+                        ? null
+                        : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                    child: screen,
+                  ),
                 ),
               ),
             ),
@@ -455,9 +471,6 @@ class _TableShellState extends ConsumerState<TableShell>
 /// Which screen the shell shows: its key (it changes with the screen, the
 /// game and the player) and the screen the table names.
 typedef _Stage = ({String key, AppScreen? screen});
-
-PhaseChange _changeBetween(_Stage from, _Stage to) =>
-    TableChanges.between(from.screen, to.screen);
 
 /// This phone cannot reach the server: said by the screen's own lantern
 /// going out (`LostSign`, `ScreenLantern`), which takes no room, so the seat

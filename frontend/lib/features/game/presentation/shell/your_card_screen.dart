@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
+import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -143,12 +144,16 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           Expanded(
             child: LayoutBuilder(
               // The card takes the whole room between the title and the foot
-              // (the face's portrait is as large as that allows).
+              // (the face's portrait is as large as that allows); it is the
+              // screen's board, which stands first at the nightfall.
               builder: (context, room) => Center(
-                child: _card(
-                  me,
-                  math.min(room.maxWidth, HeldFace.maxWidth),
-                  room.maxHeight,
+                child: ChangePart(
+                  name: ScreenPart.board,
+                  child: _card(
+                    me,
+                    math.min(room.maxWidth, HeldFace.maxWidth),
+                    room.maxHeight,
+                  ),
                 ),
               ),
             ),

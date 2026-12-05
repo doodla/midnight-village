@@ -8,9 +8,8 @@ class _DawnSky extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayeredArt(
     LayeredSceneId.dawnGallows,
-    travel: false,
     slots: {
-      'sun': (context, geometry, slot, arrival) {
+      'sun': (context, geometry, slot) {
         final parts = context.skin.parts;
         final dusk = IgnorePointer(
           child: Align(

@@ -190,34 +190,37 @@ void main() {
   });
 
   group('game_started moves the screen by itself', () {
-    testWidgets('a guest is in the dusk on the event, with no read of where '
-        'it sits first', (tester) async {
-      final setup = await TableSetup.pump(
-        tester,
-        lobby: v2Lobby('detail_auto_deck_5'),
-        viewer: 'Ben',
-      );
-      final dealt = recordedMe('me_look_stage');
-      _dealOnServer(setup, dealt);
-      // Where it sits cannot be read from now on: the event alone moves it.
-      // (The game's socket opening reads it, behind.)
-      final table = setup.http.hold(method: 'GET', path: '/me/table/');
+    testWidgets(
+      'a guest is in the nightfall on the event, with no read of where '
+      'it sits first',
+      (tester) async {
+        final setup = await TableSetup.pump(
+          tester,
+          lobby: v2Lobby('detail_auto_deck_5'),
+          viewer: 'Ben',
+        );
+        final dealt = recordedMe('me_look_stage');
+        _dealOnServer(setup, dealt);
+        // Where it sits cannot be read from now on: the event alone moves it.
+        // (The game's socket opening reads it, behind.)
+        final table = setup.http.hold(method: 'GET', path: '/me/table/');
 
-      setup.event(_gameStarted(dealt));
-      await tester.pump();
+        setup.event(_gameStarted(dealt));
+        await tester.pump();
 
-      expect(_inGame(tester), isTrue, reason: '${_screen(tester)}');
-      // The game's own `/me/` fills the dusk in.
-      await setup.settle(tester);
-      expect(_screen(tester), AppScreen.yourCard);
-      setup.http.stopHolding(method: 'GET', path: '/me/table/');
-      table.releaseAll();
-      expect(
-        setup.count('GET', '/onuw/games/${dealt['game_id']}/me/'),
-        isPositive,
-      );
-      await setup.close(tester);
-    });
+        expect(_inGame(tester), isTrue, reason: '${_screen(tester)}');
+        // The game's own `/me/` fills the nightfall in.
+        await setup.settle(tester);
+        expect(_screen(tester), AppScreen.yourCard);
+        setup.http.stopHolding(method: 'GET', path: '/me/table/');
+        table.releaseAll();
+        expect(
+          setup.count('GET', '/onuw/games/${dealt['game_id']}/me/'),
+          isPositive,
+        );
+        await setup.close(tester);
+      },
+    );
 
     testWidgets('a read of where it sits that was out when the event came '
         '(answered "waiting") does not take the phone back to 02', (

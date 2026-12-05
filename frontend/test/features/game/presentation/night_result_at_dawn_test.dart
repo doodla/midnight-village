@@ -3,7 +3,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
-import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -130,7 +130,7 @@ void _dawn(ShellSetup s, Map<String, dynamic> talk) {
 /// The result read, the finger lifts and the dawn plays from the board as it
 /// was read: never under the result while it is open.
 Future<void> _touchToTalk(WidgetTester tester, ShellSetup s) async {
-  expect(find.byType(DawnSky), findsNothing, reason: 'no dawn under it');
+  expect(find.byType(SkyStage), findsNothing, reason: 'no dawn under it');
   final finger = await tester.startGesture(const Offset(10, 300));
   await tester.pump(const Duration(milliseconds: 500));
   await s.settle(tester);
@@ -140,12 +140,12 @@ Future<void> _touchToTalk(WidgetTester tester, ShellSetup s) async {
     findsOneWidget,
     reason: 'the dawn waits for the finger to lift',
   );
-  expect(find.byType(DawnSky), findsNothing, reason: 'nor under the touch');
+  expect(find.byType(SkyStage), findsNothing, reason: 'nor under the touch');
   await finger.up();
-  for (var i = 0; i < 20 && find.byType(DawnSky).evaluate().isEmpty; i++) {
+  for (var i = 0; i < 20 && find.byType(SkyStage).evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 5));
   }
-  expect(find.byType(DawnSky), findsOneWidget, reason: 'the dawn plays');
+  expect(find.byType(SkyStage), findsOneWidget, reason: 'the dawn plays');
   expect(find.byType(NightBoard), findsOneWidget, reason: 'from the board');
   expect(_held, findsNothing, reason: 'the result put away');
   await s.settle(tester);

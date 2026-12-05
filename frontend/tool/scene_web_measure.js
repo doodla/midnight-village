@@ -82,7 +82,7 @@ function stats(deltas) {
     await run('n', 'crossfade (card to board, today)');
     await page.keyboard.press('r');
     await page.waitForTimeout(700);
-    await run('d', 'dusk (table to card)');
+    await run('d', 'nightfall (table to card)');
     // The card at rest, its layered village still behind it (and, in a first game, the hold ring
     // breathing over it): the browser's own cadence while nothing is moving but the ring.
     await page.keyboard.press('d');

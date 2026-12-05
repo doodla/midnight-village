@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
-import '../../../../design_system/primitives/dawn_sky.dart';
+import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
@@ -19,30 +19,150 @@ typedef ReadyArt =
     );
 
 /// One change of screen the table's shell plays: its declaration, the
-/// screens it goes between, and what the screen it brings draws ([ready]),
+/// screens it goes between, whether only to the screen itself and not its
+/// waiting frame ([shown]), and what the screen it brings draws ([ready]),
 /// decoded ahead.
 class TableChange {
   const TableChange(
     this.change, {
     required this.from,
     required this.to,
+    this.shown = false,
     this.ready,
   });
 
   final PhaseChange change;
   final Set<AppScreen> from;
   final Set<AppScreen> to;
+  final bool shown;
   final ReadyArt? ready;
 
-  bool between(AppScreen? from, AppScreen? to) =>
-      this.from.contains(from) && this.to.contains(to);
+  bool between(AppScreen? from, AppScreen? to, {bool held = false}) =>
+      this.from.contains(from) && this.to.contains(to) && !(shown && held);
 }
 
 /// Every change of screen of a game, declared once ([PhaseChange]); a change
 /// not here is [PhaseChange.crossfade].
 abstract final class TableChanges {
-  /// The deal (02 or 03 to the night): the night comes down.
-  static const deal = PhaseChange('deal', scene: SceneKind.dusk, beats: []);
+  /// The deal (02 or 03 to the card, or to the night board): night falls.
+  /// The table's parts tip flat on their hinges, top down, as its felt fades
+  /// from over the nightfall's stage (`SkyStage`). Its button becomes the
+  /// card's at once, as at the dawn. In front of the resting moon the card
+  /// stands as one piece, face down, then the screen's other parts from the
+  /// bottom up, the header last; its felt comes in once they are up.
+  static const nightfall = PhaseChange(
+    'nightfall',
+    lasts: Motion.nightfall,
+    sky: _nightSky,
+    beats: _nightBeats,
+  );
+
+  /// The deal straight to the night board: the same nightfall, but nothing
+  /// stands where the moon rests, so it goes on to the board's own moon
+  /// under its header (`MoonHome.ground`).
+  static const nightfallOnBoard = PhaseChange(
+    'nightfall',
+    lasts: Motion.nightfall,
+    sky: _nightSkyOnBoard,
+    beats: _nightBeats,
+  );
+
+  /// The deal while the card's (or the board's) data is late: the same
+  /// nightfall onto 04's waiting frame, its village and its moon, where
+  /// the moon goes on to become that moon (`MoonHome.backdrop`). The frame
+  /// stands when the card would, its title as the header, with no
+  /// overshoot, its own moon led by the stage's (`SceneLead`) under its
+  /// clouds. Data landing before the frame's board is up comes in place,
+  /// the card standing with it; after, the card lands on it ([cardLands]).
+  static const nightfallOnWait = PhaseChange(
+    'nightfall',
+    lasts: Motion.nightfall,
+    sky: _nightSkyOnWait,
+    beats: [
+      ..._folds,
+      _cardStands,
+      Beat.land(
+        at: Motion.nightStand,
+        length: Motion.boardStand,
+        parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
+      _headerStands,
+    ],
+  );
+
+  static const _nightBeats = [
+    ..._folds,
+    _cardStands,
+    Beat.land(
+      at: Motion.nightParts,
+      length: Motion.cardStand,
+      parts: [Marked(upward: true, within: Motion.standWithin)],
+      move: PartMove.fold,
+      curve: Motion.stand,
+    ),
+    _headerStands,
+  ];
+
+  static const _cardStands = Beat.land(
+    at: Motion.nightStand,
+    length: Motion.boardStand,
+    parts: [ScreenPart.board],
+    move: PartMove.fold,
+    curve: Motion.climb,
+  );
+
+  static const _headerStands = Beat.land(
+    at: Motion.nightHeader,
+    length: Motion.cardStand,
+    parts: [ScreenPart.header],
+    move: PartMove.fold,
+    curve: Motion.stand,
+  );
+
+  /// 04's data landing on its waiting frame once the nightfall has stood
+  /// it: the village stays; the wait's title and lantern fold away, top
+  /// down, as the card stands in its place from the frame the data lands
+  /// on, then the foot and the header as at the nightfall, the ground last.
+  static const cardLands = PhaseChange(
+    'card_lands',
+    beats: [
+      Beat.leave(
+        length: Motion.fold,
+        parts: [ScreenPart.header, ScreenPart.board],
+        stagger: Motion.foldStagger,
+        move: PartMove.fold,
+        curve: Motion.fall,
+      ),
+      Beat.land(length: Duration.zero, parts: [ScreenPart.body]),
+      Beat.land(
+        length: Motion.cardStand,
+        parts: [ScreenPart.board],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.landParts,
+        length: Motion.cardStand,
+        parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.landHeader,
+        length: Motion.cardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.landGround,
+        length: Motion.groundArrives,
+        parts: [ScreenPart.ground],
+      ),
+    ],
+  );
 
   /// 04 to the night board: the board fades in over 04 while 04's card, face
   /// down, is carried to "You".
@@ -57,7 +177,7 @@ abstract final class TableChanges {
 
   /// The night (04 or the board) to the talk: the day breaks. The night's
   /// parts tip flat on their hinges, top down, as its felt fades from over
-  /// the dawn's stage (`DawnSky`). Its button becomes the talk's at once,
+  /// the dawn's stage (`SkyStage`). Its button becomes the talk's at once,
   /// one outline going to the talk's as the talk's paper fades in over it,
   /// its words gone before the talk's come. In front of the resting sun the
   /// talk's board stands as one piece, then its cards on it from the bottom
@@ -69,38 +189,7 @@ abstract final class TableChanges {
     lasts: Motion.dawn,
     sky: _dawnSky,
     beats: [
-      Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
-      Beat.land(
-        at: Motion.groundIn,
-        length: Motion.groundArrives,
-        parts: [ScreenPart.ground],
-      ),
-      Beat.leave(
-        length: Motion.fold,
-        parts: [ScreenPart.foot],
-        move: PartMove.fold,
-        curve: Motion.fall,
-        reshape: true,
-      ),
-      Beat.leave(length: Motion.wordsTurn, parts: [ScreenPart.words]),
-      Beat.leave(
-        length: Motion.fold,
-        parts: [Marked()],
-        stagger: Motion.foldStagger,
-        move: PartMove.fold,
-        curve: Motion.fall,
-      ),
-      Beat.land(
-        length: Motion.reshape,
-        parts: [ScreenPart.foot],
-        curve: Motion.turnOfSky,
-        reshape: true,
-      ),
-      Beat.land(
-        at: Motion.wordsTurn,
-        length: Motion.wordsTurn,
-        parts: [ScreenPart.words],
-      ),
+      ..._folds,
       Beat.land(
         at: Motion.dawnStand,
         length: Motion.boardStand,
@@ -125,12 +214,76 @@ abstract final class TableChanges {
     ],
   );
 
+  /// The start of a turn of the sky, the same at the dawn and the
+  /// nightfall: the leaving screen's parts fold flat, top down, its ground
+  /// fades, its foot becomes the arriving screen's, and the arriving
+  /// screen's ground comes in at the end.
+  static const _folds = [
+    Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
+    Beat.land(
+      at: Motion.groundIn,
+      length: Motion.groundArrives,
+      parts: [ScreenPart.ground],
+    ),
+    Beat.leave(
+      length: Motion.fold,
+      parts: [ScreenPart.foot],
+      move: PartMove.fold,
+      curve: Motion.fall,
+      reshape: true,
+    ),
+    Beat.leave(length: Motion.wordsTurn, parts: [ScreenPart.words]),
+    Beat.leave(
+      length: Motion.fold,
+      parts: [Marked()],
+      stagger: Motion.foldStagger,
+      move: PartMove.fold,
+      curve: Motion.fall,
+    ),
+    Beat.land(
+      length: Motion.reshape,
+      parts: [ScreenPart.foot],
+      curve: Motion.turnOfSky,
+      reshape: true,
+    ),
+    Beat.land(
+      at: Motion.wordsTurn,
+      length: Motion.wordsTurn,
+      parts: [ScreenPart.words],
+    ),
+  ];
+
   static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
-      DawnSky(clock: clock);
+      SkyStage(clock: clock, turn: SkyTurn.dawn);
+
+  static Widget _nightSky(BuildContext context, Animation<double> clock) =>
+      SkyStage(clock: clock, turn: SkyTurn.nightfall);
+
+  static Widget _nightSkyOnBoard(
+    BuildContext context,
+    Animation<double> clock,
+  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.ground);
+
+  static Widget _nightSkyOnWait(
+    BuildContext context,
+    Animation<double> clock,
+  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.backdrop);
 
   static const all = <TableChange>[
     TableChange(
-      deal,
+      nightfall,
+      from: {AppScreen.table, AppScreen.deck},
+      to: {AppScreen.yourCard},
+      shown: true,
+    ),
+    TableChange(
+      nightfallOnBoard,
+      from: {AppScreen.table, AppScreen.deck},
+      to: {AppScreen.nightBoard},
+      shown: true,
+    ),
+    TableChange(
+      nightfallOnWait,
       from: {AppScreen.table, AppScreen.deck},
       to: {AppScreen.yourCard, AppScreen.nightBoard},
     ),
@@ -163,7 +316,7 @@ abstract final class TableChanges {
     Skin skin,
     WerewolfPortrait wolf,
   ) => [
-    ...DawnSky.art(skin),
+    ...SkyStage.art(skin),
     ...ArtAhead.talk(me, skin, wolf),
     ...ArtAhead.voteSigils(me, skin),
   ];
@@ -185,12 +338,31 @@ abstract final class TableChanges {
     return [...named.values];
   }
 
-  static PhaseChange between(AppScreen? from, AppScreen? to) {
+  /// The change from [from] to [to], [held] when what arrives is its
+  /// waiting frame.
+  static PhaseChange between(
+    AppScreen? from,
+    AppScreen? to, {
+    bool held = false,
+  }) {
     for (final entry in all) {
-      if (entry.between(from, to)) return entry.change;
+      if (entry.between(from, to, held: held)) return entry.change;
     }
     return PhaseChange.crossfade;
   }
+
+  /// The change to play when the data of a held frame lands on [to]. Mid
+  /// the change [played]: the night board has no village, so the moon goes
+  /// on to its own moon; 04 draws the wait's village, so its moon stays the
+  /// one to become. On 04's frame at rest ([played] null): the card lands
+  /// on it ([cardLands]); any other frame takes its data in place.
+  static PhaseChange? landed(PhaseChange? played, AppScreen? to) =>
+      switch (played) {
+        null => to == AppScreen.yourCard ? cardLands : null,
+        _ when played == nightfallOnWait && to == AppScreen.nightBoard =>
+          nightfallOnBoard,
+        _ => played,
+      };
 
   /// What to decode while [screen] is up, each picture once: what the
   /// changes into it bring (a phone that lands on it mid-game), then what the

@@ -84,7 +84,7 @@ mixin _LobbySeat on _$LobbyNotifier {
   /// Puts this phone in the game [gameId] just started: the deal's answer or
   /// `game_started` is where it sits (a new deal is always at the night), so
   /// `/me/table/` takes that seat with no request ([seatFromServer]) and the
-  /// dusk starts at once; the game's `/me/` fills it in. A seat from an
+  /// nightfall starts at once; the game's `/me/` fills it in. A seat from an
   /// event is built from this phone's own player list, which may be behind
   /// (it left): the game's socket opening reads `/me/table/` behind it, and
   /// a `/me/` refused (not a player) reads it too (`LiveGameNotifier`).

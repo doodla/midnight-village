@@ -7,36 +7,30 @@ import '../../core/router/back_policy.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
-import '../skin/skin.dart';
 import 'clock_candle.dart';
 import 'layered_art.dart';
-import 'scene_arrival.dart';
 import 'screen_frame.dart';
 
-export '../feel/phase_change.dart' show PhaseChange, SceneKind;
-
-part 'scene_switcher_edge.dart';
+export '../feel/phase_change.dart' show PhaseChange;
 
 /// Shows [child] and, when [stage] changes, plays the change
 /// [changeBetween] declares ([PhaseChange]): by default a crossfade
-/// ([Motion.settle]); the dusk is a scene ([Motion.scene]); the dawn folds
-/// the night's parts away over its sky and stands the talk's up.
+/// ([Motion.settle]); the nightfall and the dawn fold the leaving screen's
+/// parts away over their sky and stand the arriving one's up.
 ///
-/// A scene is made of nothing but the two screens, no picture of its own and
-/// no dissolve: the arriving one is a sheet of paper lowered on a hard edge
-/// over the other. A crossfade fades the new screen in over the old, which
-/// stays whole. A declared sky is drawn between the two; under both when
-/// parts fold. A change that names parts moves each part of a screen on its
-/// own and fades the rest (`PartedScreen`).
+/// A crossfade fades the new screen in over the old, which stays whole. A
+/// declared sky is drawn between the two; under both when parts fold. A
+/// change that names parts moves each part of a screen on its own and fades
+/// the rest (`PartedScreen`).
 ///
 /// Nothing in here waits or blocks. The arriving screen is in the tree from
-/// the first frame, where it will rest (its slide does not move what a touch
-/// lands on); the leaving screen and the edge are for the eyes only (no
-/// touch, no semantics), and everything that moves is a slide or one fade of
-/// a layer already painted.
+/// the first frame, where it will rest; the leaving screen is for the eyes
+/// only (no touch, no semantics), and everything that moves is a part on its
+/// hinge or one fade of a layer already painted.
 ///
 /// - [held]: the arriving screen's data is not there yet. Its waiting frame
-///   is what arrives, and the data swaps in place (no second fade). The data
+///   is what arrives, and the data swaps in place (no second fade), or, once
+///   the frame's board is up, lands on it as [landed] says. The data
 ///   naming another screen than the one held for, the change lands on that
 ///   one when the change to it is the same; else it settles on the frame and
 ///   plays the change from there to that screen. At rest, held, the data
@@ -56,6 +50,7 @@ class SceneSwitcher<T> extends StatefulWidget {
     required this.child,
     required this.changeBetween,
     this.held = false,
+    this.landed,
     this.late = Duration.zero,
   });
 
@@ -65,20 +60,17 @@ class SceneSwitcher<T> extends StatefulWidget {
   final Widget child;
   final PhaseChange Function(T from, T to) changeBetween;
   final bool held;
+
+  /// The change to play when a held frame's data lands on [to]: mid-change,
+  /// from the one [played] (null: the one played); at rest ([played] null),
+  /// from the frame (null: the data comes in place).
+  final PhaseChange? Function(PhaseChange? played, T to)? landed;
   final Duration late;
 
-  /// The share of a scene the sheet takes to land (the rest it holds still):
-  /// the arriving screen's primary button is on show by 60% of
-  /// [Motion.scene].
-  static const move = 0.85;
-
-  /// How dark the table gets under the night coming down (the dusk).
-  static const dusk = 0.5;
-
-  /// Decodes the layers of the scene's arriving header (04's village) at
-  /// the size its screen draws them, before the scene that brings it in, so
-  /// a scene never lands on an empty header and the same decoded pictures
-  /// are found; and the clock banner's candle. Not awaited.
+  /// Decodes the layers of 04's header (the night's village) at the size its
+  /// screen draws them, before the nightfall brings it in, so the card never
+  /// stands under an empty header and the same decoded pictures are found;
+  /// and the clock banner's candle. Not awaited.
   static void precacheHeader(BuildContext context) {
     ClockCandle.precache(context);
     final size = MediaQuery.sizeOf(context);
@@ -111,7 +103,9 @@ class _Run<T> {
     _motions();
   }
 
-  final PhaseChange change;
+  /// The change played; a held frame's data landing may go on with another
+  /// of the same name ([SceneSwitcher.landed]).
+  PhaseChange change;
   final AnimationController controller;
   final T from;
   T to;
@@ -128,10 +122,6 @@ class _Run<T> {
   final _curves = <CurvedAnimation>[];
   Animation<double> toInk = kAlwaysCompleteAnimation;
   Animation<double> fromInk = kAlwaysCompleteAnimation;
-  Animation<Offset> toSlide = const AlwaysStoppedAnimation(Offset.zero);
-  Animation<Offset> fromSlide = const AlwaysStoppedAnimation(Offset.zero);
-  Animation<double>? arrival;
-  Animation<double> dim = kAlwaysDismissedAnimation;
 
   T get shown => back ? from : to;
   T get other => back ? to : from;
@@ -143,27 +133,12 @@ class _Run<T> {
   }
 
   void _motions() {
-    switch (change.scene) {
-      case null when change.parted:
-        break;
-      case null:
-        if (change.beat(BeatKind.land) case final land?) {
-          toInk = _span(change.span(land));
-        }
-        if (change.beat(BeatKind.leave) case final leave?) {
-          fromInk = ReverseAnimation(_span(change.span(leave)));
-        }
-      case SceneKind.dusk:
-        final landing = arrival = _span(
-          const Interval(0, SceneSwitcher.move, curve: Motion.curve),
-        );
-        toSlide = landing.drive(
-          Tween(begin: const Offset(0, -1), end: Offset.zero),
-        );
-        fromSlide = landing.drive(
-          Tween(begin: Offset.zero, end: const Offset(0, 0.03)),
-        );
-        dim = landing.drive(Tween<double>(begin: 0, end: SceneSwitcher.dusk));
+    if (change.parted) return;
+    if (change.beat(BeatKind.land) case final land?) {
+      toInk = _span(change.span(land));
+    }
+    if (change.beat(BeatKind.leave) case final leave?) {
+      fromInk = ReverseAnimation(_span(change.span(leave)));
     }
   }
 
@@ -224,6 +199,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
     final run = _run;
+    if (old.held && !widget.held && _lands(old)) return;
     if (old.stage == widget.stage) return;
     if (run != null && old.stage == run.shown && widget.stage == run.other) {
       run
@@ -238,6 +214,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         old.stage == run.to &&
         widget.changeBetween(run.from, widget.stage).name == run.change.name) {
       run
+        ..change = widget.landed?.call(run.change, widget.stage) ?? run.change
         ..to = widget.stage
         ..toKey = GlobalKey();
       return;
@@ -246,10 +223,33 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       _key = GlobalKey();
       return;
     }
+    _play(old, widget.changeBetween(old.stage, widget.stage), widget.late);
+  }
+
+  /// The data of [old]'s held frame landed, on its screen or another.
+  /// Mid-change, before the arriving board is up, it comes in place and
+  /// stands on with the change; after that, or at rest, the change
+  /// [SceneSwitcher.landed] names plays from the frame, starting on this
+  /// frame. False: the change goes on as for any other new screen.
+  bool _lands(SceneSwitcher<T> old) {
+    final run = _run;
+    final same = old.stage == widget.stage;
+    if (run != null) {
+      if (run.back || old.stage != run.to) return false;
+      final board = run.change.beat(BeatKind.land, ScreenPart.board);
+      if (board == null || run.controller.value < run.change.endOf(board)) {
+        return same;
+      }
+    }
+    final change = widget.landed?.call(null, widget.stage);
+    if (change == null) return same;
+    _play(old, change, Duration.zero);
+    return true;
+  }
+
+  void _play(SceneSwitcher<T> old, PhaseChange change, Duration late) {
     final leaving = _settle();
-    final change = widget.changeBetween(old.stage, widget.stage);
     final reduce = Motion.within(context, Motion.settle) == Duration.zero;
-    final late = widget.late;
     if (reduce ||
         change.length == Duration.zero ||
         late >= change.length ||
@@ -296,8 +296,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
             clock: kAlwaysCompleteAnimation,
             pair: null,
             ink: kAlwaysCompleteAnimation,
-            slide: const AlwaysStoppedAnimation(Offset.zero),
-            arrival: null,
             onTouch: null,
             child: widget.child,
           ),
@@ -313,8 +311,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       clock: run.controller,
       pair: run.pair,
       ink: run.fromInk,
-      slide: run.fromSlide,
-      arrival: null,
       onTouch: run.back ? _touched : null,
       child: run.back ? widget.child : run.kept!,
     );
@@ -326,15 +322,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       clock: run.controller,
       pair: run.pair,
       ink: run.toInk,
-      slide: run.toSlide,
-      arrival: run.arrival,
       onTouch: run.back ? null : _touched,
       child: run.back ? run.kept! : widget.child,
-    );
-    final dim = _Dim(
-      key: const ValueKey('dim'),
-      slide: run.fromSlide,
-      dim: run.dim,
     );
     final sky = switch (change.sky) {
       final sky? => IgnorePointer(
@@ -345,22 +334,12 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       ),
       null => null,
     };
-    final scene = change.scene;
-    final edge = scene == null
-        ? null
-        : _Edge(key: const ValueKey('scene'), slide: run.toSlide);
     return Stack(
       fit: StackFit.expand,
-      children: [
-        ...switch (scene) {
-          // The night sheet is lowered over the table, which dims.
-          SceneKind.dusk => [from, dim, ?sky, to],
-          null when change.folds => [?sky, from, to],
+      children: change.folds
+          ? [?sky, from, to]
           // The new screen fades in over the old, which stays whole.
-          null => [from, ?sky, to],
-        },
-        ?edge,
-      ],
+          : [from, ?sky, to],
     );
   }
 }
@@ -368,9 +347,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 /// One screen in the switcher: always the same shape of widgets, so a screen
 /// keeps its state from arriving to leaving. The [live] one is the screen
 /// shown: never behind anything that stops a touch, its semantics in from
-/// the first frame, and what it slides does not move where a touch lands; a
-/// touch on it while it moves settles the change ([onTouch]) and presses what
-/// it lands on. The other is for the eyes only.
+/// the first frame; a touch on it while it moves settles the change
+/// ([onTouch]) and presses what it lands on. The other is for the eyes only.
 class _Layer extends StatelessWidget {
   const _Layer({
     super.key,
@@ -380,8 +358,6 @@ class _Layer extends StatelessWidget {
     required this.clock,
     required this.pair,
     required this.ink,
-    required this.slide,
-    required this.arrival,
     required this.onTouch,
     required this.child,
   });
@@ -392,8 +368,6 @@ class _Layer extends StatelessWidget {
   final Animation<double> clock;
   final PartPair? pair;
   final Animation<double> ink;
-  final Animation<Offset> slide;
-  final Animation<double>? arrival;
   final VoidCallback? onTouch;
   final Widget child;
 
@@ -406,24 +380,16 @@ class _Layer extends StatelessWidget {
         excluding: !live,
         child: Listener(
           onPointerDown: onTouch == null ? null : (_) => onTouch!(),
-          child: SlideTransition(
-            position: slide,
-            transformHitTests: !live,
-            child: FadeTransition(
-              opacity: ink,
-              alwaysIncludeSemantics: true,
-              child: RepaintBoundary(
-                child: PartedScreen(
-                  change: change,
-                  clock: clock,
-                  leaving: leaving,
-                  pair: pair,
-                  child: SceneArrival(
-                    progress: arrival,
-                    scene: arrival == null ? null : clock,
-                    child: child,
-                  ),
-                ),
+          child: FadeTransition(
+            opacity: ink,
+            alwaysIncludeSemantics: true,
+            child: RepaintBoundary(
+              child: PartedScreen(
+                change: change,
+                clock: clock,
+                leaving: leaving,
+                pair: pair,
+                child: child,
               ),
             ),
           ),

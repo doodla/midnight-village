@@ -30,6 +30,7 @@ costing usability", "include vibration". What moves and how is the code (`Motion
 `Motion` in `frontend/lib/design_system/layout/space.dart`; read them, never write a literal. A pass that needs a
 new timing adds it to `Motion` first. Every loop goes through `Ambient`, every press through `Pressable`. The moon
 at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: the moon felt much bigger than the sun).
+`Motion.nightfall` (2200 ms) is the dawn the other way: no sun, the table's own evening, the moon alone.
 
 ## 3. Vibration
 
@@ -50,6 +51,9 @@ neighbour who acted or what role someone holds.
 
 Each moment lives in the code and its tests; these are the rulings a picture does not show.
 
+- **The deal (02 or 03 to 04 or 06):** the nightfall needs no wait: a touch finishes it and presses; data late
+  lands on 04's waiting frame, its moon becoming the village's, and the card stands on that frame the moment it
+  lands; a change mid-scene ends it; reduce motion is a cut.
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
 - **Night (06):** every card, any role, dips under a finger alike; Choose shows "Chosen" at once, before any answer.

@@ -18,7 +18,6 @@ import 'hanging_lantern.dart';
 import 'layered_art.dart';
 import 'mood.dart';
 import 'paper_light.dart';
-import 'scene_arrival.dart';
 import 'screen_lantern.dart';
 
 part 'screen_frame_layout.dart';
@@ -141,10 +140,6 @@ class ScreenFrame extends StatelessWidget {
 
   /// The widest the phone layout gets.
   static const maxWidth = 440.0;
-
-  /// How far, of its own height, a top picture comes down into place when a
-  /// scene brings the screen in, beyond what the screen itself travels.
-  static const arrivalTravel = 0.3;
 
   /// The gap between the [topSlot] and a body that is not [bleed].
   static const underSlot = Space.lg;
@@ -333,21 +328,19 @@ class ScreenFrame extends StatelessWidget {
           SizedBox(
             height: layout.height + topArtExtra + safeTop,
             width: double.infinity,
-            // Brought in by a scene (the dusk), the picture travels further
-            // than the screen: it comes down into place from above, its moon
-            // arriving last.
-            child: ArrivalShift(
-              travel: -arrivalTravel,
-              child: _TopArt(
-                picture: art != null
-                    ? ArtPicture(art)
-                    : LayeredArt(scene!, from: topSceneFrom),
-                fadeTo: _fade(context, colors),
-                fadeFrom:
-                    (layout.fadeFrom + topArtExtra + safeTop) /
-                    (layout.height + topArtExtra + safeTop),
-                veil: layout.veil,
-              ),
+            child: _TopArt(
+              picture: art != null
+                  ? ArtPicture(art)
+                  : LayeredArt(
+                      scene!,
+                      from: topSceneFrom,
+                      led: layout == TopArtLayout.backdrop,
+                    ),
+              fadeTo: _fade(context, colors),
+              fadeFrom:
+                  (layout.fadeFrom + topArtExtra + safeTop) /
+                  (layout.height + topArtExtra + safeTop),
+              veil: layout.veil,
             ),
           ),
           if (layout.edge > 0)

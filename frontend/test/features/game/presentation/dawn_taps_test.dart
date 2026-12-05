@@ -6,7 +6,7 @@ import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
-import 'package:midnight_village/design_system/primitives/dawn_sky.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -175,7 +175,7 @@ void main() {
                 'the table\'s word',
           );
           expect(await control.press(tester, s, at), isTrue);
-          expect(find.byType(DawnSky), findsNothing, reason: 'the dawn ended');
+          expect(find.byType(SkyStage), findsNothing, reason: 'the dawn ended');
           expect(find.byType(NightBoard), findsNothing);
           await s.close(tester);
         });
@@ -188,7 +188,7 @@ void main() {
     final s = await _atNight(tester, still: true);
     await _dawn(tester, s, late: Duration.zero);
     expect(find.byType(NightBoard), findsNothing);
-    expect(find.byType(DawnSky), findsNothing);
+    expect(find.byType(SkyStage), findsNothing);
     expect(find.byType(TalkScreen), findsOneWidget);
     await s.close(tester);
   });
@@ -214,7 +214,7 @@ void main() {
     ]) {
       await tester.pump(check - at);
       at = check;
-      expect(find.byType(DawnSky), findsNothing, reason: 'landed by $check');
+      expect(find.byType(SkyStage), findsNothing, reason: 'landed by $check');
       _whole(tester, find.byType(Waiting), '$check');
     }
     _whole(tester, find.byType(HangingLantern), 'the end');

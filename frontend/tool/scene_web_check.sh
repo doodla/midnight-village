@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Browser check of the dusk and the dawn: builds the standalone demo that hosts both on the real
+# Browser check of the nightfall and the dawn: builds the standalone demo that hosts both on the real
 # primitives and art (test_screens/scene_demo_main.dart), serves it on a free port, and drives it in
 # headless Chrome at 1x and 4x CPU throttle (Playwright), printing the requestAnimationFrame deltas
 # of each scene next to today's crossfade. Headless Chrome here has no GPU (software rendering), so

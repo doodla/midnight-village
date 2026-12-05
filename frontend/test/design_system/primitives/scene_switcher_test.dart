@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/scene_arrival.dart';
 import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
@@ -32,58 +31,62 @@ class _Screen extends StatelessWidget {
   );
 }
 
-const _dusk = PhaseChange('deal', scene: SceneKind.dusk, beats: []);
-
-/// The dawn's kind: parts on their own beats, as `TableChanges.dawn`.
-const _dawn = PhaseChange(
-  'dawn',
-  lasts: Motion.dawn,
-  beats: [
-    Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
-    Beat.land(
-      at: Motion.groundIn,
-      length: Motion.groundArrives,
-      parts: [ScreenPart.ground],
-    ),
-    Beat.leave(
-      length: Motion.fold,
-      parts: ['foot'],
-      move: PartMove.fold,
-      curve: Motion.fall,
-      reshape: true,
-    ),
-    Beat.leave(
-      length: Motion.fold,
-      parts: [Marked()],
-      stagger: Motion.foldStagger,
-      move: PartMove.fold,
-      curve: Motion.fall,
-    ),
-    Beat.land(
-      length: Motion.reshape,
-      parts: ['foot'],
-      curve: Motion.turnOfSky,
-      reshape: true,
-    ),
-    Beat.land(
-      at: Motion.dawnStand,
-      length: Motion.boardStand,
-      parts: ['board'],
-      move: PartMove.fold,
-      curve: Motion.climb,
-    ),
-    Beat.land(
-      at: Motion.dawnCards,
-      length: Motion.cardStand,
-      parts: [Marked(upward: true, within: Motion.standWithin)],
-      move: PartMove.fold,
-      curve: Motion.stand,
-    ),
-  ],
+/// The nightfall's kind, as `TableChanges.nightfall`: the dawn's beats
+/// over its own length.
+const _nightfall = PhaseChange(
+  'nightfall',
+  lasts: Motion.nightfall,
+  beats: _beats,
 );
 
+/// The dawn's kind: parts on their own beats, as `TableChanges.dawn`.
+const _dawn = PhaseChange('dawn', lasts: Motion.dawn, beats: _beats);
+
+const _beats = [
+  Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
+  Beat.land(
+    at: Motion.groundIn,
+    length: Motion.groundArrives,
+    parts: [ScreenPart.ground],
+  ),
+  Beat.leave(
+    length: Motion.fold,
+    parts: ['foot'],
+    move: PartMove.fold,
+    curve: Motion.fall,
+    reshape: true,
+  ),
+  Beat.leave(
+    length: Motion.fold,
+    parts: [Marked()],
+    stagger: Motion.foldStagger,
+    move: PartMove.fold,
+    curve: Motion.fall,
+  ),
+  Beat.land(
+    length: Motion.reshape,
+    parts: ['foot'],
+    curve: Motion.turnOfSky,
+    reshape: true,
+  ),
+  Beat.land(
+    at: Motion.dawnStand,
+    length: Motion.boardStand,
+    parts: ['board'],
+    move: PartMove.fold,
+    curve: Motion.climb,
+  ),
+  Beat.land(
+    at: Motion.dawnCards,
+    length: Motion.cardStand,
+    parts: [Marked(upward: true, within: Motion.standWithin)],
+    move: PartMove.fold,
+    curve: Motion.stand,
+  ),
+];
+
 PhaseChange _between(String from, String to) => switch ((from, to)) {
-  ('table', 'night') || ('wait', 'night') => _dusk,
+  ('table', 'night') || ('wait', 'night') => _nightfall,
   ('night', 'talk') => _dawn,
   _ => PhaseChange.crossfade,
 };
@@ -94,6 +97,7 @@ Widget _app(
   bool still = false,
   bool held = false,
   Widget Function(String stage)? build,
+  PhaseChange? Function(PhaseChange? played, String to)? landed,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: skinTheme(SkinId.fallback.skin),
@@ -104,13 +108,11 @@ Widget _app(
   home: SceneSwitcher<String>(
     stage: stage,
     held: held,
+    landed: landed,
     changeBetween: _between,
     child: build?.call(stage) ?? _Screen(stage, taps),
   ),
 );
-
-/// The paper edge of the moving sheet: there while a scene runs.
-Finder get _edge => find.byKey(const ValueKey('scene'));
 
 /// A screen that is one flat colour, to read the frame's pixels.
 const _flat = {
@@ -122,32 +124,8 @@ const _flat = {
 
 Widget _flatScreen(String stage) => ColoredBox(color: _flat[stage]!);
 
-/// What the arriving screen of a scene is told, in the order of its frames.
-class _Watcher extends StatelessWidget {
-  const _Watcher(this.name, this.seen);
-
-  final String name;
-  final List<(String, double?)> seen;
-
-  @override
-  Widget build(BuildContext context) {
-    final arrival = SceneArrival.maybeOf(context);
-    if (arrival == null) {
-      seen.add((name, null));
-      return const SizedBox.expand();
-    }
-    return AnimatedBuilder(
-      animation: arrival,
-      builder: (context, _) {
-        seen.add((name, arrival.value));
-        return const SizedBox.expand();
-      },
-    );
-  }
-}
-
 void main() {
-  const scene = Motion.scene;
+  const scene = Motion.nightfall;
   const ms = Duration(milliseconds: 1);
 
   Future<void> change(
@@ -167,11 +145,10 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  group('the dusk runs and finishes', () {
+  group('the nightfall runs and finishes', () {
     for (final (from, to) in [('table', 'night')]) {
-      testWidgets('$from to $to takes Motion.scene, then only $to is left', (
-        tester,
-      ) async {
+      testWidgets('$from to $to takes Motion.nightfall, then only $to is '
+          'left', (tester) async {
         await change(tester, from, to, {});
         await tester.pump();
         expect(find.byKey(Key('button-$from')), findsOneWidget);
@@ -190,15 +167,6 @@ void main() {
       });
     }
 
-    testWidgets('the paper edge goes with the scene', (tester) async {
-      await change(tester, 'table', 'night', {});
-      await tester.pump();
-      expect(_edge, findsOneWidget);
-      await tester.pump(scene + ms * 3);
-      await tester.pump();
-      expect(_edge, findsNothing);
-    });
-
     testWidgets('the arriving screen keeps its state from the first frame '
         'to the last', (tester) async {
       final taps = <String, int>{};
@@ -210,114 +178,12 @@ void main() {
       await tester.pump();
       expect(tester.state<State>(button), same(before));
     });
-
-    for (final (from, to) in [('table', 'night')]) {
-      testWidgets('$from to $to: no fade is ever laid over a screen', (
-        tester,
-      ) async {
-        await change(tester, from, to, {});
-        await tester.pump();
-        for (var at = 0; at <= scene.inMilliseconds; at += 25) {
-          for (final fade in tester.widgetList<FadeTransition>(
-            find.byType(FadeTransition),
-          )) {
-            final laidOver = find.descendant(
-              of: find.byWidget(fade),
-              matching: find.byType(TextButton),
-            );
-            if (laidOver.evaluate().isEmpty) continue;
-            expect(fade.opacity.value, 1.0, reason: 'a screen at $at ms');
-          }
-          await tester.pump(ms * 25);
-        }
-      });
-
-      testWidgets('$from to $to: no frame shows one screen through the '
-          'other', (tester) async {
-        phone(tester);
-        await tester.pumpWidget(_app(from, {}, build: _flatScreen));
-        await tester.pumpWidget(_app(to, {}, build: _flatScreen));
-        await tester.pump();
-        for (var at = 0; at <= scene.inMilliseconds; at += 20) {
-          final frame = await FramePixels.of(tester);
-          // The paper edge (tan: the one thing here with any green in it) and
-          // the rows its soft ends touch are not a screen seen through
-          // another.
-          final edgeRows = {
-            for (final (_, y, p) in frame.cells)
-              if (FramePixels.green(p) > 20) ...[y - 2, y - 1, y, y + 1, y + 2],
-          };
-          final mixed = [
-            for (final (_, y, p) in frame.cells)
-              if (!edgeRows.contains(y) &&
-                  FramePixels.red(p) > 40 &&
-                  FramePixels.blue(p) > 40)
-                p,
-          ];
-          expect(mixed, isEmpty, reason: 'a blend of the two at $at ms');
-          expect(frame.unpainted, 0, reason: 'a gap at $at ms');
-          await tester.pump(ms * 20);
-        }
-      });
-
-      testWidgets('$from to $to: the screens move one way only', (
-        tester,
-      ) async {
-        await change(tester, from, to, {});
-        await tester.pump();
-        final fromTop = <double>[];
-        final toTop = <double>[];
-        for (var at = 0; at <= scene.inMilliseconds; at += 50) {
-          fromTop.add(tester.getTopLeft(find.byKey(Key('button-$from'))).dy);
-          toTop.add(tester.getTopLeft(find.byKey(Key('button-$to'))).dy);
-          await tester.pump(ms * 50);
-        }
-        List<double> sorted(List<double> l) => [...l]..sort();
-        // The arriving sheet comes down, onto where it rests; the table under
-        // it barely moves.
-        expect(toTop, orderedEquals(sorted(toTop)), reason: 'only down');
-        expect(toTop.last - toTop.first, greaterThan(300));
-        expect(fromTop.last - fromTop.first, lessThan(40));
-        await tester.pump(scene);
-      });
-    }
-
-    testWidgets('only the arriving screen is told how far the scene has '
-        'brought it', (tester) async {
-      final seen = <(String, double?)>[];
-      Widget watched(String stage) => _Watcher(stage, seen);
-      await tester.pumpWidget(_app('table', {}, build: watched));
-      await tester.pumpWidget(_app('night', {}, build: watched));
-      await tester.pump();
-      await tester.pump(ms * 100);
-      await tester.pump(ms * 350);
-      final arriving = [
-        for (final (name, progress) in seen)
-          if (name == 'night' && progress != null) progress,
-      ];
-      expect(arriving, isNotEmpty);
-      expect(arriving.first, lessThan(0.1));
-      expect(arriving.last, 1.0, reason: 'landed before the scene is over');
-      expect(
-        arriving,
-        orderedEquals([...arriving]..sort()),
-        reason: 'only towards landed',
-      );
-      await tester.pump(scene);
-      await tester.pump();
-      expect(seen.last, ('night', null), reason: 'told nothing at rest');
-      expect(
-        seen.where((s) => s.$1 == 'table' && s.$2 != null),
-        isEmpty,
-        reason: 'the leaving screen is told nothing',
-      );
-    });
   });
 
   group('a tap before the arriving screen has landed settles the scene and '
       'is the press of what it lands on', () {
     for (final (from, to) in [('table', 'night')]) {
-      for (final at in [0, 17, 60, 250]) {
+      for (final at in [0, 17, 60, 250, 1000, 1800]) {
         testWidgets('$from to $to, $at ms in', (tester) async {
           final taps = <String, int>{};
           await tester.pumpWidget(_app(from, taps));
@@ -329,7 +195,6 @@ void main() {
           await pressAtLikeAFinger(tester, rest);
           expect(taps, {to: 1}, reason: 'no tap is lost');
           expect(find.byKey(Key('button-$from')), findsNothing);
-          expect(_edge, findsNothing, reason: 'settled');
         });
       }
     }
@@ -343,8 +208,9 @@ void main() {
         final rest = tester.getCenter(find.byKey(Key('button-$from')));
         await tester.pumpWidget(_app(to, taps));
         await tester.pump();
-        await tester.pump(scene * SceneSwitcher.move + ms * 10);
-        expect(find.byKey(Key('button-$from')), findsOneWidget);
+        await tester.pump(scene + ms * 10);
+        await tester.pump();
+        expect(find.byKey(Key('button-$from')), findsNothing);
         await pressAtLikeAFinger(tester, rest);
         expect(taps, {to: 1});
       });
@@ -453,7 +319,6 @@ void main() {
         await change(tester, from, to, {}, still: true);
         expect(find.byKey(Key('button-$from')), findsNothing);
         expect(find.byKey(Key('button-$to')), findsOneWidget);
-        expect(_edge, findsNothing);
         expect(tester.hasRunningAnimations, isFalse);
       });
     }
@@ -472,7 +337,6 @@ void main() {
         await change(tester, from, to, taps);
         await tester.pump();
         expect(find.byKey(Key('button-$from')), findsOneWidget);
-        expect(_edge, findsNothing, reason: 'no paper edge');
         await tester.pump(Motion.settle - ms * 2);
         expect(find.byKey(Key('button-$from')), findsOneWidget);
         await tester.pump(ms * 3);
@@ -521,8 +385,45 @@ void main() {
     await tester.pumpWidget(_app('night', taps, build: card));
     await tester.pump();
     expect(find.byKey(const Key('button-night-card')), findsOneWidget);
-    expect(_edge, findsNothing, reason: 'swapped in place, no second scene');
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('held, its data landing mid-change goes on with the change '
+      'declared for where it lands, its sky with it', (tester) async {
+    Widget sky(String name) => SizedBox.expand(key: Key('sky-$name'));
+    final wait = PhaseChange(
+      'nightfall',
+      lasts: scene,
+      beats: _beats,
+      sky: (_, _) => sky('wait'),
+    );
+    final board = PhaseChange(
+      'nightfall',
+      lasts: scene,
+      beats: _beats,
+      sky: (_, _) => sky('board'),
+    );
+    PhaseChange? landed(PhaseChange? played, String to) =>
+        to == 'board' ? board : played;
+    PhaseChange between(String from, String to) => wait;
+    Widget app(String stage, {bool held = false}) => MaterialApp(
+      home: SceneSwitcher<String>(
+        stage: stage,
+        held: held,
+        landed: landed,
+        changeBetween: between,
+        child: _Screen(stage, {}),
+      ),
+    );
+    await tester.pumpWidget(app('table'));
+    await tester.pumpWidget(app('night', held: true));
+    await tester.pump(ms * 600);
+    expect(find.byKey(const Key('sky-wait')), findsOneWidget);
+    await tester.pumpWidget(app('board'));
+    await tester.pump();
+    expect(find.byKey(const Key('sky-board')), findsOneWidget);
+    expect(find.byKey(const Key('button-board')), findsOneWidget);
+    expect(tester.hasRunningAnimations, isTrue, reason: 'one change, going on');
   });
 
   testWidgets('the next change cuts the running one short: it settles at '
@@ -535,7 +436,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('button-table')), findsNothing);
     expect(find.byKey(const Key('button-wait')), findsOneWidget);
-    expect(_edge, findsOneWidget, reason: 'the dusk, from the wait');
+    expect(tester.hasRunningAnimations, isTrue, reason: 'the nightfall');
     await tester.pump(scene + ms * 3);
     await tester.pump();
     expect(find.byKey(const Key('button-wait')), findsNothing);
