@@ -55,7 +55,8 @@ jobs:
   static-checks:
     name: Analyze and Format
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A change that reaches every guard proves all 80 breaks: 13+ min (#364).
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
