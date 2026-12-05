@@ -64,12 +64,14 @@ abstract final class NightCopy {
   static const loneWerewolf = Words._('You may see 1 center card.');
   static const doppelgangerLook = Words._("Copy 1 player's role.");
 
-  /// The team a role is told when it wakes, under its name, in the present
-  /// (#341): one form for the three, "you" first when the role is one of
-  /// them. My night says it in the past (`SawCopy`).
-  static const werewolvesWithYou = Template('Werewolves: you, {names}.');
-  static const werewolves = Template('Werewolves: {names}.');
-  static const masonsWithYou = Template('Masons: you, {names}.');
+  /// The team a role is told when it wakes (#341), drawn as the end board's
+  /// cards on the held face: the team's one word over a card per other
+  /// member, [onlyYou] for a role alone, [noOne] for a Minion with no
+  /// Werewolves. My night says it in the past (`SawCopy`).
+  static const werewolves = Words._('Werewolves');
+  static const masons = Words._('Masons');
+  static const onlyYou = Words._('Only you');
+  static const noOne = VoteCopy.noOne;
 
   // The board's title on a phone with a choice: the role's night line
   // (RoleText) in a few words (a headline; the board's budget of 20 leaves

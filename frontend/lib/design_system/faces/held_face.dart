@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
 import '../layout/space.dart';
+import '../models/role.dart';
 import '../primitives/art_picture.dart';
+import '../primitives/board_pieces.dart';
 import '../primitives/fit_line.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/role_rules.dart';
@@ -13,8 +15,11 @@ import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
+import '../skin/skin_tilt.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
+
+part 'held_face_team.dart';
 
 /// Every secret, drawn as the role card it is (S04): a piece of paper with
 /// the portrait large across its top, the role's name as the hero line with
@@ -25,6 +30,10 @@ import 'face_content.dart';
 /// gesture nobody finds (cold read on the real screens: two dots and no way
 /// to the second page). One design for 04's card, "You" on the night board
 /// and 08's My night.
+///
+/// A page that carries a team its role was told ([FacePage.told]) has the
+/// team in the portrait's place, the role's portrait and name set small
+/// under it as a row: the team is the news, the role is known.
 ///
 /// - [fill]: the face takes the whole box it is given (04: the card turns
 ///   over in place, in the face-down card's own frame, which takes the whole
@@ -207,13 +216,24 @@ class _ContentState extends State<_Content> {
             least: widget.more.isEmpty
                 ? HeldFace.minPortraitShare
                 : HeldFace.minStackedPortraitShare,
+            leastHeight: switch (widget.page.told) {
+              final team? => _TeamPicture.leastHeight(
+                context,
+                team,
+                constraints.maxWidth,
+              ),
+              null => 0,
+            },
             onCramped: compact
                 ? null
                 : () => WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) setState(() => _compactFor = room);
                   }),
             children: [
-              _Portrait(widget.page.portrait),
+              if (widget.page.told case final team?)
+                _TeamPicture(team)
+              else
+                _Portrait(widget.page.portrait),
               _Words(page: widget.page, more: widget.more, compact: compact),
             ],
           ),
@@ -248,22 +268,26 @@ class _Words extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: compact ? Space.xs : Space.sm,
         children: [
-          if (page.name != null || page.tag != null)
-            RoleHead(
-              name: page.name,
-              tag: page.tag,
-              team: page.team,
-              style: name.copyWith(color: ink),
-            ),
-          if (page.rules case final rules?)
-            RoleRules(
-              rules,
-              body: body.copyWith(color: ink),
-              compact: compact,
-            )
-          else
-            for (final line in page.lines)
-              BalancedText(line, style: body.copyWith(color: ink)),
+          if (page.told != null)
+            _PageRow(page, ruled: false)
+          else ...[
+            if (page.name != null || page.tag != null)
+              RoleHead(
+                name: page.name,
+                tag: page.tag,
+                team: page.team,
+                style: name.copyWith(color: ink),
+              ),
+            if (page.rules case final rules?)
+              RoleRules(
+                rules,
+                body: body.copyWith(color: ink),
+                compact: compact,
+              )
+            else
+              for (final line in page.lines)
+                BalancedText(line, style: body.copyWith(color: ink)),
+          ],
           for (final other in more) _PageRow(other),
         ],
       ),
@@ -272,11 +296,13 @@ class _Words extends StatelessWidget {
 }
 
 /// Another page of the face, under the first: a hairline, then its small
-/// portrait beside its name and lines (at the reading floor).
+/// portrait beside its name and lines (at the reading floor). Not [ruled]:
+/// the role's own row on a page its team leads.
 class _PageRow extends StatelessWidget {
-  const _PageRow(this.page);
+  const _PageRow(this.page, {this.ruled = true});
 
   final FacePage page;
+  final bool ruled;
 
   /// The small portrait's width.
   static const portrait = 56.0;
@@ -287,9 +313,9 @@ class _PageRow extends StatelessWidget {
     final ground = context.ground;
     final type = skin.typography;
     return Container(
-      padding: const EdgeInsets.only(top: Space.sm),
+      padding: EdgeInsets.only(top: ruled ? Space.sm : 0),
       // Dressed up the paper has no rule: the room above the words is it.
-      decoration: context.dress.isPaper
+      decoration: context.dress.isPaper || !ruled
           ? null
           : BoxDecoration(
               border: Border(
@@ -396,6 +422,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
     required this.height,
     required this.fill,
     required this.least,
+    required this.leastHeight,
     required this.onCramped,
     required super.children,
   });
@@ -405,6 +432,10 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
 
   /// The least share of the width the portrait keeps.
   final double least;
+
+  /// The least height the portrait keeps, whatever the width (a team's
+  /// cards, as words).
+  final double leastHeight;
   final VoidCallback? onCramped;
 
   @override
@@ -413,6 +444,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
         height: height,
         fill: fill,
         least: least,
+        leastHeight: leastHeight,
         onCramped: onCramped,
       );
 
@@ -424,6 +456,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
     ..height = height
     ..fill = fill
     ..least = least
+    ..leastHeight = leastHeight
     ..onCramped = onCramped;
 }
 
@@ -437,10 +470,19 @@ class _RenderPortraitOverWords extends RenderBox
     required double height,
     required bool fill,
     required double least,
+    required double leastHeight,
     this.onCramped,
   }) : _height = height,
        _fill = fill,
-       _least = least;
+       _least = least,
+       _leastHeight = leastHeight;
+
+  double _leastHeight;
+  set leastHeight(double value) {
+    if (value == _leastHeight) return;
+    _leastHeight = value;
+    markNeedsLayout();
+  }
 
   double _least;
   set least(double value) {
@@ -476,7 +518,7 @@ class _RenderPortraitOverWords extends RenderBox
   /// The portrait's height for [width] under words [words] tall, and
   /// whether that is the least it keeps (the words cramp it).
   (double, bool) _portraitFor(double width, double words) {
-    final least = width * _least;
+    final least = math.max(width * _least, _leastHeight);
     final room = _height - words - HeldFace.gap;
     final wanted = _fill && _height.isFinite
         ? room

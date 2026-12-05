@@ -1,0 +1,63 @@
+part of 'face_content.dart';
+
+/// The team a role is told when it wakes (#341), as the held face draws it:
+/// the team's word over one card per other member, the end board's card with
+/// their name and the team's role; a word in their place when there is
+/// nobody to show.
+@immutable
+class FaceTeam {
+  const FaceTeam._(this.role, this.label, this.names, {required this.withYou});
+
+  /// The Werewolves, the viewer among them ([names]: the others; none for a
+  /// lone Werewolf).
+  const FaceTeam.werewolves(List<String> names)
+    : this._(RoleId.werewolf, NightCopy.werewolves, names, withYou: true);
+
+  /// The Werewolves as the Minion sees them, she not among them.
+  const FaceTeam.minion(List<String> names)
+    : this._(RoleId.werewolf, NightCopy.werewolves, names, withYou: false);
+
+  /// The Masons, the viewer among them.
+  const FaceTeam.masons(List<String> names)
+    : this._(RoleId.mason, NightCopy.masons, names, withYou: true);
+
+  /// The role on every member's card.
+  final RoleId role;
+  final Words label;
+
+  /// The other members, as the server names them: one card each.
+  final List<String> names;
+  final bool withYou;
+
+  /// What stands in the cards' place when there are none: "Only you" for a
+  /// role alone, "No one" for a Minion with no Werewolves.
+  String? get alone => names.isNotEmpty
+      ? null
+      : withYou
+      ? NightCopy.onlyYou
+      : NightCopy.noOne;
+
+  /// What a screen reader says of it: "Werewolves: You, Ida."
+  String get spoken => SpokenCopy.team.fill({
+    'team': label,
+    'names': nameList([
+      if (alone case final word?)
+        word
+      else ...[
+        if (withYou) NightCopy.you,
+        ...names,
+      ],
+    ]),
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is FaceTeam &&
+      other.role == role &&
+      other.label == label &&
+      other.withYou == withYou &&
+      listEquals(other.names, names);
+
+  @override
+  int get hashCode => Object.hash(role, label, withYou, Object.hashAll(names));
+}
