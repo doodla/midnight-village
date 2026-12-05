@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
 import '../layout/space.dart';
+import '../models/role.dart';
 import '../primitives/art_picture.dart';
+import '../primitives/board_pieces.dart';
 import '../primitives/fit_line.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/role_rules.dart';
@@ -13,6 +15,7 @@ import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
+import '../skin/skin_tilt.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
 
@@ -213,6 +216,14 @@ class _ContentState extends State<_Content> {
             least: widget.more.isEmpty
                 ? HeldFace.minPortraitShare
                 : HeldFace.minStackedPortraitShare,
+            leastHeight: switch (widget.page.told) {
+              final team? => _TeamPicture.leastHeight(
+                context,
+                team,
+                constraints.maxWidth,
+              ),
+              null => 0,
+            },
             onCramped: compact
                 ? null
                 : () => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -411,6 +422,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
     required this.height,
     required this.fill,
     required this.least,
+    required this.leastHeight,
     required this.onCramped,
     required super.children,
   });
@@ -420,6 +432,10 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
 
   /// The least share of the width the portrait keeps.
   final double least;
+
+  /// The least height the portrait keeps, whatever the width (a team's
+  /// cards, as words).
+  final double leastHeight;
   final VoidCallback? onCramped;
 
   @override
@@ -428,6 +444,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
         height: height,
         fill: fill,
         least: least,
+        leastHeight: leastHeight,
         onCramped: onCramped,
       );
 
@@ -439,6 +456,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
     ..height = height
     ..fill = fill
     ..least = least
+    ..leastHeight = leastHeight
     ..onCramped = onCramped;
 }
 
@@ -452,10 +470,19 @@ class _RenderPortraitOverWords extends RenderBox
     required double height,
     required bool fill,
     required double least,
+    required double leastHeight,
     this.onCramped,
   }) : _height = height,
        _fill = fill,
-       _least = least;
+       _least = least,
+       _leastHeight = leastHeight;
+
+  double _leastHeight;
+  set leastHeight(double value) {
+    if (value == _leastHeight) return;
+    _leastHeight = value;
+    markNeedsLayout();
+  }
 
   double _least;
   set least(double value) {
@@ -491,7 +518,7 @@ class _RenderPortraitOverWords extends RenderBox
   /// The portrait's height for [width] under words [words] tall, and
   /// whether that is the least it keeps (the words cramp it).
   (double, bool) _portraitFor(double width, double words) {
-    final least = width * _least;
+    final least = math.max(width * _least, _leastHeight);
     final room = _height - words - HeldFace.gap;
     final wanted = _fill && _height.isFinite
         ? room

@@ -52,15 +52,15 @@ final _windowOne = <String, List<Object>>{
     if (value.length == 1) 'copied, then $key': [NightCopy.copied, ...value],
 };
 
-/// The team a role is told when it wakes, drawn as pictures at night
-/// (#341): the team's word and the name under each picture (gaps: the
+/// The team a role is told when it wakes, drawn as the end board's cards at
+/// night (#341): the team's word over a card per other member (gaps: the
 /// players' names), under the prompt the server sent that role.
 final _team = <String, (String, List<Object>)>{
-  'Werewolves': ('werewolf_pack', [NightCopy.werewolves, NightCopy.you]),
+  'Werewolves': ('werewolf_pack', [NightCopy.werewolves]),
   'Lone Werewolf': ('werewolf_lone', [NightCopy.werewolves, NightCopy.onlyYou]),
   'Minion': ('minion', [NightCopy.werewolves]),
   'Minion, none': ('minion', [NightCopy.werewolves, NightCopy.noOne]),
-  'Masons': ('mason', [NightCopy.masons, NightCopy.you]),
+  'Masons': ('mason', [NightCopy.masons]),
   'Mason alone': ('mason', [NightCopy.masons, NightCopy.onlyYou]),
 };
 
@@ -656,6 +656,6 @@ final spoken = [
   SpokenCopy.lower,
   SpokenCopy.higher,
   SpokenCopy.takeOut,
-  // A team drawn as pictures on a held face, as one line.
+  // A team drawn as cards on a held face, as one line.
   SpokenCopy.team,
 ];

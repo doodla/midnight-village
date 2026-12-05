@@ -239,8 +239,7 @@ class NightBoard extends StatelessWidget {
 }
 
 /// A card's paper at night: the Werewolf team's red, the night's otherwise.
-BoardPaper paperAtNight(StoryFace f) =>
-    f.face.team == TeamId.werewolf ? BoardPaper.werewolfWon : BoardPaper.night;
+BoardPaper paperAtNight(StoryFace f) => BoardPaper.atNight(f.face);
 
 /// Where the moon is, in the board's content: the night's one light.
 Offset nightMoonAt(EndBoardPlan plan, PaperParts parts) =>

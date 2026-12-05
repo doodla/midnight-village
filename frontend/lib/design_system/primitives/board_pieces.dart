@@ -36,7 +36,12 @@ enum BoardPaper {
   werewolfDeck,
 
   /// No one's piece on the end board: night-blue, its words the night's.
-  noOne,
+  noOne;
+
+  /// A card of [role] at night: the Werewolf team's red, the night's
+  /// otherwise.
+  static BoardPaper atNight(RoleId role) =>
+      role.team == TeamId.werewolf ? werewolfWon : night;
 }
 
 /// A player's card pinned on the board: the name (when there is one), the
@@ -60,7 +65,12 @@ class BoardCard extends StatelessWidget {
     this.headerHeight = defaultHeaderHeight,
     this.semantics,
     this.picture,
+    this.decodeAt,
   });
+
+  /// The portrait decoded for this box whatever its size (a held face's
+  /// cards: the one decoded ahead of the reveal); null: as drawn.
+  final Size? decodeAt;
 
   /// Drawn in the portrait's window instead of [role]'s art (No one's rope).
   final Widget? picture;
@@ -158,7 +168,12 @@ class BoardCard extends StatelessWidget {
         : paperShadows(light, rect, elevation);
     final loser = paper == BoardPaper.loser || paper == BoardPaper.werewolfLost;
     Widget portrait =
-        picture ?? ArtPicture(context.roleArt(role), focus: portraitFocus);
+        picture ??
+        ArtPicture(
+          context.roleArt(role),
+          focus: portraitFocus,
+          decodeAt: decodeAt,
+        );
     if (loser) {
       portrait = ColorFiltered(
         colorFilter: ColorFilter.mode(

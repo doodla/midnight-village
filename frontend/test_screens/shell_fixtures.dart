@@ -209,10 +209,10 @@ Future<void> pumpNightFollowUp(WidgetTester tester) async {
 
 /// 06 on the phone of a role told its team when it woke (#341: a Werewolf
 /// of a pack, the Minion, a Mason; game 8; the lone Werewolf, game 7), "You"
-/// held: the team in pictures, the role's name small under it. [long]: ten
-/// at the table, the team's names as long as the server allows. [alone]:
-/// the team told is nobody (a value changed): a lone Mason, a Minion with no
-/// Werewolves.
+/// held: the team as the end board's cards, the role's name small under it.
+/// [long]: ten at the table, the team's names as long as the server allows.
+/// [alone]: the team told is nobody (a value changed): a lone Mason, a Minion
+/// with no Werewolves.
 Future<void> pumpNightTeamHeld(
   WidgetTester tester,
   String recordedPrompt, {

@@ -142,10 +142,10 @@ sealed class NightResult {
   List<String> get lines;
 
   /// The team a role is told when it wakes, shown while it is still night
-  /// as pictures; null for every other result.
+  /// as cards; null for every other result.
   FaceTeam? get told => null;
 
-  /// What it says while it is still night: a team is its pictures.
+  /// What it says while it is still night: a team is its cards.
   List<String> get nightLines => told == null ? lines : const [];
 
   FacePage get page => FacePage(portrait: portrait, lines: lines);

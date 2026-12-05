@@ -1,25 +1,9 @@
 part of 'face_content.dart';
 
-/// One of a team on a held face: a picture over a caption (a name, "You").
-@immutable
-class FaceMember {
-  const FaceMember(this.caption, this.portrait);
-
-  final String caption;
-  final FacePortrait portrait;
-
-  @override
-  bool operator ==(Object other) =>
-      other is FaceMember &&
-      other.caption == caption &&
-      other.portrait == portrait;
-
-  @override
-  int get hashCode => Object.hash(caption, portrait);
-}
-
 /// The team a role is told when it wakes (#341), as the held face draws it:
-/// the team's word over one picture per member, the role's own art on each.
+/// the team's word over one card per other member, the end board's card with
+/// their name and the team's role; a word in their place when there is
+/// nobody to show.
 @immutable
 class FaceTeam {
   const FaceTeam._(this.role, this.label, this.names, {required this.withYou});
@@ -37,31 +21,33 @@ class FaceTeam {
   const FaceTeam.masons(List<String> names)
     : this._(RoleId.mason, NightCopy.masons, names, withYou: true);
 
-  /// Whose art each member wears.
+  /// The role on every member's card.
   final RoleId role;
   final Words label;
 
-  /// The other members, as the server names them.
+  /// The other members, as the server names them: one card each.
   final List<String> names;
   final bool withYou;
 
-  /// Each one drawn, in order: "You" first; "Only you" for a role alone;
-  /// "No one" (the moon: nobody seen) for a Minion with no Werewolves.
-  List<FaceMember> get members {
-    final art = RoleFacePortrait(role);
-    return [
-      if (withYou)
-        FaceMember(names.isEmpty ? NightCopy.onlyYou : NightCopy.you, art),
-      for (final name in names) FaceMember(name, art),
-      if (!withYou && names.isEmpty)
-        const FaceMember(NightCopy.noOne, MoonFacePortrait()),
-    ];
-  }
+  /// What stands in the cards' place when there are none: "Only you" for a
+  /// role alone, "No one" for a Minion with no Werewolves.
+  String? get alone => names.isNotEmpty
+      ? null
+      : withYou
+      ? NightCopy.onlyYou
+      : NightCopy.noOne;
 
-  /// What a screen reader says of it.
+  /// What a screen reader says of it: "Werewolves: You, Ida."
   String get spoken => SpokenCopy.team.fill({
     'team': label,
-    'names': nameList([for (final member in members) member.caption]),
+    'names': nameList([
+      if (alone case final word?)
+        word
+      else ...[
+        if (withYou) NightCopy.you,
+        ...names,
+      ],
+    ]),
   });
 
   @override

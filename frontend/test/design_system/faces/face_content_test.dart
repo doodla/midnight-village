@@ -126,34 +126,39 @@ void main() {
       }
     });
 
-    test('who is on the team: "You" first for a Werewolf and a Mason; the '
-        'Minion only the Werewolves, never herself', () {
-      List<String> members(String name) => [
-        for (final member in _you(name).pages.first.told!.members)
-          member.caption,
-      ];
-      expect(members('me_choose_prompt_werewolf_pack'), [NightCopy.you, 'Ida']);
-      expect(members('me_choose_prompt_mason'), [NightCopy.you, 'Fin']);
-      expect(members('me_choose_prompt_minion'), ['Cleo', 'Ida']);
+    test('who is on the team: the others, each a card of the team\'s role; '
+        'a Werewolf and a Mason are among them, the Minion never', () {
+      final pack = _you('me_choose_prompt_werewolf_pack').pages.first.told!;
+      final masons = _you('me_choose_prompt_mason').pages.first.told!;
       final minion = _you('me_choose_prompt_minion').pages.first;
-      expect(minion.told!.label, NightCopy.werewolves);
-      expect(minion.told!.role, RoleId.werewolf);
-      expect(minion.portrait, const RoleFacePortrait(RoleId.minion));
+      expect(pack.names, ['Ida']);
+      expect(masons.names, ['Fin']);
+      expect(minion.told!.names, ['Cleo', 'Ida']);
       expect(
-        _you('me_choose_prompt_mason').pages.first.told!.label,
-        NightCopy.masons,
+        [pack.withYou, masons.withYou, minion.told!.withYou],
+        [true, true, false],
       );
+      expect(
+        [pack.role, masons.role, minion.told!.role],
+        [RoleId.werewolf, RoleId.mason, RoleId.werewolf],
+      );
+      expect(minion.told!.label, NightCopy.werewolves);
+      expect(minion.portrait, const RoleFacePortrait(RoleId.minion));
+      expect(masons.label, NightCopy.masons);
+      for (final team in [pack, masons, minion.told!]) {
+        expect(team.alone, isNull);
+      }
+      expect(pack.spoken, contains('${NightCopy.you}, Ida'));
+      expect(minion.told!.spoken, isNot(contains(NightCopy.you)));
     });
 
     test('nobody to show, at a glance and in the present: a lone Werewolf '
         'and a lone Mason are "Only you", a Minion with no Werewolves sees '
-        '"No one"', () {
+        '"No one"; no card for anybody', () {
       final lone = _you('me_choose_prompt_werewolf_lone').pages.single;
       expect(lone.told!.label, NightCopy.werewolves);
-      expect(
-        [for (final m in lone.told!.members) m.caption],
-        [NightCopy.onlyYou],
-      );
+      expect(lone.told!.names, isEmpty);
+      expect(lone.told!.alone, NightCopy.onlyYou);
       expect(lone.lines, [NightCopy.loneWerewolf], reason: 'what it may do');
 
       FacePage alone(String prompt) {
@@ -165,14 +170,13 @@ void main() {
       }
 
       final mason = alone('me_choose_prompt_mason');
-      expect(
-        [for (final m in mason.told!.members) m.caption],
-        [NightCopy.onlyYou],
-      );
+      expect(mason.told!.names, isEmpty);
+      expect(mason.told!.alone, NightCopy.onlyYou);
       final minion = alone('me_choose_prompt_minion');
-      expect(minion.told!.members.single.caption, NightCopy.noOne);
-      expect(minion.told!.members.single.portrait, isA<MoonFacePortrait>());
+      expect(minion.told!.names, isEmpty);
+      expect(minion.told!.alone, NightCopy.noOne);
       for (final page in [lone, mason, minion]) {
+        expect(page.told!.spoken, contains(page.told!.alone));
         expect(page.told!.spoken, isNot(contains(' were')));
         expect(page.lines, isNot(contains(SawCopy.noWerewolves)));
       }
@@ -181,7 +185,8 @@ void main() {
     test('a Doppelganger who copied the Minion sees the same: the team '
         'leads, whom she copied under it', () {
       final page = _you('me_choose_doppelganger_minion_followup').pages.single;
-      expect([for (final m in page.told!.members) m.caption], ['Cleo', 'Esme']);
+      expect(page.told!.names, ['Cleo', 'Esme']);
+      expect(page.told!.role, RoleId.werewolf);
       expect(page.name, 'Minion');
       expect(page.lines, ['You copied Dev.']);
     });
