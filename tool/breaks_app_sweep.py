@@ -7,10 +7,10 @@ from breaks_kit import Break, Edit
 SWEEP_RUN = "frontend/test/screen_cases/sweep_run.dart"
 AMBER = "frontend/test/helpers/amber_rule.dart"
 FIT_LINE = "frontend/lib/design_system/primitives/fit_line.dart"
-SWEEP_ALL_PARTS = tuple(
-    f"frontend/test/screen_cases/sweep_{n}of4_test.dart" for n in range(1, 5)
-)
+SWEEP_ALL = "frontend/test/screen_cases/sweep_all.dart"
 FIT_SWEEP = "frontend/test/design_system/skin/fit_sweep_test.dart"
+# One phone and text size of it: the amber rule is the same at every one.
+FIT_390 = f"{FIT_SWEEP}::at 390.0 wide, text x1.0"
 SECONDARY = "frontend/lib/design_system/primitives/secondary_button.dart"
 BOARD = "frontend/lib/design_system/night/night_board.dart"
 BOARD_PIECES = "frontend/lib/design_system/night/night_board_pieces.dart"
@@ -24,10 +24,10 @@ HELD_NO_FACE = "held, the card shows no face"
 NO_OWN_CARD = "draws no own card to hold"
 
 
-def sweep_states(name: str) -> tuple[str, ...]:
-    """Every part of the sweep, each run on the states whose name holds `name`: a state
-    added to the catalogue moves states between the parts, never out of all of them."""
-    return tuple(f"{part}::{name}" for part in SWEEP_ALL_PARTS)
+def sweep_state(name: str) -> tuple[str, ...]:
+    """The sweep's tests of one named state (sweep_all.dart holds every part), so a
+    break costs that state's run however many states the catalogue gains."""
+    return (f"{SWEEP_ALL}::{name}",)
 
 
 HELD_FACE_IMPORT = Edit(
@@ -49,7 +49,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "          var factor = 1.0;\n",
             ),
         ),
-        tests=SWEEP_ALL_PARTS,
+        tests=sweep_state("08-talk-held-seer-centre"),
         guards=(SWEEP_RUN,),
     ),
     Break(
@@ -64,7 +64,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "          .copyWith(color: enabled ? ground.accent : ground.faintText);\n",
             ),
         ),
-        tests=(FIT_SWEEP,),
+        tests=(FIT_390,),
         guards=(AMBER,),
     ),
     Break(
@@ -79,7 +79,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 " : PaperPiece.inkOf(context, PaperPart.scrap, locked: !enabled),\n",
             ),
         ),
-        tests=sweep_states("02-table"),
+        tests=sweep_state("02-table-seats-3"),
         guards=(SWEEP_RUN,),
     ),
     Break(
@@ -94,7 +94,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "            part: PaperPart.primary,\n            id: widget.label,\n",
             ),
         ),
-        tests=sweep_states("02-table"),
+        tests=sweep_state("02-table-seats-3"),
         guards=(SWEEP_RUN,),
     ),
     Break(
@@ -110,7 +110,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 " child: _you(me, layout, wave, padding)),\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-4"),
         guards=(SWEEP_RUN,),
     ),
     Break(
@@ -130,7 +130,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "content: widget.face, page: 0)))))]) : wave, padding),\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-4"),
         expect=AT_REST,
         guards=(SWEEP_RUN,),
     ),
@@ -148,7 +148,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "      onRevealChanged: (shown) {\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-4"),
         expect=AT_REST,
         guards=(SWEEP_RUN,),
     ),
@@ -170,7 +170,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "                  })\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-4 held 360x640"),
         expect=HELD_NO_FACE,
         guards=(SWEEP_RUN,),
     ),
@@ -194,7 +194,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "            if (!_startedLarge(this, context)) _you(me, layout, wave, padding),\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-x1.3 held 390x844"),
         expect=NO_OWN_CARD,
         guards=(SWEEP_RUN,),
     ),
@@ -211,7 +211,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "            child: UntilTouched(\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-drunk-kept-at-dawn"),
         guards=(SWEEP_RUN,),
     ),
     Break(
@@ -227,7 +227,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 " ground.accent.withValues(alpha: 0.7)]),\n",
             ),
         ),
-        tests=(FIT_SWEEP,),
+        tests=(FIT_390,),
         expect="amber in a gradient",
         guards=(AMBER,),
     ),
@@ -248,7 +248,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 "      ButtonPhase.quiet => PaperPart.primary,\n",
             ),
         ),
-        tests=(FIT_SWEEP,),
+        tests=(FIT_390,),
         expect="an amber fill",
         guards=(AMBER,),
     ),
@@ -265,7 +265,7 @@ SWEEP_RULES: tuple[Break, ...] = (
                 " ? ground.mark : ground.accent),\n",
             ),
         ),
-        tests=sweep_states("deck"),
+        tests=sweep_state("03b-deck-role-werewolf-no-game"),
         expect="an amber fill that is not the primary button (CustomPaint)",
         guards=(SWEEP_RUN,),
     ),

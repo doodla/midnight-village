@@ -2,6 +2,7 @@
 limit and ends with these): what a phone draws before a hold tells nothing of the night, and
 what a finger and a screen reader reach on every screen (the sweep's reach rule)."""
 
+from breaks_app_sweep import SWEEP_ALL
 from breaks_kit import Break, Edit
 
 TALK = "frontend/lib/features/game/presentation/shell/talk_screen.dart"
@@ -40,14 +41,14 @@ NOTE_GAP = (
 
 NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
 SWEEP_RUN = "frontend/test/screen_cases/sweep_run.dart"
-SWEEP_TABLE = "frontend/test/screen_cases/sweep_2of4_test.dart::02-table"
-SWEEP_DECK = "frontend/test/screen_cases/sweep_1of4_test.dart::03-deck"
+SWEEP_TABLE = f"{SWEEP_ALL}::02-table-4"
+SWEEP_DECK = f"{SWEEP_ALL}::03-deck-seats-8"
 STEPPER = "frontend/lib/design_system/primitives/value_stepper.dart"
 ROLE_CARD = "frontend/lib/design_system/primitives/role_card.dart"
 CHIPS = "frontend/lib/design_system/primitives/chips.dart"
 SHEET = "frontend/lib/design_system/primitives/sheet_scaffold.dart"
 REACH = "frontend/test/helpers/reach.dart"
-SWEEP_ROLE_SHEET = "frontend/test/screen_cases/sweep_2of4_test.dart::03b-deck-role"
+SWEEP_ROLE_SHEET = f"{SWEEP_ALL}::03b-deck-role-werewolf-no-game"
 NOTE_AT = "                  Center(child: _note(me, pressed: _held)),\n"
 
 

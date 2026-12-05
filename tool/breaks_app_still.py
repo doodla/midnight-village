@@ -6,8 +6,8 @@ from breaks_kit import Break, Edit
 CUT_TITLE = "frontend/lib/design_system/primitives/cut_title.dart"
 CUT_TITLE_LAYOUT = "frontend/lib/design_system/primitives/cut_title_layout.dart"
 CUT_TITLE_TEST = "frontend/test/design_system/primitives/cut_title_test.dart"
-# The sweep's run of 01 at every phone and text size (its cut title's rule among them).
-SWEEP_01_JOIN = "frontend/test/screen_cases/sweep_1of4_test.dart::01-join"
+# The sweep's run of 01 with the keyboard up, at every phone and text size.
+SWEEP_01_JOIN = "frontend/test/screen_cases/sweep_all.dart::01-join-keyboard"
 # The sweep's judge of what moves that nobody touched, on 01 (frontend/test/screen_cases/).
 SETTLED_01_JOIN = (
     "frontend/test/screen_cases/settled_test.dart::"
