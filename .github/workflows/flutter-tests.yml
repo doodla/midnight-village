@@ -55,8 +55,9 @@ jobs:
   static-checks:
     name: Analyze and Format
     runs-on: ubuntu-latest
-    # A change that reaches every guard proves all 80 breaks: 13+ min (#364).
-    timeout-minutes: 25
+    # A change that reaches every guard proves all 80 breaks: 17 min at most on
+    # 5 Dec 2026, before each slow break was cut to one named state (#364).
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend

@@ -3,10 +3,8 @@
 The app's first design reference; `first-time-play.md` amends it.
 Game rules live in `../onuw/`. Where this brief and the rules disagree, the rules win.
 
-Mock screens: `../../design/mocks/` in this repository (all 11 screens, with the art in `../../design/art/`), and the canvas they came from,
-https://claude.ai/artifact/AQ2LuLA5KkRPXHiZoGb6j9 (page "Round 4").
-The mocks are the reference for look and layout.
-They are pictures, not the app.
+The first mocks and the art: `docs/design/README.md`. They are pictures, not the app: what it looks like now is
+`just look <state>` and `just screens`.
 
 ## 1. What the app is
 
@@ -57,27 +55,14 @@ one illustrator tidies the set so they look like one hand made them.
 
 1. **A player sees only what their role allows.** The host sees nothing extra.
 2. **Every phone looks the same until held.** Secret information (your card, what you saw, your teammates) is behind press-and-hold and hides on release.
-3. **Nobody stands out at night.** Every phone sends the same `choose`, from the same board. No sound or vibration may play on only the acting player's phone. (Amended by `first-time-play.md`.)
+3. **Nobody stands out at night.** Every phone has the same board; only a phone with a choice sends a `choose`, and a
+   sleeper is never waited for (`first-time-play.md`, section 8). No sound or vibration may play on only the acting
+   player's phone.
 4. **Use the game's own words.** "Center" cards. Players "die". Masons are added as a pair. Nobody can choose not to vote.
 5. **Errors say what happened in plain words.** A themed headline is fine if a plain second line follows.
 6. **Lay screens out as a stack**, each part starting where the one above ends. Text is larger on some phones; nothing may rely on a fixed position to avoid overlapping.
 
-## 4. The screens
-
-| # | Screen | What it does |
-|---|---|---|
-| 1 | Join | Enter a name. Start a table or join one with a code. Shows how many players are online and your recent games. |
-| 2 | The table (lobby) | The code, large enough to read aloud. Who is here. Tonight's deck. The host deals. |
-| 3 | Build the deck (host) | Add and remove roles. Shows cards needed against cards chosen. Three deck chips (Simple, Classic, Chaos), built by the server for the player count (`first-time-play.md`). |
-| 4 | Your card | Press and hold to see your role. Night starts when everyone has looked. |
-| 5 | Night, between | Only while the next screen loads (`first-time-play.md`). |
-| 6 | Night, your action | Pick a player or center cards. The button follows the server's prompt, so a slip cannot waste the turn; "Keep my card" does nothing, and a player with nothing to do picks any card (`first-time-play.md`, section 8). |
-| 7 | Night, what you saw | Removed (`first-time-play.md`, section 7): what you saw is a page of "My night" on 8. When the night ends every phone goes straight to 8. |
-| 8 | Talk | A large timer and little else. "My night" box. Cards in this game. A count of players ready to vote. |
-| 9 | Vote | One name per row. Pick, then lock in. |
-| 10 | The end board | Who was hanged and who won, every card and vote on one board; the night replayed on it; Play again (`end-board.md`). |
-
-Decisions that shape those screens:
+## 4. Decisions that shape the screens
 
 - **Voting.** Pick a player, then tap "Lock in". Votes are revealed when everyone has locked in. The timer is only a backstop.
 - **"My night" box.** One identical press-and-hold box for every player during the talk.
@@ -110,11 +95,11 @@ Decisions that shape those screens:
    The Doppelganger looks at a player, copies the role, and if that role acts (Seer, Robber, Troublemaker, Drunk) does the action straight away.
    This window always lasts the same time, whatever she does and even if the card is in the center, so its length gives nothing away.
    Anything she has not done in that time is skipped.
-2. **Shared window.** Every player chooses at once. Every phone has the same board and sends the same `choose` (`first-time-play.md`).
+2. **Shared window.** Everyone with a choice chooses at once, from the same board (`first-time-play.md`).
    - When the window closes the server works through the choices in the official order: team views, Seer, Robber, Troublemaker, Drunk.
-   - Only then is each player shown their result:
-     Werewolves, Minion and Masons their team, a lone Werewolf the center card they picked, the Seer what they looked at, the Robber the card they took.
-     Nobody is shown a result while others are still choosing.
+   - Each player is shown their result (Werewolves, Minion and Masons their team, a lone Werewolf the center card they
+     picked, the Seer what they looked at, the Robber the card they took) as soon as nothing earlier in the window can
+     change it, so most see it on their choose (`settled_at_choose`, `api-contract-v2.md` section 5).
      A team is shown only on "My night", never when the window opens (`first-time-play.md`).
    - A window never closes sooner than the table's minimum after it opens, even if everyone has chosen, and it always runs, even if nobody at the table has a choice.
 3. **Dawn.** The Insomniac (and a Doppelganger who copied it) is shown their own card. Every phone goes to the talk (8) at once, so theirs does not stand out.
@@ -122,7 +107,7 @@ Decisions that shape those screens:
 Who wakes as a Werewolf or Mason is decided by the card a player was **dealt**, plus a Doppelganger who copied that role.
 A player who was handed a Werewolf card during the night does not wake as one, and a player whose Werewolf card was taken still does.
 
-The games in `../onuw/reference-games.md` hold it.
+The reference games hold it (`backend/tests/onuw/data/reference_games.json`).
 
 The Daybreak expansion is not covered. Some of its roles put something on the table that others must see before choosing, and each of those would need its own window first.
 
@@ -156,7 +141,3 @@ Decided on 18 November 2026:
 - **After a game** the host's "Play again" is the only way to restart. There is no "I'm staying" button.
 - The Tanner-and-Minion ruling (`../onuw/voting-and-resolution.md`, "Minion Special Rules"), the Drunk who runs
   out of time (`../onuw/night-phase.md`) and Vercel hosting (`docs/dev/deploy-vercel.md`).
-
-## 10. What this needs from the server
-
-Built: `backend/apps/onuw/README.md`, `backend/apps/core/README.md` and `docs/specs/onuw/api-contract-v2.md`.

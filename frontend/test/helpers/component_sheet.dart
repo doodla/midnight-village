@@ -25,7 +25,7 @@ import 'sheet/table_pages.dart';
 // The component sheet: every primitive in lib/design_system/primitives/ in
 // each state, and every screen of docs/specs/frontend/first-time-play.md
 // rebuilt from them to the spec (its copy, gates and cues), with no literal
-// size, colour or font (docs/design/mock-to-skin.md maps each element). A
+// size, colour or font (docs/later/mock-to-skin.md maps each element). A
 // page that needs a hold, a tap or a pick gets it the way a player would
 // ([ComponentPage.drive]), never by setting the state. The screen gallery
 // renders it next to the mocks (test_screens/screen_catalogue.dart); the

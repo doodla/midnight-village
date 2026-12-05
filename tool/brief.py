@@ -394,13 +394,10 @@ def doc_part(asked: str, numbers: list[str], sections) -> list[str]:
             heading = under
         out.append(f"  {number}: {line}")
     out.append("")
-    out.append(f"## The design system's README about this screen ({DESIGN_README})\n")
-    noted = said_by_owner(DOCS.text(DESIGN_README), numbers, [])
     out.append(
-        "\n".join(f"  {number}: {line}" for _, number, line in noted)
-        or "Nothing names it by number."
+        "What it looks like: `just look <state>` and `just screens`; its words:"
+        " `just copy-page`; what the server sends: `contract_samples/`.\n"
     )
-    out.append("")
     return out + app_rules()
 
 

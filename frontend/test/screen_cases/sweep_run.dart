@@ -13,6 +13,8 @@
 //
 // The catalogue is swept in [sweepShards] parts, one test file each
 // (`sweep_1of4_test.dart` ...), so `flutter test` runs them side by side.
+// sweep_all.dart is the whole sweep in one file, for a deliberate break to
+// run one named state wherever the parts put it.
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test_screens/screen_catalogue.dart';
@@ -65,10 +67,11 @@ List<ScreenEntry> touchedEntries() => [
       entry,
 ];
 
-/// The `main` of part [shard] (1 to [sweepShards]).
-void runSweep(int shard) {
+/// The `main` of part [shard] (1 to [parts]); one part is the whole sweep
+/// (sweep_all.dart).
+void runSweep(int shard, {int parts = sweepShards}) {
   final entries = sweptEntries();
-  for (var i = shard - 1; i < entries.length; i += sweepShards) {
+  for (var i = shard - 1; i < entries.length; i += parts) {
     final entry = entries[i];
     final notYet = notYetSwept[entry.id];
     if (notYet != null && !_all) continue;
@@ -148,7 +151,7 @@ void runSweep(int shard) {
     });
   }
   final touched = touchedEntries();
-  for (var i = shard - 1; i < touched.length; i += sweepShards) {
+  for (var i = shard - 1; i < touched.length; i += parts) {
     final entry = touched[i];
     if (notYetSwept.containsKey(entry.id) && !_all) continue;
     // Held, the own card shows the board's face; let go, it hides it; an

@@ -1,7 +1,7 @@
 # apps.onuw: the game on the server
 
 The rules of the game: `docs/specs/onuw/`. What each request and event carries:
-`docs/specs/onuw/api-contract-v2.md`. How each part works: its module's docstring. Shared
+`contract_samples/`; who may see what: `docs/specs/onuw/api-contract-v2.md`. How each part works: its module's docstring. Shared
 infrastructure (timers, presence, host, lobbies, practice seats): `backend/apps/core/README.md`.
 Tests: `backend/tests/README.md`.
 

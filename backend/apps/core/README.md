@@ -2,7 +2,7 @@
 
 Lobbies, sign-in, sockets, presence, host handover, play again, tokens, practice seats and
 durable timers: the parts any game uses. What each request and event carries:
-`docs/specs/onuw/api-contract-v2.md`. How each part works: its module's docstring. The game:
+`contract_samples/`; who may see what: `docs/specs/onuw/api-contract-v2.md`. How each part works: its module's docstring. The game:
 `backend/apps/onuw/README.md`. Running on Vercel: `docs/dev/deploy-vercel.md`.
 
 ## Where things are

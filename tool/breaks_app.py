@@ -4,7 +4,7 @@
 from breaks_app_roles import ROLES
 from breaks_app_scans import SCANS
 from breaks_app_still import SETTLED_01_JOIN, STILL
-from breaks_app_sweep import AT_REST, SWEEP_RULES, sweep_states
+from breaks_app_sweep import AT_REST, SWEEP_RULES, sweep_state
 from breaks_kit import Break, Edit
 
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
@@ -16,6 +16,11 @@ SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
 CLOCK_BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
 CLOCK_TEST = "frontend/test/screen_cases/clock_banner_test.dart"
 CLOCK_08 = f"{CLOCK_TEST}::08-talk (text x1.0): its clock is the one banner"
+LIVE_GAME = "frontend/test/features/game/presentation/live_game_test.dart"
+CARD_FLIGHT_SHELL = (
+    "frontend/test/features/game/presentation/card_flight_shell_test.dart"
+)
+FLIGHT_3_SEATS = f"{CARD_FLIGHT_SHELL}::3 seats at 411.43x784.0, text x1.0"
 CLOCK_06_SWAP = f"{CLOCK_TEST}::06-night-board-troublemaker (text x1.0): its clock is the one banner"
 APP: tuple[Break, ...] = (
     Break(
@@ -46,7 +51,7 @@ APP: tuple[Break, ...] = (
                 + "    await Future<void>.delayed(const Duration(milliseconds: 800));\n",
             ),
         ),
-        tests=("frontend/test/features/game/presentation/live_game_test.dart",),
+        tests=(f"{LIVE_GAME}::ready, then not: both go, in that order",),
     ),
     Break(
         name="a_text_size_written_in_a_widget",
@@ -177,7 +182,8 @@ APP: tuple[Break, ...] = (
             ),
         ),
         tests=(
-            "frontend/test/features/game/presentation/talk_deck_portraits_test.dart",
+            "frontend/test/features/game/presentation/talk_deck_portraits_test.dart"
+            "::http/game/me_discussion_choose_hunter has",
         ),
     ),
     Break(
@@ -192,8 +198,7 @@ APP: tuple[Break, ...] = (
                 "",
             ),
         ),
-        # Every shard of the sweep holds some 08 states.
-        tests=("frontend/test/screen_cases/sweep_1of4_test.dart::08-talk",),
+        tests=sweep_state("08-talk-3"),
     ),
     Break(
         name="the_clock_slot_sized_to_its_number",
@@ -372,7 +377,7 @@ APP: tuple[Break, ...] = (
                 "    final ruleRoom = captionHeight + ruleSlack;\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-4"),
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(
@@ -394,7 +399,7 @@ APP: tuple[Break, ...] = (
                 " child: HeldFace(content: widget.face, page: 0))))]), padding),\n",
             ),
         ),
-        tests=sweep_states("06-night-board"),
+        tests=sweep_state("06-night-board-4"),
         expect=AT_REST,
         guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
@@ -410,7 +415,7 @@ APP: tuple[Break, ...] = (
                 "",
             ),
         ),
-        tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+        tests=(FLIGHT_3_SEATS,),
     ),
     Break(
         name="card_flight_from_a_fixed_place",
@@ -424,7 +429,7 @@ APP: tuple[Break, ...] = (
                 "    _from = Offset.zero & rect.size;\n",
             ),
         ),
-        tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+        tests=(FLIGHT_3_SEATS,),
     ),
     Break(
         name="card_flight_face_back_on_release",
@@ -438,7 +443,7 @@ APP: tuple[Break, ...] = (
                 "    child: widget.child,\n",
             ),
         ),
-        tests=("frontend/test/features/game/presentation/card_flight_shell_test.dart",),
+        tests=(f"{CARD_FLIGHT_SHELL}::let go 0 ms into it",),
     ),
     Break(
         name="card_flight_squashed_by_a_turn",
@@ -454,7 +459,7 @@ APP: tuple[Break, ...] = (
         ),
         tests=(
             "frontend/test/design_system/feel/card_flight_test.dart",
-            "frontend/test/features/game/presentation/card_flight_shell_test.dart",
+            CARD_FLIGHT_SHELL,
         ),
     ),
 )

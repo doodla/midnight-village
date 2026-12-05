@@ -35,11 +35,10 @@ SKIP_DIRS = {
 }
 SUFFIXES = {".md", ".py", ".dart"}
 
-# What is history on purpose: the old code the migration tests run, the design
-# brief the spec amends, and the spec's "Was" column (a row's first cell).
+# What is history on purpose: the old code the migration tests run, and the spec's
+# "Was" column (a row's first cell).
 EXEMPT_FILES = {
     "backend/tests/old_code.py",
-    "docs/specs/frontend/design-brief.md",
     "backend/tests/test_docs_night_rule.py",
 }
 

@@ -44,7 +44,7 @@ Whole games driven against a real backend: DEBUG-only server endpoints
 
 ## Scenarios and runners
 
-The scenarios are the reference games (`docs/specs/onuw/reference-games.md`, data in
+The scenarios are the reference games (`docs/later/reference-games.md`, data in
 `backend/tests/onuw/data/reference_games.json`). `api_runner_test.dart` replays all of them
 through the API and checks the oracle; the `ui_*_test.dart` runners tap the real widget tree
 for one phone while the others play through the API and write PNGs. The backend replays the

@@ -15,7 +15,8 @@ breaks. So the reading is measured, as tokens (characters / 4), and held to limi
   definition, every document those or its brief tell it to read, and its brief;
 - each file of our skills (tool/skills.py), read whole when the skill is called;
 - the whole instruction surface: every tracked Markdown file but the parked ones
-  (`PARKED`: the owner's ideas for later games) and the owner-started skills, and
+  (`PARKED`: later games and parked records; `ART_RECORDS`: how each picture was
+  made) and the owner-started skills, and
   any file one of them tells its reader to read, parked or not.
 
 An owner-started skill (`disable-model-invocation: true` in its own front matter) is
@@ -55,7 +56,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLAUDE_MD_LIMIT = 3_000
 BRIEF_LIMIT = 10_000
 ROLE_LIMIT = 15_000
-SURFACE_LIMIT = 150_000
+SURFACE_LIMIT = 100_000
 # A skill is read whole, on top of a role's path, by the agent that calls it, and so are
 # its folder's other files (the sorter's rules). Each stays a small part of what
 # a cheap helper holds: pstack's originals are 600 to 850 tokens, ours under 750.
@@ -68,6 +69,8 @@ BACKEND = ["CLAUDE.md", "backend/CLAUDE.md"]
 FRONTEND = ["CLAUDE.md", "frontend/CLAUDE.md"]
 SCREENS = "<every screen>"
 PARKED = "docs/later/"
+# Beside the art, how each picture was made: read when that art is remade, never on a path.
+ART_RECORDS = "docs/design/art/"
 # role: (its agent definition, the CLAUDE.md files it works under, its briefs)
 ROLES = {
     "backend builder": ("backend-developer", BACKEND, ["server"]),
@@ -99,13 +102,15 @@ def load(name: str):
 
 
 def surface(problems: list[str] | None = None) -> list[str]:
-    """Every instruction file: tracked Markdown outside PARKED, skills included, and
-    every file they tell their reader to read. (A role path adds any other text file
-    it is told to read: `measure`.) Every read sentence in them is checked for a file
-    the budget cannot count."""
+    """Every instruction file: tracked Markdown outside PARKED and ART_RECORDS, skills
+    included, and every file they tell their reader to read. (A role path adds any
+    other text file it is told to read: `measure`.) Every read sentence in them is
+    checked for a file the budget cannot count."""
     hidden = set(owner_started(DOCS.glob("*.md")))
     docs = [
-        p for p in DOCS.glob("*.md") if not p.startswith(PARKED) and p not in hidden
+        p
+        for p in DOCS.glob("*.md")
+        if not p.startswith((PARKED, ART_RECORDS)) and p not in hidden
     ]
     told: set[str] = set()
     for path in docs:

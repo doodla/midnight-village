@@ -1,8 +1,8 @@
 # The game: data layer and screens 04 to 10 (`frontend/lib/features/game`)
 
-The screens are specified in `docs/specs/frontend/first-time-play.md` and
+The screens' rules are in `docs/specs/frontend/first-time-play.md` and
 `docs/specs/frontend/end-board.md`; the app's rules in `frontend/docs/app-rules.md`; the server's
-bodies in `docs/specs/onuw/api-contract-v2.md`. Each part's doc comments say how it works.
+bodies are `contract_samples/`. Each part's doc comments say how it works.
 01 to 03 are `frontend/lib/features/lobby` (its README).
 
 ## Where things are
