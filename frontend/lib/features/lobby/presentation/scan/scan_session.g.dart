@@ -15,7 +15,7 @@ part of 'scan_session.dart';
 /// is refused (01's banner says why), never before.
 
 @ProviderFor(ScanSession)
-const scanSessionProvider = ScanSessionProvider._();
+final scanSessionProvider = ScanSessionProvider._();
 
 /// The scanner's place, kept outside 01's widgets: a join that starts makes
 /// the app swap one 01 for another (`HomeGate` shows 01 itself while a way
@@ -29,7 +29,7 @@ final class ScanSessionProvider
   /// in is on its way), and the scanner, with the code it found, must stand
   /// through that, then end with the join: it closes when the join ends or
   /// is refused (01's banner says why), never before.
-  const ScanSessionProvider._()
+  ScanSessionProvider._()
     : super(
         from: null,
         argument: null,
@@ -68,8 +68,7 @@ abstract class _$ScanSession extends $Notifier<ScanState> {
   ScanState build();
   @$mustCallSuper
   @override
-  void runBuild() {
-    final created = build();
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<ScanState, ScanState>;
     final element =
         ref.element
@@ -79,6 +78,6 @@ abstract class _$ScanSession extends $Notifier<ScanState> {
               Object?,
               Object?
             >;
-    element.handleValue(ref, created);
+    return element.handleCreate(ref, build);
   }
 }

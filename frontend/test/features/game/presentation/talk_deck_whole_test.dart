@@ -7,7 +7,7 @@
 // sizes. A night cut short is a dawn no worse than with nothing decoded
 // ahead: the run only waits on the talk's own pictures until they are in.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

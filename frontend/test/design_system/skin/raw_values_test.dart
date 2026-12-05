@@ -145,8 +145,8 @@ class _Numbers extends RecursiveAstVisitor<void> {
     AstNode? at = node;
     while (at != null) {
       final parent = at.parent;
-      if (parent is NamedExpression) {
-        if (_sizeNames.contains(parent.name.label.name)) return true;
+      if (parent is NamedArgument) {
+        if (_sizeNames.contains(parent.name.lexeme)) return true;
         at = parent;
         continue;
       }

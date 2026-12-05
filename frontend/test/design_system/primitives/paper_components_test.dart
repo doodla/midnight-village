@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -74,17 +74,18 @@ List<String> strokesIn(RenderObject root) {
     final paint = call.invocation.positionalArguments
         .whereType<Paint>()
         .firstOrNull;
-    final where = RegExp(r'package:midnight_village/[^ )]+')
+    // Only a stroke's stack is read: reading every call's is most of the time.
+    String where() => RegExp(r'package:midnight_village/[^ )]+')
         .allMatches(call.stackToString())
         .map((m) => m.group(0)!.replaceFirst('package:midnight_village/', ''))
         .take(2)
         .join(' < ');
     if (_lineCalls.contains(name)) {
-      found.add('${_name(name)} at $where');
+      found.add('${_name(name)} at ${where()}');
     } else if (_shapeCalls.contains(name) &&
         paint != null &&
         paint.style == PaintingStyle.stroke) {
-      found.add('${_name(name)} stroked at $where');
+      found.add('${_name(name)} stroked at ${where()}');
     }
   }
   void text(RenderObject node) {

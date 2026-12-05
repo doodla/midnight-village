@@ -3,7 +3,7 @@ import '../../../helpers/component_sheet.dart' show holdDown;
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 import 'package:midnight_village/design_system/models/role.dart';

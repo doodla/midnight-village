@@ -119,7 +119,7 @@ void main() {
   test('with nothing holding /me/table/, no seat is put: a later read never '
       'finds a stale one', () async {
     final p = _phone();
-    expect(p.container.exists(myTableProvider), isFalse);
+    expect(p.container.read(myTableProvider.exists), isFalse);
 
     seatFromServer(p.ref, _ana, MyTable.seatedAt(_lobby, viewerId: _ana)!);
     // Much later, a screen reads it.

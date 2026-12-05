@@ -47,11 +47,10 @@ void main() {
                   .evaluate())
             (e.widget as ArtPicture).image.path,
         ];
-        expect(
-          drawn.toSet(),
-          {at.cardBack.path, at.skin.art.token(me.token!).path},
-          reason: 'the back of 04 (`cardBack`) and the token, nothing else',
-        );
+        expect(drawn.toSet(), {
+          at.cardBack.path,
+          at.skin.art.token(me.token!).path,
+        }, reason: 'the back of 04 (`cardBack`) and the token, nothing else');
         final name = harness.face.pages.first.name!;
         expect(find.text(name), findsNothing);
 

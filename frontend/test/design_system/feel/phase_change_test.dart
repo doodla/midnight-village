@@ -6,7 +6,7 @@
 // change played backwards, and reduce motion's cut. The carried card's verbs
 // are in `card_flight_carry_test.dart`.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -259,7 +259,15 @@ void main() {
     await tester.pump(_ms(110));
     final later = _look(tester, 'to', 'foot');
     expect(later.height, greaterThan(look.height));
-    expect(find.byType(SnapshotWidget), findsNothing);
+    // Inside the change: the route's own page transition (material_ui's) keeps
+    // an idle SnapshotWidget around every page, which takes no picture.
+    expect(
+      find.descendant(
+        of: find.byType(SceneSwitcher<String>),
+        matching: find.byType(SnapshotWidget),
+      ),
+      findsNothing,
+    );
     await tester.pump(_ms(41));
     final rest = _look(tester, 'to', 'foot');
     expect((rest.height, rest.tilt, rest.ink), (1, 0, 1), reason: 'at rest');

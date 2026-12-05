@@ -39,4 +39,9 @@ if [ -n "${FLUTTER_SHIM_ROOT:-}" ]; then
   echo "$sdk"
   exit 0
 fi
+# An SDK whose own bin/flutter is this shim would run it for ever.
+if [ "$(readlink -f "$sdk/bin/$name")" = "$(readlink -f "${BASH_SOURCE[0]}")" ]; then
+  echo "$name: $sdk/bin/$name is this shim, not a Flutter" >&2
+  exit 1
+fi
 exec "$sdk/bin/$name" "$@"

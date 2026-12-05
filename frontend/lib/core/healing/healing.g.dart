@@ -10,12 +10,12 @@ part of 'healing.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(healTiming)
-const healTimingProvider = HealTimingProvider._();
+final healTimingProvider = HealTimingProvider._();
 
 final class HealTimingProvider
     extends $FunctionalProvider<HealTiming, HealTiming, HealTiming>
     with $Provider<HealTiming> {
-  const HealTimingProvider._()
+  HealTimingProvider._()
     : super(
         from: null,
         argument: null,
@@ -54,7 +54,7 @@ String _$healTimingHash() => r'646181cf10651d5e6b5bec7417077431dedd1b27';
 /// (its `Date` header) cannot be read. Tests set it.
 
 @ProviderFor(clock)
-const clockProvider = ClockProvider._();
+final clockProvider = ClockProvider._();
 
 /// The clock the app compares server deadlines with when the server's own
 /// (its `Date` header) cannot be read. Tests set it.
@@ -69,7 +69,7 @@ final class ClockProvider
     with $Provider<DateTime Function()> {
   /// The clock the app compares server deadlines with when the server's own
   /// (its `Date` header) cannot be read. Tests set it.
-  const ClockProvider._()
+  ClockProvider._()
     : super(
         from: null,
         argument: null,
@@ -108,7 +108,7 @@ String _$clockHash() => r'3f65ad34ac6fcd532de9004042bdf2ed2bd85b13';
 /// Counts the app coming back to the foreground (each value a new resume).
 
 @ProviderFor(appResumes)
-const appResumesProvider = AppResumesProvider._();
+final appResumesProvider = AppResumesProvider._();
 
 /// Counts the app coming back to the foreground (each value a new resume).
 
@@ -116,7 +116,7 @@ final class AppResumesProvider
     extends $FunctionalProvider<AsyncValue<int>, int, Stream<int>>
     with $FutureModifier<int>, $StreamProvider<int> {
   /// Counts the app coming back to the foreground (each value a new resume).
-  const AppResumesProvider._()
+  AppResumesProvider._()
     : super(
         from: null,
         argument: null,

@@ -55,22 +55,23 @@ jobs:
   static-checks:
     name: Analyze and Format
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A change that reaches every guard proves all 80 breaks: 13+ min (#364).
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -115,15 +116,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -154,18 +155,18 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Java
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3  # v4.9.1
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
         with:
           distribution: "temurin"
           java-version: "17"
@@ -218,7 +219,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # The asset test compares the bundle with what main holds (a removed
       # picture an open app still asks for): it needs main's file list. The
@@ -230,12 +231,12 @@ jobs:
           git fetch --no-tags $deepen origin +refs/heads/main:refs/remotes/origin/main
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -292,15 +293,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -324,7 +325,7 @@ jobs:
 
       - name: Upload the copy page
         if: ${{ always() && matrix.width == 390 }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: copy-page
           path: copy.md
@@ -332,7 +333,7 @@ jobs:
 
       - name: Upload the screens
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: screens-${{ matrix.width }}
           path: frontend/build/screens/
@@ -350,15 +351,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -377,7 +378,7 @@ jobs:
 
       - name: Upload regenerated Linux baselines
         if: inputs.update_goldens == true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-golden-baselines
           path: frontend/test/design_system/goldens/
@@ -394,7 +395,7 @@ jobs:
 
       - name: Upload golden diff artifacts
         if: failure() && steps.golden-tests.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: golden-diff-report
           path: |
@@ -414,15 +415,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -436,7 +437,7 @@ jobs:
       # the run stops with "Unable to start a WebDriver session for web testing".
       - name: Install Chrome and a matching ChromeDriver
         id: setup-chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: stable
           install-chromedriver: true
@@ -467,7 +468,7 @@ jobs:
 
       - name: Upload ChromeDriver log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chromedriver-log
           path: frontend/chromedriver.log
@@ -476,7 +477,7 @@ jobs:
 
       - name: Upload integration test screenshots
         if: failure() && steps.integration-tests.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: integration-test-screenshots
           path: frontend/integration_test/screenshots/
@@ -515,10 +516,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       # The database's own log is dumped at the end of the job, errors our tests cause
       # on purpose included, and buried what failed. It keeps quiet here.
@@ -529,9 +530,9 @@ jobs:
             -c "SELECT pg_reload_conf()"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
@@ -554,7 +555,7 @@ jobs:
 
       - name: Upload failures and filmstrips
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: harness-filmstrips
           path: frontend/integration_test/screenshots/
@@ -582,15 +583,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install just
-        uses: extractions/setup-just@v2
+        uses: extractions/setup-just@v4
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.11.32"
+          version: "0.13.12"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -600,7 +601,7 @@ jobs:
           cache-key: "flutter-:version:-:os:"
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 

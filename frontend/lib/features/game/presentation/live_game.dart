@@ -270,7 +270,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   @override
   void _afterApply(GameMe me, {bool told = false}) {
     _armHealing(me);
-    final table = ref.exists(myTableProvider)
+    final table = ref.read(myTableProvider.exists)
         ? ref.read(myTableProvider).value
         : null;
     _compareTable(table, me: me);
@@ -391,7 +391,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// table again; only what `/me/table/` names can.
   @override
   bool get _named {
-    if (!ref.exists(myTableProvider)) return false;
+    if (!ref.read(myTableProvider.exists)) return false;
     final table = ref.read(myTableProvider).value;
     return table != null &&
         table.gameId == gameId &&

@@ -14,7 +14,7 @@
 // card on another or on the slip, the story inside its room (scrolling where
 // it must, its end coming into view whole), never on the note.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
