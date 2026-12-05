@@ -314,6 +314,56 @@ class TheHandoverRunsThemToo(unittest.TestCase):
             self.assertGreater(self.handover.guess(what, command, self.piece), 0, what)
 
 
+class TheBreaksAreGitHubs(unittest.TestCase):
+    """The owner, 5 Dec 2026: "local iteration should be a tight loop". Only GitHub runs
+    the deliberate breaks, and the hand-over's table says so."""
+
+    CHANGED = [
+        "frontend/lib/app.dart",
+        "backend/apps/core/views.py",
+        "tool/breaks_server.py",
+        "tool/prove_guards.py",
+        ".claude/guardrails/tests/test_prove_guards.py",
+    ]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.handover = load_handover()
+        cls.piece = cls.handover.tool("piece_check")
+        cls.steps = cls.handover.every_step(
+            cls.CHANGED, cls.piece, [], "b" * 40, "a" * 40
+        )
+
+    def runs_breaks(self, command):
+        return any(
+            word == "prove-guards" or Path(word).name == "prove_guards.py"
+            for word in command
+        )
+
+    def test_neither_the_handover_nor_piece_check_runs_a_break(self):
+        plan = self.piece.plan(self.CHANGED)
+        for what, _, command in [*self.steps, *plan]:
+            self.assertFalse(self.runs_breaks(command), what)
+
+    def test_the_table_names_every_break_recipe_as_not_run_here(self):
+        checks = gh.required_checks(ROOT)
+        rows = gh.judge(checks, [passed(f, *c) for _, f, c in self.steps])
+        lines = {line.split(" | ")[0][2:]: line for line in gh.table(rows)[2:]}
+        expected = {
+            (check.name, " ".join(("just", name, *args)))
+            for check in checks
+            for name, args in check.recipes
+            if name == "prove-guards"
+        }
+        self.assertEqual(
+            {name for name, _ in expected}, {"Backend Checks", "Analyze and Format"}
+        )
+        for name, label in expected:
+            row = next(r for r in rows if r["name"] == name)
+            self.assertIn(label, row["not_run"])
+            self.assertRegex(lines[name], rf"(not run|only GitHub runs) [^;]*`{label}`")
+
+
 class TheFile(unittest.TestCase):
     def write(self, results, rows, shots=None):
         """The file as tool/handover_file.py writes it from a tip's state whose steps are

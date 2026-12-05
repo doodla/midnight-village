@@ -9,7 +9,9 @@
     just prove-guards <name>...          only those
     just prove-guards --list             the breaks, their promises and their killers
     just prove-guards --reached          only the breaks this change reaches (Break.reach:
-                                         `just handover`, GitHub; every one at night)
+                                         GitHub; every one at night. `just handover`
+                                         and `just piece-check` run none: run this
+                                         when you edit a break list or a guard)
     just prove-guards --runner backend,guardrails,cmd   only breaks of those kinds
                                          (GitHub: "Backend Checks"; flutter: "Analyze and Format")
     just prove-guards --redundant [guard file]...   run EVERY killer of each break, not the
@@ -104,11 +106,6 @@ JUNIT = "prove-guards-junit.xml"
 VENV = ROOT / "backend/.venv/bin/python"
 READY: set[Path] = set()
 TAIL = 12
-STEP = (
-    "the deliberate breaks this change reaches",
-    ".",
-    ["tool/prove_guards.py", "--reached"],
-)
 
 
 def changed_files(base: str, root: Path = ROOT) -> list[str] | None:
@@ -140,11 +137,6 @@ def reached_now(breaks, base: str | None, env, root: Path = ROOT) -> list[Break]
         base = None
     changed = None if base is None else changed_files(base, root)
     return list(breaks) if changed is None else reached(breaks, changed)
-
-
-def handover_steps(changed: list[str]) -> list[tuple[str, str, list[str]]]:
-    """`just handover`'s step: the breaks the change reaches."""
-    return [STEP] if reached(BREAKS, changed) else []
 
 
 def can_run(runner: str) -> bool:
