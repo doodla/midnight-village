@@ -146,7 +146,7 @@ Shared rules for every phone at night:
 
 | Moment | What every phone shows | Held face of `NightCopy.you` | What the phone sends |
 |---|---|---|---|
-| Opens | A fresh board, Choose locked | Page 1: the role name, its team for a role told one (section 3, "Where the team shows"), and the instruction. Page 2, on every phone whenever window 1 ran: the window-1 result (Doppelganger: `NightCopy.copied` plus her follow-up result; everyone else: `NightCopy.slept`) | `GET /me` |
+| Opens | A fresh board, Choose locked | Page 1: the role name and the instruction; for a role told a team, the team as pictures first and the role small under it (section 3, "Where the team shows"). Page 2, on every phone whenever window 1 ran: the window-1 result (Doppelganger: `NightCopy.copied` plus her follow-up result; everyone else: `NightCopy.slept`) | `GET /me` |
 | Taps, Choose | As in window 1, then `NightCopy.chosen` with the picks lifted. The board stays. | same | one `POST choose` → the same 200 for everyone |
 | Window closes | Every phone goes to 08 (section 7) | — | `GET /me` |
 | Timeout with no Choose | The same transition | — | nothing; the server applies the timeout (a Drunk gets the seeded swap) |
@@ -277,9 +277,13 @@ Village lines (the Wins column): `RoleCopy.villageWins` / `RoleCopy.villageNoWer
 `village` → `RoleCopy.village`, `werewolf` → the Werewolf role's name (`RoleCopy.werewolfTeam` beside a role's name), `neutral` → `RoleCopy.alone`.
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when that role wakes, on the held
-`NightCopy.you` under the role's name, in the present (`NightCopy.werewolvesWithYou`, `NightCopy.werewolves`, `NightCopy.masonsWithYou`; a Minion
-with no Werewolves `SawCopy.noWerewolves`, a lone Mason `SawCopy.onlyYou`), and again at dawn, in the past, in My night's picture story
-(`NightStoryCopy.werewolves`). So these role texts say "See", not "At dawn".
+`NightCopy.you`, and again at dawn, in the past, in My night's picture story (`NightStoryCopy.werewolves`). So these role texts say "See", not "At dawn".
+On the held face the team is the main thing (owner: "Infographic like"): a one-word label (`NightCopy.werewolves`, `NightCopy.masons`) over one
+picture per member, the role's own art, each with its name under it. A Werewolf and a Mason see themselves first as `NightCopy.you`;
+the Minion is never among her Werewolves, and her small role row below says Minion. Nobody to show reads in the present:
+a lone Werewolf or Mason `NightCopy.onlyYou` under the role's art, a Minion with no Werewolves `NightCopy.noOne` under the moon.
+The role's portrait and name shrink to one small row under the team; a sleeper's team face has no `NightCopy.noChoice`
+(`NightCopy.nothingToDo` in the button's place says it). A Doppelganger who copied one of these sees the same. A screen reader hears `SpokenCopy.team`.
 A lone Werewolf's center look is at night ("Alone at night").
 
 **Where I chose brevity over precision** (each string was checked against `roles.md` and `voting-and-resolution.md`):
@@ -516,7 +520,7 @@ she looks last.
   the clock banner. Button: `NightCopy.chooseNone` (disabled), `NightCopy.chooseMore`, then what will happen (`NightCopy.see`, `NightCopy.swap`) or the role's
   pass (`NightCopy.skip`, `NightCopy.keep`, `NightCopy.chooseForMe`: `NightCopy.you` alone picked), then `NightCopy.chosen`.
   `CommonCopy.hold` is on `NightCopy.you` only as on 04: on a device that has never held a face.
-  Held face: role name, the team for a role told one, instruction, window-1 page.
+  Held face: role name, instruction, window-1 page; for a role told a team, the team leads as pictures with names, the role small under it (section 3, "Where the team shows").
 - **Layout (product owner, 20 November 2026):** the other players' cards in balanced rows;
   the player's own card (`NightCopy.you`) is not among them but in front of them, on a paper place beside the table's three cards, in the same place and size on
   every phone.

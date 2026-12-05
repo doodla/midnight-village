@@ -208,24 +208,26 @@ Future<void> pumpNightFollowUp(WidgetTester tester) async {
 }
 
 /// 06 on the phone of a role told its team when it woke (#341: a Werewolf
-/// of a pack, the Minion, a Mason; game 8), "You" held: the role's name, the
-/// team under it, then the night's instruction. [long]: ten at the table, the
-/// team's names as long as the server allows.
+/// of a pack, the Minion, a Mason; game 8; the lone Werewolf, game 7), "You"
+/// held: the team in pictures, the role's name small under it. [long]: ten
+/// at the table, the team's names as long as the server allows. [alone]:
+/// the team told is nobody (a value changed): a lone Mason, a Minion with no
+/// Werewolves.
 Future<void> pumpNightTeamHeld(
   WidgetTester tester,
   String recordedPrompt, {
   bool long = false,
+  bool alone = false,
 }) async {
   final me = sheet.recordedMe(recordedPrompt);
-  if (long) {
-    sheet.tableOf(me, add: 1, rename: _longTeam);
-    for (final result in (me['night_results'] as List).cast<Map>()) {
-      final info = result['revealed_info'] as Map;
-      info['teammate_names'] = [
+  if (long) sheet.tableOf(me, add: 1, rename: _longTeam);
+  for (final result in (me['night_results'] as List).cast<Map>()) {
+    final info = result['revealed_info'] as Map;
+    info['teammate_names'] = [
+      if (!alone)
         for (final name in (info['teammate_names'] as List).cast<String>())
-          _longTeam[name] ?? name,
-      ];
-    }
+          long ? _longTeam[name] ?? name : name,
+    ];
   }
   await _shell(tester, me);
   await _holdYou(tester);

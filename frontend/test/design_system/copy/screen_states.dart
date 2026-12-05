@@ -52,18 +52,26 @@ final _windowOne = <String, List<Object>>{
     if (value.length == 1) 'copied, then $key': [NightCopy.copied, ...value],
 };
 
-/// The team a role is told when it wakes, under its name at night (#341),
-/// under the prompt the server sent that role.
+/// The team a role is told when it wakes, drawn as pictures at night
+/// (#341): the team's word and the name under each picture (gaps: the
+/// players' names), under the prompt the server sent that role.
 final _team = <String, (String, List<Object>)>{
-  'Werewolves': ('werewolf_pack', [NightCopy.werewolvesWithYou]),
+  'Werewolves': ('werewolf_pack', [NightCopy.werewolves, NightCopy.you]),
+  'Lone Werewolf': ('werewolf_lone', [NightCopy.werewolves, NightCopy.onlyYou]),
   'Minion': ('minion', [NightCopy.werewolves]),
-  'Minion, none': ('minion', [SawCopy.noWerewolves]),
-  'Masons': ('mason', [NightCopy.masonsWithYou]),
-  'Mason alone': ('mason', [SawCopy.onlyYou]),
+  'Minion, none': ('minion', [NightCopy.werewolves, NightCopy.noOne]),
+  'Masons': ('mason', [NightCopy.masons, NightCopy.you]),
+  'Mason alone': ('mason', [NightCopy.masons, NightCopy.onlyYou]),
 };
 
 NightPrompt _promptOf(String role) =>
     ChoosePrompt.fromMe(recordedMe('me_choose_prompt_$role')).kind;
+
+/// A team's card carries its prompt's instruction only when there is
+/// something to do: a sleeper's foot says "Nothing to do".
+List<Object> _teamInstruction(String role) => [
+  if (_promptOf(role) != NightPrompt.noChoice) _promptOf(role).instruction,
+];
 
 /// "You" on the board, with the board's title (the prompt's): each prompt's
 /// instruction, the Doppelganger's page once her copy is back, and window
@@ -80,12 +88,12 @@ final _you = <String, (NightPrompt, List<Object>)>{
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'window 2 page 2, $key, ${prompt.name}': (prompt, value),
   for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
-    'team, $team': (_promptOf(role), [...told, _promptOf(role).instruction]),
+    'team, $team': (_promptOf(role), [...told, ..._teamInstruction(role)]),
     'copied, then team, $team': (_promptOf(role), [NightCopy.copied, ...told]),
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'team, $team, window 2 page 2, $key': (
         _promptOf(role),
-        [...told, _promptOf(role).instruction, ...value],
+        [...told, ..._teamInstruction(role), ...value],
       ),
   },
 };
@@ -647,4 +655,6 @@ final spoken = [
   SpokenCopy.lower,
   SpokenCopy.higher,
   SpokenCopy.takeOut,
+  // A team drawn as pictures on a held face, as one line.
+  SpokenCopy.team,
 ];

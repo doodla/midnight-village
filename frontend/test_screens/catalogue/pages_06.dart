@@ -7,6 +7,13 @@ const _teams = [
   ('minion', 'me_choose_prompt_minion'),
   ('mason', 'me_choose_prompt_mason'),
 ];
+
+/// The same roles told that nobody is with them: a lone Mason, a Minion with
+/// no Werewolves.
+const _alone = [
+  ('lone-mason', 'me_choose_prompt_mason'),
+  ('minion-none', 'me_choose_prompt_minion'),
+];
 const _asleep = 'nothing to do tonight: the board waits for the day';
 
 /// Screen 06's states (one file per screen, so two screens' work never
@@ -52,6 +59,13 @@ final _pages06 = <ScreenEntry>[
       pumpNightRobberKeptAtDawnStill,
     ),
     '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
+    '-lone-werewolf-held': (tester) =>
+        pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
+    for (final (role, prompt) in _alone)
+      '-$role-held': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, alone: true),
+      ),
     for (final (role, prompt) in _teams) ...{
       '-$role-held': _NoMain(
         _asleep,

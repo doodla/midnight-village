@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
@@ -262,6 +264,67 @@ void main() {
           reason: 'the paper beside the art is equal on both sides',
         );
       }
+    }
+  });
+
+  testWidgets('a role told its team: the team in the portrait\'s place, each '
+      'one a picture over a name; the role\'s name small under it; as tall '
+      'as a sleeper\'s card at the same moment, within a line', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final type = SkinId.fallback.skin.typography;
+    FaceContent faceOf(String name) {
+      final me = recordedMe(name);
+      return NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
+    }
+
+    Future<double> heightOf(FaceContent face) async {
+      await pumpSkinned(
+        tester,
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380, maxHeight: 800),
+            child: HeldFace(content: face, page: 0),
+          ),
+        ),
+      );
+      await tester.pump();
+      return tester.getSize(find.byType(HeldFace)).height;
+    }
+
+    final sleeper = await heightOf(faceOf('me_choose_prompt_insomniac'));
+    for (final name in [
+      'me_choose_prompt_werewolf_pack',
+      'me_choose_prompt_minion',
+      'me_choose_prompt_mason',
+    ]) {
+      final face = faceOf(name);
+      final page = face.pages.first;
+      final height = await heightOf(face);
+      Finder inFace(String text) =>
+          find.descendant(of: find.byType(HeldFace), matching: find.text(text));
+      expect(inFace(page.told!.label), findsOneWidget, reason: name);
+      for (final member in page.told!.members) {
+        expect(inFace(member.caption), findsOneWidget, reason: name);
+        final drawn = tester.widget<Text>(inFace(member.caption)).style;
+        expect(
+          drawn?.fontSize,
+          greaterThanOrEqualTo(type.title.fontSize!),
+          reason: '$name: read at a glance',
+        );
+      }
+      expect(
+        tester.widget<Text>(inFace(page.name!)).style?.fontSize,
+        lessThan(type.heroRole.fontSize!),
+        reason: '$name: the role is known; the team leads',
+      );
+      expect(truncatedText(tester), isEmpty, reason: name);
+      expect(
+        (height - sleeper).abs(),
+        lessThanOrEqualTo(type.body.fontSize! * type.body.height! + Space.sm),
+        reason: '$name: the card\'s outline tells no role',
+      );
     }
   });
 }

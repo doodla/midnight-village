@@ -74,7 +74,7 @@ void main() {
     });
 
     test('06: one page without a window 1, two in window 2 after one; '
-        'a team told at waking is a line, never a page (#341)', () {
+        'a team told at waking is on the first page, never a page (#341)', () {
       expect({for (final name in _game7Prompts) _you(name).pages.length}, {1});
       expect({for (final name in _game8Prompts) _you(name).pages.length}, {2});
     });
@@ -103,26 +103,89 @@ void main() {
             (sample.name, me),
     ];
 
-    test('at night: the role\'s big title first, the team under it, in the '
-        'present', () {
+    test('at night: the team leads the first page as pictures, never as a '
+        'sentence, in the present; a sleeper\'s card leaves "nothing to do" '
+        'to the foot', () {
       final night = [
         for (final (name, me) in told)
           if (me['phase'] == 'night' && me['action_prompt'] != null) (name, me),
       ];
       expect(night, isNotEmpty);
       for (final (name, me) in night) {
-        final face = NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
+        final prompt = ChoosePrompt.fromMe(me);
+        final face = NightReport.fromMe(me).you(prompt);
         final first = face.pages.first;
         final every = [for (final page in face.pages) ...page.lines];
         expect(first.name, isNotNull, reason: name);
         for (final team in _teams(me)) {
-          expect(first.lines, containsAll(team.team!), reason: name);
+          expect(first.told, team.told, reason: name);
           expect(every, isNot(containsAll(team.lines)), reason: name);
-          for (final line in team.team!) {
-            expect(line, isNot(contains(' were')), reason: name);
-          }
+          expect(first.told!.spoken, isNot(contains(' were')), reason: name);
+        }
+        if (prompt.kind == NightPrompt.noChoice) {
+          expect(every, isNot(contains(NightCopy.noChoice)), reason: name);
         }
       }
+    });
+
+    test('who is on the team: "You" first for a Werewolf and a Mason; the '
+        'Minion only the Werewolves, never herself', () {
+      List<String> members(String name) => [
+        for (final member in _you(name).pages.first.told!.members)
+          member.caption,
+      ];
+      expect(members('me_choose_prompt_werewolf_pack'), [NightCopy.you, 'Ida']);
+      expect(members('me_choose_prompt_mason'), [NightCopy.you, 'Fin']);
+      expect(members('me_choose_prompt_minion'), ['Cleo', 'Ida']);
+      final minion = _you('me_choose_prompt_minion').pages.first;
+      expect(minion.told!.label, NightCopy.werewolves);
+      expect(minion.told!.role, RoleId.werewolf);
+      expect(minion.portrait, const RoleFacePortrait(RoleId.minion));
+      expect(
+        _you('me_choose_prompt_mason').pages.first.told!.label,
+        NightCopy.masons,
+      );
+    });
+
+    test('nobody to show, at a glance and in the present: a lone Werewolf '
+        'and a lone Mason are "Only you", a Minion with no Werewolves sees '
+        '"No one"', () {
+      final lone = _you('me_choose_prompt_werewolf_lone').pages.single;
+      expect(lone.told!.label, NightCopy.werewolves);
+      expect(
+        [for (final m in lone.told!.members) m.caption],
+        [NightCopy.onlyYou],
+      );
+      expect(lone.lines, [NightCopy.loneWerewolf], reason: 'what it may do');
+
+      FacePage alone(String prompt) {
+        final me = recordedMe(prompt);
+        for (final entry in (me['night_results'] as List).cast<Map>()) {
+          (entry['revealed_info'] as Map)['teammate_names'] = <String>[];
+        }
+        return NightReport.fromMe(me).you(ChoosePrompt.fromMe(me)).pages.first;
+      }
+
+      final mason = alone('me_choose_prompt_mason');
+      expect(
+        [for (final m in mason.told!.members) m.caption],
+        [NightCopy.onlyYou],
+      );
+      final minion = alone('me_choose_prompt_minion');
+      expect(minion.told!.members.single.caption, NightCopy.noOne);
+      expect(minion.told!.members.single.portrait, isA<MoonFacePortrait>());
+      for (final page in [lone, mason, minion]) {
+        expect(page.told!.spoken, isNot(contains(' were')));
+        expect(page.lines, isNot(contains(SawCopy.noWerewolves)));
+      }
+    });
+
+    test('a Doppelganger who copied the Minion sees the same: the team '
+        'leads, whom she copied under it', () {
+      final page = _you('me_choose_doppelganger_minion_followup').pages.single;
+      expect([for (final m in page.told!.members) m.caption], ['Cleo', 'Esme']);
+      expect(page.name, 'Minion');
+      expect(page.lines, ['You copied Dev.']);
     });
 
     test('at the talk: My night says it in the past', () {

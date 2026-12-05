@@ -16,6 +16,8 @@ import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
 
+part 'held_face_team.dart';
+
 /// Every secret, drawn as the role card it is (S04): a piece of paper with
 /// the portrait large across its top, the role's name as the hero line with
 /// its team tag beside it, the page's lines under them in the mock's body
@@ -25,6 +27,10 @@ import 'face_content.dart';
 /// gesture nobody finds (cold read on the real screens: two dots and no way
 /// to the second page). One design for 04's card, "You" on the night board
 /// and 08's My night.
+///
+/// A page that carries a team its role was told ([FacePage.told]) has the
+/// team in the portrait's place, the role's portrait and name set small
+/// under it as a row: the team is the news, the role is known.
 ///
 /// - [fill]: the face takes the whole box it is given (04: the card turns
 ///   over in place, in the face-down card's own frame, which takes the whole
@@ -213,7 +219,10 @@ class _ContentState extends State<_Content> {
                     if (mounted) setState(() => _compactFor = room);
                   }),
             children: [
-              _Portrait(widget.page.portrait),
+              if (widget.page.told case final team?)
+                _TeamPicture(team)
+              else
+                _Portrait(widget.page.portrait),
               _Words(page: widget.page, more: widget.more, compact: compact),
             ],
           ),
@@ -248,22 +257,26 @@ class _Words extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: compact ? Space.xs : Space.sm,
         children: [
-          if (page.name != null || page.tag != null)
-            RoleHead(
-              name: page.name,
-              tag: page.tag,
-              team: page.team,
-              style: name.copyWith(color: ink),
-            ),
-          if (page.rules case final rules?)
-            RoleRules(
-              rules,
-              body: body.copyWith(color: ink),
-              compact: compact,
-            )
-          else
-            for (final line in page.lines)
-              BalancedText(line, style: body.copyWith(color: ink)),
+          if (page.told != null)
+            _PageRow(page, ruled: false)
+          else ...[
+            if (page.name != null || page.tag != null)
+              RoleHead(
+                name: page.name,
+                tag: page.tag,
+                team: page.team,
+                style: name.copyWith(color: ink),
+              ),
+            if (page.rules case final rules?)
+              RoleRules(
+                rules,
+                body: body.copyWith(color: ink),
+                compact: compact,
+              )
+            else
+              for (final line in page.lines)
+                BalancedText(line, style: body.copyWith(color: ink)),
+          ],
           for (final other in more) _PageRow(other),
         ],
       ),
@@ -272,11 +285,13 @@ class _Words extends StatelessWidget {
 }
 
 /// Another page of the face, under the first: a hairline, then its small
-/// portrait beside its name and lines (at the reading floor).
+/// portrait beside its name and lines (at the reading floor). Not [ruled]:
+/// the role's own row on a page its team leads.
 class _PageRow extends StatelessWidget {
-  const _PageRow(this.page);
+  const _PageRow(this.page, {this.ruled = true});
 
   final FacePage page;
+  final bool ruled;
 
   /// The small portrait's width.
   static const portrait = 56.0;
@@ -287,9 +302,9 @@ class _PageRow extends StatelessWidget {
     final ground = context.ground;
     final type = skin.typography;
     return Container(
-      padding: const EdgeInsets.only(top: Space.sm),
+      padding: EdgeInsets.only(top: ruled ? Space.sm : 0),
       // Dressed up the paper has no rule: the room above the words is it.
-      decoration: context.dress.isPaper
+      decoration: context.dress.isPaper || !ruled
           ? null
           : BoxDecoration(
               border: Border(

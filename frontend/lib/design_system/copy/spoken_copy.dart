@@ -16,4 +16,8 @@ abstract final class SpokenCopy {
   static const lower = Words._('Lower');
   static const higher = Words._('Higher');
   static const takeOut = Template('Take one {role} out');
+
+  /// A team drawn as pictures on a held face (`NightCopy.werewolves`, the
+  /// names under them): "Werewolves: You, Ida."
+  static const team = Template('{team}: {names}.');
 }
