@@ -80,6 +80,7 @@ abstract final class TableChanges {
     sky: _nightSkyOnWait,
     beats: [
       ..._folds,
+      _groundIn,
       _cardStands,
       Beat.land(
         at: Motion.nightStand,
@@ -94,6 +95,7 @@ abstract final class TableChanges {
 
   static const _nightBeats = [
     ..._folds,
+    _groundIn,
     _cardStands,
     Beat.land(
       at: Motion.nightParts,
@@ -335,7 +337,7 @@ abstract final class TableChanges {
     ],
   );
 
-  /// The arriving screen's ground at the dawn and the nightfall: in at the
+  /// The arriving screen's ground at the dawn and the nightfalls: in at the
   /// end, once its parts are up.
   static const _groundIn = Beat.land(
     at: Motion.groundIn,

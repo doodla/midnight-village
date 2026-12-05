@@ -118,13 +118,14 @@ class _DuskScene {
   double _homeAt(double t) =>
       _band == null ? 0 : Motion.duskHome.transform(t.clamp(0.0, 1.0));
 
-  /// The canvas's box on the screen at [t].
-  Rect canvasAt(double t) {
+  /// The canvas's box on the screen once it has gone [home] of the way to
+  /// the band.
+  Rect canvasAt(double home) {
     final band = _band;
     if (band == null) return stage;
     final (box, geometry) = band;
     final there = box.topLeft + geometry.origin & dawn.canvas * geometry.scale;
-    return Rect.lerp(stage, there, _homeAt(t))!;
+    return Rect.lerp(stage, there, home)!;
   }
 
   Widget _layer(
@@ -139,7 +140,7 @@ class _DuskScene {
       clock: clock,
       size: box,
       at: (t) {
-        final canvas = canvasAt(t);
+        final canvas = canvasAt(_homeAt(t));
         final k = canvas.width / dawn.canvas.width;
         final down = under?.call(t.clamp(0.0, 1.0)) ?? 0;
         return SkyStage._turned(
@@ -160,17 +161,29 @@ class _DuskScene {
 /// reach, or the band where it is shorter). From the top, so the stage's
 /// sky above the sky's picture reddens with it and no edge shows.
 class _DuskTint extends CustomPainter {
-  _DuskTint(this.scene) : super(repaint: scene.clock);
+  _DuskTint(_DuskScene scene)
+    : this._(
+        scene,
+        _Watch(
+          scene.clock,
+          (t) =>
+              (Motion.duskComes.transform(t.clamp(0.0, 1.0)), scene._homeAt(t)),
+        ),
+      );
+
+  _DuskTint._(this.scene, this.turn) : super(repaint: turn);
 
   final _DuskScene scene;
 
+  /// How deep the dusk is and how far the scene has gone to the band.
+  final Animation<(double, double)> turn;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final t = scene.clock.value.clamp(0.0, 1.0);
-    final deep = Motion.duskComes.transform(t);
+    final (deep, home) = turn.value;
     if (deep <= 0) return;
     final parts = scene.parts;
-    final at = scene.canvasAt(t);
+    final at = scene.canvasAt(home);
     final k = at.width / scene.dawn.canvas.width;
     final band = scene._band;
     final double bottom;
@@ -182,7 +195,7 @@ class _DuskTint extends CustomPainter {
       bottom =
           (math.min(parts.duskReach, box.height) - geometry.origin.dy) /
           geometry.scale;
-      sides = Rect.lerp(sides, box, scene._homeAt(t))!;
+      sides = Rect.lerp(sides, box, home)!;
     }
     final rect = Rect.fromLTRB(
       sides.left,
@@ -206,5 +219,10 @@ class _DuskTint extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DuskTint old) => scene.clock != old.scene.clock;
+  bool shouldRepaint(_DuskTint old) =>
+      turn.value != old.turn.value ||
+      scene.parts != old.scene.parts ||
+      scene.stage != old.scene.stage ||
+      scene.dawn != old.scene.dawn ||
+      scene._band?.$1 != old.scene._band?.$1;
 }

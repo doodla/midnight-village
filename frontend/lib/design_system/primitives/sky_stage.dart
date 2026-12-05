@@ -261,7 +261,7 @@ class SkyStage extends StatelessWidget {
             lightAt: skin.mood.lanternHighAt,
             top: top,
             bottom: bottom,
-            clock: clock,
+            turn: _Dusk.turnOf(clock),
           ),
           SkyTurn.afternoon || SkyTurn.dusk => _Sky(
             from: parts.dawnSky,

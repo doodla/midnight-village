@@ -80,30 +80,38 @@ class _Dusk extends CustomPainter {
     required this.lightAt,
     required this.top,
     required this.bottom,
-    required this.clock,
-  }) : super(repaint: clock);
+    required this.turn,
+  }) : super(repaint: turn);
+
+  /// How far the sky has deepened and the light ebbed, from the scene's clock.
+  static Animation<(double, double)> turnOf(Animation<double> clock) => _Watch(
+    clock,
+    (t) => (
+      Motion.nightComes.transform(t.clamp(0.0, 1.0)),
+      Motion.lightEbbs.transform(t.clamp(0.0, 1.0)),
+    ),
+  );
 
   final List<Color> night;
   final MoodPalette palette;
   final Alignment lightAt;
   final double top;
   final double bottom;
-  final Animation<double> clock;
+  final Animation<(double, double)> turn;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = clock.value.clamp(0.0, 1.0);
+    final (deep, ebb) = turn.value;
     _Sky.paintBands(
       canvas,
       size,
       List.filled(night.length, palette.nightBase),
       night,
-      Motion.nightComes.transform(t),
+      deep,
       false,
       top,
       bottom,
     );
-    final ebb = Motion.lightEbbs.transform(t);
     final under = (bottom + Mood.lanternReach(size)) / size.height * 2 - 1;
     Mood.paintEvening(
       canvas,
@@ -121,7 +129,7 @@ class _Dusk extends CustomPainter {
       lightAt != old.lightAt ||
       top != old.top ||
       bottom != old.bottom ||
-      clock != old.clock;
+      turn.value != old.turn.value;
 }
 
 /// The sun's warm glow, from its centre out to its box's edge.
