@@ -188,7 +188,9 @@ void main() {
     await tester.pump();
     final waiting = find.descendant(
       of: find.byType(CardWait),
-      matching: find.byType(FaceDownCard),
+      matching: find.byWidgetPredicate(
+        (w) => w is ChangePart && w.name == ScreenPart.board,
+      ),
     );
     final place = tester.getCenter(waiting);
     await tester.pump(Motion.nightfall + _ms);

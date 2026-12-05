@@ -144,7 +144,8 @@ List<(String, double, Rect)> _discs(WidgetTester tester) {
   ];
 }
 
-/// 04's card (its own, or its waiting frame's) and whether it stands whole.
+/// 04's card (or the board its waiting frame lays in its place) and whether
+/// it stands whole.
 (Rect, bool)? _cardBoard(WidgetTester tester) {
   final board = _part(_card, ScreenPart.board);
   if (board.evaluate().isEmpty) return null;

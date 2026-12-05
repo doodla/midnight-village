@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
-import '../../../../design_system/layout/space.dart';
-import '../../../../design_system/primitives/face_down_card.dart';
-import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/primary_button_kinds.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -44,10 +42,9 @@ class GameWait extends StatelessWidget {
 const double hangsFromVillage = 322;
 
 /// 04 while its `/me/` loads: 04's frame, the clock banner with no number
-/// yet, the card face down where 04 lays it (`CardPlace`), its locked
-/// button, and the wait hung from the banner in front of the card. The
-/// nightfall stands this card in front of its moon when the card's data is
-/// late; the data swaps in in place.
+/// yet, and the wait on a board the card's size where 04 lays its card
+/// (`CardPlace`), over a foot the button's height. The nightfall stands the
+/// board over its moon as it would the card; the card comes in its place.
 class CardWait extends StatelessWidget {
   const CardWait({super.key, required this.failing, required this.onRetry});
 
@@ -62,34 +59,19 @@ class CardWait extends StatelessWidget {
     topArtLayout: TopArtLayout.backdrop,
     fitsHeight: true,
     topSlot: const ClockBanner(title: CardCopy.headline, countdown: null),
-    body: Stack(
-      children: [
-        Positioned.fill(
-          child: CardPlace(
-            card: (width, height) => FaceDownCard(
-              size: FaceDownSize.hero,
-              cardWidth: width,
-              cardHeight: height,
-            ),
+    body: CardPlace(
+      card: (width, height) => SizedBox(
+        width: width,
+        height: height,
+        child: BoardFrame(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Waiting(failing: failing, onRetry: onRetry, centred: true),
           ),
         ),
-        // Hung from the clock banner, over the card's margin.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: Waiting(failing: failing, onRetry: onRetry, centred: true),
-        ),
-      ],
-    ),
-    actionGap: Space.lg,
-    actions: [
-      PrimaryButton.locked(
-        label: CardCopy.readyLocked,
-        onLockedTap: () {},
-        size: ButtonSize.large,
       ),
-    ],
+    ),
+    actions: [SizedBox(height: ButtonSize.large.primaryHeight)],
   );
 }
 
