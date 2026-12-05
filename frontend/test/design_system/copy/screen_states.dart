@@ -70,7 +70,8 @@ NightPrompt _promptOf(String role) =>
 /// A team's card carries its prompt's instruction only when there is
 /// something to do: a sleeper's foot says "Nothing to do".
 List<Object> _teamInstruction(String role) => [
-  if (_promptOf(role) != NightPrompt.noChoice) _promptOf(role).instruction,
+  if (_promptOf(role).instruction != NightCopy.noChoice)
+    _promptOf(role).instruction,
 ];
 
 /// "You" on the board, with the board's title (the prompt's): each prompt's

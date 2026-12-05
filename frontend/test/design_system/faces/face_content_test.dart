@@ -122,9 +122,7 @@ void main() {
           expect(every, isNot(containsAll(team.lines)), reason: name);
           expect(first.told!.spoken, isNot(contains(' were')), reason: name);
         }
-        if (prompt.kind == NightPrompt.noChoice) {
-          expect(every, isNot(contains(NightCopy.noChoice)), reason: name);
-        }
+        expect(every, isNot(contains(NightCopy.noChoice)), reason: name);
       }
     });
 
