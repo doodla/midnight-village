@@ -27,7 +27,8 @@ Test every screen against the owner's standing complaints:
 - the same fact twice, count and results not merged;
 - app-like (settings forms, chips, logs) rather than game-like;
 - the design still weak: selection, outlines and buttons meaning different things on each screen;
-- no motion or feedback on a touch.
+- no motion or feedback on a touch;
+- a picture or frame that makes no sense as a place: things float, or move through what they should stand behind.
 
 Required passes: (1) one list of every text size you see, with your estimate in points, against the scale above;
 (2) every disabled or dead control; (3) contrast in a dim room;

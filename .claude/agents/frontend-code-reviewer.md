@@ -12,7 +12,11 @@ You review one frontend change for Midnight Village. You make no edits.
 2. Run `just brief <screen>` for each screen it changed (or its area).
 3. Look at the contact sheets as a player at the table would: is the one thing to do the
    loudest thing; anything cut, cramped, overlapping or too wordy; a truncated name? Open one
-   picture only to settle a doubt.
+   picture only to settle a doubt. Ask of every picture and every frame of a film or strip: does
+   it make sense as a place? Things stand on ground, hang from something, or fly; a moving thing
+   moves as it would, and a far thing stays behind a near one (a gallows does not slide up across
+   the roofs and land on them). A miss is a must-fix, the picture and the spot its evidence. A
+   scene or motion handed over without a film or strip is a must-fix: stills at rest cannot judge it.
 4. Read the diff (`git diff origin/main...`) against the app's rules in `frontend/CLAUDE.md`.
 
 Report in three lists: must fix, should fix, consider. A must-fix comes with evidence a builder

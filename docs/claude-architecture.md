@@ -204,7 +204,8 @@ records always (`PARKED`, `ART_RECORDS` in `tool/context_budget.py`; `test_conte
 
 Only these may be spawned; a play-tester reading outside its folder voids its exam.
 A differing still nobody meant: "unexplained".
-Its rules.md: no frame at rest shows a role or night, no exception.
+Its rules.md: no frame at rest shows a role or night, no exception; every frame makes sense as a place.
+The frontend reviewer and art director ask the same of each picture and frame; a scene without a film is a must-fix.
 Each lists its tools, never `mcp__` or `Skill`: all tools brings the
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing. None lists
 `Agent`: no helper is given it (none of about 390 up to 29 Nov 2026), so only the lead starts one.
