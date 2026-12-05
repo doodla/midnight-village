@@ -10,14 +10,6 @@
   ],
   "rewrites": [
     {
-      "source": "/next{/((?!assets/|.*\\.[A-Za-z0-9]+$).*)}?",
-      "destination": "/next/index.html"
-    },
-    {
-      "source": "/next-msaa{/((?!assets/|.*\\.[A-Za-z0-9]+$).*)}?",
-      "destination": "/next-msaa/index.html"
-    },
-    {
       "source": "/((?!assets/|.*\\.[A-Za-z0-9]+$).*)",
       "destination": "/index.html"
     }
@@ -32,7 +24,7 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
-      "source": "/next{/(.*)}?",
+      "source": "/((?!\\.well-known/|app$).*)",
       "headers": [
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" }

@@ -10,6 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 String _read(String path) => File(path).readAsStringSync();
 
+/// A vercel.json `source` read as Vercel reads it (path-to-regexp): an
+/// optional group `{...}?`, a named segment `:name`, the rest a regex.
+RegExp _vercelPattern(String source) => RegExp(
+  '^${source.replaceAll('{', '(?:').replaceAll('}', ')').replaceAllMapped(RegExp(r':[A-Za-z_]\w*'), (_) => '[^/]+')}\$',
+);
+
 void main() {
   final gradle = _read('android/app/build.gradle.kts');
   final manifest = _read('android/app/src/main/AndroidManifest.xml');
@@ -125,33 +131,21 @@ void main() {
         ),
         isTrue,
       );
-      // /join/<code> reaches the app through the last rewrite, the catch-all
-      // to index.html; which paths it takes, and that a missing file is a 404,
-      // is judged on what Vercel compiles from this file
-      // (tool/web_smoke/routes.test.cjs, run by `just web-smoke`). Here only
-      // this: no rewrite, however many there are, can take the App Links file.
+      // /join/<code> reaches the app through a rewrite to index.html; which
+      // paths it takes, and that a missing file is a 404, is judged on what
+      // Vercel compiles from this file (tool/web_smoke/routes.test.cjs, run
+      // by `just web-smoke`). Here only this: whatever rewrites there are,
+      // none takes the App Links file, so it is served as itself.
       final rewrites = (vercel['rewrites'] as List).cast<Map>();
       expect(rewrites.last['destination'], '/index.html');
       const wellKnown = '/.well-known/assetlinks.json';
       for (final r in rewrites) {
         final source = r['source'] as String;
-        if (identical(r, rewrites.last)) {
-          // The catch-all's pattern is a plain regex: a file with an
-          // extension (assetlinks.json) is left out of it.
-          expect(
-            RegExp('^$source\$').hasMatch(wellKnown),
-            isFalse,
-            reason: 'catch-all $source must not match $wellKnown',
-          );
-        } else {
-          // The others are literal /next... prefixes, so they cannot reach
-          // /.well-known/.
-          expect(
-            source,
-            startsWith('/next'),
-            reason: 'rewrite $source could match $wellKnown',
-          );
-        }
+        expect(
+          _vercelPattern(source).hasMatch(wellKnown),
+          isFalse,
+          reason: 'rewrite $source takes $wellKnown',
+        );
       }
     });
   });

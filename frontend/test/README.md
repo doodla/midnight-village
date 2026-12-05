@@ -71,10 +71,11 @@ Chrome (chromedriver of Chrome's own version on port 4444; `docs/dev/environment
 browser `pumpAndSettle` can return halfway through a tap's requests: wait with
 `tester.pumpUntilFound(finder)` (`frontend/integration_test/helpers/navigation_helpers.dart`).
 
-`just web-smoke` (`frontend/tool/web_smoke/`, CI job "Web page smoke") builds the release page
-and opens it in Chromium as Vercel serves it (`routes.cjs` walks `frontend/vercel.json` with
+`just web-smoke` (`frontend/tool/web_smoke/`, CI job "Web page smoke") runs the Vercel build and
+opens it in Chromium as Vercel serves it (`routes.cjs` walks `frontend/vercel.json` with
 Vercel's own `@vercel/routing-utils`; `just web-smoke-setup` installs it): first visit, return,
-a deploy, a table's link, 404s and an open tab renewing itself.
+a deploy, a table's link, 404s and an open tab renewing itself; `fallback.cjs`: the JavaScript
+build where WebAssembly cannot run or fails to start, and a phone on main's deploy meeting this one.
 
 ## Films and pictures (`frontend/test_screens`, not part of `just flutter-test`)
 
