@@ -89,11 +89,6 @@ void main() {
         unlocked: CardCopy.ready,
         why: 'names what unlocks it',
       ),
-      'features/game/presentation/shell/waits.dart': (
-        says: CardCopy.readyLocked,
-        unlocked: CardCopy.ready,
-        why: '04\'s waiting frame: the card\'s own button, before its data',
-      ),
       'design_system/night/night_board.dart': (
         says: NightCopy.chooseNone,
         unlocked: null,
