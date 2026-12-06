@@ -3,8 +3,10 @@ part of 'end_board_view.dart';
 /// The end board's sky and ground: the square at dawn ([EndDawnSky]) across
 /// the top, [band] tall and [width] wide, told to the dusk that lands on it
 /// (`SkyHome`), and the night's ground under it. In the dusk the ground comes
-/// in with the change's ink, and the band shows from its first ink: until then
-/// the dusk's own stage draws the same village in the same place.
+/// in with the change's ink. The band shows once the dusk's own stage has
+/// brought its village home ([Motion.duskHome]): until then that stage draws
+/// the village, and from then the band draws it in the same place and size,
+/// the gallows, which only the band has, fading in on the skyline.
 class EndSky extends StatelessWidget {
   const EndSky({super.key, required this.width, required this.band});
 
@@ -14,10 +16,21 @@ class EndSky extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     SkyHomeScope.maybeOf(context)?.band = Size(width, band);
-    final ink = ChangeScope.maybeOf(context)?.ground;
+    final scope = ChangeScope.maybeOf(context);
+    final ink = scope?.ground;
+    final dusk = scope != null && scope.change?.sky != null;
+    final clock = scope?.clock;
     final sky = Stack(
       children: [
-        const Positioned.fill(child: RepaintBoundary(child: EndDawnSky())),
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: EndDawnSky(
+              gallows: dusk && clock != null
+                  ? clock.drive(CurveTween(curve: Motion.gallowsStand))
+                  : null,
+            ),
+          ),
+        ),
         const Positioned.fill(child: NightSky()),
       ],
     );
@@ -38,9 +51,16 @@ class EndSky extends StatelessWidget {
           child: ink == null
               ? sky
               : AnimatedBuilder(
-                  animation: ink,
-                  builder: (context, sky) =>
-                      Opacity(opacity: ink.value > 0 ? 1 : 0, child: sky),
+                  animation: dusk ? clock! : ink,
+                  builder: (context, sky) => Opacity(
+                    opacity:
+                        (dusk
+                            ? clock!.value >= Motion.duskHome.end
+                            : ink.value > 0)
+                        ? 1
+                        : 0,
+                    child: sky,
+                  ),
                   child: sky,
                 ),
         ),
@@ -52,11 +72,15 @@ class EndSky extends StatelessWidget {
 /// The square at dawn above the board: the sky plate under a dusk (the
 /// skin's), then the gallows and the roofs, so the banner is the bright thing.
 class EndDawnSky extends StatelessWidget {
-  const EndDawnSky({super.key});
+  const EndDawnSky({super.key, this.gallows});
+
+  /// How opaque the gallows are; null: all the way.
+  final Animation<double>? gallows;
 
   @override
   Widget build(BuildContext context) => LayeredArt(
     LayeredSceneId.dawnGallows,
+    fades: {'gallows': ?gallows},
     slots: {
       'sun': (context, geometry, slot) {
         final parts = context.skin.parts;

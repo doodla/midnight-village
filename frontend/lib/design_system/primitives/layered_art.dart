@@ -128,6 +128,7 @@ class LayeredArt extends StatelessWidget {
     this.slots = const {},
     this.from,
     this.led = false,
+    this.fades = const {},
   });
 
   final LayeredSceneId id;
@@ -142,6 +143,10 @@ class LayeredArt extends StatelessWidget {
 
   /// Whether a [SceneLead] above may lead one of its layers.
   final bool led;
+
+  /// A layer, by its file's name, drawn as opaque as its animation says: it
+  /// fades where it stands, never moving.
+  final Map<String, Animation<double>> fades;
 
   /// The focus that puts canvas row [from] at the top of a [box] the scene
   /// covers.
@@ -198,11 +203,14 @@ class LayeredArt extends StatelessWidget {
               final rect = geometry.rect(layer.anchor, layer.size);
               return Positioned.fromRect(
                 rect: rect,
-                child: Image(
-                  image: art.layer(id, layer).decodedFor(rect.size, ratio),
-                  fit: BoxFit.fill,
-                  gaplessPlayback: true,
-                  excludeFromSemantics: true,
+                child: _faded(
+                  fades[layer.file],
+                  Image(
+                    image: art.layer(id, layer).decodedFor(rect.size, ratio),
+                    fit: BoxFit.fill,
+                    gaplessPlayback: true,
+                    excludeFromSemantics: true,
+                  ),
                 ),
               );
             }
@@ -263,6 +271,9 @@ class LayeredArt extends StatelessWidget {
     );
   }
 }
+
+Widget _faded(Animation<double>? opacity, Widget child) =>
+    opacity == null ? child : FadeTransition(opacity: opacity, child: child);
 
 /// A stack whose first child is painted as it is and the others only over it
 /// (`BlendMode.srcATop`, in a layer of their own as large as the first

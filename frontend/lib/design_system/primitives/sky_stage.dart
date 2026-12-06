@@ -32,8 +32,8 @@ enum SkyTurn {
   afternoon,
 
   /// The vote (09) to the end board (10): the sun sets behind the roofs, the
-  /// sky reddens, the gallows stand on the skyline, and the village goes to
-  /// the end board's band ([SkyHome]).
+  /// sky reddens, and the village goes to the end board's band
+  /// ([SkyHome]), which takes over once it is home.
   dusk,
 }
 
@@ -71,8 +71,8 @@ enum MoonHome {
 /// the dusk the scene is the end board's own, drawn big (the sky's picture,
 /// the far hills, the birds, the roofs): the sun sets behind it as the sky
 /// reddens under the skin's dusk and the birds come; then all of it goes, as
-/// one, to where the end board draws it in its band ([band]), and lands there
-/// as that board's band, the gallows on its skyline.
+/// one, to where the end board draws it in its band ([band]); the band
+/// takes over there, drawn the same, and the gallows fade in on its skyline.
 ///
 /// The stage is laid out on a 390 x 844 phone and covers any other, anchored
 /// at its bottom centre, so the roofs meet the bottom edge on every phone.

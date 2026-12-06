@@ -259,9 +259,8 @@ abstract final class TableChanges {
   );
 
   /// The vote ending (the vote to the end board): dusk. The vote's parts tip
-  /// flat; the sun sets behind the roofs, the sky reddens and the gallows
-  /// stand on the skyline (`SkyStage`). The end board stands as one piece in
-  /// front of the village, which goes as one to the band over it; then the
+  /// flat; the sun sets behind the roofs and the sky reddens (`SkyStage`). The
+  /// end board stands as one piece in front of the village, which goes as one to the band over it; then the
   /// board's header (its roof and furled banner); its ground comes in last,
   /// as the village comes to rest. The board's reveal starts once the board
   /// is up. The results late, the board's waiting frame stands instead and

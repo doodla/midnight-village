@@ -43,6 +43,22 @@ Future<void> _loadPictures(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// How opaque [element]'s picture is on screen: its fades and opacities
+/// multiplied.
+double _opacityOf(Element element) {
+  var opacity = 1.0;
+  element.visitAncestorElements((parent) {
+    switch (parent.widget) {
+      case final Opacity o:
+        opacity *= o.opacity;
+      case final FadeTransition f:
+        opacity *= f.opacity.value;
+    }
+    return true;
+  });
+  return opacity;
+}
+
 /// Pumps until [screen] is in the tree and the frame that starts its
 /// change has been drawn.
 Future<void> _begun(WidgetTester tester, Finder screen) async {
@@ -258,40 +274,72 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the gallows are only ever drawn at their rest size and '
-        'place on the skyline: never on the big scene', (tester) async {
+    testWidgets('the village lands on the skyline with no jump: the band '
+        'draws what the scene drew, and only the gallows fade in', (
+      tester,
+    ) async {
       final (s, results) = await _atVote(tester);
       _endVote(s, results);
       await _begun(tester, find.byType(EndBoardView));
-      Iterable<Rect> shapes(Size canvasSize) => [
+      const village = {
+        'roofs': Size(627, 533),
+        'hills': Size(771, 208),
+        'birds': Size(921, 184),
+      };
+      const gallows = Size(284, 248);
+      List<(Rect, double)> seen(Size picture) => [
         for (final element in find.byType(Image).evaluate())
           if (element.renderObject case final RenderBox box)
             if (((box.size.width / box.size.height) -
-                        canvasSize.width / canvasSize.height)
+                        picture.width / picture.height)
                     .abs() <
                 0.002)
-              MatrixUtils.transformRect(
-                box.getTransformTo(null),
-                Offset.zero & box.size,
+              (
+                MatrixUtils.transformRect(
+                  box.getTransformTo(null),
+                  Offset.zero & box.size,
+                ),
+                _opacityOf(element),
               ),
       ];
-      var seen = 0;
-      for (var at = 0; at <= Motion.voteEnds.inMilliseconds; at += 50) {
-        final skylines = shapes(const Size(627, 533));
-        for (final g in shapes(const Size(284, 248))) {
-          seen++;
-          final standing = skylines.any((m) {
-            final k = m.width / 627;
-            return (g.width / 284 - k).abs() < 0.001 &&
-                ((g.left - m.left) / k - (433 - 242)).abs() < 0.5 &&
-                ((g.top - m.top) / k - (204 - 247)).abs() < 0.5;
-          });
-          expect(standing, isTrue, reason: 'off its skyline at $at ms');
-          expect(g.width, lessThan(284 * 0.8), reason: 'big at $at ms');
+      var homeAt = -1;
+      Rect? stood;
+      var risen = 0.0;
+      for (var at = 0; at <= Motion.voteEnds.inMilliseconds; at += 10) {
+        final shown = {
+          for (final e in village.entries)
+            e.key: [
+              for (final (rect, opacity) in seen(e.value))
+                if (opacity > 0) rect,
+            ],
+        };
+        final roofs = shown['roofs']!;
+        if (homeAt < 0 && roofs.length > 1) {
+          homeAt = at;
+          for (final rects in shown.values) {
+            for (final r in rects.skip(1)) {
+              expect(r.left, closeTo(rects.first.left, 0.5));
+              expect(r.top, closeTo(rects.first.top, 0.5));
+              expect(r.width, closeTo(rects.first.width, 0.5));
+              expect(r.height, closeTo(rects.first.height, 0.5));
+            }
+          }
         }
-        await tester.pump(const Duration(milliseconds: 50));
+        for (final (rect, opacity) in seen(gallows)) {
+          stood ??= rect;
+          expect(rect, stood, reason: 'the gallows moved at $at ms');
+          if (at < Motion.duskHome.end * Motion.voteEnds.inMilliseconds) {
+            expect(opacity, 0, reason: 'gallows before home at $at ms');
+          }
+          expect(opacity, greaterThanOrEqualTo(risen));
+          risen = opacity;
+        }
+        await tester.pump(const Duration(milliseconds: 10));
       }
-      expect(seen, greaterThan(0), reason: 'the board shows them at the end');
+      expect(homeAt, greaterThan(1700), reason: 'the band takes over at home');
+      expect(homeAt, lessThan(1900));
+      expect(risen, 1, reason: 'the gallows have all come by the end');
+      expect(stood, isNotNull);
       await tester.pump(Motion.voteEnds);
       await s.close(tester);
     });
