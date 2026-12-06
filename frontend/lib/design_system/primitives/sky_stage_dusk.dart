@@ -54,7 +54,8 @@ class _Pictures {
 
 /// The dusk's scene: the dawn gallows' layers laid on the stage as its
 /// roofs are ([stage], the canvas's box there), each drawn once and moved;
-/// the far hills and the gallows rise from lower down, the birds come, and
+/// the gallows are not in it (the band's skyline brings them, at their size
+/// and place, as it lands), the birds come, and
 /// the skin's dusk deepens over the sky's picture. From [Motion.duskHome]
 /// all of it goes, as one, to the canvas's box in the end board's band
 /// ([home]): the dusk there as tall as that band draws it.
@@ -77,11 +78,6 @@ class _DuskScene {
   final SkyHome? home;
   final PaperParts parts;
 
-  /// How far under its place each rising layer starts, in canvas pixels:
-  /// the gallows wholly behind the roofs.
-  static const _hillsUnder = 60.0;
-  static const _gallowsUnder = 300.0;
-
   List<Widget> get back => [
     _layer('sky_plate'),
     Positioned.fill(
@@ -90,16 +86,9 @@ class _DuskScene {
   ];
 
   List<Widget> get front => [
-    _layer(
-      'hills_far',
-      under: (t) => _hillsUnder * (1 - Motion.hillsRise.transform(t)),
-    ),
+    _layer('hills_far'),
     _layer('birds', opacity: clock.drive(CurveTween(curve: Motion.birdsCome))),
     _layer('roofs_mid'),
-    _layer(
-      'gallows',
-      under: (t) => _gallowsUnder * (1 - Motion.gallowsRise.transform(t)),
-    ),
     _layer('roofs_near'),
   ];
 
@@ -128,11 +117,7 @@ class _DuskScene {
     return Rect.lerp(stage, there, home)!;
   }
 
-  Widget _layer(
-    String name, {
-    double Function(double t)? under,
-    Animation<double>? opacity,
-  }) {
+  Widget _layer(String name, {Animation<double>? opacity}) {
     final layer = SkyStage._layer(dawn, name);
     final (image, decodeAt) = pictures[name]!;
     final box = layer.size * (stage.width / dawn.canvas.width);
@@ -142,10 +127,8 @@ class _DuskScene {
       at: (t) {
         final canvas = canvasAt(_homeAt(t));
         final k = canvas.width / dawn.canvas.width;
-        final down = under?.call(t.clamp(0.0, 1.0)) ?? 0;
         return SkyStage._turned(
-          canvas.topLeft + (layer.anchor + Offset(0, down)) * k &
-              layer.size * k,
+          canvas.topLeft + layer.anchor * k & layer.size * k,
           box,
           0,
         );

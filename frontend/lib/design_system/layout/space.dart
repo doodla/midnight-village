@@ -234,17 +234,15 @@ abstract final class Motion {
   static const voteGround = Duration(milliseconds: 1830);
 
   /// The vote ending (the vote to the end board): the sun sets behind the
-  /// roofs, the sky reddens to dusk and the gallows stand on the skyline;
+  /// roofs and the sky reddens to dusk;
   /// then the village draws back into the band over the end board as it
   /// stands. A touch ends it.
   static const voteEnds = Duration(milliseconds: _voteEnds);
   static const _voteEnds = 2000;
 
   /// The vote's end, each a stretch of [voteEnds]: the sun sets ([sunSets]),
-  /// the sky reddens ([duskComes]); the far hills rise a little
-  /// ([hillsRise]), the gallows climb from behind the roofs ([gallowsRise])
-  /// and the birds come ([birdsCome]); the village goes to its place over
-  /// the board ([duskHome]). The board stands from [endStand] over
+  /// the sky reddens ([duskComes]) and the birds come ([birdsCome]); the village goes to its place over
+  /// the board ([duskHome]) and the gallows are on its skyline when it lands. The board stands from [endStand] over
   /// [boardStand], its header from [endHeader] over [cardStand]; its ground
   /// comes in from [endGround] to the end, slow enough that a waiting frame,
   /// all ground under the band, darkens without a step.
@@ -257,16 +255,6 @@ abstract final class Motion {
     250 / _voteEnds,
     1400 / _voteEnds,
     curve: turnOfSky,
-  );
-  static const hillsRise = Interval(
-    350 / _voteEnds,
-    1100 / _voteEnds,
-    curve: climb,
-  );
-  static const gallowsRise = Interval(
-    500 / _voteEnds,
-    1250 / _voteEnds,
-    curve: climb,
   );
   static const birdsCome = Interval(
     600 / _voteEnds,

@@ -258,6 +258,44 @@ void main() {
       await s.close(tester);
     });
 
+    testWidgets('the gallows are only ever drawn at their rest size and '
+        'place on the skyline: never on the big scene', (tester) async {
+      final (s, results) = await _atVote(tester);
+      _endVote(s, results);
+      await _begun(tester, find.byType(EndBoardView));
+      Iterable<Rect> shapes(Size canvasSize) => [
+        for (final element in find.byType(Image).evaluate())
+          if (element.renderObject case final RenderBox box)
+            if (((box.size.width / box.size.height) -
+                        canvasSize.width / canvasSize.height)
+                    .abs() <
+                0.002)
+              MatrixUtils.transformRect(
+                box.getTransformTo(null),
+                Offset.zero & box.size,
+              ),
+      ];
+      var seen = 0;
+      for (var at = 0; at <= Motion.voteEnds.inMilliseconds; at += 50) {
+        final skylines = shapes(const Size(627, 533));
+        for (final g in shapes(const Size(284, 248))) {
+          seen++;
+          final standing = skylines.any((m) {
+            final k = m.width / 627;
+            return (g.width / 284 - k).abs() < 0.001 &&
+                ((g.left - m.left) / k - (433 - 242)).abs() < 0.5 &&
+                ((g.top - m.top) / k - (204 - 247)).abs() < 0.5;
+          });
+          expect(standing, isTrue, reason: 'off its skyline at $at ms');
+          expect(g.width, lessThan(284 * 0.8), reason: 'big at $at ms');
+        }
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(seen, greaterThan(0), reason: 'the board shows them at the end');
+      await tester.pump(Motion.voteEnds);
+      await s.close(tester);
+    });
+
     testWidgets('the board stood up in it: its reveal goes on from the '
         'scene, its held beat skipped', (tester) async {
       final (s, results) = await _atVote(tester);
