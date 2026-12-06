@@ -222,7 +222,8 @@ abstract final class TableChanges {
   /// short way on (`SkyStage`). In front of it the vote's board stands as
   /// one piece, then its rows from the bottom up, the header last; its
   /// ground comes in once they are up. The vote's data late, its waiting
-  /// frame stands instead and the vote stands on it when it comes ([boardLands]).
+  /// frame stands instead and the vote stands on it when it comes
+  /// ([boardLands]).
   static const voteOpens = PhaseChange(
     'vote_opens',
     lasts: Motion.voteOpens,
@@ -260,7 +261,8 @@ abstract final class TableChanges {
 
   /// The vote ending (the vote to the end board): dusk. The vote's parts tip
   /// flat; the sun sets behind the roofs and the sky reddens (`SkyStage`). The
-  /// end board stands as one piece in front of the village, which goes as one to the band over it; then the
+  /// end board stands as one piece in front of the village, which goes as one
+  /// to the band over it; then the
   /// board's header (its roof and furled banner); its ground comes in last,
   /// as the village comes to rest. The board's reveal starts once the board
   /// is up. The results late, the board's waiting frame stands instead and

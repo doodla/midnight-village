@@ -47,6 +47,9 @@ Future<void> _loadPictures(WidgetTester tester) async {
 /// multiplied.
 double _opacityOf(Element element) {
   var opacity = 1.0;
+  if (element.widget case final Image image when image.opacity != null) {
+    opacity *= image.opacity!.value;
+  }
   element.visitAncestorElements((parent) {
     switch (parent.widget) {
       case final Opacity o:
@@ -305,6 +308,7 @@ void main() {
       var homeAt = -1;
       Rect? stood;
       var risen = 0.0;
+      var between = 0;
       for (var at = 0; at <= Motion.voteEnds.inMilliseconds; at += 10) {
         final shown = {
           for (final e in village.entries)
@@ -318,10 +322,26 @@ void main() {
           homeAt = at;
           for (final rects in shown.values) {
             for (final r in rects.skip(1)) {
-              expect(r.left, closeTo(rects.first.left, 0.5));
-              expect(r.top, closeTo(rects.first.top, 0.5));
-              expect(r.width, closeTo(rects.first.width, 0.5));
-              expect(r.height, closeTo(rects.first.height, 0.5));
+              expect(
+                r.left,
+                closeTo(rects.first.left, 0.5),
+                reason: 'a left off the first at $at ms',
+              );
+              expect(
+                r.top,
+                closeTo(rects.first.top, 0.5),
+                reason: 'a top off the first at $at ms',
+              );
+              expect(
+                r.width,
+                closeTo(rects.first.width, 0.5),
+                reason: 'a width off the first at $at ms',
+              );
+              expect(
+                r.height,
+                closeTo(rects.first.height, 0.5),
+                reason: 'a height off the first at $at ms',
+              );
             }
           }
         }
@@ -332,12 +352,26 @@ void main() {
             expect(opacity, 0, reason: 'gallows before home at $at ms');
           }
           expect(opacity, greaterThanOrEqualTo(risen));
+          if (opacity > 0 && opacity < 1) between++;
           risen = opacity;
         }
         await tester.pump(const Duration(milliseconds: 10));
       }
-      expect(homeAt, greaterThan(1700), reason: 'the band takes over at home');
-      expect(homeAt, lessThan(1900));
+      expect(
+        homeAt,
+        greaterThan(1700),
+        reason: 'the band took over at $homeAt ms, before home',
+      );
+      expect(
+        homeAt,
+        lessThan(1900),
+        reason: 'the band took over at $homeAt ms, after home',
+      );
+      expect(
+        between,
+        greaterThan(5),
+        reason: 'the gallows faded in over several frames, not all at once',
+      );
       expect(risen, 1, reason: 'the gallows have all come by the end');
       expect(stood, isNotNull);
       await tester.pump(Motion.voteEnds);

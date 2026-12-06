@@ -182,6 +182,10 @@ class LayeredArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = context.skin.art;
     final flat = art.layeredScene(id);
+    assert(
+      fades.keys.every((name) => flat.files.any((l) => l.file == name)),
+      'fades names a layer $id does not have: ${fades.keys}',
+    );
     final ratio = MediaQuery.devicePixelRatioOf(context);
     final link = led ? SceneLead.linkOf(context) : null;
     final ledLayer = led ? SceneLead._layerOf(context) : null;
@@ -203,14 +207,12 @@ class LayeredArt extends StatelessWidget {
               final rect = geometry.rect(layer.anchor, layer.size);
               return Positioned.fromRect(
                 rect: rect,
-                child: _faded(
-                  fades[layer.file],
-                  Image(
-                    image: art.layer(id, layer).decodedFor(rect.size, ratio),
-                    fit: BoxFit.fill,
-                    gaplessPlayback: true,
-                    excludeFromSemantics: true,
-                  ),
+                child: Image(
+                  image: art.layer(id, layer).decodedFor(rect.size, ratio),
+                  fit: BoxFit.fill,
+                  gaplessPlayback: true,
+                  excludeFromSemantics: true,
+                  opacity: fades[layer.file],
                 ),
               );
             }
@@ -271,9 +273,6 @@ class LayeredArt extends StatelessWidget {
     );
   }
 }
-
-Widget _faded(Animation<double>? opacity, Widget child) =>
-    opacity == null ? child : FadeTransition(opacity: opacity, child: child);
 
 /// A stack whose first child is painted as it is and the others only over it
 /// (`BlendMode.srcATop`, in a layer of their own as large as the first

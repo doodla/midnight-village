@@ -18,15 +18,14 @@ class EndSky extends StatelessWidget {
     SkyHomeScope.maybeOf(context)?.band = Size(width, band);
     final scope = ChangeScope.maybeOf(context);
     final ink = scope?.ground;
-    final dusk = scope != null && scope.change?.sky != null;
-    final clock = scope?.clock;
+    final dusk = scope?.change?.name == TableChanges.voteEnds.name;
     final sky = Stack(
       children: [
         Positioned.fill(
           child: RepaintBoundary(
             child: EndDawnSky(
-              gallows: dusk && clock != null
-                  ? clock.drive(CurveTween(curve: Motion.gallowsStand))
+              gallows: dusk
+                  ? scope!.clock.drive(CurveTween(curve: Motion.gallowsStand))
                   : null,
             ),
           ),
@@ -51,11 +50,11 @@ class EndSky extends StatelessWidget {
           child: ink == null
               ? sky
               : AnimatedBuilder(
-                  animation: dusk ? clock! : ink,
+                  animation: dusk ? scope!.clock : ink,
                   builder: (context, sky) => Opacity(
                     opacity:
                         (dusk
-                            ? clock!.value >= Motion.duskHome.end
+                            ? scope!.clock.value >= Motion.duskHome.end
                             : ink.value > 0)
                         ? 1
                         : 0,

@@ -36,6 +36,7 @@ import 'end_foot.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_reveal.dart';
+import '../shell/table_changes.dart' show TableChanges;
 
 part 'end_board_sky.dart';
 
