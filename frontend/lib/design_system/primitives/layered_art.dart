@@ -128,6 +128,7 @@ class LayeredArt extends StatelessWidget {
     this.slots = const {},
     this.from,
     this.led = false,
+    this.fades = const {},
   });
 
   final LayeredSceneId id;
@@ -142,6 +143,10 @@ class LayeredArt extends StatelessWidget {
 
   /// Whether a [SceneLead] above may lead one of its layers.
   final bool led;
+
+  /// A layer, by its file's name, drawn as opaque as its animation says: it
+  /// fades where it stands, never moving.
+  final Map<String, Animation<double>> fades;
 
   /// The focus that puts canvas row [from] at the top of a [box] the scene
   /// covers.
@@ -177,6 +182,10 @@ class LayeredArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = context.skin.art;
     final flat = art.layeredScene(id);
+    assert(
+      fades.keys.every((name) => flat.files.any((l) => l.file == name)),
+      'fades names a layer $id does not have: ${fades.keys}',
+    );
     final ratio = MediaQuery.devicePixelRatioOf(context);
     final link = led ? SceneLead.linkOf(context) : null;
     final ledLayer = led ? SceneLead._layerOf(context) : null;
@@ -203,6 +212,7 @@ class LayeredArt extends StatelessWidget {
                   fit: BoxFit.fill,
                   gaplessPlayback: true,
                   excludeFromSemantics: true,
+                  opacity: fades[layer.file],
                 ),
               );
             }

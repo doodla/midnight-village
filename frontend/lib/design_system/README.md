@@ -57,7 +57,8 @@ its line out.
   screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and
-  the village goes as one to the band the end board tells it (`SkyHome`), where the board's own sky takes over.
+  the village goes as one to the band the end board tells it (`SkyHome`). Once it is home the board's own sky takes
+  over, drawn the same, and the gallows, which only that band has, fade in where they stand (`LayeredArt.fades`).
 - A held frame's data landing once the frame stands lands on it (`SceneSwitcher.landed`): on 04's wait the village stays,
   its title and lantern fold away and the card stands from that frame (`TableChanges.cardLands`, `card_lands_test.dart`);
   on 09's and 10's the board does (`TableChanges.boardLands`).
