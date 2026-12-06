@@ -2,7 +2,7 @@
 
 `just play-through` writes it beside the strips (beside.py) for the play-tester
 (`.claude/agents/play-tester.md`), who quotes one rule word for word in each finding.
-Nothing in it is written by hand but the two rules the ticket gave on every frame
+Nothing in it is written by hand but the rules the ticket gave on every frame
 (EVERY_FRAME). The rest is quoted:
 - the bold rules of frontend/docs/app-rules.md (brief_docs.app_rules, as `just brief`
   quotes them) that a picture can show (FRAME_RULES; the others are about code);
@@ -33,6 +33,8 @@ EVERY_FRAME = (
     "Nobody beside the player can read their role or their night from a frame at"
     " rest (CLAUDE.md, hidden information).",
     'A player\'s name is never truncated (CLAUDE.md, "How we work").',
+    "Every frame makes sense as a place: things stand on ground, hang from something or fly,"
+    " and a moving thing moves as it would (a far thing stays behind a near one).",
 )
 FRAME_RULES = (
     "A screen's main action never sits silently disabled",
