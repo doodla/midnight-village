@@ -54,7 +54,8 @@ class _Pictures {
 
 /// The dusk's scene: the dawn gallows' layers laid on the stage as its
 /// roofs are ([stage], the canvas's box there), each drawn once and moved;
-/// the far hills and the gallows stay where they rest, the birds come, and
+/// the gallows are not in it (the band's skyline brings them, at their size
+/// and place, as it lands), the birds come, and
 /// the skin's dusk deepens over the sky's picture. From [Motion.duskHome]
 /// all of it goes, as one, to the canvas's box in the end board's band
 /// ([home]): the dusk there as tall as that band draws it.
@@ -88,7 +89,6 @@ class _DuskScene {
     _layer('hills_far'),
     _layer('birds', opacity: clock.drive(CurveTween(curve: Motion.birdsCome))),
     _layer('roofs_mid'),
-    _layer('gallows'),
     _layer('roofs_near'),
   ];
 

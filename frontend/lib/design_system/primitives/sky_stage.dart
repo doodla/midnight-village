@@ -69,10 +69,10 @@ enum MoonHome {
 /// The afternoon has no turn of the sky: the sun steps on from its rest to
 /// rest again a little further, where the vote's board stands over it. At
 /// the dusk the scene is the end board's own, drawn big (the sky's picture,
-/// the far hills, the birds, the roofs, the gallows): the sun sets behind it
-/// as the sky reddens under the skin's dusk, the hills and the gallows stay put
-/// and the birds come; then all of it goes, as one, to where the end board
-/// draws it in its band ([band]), and lands there as that board's band.
+/// the far hills, the birds, the roofs): the sun sets behind it as the sky
+/// reddens under the skin's dusk and the birds come; then all of it goes, as
+/// one, to where the end board draws it in its band ([band]), and lands there
+/// as that board's band, the gallows on its skyline.
 ///
 /// The stage is laid out on a 390 x 844 phone and covers any other, anchored
 /// at its bottom centre, so the roofs meet the bottom edge on every phone.
@@ -113,7 +113,6 @@ class SkyStage extends StatelessWidget {
     'hills_far',
     'birds',
     'roofs_mid',
-    'gallows',
     'roofs_near',
   ];
 

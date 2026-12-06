@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -259,38 +258,40 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the gallows stand on their far hill at every moment, at '
-        'the place the canvas gives them', (tester) async {
+    testWidgets('the gallows are only ever drawn at their rest size and '
+        'place on the skyline: never on the big scene', (tester) async {
       final (s, results) = await _atVote(tester);
       _endVote(s, results);
       await _begun(tester, find.byType(EndBoardView));
-      Finder layer(Size canvasSize) => find.byWidgetPredicate(
-        (w) =>
-            w is ArtPicture &&
-            w.decodeAt != null &&
-            (w.decodeAt!.width - canvasSize.width * 1.1).abs() < 0.01 &&
-            (w.decodeAt!.height - canvasSize.height * 1.1).abs() < 0.01,
-      );
-      final hills = layer(const Size(771, 208));
-      final gallows = layer(const Size(284, 248));
-      for (var at = 0; at <= Motion.voteEnds.inMilliseconds; at += 100) {
-        final h = tester.getRect(hills);
-        final g = tester.getRect(gallows);
-        final k = h.width / 771;
-        reason(String what) => '$what at $at ms';
-        expect(g.width / 284, closeTo(k, 0.001), reason: reason('size'));
-        expect(
-          (g.left - h.left) / k,
-          closeTo(433 - 253, 0.5),
-          reason: reason('across'),
-        );
-        expect(
-          (g.top - h.top) / k,
-          closeTo(204 - 267, 0.5),
-          reason: reason('down'),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
+      Iterable<Rect> shapes(Size canvasSize) => [
+        for (final element in find.byType(Image).evaluate())
+          if (element.renderObject case final RenderBox box)
+            if (((box.size.width / box.size.height) -
+                        canvasSize.width / canvasSize.height)
+                    .abs() <
+                0.002)
+              MatrixUtils.transformRect(
+                box.getTransformTo(null),
+                Offset.zero & box.size,
+              ),
+      ];
+      var seen = 0;
+      for (var at = 0; at <= Motion.voteEnds.inMilliseconds; at += 50) {
+        final skylines = shapes(const Size(627, 533));
+        for (final g in shapes(const Size(284, 248))) {
+          seen++;
+          final standing = skylines.any((m) {
+            final k = m.width / 627;
+            return (g.width / 284 - k).abs() < 0.001 &&
+                ((g.left - m.left) / k - (433 - 242)).abs() < 0.5 &&
+                ((g.top - m.top) / k - (204 - 247)).abs() < 0.5;
+          });
+          expect(standing, isTrue, reason: 'off its skyline at $at ms');
+          expect(g.width, lessThan(284 * 0.8), reason: 'big at $at ms');
+        }
+        await tester.pump(const Duration(milliseconds: 50));
       }
+      expect(seen, greaterThan(0), reason: 'the board shows them at the end');
       await tester.pump(Motion.voteEnds);
       await s.close(tester);
     });
