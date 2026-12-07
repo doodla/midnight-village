@@ -151,7 +151,7 @@ void main() {
     });
 
     testWidgets('the Tanner is voted out and wins alone, on his own phone '
-        '(a guest): who deals next', (tester) async {
+        '(a guest): who starts the next game', (tester) async {
       await _run(tester, 'p2-end-tanner', (r) async {
         await r.play(
           roles: {
@@ -171,7 +171,7 @@ void main() {
           },
         );
         await r.endAsTheOracleSays('Bob');
-        expect(r.text('Alice deals next.'), isTrue);
+        expect(r.text('Alice starts the next game.'), isTrue);
       });
     });
   });
