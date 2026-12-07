@@ -434,7 +434,6 @@ void main() {
 Finder _markedTag() =>
     find.byWidgetPredicate((w) => w is WordTag && w.word == EndCopy.playAgain);
 
-/// The word tags on the board that say [word].
 Finder _boardTags(String word) => find.descendant(
   of: find.byType(EndBoardWindow),
   matching: find.byWidgetPredicate((w) => w is WordTag && w.word == word),

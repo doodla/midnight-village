@@ -145,7 +145,6 @@ class EndCard {
   /// leans): as much as covers nothing, or 0.
   final double crook;
 
-  /// The tilt of a card whose player has left.
   double get leftAngle => angle + crook;
 
   /// The role's strip, across the portrait's foot, upright.
@@ -176,7 +175,6 @@ class EndCard {
   /// The card as it lies tilted, as a box: its corners turned for real.
   Rect get leaned => EndMetrics.leaned(rect, angle);
 
-  /// The card as it lies crooked, once its player has left.
   Rect get crookedLeaned => EndMetrics.leaned(rect, leftAngle);
 
   /// The card either way it can hang.
