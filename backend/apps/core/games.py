@@ -12,8 +12,19 @@ that game is over, and which game (if any) a member plays in.
 from __future__ import annotations
 
 from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+
+
+@dataclass(frozen=True)
+class EndBoard:
+    """The lobby's newest game once it is over: its id, the socket group its phones
+    listen on (the end board), and the users who played in it."""
+
+    game_id: str
+    group: str
+    players: frozenset[int]
 
 
 class GameHooks:
@@ -54,6 +65,10 @@ class GameHooks:
     def newest_game_finished(self, lobby) -> bool:
         """True if the lobby's newest game exists and is over (results shown)."""
         return False
+
+    def end_board(self, lobby) -> EndBoard | None:
+        """The lobby's newest game if it is over (None: no game, or it still runs)."""
+        return None
 
     def shows_table_extras(self, lobby) -> bool:
         """Whether this table opts into the newer table (cheap: settings only).

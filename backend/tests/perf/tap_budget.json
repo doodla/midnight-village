@@ -186,7 +186,7 @@
       "own_views": 0
     },
     "GET /onuw/games/{game_id}/results/ [results]": {
-      "queries": 4,
+      "queries": 5,
       "lock_span": 0,
       "sends": 0,
       "redis_trips": 0,
@@ -338,7 +338,7 @@
       "own_views": 10
     },
     "POST /onuw/games/{game_id}/reveal-votes/ [vote] (Doppelganger hand) closes": {
-      "queries": 14,
+      "queries": 15,
       "lock_span": 7,
       "sends": 2,
       "redis_trips": 2,
@@ -362,7 +362,7 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/vote/ [vote] closes": {
-      "queries": 19,
+      "queries": 20,
       "lock_span": 11,
       "sends": 3,
       "redis_trips": 4,

@@ -1330,6 +1330,22 @@
       "description": "The Hunter is voted out and takes the player he voted for (a Werewolf) with him."
     },
     {
+      "name": "http/game/results_left",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/results/",
+      "status": 200,
+      "description": "The results once a player has left the table."
+    },
+    {
+      "name": "http/game/results_marked",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/results/",
+      "status": 200,
+      "description": "The results once a player has marked Play again."
+    },
+    {
       "name": "http/game/results_minion_no_werewolves",
       "kind": "http",
       "method": "GET",
@@ -1640,6 +1656,38 @@
       "path": "/onuw/games/{game_id}/vote/",
       "status": 409,
       "description": "A pick tapped before a newer pick already applied: the newer pick stays."
+    },
+    {
+      "name": "http/lobby/again",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/again/",
+      "status": 200,
+      "description": "A player at the end board says they want another game."
+    },
+    {
+      "name": "http/lobby/again_bad_request",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/again/",
+      "status": 400,
+      "description": "A Play again mark that is not true or false."
+    },
+    {
+      "name": "http/lobby/again_cleared",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/again/",
+      "status": 200,
+      "description": "The player takes their Play again mark back."
+    },
+    {
+      "name": "http/lobby/again_wrong_stage",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/again/",
+      "status": 409,
+      "description": "A Play again mark once the host has started the next game."
     },
     {
       "name": "http/lobby/create_unknown_defaults",
@@ -2258,6 +2306,38 @@
       "description": "Something that is not a summary: nothing kept."
     },
     {
+      "name": "ws/game/again_mark",
+      "kind": "ws",
+      "socket": "game",
+      "type": "again_mark",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Fin"
+      ],
+      "description": "Someone at the end board wants another game."
+    },
+    {
+      "name": "ws/game/again_mark_cleared",
+      "kind": "ws",
+      "socket": "game",
+      "type": "again_mark",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Fin"
+      ],
+      "description": "Someone at the end board took their Play again mark back."
+    },
+    {
       "name": "ws/game/beat",
       "kind": "ws",
       "socket": "game",
@@ -2523,6 +2603,22 @@
         "Fin"
       ],
       "description": "Back to the lobby."
+    },
+    {
+      "name": "ws/game/player_left",
+      "kind": "ws",
+      "socket": "game",
+      "type": "player_left",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Fin"
+      ],
+      "description": "Someone left the table while the last game's end board is up."
     },
     {
       "name": "ws/game/player_presence_connected",

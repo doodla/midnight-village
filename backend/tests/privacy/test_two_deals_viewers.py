@@ -252,9 +252,12 @@ AFTER_THE_END = {
     "GET api/onuw/games/<str:game_id>/results/": "the results",
     "POST api/lobbies/<str:code>/play-again/": "the table's next game",
     "POST api/onuw/lobbies/<str:code>/play-again/": "the table's next game",
+    "POST api/lobbies/<str:code>/again/": "a mark on the end board",
     "game.vote_reveal": "the votes, at the reveal",
     "game.game_results": "the results",
     "game.play_again": "the table's next game",
+    "game.again_mark": "a mark on the end board",
+    "game.player_left": "a leave from the end board",
 }
 CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
 NOT_FRAMES = {"connect", "disconnect", "receive_json", "dispatch", "websocket_connect"}

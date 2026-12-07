@@ -48,6 +48,7 @@ VOTE = "/onuw/games/{game_id}/vote/"
 REVEAL = "/onuw/games/{game_id}/reveal-votes/"
 RESULTS = "/onuw/games/{game_id}/results/"
 PLAY_AGAIN = "/lobbies/{code}/play-again/"
+AGAIN = "/lobbies/{code}/again/"
 JOIN = "/lobbies/{code}/join/"
 MY_TABLE = "/me/table/"
 # A game id no game has (the account that is gone reads it before any check).
@@ -593,6 +594,56 @@ def classic_table(run: Recording) -> None:
         game_id=UNKNOWN_GAME,
     )
     t.record(
+        "lobby/again",
+        "POST",
+        "Cleo",
+        AGAIN,
+        {"again": True},
+        status=200,
+        about="A player at the end board says they want another game.",
+    )
+    t.record_event(
+        "game/again_mark",
+        "Ana",
+        "game",
+        "again_mark",
+        about="Someone at the end board wants another game.",
+    )
+    t.call("POST", "Dev", AGAIN, {"again": True})
+    t.record(
+        "lobby/again_cleared",
+        "POST",
+        "Cleo",
+        AGAIN,
+        {"again": False},
+        status=200,
+        about="The player takes their Play again mark back.",
+    )
+    t.record_event(
+        "game/again_mark_cleared",
+        "Ana",
+        "game",
+        "again_mark",
+        about="Someone at the end board took their Play again mark back.",
+    )
+    t.record(
+        "lobby/again_bad_request",
+        "POST",
+        "Cleo",
+        AGAIN,
+        {"again": "yes"},
+        status=400,
+        about="A Play again mark that is not true or false.",
+    )
+    t.record(
+        "game/results_marked",
+        "GET",
+        "Ana",
+        RESULTS,
+        status=200,
+        about="The results once a player has marked Play again.",
+    )
+    t.record(
         "lobby/play_again_not_host",
         "POST",
         "Ben",
@@ -611,6 +662,15 @@ def classic_table(run: Recording) -> None:
     t.record_event(
         "game/play_again", "Ben", "game", "play_again", about="Back to the lobby."
     )
+    t.record(
+        "lobby/again_wrong_stage",
+        "POST",
+        "Esme",
+        AGAIN,
+        {"again": True},
+        status=409,
+        about="A Play again mark once the host has started the next game.",
+    )
     _record_my_table(
         t,
         "Ben",
@@ -627,6 +687,21 @@ def classic_table(run: Recording) -> None:
     )
     t.record_event(
         "lobby/player_left", "Ben", "lobby", "player_left", about="Someone left."
+    )
+    t.record_event(
+        "game/player_left",
+        "Ben",
+        "game",
+        "player_left",
+        about="Someone left the table while the last game's end board is up.",
+    )
+    t.record(
+        "game/results_left",
+        "GET",
+        "Ben",
+        RESULTS,
+        status=200,
+        about="The results once a player has left the table.",
     )
     t.record(
         "lobby/leave_not_member",
