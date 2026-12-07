@@ -2,8 +2,10 @@ import '../test/helpers/finger.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 
 import '../test/helpers/contract/contract_samples.dart';
+import '../test/helpers/contract/server_json.dart';
 import '../test/helpers/mock_http_client.dart';
 import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/screen_sweep.dart' show sweepInsetSize, sweepTopInset;
@@ -146,4 +148,25 @@ Future<void> pumpResultsOfflineUnderStatusBar(WidgetTester tester) async {
   tester.view.padding = FakeViewPadding(top: sweepTopInset * ratio);
   tester.view.viewPadding = FakeViewPadding(top: sweepTopInset * ratio);
   await pumpResultsOffline(tester);
+}
+
+/// A guest in What happened as the host plays again: the story stays, the
+/// banner says a new game has started.
+Future<void> pumpResultsStoryNewGame(WidgetTester tester) async {
+  final setup = await _end(tester, recordedResults('results'), viewer: 'Ben');
+  tester.widget<EndNightScope>(find.byType(EndNightScope)).notifier!.open();
+  await setup.settle(tester);
+  final code = setup.me['lobby_code'] as String;
+  setup
+    ..answerLobby(code)
+    ..answerTable(
+      serverMyTable(
+        code: code,
+        isHost: false,
+        gameId: setup.gameId,
+        phase: 'results',
+      ),
+    );
+  setup.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+  await setup.settle(tester);
 }

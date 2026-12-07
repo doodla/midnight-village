@@ -59,6 +59,7 @@ class EndFootBand extends StatelessWidget {
     required this.onLeave,
     this.marked = false,
     this.onMark,
+    this.newGame = false,
     this.failure,
     this.onTryAgain,
   });
@@ -84,6 +85,10 @@ class EndFootBand extends StatelessWidget {
 
   /// A guest's "Play again": sets or clears their mark.
   final VoidCallback? onMark;
+
+  /// The host has played again and the banner says so: who starts the next
+  /// game is not said twice (its room is kept, so the board stays put).
+  final bool newGame;
 
   @override
   Widget build(BuildContext context) {
@@ -229,13 +234,19 @@ class EndFootBand extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: PaperSlip(
-            label: EndCopy.hostDealsNext.fill({'host': host}),
-            pinned: false,
-            small: true,
-            maxLines: 2,
+        Visibility(
+          visible: !newGame,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: PaperSlip(
+              label: EndCopy.hostDealsNext.fill({'host': host}),
+              pinned: false,
+              small: true,
+              maxLines: 2,
+            ),
           ),
         ),
         SizedBox(height: between),

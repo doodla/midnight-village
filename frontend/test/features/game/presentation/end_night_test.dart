@@ -266,6 +266,46 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('play again mid-story: the banner says a new game has started '
+      'in at most two lines at 24, the longest name whole, until the next '
+      'step; the foot no longer says who starts it; the board and Play '
+      'again do not move', (tester) async {
+    const host = 'Maximiliana Rosewood';
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final results = recordedResults('results');
+    await pumpEndBoardOn(tester, results, host: false, hostName: host);
+    final night = _night(tester);
+    await _tapScrap(tester, EndCopy.whatHappened);
+    await _done(tester);
+    final board = tester.getTopLeft(find.byType(EndBoardWindow));
+    final deals = find.text(EndCopy.hostDealsNext.fill({'host': host}));
+    final again = find.text(EndCopy.playAgain);
+    expect(deals.hitTestable(), findsOneWidget);
+    final button = tester.getTopLeft(again);
+    await pumpEndBoardOn(
+      tester,
+      results,
+      host: false,
+      hostName: host,
+      newGame: true,
+    );
+    expect(deals.hitTestable(), findsNothing);
+    expect(tester.getTopLeft(again), button);
+    final line = StoryCopy.newGame.fillIn([host]);
+    expect(_banner(tester), line);
+    final lines = find.descendant(
+      of: find.byType(BannerSlice),
+      matching: find.byType(Text),
+    );
+    expect(lines.evaluate().length, lessThanOrEqualTo(2));
+    expect(tester.getTopLeft(find.byType(EndBoardWindow)), board);
+    night.next();
+    await _done(tester);
+    expect(_banner(tester), night.current!.line);
+  });
+
   testWidgets('reduce motion: every change is a cut, a step a tap', (
     tester,
   ) async {

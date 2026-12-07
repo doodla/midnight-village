@@ -131,6 +131,11 @@ abstract final class StoryCopy {
   /// (a cue, gone at the first step and never shown again on the device).
   static const goOn = Words._('Go on');
 
+  /// In the banner, in place of the step's line until the next step: the
+  /// host has played again while this phone is in What happened. Its end
+  /// (or the way back) leads to the table.
+  static const newGame = Template('{host} started a new game.');
+
   /// The one who acted: their role, then their name.
   static const who = Template('{role} {name}');
   static const loneWerewolf = Words._('Lone Werewolf');
