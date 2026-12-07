@@ -159,7 +159,6 @@ final class MarkEvent extends GameEvent {
   final bool? again;
   final bool left;
 
-  /// [marks] with this told.
   EndMarks on(EndMarks marks) => switch ((left, again)) {
     (true, _) => marks.withLeft(playerId),
     (false, final bool mark) => marks.withAgain(playerId, mark),

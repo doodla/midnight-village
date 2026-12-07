@@ -379,7 +379,6 @@ void main() {
   });
 }
 
-/// The guest's "Play again" scrap.
 PaperScrap _againScrap() =>
     find.widgetWithText(PaperScrap, 'Play again').evaluate().single.widget
         as PaperScrap;

@@ -124,12 +124,10 @@ Future<void> _until(WidgetTester tester, ShellSetup s, AppScreen screen) async {
   }
 }
 
-/// The guest's "Play again".
 PaperScrap _againScrap(WidgetTester tester) => tester.widget<PaperScrap>(
   find.widgetWithText(PaperScrap, EndCopy.playAgain),
 );
 
-/// [name]'s card on the board.
 BoardCard _card(WidgetTester tester, String name) => tester
     .widgetList<BoardCard>(find.byType(BoardCard))
     .firstWhere((c) => c.name == name);
