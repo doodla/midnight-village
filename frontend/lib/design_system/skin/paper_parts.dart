@@ -124,8 +124,6 @@ class PaperParts {
     this.vignetteEdge = 0.32,
     this.loserKeep = 0.55,
     this.loserDark = 0.78,
-    this.goneKeep = 0,
-    this.goneDark = 0.5,
     this.duskTint = const [
       Color(0xD12C2460),
       Color(0x80965C8C),
@@ -385,11 +383,6 @@ class PaperParts {
   /// A loser's portrait: how much of its colour it keeps, and how dark it is.
   final double loserKeep;
   final double loserDark;
-
-  /// The portrait of a player who has left the table: its colour drained
-  /// (how much it keeps) and darker than a loser's.
-  final double goneKeep;
-  final double goneDark;
 
   /// The game's name cut from paper on 01 (`CutTitle`).
   final TitleParts title;

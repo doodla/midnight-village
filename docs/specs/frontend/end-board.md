@@ -16,10 +16,12 @@ game, and every phone sees the marks and who has left.
 
 ## 1. Rules that hold everywhere
 
-- **Three text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 12 role strips and the stamp.
+- **Four text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 14 the word tags
+  and who starts the next game; 12 role strips and the stamp.
 - **Names are 16 Gloock and are never cut.** A card is always as wide as its name needs.
 - **Contrast:** at least 4.5:1, measured on what is really behind the letters.
-- **One amber control: Play again,** on the host's phone only. A guest's Play again is a scrap beside Leave.
+- **One amber control: Play again,** on every phone, the same button and label. A guest's, once tapped, settles to
+  a paper tag (the card's word tag, as big as the button); tapped again, it is amber again.
 - **The host's Play again never waits on marks:** it works from the first frame, whoever is marked or gone.
 - **Touch targets:** at least 48 tall, even where the scrap looks smaller.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
@@ -37,10 +39,16 @@ game, and every phone sees the marks and who has left.
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
-- A guest sees who starts the next game only while the host is at the table.
-- **The mark:** a guest's Play again sets or clears their mark, shown on the tap; a small wax mark with a tick on
-  their Play again and on the top left of their card's portrait, on every phone. Tapped again, it goes.
-- **Gone:** a player who leaves the table keeps their card, drained (no shadow, the portrait faded) and unmarked.
+- A guest sees who starts the next game (14, on a paper slip above Play again) only while the host is at the table,
+  and not while What happened says the host started a new game.
+- **The mark:** a guest's Play again sets or clears their mark, shown on the tap; on every phone their card wears a
+  cream paper word tag, `EndCopy.againTag`, in its own place: the portrait's foot at its left, above the role's
+  strip, never under the dealt card, the seal or the ribbon. Tapped again, it goes. The marker's own card glides
+  into view.
+- **Gone:** a player who leaves the table keeps their card in colour, and it becomes its own board object: a paper
+  word tag, `EndCopy.leftTag`, in the mark's place (a gone player's mark is not shown), and the card hangs a little
+  more crooked, where that covers nothing.
+- **Busy:** a Leave on its way shows on Leave alone (pressed in, its word breathing); Play again stays as it was.
 - Marks and the gone follow the results body (`again`, `left`) and the socket's `again_mark` and `player_left`, on
   every phone and after the app reopens. They never move a card: the plan is the result's alone.
 - Not shown: "Won", "Died", "Village", "Alone", "Werewolf team" (light, size, ribbon and red paper carry them), the
@@ -105,6 +113,15 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **Card widths count the night,** so nothing moves when faces change.
 - **The way back is exact:** the settled board comes back as it stood.
 
+### The host plays again while a guest's What happened plays
+
+- **The guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` (the host's name, two
+  lines at most at 24) in place of the step's line, until the next step or a step back.
+- **The phone goes to the table (02) when the story ends:** the tap after its last step, or the way back to the
+  result. No timer, no countdown.
+- **A deal that comes first wins:** the phone goes into the new game, never through 02.
+- The host's own Play again goes to 02 at once, story open or not.
+
 ## 9. Haptics
 
 - **No vibration when cards turn,** by the owner's word: not on the reveal and not in What happened.
@@ -119,5 +136,5 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 The banner first, as one sentence; then the board row by row in visual order, each card one node of 8 words or
 fewer; then the middle cards and the controls. A card also says when its player wants to play again or has left the
-table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, mark, crows and the
+table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, word tags, crows and the
 lantern are out of semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.

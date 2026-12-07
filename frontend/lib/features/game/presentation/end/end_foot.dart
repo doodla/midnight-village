@@ -11,6 +11,8 @@ import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/vote_tag.dart';
+import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
@@ -23,8 +25,9 @@ import 'end_reveal.dart';
 
 // The foot of the end board, on the cobbles, under the board's window: "What
 // happened" and the three cards nobody held on a row; then "Leave" and "Play
-// again" on every phone: the host's the amber plaque, a guest's a scrap that
-// sets and clears their mark, with who starts the next game. Its rows are as
+// again" on every phone, Play again the amber plaque (a guest's sets their
+// mark, and once set lies as a tag of paper that clears it), a guest's with
+// who starts the next game on a slip above them. Its rows are as
 // tall as what is in them, measured at the phone's text size, and its air is
 // less on a short phone; the board's window is what is left above it. Its torn
 // lip lies over the board's foot.
@@ -56,6 +59,7 @@ class EndFootBand extends StatelessWidget {
     required this.onLeave,
     this.marked = false,
     this.onMark,
+    this.newGame = false,
     this.failure,
     this.onTryAgain,
   });
@@ -76,11 +80,15 @@ class EndFootBand extends StatelessWidget {
   final VoidCallback onPlayAgain;
   final VoidCallback onLeave;
 
-  /// A guest's own mark is on: their "Play again" wears it.
+  /// A guest's own mark is on: their "Play again" is a tag of paper.
   final bool marked;
 
   /// A guest's "Play again": sets or clears their mark.
   final VoidCallback? onMark;
+
+  /// The host has played again and the banner says so: who starts the next
+  /// game is not said twice (its room is kept, so the board stays put).
+  final bool newGame;
 
   @override
   Widget build(BuildContext context) {
@@ -122,10 +130,7 @@ class EndFootBand extends StatelessWidget {
               if (foot.host)
                 _hostRow(context)
               else
-                LayoutBuilder(
-                  builder: (context, box) =>
-                      _guestRows(context, box.maxWidth, between),
-                ),
+                _guestRows(context, between),
             ],
           ),
         ),
@@ -190,82 +195,65 @@ class EndFootBand extends StatelessWidget {
     busy: busy == EndAct.leave,
   );
 
-  /// "Leave", then the amber "Play again" across the rest of the row.
-  Widget _hostRow(BuildContext context) => Row(
+  /// "Leave", then "Play again" across the rest of the row: amber, and for a
+  /// guest who has marked it, the tag of paper. While Leave is on its way it
+  /// stays as it is (the screen takes no second request).
+  Widget _row(Widget playAgain) => Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: [
       _leave(),
       const SizedBox(width: Space.md),
-      Expanded(
-        // Busy stays a live look; while Leave is on its way it says so.
-        child: busy == null || busy == EndAct.playAgain
-            ? PrimaryButton(
-                label: EndCopy.playAgain,
-                onPressed: onPlayAgain,
-                busy: busy == EndAct.playAgain,
-                size: ButtonSize.large,
-              )
-            : PrimaryButton.waiting(
-                label: EndCopy.playAgain,
-                reason: SpokenCopy.working,
-                size: ButtonSize.large,
-              ),
-      ),
+      Expanded(child: playAgain),
     ],
   );
 
-  /// "Leave" and "Play again" (the mark), and in plain words who starts the
-  /// next game (no control): beside them when it fits on one line, else on
-  /// its own row above them.
-  Widget _guestRows(BuildContext context, double width, double between) {
-    final row = <Widget>[
-      _leave(),
-      const SizedBox(width: Space.md),
-      PaperScrap(
-        label: EndCopy.playAgain,
-        onTap: onMark ?? () {},
-        pinned: false,
-        sends: true,
-        marked: marked,
-      ),
-    ];
+  Widget _hostRow(BuildContext context) => _row(
+    PrimaryButton(
+      label: EndCopy.playAgain,
+      onPressed: onPlayAgain,
+      busy: busy == EndAct.playAgain,
+      size: ButtonSize.large,
+    ),
+  );
+
+  /// A guest's row, and above it, on a slip, who starts the next game while
+  /// the host is at the table.
+  Widget _guestRows(BuildContext context, double between) {
+    final mark = onMark ?? () {};
+    final row = _row(
+      marked
+          ? _MarkedAgain(onTap: mark)
+          : PrimaryButton(
+              label: EndCopy.playAgain,
+              onPressed: mark,
+              size: ButtonSize.large,
+            ),
+    );
     final host = foot.hostName;
-    if (host == null) return Row(children: row);
-    final type = context.skin.typography;
-    final words = EndCopy.hostDealsNext.fill({'host': host});
-    final style = type.name.copyWith(color: context.ground.text);
-    final line = Text(words, style: style);
-    final room =
-        width -
-        2 * Space.md -
-        _sendingWidth(context, EndCopy.leave) -
-        _sendingWidth(context, EndCopy.playAgain);
-    if (_textWidth(context, words, style) <= room) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ...row,
-          const SizedBox(width: Space.md),
-          Expanded(child: line),
-        ],
-      );
-    }
+    if (host == null) return row;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        line,
+        Visibility(
+          visible: !newGame,
+          maintainState: true,
+          maintainAnimation: true,
+          maintainSize: true,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: PaperSlip(
+              label: EndCopy.hostDealsNext.fill({'host': host}),
+              pinned: false,
+              small: true,
+              maxLines: 2,
+            ),
+          ),
+        ),
         SizedBox(height: between),
-        Row(children: row),
+        row,
       ],
     );
   }
-
-  /// How wide an unpinned scrap that sends is: its words, its padding, its
-  /// end room.
-  static double _sendingWidth(BuildContext context, String label) =>
-      _textWidth(context, label, context.skin.typography.name) +
-      Space.md +
-      PaperScrap.busyRoom;
 
   /// How wide a pinned scrap of [label] is: its widest line, its padding,
   /// its pin.
@@ -277,6 +265,45 @@ class EndFootBand extends StatelessWidget {
             .fold(0.0, math.max) +
         2 * Space.md +
         skin.parts.pinSize;
+  }
+}
+
+/// A guest's "Play again" once they have marked it: no longer the amber, a
+/// tag of bone paper as the "Again" on their card, its words the button's
+/// own. A tap clears the mark.
+class _MarkedAgain extends StatelessWidget {
+  const _MarkedAgain({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final type = ButtonSize.large.label(skin.typography);
+    return Semantics(
+      button: true,
+      toggled: true,
+      label: EndCopy.playAgain,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Pressable(
+        builder: (context, press, child) => PressSink(
+          press: press,
+          by: PressSink.dip,
+          child: PressFade(press: press, to: skin.dimmed, child: child),
+        ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: ButtonSize.large.primaryHeight,
+            ),
+            child: WordTag(word: EndCopy.playAgain, style: type),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -505,7 +505,8 @@ final screens = <String, Screen>{
     },
   ),
   // The end board: the banner's two sentences (the whole line one and line
-  // two of each outcome), the foot, and the slip of the Hunter's pick. The
+  // two of each outcome), the foot, the slip of the Hunter's pick and the
+  // cards' word tags. The
   // names on cards, tags and strips are the players' and the roles', not
   // words.
   '12 End board': (
@@ -515,6 +516,8 @@ final screens = <String, Screen>{
           text(EndCopy.hangedToo),
           headline(you),
           text(EndCopy.picked),
+          text(EndCopy.againTag),
+          text(EndCopy.leftTag),
           button(EndCopy.whatHappened),
           button(EndCopy.leave),
           button(EndCopy.playAgain),
@@ -523,6 +526,8 @@ final screens = <String, Screen>{
           text(EndCopy.hangedToo),
           headline(you),
           text(EndCopy.picked),
+          text(EndCopy.againTag),
+          text(EndCopy.leftTag),
           button(EndCopy.whatHappened),
           text(EndCopy.hostDealsNext),
           button(EndCopy.leave),
@@ -566,6 +571,14 @@ final screens = <String, Screen>{
           button(EndCopy.leave),
           button(EndCopy.playAgain),
         ],
+      // The host played again while this guest is in What happened: the
+      // banner says so, and the foot no longer says who starts the next game.
+      'what happened, a new game': [
+        headline(StoryCopy.newGame),
+        button(EndCopy.backToResult),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       'what happened, two lines': [button(EndCopy.backToResultTwoLines)],
       'one hanged, two hanged': [
         text(EndCopy.hanged),

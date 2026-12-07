@@ -67,8 +67,12 @@ abstract final class EndCopy {
   static const diedWord = Words._('Died.');
   static const wonWord = Words._('Won.');
 
-  /// A card whose player has marked "Play again", and one whose player has
-  /// left the table (the mark and the drained card, said).
+  /// The word tag on a card whose player has marked "Play again", and on one
+  /// whose player has left the table (one word each, read across a table).
+  static const againTag = Words._('Again');
+  static const leftTag = Words._('Away');
+
+  /// The same two, said by a screen reader with the card.
   static const againWord = Words._('Wants to play again.');
   static const leftWord = Words._('Left the table.');
   static const votes = Template('Votes: {names}.');
@@ -126,6 +130,11 @@ abstract final class StoryCopy {
   /// The first time only, on the board's lower edge: the board goes on
   /// (a cue, gone at the first step and never shown again on the device).
   static const goOn = Words._('Go on');
+
+  /// In the banner, in place of the step's line until the next step: the
+  /// host has played again while this phone is in What happened. Its end
+  /// (or the way back) leads to the table.
+  static const newGame = Template('{host} started a new game.');
 
   /// The one who acted: their role, then their name.
   static const who = Template('{role} {name}');

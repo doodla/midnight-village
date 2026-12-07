@@ -149,8 +149,9 @@ void main() {
 
     for (final dress in Dress.values) {
       testWidgets(
-        'busy on a ${dress.name} screen: the scrap lights from inside, '
-        'under its words; they stay put, whole and in full ink',
+        'busy on a ${dress.name} screen: bare words are lit at their edge, '
+        'words on paper breathe and the paper is pressed in, no amber; they '
+        'stay put and whole',
         (tester) async {
           _phone(tester);
           Future<Rect> words({required bool busy}) async {
@@ -170,15 +171,27 @@ void main() {
           final idle = await words(busy: false);
           final busy = await words(busy: true);
           expect(busy, idle);
-          final light = tester.getRect(find.byType(BusyGlow));
-          expect(
-            light.contains(busy.center),
-            isTrue,
-            reason: 'under the words',
-          );
           if (dress.isPaper) {
-            final paper = tester.getRect(find.byType(PaperPiece));
-            expect(paper.contains(light.center), isTrue);
+            expect(find.byType(BusyGlow), findsNothing);
+            expect(
+              tester.widget<PaperPiece>(find.byType(PaperPiece)).pressed,
+              isTrue,
+            );
+            final breath = tester.widget<FadeTransition>(
+              find
+                  .ancestor(
+                    of: find.text('Edit deck'),
+                    matching: find.byType(FadeTransition),
+                  )
+                  .first,
+            );
+            expect(
+              breath.opacity.value,
+              inInclusiveRange(PaperScrap.busyInk, 1),
+            );
+          } else {
+            final light = tester.getRect(find.byType(BusyGlow));
+            expect(light.contains(busy.center), isTrue, reason: 'at the words');
           }
           expect(
             find.ancestor(

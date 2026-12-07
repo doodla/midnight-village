@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/requests/player_request.dart';
 import '../../../../design_system/primitives/pending.dart';
 import '../../../../design_system/teach/learned_store.dart';
+import '../../../lobby/domain/where_am_i.dart';
 import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../end/end_board_view.dart';
 import '../live_game.dart';
+import '../table_screen.dart';
 import 'waits.dart' show EndWaiting;
 
 /// Which games' end boards this device has shown in this run, and which it
@@ -57,6 +59,10 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   deal straight after it lands on 04 from the lobby's `game_started`
 ///   (the host's own answer seats the host with its lobby).
 /// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
+/// - Play again while What happened is open: the phone stays in it
+///   ([LocalSteps.finishingStory]) and its banner says a new game has
+///   started; at its end, or stepped back from, the phone goes to 02. A
+///   deal first takes it into the new game, as on any board.
 /// - Until the results arrive: the board's own picture over it and the
 ///   wait hung below it, its lantern out while their fetch is failing
 ///   ([EndWaiting]); the board stands up there when they come.
@@ -106,6 +112,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     if (_pending.busy) return;
     _act = act;
     final container = ProviderScope.containerOf(context, listen: false);
+    if (act != EndAct.leave) _story(open: false);
     final notifier = ref.read(liveGameProvider(widget.gameId).notifier);
     unawaited(
       _pending.run(
@@ -132,6 +139,14 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     }
   }
 
+  void _story({required bool open}) {
+    final code = widget.game?.me.lobbyCode;
+    if (!mounted || code == null) return;
+    ref
+        .read(localStepsProvider.notifier)
+        .storyOpen(lobbyCode: code, gameId: widget.gameId, open: open);
+  }
+
   @override
   Widget build(BuildContext context) {
     final game = widget.game;
@@ -150,6 +165,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     final marks = game.marksFor(me.playerId);
     final lost = _markLost;
     final markFailed = lost != null && _pending.failure == null;
+    final table = ref.watch(myTableProvider.select((t) => t.value));
     return EndBoardView(
       outcome: outcome,
       viewerId: me.playerId,
@@ -161,6 +177,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
       onStepTaught: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
+      newGame:
+          table?.status == TableStatus.waiting &&
+          table?.gameId == widget.gameId,
+      onStory: (open) => _story(open: open),
       busy: busy,
       failure: markFailed ? RequestFailure.notSent : _pending.failure,
       onTryAgain: () => unawaited(markFailed ? _mark(lost) : _pending.retry()),

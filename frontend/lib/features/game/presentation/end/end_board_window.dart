@@ -11,6 +11,7 @@ import '../../../../design_system/primitives/one_light.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../domain/end_board.dart';
+import '../../domain/end_board_marks.dart';
 import '../../domain/end_board_metrics.dart';
 import '../../domain/end_night_view.dart';
 import '../../domain/end_reveal.dart';
@@ -41,6 +42,9 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   EndNight? _night;
   int? _shown;
   double? _dayOffset;
+
+  /// Whether this phone's own mark was on when last read.
+  bool? _youMarked;
 
   /// Where the board was last brought for the night: the step shown and the
   /// scroll it brings, read from the plan as it is now. Keyed on the value,
@@ -90,6 +94,10 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final you = widget.plan.cards.where((c) => c.you).firstOrNull;
+    final marked = you != null && EndMarksScope.of(context).marked(you.id);
+    if (marked && _youMarked == false) _bringYou();
+    _youMarked = marked;
     final night = EndNightScope.read(context);
     if (night == _night) return;
     _night?.removeListener(_stepped);
@@ -128,6 +136,17 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       return;
     }
     _aim(glide: !night!.cut);
+  }
+
+  /// This phone's mark just set: by day, its own card glides whole into view
+  /// ([youInView]), so the "Again" it now wears is seen.
+  void _bringYou() {
+    final c = _controller;
+    if (_shown != null || !c.hasClients) return;
+    final to = youInView(widget.plan, c.offset);
+    if (to == c.offset) return;
+    if (MediaQuery.disableAnimationsOf(context)) return c.jumpTo(to);
+    unawaited(c.animateTo(to, duration: Motion.settle, curve: Motion.curve));
   }
 
   /// Brings the board where the plan, as it is now, has the step shown

@@ -286,10 +286,13 @@ class LiveGameNotifier extends _$LiveGameNotifier
     _outcomeTimer ??= Timer(Duration.zero, _loadOutcome);
   }
 
-  /// The results held are read again (their marks may have moved unheard).
+  /// The results held are read again at the end board (their marks may have
+  /// moved unheard); a phone not at the results has no marks to heal.
   @override
   void _reloadOutcome() {
-    if (state.value?.outcome == null || _outcomeOut) return;
+    final held = state.value;
+    if (held?.outcome == null || _outcomeOut) return;
+    if (held!.server.phase != GamePhase.results) return;
     _outcomeTimer ??= Timer(Duration.zero, _loadOutcome);
   }
 

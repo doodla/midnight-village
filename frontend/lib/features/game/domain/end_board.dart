@@ -7,6 +7,7 @@ import '../../../design_system/models/role.dart';
 import '../../../design_system/skin/end_art.dart' show EndArt;
 import 'end_banner.dart';
 import 'end_board_cards.dart';
+import 'end_board_marks.dart';
 import 'end_board_metrics.dart';
 import 'end_board_open.dart';
 import 'end_board_rows.dart';
@@ -38,8 +39,9 @@ export 'end_board_cards.dart';
 
 /// The board for [viewerId] of [outcome] on a screen of [screen], its frame
 /// beginning [boardTop] down the screen and its window [viewHeight] tall (to
-/// the foot's top). [measure] sets a text at this phone's size; [nameLine] and
-/// [roleLine] are how tall a line of a name and of a role are at it.
+/// the foot's top). [measure] sets a text at this phone's size; [nameLine],
+/// [roleLine] and [wordLine] are how tall a line of a name, of a role and of
+/// a card's word tag are at it.
 EndBoardPlan planEndBoard({
   required GameOutcome outcome,
   required int viewerId,
@@ -51,7 +53,17 @@ EndBoardPlan planEndBoard({
   required EndMeasure measure,
   double nameLine = 17.6,
   double roleLine = 14.4,
+  double wordLine = 15.4,
 }) {
+  // Every card keeps room for its word tag, the wider of its two words.
+  final word = Size(
+    EndMetrics.wordApron +
+        [
+          EndCopy.againTag,
+          EndCopy.leftTag,
+        ].map((w) => measure(EndText.word, w)).fold(0.0, math.max),
+    EndMetrics.wordHeightFor(wordLine),
+  );
   final seats = endSeatsOf(outcome);
   // What happened replays the night on these cards, in these seats: each card
   // is wide enough for every role it shows through the night.
@@ -282,9 +294,15 @@ EndBoardPlan planEndBoard({
             c.wideStrand ? spanOf(r, boardWidth) : xs.columns[i],
             tagList,
             roleLine: roleLine,
+            word: word,
           ),
         );
       }
+    }
+    // How crooked each card may hang once its player leaves, one after the
+    // other: each clear of the others either way they hang.
+    for (var i = 0; i < placed.length; i++) {
+      placed[i] = crookedOf(placed[i], placed);
     }
     // Back in the order of [order] (rows are in it already, left to right).
     final byId = {for (final c in placed) c.id: c};
@@ -301,6 +319,7 @@ EndBoardPlan planEndBoard({
             to: byId[chosen.seat.id]!,
             all: cardsInOrder,
             boardWidth: boardWidth,
+            boardHeight: scrolls ? double.infinity : view,
             width: measure(
               EndText.slip,
               EndCopy.picked.fill({'hunter': hunter.seat.name}),
@@ -308,8 +327,13 @@ EndBoardPlan planEndBoard({
           ),
         ),
     ];
+    // A board that scrolls is as long as its slip needs.
+    final boardHeight = scrolls
+        ? picks
+              .map((p) => p.slip.bottom + EndMetrics.lip)
+              .fold(content, math.max)
+        : view;
 
-    final boardHeight = scrolls ? content : view;
     EndBoardPlan planOf(List<EndCard> laid, {EndBoardPlan? nightOnly}) =>
         EndBoardPlan(
           banner: banner,
@@ -400,6 +424,7 @@ EndCard _card(
   Rect column,
   List<EndTag> tags, {
   required double roleLine,
+  required Size word,
 }) {
   final dw = EndMetrics.dealtWidth(c.pw);
   final dh = dw * EndMetrics.dealtRatio;
@@ -407,6 +432,19 @@ EndCard _card(
   final rh = EndMetrics.ribbonHeight(rw);
   final died = s?.died ?? false;
   final held = s == null ? null : _heldFace(s);
+  final strip = EndMetrics.stripFor(roleLine);
+  final seal = c.you
+      ? Rect.fromLTWH(
+          rect.right + EndMetrics.sealHang - EndMetrics.seal,
+          math.max(
+            rect.top + rect.height * EndMetrics.sealDown - EndMetrics.seal / 2,
+            // Below the name, whatever the card's height.
+            rect.top + c.header + 1,
+          ),
+          EndMetrics.seal,
+          EndMetrics.seal,
+        )
+      : null;
   return EndCard(
     id: c.id,
     name: s?.seat.name ?? VoteCopy.noOne,
@@ -453,21 +491,18 @@ EndCard _card(
           )
         : null,
     header: c.header,
-    stripHeight: EndMetrics.stripFor(roleLine),
-    sealRect: c.you
-        ? Rect.fromLTWH(
-            rect.right + EndMetrics.sealHang - EndMetrics.seal,
-            math.max(
-              rect.top +
-                  rect.height * EndMetrics.sealDown -
-                  EndMetrics.seal / 2,
-              // Below the name, whatever the card's height.
-              rect.top + c.header + 1,
-            ),
-            EndMetrics.seal,
-            EndMetrics.seal,
-          )
-        : null,
+    stripHeight: strip,
+    sealRect: seal,
+    wordRect: s == null
+        ? null
+        : wordOn(
+            rect,
+            header: c.header,
+            portraitWidth: c.pw,
+            strip: strip,
+            word: word,
+            seal: seal,
+          ),
   );
 }
 
