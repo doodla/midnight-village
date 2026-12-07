@@ -56,6 +56,10 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   deal straight after it lands on 04 from the lobby's `game_started`
 ///   (the host's own answer seats the host with its lobby).
 /// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
+/// - Play again while What happened is open: the phone stays in it
+///   ([LocalSteps.finishingStory]) and its banner says a new game has
+///   started; at its end, or stepped back from, the phone goes to 02. A
+///   deal first takes it into the new game, as on any board.
 /// - Until the results arrive: the board's own picture over it and the
 ///   wait hung below it, its lantern out while their fetch is failing
 ///   ([EndWaiting]); the board stands up there when they come.
@@ -102,6 +106,8 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     if (_pending.busy) return;
     _act = act;
     final container = ProviderScope.containerOf(context, listen: false);
+    // This phone's own play again takes it to the table, story or not.
+    if (act != EndAct.leave) _story(open: false);
     final notifier = ref.read(liveGameProvider(widget.gameId).notifier);
     unawaited(
       _pending.run(
@@ -124,6 +130,15 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     );
   }
 
+  /// What happened opens or closes on this board ([LocalStepsNotifier]).
+  void _story({required bool open}) {
+    final code = widget.game?.me.lobbyCode;
+    if (!mounted || code == null) return;
+    ref
+        .read(localStepsProvider.notifier)
+        .storyOpen(lobbyCode: code, gameId: widget.gameId, open: open);
+  }
+
   @override
   Widget build(BuildContext context) {
     final game = widget.game;
@@ -139,6 +154,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
         .read(endRevealLatchProvider)
         .take(widget.gameId);
     final busy = _pending.busy ? _act : null;
+    final table = ref.watch(myTableProvider.select((t) => t.value));
     return EndBoardView(
       outcome: outcome,
       viewerId: me.playerId,
@@ -150,6 +166,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
       onStepTaught: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
+      newGame:
+          table?.status == TableStatus.waiting &&
+          table?.gameId == widget.gameId,
+      onStory: (open) => _story(open: open),
       busy: busy,
       failure: _pending.failure,
       onTryAgain: () => unawaited(_pending.retry()),

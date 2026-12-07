@@ -70,6 +70,11 @@ void main() {
     );
     // After play again the last game is still results: the table wins.
     expect(of('after_play_again'), AppScreen.table);
+    // ...unless What happened of that game is still open on this phone.
+    expect(
+      of('after_play_again', local: const LocalSteps(finishingStory: true)),
+      AppScreen.end,
+    );
     // Before /me/ is in, the night shows 05 on the board's place.
     expect(of('night'), AppScreen.nightBoard);
     expect(of('discussion'), AppScreen.talk);

@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
@@ -96,6 +97,9 @@ Future<void> _press(
   Finder target, {
   void Function()? asItLifts,
 }) => pressLikeAFinger(tester, target.first, beforeLift: asItLifts);
+
+EndNight _night(WidgetTester tester) =>
+    tester.widget<EndNightScope>(find.byType(EndNightScope)).notifier!;
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(EndScreen)));
@@ -261,12 +265,69 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('play again while What happened plays: 02', (tester) async {
+    testWidgets('play again while What happened plays: the guest stays in '
+        'it, the banner says a new game has started until the next step, and '
+        'stepping back goes to 02', (tester) async {
+      final handle = tester.ensureSemantics();
       final s = await _late(tester, recordedResults('results'));
       await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
       await tester.pump(const Duration(milliseconds: 100));
       s.answerTable(_waiting(s, host: false));
       s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+      await s.settle(tester);
+      final line = StoryCopy.newGame.fillIn(['Ana']);
+      expect(s.screenOn(tester), AppScreen.end);
+      expect(find.bySemanticsLabel(line), findsOneWidget);
+      final night = _night(tester);
+      night.next();
+      await s.settle(tester);
+      expect(night.step, 1);
+      expect(find.bySemanticsLabel(line), findsNothing);
+      expect(s.screenOn(tester), AppScreen.end);
+      await _press(tester, find.bySemanticsLabel(EndCopy.backToResult));
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      expect(find.byType(EndBoardView), findsNothing);
+      handle.dispose();
+      await s.close(tester);
+    });
+
+    testWidgets('play again while What happened plays: at its last step the '
+        'next tap goes to 02', (tester) async {
+      final s = await _late(tester, recordedResults('results'));
+      await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
+      s.answerTable(_waiting(s, host: false));
+      s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+      await s.settle(tester);
+      final night = _night(tester);
+      final steps = night.story!.steps.length;
+      for (var i = 0; i < steps; i++) {
+        night.next();
+        await s.settle(tester);
+        expect(s.screenOn(tester), AppScreen.end, reason: 'step ${i + 1}');
+      }
+      night.next();
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      await s.close(tester);
+    });
+
+    testWidgets('the host\'s own Play again with What happened open: 02', (
+      tester,
+    ) async {
+      final s = await _late(tester, recordedResults('results'), viewer: 'Ana');
+      await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
+      await s.settle(tester);
+      s.http.answer(
+        'POST',
+        '/lobbies/${_code(s)}/play-again/',
+        s.playedAgain(),
+      );
+      await _press(
+        tester,
+        find.text(EndCopy.playAgain),
+        asItLifts: () => s.answerTable(_waiting(s, host: true)),
+      );
       await s.settle(tester);
       expect(s.screenOn(tester), AppScreen.table);
       await s.close(tester);

@@ -91,24 +91,27 @@ class TableView {
 }
 
 /// What only this phone decides, inside one server state: the host opened
-/// the deck (03) from the table. The deck is lost on a restart (02).
+/// the deck (03) from the table; a player still in What happened of the game
+/// the table has just left (play again) finishes it on the end board. Both
+/// are lost on a restart (02).
 @immutable
 class LocalSteps {
-  const LocalSteps({this.editingDeck = false});
+  const LocalSteps({this.editingDeck = false, this.finishingStory = false});
 
   final bool editingDeck;
+  final bool finishingStory;
 }
 
 /// THE server state -> screen table: exactly one screen for what the server
 /// says (`/me/table/` or the lobby, and `/me/` of the table's game) and the
-/// two local steps. Nothing else goes in: no socket event, no timer, no
+/// local steps. Nothing else goes in: no socket event, no timer, no
 /// screen history, so a phone that restarts or reconnects lands where every
 /// other phone is from its fetches alone.
 ///
 /// | Server says | Screen |
 /// |---|---|
 /// | at no table | 01 Join |
-/// | table waiting (also after play again, the last game still `results`) | 02 Table; 03 Deck for the host who opened it |
+/// | table waiting (also after play again, the last game still `results`) | 02 Table; 03 Deck for the host who opened it; the end board while What happened of that last game is still open |
 /// | table playing or finished, no game of this player's named | 02 Table |
 /// | night, window 0 (the look stage) | 04 Your card |
 /// | night, window 1 or 2; or night with no `/me/` yet | night board (05 while loading, 06) |
@@ -127,6 +130,7 @@ AppScreen screenFor(
 }) {
   if (!table.atTable) return AppScreen.join;
   if (table.status == TableStatus.waiting) {
+    if (local.finishingStory && table.gameId != null) return AppScreen.end;
     return table.isHost && local.editingDeck ? AppScreen.deck : AppScreen.table;
   }
   final gameId = table.gameId;

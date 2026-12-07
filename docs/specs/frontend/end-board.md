@@ -97,6 +97,15 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **Card widths count the night,** so nothing moves when faces change.
 - **The way back is exact:** the settled board comes back as it stood.
 
+### The host plays again while a guest's What happened plays
+
+- **The guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` (the host's name, two
+  lines at most at 24) in place of the step's line, until the next step or a step back.
+- **The phone goes to the table (02) when the story ends:** the tap after its last step, or the way back to the
+  result. No timer, no countdown.
+- **A deal that comes first wins:** the phone goes into the new game, never through 02.
+- The host's own Play again goes to 02 at once, story open or not.
+
 ## 9. Haptics
 
 - **No vibration when cards turn,** by the owner's word: not on the reveal and not in What happened.

@@ -26,7 +26,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   nothing in `design_system` imports a feature.
 - A game screen is built only from a `/me/` of its own phase; until it lands, its own frame
   with the wait. A guest's end board holds the lobby: play again and a deal after it land with
-  no read (`play_again_guest_test.dart`).
+  no read (`play_again_guest_test.dart`). A guest in What happened stays in it after play
+  again (`LocalSteps.finishingStory`) until it ends, or the deal comes.
 - Riverpod's own retry is off on the notifier (`noRetry`): it retries itself, and a rebuild
   would drop the taps in flight.
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`

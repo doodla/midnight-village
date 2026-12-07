@@ -42,7 +42,7 @@ final class LocalStepsNotifierProvider
 }
 
 String _$localStepsNotifierHash() =>
-    r'4213280a4b28e7a2b741f03910a095f0e193bf74';
+    r'69b3551d6af62eb623a54da6960013ce01ced89f';
 
 abstract class _$LocalStepsNotifier extends $Notifier<StepRecord> {
   StepRecord build();
@@ -142,4 +142,4 @@ final class TableScreenProvider
   }
 }
 
-String _$tableScreenHash() => r'9aca88476078013db61a686488018f612ce57170';
+String _$tableScreenHash() => r'002b4c345b0666eac512b4ebec1ce592b6cdcd7d';

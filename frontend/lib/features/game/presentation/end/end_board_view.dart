@@ -88,6 +88,8 @@ class EndBoardView extends StatefulWidget {
     this.reveal = false,
     this.stepTaught = false,
     this.onStepTaught,
+    this.newGame = false,
+    this.onStory,
   });
 
   final GameOutcome outcome;
@@ -118,6 +120,12 @@ class EndBoardView extends StatefulWidget {
   final bool stepTaught;
   final VoidCallback? onStepTaught;
 
+  /// The host has played again: in What happened the banner says so
+  /// ([StoryCopy.newGame]) until the next step. [onStory] is told as What
+  /// happened opens and closes (the phone then goes where the table is).
+  final bool newGame;
+  final ValueChanged<bool>? onStory;
+
   @override
   State<EndBoardView> createState() => _EndBoardViewState();
 }
@@ -129,7 +137,13 @@ class _EndBoardViewState extends State<EndBoardView>
   late final _night = EndNight(vsync: this)
     ..story = endStoryOf(widget.outcome)
     ..cue = !widget.stepTaught
+    ..turned = ((on) => widget.onStory?.call(on))
     ..taught = () => widget.onStepTaught?.call();
+
+  String? get _newGameLine => switch (widget.hostName) {
+    final host? => StoryCopy.newGame.fillIn([host]),
+    null => null,
+  };
 
   AnimationController? _fade;
 
@@ -159,6 +173,8 @@ class _EndBoardViewState extends State<EndBoardView>
         ..close()
         ..story = endStoryOf(widget.outcome);
     }
+    final line = _newGameLine;
+    if (widget.newGame && !old.newGame && line != null) _night.say(line);
   }
 
   /// The board is standing up in a change of screen: its reveal waits on
@@ -328,6 +344,7 @@ class _EndBoardViewState extends State<EndBoardView>
       scale,
       direction,
       type.screenTitle,
+      widget.hostName,
     );
     double heightOf(List<String> forms, int minLines) => BannerSlice.heightOf(
       BannerSlice.fit(
@@ -354,6 +371,7 @@ class _EndBoardViewState extends State<EndBoardView>
                 for (final line in [
                   StoryCopy.dealt,
                   ...story.steps.map((s) => s.line),
+                  ?_newGameLine,
                 ])
                   heightOf([line], 1),
             ].reduce(math.max);
@@ -373,6 +391,7 @@ class _EndBoardViewState extends State<EndBoardView>
                 ...banner.forms,
                 ...?_night.story?.steps.map((s) => s.line),
                 StoryCopy.dealt,
+                ?_newGameLine,
               ].join(' '),
             ),
           )).$2;
