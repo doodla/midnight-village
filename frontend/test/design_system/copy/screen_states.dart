@@ -571,6 +571,14 @@ final screens = <String, Screen>{
           button(EndCopy.leave),
           button(EndCopy.playAgain),
         ],
+      // The host played again while this guest is in What happened: the
+      // banner says so, and the foot no longer says who starts the next game.
+      'what happened, a new game': [
+        headline(StoryCopy.newGame),
+        button(EndCopy.backToResult),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       'what happened, two lines': [button(EndCopy.backToResultTwoLines)],
       'one hanged, two hanged': [
         text(EndCopy.hanged),
