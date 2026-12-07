@@ -244,7 +244,7 @@ void main() {
 
   group('the board', () {
     testWidgets('a marked player\'s card wears "Again" and says so; a gone '
-        'player\'s card wears "Left", hangs crooked and says so', (
+        'player\'s card wears "Away", hangs crooked and says so', (
       tester,
     ) async {
       await _pump(tester, recordedResults('results_left'));

@@ -129,7 +129,7 @@ Future<void> _until(WidgetTester tester, ShellSetup s, AppScreen screen) async {
 }
 
 /// Whether a word tag says [word]: a guest's Play again once marked, or a
-/// card's "Left".
+/// card's "Away".
 bool _tagged(WidgetTester tester, String word) =>
     tester.widgetList<WordTag>(find.byType(WordTag)).any((t) => t.word == word);
 

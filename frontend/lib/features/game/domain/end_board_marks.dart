@@ -5,10 +5,10 @@ import 'end_board_cards.dart';
 import 'end_board_metrics.dart';
 
 // What a card wears for its player at the table (docs/specs/frontend/
-// end-board.md, section 2, "Again and Left"): the place of its word tag and
-// how crooked it hangs once its player has left. Both are planned for every
-// card, so a mark set or a player leaving never moves anything. Pure
-// arithmetic on rectangles.
+// end-board.md, section 2, "The mark" and "Gone"): the place of its word
+// tag and how crooked it hangs once its player has left. Both are planned
+// for every card, so a mark set or a player leaving never moves anything.
+// Pure arithmetic on rectangles.
 
 /// The word tag on a card at [rect]: at its left, on the portrait's foot just
 /// above the role's strip, as tall as its word where the portrait has the

@@ -161,12 +161,12 @@ final endBoardEntries = <ScreenEntry>[
       '12-end-marked-and-gone',
       (t) => pumpEndBoard(t, recordedResults('results_left')),
     ),
-    // Cleo, alive, gone from the table: "Left" with no ribbon.
+    // Cleo, alive, gone from the table: "Away" with no ribbon.
     (
       '12-end-gone-alive',
       (t) => pumpEndBoard(t, _leftWith({'Cleo': (false, true)})),
     ),
-    // Dev marked, then left: "Left" alone.
+    // Dev marked, then left: "Away" alone.
     (
       '12-end-gone-marked',
       (t) => pumpEndBoard(
