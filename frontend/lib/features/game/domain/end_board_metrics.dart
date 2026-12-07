@@ -9,8 +9,9 @@ import 'dart:ui';
 // phone's text size (the `...For` functions).
 
 /// What a width is asked of: the card's name (16 serif), a role's words on its
-/// strip (12), a vote tag's name (16 serif), the red slip's words (16 serif).
-enum EndText { name, role, tag, slip }
+/// strip (12), a vote tag's name (16 serif), the red slip's words (16 serif),
+/// a card's word tag (14 serif).
+enum EndText { name, role, tag, slip, word }
 
 /// The width of [text] set as [kind] at this phone's text size.
 typedef EndMeasure = double Function(EndText kind, String text);
@@ -97,10 +98,23 @@ abstract final class EndMetrics {
   static const sealHang = 14.0;
   static const sealDown = 0.44;
 
-  /// A guest's "Play again" mark on their own card: the wax this wide, on
-  /// the portrait's top left, this far in.
-  static const mark = 20.0;
-  static const markIn = 3.0;
+  /// The word tag on a card ("Again", "Away"): on the portrait's foot at
+  /// the left, just above the role's strip, this far in and up.
+  static const wordIn = 2.0;
+
+  /// A word tag is at least this tall, and as tall as its word and
+  /// [wordPad]; this much wider than its word: its point, its hole and its
+  /// paper's edges (`WordTag.apron`).
+  static const wordLeast = 22.0;
+  static const wordPad = 6.0;
+  static const wordApron = 28.0;
+
+  static double wordHeightFor(double wordLine) =>
+      math.max(wordLeast, wordLine + wordPad);
+
+  /// A card whose player has left hangs crooked: its tilt and this much more
+  /// (in degrees, the most first), the first that covers nothing.
+  static const crookDegrees = [5.0, 3.5, 2.0];
 
   static const pin = 10.0;
   static const pinIn = 8.0;
@@ -143,6 +157,10 @@ abstract final class EndMetrics {
   /// How far round the two cards the Hunter's slip may hang, looking for a
   /// place that covers nothing.
   static const slipReach = 40.0;
+
+  /// Where nothing that near is clear, it looks twice as far, then four
+  /// times: no further.
+  static const slipRings = 4;
 
   /// How far the ribbon is turned on its card (`DeathMark.ribbonTurn`).
   static const ribbonTurn = 14 * math.pi / 180;
@@ -237,6 +255,17 @@ abstract final class EndMetrics {
     return Size(
       (size.width * c + size.height * s - size.width) / 2,
       (size.width * s + size.height * c - size.height) / 2,
+    );
+  }
+
+  /// The box a [rect] fills when it is turned by [angle] about [pivot].
+  static Rect turnedAbout(Rect rect, Offset pivot, double angle) {
+    final d = rect.center - pivot;
+    final c = math.cos(angle), s = math.sin(angle);
+    final centre = pivot + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
+    return leaned(
+      Rect.fromCenter(center: centre, width: rect.width, height: rect.height),
+      angle,
     );
   }
 

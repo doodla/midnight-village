@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
+import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 
 import '../../../helpers/end_board_plans.dart';
@@ -509,30 +511,96 @@ void main() {
     });
   });
 
-  group('the mark', () {
+  group('the word tag and the crook', () {
     for (final (name, plan) in everyEndPlan()) {
-      test('on the portrait, clear of the name, seal, ribbon: $name', () {
-        for (final card in plan.cards.where((c) => !c.noOne)) {
-          final mark = card.markRect;
-          expect(
-            card.portrait.contains(mark.topLeft) &&
-                card.portrait.contains(mark.bottomRight),
-            isTrue,
-            reason: '${card.name}: $mark in ${card.portrait}',
-          );
-          for (final part in [
-            card.nameText,
-            card.sealRect,
-            card.ribbonDrawn,
-            card.dealtRect,
-          ]) {
-            if (part != null) {
-              expect(mark.overlaps(part), isFalse, reason: card.name);
+      test(
+        'at the portrait\'s foot, on the card (over its left edge where the '
+        'seal is in the way), clear of the name, strip, seal, ribbon: $name',
+        () {
+          for (final card in plan.cards.where((c) => !c.noOne)) {
+            final word = card.wordRect!;
+            final inside =
+                word.top >= card.portrait.top &&
+                word.bottom <= card.portrait.bottom &&
+                word.right <= card.rect.right &&
+                (card.sealRect != null || word.left >= card.rect.left);
+            expect(
+              inside,
+              isTrue,
+              reason: '${card.name}: $word on ${card.rect}',
+            );
+            expect(word.overlaps(card.nameText), isFalse, reason: card.name);
+            expect(
+              word.overlaps(card.stripUpright),
+              isFalse,
+              reason: card.name,
+            );
+            for (final part in [
+              card.sealRect,
+              card.ribbonDrawn,
+              card.dealtRect,
+            ]) {
+              if (part != null) {
+                expect(
+                  card.wordDrawn!.overlaps(part),
+                  isFalse,
+                  reason: card.name,
+                );
+              }
+            }
+            expect(
+              card.crook.abs(),
+              lessThanOrEqualTo(5 * math.pi / 180 + 1e-9),
+            );
+            if (card.crook != 0 && card.angle != 0) {
+              expect(card.crook.sign, card.angle.sign, reason: card.name);
             }
           }
-        }
-      });
+        },
+      );
     }
+
+    test(
+      'a mark set brings the viewer\'s own card whole into view, from '
+      'either end of a board that scrolls, and moves nothing it need not',
+      () {
+        var scrolling = 0;
+        for (final (name, plan) in everyEndPlan()) {
+          final you = plan.cards.firstWhere((c) => c.you).reach;
+          final most = plan.boardHeight - plan.viewHeight;
+          if (!plan.scrolls) {
+            expect(youInView(plan, 0), 0, reason: name);
+            continue;
+          }
+          scrolling++;
+          for (final from in [0.0, most]) {
+            final at = youInView(plan, from);
+            expect(at, inInclusiveRange(0, most), reason: name);
+            final seen = Rect.fromLTRB(
+              0,
+              at + EndMetrics.roof,
+              plan.screen.width,
+              at + plan.viewHeight - EndMetrics.lip,
+            ).inflate(0.5);
+            // Under the eave at the board's very top, or the lip at its end,
+            // as the board was laid out: no scroll shows more.
+            final reachable =
+                you.top - EndMetrics.roof >= 0 &&
+                you.bottom + EndMetrics.lip - plan.viewHeight <= most;
+            if (reachable && you.height <= seen.height - 1) {
+              expect(
+                seen.top <= you.top && seen.bottom >= you.bottom,
+                isTrue,
+                reason: '$name from $from: $you in $seen',
+              );
+            }
+          }
+          final still = youInView(plan, youInView(plan, 0));
+          expect(still, youInView(plan, 0), reason: name);
+        }
+        expect(scrolling, greaterThan(0));
+      },
+    );
   });
 
   group('the foot', () {

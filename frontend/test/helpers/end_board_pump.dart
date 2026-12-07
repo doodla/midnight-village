@@ -10,7 +10,8 @@ import 'text_scale.dart';
 /// The end board on the results [results], for the player in seat [viewer]
 /// (0 is the first), as a host or a guest, at text size [scale]. A guest's
 /// host is the first seat. With [reveal] the board plays its reveal from the
-/// first frame (the clock at 0 after this returns). The marks are the
+/// first frame (the clock at 0 after this returns); with [hostLeft] a guest
+/// has no host to name. The marks are the
 /// results' own ([GameOutcome.marks]) unless [marks] says otherwise.
 Future<void> pumpEndBoardOn(
   WidgetTester tester,
@@ -29,6 +30,7 @@ Future<void> pumpEndBoardOn(
   VoidCallback? onStepTaught,
   EndAct? busy,
   RequestFailure? failure,
+  bool hostLeft = false,
 }) async {
   final outcome = GameOutcome.fromJson(results);
   await tester.pumpWidget(
@@ -46,7 +48,7 @@ Future<void> pumpEndBoardOn(
         outcome: outcome,
         viewerId: outcome.seats[viewer].id,
         isHost: host,
-        hostName: host ? null : outcome.seats.first.name,
+        hostName: host || hostLeft ? null : outcome.seats.first.name,
         onPlayAgain: onPlayAgain ?? () {},
         onLeave: onLeave ?? () {},
         marks: marks ?? outcome.marks,

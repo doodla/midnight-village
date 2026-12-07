@@ -60,6 +60,8 @@ class EndCard {
     required this.sealRect,
     required this.header,
     required this.stripHeight,
+    this.wordRect,
+    this.crook = 0,
     this.noOne = false,
   });
 
@@ -132,18 +134,85 @@ class EndCard {
     EndMetrics.portraitHeight(portraitWidth),
   );
 
-  /// Where the "Play again" mark is pressed when it is on: on the portrait's
-  /// top left, clear of the name, the seal and the ribbon. Derived, so a
-  /// mark set or cleared never moves anything.
-  Rect get markRect => Rect.fromLTWH(
-    portrait.left + EndMetrics.markIn,
-    portrait.top + EndMetrics.markIn,
-    EndMetrics.mark,
-    EndMetrics.mark,
+  /// Where its word tag lies on the card, upright ("Again" while its player
+  /// wants another game, "Away" once they have left; No one's piece has
+  /// none): on the portrait's foot at the left, above the role's strip. Kept
+  /// whether a word shows or not, so a mark set or cleared, or a player
+  /// leaving, never moves anything.
+  final Rect? wordRect;
+
+  /// How much more the card leans once its player has left (the same way it
+  /// leans): as much as covers nothing, or 0.
+  final double crook;
+
+  /// The tilt of a card whose player has left.
+  double get leftAngle => angle + crook;
+
+  /// The role's strip, across the portrait's foot, upright.
+  Rect get stripUpright => Rect.fromLTWH(
+    rect.left,
+    portrait.bottom - stripHeight,
+    rect.width,
+    stripHeight,
   );
+
+  /// [r], a box on the card, as it lies when the card is turned, either way
+  /// it can hang (its tilt, and crooked once its player has left).
+  Rect onCard(Rect r) => EndMetrics.turnedAbout(
+    r,
+    rect.center,
+    angle,
+  ).expandToInclude(EndMetrics.turnedAbout(r, rect.center, leftAngle));
+
+  /// The role's strip as it lies: a slip or a word tag never covers it.
+  Rect get stripRect => onCard(stripUpright);
+
+  /// The word tag as it lies.
+  Rect? get wordDrawn => switch (wordRect) {
+    null => null,
+    final r => onCard(r),
+  };
 
   /// The card as it lies tilted, as a box: its corners turned for real.
   Rect get leaned => EndMetrics.leaned(rect, angle);
+
+  /// The card as it lies crooked, once its player has left.
+  Rect get crookedLeaned => EndMetrics.leaned(rect, leftAngle);
+
+  /// The card either way it can hang.
+  Rect get lies => leaned.expandToInclude(crookedLeaned);
+
+  /// This card hung crooked by [by] more once its player has left.
+  EndCard crooked(double by) => EndCard(
+    id: id,
+    name: name,
+    token: token,
+    row: row,
+    look: look,
+    face: face,
+    strip: strip,
+    dealt: dealt,
+    won: won,
+    hanged: hanged,
+    pickedByHunter: pickedByHunter,
+    you: you,
+    lit: lit,
+    rect: rect,
+    portraitWidth: portraitWidth,
+    nameWidth: nameWidth,
+    angle: angle,
+    column: column,
+    tags: tags,
+    pin: pin,
+    dealtRect: dealtRect,
+    ribbonRect: ribbonRect,
+    sealRect: sealRect,
+    header: header,
+    stripHeight: stripHeight,
+    wordRect: wordRect,
+    crook: by,
+    noOne: noOne,
+  );
 
   /// The box the ribbon fills as drawn: its paper backing turned by its own
   /// turn (the card's is not its), and its shadow round that.
@@ -159,10 +228,11 @@ class EndCard {
     ).inflate(EndMetrics.ribbonShadow),
   };
 
-  /// Everything of this card: the card, what is pinned to it and its strand.
+  /// Everything of this card: the card (either way it hangs), what is pinned
+  /// to it and its strand.
   Rect get reach {
-    var r = leaned;
-    for (final part in [dealtRect, ribbonRect, sealRect, pin]) {
+    var r = lies;
+    for (final part in [dealtRect, ribbonRect, sealRect, pin, wordDrawn]) {
       if (part != null) r = r.expandToInclude(part);
     }
     for (final tag in tags) {

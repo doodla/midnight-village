@@ -37,6 +37,7 @@ Future<void> pumpEndBoard(
   bool scrolled = false,
   bool top = false,
   EndAct? busy,
+  bool hostLeft = false,
 }) async {
   if (screen != null) {
     tester.view.physicalSize = screen * tester.view.devicePixelRatio;
@@ -51,6 +52,7 @@ Future<void> pumpEndBoard(
     scale: textScale,
     controller: controller,
     busy: busy,
+    hostLeft: hostLeft,
   );
   if (controller.hasClients && (scrolled || top)) {
     controller.jumpTo(scrolled ? controller.position.maxScrollExtent : 0);
@@ -73,6 +75,22 @@ Map<String, dynamic> endTen() => widened(
 );
 
 const _phone360x640 = Size(360, 640);
+
+/// `results_left` with each player's `again` and `left` set by [set] (name to
+/// (again, left)). Off the contract: the recording has one of each.
+Map<String, dynamic> _leftWith(Map<String, (bool, bool)> set) =>
+    offContractResults(
+      'results_left',
+      offContract: true,
+      edit: (r) {
+        for (final p in (r['players'] as List).cast<Map<String, dynamic>>()) {
+          if (set[p['display_name']] case (final again, final left)) {
+            p['again'] = again;
+            p['left'] = left;
+          }
+        }
+      },
+    );
 
 /// The pages, in the gallery's order.
 final endBoardEntries = <ScreenEntry>[
@@ -120,15 +138,15 @@ final endBoardEntries = <ScreenEntry>[
         host: false,
       ),
     ),
-    // The host's Leave on its way: busy on its scrap, Play again waiting
+    // The host's Leave on its way: busy on its scrap, Play again as it was
     // (the shell's own pages show Play again, "Not sent." and a refusal).
     (
       '12-end-leave-busy',
       (t) =>
           pumpEndBoard(t, recordedResults('results_five'), busy: EndAct.leave),
     ),
-    // Dev (seat 3) wants another game: his own Play again wears his mark, and
-    // so does his card on every phone.
+    // Dev (seat 3) wants another game: his Play again settles to a paper tag,
+    // and his card wears "Again" on every phone.
     (
       '12-end-guest-marked',
       (t) => pumpEndBoard(
@@ -142,6 +160,45 @@ final endBoardEntries = <ScreenEntry>[
     (
       '12-end-marked-and-gone',
       (t) => pumpEndBoard(t, recordedResults('results_left')),
+    ),
+    // Cleo, alive, gone from the table: "Left" with no ribbon.
+    (
+      '12-end-gone-alive',
+      (t) => pumpEndBoard(t, _leftWith({'Cleo': (false, true)})),
+    ),
+    // Dev marked, then left: "Left" alone.
+    (
+      '12-end-gone-marked',
+      (t) => pumpEndBoard(
+        t,
+        _leftWith({'Dev': (true, true), 'Fin': (false, false)}),
+      ),
+    ),
+    (
+      '12-end-all-marked-360x640',
+      (t) => pumpEndBoard(
+        t,
+        _leftWith({
+          for (final n in ['Ben', 'Cleo', 'Dev', 'Esme', 'Fin'])
+            n: (true, false),
+        }),
+        screen: _phone360x640,
+      ),
+    ),
+    (
+      '12-end-ten-360x640',
+      (t) => pumpEndBoard(t, endTen(), screen: _phone360x640),
+    ),
+    // Ana, the host, left: a guest's foot names nobody.
+    (
+      '12-end-guest-host-left',
+      (t) => pumpEndBoard(
+        t,
+        _leftWith({'Ana': (false, true), 'Fin': (false, false)}),
+        viewer: endGuestSeat,
+        host: false,
+        hostLeft: true,
+      ),
     ),
     // The six-player Hunter game seen by the Hunter (his seal beside the slip).
     (
@@ -171,7 +228,8 @@ final endBoardEntries = <ScreenEntry>[
       build: build,
       playerScreen: true,
       sweep: switch (id) {
-        '12-end-guest' || '12-end-guest-marked' => endBoardGuestSweep,
+        '12-end-guest' || '12-end-guest-host-left' => endBoardGuestSweep,
+        '12-end-guest-marked' => endBoardMarkedSweep,
         '12-end-leave-busy' => SweepPlan(
           main: const MainAction.none(
             'Leave is on its way: Play again waits for it',
@@ -195,6 +253,24 @@ final endBoardEntries = <ScreenEntry>[
     textScale: 1.6,
     sweep: endBoardSweep,
   ),
+  // The same game at 1.6 for Esme, Fin's pick, after she marks.
+  ScreenEntry(
+    '12-end-marked-text-1.6',
+    mock: null,
+    build: (t) => pumpEndBoard(
+      t,
+      _leftWith({
+        'Esme': (true, false),
+        'Fin': (false, false),
+        'Dev': (false, false),
+      }),
+      viewer: 4,
+      host: false,
+    ),
+    playerScreen: true,
+    textScale: 1.6,
+    sweep: endBoardMarkedSweep,
+  ),
   // A guest's marked Play again, Leave and who starts the next game at 1.6.
   ScreenEntry(
     '12-end-guest-marked-text-1.6',
@@ -207,7 +283,7 @@ final endBoardEntries = <ScreenEntry>[
     ),
     playerScreen: true,
     textScale: 1.6,
-    sweep: endBoardGuestSweep,
+    sweep: endBoardMarkedSweep,
   ),
 ];
 
@@ -265,18 +341,26 @@ final endBoardScrolledSweep = SweepPlan(
   ],
 );
 
-/// A guest's end board: who starts the next game; a guest's Play again is a
-/// scrap that marks them, no amber.
+/// A guest's end board: who starts the next game, on a slip; a guest's Play
+/// again is the amber button until they mark, then a paper tag.
 final endBoardGuestSweep = SweepPlan(
-  main: const MainAction.none('a guest marks; the host deals again'),
   mustSee: endBoardSweep.mustSee,
   apart: endBoardSweep.apart,
   rules: endBoardSweep.rules,
   whenOpened: endBoardSweep.whenOpened,
 );
 
-/// The foot's pieces: its cards, its scraps, Play again, and a guest's line
-/// that the host deals next.
+/// A guest who marked: Play again is their paper tag, no amber.
+final endBoardMarkedSweep = SweepPlan(
+  main: const MainAction.none('marked: the host deals the next game'),
+  mustSee: endBoardSweep.mustSee,
+  apart: endBoardSweep.apart,
+  rules: endBoardSweep.rules,
+  whenOpened: endBoardSweep.whenOpened,
+);
+
+/// The foot's pieces: its cards, its scraps, Play again (a guest's, marked,
+/// is a word tag), and a guest's slip that the host deals next.
 final _footPieces = find.descendant(
   of: _foot,
   matching: find.byWidgetPredicate(
@@ -284,10 +368,8 @@ final _footPieces = find.descendant(
         w is BoardCard ||
         w is PaperScrap ||
         w is PrimaryButton ||
-        (w is Text &&
-            (w.data ?? '').contains(
-              EndCopy.hostDealsNext.fill({'host': ''}).trim(),
-            )),
+        w is WordTag ||
+        w is PaperSlip,
   ),
 );
 

@@ -4,7 +4,6 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
-import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
@@ -13,6 +12,7 @@ import 'package:midnight_village/design_system/primitives/you_seal.dart';
 import 'package:midnight_village/design_system/skin/end_art.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/features/game/domain/end_banner.dart';
+import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -159,19 +159,24 @@ void main() {
       expect(find.byType(PrimaryButton), findsOneWidget);
     });
 
-    testWidgets('a guest: Leave, Play again as a scrap and who starts the '
-        'next game, no amber control', (tester) async {
+    testWidgets('a guest: Leave, the amber Play again and who starts the '
+        'next game, on a slip', (tester) async {
       await _pump(tester, recordedResults('results'), viewer: 1, host: false);
       expect(find.text('Leave'), findsOneWidget);
-      expect(find.text('Ana starts the next game.'), findsOneWidget);
-      expect(_againScrap().marked, isFalse);
+      expect(
+        find.widgetWithText(PaperSlip, 'Ana starts the next game.'),
+        findsOneWidget,
+      );
+      expect(_markedTag(), findsNothing);
       expect(find.text('Edit deck'), findsNothing);
-      expect(find.byType(PrimaryButton), findsNothing);
+      expect(
+        find.widgetWithText(PrimaryButton, EndCopy.playAgain),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('a guest\'s Play again wears their mark and calls onMark', (
-      tester,
-    ) async {
+    testWidgets('a guest\'s Play again, marked, is a paper tag that calls '
+        'onMark; the amber is gone', (tester) async {
       var marks = 0;
       final results = recordedResults('results_marked');
       final dev = GameOutcome.fromJson(results).seats[3];
@@ -186,13 +191,11 @@ void main() {
         host: false,
         onMark: () => marks++,
       );
-      expect(_againScrap().marked, isTrue);
+      expect(_markedTag(), findsOneWidget);
+      expect(find.byType(PrimaryButton), findsNothing);
       expect(
-        find.descendant(
-          of: find.byType(PaperScrap),
-          matching: find.byType(PaperMark),
-        ),
-        findsOneWidget,
+        tester.getSize(_markedTag()).height,
+        greaterThanOrEqualTo(ButtonSize.large.primaryHeight),
       );
       await pressLikeAFinger(tester, find.text('Play again'));
       await tester.pump();
@@ -240,25 +243,31 @@ void main() {
   });
 
   group('the board', () {
-    testWidgets('a marked player\'s card wears the mark and says so; a gone '
-        'player\'s card is drained and says so', (tester) async {
+    testWidgets('a marked player\'s card wears "Again" and says so; a gone '
+        'player\'s card wears "Left", hangs crooked and says so', (
+      tester,
+    ) async {
       await _pump(tester, recordedResults('results_left'));
       final cards = {
         for (final c in tester.widgetList<BoardCard>(find.byType(BoardCard)))
           c.name: c,
       };
-      expect(cards['Fin']!.gone, isTrue);
+      final plan = tester
+          .widget<EndBoardWindow>(find.byType(EndBoardWindow))
+          .plan;
+      final fin = plan.cards.firstWhere((c) => c.name == 'Fin');
+      expect(cards['Fin']!.angle, fin.leftAngle);
       expect(cards['Fin']!.semantics, contains(EndCopy.leftWord));
-      expect(cards['Dev']!.gone, isFalse);
+      final dev = plan.cards.firstWhere((c) => c.name == 'Dev');
+      expect(cards['Dev']!.angle, dev.angle);
       expect(cards['Dev']!.semantics, contains(EndCopy.againWord));
       expect(cards['Ana']!.semantics, isNot(contains(EndCopy.againWord)));
-      expect(
-        find.descendant(
-          of: find.byType(EndBoardWindow),
-          matching: find.byType(PaperMark),
-        ),
-        findsOneWidget,
-      );
+      expect(_boardTags(EndCopy.leftTag), findsOneWidget);
+      expect(_boardTags(EndCopy.againTag), findsOneWidget);
+    });
+
+    test('a word tag is as much wider than its word as the plan keeps', () {
+      expect(WordTag.apron, EndMetrics.wordApron);
     });
 
     testWidgets('a mark as it comes changes the card, not the plan', (
@@ -272,7 +281,49 @@ void main() {
       final ben = GameOutcome.fromJson(results).seats[1].id;
       await pumpEndBoardOn(tester, results, marks: EndMarks(again: {ben}));
       expect(identical(window().plan, plan), isTrue);
-      expect(find.byType(PaperMark), findsOneWidget);
+      expect(_boardTags(EndCopy.againTag), findsOneWidget);
+    });
+
+    testWidgets('this phone\'s mark set, its own card glides into view; '
+        'another\'s moves nothing', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.reset);
+      final results = widened(
+        recordedResults('results_doppelganger'),
+        add: 2,
+        rename: longEndNames,
+      );
+      final seats = GameOutcome.fromJson(results).seats;
+      final me = seats.length - 1;
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      Future<void> pump(EndMarks marks) => pumpEndBoardOn(
+        tester,
+        results,
+        viewer: me,
+        host: false,
+        controller: controller,
+        marks: marks,
+      );
+      await pump(EndMarks.none);
+      await tester.pumpAndSettle();
+      final plan = tester
+          .widget<EndBoardWindow>(find.byType(EndBoardWindow))
+          .plan;
+      expect(plan.scrolls, isTrue);
+      final from = youInView(plan, 0) == 0
+          ? controller.position.maxScrollExtent
+          : 0.0;
+      controller.jumpTo(from);
+      await tester.pump();
+      expect(youInView(plan, from), isNot(from));
+      await pump(EndMarks(again: {seats.first.id}));
+      await tester.pumpAndSettle();
+      expect(controller.offset, from);
+      await pump(EndMarks(again: {seats.first.id, seats[me].id}));
+      await tester.pumpAndSettle();
+      expect(controller.offset, closeTo(youInView(plan, from), 0.5));
     });
 
     testWidgets('the seal is on the viewer\'s card alone', (tester) async {
@@ -379,6 +430,12 @@ void main() {
   });
 }
 
-PaperScrap _againScrap() =>
-    find.widgetWithText(PaperScrap, 'Play again').evaluate().single.widget
-        as PaperScrap;
+/// A guest's Play again once marked: the paper tag.
+Finder _markedTag() =>
+    find.byWidgetPredicate((w) => w is WordTag && w.word == EndCopy.playAgain);
+
+/// The word tags on the board that say [word].
+Finder _boardTags(String word) => find.descendant(
+  of: find.byType(EndBoardWindow),
+  matching: find.byWidgetPredicate((w) => w is WordTag && w.word == word),
+);

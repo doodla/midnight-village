@@ -6,7 +6,6 @@ import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/coiled_rope.dart';
 import '../../../../design_system/primitives/death_mark.dart';
 import '../../../../design_system/primitives/one_light.dart';
-import '../../../../design_system/primitives/paper_mark.dart';
 import '../../../../design_system/primitives/paper_pin.dart';
 import '../../../../design_system/primitives/twine.dart';
 import '../../../../design_system/primitives/vote_tag.dart';
@@ -198,8 +197,9 @@ class EndCardView extends StatelessWidget {
   /// held up in the middle of the board, in the light at [litAt]: its portrait
   /// full and bright, as a winner's is, and filling a card of [up]'s size (as
   /// wide as the card, the art as wide as the paper lets it), untilted (the
-  /// twin turns it). With [marks], a player who has left is [BoardCard.gone]
-  /// and the card says so, and that they want another game.
+  /// twin turns it). With [marks], a card whose player has left hangs
+  /// crooked ([EndCard.leftAngle]), and the card says so, and that they want
+  /// another game.
   static Widget faceOf(
     EndCard c,
     EndBoardPlan plan, {
@@ -252,9 +252,8 @@ class EndCardView extends StatelessWidget {
           size: c.rect.size,
           portraitWidth: c.portraitWidth,
           rect: litAt ?? c.rect,
-          angle: c.angle,
+          angle: (marks?.gone(c.id) ?? false) ? c.leftAngle : c.angle,
           raised: c.hanged,
-          gone: marks?.gone(c.id) ?? false,
           headerHeight: c.header,
           stripHeight: c.stripHeight,
           semantics: spokenCard(c, plan, marks),
@@ -279,6 +278,12 @@ class EndCardView extends StatelessWidget {
 
     final marks = EndMarksScope.of(context);
     final face = faceOf(c, plan, marks: marks);
+    final gone = marks.gone(c.id);
+    final word = gone
+        ? EndCopy.leftTag
+        : marks.marked(c.id)
+        ? EndCopy.againTag
+        : null;
     // The card's own widgets in a box of its reach, placed by the plan.
     Offset local(Rect r) => r.topLeft - box.topLeft;
     return Positioned(
@@ -344,26 +349,21 @@ class EndCardView extends StatelessWidget {
                   ),
                 ),
               ),
-            if (!c.noOne && marks.marked(c.id))
+            if (c.wordRect case final at? when word != null)
               Positioned(
-                left: local(c.markRect).dx,
-                top: local(c.markRect).dy,
-                width: c.markRect.width,
-                height: c.markRect.height,
+                left: local(at).dx,
+                top: local(at).dy,
+                width: at.width,
+                height: at.height,
                 child: on(
                   RevealBeat.grow,
                   Transform.rotate(
-                    angle: c.angle,
-                    origin: c.rect.center - c.markRect.center,
+                    angle: gone ? c.leftAngle : c.angle,
+                    origin: c.rect.center - at.center,
                     child: LitAt(
-                      rect: c.markRect,
-                      // Navy wax and a bone tick, as a seal's: it stands
-                      // off bone paper.
-                      child: PaperMark(
-                        size: EndMetrics.mark,
-                        color: context.ground.onMark,
-                        onColor: context.ground.mark,
-                      ),
+                      rect: at,
+                      // Said with the card (spokenCard).
+                      child: ExcludeSemantics(child: WordTag(word: word)),
                     ),
                   ),
                 ),

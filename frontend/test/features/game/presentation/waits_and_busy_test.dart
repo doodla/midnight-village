@@ -167,17 +167,19 @@ void main() {
       s.http.hold(method: 'POST', path: path);
       await pressLikeAFinger(tester, find.text(EndCopy.leave));
       await s.settle(tester);
+      expect(_leaveScrap(tester).busy, isTrue);
       expect(
         find.descendant(
           of: find.byType(PaperScrap),
           matching: find.byType(BusyGlow),
         ),
-        findsOneWidget,
+        findsNothing,
+        reason: 'bone paper takes no amber light',
       );
-      // Play again is not silently dead: it says what it waits for.
+      // Play again stays as it was: the screen takes no second request.
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase,
-        ButtonPhase.waiting,
+        ButtonPhase.ready,
       );
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).busy,
@@ -258,11 +260,8 @@ void main() {
       );
       await tester.pump();
       expect(
-        find.descendant(
-          of: find.byType(PaperScrap),
-          matching: find.byType(BusyGlow),
-        ),
-        findsOneWidget,
+        _leaveScrap(tester).busy,
+        isTrue,
         reason: 'busy on the scrap itself, in the frame of the tap',
       );
       await s.settle(tester);
@@ -428,3 +427,6 @@ void main() {
     });
   });
 }
+
+PaperScrap _leaveScrap(WidgetTester tester) =>
+    tester.widget<PaperScrap>(find.widgetWithText(PaperScrap, EndCopy.leave));

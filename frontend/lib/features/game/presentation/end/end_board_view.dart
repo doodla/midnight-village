@@ -35,6 +35,7 @@ export 'end_foot.dart' show EndAct;
 import 'end_board_window.dart';
 import 'end_cards.dart' show EndMarksScope;
 import 'end_foot.dart';
+import 'end_words.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_reveal.dart';
@@ -521,28 +522,7 @@ class _EndBoardViewState extends State<EndBoardView>
     required double view,
   }) {
     final type = context.skin.typography;
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    TextPainter set(TextStyle style, String text) => TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: direction,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    double measure(TextStyle style, String text) {
-      final p = set(style, text);
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    double lineHeight(TextStyle style) {
-      final p = set(style, 'Ag');
-      final h = p.height;
-      p.dispose();
-      return h;
-    }
-
+    final words = EndWords.of(context);
     // Planned once for this room and text size, not on every build; keyed on
     // everything the plan reads, so a changed payload, viewer or host is
     // planned again.
@@ -554,9 +534,7 @@ class _EndBoardViewState extends State<EndBoardView>
       screen,
       boardTop,
       view,
-      scaler,
-      direction,
-      type,
+      words,
     );
     final kept = _plan;
     final plan = kept != null && kept.$1 == key
@@ -569,14 +547,10 @@ class _EndBoardViewState extends State<EndBoardView>
             screen: screen,
             boardTop: boardTop,
             viewHeight: view,
-            nameLine: lineHeight(type.name),
-            roleLine: lineHeight(type.tag),
-            measure: (kind, text) => switch (kind) {
-              EndText.role => measure(type.tag, text),
-              EndText.name ||
-              EndText.tag ||
-              EndText.slip => measure(type.name, text),
-            },
+            nameLine: words.line(type.name),
+            roleLine: words.line(type.tag),
+            wordLine: words.line(type.nameSmall),
+            measure: words.measure,
           );
     _plan = (key, plan);
     _planned(plan);

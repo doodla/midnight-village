@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
-import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -124,9 +124,10 @@ Future<void> _until(WidgetTester tester, ShellSetup s, AppScreen screen) async {
   }
 }
 
-PaperScrap _againScrap(WidgetTester tester) => tester.widget<PaperScrap>(
-  find.widgetWithText(PaperScrap, EndCopy.playAgain),
-);
+/// Whether a word tag says [word]: a guest's Play again once marked, or a
+/// card's "Left".
+bool _tagged(WidgetTester tester, String word) =>
+    tester.widgetList<WordTag>(find.byType(WordTag)).any((t) => t.word == word);
 
 BoardCard _card(WidgetTester tester, String name) => tester
     .widgetList<BoardCard>(find.byType(BoardCard))
@@ -290,12 +291,16 @@ void main() {
     });
 
     testWidgets('the host leaves mid-reveal and the role moves to this '
-        'phone: the amber "Play again" at once, the same board, settled in '
+        'phone: the host\'s "Play again" at once, the same board, settled in '
         'its time', (tester) async {
       final s = await _fromVote(tester, recordedResults('results'));
       await tester.pump(const Duration(milliseconds: 300));
       final state = tester.state(find.byType(EndBoardView));
-      expect(find.byType(PrimaryButton), findsNothing, reason: 'a guest');
+      expect(
+        find.text('Ana starts the next game.'),
+        findsOneWidget,
+        reason: 'a guest',
+      );
       final me = resultsMeFor(
         recordedResults('results'),
         viewer: 'Ben',
@@ -310,6 +315,7 @@ void main() {
       );
       await s.settle(tester);
       expect(find.byType(PrimaryButton), findsOneWidget);
+      expect(find.textContaining('starts the next game'), findsNothing);
       expect(tester.state(find.byType(EndBoardView)), same(state));
       await tester.pump(const Duration(seconds: 4));
       expect(_driver(tester), isNull, reason: 'never stuck mid-reveal');
@@ -448,13 +454,15 @@ void main() {
     }
 
     testWidgets(
-      'a guest: who starts the next game, "Leave" and "Play again" (a scrap, '
-      'no amber); Leave goes to 01',
+      'a guest: who starts the next game, "Leave" and the amber "Play '
+      'again"; Leave goes to 01',
       (tester) async {
         final s = await _late(tester, recordedResults('results'));
         expect(find.text('Ana starts the next game.'), findsOneWidget);
-        expect(find.text(EndCopy.playAgain), findsOneWidget);
-        expect(find.byType(PrimaryButton), findsNothing);
+        expect(
+          find.widgetWithText(PrimaryButton, EndCopy.playAgain),
+          findsOneWidget,
+        );
         s.http.answer(
           'POST',
           '/lobbies/${_code(s)}/leave/',
@@ -525,14 +533,14 @@ void main() {
       final held = s.http.hold(method: 'POST', path: path);
       await _press(tester, find.text(EndCopy.playAgain));
       await tester.pump();
-      expect(_againScrap(tester).marked, isTrue, reason: 'on the tap');
+      expect(_tagged(tester, EndCopy.playAgain), isTrue, reason: 'on the tap');
       expect(_card(tester, 'Cleo').semantics, contains(EndCopy.againWord));
       expect(held.length, 1);
       expect(_sent(s), {'again': true});
       held.releaseAll();
       s.http.stopHolding(method: 'POST', path: path);
       await s.settle(tester);
-      expect(_againScrap(tester).marked, isTrue);
+      expect(_tagged(tester, EndCopy.playAgain), isTrue);
       s.http.answer(
         'POST',
         path,
@@ -540,7 +548,7 @@ void main() {
       );
       await _press(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
-      expect(_againScrap(tester).marked, isFalse);
+      expect(_tagged(tester, EndCopy.playAgain), isFalse);
       expect(_sent(s), {'again': false});
       expect(_card(tester, 'Cleo').semantics, isNot(contains('again')));
       expect(find.byType(EndBoardView), findsOneWidget);
@@ -555,12 +563,12 @@ void main() {
       await _press(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
       expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_againScrap(tester).marked, isFalse);
+      expect(_tagged(tester, EndCopy.playAgain), isFalse);
       s.http.answer('POST', path, ContractSamples.load('http/lobby/again'));
       await _press(tester, find.text(BannerCopy.tryAgain));
       await s.settle(tester);
       expect(said(BannerCopy.notSent), findsNothing);
-      expect(_againScrap(tester).marked, isTrue);
+      expect(_tagged(tester, EndCopy.playAgain), isTrue);
       expect(_sent(s), {'again': true});
       await s.close(tester);
     });
@@ -577,7 +585,7 @@ void main() {
       final before = _count(s, '/me/table/');
       await _press(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
-      expect(_againScrap(tester).marked, isFalse);
+      expect(_tagged(tester, EndCopy.playAgain), isFalse);
       expect(said(BannerCopy.notSent), findsNothing);
       expect(_count(s, '/me/table/'), greaterThan(before));
       await s.close(tester);
@@ -592,7 +600,7 @@ void main() {
       expect(_card(tester, 'Cleo').semantics, contains(EndCopy.againWord));
       s.ws.addServerEvent(GameEvents.leftTable(playerId: 6));
       await tester.pump();
-      expect(_card(tester, 'Fin').gone, isTrue);
+      expect(_tagged(tester, EndCopy.leftTag), isTrue);
       expect(_card(tester, 'Fin').semantics, contains(EndCopy.leftWord));
       s.ws.addServerEvent(GameEvents.againMark(playerId: 3, again: false));
       await tester.pump();
@@ -606,13 +614,13 @@ void main() {
         'say; a socket back reads them again', (tester) async {
       final s = await _late(tester, recordedResults('results_left'));
       expect(_card(tester, 'Dev').semantics, contains(EndCopy.againWord));
-      expect(_card(tester, 'Fin').gone, isTrue);
+      expect(_tagged(tester, EndCopy.leftTag), isTrue);
       s.answerResults(recordedResults('results'));
       s.socket(connected: false);
       s.socket(connected: true);
       await s.settle(tester);
       expect(_card(tester, 'Dev').semantics, isNot(contains('again')));
-      expect(_card(tester, 'Fin').gone, isFalse);
+      expect(_tagged(tester, EndCopy.leftTag), isFalse);
       await s.close(tester);
     });
 

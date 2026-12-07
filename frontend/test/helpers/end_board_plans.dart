@@ -52,6 +52,7 @@ EndBoardPlan endPlan(
     viewHeight: screen.height - endFoot - boardTop,
     nameLine: 17.6 * scale,
     roleLine: 14.4 * scale,
+    wordLine: 15.4 * scale,
     measure: (kind, text) => measure(kind, text) * scale,
   );
 }

@@ -140,6 +140,69 @@ class VoteTag extends StatelessWidget {
   }
 }
 
+/// One word on a tag of bone paper, the vote tag's shape and hole with no
+/// sigil: "Again" and "Away" on an end card, in the small name face (14), and
+/// a guest's "Play again" once they have marked it, in its button's own type.
+/// It fills the box it is given, the word in the middle of what its hole
+/// leaves, set smaller where the box is short and never cut. On a plain
+/// screen it is the word alone.
+class WordTag extends StatelessWidget {
+  const WordTag({super.key, required this.word, this.style});
+
+  final String word;
+
+  /// The word's type, its colour the paper's ink; the small name face when
+  /// null.
+  final TextStyle? style;
+
+  /// How much wider a tag is than its word: its point and hole, the gaps
+  /// and its paper's end (`EndMetrics.wordApron`).
+  static const apron = Space.sm + VoteTag.hole + Space.xs + Space.sm;
+
+  @override
+  Widget build(BuildContext context) {
+    final paper = context.dress.isPaper;
+    final type = style ?? context.skin.typography.nameSmall;
+    final ink = type.copyWith(
+      color: paper
+          ? PaperPiece.inkOf(context, PaperPart.scrap)
+          : context.ground.text,
+    );
+    final text = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(word, maxLines: 1, softWrap: false, style: ink),
+    );
+    if (!paper) return Center(child: text);
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: PaperPiece.fillOf(context, PaperPart.scrap),
+        shape: const _TagShape(),
+        shadows: context.ground.elevation.card.boxShadowsLeaning(
+          PaperLight.of(context),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: VoteTag.hole,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.ground.ground,
+                ),
+              ),
+            ),
+            const SizedBox(width: Space.xs),
+            Expanded(child: Center(child: text)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A tag's outline: square at the right, its left end cut to a point.
 class _TagShape extends ShapeBorder {
   const _TagShape();
