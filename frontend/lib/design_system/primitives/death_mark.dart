@@ -43,6 +43,12 @@ abstract final class DeathMark {
   /// How far the ribbon is turned.
   static const ribbonTurn = 14 * math.pi / 180;
 
+  /// The paper behind the ribbon, this much larger than it.
+  static const ribbonBacking = 1.16;
+
+  /// How far the ribbon's shadow falls (down, and sideways by the light).
+  static const ribbonShadow = 2.5;
+
   /// Where the ribbon lies for a card at [card], whose portrait is
   /// [portraitWidth] wide: pinned on the top right corner, mostly outside it.
   static Rect ribbonRect(Rect card, double portraitWidth) {
@@ -128,10 +134,16 @@ class DeathRibbon extends StatelessWidget {
               children: [
                 if (paper) ...[
                   Transform.translate(
-                    offset: Offset(lean * 2.5, 2.5),
+                    offset: Offset(
+                      lean * DeathMark.ribbonShadow,
+                      DeathMark.ribbonShadow,
+                    ),
                     child: copy(context.ground.shadow),
                   ),
-                  Transform.scale(scale: 1.16, child: copy(skin.paper.paper)),
+                  Transform.scale(
+                    scale: DeathMark.ribbonBacking,
+                    child: copy(skin.paper.paper),
+                  ),
                 ],
                 ArtPicture(picture),
               ],

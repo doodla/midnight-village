@@ -9,15 +9,18 @@ payload is `contract_samples/` (`GET .../results/`, plus `/me/` for who you are 
 
 A notice board in the village square at dawn, lit by one lantern. A banner says who was hanged and whether you won;
 every player's card is pinned on it, the winners bigger and in the light, the hanged with a black ribbon, the votes
-as name tags under the card they chose. The owner (23 November 2026): small "What happened" and "Edit deck" scraps,
-with air between the scraps, the middle cards and the plaque.
+as name tags under the card they chose. The owner (23 November 2026): small scraps, with air between the scraps, the
+middle cards and the plaque. Its foot: "Leave" and "Play again" on every phone, no "Edit deck" (the deck is
+edited at the table, 02). The host's Play again takes the table back at once; a guest's marks them as wanting another
+game, and every phone sees the marks and who has left.
 
 ## 1. Rules that hold everywhere
 
 - **Three text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 12 role strips and the stamp.
 - **Names are 16 Gloock and are never cut.** A card is always as wide as its name needs.
 - **Contrast:** at least 4.5:1, measured on what is really behind the letters.
-- **One amber control: Play again,** on the host's phone only. A guest's phone has none.
+- **One amber control: Play again,** on the host's phone only. A guest's Play again is a scrap beside Leave.
+- **The host's Play again never waits on marks:** it works from the first frame, whoever is marked or gone.
 - **Touch targets:** at least 48 tall, even where the scrap looks smaller.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
   happened plays, the moon is the light.
@@ -35,6 +38,11 @@ with air between the scraps, the middle cards and the plaque.
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
 - A guest sees who starts the next game only while the host is at the table.
+- **The mark:** a guest's Play again sets or clears their mark, shown on the tap; a small wax mark with a tick on
+  their Play again and on the top left of their card's portrait, on every phone. Tapped again, it goes.
+- **Gone:** a player who leaves the table keeps their card, drained (no shadow, the portrait faded) and unmarked.
+- Marks and the gone follow the results body (`again`, `left`) and the socket's `again_mark` and `player_left`, on
+  every phone and after the app reopens. They never move a card: the plan is the result's alone.
 - Not shown: "Won", "Died", "Village", "Alone", "Werewolf team" (light, size, ribbon and red paper carry them), the
   vote count (the tags carry it), the server's `reason` text.
 
@@ -104,10 +112,12 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   knocks a beat apart; three, three.
 - **Nobody hanged:** `Haptics.light` once, as the banner unrolls.
 - **A skipped or reduce-motion reveal** fires one vibration as the board settles, if none had come yet; the knocks not yet come are not played.
-- **Never:** What happened and its steps, a scroll, Edit deck or Leave. **Play again:** as every main button.
+- **Never:** What happened and its steps, a scroll, Leave, or a guest's mark. **The host's Play again:** as every main
+  button.
 
 ## 10. Accessibility
 
 The banner first, as one sentence; then the board row by row in visual order, each card one node of 8 words or
-fewer; then the middle cards and the controls. Tags, twine, ribbon, seal, crows and the lantern are out of
-semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.
+fewer; then the middle cards and the controls. A card also says when its player wants to play again or has left the
+table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, mark, crows and the
+lantern are out of semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.

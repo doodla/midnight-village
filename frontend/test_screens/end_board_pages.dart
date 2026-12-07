@@ -62,6 +62,9 @@ Future<void> pumpEndBoard(
 /// guest is one too).
 const endGuestSeat = 2;
 
+/// Dev, the guest whose mark is on in `results_marked` and `results_left`.
+const endMarkedSeat = 3;
+
 /// Ten players with long names, a tie (the mocks' 1d and 1e).
 Map<String, dynamic> endTen() => widened(
   recordedResults('results_doppelganger'),
@@ -117,15 +120,28 @@ final endBoardEntries = <ScreenEntry>[
         host: false,
       ),
     ),
-    // Edit deck on its way: busy on its scrap, Play again waiting (the shell's
-    // own pages show Play again, Leave, "Not sent." and a refusal).
+    // The host's Leave on its way: busy on its scrap, Play again waiting
+    // (the shell's own pages show Play again, "Not sent." and a refusal).
     (
-      '12-end-edit-deck-busy',
+      '12-end-leave-busy',
+      (t) =>
+          pumpEndBoard(t, recordedResults('results_five'), busy: EndAct.leave),
+    ),
+    // Dev (seat 3) wants another game: his own Play again wears his mark, and
+    // so does his card on every phone.
+    (
+      '12-end-guest-marked',
       (t) => pumpEndBoard(
         t,
-        recordedResults('results_five'),
-        busy: EndAct.editDeck,
+        recordedResults('results_marked'),
+        viewer: endMarkedSeat,
+        host: false,
       ),
+    ),
+    // The host's phone: Dev marked, Fin gone from the table.
+    (
+      '12-end-marked-and-gone',
+      (t) => pumpEndBoard(t, recordedResults('results_left')),
     ),
     // The six-player Hunter game seen by the Hunter (his seal beside the slip).
     (
@@ -155,10 +171,10 @@ final endBoardEntries = <ScreenEntry>[
       build: build,
       playerScreen: true,
       sweep: switch (id) {
-        '12-end-guest' => endBoardGuestSweep,
-        '12-end-edit-deck-busy' => SweepPlan(
+        '12-end-guest' || '12-end-guest-marked' => endBoardGuestSweep,
+        '12-end-leave-busy' => SweepPlan(
           main: const MainAction.none(
-            'Edit deck is on its way: Play again waits for it',
+            'Leave is on its way: Play again waits for it',
           ),
           mustSee: endBoardSweep.mustSee,
           apart: endBoardSweep.apart,
@@ -178,6 +194,20 @@ final endBoardEntries = <ScreenEntry>[
     playerScreen: true,
     textScale: 1.6,
     sweep: endBoardSweep,
+  ),
+  // A guest's marked Play again, Leave and who starts the next game at 1.6.
+  ScreenEntry(
+    '12-end-guest-marked-text-1.6',
+    mock: null,
+    build: (t) => pumpEndBoard(
+      t,
+      recordedResults('results_marked'),
+      viewer: endMarkedSeat,
+      host: false,
+    ),
+    playerScreen: true,
+    textScale: 1.6,
+    sweep: endBoardGuestSweep,
   ),
 ];
 
@@ -235,9 +265,10 @@ final endBoardScrolledSweep = SweepPlan(
   ],
 );
 
-/// A guest's end board: the host deals next, no Play again.
+/// A guest's end board: who starts the next game; a guest's Play again is a
+/// scrap that marks them, no amber.
 final endBoardGuestSweep = SweepPlan(
-  main: const MainAction.none('a guest waits for the host to deal again'),
+  main: const MainAction.none('a guest marks; the host deals again'),
   mustSee: endBoardSweep.mustSee,
   apart: endBoardSweep.apart,
   rules: endBoardSweep.rules,

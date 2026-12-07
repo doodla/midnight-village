@@ -22,11 +22,12 @@ import 'end_night_foot.dart';
 import 'end_reveal.dart';
 
 // The foot of the end board, on the cobbles, under the board's window: "What
-// happened" and the three cards nobody held on a row; then, for the host,
-// "Edit deck" and the amber "Play again", and for a guest "Leave" and who
-// starts the next game. Its rows are as tall as what is in them, measured at the phone's
-// text size, and its air is less on a short phone; the board's window is what
-// is left above it. Its torn lip lies over the board's foot.
+// happened" and the three cards nobody held on a row; then "Leave" and "Play
+// again" on every phone: the host's the amber plaque, a guest's a scrap that
+// sets and clears their mark, with who starts the next game. Its rows are as
+// tall as what is in them, measured at the phone's text size, and its air is
+// less on a short phone; the board's window is what is left above it. Its torn
+// lip lies over the board's foot.
 
 /// The middle cards' portrait, the least a middle card is wide, and the paper
 /// beside its role's tab (the tab is the role and 5 each side).
@@ -38,11 +39,10 @@ const _middleRoom = 2 * BoardCard.stripPad + 2;
 const _middleApart = 3.0;
 const _middleTurn = 1.5 * math.pi / 180;
 const _whatHappenedTurn = -3 * math.pi / 180;
-const _editTurn = 2 * math.pi / 180;
 
 /// What a control at the foot asks for: the one on its way shows busy, and
 /// the others take no second request.
-enum EndAct { playAgain, editDeck, leave }
+enum EndAct { playAgain, leave }
 
 class EndFootBand extends StatelessWidget {
   const EndFootBand({
@@ -52,9 +52,10 @@ class EndFootBand extends StatelessWidget {
     required this.screenHeight,
     required this.busy,
     required this.onWhatHappened,
-    required this.onEditDeck,
     required this.onPlayAgain,
     required this.onLeave,
+    this.marked = false,
+    this.onMark,
     this.failure,
     this.onTryAgain,
   });
@@ -69,9 +70,17 @@ class EndFootBand extends StatelessWidget {
   final RequestFailure? failure;
   final VoidCallback? onTryAgain;
   final VoidCallback onWhatHappened;
-  final VoidCallback onEditDeck;
+
+  /// The host's "Play again": the table goes back to waiting, whoever is
+  /// marked.
   final VoidCallback onPlayAgain;
   final VoidCallback onLeave;
+
+  /// A guest's own mark is on: their "Play again" wears it.
+  final bool marked;
+
+  /// A guest's "Play again": sets or clears their mark.
+  final VoidCallback? onMark;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +119,13 @@ class EndFootBand extends StatelessWidget {
                 builder: (context, box) => _firstRow(context, box.maxWidth),
               ),
               SizedBox(height: between),
-              foot.host ? _hostRow(context) : _guestRow(context),
+              if (foot.host)
+                _hostRow(context)
+              else
+                LayoutBuilder(
+                  builder: (context, box) =>
+                      _guestRows(context, box.maxWidth, between),
+                ),
             ],
           ),
         ),
@@ -165,21 +180,24 @@ class EndFootBand extends StatelessWidget {
     );
   }
 
+  /// "Leave" for the host's phone and this phone's alike: the table goes on
+  /// without it.
+  Widget _leave() => PaperScrap(
+    label: EndCopy.leave,
+    onTap: onLeave,
+    pinned: false,
+    sends: true,
+    busy: busy == EndAct.leave,
+  );
+
+  /// "Leave", then the amber "Play again" across the rest of the row.
   Widget _hostRow(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: [
-      Transform.rotate(
-        angle: _editTurn,
-        child: PaperScrap(
-          label: EndCopy.editDeck,
-          onTap: onEditDeck,
-          sends: true,
-          busy: busy == EndAct.editDeck,
-        ),
-      ),
+      _leave(),
       const SizedBox(width: Space.md),
       Expanded(
-        // Busy stays a live look; while Edit deck is on its way it says so.
+        // Busy stays a live look; while Leave is on its way it says so.
         child: busy == null || busy == EndAct.playAgain
             ? PrimaryButton(
                 label: EndCopy.playAgain,
@@ -196,32 +214,58 @@ class EndFootBand extends StatelessWidget {
     ],
   );
 
-  /// "Leave", and beside it in plain words who starts the next game (not a control).
-  Widget _guestRow(BuildContext context) {
+  /// "Leave" and "Play again" (the mark), and in plain words who starts the
+  /// next game (no control): beside them when it fits on one line, else on
+  /// its own row above them.
+  Widget _guestRows(BuildContext context, double width, double between) {
+    final row = <Widget>[
+      _leave(),
+      const SizedBox(width: Space.md),
+      PaperScrap(
+        label: EndCopy.playAgain,
+        onTap: onMark ?? () {},
+        pinned: false,
+        sends: true,
+        marked: marked,
+      ),
+    ];
+    final host = foot.hostName;
+    if (host == null) return Row(children: row);
     final type = context.skin.typography;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final words = EndCopy.hostDealsNext.fill({'host': host});
+    final style = type.name.copyWith(color: context.ground.text);
+    final line = Text(words, style: style);
+    final room =
+        width -
+        2 * Space.md -
+        _sendingWidth(context, EndCopy.leave) -
+        _sendingWidth(context, EndCopy.playAgain);
+    if (_textWidth(context, words, style) <= room) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ...row,
+          const SizedBox(width: Space.md),
+          Expanded(child: line),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PaperScrap(
-          label: EndCopy.leave,
-          onTap: onLeave,
-          pinned: false,
-          sends: true,
-          busy: busy == EndAct.leave,
-        ),
-        const SizedBox(width: Space.md),
-        if (foot.hostName case final host?)
-          Expanded(
-            child: Text(
-              EndCopy.hostDealsNext.fill({'host': host}),
-              style: type.name.copyWith(color: context.ground.text),
-            ),
-          )
-        else
-          const Spacer(),
+        line,
+        SizedBox(height: between),
+        Row(children: row),
       ],
     );
   }
+
+  /// How wide an unpinned scrap that sends is: its words, its padding, its
+  /// end room.
+  static double _sendingWidth(BuildContext context, String label) =>
+      _textWidth(context, label, context.skin.typography.name) +
+      Space.md +
+      PaperScrap.busyRoom;
 
   /// How wide a pinned scrap of [label] is: its widest line, its padding,
   /// its pin.

@@ -121,9 +121,10 @@ void main() {
 
       // Sent, not answered: nothing is live.
       await pressLikeAFinger(tester, find.text(EndCopy.playAgain));
-      await pressLikeAFinger(tester, find.text(EndCopy.editDeck));
+      await pressLikeAFinger(tester, find.text(EndCopy.leave));
       await s.settle(tester);
       expect(_posts(s, 'play-again'), 1, reason: 'never sent twice');
+      expect(_posts(s, 'leave'), 0, reason: 'nothing else is live');
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).busy,
         isTrue,
@@ -152,18 +153,19 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('Edit deck shows busy on itself, not on Play again', (
+    testWidgets('the host\'s Leave shows busy on itself, not on Play again', (
       tester,
     ) async {
       final s = await _end(tester);
-      final path = '/lobbies/${_code(s)}/play-again/';
+      final path = '/lobbies/${_code(s)}/leave/';
       s.http.answer(
         'POST',
         path,
-        ContractSamples.load('http/lobby/play_again'),
+        ContractSamples.load('http/lobby/leave_not_member'),
+        status: 400,
       );
       s.http.hold(method: 'POST', path: path);
-      await pressLikeAFinger(tester, find.text(EndCopy.editDeck));
+      await pressLikeAFinger(tester, find.text(EndCopy.leave));
       await s.settle(tester);
       expect(
         find.descendant(

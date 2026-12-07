@@ -13,6 +13,7 @@ class LiveGame {
     this.tableClosed = false,
     this.fetchFailing = false,
     this.outcomeFailing = false,
+    this.againTap,
   });
 
   /// The last `/me/` the server sent.
@@ -43,6 +44,17 @@ class LiveGame {
   /// The end board waits (`EndWaiting`) until [outcome] arrives.
   final bool outcomeFailing;
 
+  /// This phone's own "Play again" mark as tapped, shown before the server
+  /// has it ([LiveGameNotifier.setAgain]); null once it has answered.
+  final bool? againTap;
+
+  /// The end board's marks: the results' with this phone's own tap on them.
+  EndMarks marksFor(int viewerId) {
+    final marks = outcome?.marks ?? EndMarks.none;
+    final tap = againTap;
+    return tap == null ? marks : marks.withAgain(viewerId, tap);
+  }
+
   /// What the screens show: `/me/` with this phone's taps on it. Everything
   /// the table can see on this phone changes on the tap, never on the
   /// answer.
@@ -65,22 +77,26 @@ class LiveGame {
           other.server == server &&
           other.outbox == outbox &&
           other.outcome == outcome &&
+          other.outcome?.marks == outcome?.marks &&
           mapEquals(other.presence, presence) &&
           other.hostNotice == hostNotice &&
           other.tableClosed == tableClosed &&
           other.fetchFailing == fetchFailing &&
-          other.outcomeFailing == outcomeFailing;
+          other.outcomeFailing == outcomeFailing &&
+          other.againTap == againTap;
 
   @override
   int get hashCode => Object.hash(
     server,
     outbox,
     outcome,
+    outcome?.marks,
     Object.hashAllUnordered(presence.entries.map((e) => (e.key, e.value))),
     hostNotice,
     tableClosed,
     fetchFailing,
     outcomeFailing,
+    againTap,
   );
 
   LiveGame copyWith({
@@ -93,6 +109,8 @@ class LiveGame {
     bool? tableClosed,
     bool? fetchFailing,
     bool? outcomeFailing,
+    bool? againTap,
+    bool clearAgainTap = false,
   }) => LiveGame._(
     server: server ?? this.server,
     outbox: outbox ?? this.outbox,
@@ -102,5 +120,6 @@ class LiveGame {
     tableClosed: tableClosed ?? this.tableClosed,
     fetchFailing: fetchFailing ?? this.fetchFailing,
     outcomeFailing: outcomeFailing ?? this.outcomeFailing,
+    againTap: clearAgainTap ? null : againTap ?? this.againTap,
   );
 }

@@ -286,6 +286,13 @@ class LiveGameNotifier extends _$LiveGameNotifier
     _outcomeTimer ??= Timer(Duration.zero, _loadOutcome);
   }
 
+  /// The results held are read again (their marks may have moved unheard).
+  @override
+  void _reloadOutcome() {
+    if (state.value?.outcome == null || _outcomeOut) return;
+    _outcomeTimer ??= Timer(Duration.zero, _loadOutcome);
+  }
+
   /// A read of the results is out (a beat asking again waits for it).
   bool _outcomeOut = false;
 

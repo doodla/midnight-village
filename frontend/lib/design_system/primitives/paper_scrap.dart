@@ -8,21 +8,24 @@ import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import 'busy_glow.dart';
 import 'fit_line.dart';
+import 'paper_mark.dart';
 import 'paper_pin.dart';
 import 'paper_piece.dart';
 
 export '../copy/copy.dart' show Words;
 
 /// A scrap of bone paper pinned to a board, and tapped as a whole: "What
-/// happened", "Edit deck", "Leave". Its paper is [paperHeight] tall (more where
-/// its words take two lines) and the finger's target is [touchHeight] tall,
-/// the paper and an invisible margin round it, so a scrap that looks 40 is hit
-/// at 48. The words are in the name face (16), never cut: they are set smaller
-/// or on two lines between words. It is a [PaperPiece] (part scrap), with the
-/// skin's flat pin through its top left; on a plain screen it is its words in
-/// the ground's ink, with the same target. A finger presses it from the frame
-/// it lands (`Pressable`): the paper sinks into its shadow; plain, the words
-/// dim as a quiet word's do.
+/// happened", "Leave", a guest's "Play again". Its paper is [paperHeight] tall
+/// (more where its words take two lines) and the finger's target is
+/// [touchHeight] tall, the paper and an invisible margin round it, so a scrap
+/// that looks 40 is hit at 48. The words are in the name face (16), never cut:
+/// they are set smaller or on two lines between words. It is a [PaperPiece]
+/// (part scrap), with the skin's flat pin through its top left; on a plain
+/// screen it is its words in the ground's ink, with the same target. A finger
+/// presses it from the frame it lands (`Pressable`): the paper sinks into its
+/// shadow; plain, the words dim as a quiet word's do. A scrap that is a mark to
+/// set and clear ([marked] not null) wears the [PaperMark] in its end room
+/// while it is on, so the mark never changes its size.
 class PaperScrap extends StatelessWidget {
   const PaperScrap({
     super.key,
@@ -33,7 +36,9 @@ class PaperScrap extends StatelessWidget {
     this.width,
     this.sends = false,
     this.busy = false,
-  }) : assert(!busy || sends, 'a scrap that can be busy is one that sends');
+    this.marked,
+  }) : assert(!busy || sends, 'a scrap that can be busy is one that sends'),
+       assert(marked == null || sends, 'a mark is kept in the end room');
 
   /// The words. A break the caller wants is a newline.
   final Words label;
@@ -47,6 +52,10 @@ class PaperScrap extends StatelessWidget {
   /// are lit at their edge, [BusyGlow.around]), the words stay in their place
   /// in their full ink, and a tap does nothing.
   final bool busy;
+
+  /// A mark this scrap sets and clears: on ([PaperMark] in its end room),
+  /// off, or null for a scrap that is no mark.
+  final bool? marked;
 
   /// Seeds the tear and the tilt (the label when null).
   final Object? id;
@@ -79,6 +88,7 @@ class PaperScrap extends StatelessWidget {
         pinned: pinned && context.dress.isPaper,
         endRoom: sends ? busyRoom : Space.md,
         lit: busy,
+        marked: marked ?? false,
       ),
     );
     final tap = busy ? null : onTap;
@@ -86,6 +96,7 @@ class PaperScrap extends StatelessWidget {
       button: true,
       label: label.replaceAll('\n', ' '),
       value: busy ? SpokenCopy.working : null,
+      toggled: marked,
       excludeSemantics: true,
       onTap: tap,
       child: Pressable(
@@ -137,8 +148,8 @@ Widget _lit(BuildContext context, bool busy, Widget words) {
 }
 
 /// A slip of bone paper that says something and is no control: the words of a
-/// step, "{host} deals next.", a number on a twine. Pinned when it is on a
-/// board, loose when it is not. Its words are in the name face, never cut.
+/// step, "{host} starts the next game.", a number on a twine. Pinned when it is
+/// on a board, loose when it is not. Its words are in the name face, never cut.
 class PaperSlip extends StatelessWidget {
   const PaperSlip({
     super.key,
@@ -190,6 +201,7 @@ class _Words extends StatelessWidget {
     this.maxLines,
     this.endRoom = Space.md,
     this.lit = false,
+    this.marked = false,
   });
 
   final String label;
@@ -201,6 +213,10 @@ class _Words extends StatelessWidget {
 
   /// The padding at its end: more on a scrap that sends.
   final double endRoom;
+
+  /// The mark, in the end room: navy wax with a bone tick on the paper (as
+  /// a seal's, to stand off bone), the ground's own on a plain screen.
+  final bool marked;
 
   @override
   Widget build(BuildContext context) {
@@ -239,16 +255,31 @@ class _Words extends StatelessWidget {
         ),
       ),
     );
-    if (!pinned) return body;
+    final ground = context.ground;
+    final mark = Positioned(
+      right: Space.sm,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: PaperMark(
+          size: PaperMarkCorner.size,
+          color: paper ? ground.onMark : null,
+          onColor: paper ? ground.mark : null,
+        ),
+      ),
+    );
+    if (!pinned && !marked) return body;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         body,
-        Positioned(
-          left: Space.xs,
-          top: Space.xs,
-          child: PaperPin(ink: PaperPiece.inkOf(context, PaperPart.scrap)),
-        ),
+        if (marked) mark,
+        if (pinned)
+          Positioned(
+            left: Space.xs,
+            top: Space.xs,
+            child: PaperPin(ink: PaperPiece.inkOf(context, PaperPart.scrap)),
+          ),
       ],
     );
   }

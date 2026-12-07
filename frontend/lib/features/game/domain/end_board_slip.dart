@@ -103,11 +103,11 @@ Rect placeSlip({
 }
 
 /// The hard rule (spec 1 and 2), on a whole board: no card lies on another;
-/// what hangs on a card (its dealt card, ribbon, seal, pin and tags) covers no
-/// other card and no other card's tag, and a tag, seal or ribbon not its own
-/// card's name; the Hunter's slip covers no name, tag, seal or ribbon and no
-/// card but the two it hangs between. A step of `EndFit` that breaks it is
-/// not taken.
+/// what hangs on a card (its dealt card, ribbon, seal, mark, pin and tags)
+/// covers no other card and no other card's tag, and a tag, seal, mark or
+/// ribbon not its own card's name; the Hunter's slip covers no name, tag, seal
+/// or ribbon and no card but the two it hangs between. A step of `EndFit` that
+/// breaks it is not taken.
 bool coversNothing(EndBoardPlan plan) {
   final cards = plan.cards;
   for (final a in cards) {
@@ -116,9 +116,15 @@ bool coversNothing(EndBoardPlan plan) {
       a.ribbonRect,
       a.sealRect,
       a.pin,
+      if (!a.noOne) a.markRect,
       ...a.tags.map((t) => t.rect),
     ].nonNulls;
-    for (final t in [a.ribbonRect, a.sealRect, ...a.tags.map((t) => t.rect)]) {
+    for (final t in [
+      a.ribbonRect,
+      a.sealRect,
+      if (!a.noOne) a.markRect,
+      ...a.tags.map((t) => t.rect),
+    ]) {
       if (t != null && t.overlaps(a.nameText)) return false;
     }
     for (final b in cards) {

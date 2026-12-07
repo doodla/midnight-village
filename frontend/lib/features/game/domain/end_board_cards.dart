@@ -132,13 +132,32 @@ class EndCard {
     EndMetrics.portraitHeight(portraitWidth),
   );
 
+  /// Where the "Play again" mark is pressed when it is on: on the portrait's
+  /// top left, clear of the name, the seal and the ribbon. Derived, so a
+  /// mark set or cleared never moves anything.
+  Rect get markRect => Rect.fromLTWH(
+    portrait.left + EndMetrics.markIn,
+    portrait.top + EndMetrics.markIn,
+    EndMetrics.mark,
+    EndMetrics.mark,
+  );
+
   /// The card as it lies tilted, as a box: its corners turned for real.
   Rect get leaned => EndMetrics.leaned(rect, angle);
 
-  /// The box the ribbon fills as drawn: turned by its own turn and the card's.
-  Rect? get ribbonDrawn => ribbonRect == null
-      ? null
-      : EndMetrics.leaned(ribbonRect!, EndMetrics.ribbonTurn + angle);
+  /// The box the ribbon fills as drawn: its paper backing turned by its own
+  /// turn (the card's is not its), and its shadow round that.
+  Rect? get ribbonDrawn => switch (ribbonRect) {
+    null => null,
+    final r => EndMetrics.leaned(
+      Rect.fromCenter(
+        center: r.center,
+        width: r.width * EndMetrics.ribbonBacking,
+        height: r.height * EndMetrics.ribbonBacking,
+      ),
+      EndMetrics.ribbonTurn,
+    ).inflate(EndMetrics.ribbonShadow),
+  };
 
   /// Everything of this card: the card, what is pinned to it and its strand.
   Rect get reach {
@@ -177,13 +196,15 @@ class EndFoot {
     required this.hostName,
   });
 
-  /// The host: "Edit deck" and "Play again"; a guest: "Leave".
+  /// Whose foot: the host's amber "Play again" or a guest's mark (both with
+  /// "Leave").
   final bool host;
 
   /// There is a night to replay (the results carry its timeline).
   final bool whatHappened;
 
-  /// A guest's "{host} deals next.": null when the host is not at the table.
+  /// A guest's line of who starts the next game: null when the host is
+  /// not at the table.
   final String? hostName;
 }
 

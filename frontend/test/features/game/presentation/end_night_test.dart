@@ -362,10 +362,10 @@ void main() {
     expect(night.step, 2);
   });
 
-  testWidgets('at night "Play again" and "Edit deck" take a real touch', (
+  testWidgets('at night "Play again" and "Leave" take a real touch', (
     tester,
   ) async {
-    var played = 0, edited = 0;
+    var played = 0, left = 0;
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -373,12 +373,12 @@ void main() {
       tester,
       recordedResults('results'),
       onPlayAgain: () => played++,
-      onEditDeck: () => edited++,
+      onLeave: () => left++,
     );
     await _tapScrap(tester, EndCopy.whatHappened);
     await _done(tester);
     await _tapBoard(tester);
-    for (final label in [EndCopy.playAgain, EndCopy.editDeck]) {
+    for (final label in [EndCopy.playAgain, EndCopy.leave]) {
       final at = tester.getCenter(find.text(label).first);
       final finger = await tester.startGesture(at);
       await tester.pump(const Duration(milliseconds: 80));
@@ -386,7 +386,7 @@ void main() {
       await tester.pump();
     }
     expect(played, 1);
-    expect(edited, 1);
+    expect(left, 1);
   });
 
   testWidgets('the first time, "Go on" until the first tap, and never again '

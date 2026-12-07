@@ -29,9 +29,11 @@ import '../../domain/end_story.dart';
 import '../../domain/game_outcome.dart';
 import '../../domain/outcome_view.dart' show endSeatsOf;
 export 'end_board_window.dart' show EndBoardWindow;
+export 'end_cards.dart' show EndMarksScope;
 export 'end_foot.dart' show EndAct;
 
 import 'end_board_window.dart';
+import 'end_cards.dart' show EndMarksScope;
 import 'end_foot.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
@@ -54,7 +56,9 @@ part 'end_board_sky.dart';
 ///
 /// Built from the results alone (what this phone's player may see is exactly
 /// what the results body gives), who this phone's player is ([viewerId]), and
-/// who is host.
+/// who is host. Who wants another game and who has left ([marks]) are worn
+/// on the cards and on this phone's "Play again"; they never move a card, so
+/// the plan is not made again for them.
 ///
 /// With [reveal] (the results arrived while this phone was in the game) the
 /// board plays its reveal once (`revealOf`, section 8 of the spec): face down
@@ -78,9 +82,10 @@ class EndBoardView extends StatefulWidget {
     required this.isHost,
     required this.hostName,
     this.onWhatHappened,
-    required this.onEditDeck,
     required this.onPlayAgain,
     required this.onLeave,
+    this.marks = EndMarks.none,
+    this.onMark,
     this.busy,
     this.failure,
     this.onTryAgain,
@@ -98,9 +103,14 @@ class EndBoardView extends StatefulWidget {
   /// next." (null: not said).
   final String? hostName;
   final VoidCallback? onWhatHappened;
-  final VoidCallback onEditDeck;
   final VoidCallback onPlayAgain;
   final VoidCallback onLeave;
+
+  /// The marks as they stand now, this phone's own tap on them.
+  final EndMarks marks;
+
+  /// A guest's "Play again": sets or clears their mark.
+  final VoidCallback? onMark;
 
   /// The control whose request is on its way: it shows busy, and the others
   /// take no second request.
@@ -284,16 +294,19 @@ class _EndBoardViewState extends State<EndBoardView>
     final fade = _fade;
     return EndNightScope(
       night: _night,
-      child: EndRevealScope(
-        driver: _settled ? null : _driver,
-        child: Listener(
-          // A touch anywhere settles the reveal; it is no button of its own,
-          // and the controls under it take the same touch.
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => _settle(),
-          child: fade == null
-              ? page
-              : FadeTransition(opacity: fade, child: page),
+      child: EndMarksScope(
+        marks: widget.marks,
+        child: EndRevealScope(
+          driver: _settled ? null : _driver,
+          child: Listener(
+            // A touch anywhere settles the reveal; it is no button of its own,
+            // and the controls under it take the same touch.
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => _settle(),
+            child: fade == null
+                ? page
+                : FadeTransition(opacity: fade, child: page),
+          ),
         ),
       ),
     );
@@ -419,9 +432,10 @@ class _EndBoardViewState extends State<EndBoardView>
                   failure: widget.failure,
                   onTryAgain: widget.onTryAgain,
                   onWhatHappened: _whatHappened,
-                  onEditDeck: widget.onEditDeck,
                   onPlayAgain: widget.onPlayAgain,
                   onLeave: widget.onLeave,
+                  marked: widget.marks.marked(widget.viewerId),
+                  onMark: widget.onMark,
                 ),
               ),
             ],

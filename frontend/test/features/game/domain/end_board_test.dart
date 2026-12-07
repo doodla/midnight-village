@@ -509,9 +509,35 @@ void main() {
     });
   });
 
+  group('the mark', () {
+    for (final (name, plan) in everyEndPlan()) {
+      test('on the portrait, clear of the name, seal, ribbon: $name', () {
+        for (final card in plan.cards.where((c) => !c.noOne)) {
+          final mark = card.markRect;
+          expect(
+            card.portrait.contains(mark.topLeft) &&
+                card.portrait.contains(mark.bottomRight),
+            isTrue,
+            reason: '${card.name}: $mark in ${card.portrait}',
+          );
+          for (final part in [
+            card.nameText,
+            card.sealRect,
+            card.ribbonDrawn,
+            card.dealtRect,
+          ]) {
+            if (part != null) {
+              expect(mark.overlaps(part), isFalse, reason: card.name);
+            }
+          }
+        }
+      });
+    }
+  });
+
   group('the foot', () {
-    test('the host has What happened, Edit deck, Play again; a guest has '
-        'Leave and who starts the next game', () {
+    test('the host has What happened, Leave, Play again; a guest has Leave, '
+        'their mark and who starts the next game', () {
       final host = endPlan(recordedResults('results'), host: true);
       expect(host.foot.host, isTrue);
       expect(host.foot.whatHappened, isTrue);

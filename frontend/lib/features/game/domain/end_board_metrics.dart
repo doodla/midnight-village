@@ -97,6 +97,11 @@ abstract final class EndMetrics {
   static const sealHang = 14.0;
   static const sealDown = 0.44;
 
+  /// A guest's "Play again" mark on their own card: the wax this wide, on
+  /// the portrait's top left, this far in.
+  static const mark = 20.0;
+  static const markIn = 3.0;
+
   static const pin = 10.0;
   static const pinIn = 8.0;
   static const pinUp = 6.0;
@@ -141,6 +146,11 @@ abstract final class EndMetrics {
 
   /// How far the ribbon is turned on its card (`DeathMark.ribbonTurn`).
   static const ribbonTurn = 14 * math.pi / 180;
+
+  /// The ribbon's paper backing and shadow (`DeathMark.ribbonBacking`,
+  /// `DeathMark.ribbonShadow`): part of what it covers.
+  static const ribbonBacking = 1.16;
+  static const ribbonShadow = 2.5;
 
   // ---- The board (spec 2 and 3), x from the board's left edge.
   /// The board is the screen's width less this (2 each side).

@@ -66,7 +66,12 @@ class BoardCard extends StatelessWidget {
     this.semantics,
     this.picture,
     this.decodeAt,
+    this.gone = false,
   });
+
+  /// The player has left the table: the portrait drained and dark, the card
+  /// flat on the board (no shadow); the name and the strip in their full ink.
+  final bool gone;
 
   /// The portrait decoded for this box whatever its size (a held face's
   /// cards: the one decoded ahead of the reveal); null: as drawn.
@@ -163,10 +168,15 @@ class BoardCard extends StatelessWidget {
         ? context.ground.elevation.selected
         : context.ground.elevation.card;
     final lean = light?.leanFor(rect) ?? PaperLight.of(context);
-    final shadows = light == null
+    final shadows = gone
+        ? null
+        : light == null
         ? elevation.boxShadowsLeaning(lean)
         : paperShadows(light, rect, elevation);
     final loser = paper == BoardPaper.loser || paper == BoardPaper.werewolfLost;
+    final (keep, dark) = gone
+        ? (parts.goneKeep, parts.goneDark)
+        : (parts.loserKeep, parts.loserDark);
     Widget portrait =
         picture ??
         ArtPicture(
@@ -174,14 +184,14 @@ class BoardCard extends StatelessWidget {
           focus: portraitFocus,
           decodeAt: decodeAt,
         );
-    if (loser) {
+    if (loser || gone) {
       portrait = ColorFiltered(
         colorFilter: ColorFilter.mode(
-          parts.boardShade.withValues(alpha: 1 - parts.loserDark),
+          parts.boardShade.withValues(alpha: 1 - dark),
           BlendMode.srcATop,
         ),
         child: ColorFiltered(
-          colorFilter: parts.desaturate(parts.loserKeep),
+          colorFilter: parts.desaturate(keep),
           child: portrait,
         ),
       );

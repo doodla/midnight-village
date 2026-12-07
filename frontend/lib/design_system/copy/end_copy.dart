@@ -46,7 +46,6 @@ abstract final class EndCopy {
   /// (two words; on two lines where one leaves no room).
   static const backToResult = Words._('The result');
   static const backToResultTwoLines = Words._('The\nresult');
-  static const editDeck = Words._('Edit deck');
   static const playAgain = Words._('Play again');
   static const leave = CommonCopy.leave;
   static const hostDealsNext = Template('{host} starts the next game.');
@@ -67,6 +66,11 @@ abstract final class EndCopy {
   static const hangedStamp = Words._('HANGED');
   static const diedWord = Words._('Died.');
   static const wonWord = Words._('Won.');
+
+  /// A card whose player has marked "Play again", and one whose player has
+  /// left the table (the mark and the drained card, said).
+  static const againWord = Words._('Wants to play again.');
+  static const leftWord = Words._('Left the table.');
   static const votes = Template('Votes: {names}.');
   static const middle = Template('Middle cards: {roles}.');
 }

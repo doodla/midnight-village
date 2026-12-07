@@ -243,7 +243,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **10: the end board**
 - Who was hanged and whether you won; `docs/specs/frontend/end-board.md` wins for this screen.
-- Pass: host says `EndCopy.playAgain`; guest says "Wait or Leave".
+- Pass: host says `EndCopy.playAgain`; guest says "Mark Play again, or Leave"; every phone sees who is marked.
 
 ### Banners and errors (6 words maximum each)
 
