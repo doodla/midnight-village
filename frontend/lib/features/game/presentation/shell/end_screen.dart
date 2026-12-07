@@ -106,7 +106,6 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     if (_pending.busy) return;
     _act = act;
     final container = ProviderScope.containerOf(context, listen: false);
-    // This phone's own play again takes it to the table, story or not.
     if (act != EndAct.leave) _story(open: false);
     final notifier = ref.read(liveGameProvider(widget.gameId).notifier);
     unawaited(
@@ -130,7 +129,6 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     );
   }
 
-  /// What happened opens or closes on this board ([LocalStepsNotifier]).
   void _story({required bool open}) {
     final code = widget.game?.me.lobbyCode;
     if (!mounted || code == null) return;
