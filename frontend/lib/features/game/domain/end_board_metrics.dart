@@ -107,6 +107,11 @@ abstract final class EndMetrics {
   /// paper's edges (`WordTag.apron`).
   static const wordLeast = 22.0;
   static const wordPad = 6.0;
+
+  /// Where the portrait is short, the tag's margin round its word shrinks to
+  /// this before the word is set smaller (so it stays above the reading
+  /// floor at large text).
+  static const wordPadLeast = 2.0;
   static const wordApron = 28.0;
 
   static double wordHeightFor(double wordLine) =>

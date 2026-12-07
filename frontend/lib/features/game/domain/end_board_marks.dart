@@ -12,9 +12,9 @@ import 'end_board_metrics.dart';
 
 /// The word tag on a card at [rect]: at its left, on the portrait's foot just
 /// above the role's strip, as tall as its word where the portrait has the
-/// room, else as tall as the room, and no wider than the card (the word set
-/// smaller); left of the seal where the seal hangs that low, over the card's
-/// left edge if it must.
+/// room, else as tall as the room (its paper's margin given up first, the
+/// word set smaller after), and no wider than the card; left of the seal
+/// where the seal hangs that low, over the card's left edge if it must.
 Rect wordOn(
   Rect rect, {
   required double header,
@@ -33,7 +33,7 @@ Rect wordOn(
   final h = math.max(0.0, math.min(word.height, bottom - top));
   final k = math.min(
     1.0,
-    (h - EndMetrics.wordPad) / (word.height - EndMetrics.wordPad),
+    (h - EndMetrics.wordPadLeast) / (word.height - EndMetrics.wordPad),
   );
   final w = math.min(
     rect.width - 2 * EndMetrics.wordIn,
