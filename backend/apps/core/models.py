@@ -138,6 +138,9 @@ class LobbyMember(models.Model):
     # When this member was noticed to have no open lobby socket (see
     # apps.core.presence); used only to decide host handover.
     disconnected_at = models.DateTimeField(null=True, blank=True)
+    # The member's "Play again" mark (apps.core.again): the id of the finished
+    # game it answers, "" for none, so it never shows on another game's board.
+    again_after = models.CharField(max_length=64, blank=True, default="", db_default="")
     joined_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

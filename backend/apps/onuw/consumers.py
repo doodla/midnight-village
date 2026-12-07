@@ -179,6 +179,22 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             }
         )
 
+    async def again_mark(self, event):
+        """Broadcast: at the end board, a player's "Play again" mark was set or
+        cleared (``apps.core.again``)."""
+        await self.send_json(
+            {
+                "type": "again_mark",
+                "player_id": event["player_id"],
+                "again": event["again"],
+            }
+        )
+
+    async def player_left(self, event):
+        """Broadcast: at the end board (the newest game is over), a player left
+        the table."""
+        await self.send_json({"type": "player_left", "player_id": event["player_id"]})
+
     async def own_view(self, event):
         """Private: this player's own view as a stage opens (``own_view``), sent to
         the player's own group. Forwarded only when it is this socket's player's

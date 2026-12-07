@@ -15,8 +15,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import again, practice
 from . import asked as ask
-from . import practice
 from .games import hooks_for, hooks_for_type
 from .lobbies import (
     LobbyFullError,
@@ -361,6 +361,7 @@ class LobbyLeaveView(APIView):
                         {"detail": "Lobby deleted."}, status=status.HTTP_200_OK
                     )
                 announce_lobby(locked)
+                again.tell_left(locked, request.user.id)
             channel_layer = get_channel_layer()
             if channel_layer is not None:
                 async_to_sync(channel_layer.group_send)(
@@ -382,6 +383,7 @@ class LobbyLeaveView(APIView):
 
                 member_leaving(locked, request.user.id)
             announce_lobby(locked)
+            again.tell_left(locked, request.user.id)
 
         # Broadcast player left event (only for non-host)
         channel_layer = get_channel_layer()
@@ -413,6 +415,34 @@ class LobbyPlayAgainView(APIView):
         except PlayAgainError as exc:
             return Response({"detail": exc.detail}, status=exc.status_code)
         return Response(data, status=status.HTTP_200_OK)
+
+
+class LobbyAgainView(APIView):
+    """A member's "Play again" mark on the end board: ``{"again": true | false}``
+    sets or clears it (a target: the same value twice is as once). Answers
+    ``{"player_id", "again"}`` as stored; the game's phones hear ``again_mark``.
+    400 ``bad_request`` (anything but a JSON bool); 403 ``not_in_lobby``; 404
+    unknown table; 409 ``wrong_stage`` unless the table's newest game is over and
+    the host has not reopened it (``apps.core.again``)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, code: str) -> Response:
+        body = request.data if isinstance(request.data, dict) else {}
+        value = body.get("again")
+        if type(value) is not bool:
+            return Response(
+                {"detail": "again must be true or false.", "code": "bad_request"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            stored = again.set_mark(code, cast(int, request.user.id), value)
+        except again.MarkError as refused:
+            return Response(
+                {"detail": refused.detail, "code": refused.code},
+                status=refused.status_code,
+            )
+        return Response(stored, status=status.HTTP_200_OK)
 
 
 class LobbyPracticeView(APIView):

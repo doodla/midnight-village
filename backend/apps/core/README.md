@@ -12,6 +12,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `games.py` | how a game plugs in: `GameHooks` per `Lobby.game_type`, registered from `AppConfig.ready` (ONUW: `backend/apps/onuw/hooks.py`) |
 | `lobbies.py` | joins, play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
 | `host.py` | host handover and the owner leaving |
+| `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
 | `presence.py`, `online.py` | socket rows with heartbeats; the players-at-tables count |
 | `timers.py`, `queue_worker.py` | durable timers (`ScheduledTimer`) and the Vercel Queues subscriber |
 | `effects.py`, `channel_layer.py` | after-commit sends, one batch per call |
