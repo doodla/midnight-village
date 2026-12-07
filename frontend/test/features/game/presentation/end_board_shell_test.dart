@@ -430,25 +430,28 @@ void main() {
       });
     }
 
-    testWidgets('a guest: who deals next and "Leave", no "Play again"; '
-        'Leave goes to 01', (tester) async {
-      final s = await _late(tester, recordedResults('results'));
-      expect(find.text('Ana deals next.'), findsOneWidget);
-      expect(find.text(EndCopy.playAgain), findsNothing);
-      expect(find.text(EndCopy.editDeck), findsNothing);
-      s.http.answer(
-        'POST',
-        '/lobbies/${_code(s)}/leave/',
-        ContractSamples.load('http/lobby/left'),
-      );
-      s
-        ..answerTable(ContractSamples.map('http/lobby/my_table_none'))
-        ..answerHome();
-      await _press(tester, find.text(EndCopy.leave));
-      await s.settle(tester);
-      expect(s.screenOn(tester), AppScreen.join);
-      await s.close(tester);
-    });
+    testWidgets(
+      'a guest: who starts the next game and "Leave", no "Play again"; '
+      'Leave goes to 01',
+      (tester) async {
+        final s = await _late(tester, recordedResults('results'));
+        expect(find.text('Ana starts the next game.'), findsOneWidget);
+        expect(find.text(EndCopy.playAgain), findsNothing);
+        expect(find.text(EndCopy.editDeck), findsNothing);
+        s.http.answer(
+          'POST',
+          '/lobbies/${_code(s)}/leave/',
+          ContractSamples.load('http/lobby/left'),
+        );
+        s
+          ..answerTable(ContractSamples.map('http/lobby/my_table_none'))
+          ..answerHome();
+        await _press(tester, find.text(EndCopy.leave));
+        await s.settle(tester);
+        expect(s.screenOn(tester), AppScreen.join);
+        await s.close(tester);
+      },
+    );
 
     testWidgets('What happened: the night on the board, "Go on" the first '
         'time, learned on this device by the first step', (tester) async {

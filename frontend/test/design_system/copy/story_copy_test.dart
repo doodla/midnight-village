@@ -26,7 +26,7 @@ void main() {
   );
 
   test('every form', () {
-    expect(line(StoryAct.dealt), 'The cards as dealt.');
+    expect(line(StoryAct.dealt), 'The cards at the start.');
     expect(
       line(StoryAct.werewolves, names: ['Cleo', 'Esme']),
       'Werewolves Cleo and Esme meet.',

@@ -511,7 +511,7 @@ void main() {
 
   group('the foot', () {
     test('the host has What happened, Edit deck, Play again; a guest has '
-        'Leave and who deals next', () {
+        'Leave and who starts the next game', () {
       final host = endPlan(recordedResults('results'), host: true);
       expect(host.foot.host, isTrue);
       expect(host.foot.whatHappened, isTrue);

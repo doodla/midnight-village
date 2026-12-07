@@ -193,7 +193,7 @@ void main() {
 
     testWidgets('a slip says something and takes no tap', (tester) async {
       _phone(tester);
-      await _pump(tester, const PaperSlip(label: 'Dev deals next.'));
+      await _pump(tester, const PaperSlip(label: 'Dev starts the next game.'));
       expect(
         find.descendant(
           of: find.byType(PaperSlip),
@@ -201,7 +201,10 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.bySemanticsLabel('Dev deals next.'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Dev starts the next game.'),
+        findsOneWidget,
+      );
     });
   });
 

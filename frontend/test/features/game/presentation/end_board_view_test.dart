@@ -156,16 +156,17 @@ void main() {
       expect(find.byType(PrimaryButton), findsOneWidget);
     });
 
-    testWidgets('a guest: Leave and who deals next, no amber control', (
-      tester,
-    ) async {
-      await _pump(tester, recordedResults('results'), viewer: 1, host: false);
-      expect(find.text('Leave'), findsOneWidget);
-      expect(find.text('Ana deals next.'), findsOneWidget);
-      expect(find.text('Play again'), findsNothing);
-      expect(find.text('Edit deck'), findsNothing);
-      expect(find.byType(PrimaryButton), findsNothing);
-    });
+    testWidgets(
+      'a guest: Leave and who starts the next game, no amber control',
+      (tester) async {
+        await _pump(tester, recordedResults('results'), viewer: 1, host: false);
+        expect(find.text('Leave'), findsOneWidget);
+        expect(find.text('Ana starts the next game.'), findsOneWidget);
+        expect(find.text('Play again'), findsNothing);
+        expect(find.text('Edit deck'), findsNothing);
+        expect(find.byType(PrimaryButton), findsNothing);
+      },
+    );
 
     testWidgets('every touch target is 48 tall, scraps included', (
       tester,

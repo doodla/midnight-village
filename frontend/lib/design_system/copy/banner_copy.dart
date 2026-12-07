@@ -20,10 +20,10 @@ abstract final class BannerCopy {
   /// 02's Share copied the link (no share sheet on this device).
   static const copied = Words._('Copied');
 
-  /// Why the deal cannot happen (the server's `deal` or its refusal): the
+  /// Why the game cannot start (the server's `deal` or its refusal): the
   /// deck does not fit the table; any other reason.
   static const deckDoesNotFit = Words._('The deck does not fit.');
-  static const cannotDeal = Words._("Can't deal yet.");
+  static const cannotDeal = Words._("Can't start yet.");
 
   /// A leave the server refused for a reason with no words of its own.
   static const cannotLeave = Words._("Can't leave now.");

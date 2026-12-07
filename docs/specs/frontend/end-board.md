@@ -34,7 +34,7 @@ with air between the scraps, the middle cards and the plaque.
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
-- A guest sees who deals next only while the host is at the table.
+- A guest sees who starts the next game only while the host is at the table.
 - Not shown: "Won", "Died", "Village", "Alone", "Werewolf team" (light, size, ribbon and red paper carry them), the
   vote count (the tags carry it), the server's `reason` text.
 

@@ -49,7 +49,7 @@ abstract final class EndCopy {
   static const editDeck = Words._('Edit deck');
   static const playAgain = Words._('Play again');
   static const leave = CommonCopy.leave;
-  static const hostDealsNext = Template('{host} deals next.');
+  static const hostDealsNext = Template('{host} starts the next game.');
 
   /// The slip the Hunter's pick hangs on.
   static const picked = Template("{hunter}'s pick");
@@ -117,7 +117,7 @@ enum StoryAct {
 /// is replayed on the end board. Each leads with the role that acted and
 /// ends with what came of it; never a bare "Left", "Right" or "Middle".
 abstract final class StoryCopy {
-  static const dealt = Words._('The cards as dealt.');
+  static const dealt = Words._('The cards at the start.');
 
   /// The first time only, on the board's lower edge: the board goes on
   /// (a cue, gone at the first step and never shown again on the device).

@@ -24,7 +24,7 @@ import 'end_reveal.dart';
 // The foot of the end board, on the cobbles, under the board's window: "What
 // happened" and the three cards nobody held on a row; then, for the host,
 // "Edit deck" and the amber "Play again", and for a guest "Leave" and who
-// deals next. Its rows are as tall as what is in them, measured at the phone's
+// starts the next game. Its rows are as tall as what is in them, measured at the phone's
 // text size, and its air is less on a short phone; the board's window is what
 // is left above it. Its torn lip lies over the board's foot.
 
@@ -196,7 +196,7 @@ class EndFootBand extends StatelessWidget {
     ],
   );
 
-  /// "Leave", and beside it in plain words who deals next (not a control).
+  /// "Leave", and beside it in plain words who starts the next game (not a control).
   Widget _guestRow(BuildContext context) {
     final type = context.skin.typography;
     return Row(
