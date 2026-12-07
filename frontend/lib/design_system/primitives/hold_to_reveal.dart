@@ -52,7 +52,9 @@ class HoldPress extends InheritedWidget {
 ///   timed from the finger, by the pointer events' own times
 ///   ([FingerTimedLongPress], [fingerTime]): a busy phone that handles the
 ///   landing late still counts a hold of [holdDelay] plus [revealedAfter]
-///   as the finger lifts.
+///   as the finger leaves, lifted or taken back by the browser (a cancel).
+///   The hold is the first finger's: another touching the card meanwhile
+///   neither ends it nor starts its time again.
 /// - A tap is not a reveal: it reaches the [cover] at once (on the night
 ///   board, a pick), with no double-tap wait.
 /// - A screen reader's activate, a switch or the keyboard (Enter, Space)
@@ -152,11 +154,15 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   Timer? _counts;
 
-  /// When the finger on the card landed and lifted, by the events' own
-  /// times ([fingerTime]): a hold that lasted long enough counts on the
-  /// lift even when the app was too busy to run its timers meanwhile.
+  /// When the finger on the card landed and left, by the events' own
+  /// times ([fingerTime]): a hold that lasted long enough counts as it ends
+  /// even when the app was too busy to run its timers meanwhile.
   Duration? _landed;
   Duration? _lifted;
+
+  /// The finger holding the card: once its face is up, only its own events
+  /// time the hold.
+  int? _finger;
 
   bool get _visible => _shown != null;
 
@@ -310,22 +316,34 @@ class _HoldToRevealState extends State<HoldToReveal>
     _hide();
   }
 
-  /// The finger on the card in place is down, and whether the hold gave up
-  /// on it (it slid past the hold's slop before it was a hold): the card
-  /// comes back up though the finger stays, and presses again on the next.
-  var _fingerDown = false;
+  /// Whether the hold gave up on the finger on the card in place (it slid
+  /// past the hold's slop before it was a hold): the card comes back up
+  /// though the finger stays, and presses again on the next.
   var _gaveUp = false;
 
   void _cancelled() {
-    if (widget.inPlace && _fingerDown && _shown != _Shown.held && !_gaveUp) {
+    if (widget.inPlace &&
+        _finger != null &&
+        _shown != _Shown.held &&
+        !_gaveUp) {
       setState(() => _gaveUp = true);
     }
     _release();
   }
 
-  void _fingerOff() {
-    _fingerDown = false;
+  void _fingerOn(PointerDownEvent event) {
+    if (_finger != null && _shown == _Shown.held) return;
+    _finger = event.pointer;
+    _landed = event.timeStamp;
+    _lifted = null;
+  }
+
+  void _fingerOff(PointerEvent event) {
+    if (event.pointer != _finger) return;
+    _finger = null;
+    _lifted = event.timeStamp;
     if (_gaveUp) setState(() => _gaveUp = false);
+    _release();
   }
 
   void _lostFocus() {
@@ -405,20 +423,9 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   Widget _held(BuildContext context, Animation<double> press) => Listener(
-    onPointerDown: (event) {
-      _landed = event.timeStamp;
-      _lifted = null;
-      _fingerDown = true;
-    },
-    onPointerUp: (event) {
-      _lifted = event.timeStamp;
-      _fingerOff();
-      _release();
-    },
-    onPointerCancel: (_) {
-      _fingerOff();
-      _release();
-    },
+    onPointerDown: _fingerOn,
+    onPointerUp: _fingerOff,
+    onPointerCancel: _fingerOff,
     child: RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       // Assistive technology shows it through the Semantics above.

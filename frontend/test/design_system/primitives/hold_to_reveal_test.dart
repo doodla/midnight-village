@@ -214,6 +214,73 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(h.revealed, 0);
       });
+
+      testWidgets('held 1.2 s and the browser takes the finger back (a '
+          'cancel, not a lift): it counts by the finger', (tester) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build());
+        const landed = Duration(seconds: 30);
+        final finger = TestPointer(9);
+        await tester.sendEventToBinding(
+          finger.down(tester.getCenter(_card), timeStamp: landed),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(_face, findsOneWidget);
+        await tester.sendEventToBinding(
+          finger.cancel(timeStamp: landed + const Duration(milliseconds: 1200)),
+        );
+        await tester.pump();
+        expect(h.revealed, 1);
+        expect(_face, findsNothing);
+        await tester.pump(const Duration(seconds: 2));
+        expect(h.revealed, 1, reason: 'once');
+      });
+
+      testWidgets('a cancelled glance stays a glance', (tester) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build());
+        const landed = Duration(seconds: 30);
+        final finger = TestPointer(9);
+        await tester.sendEventToBinding(
+          finger.down(tester.getCenter(_card), timeStamp: landed),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.sendEventToBinding(
+          finger.cancel(timeStamp: landed + const Duration(milliseconds: 500)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.revealed, 0);
+      });
+    });
+
+    testWidgets('another finger touching the card while it is held does not '
+        'end the hold or start its time again', (tester) async {
+      final h = _Harness();
+      await tester.pumpWidget(h.build());
+      const landed = Duration(seconds: 30);
+      final thumb = TestPointer(9);
+      final other = TestPointer(10);
+      final centre = tester.getCenter(_card);
+      await tester.sendEventToBinding(thumb.down(centre, timeStamp: landed));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.sendEventToBinding(
+        other.down(
+          centre + const Offset(40, 40),
+          timeStamp: landed + const Duration(milliseconds: 300),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendEventToBinding(
+        other.up(timeStamp: landed + const Duration(milliseconds: 400)),
+      );
+      await tester.pump();
+      expect(_face, findsOneWidget);
+      await tester.sendEventToBinding(
+        thumb.up(timeStamp: landed + const Duration(milliseconds: 1000)),
+      );
+      await tester.pump();
+      expect(h.revealed, 1);
+      expect(_face, findsNothing);
     });
 
     testWidgets('it stays as long as it is held: no cap', (tester) async {
