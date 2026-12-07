@@ -220,6 +220,25 @@ class TestRefused:
         assert answer.data["code"] == "not_in_lobby"
         assert seats_of(table, game_id)[table.ids[2]]["again"] is False
 
+    def test_a_later_joiner_marking_a_waiting_table_is_wrong_stage(self, table):
+        table.play_to_results()
+        table.play_again()
+        newcomer = APIClient()
+        token = newcomer.post(reverse("core:guest-create"), {}, format="json").data[
+            "access"
+        ]
+        newcomer.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        newcomer.post(reverse("core:lobby-join", kwargs={"code": table.code}))
+
+        answer = newcomer.post(
+            reverse("core:lobby-again", kwargs={"code": table.code}),
+            {"again": True},
+            format="json",
+        )
+
+        assert answer.status_code == status.HTTP_409_CONFLICT
+        assert answer.data["code"] == "wrong_stage"
+
     def test_an_unknown_table_is_404(self, table):
         table.play_to_results()
 

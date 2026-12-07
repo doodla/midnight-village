@@ -133,6 +133,8 @@ the table's events still go; the phone then reads `/me/`.
 nothing about anyone (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a
 frame lost on a live socket costs one read, never a stuck screen. The beat also runs the game's lazy repair.
 
+**`player_left`:** on the lobby socket it carries `username`; on the game socket it carries `player_id`.
+
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the same request again; the game ends as if it was sent once

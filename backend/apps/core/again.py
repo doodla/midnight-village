@@ -50,10 +50,12 @@ def set_mark(code: str, user_id: int, again: bool) -> dict[str, Any]:
             raise MarkError(404, "not_found", "Lobby not found.")
         member = LobbyMember.objects.filter(lobby=lobby, user_id=user_id).first()
         board = games.hooks_for(lobby).end_board(lobby)
-        if member is None or (board is not None and user_id not in board.players):
+        if member is None:
             raise MarkError(403, "not_in_lobby", "You are not in this lobby.")
         if board is None or lobby.status != Lobby.Status.FINISHED:
             raise MarkError(409, "wrong_stage", "The game is not at its end.")
+        if user_id not in board.players:
+            raise MarkError(403, "not_in_lobby", "You are not in this lobby.")
         stored = board.game_id if again else ""
         told = {"player_id": user_id, "again": again}
         if member.again_after != stored:
