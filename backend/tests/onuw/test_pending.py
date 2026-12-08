@@ -23,11 +23,11 @@ from rest_framework import status
 from apps.core.models import User
 from apps.core.practice import USERNAME_PREFIX
 from apps.onuw import night_flow, night_window, readiness
-from apps.onuw.models import Phase
+from apps.onuw.models import Phase, PlayerRole
 from tests.onuw.pending import seated
 from tests.onuw.stages import staged
 from tests.onuw.test_night_windows import Night
-from tests.onuw.test_presence import drop, to_voting
+from tests.onuw.test_presence import drop, fire_grace, to_voting
 
 pytestmark = pytest.mark.integration
 
@@ -39,6 +39,14 @@ ROLES = {
     "villager": "Villager",
 }
 CENTER = ["Villager", "Tanner", "Villager"]
+OTHER_HAND = {
+    "ann": "Villager",
+    "bo": "Werewolf",
+    "cy": "Tanner",
+    "di": "Werewolf",
+    "ed": "Seer",
+}
+OTHER_CENTER = ["Hunter", "Robber", "Villager"]
 
 
 def me(night: Night, name: str) -> dict[str, Any]:
@@ -74,7 +82,34 @@ def pendings(night: Night) -> list[list[int]]:
 
 
 def every_view(night: Night) -> list[dict[str, Any]]:
-    return [me(night, name)["progress"] for name in ROLES]
+    return [me(night, name)["progress"] for name in night.users]
+
+
+def seats(night: Night, ids: list[int]) -> list[int]:
+    seat_of = dict(
+        PlayerRole.objects.filter(game=night.game).values_list("user_id", "seat")
+    )
+    return [seat_of[pid] for pid in ids]
+
+
+def the_same_taps(make_night, hand: dict[str, str], center: list[str]) -> list[Any]:
+    """Seats 1 and 3 ready in the talk; at the vote seat 2 picks, seats 0 and 4
+    lock. Every list any phone got, as seats."""
+    night = make_night(hand, center, discussion_seconds=300, voting_seconds=120)
+    night.start()
+    with night.committed():
+        night_window.transition_to_discussion(night.game)
+    night.refresh()
+    at = list(hand)
+    heard = [ready(night, at[s]).data["progress"]["pending"] for s in (1, 3)]
+    heard += [view["pending"] for view in every_view(night)]
+    to_voting(night)
+    vote(night, at[2], at[0], lock=False)
+    for s in (0, 4):
+        heard.append(vote(night, at[s], at[2], lock=True).data["progress"]["pending"])
+    heard += [view["pending"] for view in every_view(night)]
+    heard += pendings(night)
+    return [seats(night, ids) for ids in heard]
 
 
 def make_practice(night: Night, name: str) -> None:
@@ -153,6 +188,31 @@ class TestTheTalk:
             tuple(seated(night, "wolf", "seer", "robber", "villager"))
         }
 
+    def test_a_phone_gone_past_its_grace_leaves_every_list(self, talking) -> None:
+        night = talking
+        ready(night, "seer")
+        drop(night, "hunter", seconds_ago=100_000)
+
+        fire_grace(night, "hunter")
+
+        left = seated(night, "wolf", "robber", "villager")
+        assert pendings(night)[-1] == left
+        assert every_view(night) == [
+            {"stage": "talk", "done": 1, "needed": 4, "pending": left}
+        ] * len(ROLES)
+
+    def test_the_last_one_ready_gone_past_its_grace_ends_the_talk(
+        self, talking
+    ) -> None:
+        night = talking
+        for name in ("wolf", "seer", "robber", "villager"):
+            ready(night, name)
+        drop(night, "hunter", seconds_ago=100_000)
+
+        fire_grace(night, "hunter")
+
+        assert night.game.phase == Phase.VOTING
+
 
 class TestTheVote:
     def test_only_a_locked_vote_leaves_the_list(self, voting) -> None:
@@ -194,6 +254,18 @@ class TestTheVote:
 
         assert every_view(night) == before
         assert night.broadcasts("progress") == []
+
+
+class TestNeverARole:
+    def test_two_different_hands_making_the_same_taps_get_the_same_lists(
+        self, make_night
+    ) -> None:
+        first = the_same_taps(make_night, ROLES, CENTER)
+        second = the_same_taps(make_night, OTHER_HAND, OTHER_CENTER)
+
+        assert first == second
+        assert first[:2] == [[0, 2, 3, 4], [0, 2, 4]]
+        assert first[-1] == [1, 2, 3]
 
 
 class TestNeverListed:

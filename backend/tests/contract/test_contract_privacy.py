@@ -135,7 +135,7 @@ def test_every_seat_hears_the_same_events_in_the_same_order(
     for seat, heard in sequences.items():
         assert heard == reference, f"{seat} heard something different"
     assert not {event for event in reference if event in PRIVATE}
-    # Who voted or locked in is never announced: counts only.
+    # No per-voter event: who still has to vote rides on ``progress`` alone.
     assert "vote_submitted" not in reference
 
 
@@ -149,8 +149,9 @@ def test_the_night_window_and_progress_events_go_to_the_whole_table(
 ) -> None:
     assert sample["group"] == "broadcast"
     assert len(sample["recipients"]) >= 5
-    # Counts and window numbers, and who the look, the talk or the vote still waits
-    # on: no role, and at night no player id.
+    # Only these keys, and player ids only at the look, the talk and the vote. That
+    # the list is who has not acted, and the same for any hand, is checked in
+    # tests/onuw/test_pending.py.
     payload = _payload(sample)
     allowed = {"type", "stage", "done", "needed", "window", "deadline"}
     if sample["type"] == "progress":

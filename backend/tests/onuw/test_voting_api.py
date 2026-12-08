@@ -259,12 +259,12 @@ class TestVoting:
 
         assert response.status_code == status.HTTP_409_CONFLICT  # not the vote
 
-    def test_a_lock_tells_the_table_only_the_count(
+    def test_a_lock_tells_the_table_the_count_and_who_is_pending_never_whom(
         self, api_client, db, django_capture_on_commit_callbacks
     ):
         """
-        A lock sends the table one ``progress`` (counts only): never who voted, never
-        the target.
+        A lock sends the table one ``progress``: the count and who has not locked
+        yet, never the target.
         """
         game, users, _host = seat_game(
             {

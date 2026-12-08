@@ -3,7 +3,7 @@ Phones coming and going during a game.
 
 Registering a socket, noticing one that left (cleanly or silently), the grace
 period for a dropped player, and what the game does when someone is gone for good:
-the night's window or the vote stops waiting for them.
+the night's window, the talk or the vote stops waiting for them.
 """
 
 from __future__ import annotations
@@ -31,23 +31,24 @@ logger = logging.getLogger(__name__)
 
 
 def _evaluate_presence(game: Game, *, announce: bool = True) -> None:
-    """Re-check whether the look stage / the night window / the vote can now proceed.
+    """Re-check whether the look stage / the night window / the talk / the vote can
+    now proceed.
 
     The caller holds the Game row lock. Called when a grace period ends, and when
     a phone comes back. If the stage stays open, ``announce`` tells the table the
-    count again (``needed`` may have changed).
+    count again (``needed`` and who is pending may have changed).
     """
     if game.phase == Phase.NIGHT and game.current_wave in NIGHT_WINDOWS:
         night_flow._advance_if_ready(game)
-    elif in_look_stage(game):
+    elif in_look_stage(game) or game.phase == Phase.DISCUSSION:
         if not voting._advance_stage_if_ready(game) and announce:
+            count = (
+                readiness.talk_progress(game)
+                if game.phase == Phase.DISCUSSION
+                else readiness.look_progress(game)
+            )
             basics._send_after_commit(
-                [
-                    (
-                        f"game_{game.id}",
-                        {"type": "progress", **readiness.look_progress(game)},
-                    )
-                ]
+                [(f"game_{game.id}", {"type": "progress", **count})]
             )
     elif game.phase == Phase.VOTING:
         if readiness._votes_ready(game):
@@ -71,8 +72,8 @@ def _grace_expired(game_id: Any, user_id: int) -> None:
                 game = Game.objects.select_for_update().get(id=game_id)
             except Game.DoesNotExist:
                 return
-            if game.phase not in (Phase.NIGHT, Phase.VOTING):
-                return  # Nothing waits for anyone in the talk, or the game is over.
+            if game.phase not in readiness.GRACE_PHASES:
+                return
             pr = PlayerRole.objects.filter(game=game, user_id=user_id).first()
             if pr is None:
                 return
@@ -178,9 +179,6 @@ def register_connection(
             ]
         )
         if game.phase == Phase.DISCUSSION and was_gone:
-            # The talk has no grace timers and never waits; a phone that was left
-            # out of ``needed`` coming back only changes the count, which the table
-            # is told. Ending the talk stays a tap's job.
             basics._send_after_commit(
                 [
                     (
@@ -213,7 +211,7 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
         ]
     )
     grace = readiness._grace_seconds(game)
-    if game.phase in (Phase.NIGHT, Phase.VOTING) and grace > 0:
+    if game.phase in readiness.GRACE_PHASES and grace > 0:
         basics._schedule_after_commit(
             readiness._grace_timer_key(game.id, user_id),
             grace,
@@ -229,8 +227,9 @@ def unregister_connection(
 
     Deletes the socket's row (``channel_name``; without one, the player's
     newest row). When no fresh row is left, runs the went-offline path: stamps
-    disconnected_at, tells the table, and (at night or in the vote) starts the
-    grace timer. Returns True if the player just went from online to offline.
+    disconnected_at, tells the table, and (at night, in the talk or in the vote)
+    starts the grace timer. Returns True if the player just went from online to
+    offline.
     """
     with transaction.atomic():
         game, pr = _lock_game_and_player(game_id, user_id)

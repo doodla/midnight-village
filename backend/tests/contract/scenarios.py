@@ -1143,7 +1143,7 @@ def _plain_choose_table(run: Recording) -> None:
         "Ben",
         "game",
         "progress",
-        about="Counts only: how many have looked, never who.",
+        about="How many have looked, and who has not yet (pending).",
     )
     t.record(
         "game/me_look_ready",
@@ -1394,7 +1394,7 @@ def _plain_choose_table(run: Recording) -> None:
         "Ben",
         "game",
         "progress",
-        about="Counts only, in the talk.",
+        about="How many are ready to vote, and who is not yet (pending).",
     )
     t.record(
         "game/me_talk_ready",
@@ -1513,7 +1513,7 @@ def _plain_choose_table(run: Recording) -> None:
         "Ben",
         "game",
         "progress",
-        about="Counts only, in the vote.",
+        about="How many have locked, and who has not yet (pending); never whom.",
     )
     t.record(
         "game/vote_lock_resent",
