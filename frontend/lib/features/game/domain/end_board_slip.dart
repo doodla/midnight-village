@@ -104,7 +104,6 @@ Rect placeSlip({
 Rect twineOf(EndCard from, EndCard to) =>
     from.rect.expandToInclude(to.rect).inflate(EndMetrics.slipReach);
 
-/// Whether the slip [s] hangs at the twine between [from] and [to].
 bool slipAtTwine(Rect s, EndCard from, EndCard to) =>
     twineOf(from, to).inflate(0.5).contains(s.center);
 

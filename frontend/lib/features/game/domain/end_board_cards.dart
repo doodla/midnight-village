@@ -182,7 +182,6 @@ class EndCard {
   /// This card hung crooked by [by] more once its player has left.
   EndCard crooked(double by) => _with(crook: by);
 
-  /// This card with its stamp at [r].
   EndCard stamped(Rect r) => _with(wordRect: r);
 
   EndCard _with({double? crook, Rect? wordRect}) => EndCard(
