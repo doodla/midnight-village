@@ -450,7 +450,7 @@ Future<List<String>> ownCardProblems(WidgetTester tester) async {
     final face = tester.widget<NightBoard>(find.byType(NightBoard)).face;
     final finger = await tester.startGesture(tester.getCenter(ownCard));
     await tester.pump(HoldToReveal.holdDelay);
-    await tester.pump(HoldToReveal.revealedAfter);
+    await tester.pump(HoldToReveal.flip);
     final held = find.byType(HeldFace);
     if (held.evaluate().isEmpty) {
       problems.add('held, the card shows no face');

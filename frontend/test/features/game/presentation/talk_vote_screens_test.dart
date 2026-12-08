@@ -369,7 +369,7 @@ void main() {
       ]) {
         final finger = await tester.startGesture(at);
         await tester.pump(HoldToReveal.holdDelay);
-        await tester.pump(HoldToReveal.revealedAfter);
+        await tester.pump(HoldToReveal.flip);
         final face = tester.getRect(find.byType(NightStoryView));
         expect(face.top - board.top, lessThan(Space.lg), reason: 'the top');
         expect(face, first ?? face, reason: 'where it was held: no matter');

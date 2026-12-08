@@ -48,8 +48,9 @@ exit stays locked until the thing is done) and holds in every game on every phon
 that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a friend's phone). A cue never adds a wait.
 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8). A reveal counts
-once seen 0.8 s. A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch
-point, never under the thumb, and faces are a similar size. Every phone has a face at the same moment, so a held
+the moment the face shows, with no minimum time (owner, 8 December 2026: "once they see it, allow them to ready
+up"). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
+under the thumb, and faces are a similar size. Every phone has a face at the same moment, so a held
 thumb only means "looking".
 
 **The three cues** (`hold` on 04's card, `night_choose` the first board's wave, `vote_lock` the first vote's
@@ -195,8 +196,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Opens by holding any role card (03, the 02 strip, the 08 deck). Pass: "Read, then Close."
 
 **04 Your card**
-- Hold the card. `CardCopy.ready` unlocks after a 0.8 s reveal; until then it says `CardCopy.readyLocked` (23
-  November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
+- Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
+  `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
   cards).
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
