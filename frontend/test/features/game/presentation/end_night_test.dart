@@ -429,6 +429,41 @@ void main() {
     expect(left, 1);
   });
 
+  testWidgets('a phone turned at night stands the board where the step has '
+      'it at the new size, never where the board opens by day', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<(double day, double night)> fourSteps(Size opened) async {
+      tester.view.physicalSize = opened;
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpEndBoardOn(
+        tester,
+        recordedResults('results'),
+        controller: controller,
+      );
+      await tester.pump();
+      final day = controller.offset;
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      for (var i = 0; i < 4; i++) {
+        await _tapBoard(tester);
+        await _done(tester);
+      }
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pump();
+      await tester.pump();
+      final night = controller.offset;
+      await tester.pumpWidget(const SizedBox());
+      return (day, night);
+    }
+
+    final (day, there) = await fourSteps(const Size(360, 640));
+    expect(day, isNot(closeTo(there, 1)), reason: 'the step is not the day');
+    final (_, turned) = await fourSteps(const Size(390, 844));
+    expect(turned, closeTo(there, 0.5));
+  });
+
   testWidgets('the first time, "Go on" until the first tap, and never again '
       'once taught', (tester) async {
     var taught = 0;
