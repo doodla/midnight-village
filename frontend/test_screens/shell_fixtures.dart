@@ -101,18 +101,12 @@ Future<void> pumpYourCardReadyOneLeft(WidgetTester tester) => _shell(
   sheet.pendingOnly(sheet.recordedMe('me_look_ready'), {sheet.esme.name}),
 );
 
-/// 04 with everyone else ready: "Waiting for you".
-Future<void> pumpYourCardYouLast(WidgetTester tester) => _shell(
-  tester,
-  sheet.pendingOnly(sheet.recordedMe('me_look_stage'), {sheet.ana.name}),
-);
-
-/// 04 at ten with long names, nobody ready: every name waited on.
+/// 04 after Ready at ten with long names, nobody else ready: nine waited on.
 Future<void> pumpYourCardTenLong(WidgetTester tester, {double textScale = 1}) =>
     _shell(
       tester,
       sheet.tableOf(
-        sheet.recordedMe('me_look_stage'),
+        sheet.recordedMe('me_look_ready'),
         add: 5,
         rename: _tenLongNames,
       ),

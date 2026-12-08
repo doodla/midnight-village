@@ -201,7 +201,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
-  cards). Under them `CommonCopy.waitingFor`: who has not readied yet, by name; each drops off as they ready.
+  cards). Once ready, `CommonCopy.readyDone` with `CommonCopy.progress` under its words, as 08, and in the pips' place
+  `CommonCopy.waitingFor`: who has not readied yet, by name; each drops off as they ready. The card never gives up
+  room for the names (the held face keeps its reading floor on a 360 x 640 phone).
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
   though there's one under the hood": a stage the server times is a stage the phone counts down). A table with no

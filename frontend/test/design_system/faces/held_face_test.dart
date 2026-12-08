@@ -78,7 +78,8 @@ double _linesDrawnAt(WidgetTester tester) {
 }
 
 /// 04's face-down card on a [size] phone at [textScale], as the real screen
-/// lays it out.
+/// lays it out: the smaller of the look before Ready and after it (where
+/// who is pending is named), so neither takes room the face needs.
 Future<Size> _frameOf(
   WidgetTester tester,
   Size size, {
@@ -86,15 +87,18 @@ Future<Size> _frameOf(
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
-  final shell = await ShellSetup.pump(
-    tester,
-    recordedMe('me_look_stage'),
-    textScale: textScale,
-  );
-  await shell.settle(tester);
-  final frame = tester.getSize(find.byType(FaceDownCard));
-  await shell.close(tester);
-  return frame;
+  final frames = <Size>[];
+  for (final sample in ['me_look_stage', 'me_look_ready']) {
+    final shell = await ShellSetup.pump(
+      tester,
+      recordedMe(sample),
+      textScale: textScale,
+    );
+    await shell.settle(tester);
+    frames.add(tester.getSize(find.byType(FaceDownCard)));
+    await shell.close(tester);
+  }
+  return frames.reduce((a, b) => a.height <= b.height ? a : b);
 }
 
 void main() {

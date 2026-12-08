@@ -31,9 +31,11 @@ import 'pending_names.dart';
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's outbox and
-/// shows "Ready ✓" from the tap on. Under it, how many have looked, as plain
-/// pips, and who has not readied yet, by name ([PendingNames]). The time
-/// left (the table's
+/// shows "Ready ✓" with how many are ready under its words from the tap on,
+/// as 08's. Under the button, how many have looked, as plain pips; once this
+/// phone is ready, in their place, who has not readied yet, by name
+/// ([PendingNames]): the card never gives up room for them (the held face's
+/// reading floor). The time left (the table's
 /// `card_look_seconds`, by the server's deadline) is on the clock banner in
 /// every state; a `/me/` with no deadline draws no number (the server has
 /// none: a table set to 0 has no look stage).
@@ -171,7 +173,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
             onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
           ),
         _button(me),
-        if (progress != null)
+        if (progress != null && !(me.ready ?? false))
           ProgressPips(
             done: progress.done,
             total: progress.needed,
@@ -181,7 +183,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
             }),
             centred: true,
           ),
-        if (PendingNames.shows(me)) PendingNames(me),
+        if ((me.ready ?? false) && PendingNames.shows(me)) PendingNames(me),
       ],
     );
   }
@@ -210,8 +212,15 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
 
   Widget _button(GameMe me) {
     if (me.ready ?? false) {
-      return const PrimaryButton.done(
+      final progress = me.progress;
+      return PrimaryButton.done(
         label: CommonCopy.readyDone,
+        detail: progress == null
+            ? null
+            : CommonCopy.progress.fill({
+                'd': progress.done,
+                'n': progress.needed,
+              }),
         size: ButtonSize.large,
       );
     }
