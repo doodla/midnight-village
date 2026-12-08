@@ -16,6 +16,7 @@ import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
 
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/truncated_text.dart';
@@ -175,32 +176,35 @@ void main() {
       );
     });
 
-    testWidgets('a guest\'s Play again, marked, is a paper tag that calls '
-        'onMark; the amber is gone', (tester) async {
-      var marks = 0;
-      final results = recordedResults('results_marked');
-      final dev = GameOutcome.fromJson(results).seats[3];
-      expect(dev.name, 'Dev');
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(360, 780);
-      addTearDown(tester.view.reset);
-      await pumpEndBoardOn(
-        tester,
-        results,
-        viewer: 3,
-        host: false,
-        onMark: () => marks++,
-      );
-      expect(_markedTag(), findsOneWidget);
-      expect(find.byType(PrimaryButton), findsNothing);
-      expect(
-        tester.getSize(_markedTag()).height,
-        greaterThanOrEqualTo(ButtonSize.large.primaryHeight),
-      );
-      await pressLikeAFinger(tester, find.text('Play again'));
-      await tester.pump();
-      expect(marks, 1);
-    });
+    testWidgets(
+      'a guest\'s Play again, marked, is the Go again stamp that calls '
+      'onMark; the amber is gone',
+      (tester) async {
+        var marks = 0;
+        final results = recordedResults('results_marked');
+        final dev = GameOutcome.fromJson(results).seats[3];
+        expect(dev.name, 'Dev');
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 780);
+        addTearDown(tester.view.reset);
+        await pumpEndBoardOn(
+          tester,
+          results,
+          viewer: 3,
+          host: false,
+          onMark: () => marks++,
+        );
+        expect(_markedTag(), findsOneWidget);
+        expect(find.byType(PrimaryButton), findsNothing);
+        expect(
+          tester.getSize(_markedTag()).height,
+          greaterThanOrEqualTo(ButtonSize.large.primaryHeight),
+        );
+        await pressLikeAFinger(tester, _markedTag());
+        await tester.pump();
+        expect(marks, 1);
+      },
+    );
 
     testWidgets('every name and the host\'s line whole on the guest\'s '
         'foot, marked, at 360x780 and text 1.6', (tester) async {
@@ -243,8 +247,8 @@ void main() {
   });
 
   group('the board', () {
-    testWidgets('a marked player\'s card wears "Again" and says so; a gone '
-        'player\'s card wears "Away", hangs crooked and says so', (
+    testWidgets('a marked player\'s card wears its stamp and says so; a gone '
+        'player\'s card wears its stamp, hangs crooked and says so', (
       tester,
     ) async {
       await _pump(tester, recordedResults('results_left'));
@@ -266,8 +270,13 @@ void main() {
       expect(_boardTags(EndCopy.againTag), findsOneWidget);
     });
 
-    test('a word tag is as much wider than its word as the plan keeps', () {
-      expect(WordTag.apron, EndMetrics.wordApron);
+    test('a stamp is as much wider and taller than its word as the plan '
+        'keeps', () {
+      expect(
+        InkStamp.across(InkStamp.tight, inner: false),
+        EndMetrics.stampAcross,
+      );
+      expect(InkStamp.down(InkStamp.tight, inner: false), EndMetrics.stampDown);
     });
 
     testWidgets('a mark as it comes changes the card, not the plan', (
@@ -430,11 +439,15 @@ void main() {
   });
 }
 
-/// A guest's Play again once marked: the paper tag.
-Finder _markedTag() =>
-    find.byWidgetPredicate((w) => w is WordTag && w.word == EndCopy.playAgain);
+/// A guest's Play again once marked: the "Go again" stamp, in the foot.
+Finder _markedTag() => find.descendant(
+  of: find.byType(EndFootBand),
+  matching: find.byWidgetPredicate(
+    (w) => w is InkStamp && w.label == EndCopy.againTag,
+  ),
+);
 
 Finder _boardTags(String word) => find.descendant(
   of: find.byType(EndBoardWindow),
-  matching: find.byWidgetPredicate((w) => w is WordTag && w.word == word),
+  matching: find.byWidgetPredicate((w) => w is CardStamp && w.label == word),
 );

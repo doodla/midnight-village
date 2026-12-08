@@ -145,8 +145,8 @@ final endBoardEntries = <ScreenEntry>[
       (t) =>
           pumpEndBoard(t, recordedResults('results_five'), busy: EndAct.leave),
     ),
-    // Dev (seat 3) wants another game: his Play again settles to a paper tag,
-    // and his card wears "Again" on every phone.
+    // Dev (seat 3) wants another game: his Play again settles to the Go again
+    // stamp, and his card wears it on every phone.
     (
       '12-end-guest-marked',
       (t) => pumpEndBoard(
@@ -161,12 +161,12 @@ final endBoardEntries = <ScreenEntry>[
       '12-end-marked-and-gone',
       (t) => pumpEndBoard(t, recordedResults('results_left')),
     ),
-    // Cleo, alive, gone from the table: "Away" with no ribbon.
+    // Cleo, alive, gone from the table: her stamp, with no ribbon.
     (
       '12-end-gone-alive',
       (t) => pumpEndBoard(t, _leftWith({'Cleo': (false, true)})),
     ),
-    // Dev marked, then left: "Away" alone.
+    // Dev marked, then left: the gone stamp alone.
     (
       '12-end-gone-marked',
       (t) => pumpEndBoard(
@@ -342,7 +342,7 @@ final endBoardScrolledSweep = SweepPlan(
 );
 
 /// A guest's end board: who starts the next game, on a slip; a guest's Play
-/// again is the amber button until they mark, then a paper tag.
+/// again is the amber button until they mark, then the Go again stamp.
 final endBoardGuestSweep = SweepPlan(
   mustSee: endBoardSweep.mustSee,
   apart: endBoardSweep.apart,
@@ -350,7 +350,7 @@ final endBoardGuestSweep = SweepPlan(
   whenOpened: endBoardSweep.whenOpened,
 );
 
-/// A guest who marked: Play again is their paper tag, no amber.
+/// A guest who marked: Play again is the Go again stamp, no amber.
 final endBoardMarkedSweep = SweepPlan(
   main: const MainAction.none('marked: the host deals the next game'),
   mustSee: endBoardSweep.mustSee,
@@ -360,7 +360,7 @@ final endBoardMarkedSweep = SweepPlan(
 );
 
 /// The foot's pieces: its cards, its scraps, Play again (a guest's, marked,
-/// is a word tag), and a guest's slip that the host deals next.
+/// is a stamp), and a guest's slip that the host deals next.
 final _footPieces = find.descendant(
   of: _foot,
   matching: find.byWidgetPredicate(
@@ -368,7 +368,7 @@ final _footPieces = find.descendant(
         w is BoardCard ||
         w is PaperScrap ||
         w is PrimaryButton ||
-        w is WordTag ||
+        w is InkStamp ||
         w is PaperSlip,
   ),
 );

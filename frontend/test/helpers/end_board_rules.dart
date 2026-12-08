@@ -9,9 +9,9 @@ import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 // `end_board_plans.dart`) and the screen sweep on the real
 // fonts (`endBoardSweep` in `test_screens/end_board_pages.dart`), so the two can never disagree silently:
 // - the hard rule: what hangs on a card covers no other card and no name,
-//   a word tag no role, the Hunter's slip no name, role or word tag, a card
-//   hung crooked no other card ([coverFaults]), checked here on its own, not
-//   by the app's own check;
+//   a stamp no role, the Hunter's slip no name, role or stamp and never far
+//   from its twine, a card hung crooked no other card ([coverFaults]),
+//   checked here on its own, not by the app's own check;
 // - six or fewer give up nothing: a board of six or fewer that scrolls stands
 //   at the tightest fit step whose pieces cover nothing ([expectGaveUpNothing]);
 // - the opening rule ([expectOpensByTheRule]).
@@ -26,18 +26,18 @@ List<String> coverFaults(EndBoardPlan plan) {
       if (a.ribbonRect != null) ('ribbon', a.ribbonRect!),
       if (a.sealRect != null) ('seal', a.sealRect!),
       if (a.pin != null) ('pin', a.pin!),
-      if (a.wordDrawn != null) ('word tag', a.wordDrawn!),
+      if (a.wordDrawn != null) ('stamp', a.wordDrawn!),
       for (final t in a.tags) ('tag of ${t.name}', t.rect),
     ];
-    // Its word tag on its own card: clear of its name and its role's strip
+    // Its stamp on its own card: clear of its name and its role's strip
     // (the three turn together), and of the seal, ribbon and dealt card
     // pinned over it.
     if (a.wordRect case final word?) {
       if (word.overlaps(a.stripUpright)) {
-        faults.add('${a.name}\'s word tag covers its role');
+        faults.add('${a.name}\'s stamp covers its role');
       }
       if (word.overlaps(a.nameText)) {
-        faults.add('${a.name}\'s word tag covers its name');
+        faults.add('${a.name}\'s stamp covers its name');
       }
       for (final (what, part) in [
         ('seal', a.sealRect),
@@ -45,7 +45,7 @@ List<String> coverFaults(EndBoardPlan plan) {
         ('dealt card', a.dealtRect),
       ]) {
         if (part != null && part.overlaps(a.wordDrawn!)) {
-          faults.add('${a.name}\'s $what covers its word tag');
+          faults.add('${a.name}\'s $what covers its stamp');
         }
       }
     }
@@ -60,7 +60,7 @@ List<String> coverFaults(EndBoardPlan plan) {
           // A tag, a seal or a ribbon never covers its own name.
           if (what != 'dealt card' &&
               what != 'pin' &&
-              what != 'word tag' &&
+              what != 'stamp' &&
               rect.overlaps(a.nameText)) {
             faults.add('${a.name}\'s $what covers its name');
           }
@@ -90,6 +90,14 @@ List<String> coverFaults(EndBoardPlan plan) {
   }
   for (final pick in plan.picks) {
     final slip = pick.slip;
+    final hunter = plan.cards.firstWhere((c) => c.id == pick.hunterId);
+    final chosen = plan.cards.firstWhere((c) => c.id == pick.pickId);
+    final twine = hunter.rect
+        .expandToInclude(chosen.rect)
+        .inflate(EndMetrics.slipReach + 0.5);
+    if (!twine.contains(slip.center)) {
+      faults.add('the Hunter\'s slip is far from its twine: $slip');
+    }
     for (final c in plan.cards) {
       if (slip.overlaps(c.nameText)) {
         faults.add('the Hunter\'s slip covers ${c.name}\'s name');
@@ -104,7 +112,7 @@ List<String> coverFaults(EndBoardPlan plan) {
       }
       for (final (what, part) in [
         ('role', c.noOne ? null : c.stripRect),
-        ('word tag', c.wordDrawn),
+        ('stamp', c.wordDrawn),
         ('seal', c.sealRect),
         ('ribbon', c.ribbonDrawn),
         ('pin', c.pin),

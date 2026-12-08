@@ -134,11 +134,10 @@ class EndCard {
     EndMetrics.portraitHeight(portraitWidth),
   );
 
-  /// Where its word tag lies on the card, upright ("Again" while its player
-  /// wants another game, "Away" once they have left; No one's piece has
-  /// none): on the portrait's foot at the left, above the role's strip. Kept
-  /// whether a word shows or not, so a mark set or cleared, or a player
-  /// leaving, never moves anything.
+  /// Where its stamp lies on the card, upright ("Go again" while its player
+  /// wants another game, "Left the game" once they have left; No one's piece
+  /// has none): just under the name. Kept whether a stamp shows or not, so a
+  /// mark set or cleared, or a player leaving, never moves anything.
   final Rect? wordRect;
 
   /// How much more the card leans once its player has left (the same way it
@@ -163,10 +162,10 @@ class EndCard {
     angle,
   ).expandToInclude(EndMetrics.turnedAbout(r, rect.center, leftAngle));
 
-  /// The role's strip as it lies: a slip or a word tag never covers it.
+  /// The role's strip as it lies: a slip or a stamp never covers it.
   Rect get stripRect => onCard(stripUpright);
 
-  /// The word tag as it lies.
+  /// The stamp as it lies.
   Rect? get wordDrawn => switch (wordRect) {
     null => null,
     final r => onCard(r),
@@ -181,7 +180,12 @@ class EndCard {
   Rect get lies => leaned.expandToInclude(crookedLeaned);
 
   /// This card hung crooked by [by] more once its player has left.
-  EndCard crooked(double by) => EndCard(
+  EndCard crooked(double by) => _with(crook: by);
+
+  /// This card with its stamp at [r].
+  EndCard stamped(Rect r) => _with(wordRect: r);
+
+  EndCard _with({double? crook, Rect? wordRect}) => EndCard(
     id: id,
     name: name,
     token: token,
@@ -207,8 +211,8 @@ class EndCard {
     sealRect: sealRect,
     header: header,
     stripHeight: stripHeight,
-    wordRect: wordRect,
-    crook: by,
+    wordRect: wordRect ?? this.wordRect,
+    crook: crook ?? this.crook,
     noOne: noOne,
   );
 

@@ -81,11 +81,6 @@ const _sites = [
     'ClockFigure: a clock\'s figure scaled down to its room',
   ),
   _Site(
-    'design_system/primitives/vote_tag.dart',
-    'final text = FittedBox(',
-    'WordTag: its one word set smaller to the room the end board planned',
-  ),
-  _Site(
     'design_system/primitives/face_down_card_words.dart',
     'fontSize: widget.nameSize,',
     'the one name size the board solved for every card',

@@ -67,10 +67,11 @@ abstract final class EndCopy {
   static const diedWord = Words._('Died.');
   static const wonWord = Words._('Won.');
 
-  /// The word tag on a card whose player has marked "Play again", and on one
-  /// whose player has left the table (one word each, read across a table).
-  static const againTag = Words._('Again');
-  static const leftTag = Words._('Away');
+  /// The stamp on a card whose player has marked "Play again" (and on their
+  /// Play again, once marked), and on one whose player has left the table:
+  /// the owner's words, read across a table.
+  static const againTag = Words._('Go again');
+  static const leftTag = Words._('Left the game');
 
   /// The same two, said by a screen reader with the card.
   static const againWord = Words._('Wants to play again.');

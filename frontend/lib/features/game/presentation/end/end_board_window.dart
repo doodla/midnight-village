@@ -139,7 +139,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   }
 
   /// This phone's mark just set: by day, its own card glides whole into view
-  /// ([youInView]), so the "Again" it now wears is seen.
+  /// ([youInView]), so the stamp it now wears is seen.
   void _bringYou() {
     final c = _controller;
     if (_shown != null || !c.hasClients) return;

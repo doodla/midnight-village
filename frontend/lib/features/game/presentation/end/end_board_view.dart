@@ -569,7 +569,8 @@ class _EndBoardViewState extends State<EndBoardView>
             viewHeight: view,
             nameLine: words.line(type.name),
             roleLine: words.line(type.tag),
-            wordLine: words.line(type.nameSmall),
+            wordLine: words.line(type.tag),
+            wordLeast: words.least(type.tag),
             measure: words.measure,
           );
     _plan = (key, plan);

@@ -10,7 +10,7 @@ import 'dart:ui';
 
 /// What a width is asked of: the card's name (16 serif), a role's words on its
 /// strip (12), a vote tag's name (16 serif), the red slip's words (16 serif),
-/// a card's word tag (14 serif).
+/// a card's stamp (12, the tag face).
 enum EndText { name, role, tag, slip, word }
 
 /// The width of [text] set as [kind] at this phone's text size.
@@ -98,24 +98,15 @@ abstract final class EndMetrics {
   static const sealHang = 14.0;
   static const sealDown = 0.44;
 
-  /// The word tag on a card ("Again", "Away"): on the portrait's foot at
-  /// the left, just above the role's strip, this far in and up.
+  /// The stamp on a card ("Go again", "Left the game"): just under the name,
+  /// this far below it and in from the card's sides.
   static const wordIn = 2.0;
 
-  /// A word tag is at least this tall, and as tall as its word and
-  /// [wordPad]; this much wider than its word: its point, its hole and its
-  /// paper's edges (`WordTag.apron`).
-  static const wordLeast = 22.0;
-  static const wordPad = 6.0;
-
-  /// Where the portrait is short, the tag's margin round its word shrinks to
-  /// this before the word is set smaller (so it stays above the reading
-  /// floor at large text).
-  static const wordPadLeast = 2.0;
-  static const wordApron = 28.0;
-
-  static double wordHeightFor(double wordLine) =>
-      math.max(wordLeast, wordLine + wordPad);
+  /// A stamp is this much wider and taller than its word: its one rule and
+  /// its room inside (`InkStamp.across`, `InkStamp.down` at `InkStamp.tight`
+  /// with no inner rule), so it fits under the name at text 1.6.
+  static const stampAcross = 11.0;
+  static const stampDown = 3.0;
 
   /// A card whose player has left hangs crooked: its tilt and this much more
   /// (in degrees, the most first), the first that covers nothing.
@@ -159,13 +150,10 @@ abstract final class EndMetrics {
   static const slipHeight = 40.0;
   static const slipRoom = 33.0;
 
-  /// How far round the two cards the Hunter's slip may hang, looking for a
-  /// place that covers nothing.
+  /// How far round the two cards the middle of the Hunter's slip may be,
+  /// looking for a place that covers nothing: further, it is not read as on
+  /// their twine.
   static const slipReach = 40.0;
-
-  /// Where nothing that near is clear, it looks twice as far, then four
-  /// times: no further.
-  static const slipRings = 4;
 
   /// How far the ribbon is turned on its card (`DeathMark.ribbonTurn`).
   static const ribbonTurn = 14 * math.pi / 180;

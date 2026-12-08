@@ -11,7 +11,7 @@ import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
-import '../../../../design_system/primitives/vote_tag.dart';
+import '../../../../design_system/primitives/death_mark.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
@@ -268,9 +268,9 @@ class EndFootBand extends StatelessWidget {
   }
 }
 
-/// A guest's "Play again" once they have marked it: no longer the amber, a
-/// tag of bone paper as the "Again" on their card, its words the button's
-/// own. A tap clears the mark.
+/// A guest's "Play again" once they have marked it: no longer the amber, the
+/// "Go again" stamp their card now wears, as wide and tall as the button. A
+/// tap clears the mark.
 class _MarkedAgain extends StatelessWidget {
   const _MarkedAgain({required this.onTap});
 
@@ -295,11 +295,17 @@ class _MarkedAgain extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: ButtonSize.large.primaryHeight,
+          child: SizedBox(
+            width: double.infinity,
+            height: ButtonSize.large.primaryHeight,
+            child: InkStamp(
+              label: EndCopy.againTag,
+              burst: false,
+              turn: 0,
+              plate: skin.parts.againStamp,
+              style: type,
+              inner: false,
             ),
-            child: WordTag(word: EndCopy.playAgain, style: type),
           ),
         ),
       ),

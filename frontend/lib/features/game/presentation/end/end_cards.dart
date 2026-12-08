@@ -363,7 +363,12 @@ class EndCardView extends StatelessWidget {
                     child: LitAt(
                       rect: at,
                       // Said with the card (spokenCard).
-                      child: ExcludeSemantics(child: WordTag(word: word)),
+                      child: CardStamp(
+                        label: word,
+                        ink: gone
+                            ? skin.parts.goneStamp
+                            : skin.parts.againStamp,
+                      ),
                     ),
                   ),
                 ),

@@ -37,10 +37,16 @@ class EndWords {
     return h;
   }
 
+  /// The least share [style] may be set at: its own size at the phone's
+  /// text size 1 (the reading floor for the tag face), never larger.
+  double least(TextStyle style) {
+    final size = style.fontSize!;
+    return size / scaler.scale(size);
+  }
+
   /// How wide [text] is as the board sets each kind of its words.
   double measure(EndText kind, String text) => switch (kind) {
-    EndText.role => width(type.tag, text),
-    EndText.word => width(type.nameSmall, text),
+    EndText.role || EndText.word => width(type.tag, text),
     EndText.name || EndText.tag || EndText.slip => width(type.name, text),
   };
 

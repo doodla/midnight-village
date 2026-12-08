@@ -5,10 +5,11 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/vote_tag.dart';
+import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
@@ -128,10 +129,19 @@ Future<void> _until(WidgetTester tester, ShellSetup s, AppScreen screen) async {
   }
 }
 
-/// Whether a word tag says [word]: a guest's Play again once marked, or a
-/// card's "Away".
-bool _tagged(WidgetTester tester, String word) =>
-    tester.widgetList<WordTag>(find.byType(WordTag)).any((t) => t.word == word);
+/// Whether a stamp says [word]: a guest's Play again once marked, or a
+/// card's "Left the game".
+bool _tagged(WidgetTester tester, String word) => tester
+    .widgetList<InkStamp>(find.byType(InkStamp))
+    .any((t) => t.label == word);
+
+/// The guest's Play again, once marked: the Go again stamp on the foot.
+Finder _marked() => find.descendant(
+  of: find.byType(EndFootBand),
+  matching: find.byWidgetPredicate(
+    (w) => w is InkStamp && w.label == EndCopy.againTag,
+  ),
+);
 
 BoardCard _card(WidgetTester tester, String name) => tester
     .widgetList<BoardCard>(find.byType(BoardCard))
@@ -594,22 +604,22 @@ void main() {
       final held = s.http.hold(method: 'POST', path: path);
       await _press(tester, find.text(EndCopy.playAgain));
       await tester.pump();
-      expect(_tagged(tester, EndCopy.playAgain), isTrue, reason: 'on the tap');
+      expect(_marked(), findsOneWidget, reason: 'on the tap');
       expect(_card(tester, 'Cleo').semantics, contains(EndCopy.againWord));
       expect(held.length, 1);
       expect(_sent(s), {'again': true});
       held.releaseAll();
       s.http.stopHolding(method: 'POST', path: path);
       await s.settle(tester);
-      expect(_tagged(tester, EndCopy.playAgain), isTrue);
+      expect(_marked(), findsOneWidget);
       s.http.answer(
         'POST',
         path,
         ContractSamples.load('http/lobby/again_cleared'),
       );
-      await _press(tester, find.text(EndCopy.playAgain));
+      await _press(tester, _marked());
       await s.settle(tester);
-      expect(_tagged(tester, EndCopy.playAgain), isFalse);
+      expect(_marked(), findsNothing);
       expect(_sent(s), {'again': false});
       expect(_card(tester, 'Cleo').semantics, isNot(contains('again')));
       expect(find.byType(EndBoardView), findsOneWidget);
@@ -624,12 +634,12 @@ void main() {
       await _press(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
       expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_tagged(tester, EndCopy.playAgain), isFalse);
+      expect(_marked(), findsNothing);
       s.http.answer('POST', path, ContractSamples.load('http/lobby/again'));
       await _press(tester, find.text(BannerCopy.tryAgain));
       await s.settle(tester);
       expect(said(BannerCopy.notSent), findsNothing);
-      expect(_tagged(tester, EndCopy.playAgain), isTrue);
+      expect(_marked(), findsOneWidget);
       expect(_sent(s), {'again': true});
       await s.close(tester);
     });
@@ -646,7 +656,7 @@ void main() {
       final before = _count(s, '/me/table/');
       await _press(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
-      expect(_tagged(tester, EndCopy.playAgain), isFalse);
+      expect(_marked(), findsNothing);
       expect(said(BannerCopy.notSent), findsNothing);
       expect(_count(s, '/me/table/'), greaterThan(before));
       await s.close(tester);

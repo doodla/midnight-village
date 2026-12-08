@@ -18,6 +18,8 @@ import 'outcome_view.dart';
 
 export 'end_board_cards.dart';
 
+part 'end_board_pinned.dart';
+
 // The end board's layout (docs/specs/frontend/end-board.md, section 3), pure:
 // from the results body, who "you" are, the size of the screen and the words
 // measured at the phone's text size, to where every card, tag, ribbon and seal
@@ -34,14 +36,16 @@ export 'end_board_cards.dart';
 // smaller), the air above and below each row (a small group stands centred),
 // the seeded tilt and how far it really leans, where each vote tag hangs (in
 // two columns past three, when two fit), the Hunter's picks, the centre cards,
-// whether the board scrolls (and then, that a card is cut by the bottom edge)
-// and where it stands scrolled when it opens (the hanged in view).
+// whether the board scrolls (and then, opened at its top, that a card is cut
+// by the bottom edge) and where it stands scrolled when it opens (the hanged
+// in view).
 
 /// The board for [viewerId] of [outcome] on a screen of [screen], its frame
 /// beginning [boardTop] down the screen and its window [viewHeight] tall (to
 /// the foot's top). [measure] sets a text at this phone's size; [nameLine],
 /// [roleLine] and [wordLine] are how tall a line of a name, of a role and of
-/// a card's word tag are at it.
+/// a card's stamp are at it; [wordLeast], how much smaller a stamp may be set
+/// (the reading floor over this phone's text size).
 EndBoardPlan planEndBoard({
   required GameOutcome outcome,
   required int viewerId,
@@ -53,17 +57,18 @@ EndBoardPlan planEndBoard({
   required EndMeasure measure,
   double nameLine = 17.6,
   double roleLine = 14.4,
-  double wordLine = 15.4,
+  double wordLine = 14.4,
+  double wordLeast = 1,
 }) {
-  // Every card keeps room for its word tag, the wider of its two words.
-  final word = Size(
-    EndMetrics.wordApron +
-        [
-          EndCopy.againTag,
-          EndCopy.leftTag,
-        ].map((w) => measure(EndText.word, w)).fold(0.0, math.max),
-    EndMetrics.wordHeightFor(wordLine),
+  Size stampOf(String w) => Size(
+    EndMetrics.stampAcross + measure(EndText.word, w),
+    wordLine + EndMetrics.stampDown,
   );
+  // Every card keeps room for its stamp, the wider of its two words; your own
+  // card can only be marked (a player who has left sees no board).
+  final again = stampOf(EndCopy.againTag);
+  final left = stampOf(EndCopy.leftTag);
+  final word = again.width >= left.width ? again : left;
   final seats = endSeatsOf(outcome);
   // What happened replays the night on these cards, in these seats: each card
   // is wide enough for every role it shows through the night.
@@ -151,6 +156,9 @@ EndBoardPlan planEndBoard({
       across: fit.across,
       mostColumns: wide[index] ?? EndMetrics.mostTagColumns,
       measure: measure,
+      stamp: word,
+      marked: again,
+      least: wordLeast,
     );
   }
 
@@ -228,15 +236,24 @@ EndBoardPlan planEndBoard({
     );
   }
 
-  // The board laid at [fit], every card placed and what hangs on it.
-  EndBoardPlan place(EndFit fit, List<EndBoardPlan> refused) {
+  // The board laid at [fit], every card placed and what hangs on it; [cut],
+  // the bottom edge cutting a card when it opens at its top.
+  EndBoardPlan place(
+    EndFit fit,
+    List<EndBoardPlan> refused, {
+    bool cut = true,
+  }) {
     final (:cards, :rows, tops: rowTops, :growths, :slides) = layout(fit);
 
     final scrolls = rowTops.contentHeight > view + 0.01;
     final tops = [...rowTops.tops];
     var content = rowTops.contentHeight;
+    var added = 0.0;
     if (scrolls) {
-      content += cutByTheEdge(tops, rows, cards, view - EndMetrics.lip);
+      if (cut) {
+        added = cutByTheEdge(tops, rows, cards, view - EndMetrics.lip);
+        content += added;
+      }
     } else {
       // Spare height is shared between the rows, up to a point; what is left
       // goes above and below, so a small group stands centred.
@@ -294,7 +311,8 @@ EndBoardPlan planEndBoard({
             c.wideStrand ? spanOf(r, boardWidth) : xs.columns[i],
             tagList,
             roleLine: roleLine,
-            word: word,
+            word: c.you ? again : word,
+            wordLeast: wordLeast,
           ),
         );
       }
@@ -334,6 +352,18 @@ EndBoardPlan planEndBoard({
               .fold(content, math.max)
         : view;
 
+    final opening = scrolls
+        ? openingOf(cardsInOrder, viewerId, view, boardHeight)
+        : 0.0;
+    // The edge's cut is for a board that opens at its top. One that pushes
+    // the hanged so low the board opens down it is not taken: opened down the
+    // board, a card cut under the eave says there is more, and the air the
+    // cut added would stand open between two rows. Where the hanged are is
+    // the same on every phone, so no card moves with who is looking.
+    if (added > 0 && openingOf(cardsInOrder, null, view, boardHeight) > 0) {
+      return place(fit, refused, cut: false);
+    }
+
     EndBoardPlan planOf(List<EndCard> laid, {EndBoardPlan? nightOnly}) =>
         EndBoardPlan(
           banner: banner,
@@ -365,9 +395,7 @@ EndBoardPlan planEndBoard({
           lantern: lantern,
           light: light,
           nobodyHanged: nobody,
-          initialScroll: scrolls
-              ? openingOf(cardsInOrder, viewerId, view, boardHeight)
-              : 0,
+          initialScroll: opening,
           fit: fit,
           refused: refused,
           nightOnly: nightOnly,
@@ -413,151 +441,6 @@ EndBoardPlan planEndBoard({
 /// What [s]'s card shows at the end: the card they hold, by [cardFace], the
 /// one rule the night's replay draws with too.
 StoryFace _heldFace(EndSeat s) => cardFace(s.now, copied: s.copied, held: true);
-
-/// One card placed at [rect], with what is pinned to it; [s] null is No
-/// one's piece (its tags alone: no role, ribbon, seal or dealt card).
-EndCard _card(
-  EndSeat? s,
-  SizedCard c,
-  int row,
-  Rect rect,
-  Rect column,
-  List<EndTag> tags, {
-  required double roleLine,
-  required Size word,
-}) {
-  final dw = EndMetrics.dealtWidth(c.pw);
-  final dh = dw * EndMetrics.dealtRatio;
-  final rw = EndMetrics.ribbonWidth(c.pw);
-  final rh = EndMetrics.ribbonHeight(rw);
-  final died = s?.died ?? false;
-  final held = s == null ? null : _heldFace(s);
-  final strip = EndMetrics.stripFor(roleLine);
-  final seal = c.you
-      ? Rect.fromLTWH(
-          rect.right + EndMetrics.sealHang - EndMetrics.seal,
-          math.max(
-            rect.top + rect.height * EndMetrics.sealDown - EndMetrics.seal / 2,
-            // Below the name, whatever the card's height.
-            rect.top + c.header + 1,
-          ),
-          EndMetrics.seal,
-          EndMetrics.seal,
-        )
-      : null;
-  return EndCard(
-    id: c.id,
-    name: s?.seat.name ?? VoteCopy.noOne,
-    token: s?.seat.token,
-    row: row,
-    look: s == null ? EndCardLook.loser : _lookOf(s),
-    noOne: s == null,
-    face: held?.face ?? RoleId.villager,
-    strip: held?.strip ?? RoleId.villager,
-    dealt: c.dealt ? s?.dealt : null,
-    won: s?.won ?? false,
-    hanged: died,
-    pickedByHunter: s?.diedBy == EliminationReason.hunterChain,
-    you: c.you,
-    lit: (s?.won ?? false) && !died,
-    rect: rect,
-    portraitWidth: c.pw,
-    nameWidth: c.nameWidth,
-    angle: EndMetrics.angleOf(c.id, hanged: died),
-    column: column,
-    tags: tags,
-    pin: tags.isEmpty
-        ? null
-        : Rect.fromLTWH(
-            rect.left + EndMetrics.pinIn,
-            rect.bottom - EndMetrics.pinUp,
-            EndMetrics.pin,
-            EndMetrics.pin,
-          ),
-    dealtRect: c.dealt
-        ? Rect.fromLTWH(
-            rect.left - EndMetrics.dealtOutX * dw,
-            rect.top - EndMetrics.dealtOutY * dh,
-            dw,
-            dh,
-          )
-        : null,
-    ribbonRect: died
-        ? Rect.fromLTWH(
-            rect.right - rw * EndMetrics.ribbonInside,
-            rect.top - rh * (1 - EndMetrics.ribbonInside),
-            rw,
-            rh,
-          )
-        : null,
-    header: c.header,
-    stripHeight: strip,
-    sealRect: seal,
-    wordRect: s == null
-        ? null
-        : wordOn(
-            rect,
-            header: c.header,
-            portraitWidth: c.pw,
-            strip: strip,
-            word: word,
-            seal: seal,
-          ),
-  );
-}
-
-/// The tags of [voters] under a card at [rect]: one under the other from the
-/// pin, a little to the left each; past three, in as many columns as fit its
-/// [column]. Each keeps inside the column, clear of the next.
-List<EndTag> _tags({
-  required List<EndSeat> voters,
-  required SizedCard card,
-  required Rect rect,
-  required Rect column,
-  required double from,
-  required EndMeasure measure,
-}) {
-  final room = column.width - 2 * EndMetrics.clear;
-  final widths = [
-    for (final v in voters)
-      math.min(EndMetrics.tagApron + measure(EndText.tag, v.seat.name), room),
-  ];
-  final columns = card.tagColumns;
-  final perColumn = math.max(1, (voters.length / columns).ceil());
-  final widest = widths.fold(0.0, math.max);
-  final band = columns * widest + (columns - 1) * EndMetrics.tagGap;
-  final first = from + EndMetrics.tagFirst;
-  final lo = column.left + EndMetrics.clear;
-  final hi = math.max(lo, column.right - EndMetrics.clear - band);
-  final tags = <EndTag>[];
-  for (var t = 0; t < voters.length; t++) {
-    final col = t ~/ perColumn;
-    final down = t % perColumn;
-    final natural =
-        rect.left +
-        EndMetrics.tagRoom / 4 -
-        (columns == 1 ? EndMetrics.tagStagger * t : 0);
-    final left = math.min(
-      natural.clamp(lo, hi).toDouble() + col * (widest + EndMetrics.tagGap),
-      column.right - EndMetrics.clear - widths[t],
-    );
-    tags.add(
-      EndTag(
-        voterId: voters[t].seat.id,
-        name: voters[t].seat.name,
-        token: voters[t].seat.token,
-        column: col,
-        rect: Rect.fromLTWH(
-          math.max(lo, left),
-          first + (card.tagHeight + EndMetrics.tagGap) * down,
-          widths[t],
-          card.tagHeight,
-        ),
-      ),
-    );
-  }
-  return tags;
-}
 
 /// The words on a role's strip.
 String _roleWords(RoleId role) => role.displayName;

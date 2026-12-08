@@ -16,12 +16,12 @@ game, and every phone sees the marks and who has left.
 
 ## 1. Rules that hold everywhere
 
-- **Four text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 14 the word tags
-  and who starts the next game; 12 role strips and the stamp.
+- **Four text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 14 who starts the next
+  game; 12 role strips and the stamps (HANGED, Go again, Left the game).
 - **Names are 16 Gloock and are never cut.** A card is always as wide as its name needs.
 - **Contrast:** at least 4.5:1, measured on what is really behind the letters.
 - **One amber control: Play again,** on every phone, the same button and label. A guest's, once tapped, settles to
-  a paper tag (the card's word tag, as big as the button); tapped again, it is amber again.
+  the Go again stamp their card wears (as big as the button); tapped again, it is amber again.
 - **The host's Play again never waits on marks:** it works from the first frame, whoever is marked or gone.
 - **Touch targets:** at least 48 tall, even where the scrap looks smaller.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
@@ -42,12 +42,17 @@ game, and every phone sees the marks and who has left.
 - A guest sees who starts the next game (14, on a paper slip above Play again) only while the host is at the table,
   and not while What happened says the host started a new game.
 - **The mark:** a guest's Play again sets or clears their mark, shown on the tap; on every phone their card wears a
-  cream paper word tag, `EndCopy.againTag`, in its own place: the portrait's foot at its left, above the role's
-  strip, never under the dealt card, the seal or the ribbon. Tapped again, it goes. The marker's own card glides
-  into view.
-- **Gone:** a player who leaves the table keeps their card in colour, and it becomes its own board object: a paper
-  word tag, `EndCopy.leftTag`, in the mark's place (a gone player's mark is not shown), and the card hangs a little
-  more crooked, where that covers nothing.
+  stamp, `EndCopy.againTag`, in green ink (`PaperParts.againStamp`). The owner (8 December 2026) found a paper tag
+  read as a vote tag; a stamp, in the HANGED stamp's language (a solid ink plate, one bone rule, the word in bone),
+  does not. It sits just under the name, centred, square to the card, over the card's sides where the card is
+  narrower than its word (each card keeps that room beside it), never on the name, the role's strip, the dealt
+  card, the seal or the ribbon; on your own card it steps left of the seal. Tapped again, it goes. The marker's own
+  card glides whole into view, just clear of the roof and the foot.
+- **Gone:** a player who leaves the table keeps their card in colour, and it becomes its own board object: a stamp,
+  `EndCopy.leftTag`, in plum ink (`PaperParts.goneStamp`), in the mark's place (a gone player's mark is not shown),
+  and the card hangs a little more crooked, where that covers nothing.
+- **The Hunter's slip** hangs at its twine: its middle within `EndMetrics.slipReach` of the two cards it joins,
+  inside the board, covering nothing; a fit step that cannot place it so is not taken.
 - **Busy:** a Leave on its way shows on Leave alone (pressed in, its word breathing); Play again stays as it was.
 - Marks and the gone follow the results body (`again`, `left`) and the socket's `again_mark` and `player_left`, on
   every phone and after the app reopens. They never move a card: the plan is the result's alone.
@@ -69,7 +74,9 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer fit
    a 360 x 780 phone, as far as the hard rule lets them (the owner's wish), closing up in steps (`EndFit`). Why: the
    owner found round three "too busy" and asked for calm; scrolling keeps every card, name and tag as at 6 players.
-   It opens showing the hanged, what hangs on them and your own card.
+   It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
+   (more below, without words), unless the air that adds would push the hanged down the board: opened down the
+   board, that air would only stand open between two rows.
 
 ## 4. Copy
 
@@ -136,5 +143,5 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 The banner first, as one sentence; then the board row by row in visual order, each card one node of 8 words or
 fewer; then the middle cards and the controls. A card also says when its player wants to play again or has left the
-table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, word tags, crows and the
+table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, stamps, crows and the
 lantern are out of semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.

@@ -46,6 +46,8 @@ class PaperParts {
     this.tannerTag = const Color(0xFF523714),
     this.werewolfTag = const Color(0xFF6E1D18),
     this.onTeamTag = const Color(0xFFE9E2D0),
+    this.againStamp = const Color(0xFF24492F),
+    this.goneStamp = const Color(0xFF4B2B57),
     this.cardRim = const Color(0xFF080A1A),
     this.outSaturation = 0.15,
     this.holdBand = 0.07,
@@ -223,6 +225,13 @@ class PaperParts {
   final Color tannerTag;
   final Color werewolfTag;
   final Color onTeamTag;
+
+  /// The inks of the end board's two stamps on a card, each its own and
+  /// neither a team's: a deep green for "Go again" (and the Play again it
+  /// was marked with), a plum for "Left the game" (grey would read as dead);
+  /// their words in the paper's bone.
+  final Color againStamp;
+  final Color goneStamp;
 
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
   /// red (red is the Werewolf team's, on its tag, rows and markers, and

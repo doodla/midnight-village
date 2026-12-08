@@ -10,11 +10,11 @@ import 'outcome_samples.dart';
 // `end_board_rules_test.dart`): every recorded results body and the table
 // sizes no recording has (the recordings widened), on three phones, for the
 // first and the last seat, at text sizes 1, 1.3 and 1.6. The measure is a plain
-// stand-in for the serif (a name 8.4 a letter, a role 6.8 a letter, times the
+// stand-in for the serif (a name 8.4 a letter, a role or a stamp 6.8 a letter, times the
 // text size); the drawn board on the real fonts is the screen sweep (`end_board_pages.dart`).
 
 double endMeasure(EndText kind, String text) => switch (kind) {
-  EndText.role => text.length * 6.8,
+  EndText.role || EndText.word => text.length * 6.8,
   _ => text.length * 8.4,
 };
 
@@ -52,7 +52,8 @@ EndBoardPlan endPlan(
     viewHeight: screen.height - endFoot - boardTop,
     nameLine: 17.6 * scale,
     roleLine: 14.4 * scale,
-    wordLine: 15.4 * scale,
+    wordLine: 14.4 * scale,
+    wordLeast: 1 / scale,
     measure: (kind, text) => measure(kind, text) * scale,
   );
 }

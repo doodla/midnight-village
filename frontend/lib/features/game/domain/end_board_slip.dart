@@ -9,7 +9,7 @@ import 'end_board_metrics.dart';
 // height. Pure arithmetic on rectangles.
 
 /// What a slip may never lie on, on [c]: its name, its role's strip, its
-/// word tag, its seal, ribbon and pin, and its tags.
+/// stamp, its seal, ribbon and pin, and its tags.
 List<Rect> slipMustClear(EndCard c) => [
   c.nameText,
   if (!c.noOne) c.stripRect,
@@ -21,10 +21,10 @@ List<Rect> slipMustClear(EndCard c) => [
 ];
 
 /// The Hunter's slip: hung between [from] and [to] under the twine, where
-/// it covers no card's name, role, word tag, tag, seal, ribbon or pin, and
-/// no card but those two. Nearest the two first; where nothing near them is
-/// clear, further out, a ring at a time, before it gives up and hangs
-/// between them (a plan `coversNothing` then refuses).
+/// it covers no card's name, role, stamp, tag, seal, ribbon or pin, and no
+/// card but those two. Nearest the middle between them first, never further
+/// than [slipAtTwine] lets it; where nothing there is clear, it hangs between
+/// them (a plan `coversNothing` then refuses).
 Rect placeSlip({
   required EndCard from,
   required EndCard to,
@@ -72,48 +72,49 @@ Rect placeSlip({
     return area;
   }
 
-  final pair = a.expandToInclude(b);
-  final seen = <Offset>{};
-  for (var reach = EndMetrics.slipReach; ; reach *= 2) {
-    // Anywhere between the two cards (their boxes and what lies between, a
-    // little round them), nearest the middle first: it stays on their twine.
-    final between = pair.inflate(reach);
-    final tries = <Offset>[
-      for (var y = between.top; y <= between.bottom; y += 4)
-        for (var x = between.left; x <= between.right; x += 8)
-          if (seen.add(Offset(x, y))) Offset(x, y) - centre,
-    ]..sort((p, q) => p.distanceSquared.compareTo(q.distanceSquared));
-    Rect? best;
-    var least = double.infinity;
-    for (final t in tries) {
-      final s = Rect.fromCenter(center: centre + t, width: w, height: h);
-      if (s.left < EndMetrics.insetX ||
-          s.right > boardWidth - EndMetrics.insetX ||
-          s.top < 0 ||
-          s.bottom > boardHeight - EndMetrics.lip) {
-        continue;
-      }
-      if (!clean(s)) continue;
-      final area = covered(s);
-      if (area < least - 1) {
-        least = area;
-        best = s;
-        if (area == 0) break;
-      }
+  final reach = twineOf(from, to);
+  final tries = <Offset>[
+    for (var y = reach.top; y <= reach.bottom; y += 4)
+      for (var x = reach.left; x <= reach.right; x += 8) Offset(x, y) - centre,
+  ]..sort((p, q) => p.distanceSquared.compareTo(q.distanceSquared));
+  Rect? best;
+  var least = double.infinity;
+  for (final t in tries) {
+    final s = Rect.fromCenter(center: centre + t, width: w, height: h);
+    if (s.left < EndMetrics.insetX ||
+        s.right > boardWidth - EndMetrics.insetX ||
+        s.top < 0 ||
+        s.bottom > boardHeight - EndMetrics.lip) {
+      continue;
     }
-    if (best != null) return best;
-    if (reach >= EndMetrics.slipReach * EndMetrics.slipRings) break;
+    if (!clean(s)) continue;
+    final area = covered(s);
+    if (area < least - 1) {
+      least = area;
+      best = s;
+      if (area == 0) break;
+    }
   }
-  return Rect.fromCenter(center: centre, width: w, height: h);
+  return best ?? Rect.fromCenter(center: centre, width: w, height: h);
 }
+
+/// Where the middle of a slip between [from] and [to] may be: over the two
+/// cards and what lies between them, and [EndMetrics.slipReach] round them,
+/// so it is read as on their twine.
+Rect twineOf(EndCard from, EndCard to) =>
+    from.rect.expandToInclude(to.rect).inflate(EndMetrics.slipReach);
+
+/// Whether the slip [s] hangs at the twine between [from] and [to].
+bool slipAtTwine(Rect s, EndCard from, EndCard to) =>
+    twineOf(from, to).inflate(0.5).contains(s.center);
 
 /// The hard rule (spec 1 and 2), on a whole board: no card lies on another,
 /// either way it hangs; what hangs on a card (its dealt card, ribbon, seal,
-/// word tag, pin and tags) covers no other card and no other card's tag; a
-/// tag, seal, word tag or ribbon not its own card's name, and its word tag
+/// stamp, pin and tags) covers no other card and no other card's tag; a
+/// tag, seal, stamp or ribbon not its own card's name, and its stamp
 /// not its own role's strip, seal, ribbon or dealt card; the Hunter's slip
-/// covers no name, role, word tag, tag, seal or ribbon and no card but the two
-/// it hangs between. A step of `EndFit` that breaks it is not taken.
+/// covers no name, role, stamp, tag, seal or ribbon and no card but the two
+/// it hangs between, at their twine. A step of `EndFit` that breaks it is not taken.
 bool coversNothing(EndBoardPlan plan) {
   final cards = plan.cards;
   for (final a in cards) {
@@ -151,6 +152,9 @@ bool coversNothing(EndBoardPlan plan) {
   for (final pick in plan.picks) {
     final s = pick.slip;
     if (!slipOnBoard(s, plan)) return false;
+    final from = cards.firstWhere((c) => c.id == pick.hunterId);
+    final to = cards.firstWhere((c) => c.id == pick.pickId);
+    if (!slipAtTwine(s, from, to)) return false;
     for (final c in cards) {
       if (slipMustClear(c).any(s.overlaps)) return false;
       if (c.id != pick.hunterId && c.id != pick.pickId && s.overlaps(c.lies)) {

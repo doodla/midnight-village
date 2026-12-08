@@ -161,6 +161,10 @@ class DeathRibbon extends StatelessWidget {
 /// tag face, turned a little, and the stamp's force in bone lines bursting out
 /// round it ([burst]). The burst is drawn outside the plate's box: the box is
 /// the plate alone. The words are the caller's (`copy.dart`).
+///
+/// The same stamp in an ink of its own ([plate], solid) and one rule
+/// ([inner] off) marks a card on the end board ([CardStamp]) and a marked
+/// Play again: a card is short, and the word keeps the reading floor.
 class InkStamp extends StatelessWidget {
   const InkStamp({
     super.key,
@@ -168,6 +172,10 @@ class InkStamp extends StatelessWidget {
     this.burst = true,
     this.turn = -0.07,
     this.width,
+    this.plate,
+    this.room = padding,
+    this.style,
+    this.inner = true,
   });
 
   final String label;
@@ -181,8 +189,32 @@ class InkStamp extends StatelessWidget {
   /// How wide the plate is (null: as wide as its word and room).
   final double? width;
 
+  /// The plate's ink, solid (null: the night's, a little of the card
+  /// through it).
+  final Color? plate;
+
   /// The room round the word inside the inner rule.
+  final EdgeInsets room;
+
+  /// The word's type, in bone (null: the tag face).
+  final TextStyle? style;
+
+  /// The air and the inner rule inside the outer rule.
+  final bool inner;
+
+  /// The room round HANGED's word inside the inner rule.
   static const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 2);
+
+  /// The room round a card's stamp's word: a card is narrow and short (the
+  /// line's own leading is the air above and below).
+  static const tight = EdgeInsets.symmetric(horizontal: 4);
+
+  /// How much wider and taller than its word a stamp with [room] is.
+  static double across(EdgeInsets room, {bool inner = true}) =>
+      2 * _rules(inner) + room.horizontal;
+  static double down(EdgeInsets room, {bool inner = true}) =>
+      2 * _rules(inner) + room.vertical;
+  static double _rules(bool inner) => inner ? rule + ruleGap + innerRule : rule;
 
   /// The outer rule, the air inside it, and the inner rule.
   static const rule = 1.5;
@@ -203,34 +235,41 @@ class InkStamp extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final bone = skin.paper.paper;
-    final style = skin.typography.tag.copyWith(color: bone);
+    final type = (style ?? skin.typography.tag).copyWith(color: bone);
     final radius = BorderRadius.circular(skin.shape.radiusTiny);
-    final drawn = DecoratedBox(
-      decoration: BoxDecoration(
-        color: skin.night.ground.withValues(alpha: plateAlpha),
-        borderRadius: radius,
-        border: Border.all(color: bone, width: rule),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(ruleGap),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: bone, width: innerRule),
-          ),
-          child: Padding(
-            padding: padding,
-            child: Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              textAlign: TextAlign.center,
-              style: style,
-            ),
-          ),
+    final word = Padding(
+      padding: room,
+      child: Align(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          textAlign: TextAlign.center,
+          style: type,
         ),
       ),
     );
-    final plate = width == null ? drawn : SizedBox(width: width, child: drawn);
+    final drawn = DecoratedBox(
+      decoration: BoxDecoration(
+        color: plate ?? skin.night.ground.withValues(alpha: plateAlpha),
+        borderRadius: radius,
+        border: Border.all(color: bone, width: rule),
+      ),
+      child: inner
+          ? Padding(
+              padding: const EdgeInsets.all(ruleGap),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: bone, width: innerRule),
+                ),
+                child: word,
+              ),
+            )
+          : word,
+    );
+    final sized = width == null ? drawn : SizedBox(width: width, child: drawn);
     return ExcludeSemantics(
       child: Transform.rotate(
         angle: turn,
@@ -239,13 +278,37 @@ class InkStamp extends StatelessWidget {
           child: burst
               ? CustomPaint(
                   painter: _BurstPainter(ink: bone, seed: deckleSeed(label)),
-                  child: plate,
+                  child: sized,
                 )
-              : plate,
+              : sized,
         ),
       ),
     );
   }
+}
+
+/// A stamp on an end board's card, square to the card, in its own [ink]:
+/// the room the board planned for it (`EndCard.wordRect`), its word set
+/// smaller where that is tighter than its word (never under the reading
+/// floor: the board plans no less).
+class CardStamp extends StatelessWidget {
+  const CardStamp({super.key, required this.label, required this.ink});
+
+  final String label;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: InkStamp(
+      label: label,
+      burst: false,
+      turn: 0,
+      plate: ink,
+      room: InkStamp.tight,
+      inner: false,
+    ),
+  );
 }
 
 /// The stamp's force: bone lines out from round the plate, seeded so they are
