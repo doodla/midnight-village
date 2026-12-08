@@ -18,10 +18,9 @@ import 'teach_once.dart';
 /// night with the word "Hold" in it; the ring breathes [breaths] times
 /// (scale 1.00 to 1.06, 1.4 s each) and then stands still, the same sign at
 /// rest; it breathes once more after a tap on the screen's locked gate before
-/// a hold ([CueReplay]). While the card is held it fills
-/// clockwise in the time a reveal takes to count. Once learned, nothing: the
-/// card is a card. With reduced motion the ring stands still and fills at
-/// once.
+/// a hold ([CueReplay]). While the card is held the ring is full: the
+/// reveal has counted. Once learned, nothing: the card is a card. With
+/// reduced motion the ring stands still.
 ///
 /// The word is left out ([word]) where its holder sets it elsewhere, and
 /// where the ring is too small to keep it at [wordFloor].
@@ -69,11 +68,7 @@ class _HoldCueState extends State<HoldCue> with SingleTickerProviderStateMixin {
   /// One more breath: a tap on the screen's locked gate before a hold.
   final _again = AmbientCue();
   CueReplay? _replay;
-  late final _fill = AnimationController(
-    vsync: this,
-    // From the face showing to the reveal counting.
-    duration: HoldToReveal.revealedAfter,
-  );
+  late final _fill = AnimationController(vsync: this);
 
   @override
   void didChangeDependencies() {
@@ -97,13 +92,7 @@ class _HoldCueState extends State<HoldCue> with SingleTickerProviderStateMixin {
   }
 
   void _sync() {
-    final still = MediaQuery.disableAnimationsOf(context);
-    final held = widget.teaching && HoldPress.of(context);
-    if (held && _fill.status != AnimationStatus.forward && _fill.value == 0) {
-      still ? _fill.value = 1 : _fill.forward();
-    } else if (!held) {
-      _fill.value = 0;
-    }
+    _fill.value = widget.teaching && HoldPress.of(context) ? 1 : 0;
   }
 
   @override

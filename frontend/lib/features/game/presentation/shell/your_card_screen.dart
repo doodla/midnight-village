@@ -28,8 +28,8 @@ import '../stage_seconds.dart';
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
-/// locked until a 0.8 s reveal on this phone in this stage (a tap on it
-/// replays the hold cue), then sends `ready` through the game's outbox and
+/// locked until the card has been turned on this phone in this stage (a
+/// tap on it replays the hold cue), then sends `ready` through the game's outbox and
 /// shows "Ready ✓" from the tap on. Under it, how many have looked, as plain
 /// pips: counts only, never who. The time left (the table's
 /// `card_look_seconds`, by the server's deadline) is on the clock banner in

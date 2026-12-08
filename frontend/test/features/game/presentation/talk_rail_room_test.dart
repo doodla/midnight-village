@@ -124,7 +124,7 @@ void main() {
             tester.getCenter(find.byType(SealedNote)),
           );
           await tester.pump(HoldToReveal.holdDelay);
-          await tester.pump(HoldToReveal.revealedAfter);
+          await tester.pump(HoldToReveal.flip);
           expect(rails, findsOneWidget, reason: '$at, held: no rail');
           final heldRail = tester.getRect(rails);
           await finger.up();

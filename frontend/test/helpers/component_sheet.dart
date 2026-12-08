@@ -206,11 +206,11 @@ final _you = find.ancestor(
   matching: find.byType(FaceDownCard),
 );
 
-/// Presses [target] and keeps holding past the 0.8 s that counts a reveal.
+/// Presses [target] and keeps holding until its face has turned up.
 Future<TestGesture> holdDown(WidgetTester tester, Finder target) async {
   final gesture = await tester.startGesture(tester.getCenter(target.first));
   await tester.pump(HoldToReveal.holdDelay);
-  await tester.pump(HoldToReveal.revealedAfter);
+  await tester.pump(HoldToReveal.flip);
   return gesture;
 }
 
