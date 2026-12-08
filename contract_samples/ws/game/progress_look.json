@@ -2,5 +2,11 @@
   "type": "progress",
   "stage": "look",
   "done": 1,
-  "needed": 5
+  "needed": 5,
+  "pending": [
+    28,
+    29,
+    30,
+    31
+  ]
 }

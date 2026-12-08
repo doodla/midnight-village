@@ -16,6 +16,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from apps.core.practice import is_practice
 from apps.onuw import presence
 
 from . import basics, turns
@@ -34,9 +35,12 @@ def _progress(
     is_done: Callable[[PlayerRole], bool],
     prs: list[PlayerRole] | None = None,
 ) -> dict[str, Any]:
-    """``{"stage", "done", "needed"}``: ``needed`` is the players not gone past the
-    grace period, ``done`` how many of them ``is_done``. Counts only: never who.
-    ``prs``: the game's rows as ``_player_roles`` read them, when the caller has."""
+    """``{"stage", "done", "needed", "pending"}``: ``needed`` is the players not gone
+    past the grace period, ``done`` how many of them ``is_done``, ``pending`` the ids
+    of the others in seat order, practice players left out. Everyone looks, readies
+    and votes, so who is pending tells nothing of a card or a vote; the night has no
+    progress at all. ``prs``: the game's rows as ``_player_roles`` read them (seat
+    order, ``user`` loaded), when the caller has."""
     if prs is None:
         prs = _player_roles(game)
     grace = _grace_seconds(game)
@@ -46,6 +50,9 @@ def _progress(
         "stage": stage,
         "done": sum(1 for pr in present if is_done(pr)),
         "needed": len(present),
+        "pending": [
+            pr.user_id for pr in present if not is_done(pr) and not is_practice(pr.user)
+        ],
     }
 
 
@@ -94,8 +101,9 @@ def _pr_connected(pr: PlayerRole) -> bool:
 
 
 def _player_roles(game: Game) -> list[PlayerRole]:
-    """The game's PlayerRoles with ``is_connected`` set (one extra query)."""
-    return presence.annotate(list(game.player_roles.all()), game.id)
+    """The game's PlayerRoles in seat order, ``user`` loaded, with ``is_connected``
+    set (one extra query)."""
+    return presence.annotate(list(game.player_roles.select_related("user")), game.id)
 
 
 def _seconds_disconnected(pr: PlayerRole, now: Any) -> float | None:

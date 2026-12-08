@@ -111,7 +111,15 @@
           "progress": {
             "stage": "look",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "look.000000000034",
           "stage_started_at": "2024-03-07T23:29:48Z",
@@ -169,7 +177,14 @@
         "type": "progress",
         "stage": "look",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -183,7 +198,14 @@
           "progress": {
             "stage": "look",
             "done": 1,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -193,7 +215,13 @@
         "type": "progress",
         "stage": "look",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -201,7 +229,12 @@
         "type": "progress",
         "stage": "look",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -209,7 +242,11 @@
         "type": "progress",
         "stage": "look",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -217,7 +254,10 @@
         "type": "progress",
         "stage": "look",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -225,7 +265,8 @@
         "type": "progress",
         "stage": "look",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -508,7 +549,15 @@
           "progress": {
             "stage": "talk",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "talk.000000000034",
           "stage_started_at": "2024-03-07T23:30:22Z",
@@ -528,7 +577,15 @@
         "type": "progress",
         "stage": "talk",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -565,7 +622,14 @@
         "type": "progress",
         "stage": "talk",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -579,7 +643,14 @@
           "progress": {
             "stage": "talk",
             "done": 1,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -589,7 +660,13 @@
         "type": "progress",
         "stage": "talk",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -597,7 +674,12 @@
         "type": "progress",
         "stage": "talk",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -605,7 +687,11 @@
         "type": "progress",
         "stage": "talk",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -613,7 +699,10 @@
         "type": "progress",
         "stage": "talk",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -621,7 +710,8 @@
         "type": "progress",
         "stage": "talk",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -728,7 +818,15 @@
           "progress": {
             "stage": "vote",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "vote.000000000034",
           "stage_started_at": "2024-03-07T23:31:22Z",
@@ -754,7 +852,15 @@
         "type": "progress",
         "stage": "vote",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -795,7 +901,14 @@
         "type": "progress",
         "stage": "vote",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -810,7 +923,14 @@
           "progress": {
             "stage": "vote",
             "done": 1,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -820,7 +940,13 @@
         "type": "progress",
         "stage": "vote",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -828,7 +954,12 @@
         "type": "progress",
         "stage": "vote",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -836,7 +967,11 @@
         "type": "progress",
         "stage": "vote",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -844,7 +979,10 @@
         "type": "progress",
         "stage": "vote",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -852,7 +990,8 @@
         "type": "progress",
         "stage": "vote",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -1767,7 +1906,15 @@
           "progress": {
             "stage": "look",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "look.000000000034",
           "stage_started_at": "2024-03-07T23:29:48Z",
@@ -1808,7 +1955,14 @@
         "type": "progress",
         "stage": "look",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -1826,7 +1980,13 @@
         "type": "progress",
         "stage": "look",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -1840,7 +2000,13 @@
           "progress": {
             "stage": "look",
             "done": 2,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              110,
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -1850,7 +2016,12 @@
         "type": "progress",
         "stage": "look",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -1858,7 +2029,11 @@
         "type": "progress",
         "stage": "look",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -1866,7 +2041,10 @@
         "type": "progress",
         "stage": "look",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -1874,7 +2052,8 @@
         "type": "progress",
         "stage": "look",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -2154,7 +2333,15 @@
           "progress": {
             "stage": "talk",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "talk.000000000034",
           "stage_started_at": "2024-03-07T23:30:22Z",
@@ -2174,7 +2361,15 @@
         "type": "progress",
         "stage": "talk",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2201,7 +2396,14 @@
         "type": "progress",
         "stage": "talk",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2219,7 +2421,13 @@
         "type": "progress",
         "stage": "talk",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2233,7 +2441,13 @@
           "progress": {
             "stage": "talk",
             "done": 2,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              110,
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -2243,7 +2457,12 @@
         "type": "progress",
         "stage": "talk",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2251,7 +2470,11 @@
         "type": "progress",
         "stage": "talk",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -2259,7 +2482,10 @@
         "type": "progress",
         "stage": "talk",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -2267,7 +2493,8 @@
         "type": "progress",
         "stage": "talk",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -2374,7 +2601,15 @@
           "progress": {
             "stage": "vote",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "vote.000000000034",
           "stage_started_at": "2024-03-07T23:31:22Z",
@@ -2400,7 +2635,15 @@
         "type": "progress",
         "stage": "vote",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2430,7 +2673,14 @@
         "type": "progress",
         "stage": "vote",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2449,7 +2699,13 @@
         "type": "progress",
         "stage": "vote",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2464,7 +2720,13 @@
           "progress": {
             "stage": "vote",
             "done": 2,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              110,
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -2474,7 +2736,12 @@
         "type": "progress",
         "stage": "vote",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -2482,7 +2749,11 @@
         "type": "progress",
         "stage": "vote",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -2490,7 +2761,10 @@
         "type": "progress",
         "stage": "vote",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -2498,7 +2772,8 @@
         "type": "progress",
         "stage": "vote",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -3249,7 +3524,15 @@
           "progress": {
             "stage": "look",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "look.000000000034",
           "stage_started_at": "2024-03-07T23:29:48Z",
@@ -3283,7 +3566,14 @@
         "type": "progress",
         "stage": "look",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3291,7 +3581,13 @@
         "type": "progress",
         "stage": "look",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3309,7 +3605,12 @@
         "type": "progress",
         "stage": "look",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3323,7 +3624,12 @@
           "progress": {
             "stage": "look",
             "done": 3,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -3333,7 +3639,11 @@
         "type": "progress",
         "stage": "look",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -3341,7 +3651,10 @@
         "type": "progress",
         "stage": "look",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -3349,7 +3662,8 @@
         "type": "progress",
         "stage": "look",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -3632,7 +3946,15 @@
           "progress": {
             "stage": "talk",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "talk.000000000034",
           "stage_started_at": "2024-03-07T23:30:22Z",
@@ -3652,7 +3974,15 @@
         "type": "progress",
         "stage": "talk",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3679,7 +4009,14 @@
         "type": "progress",
         "stage": "talk",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3687,7 +4024,13 @@
         "type": "progress",
         "stage": "talk",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3705,7 +4048,12 @@
         "type": "progress",
         "stage": "talk",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3719,7 +4067,12 @@
           "progress": {
             "stage": "talk",
             "done": 3,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -3729,7 +4082,11 @@
         "type": "progress",
         "stage": "talk",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -3737,7 +4094,10 @@
         "type": "progress",
         "stage": "talk",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -3745,7 +4105,8 @@
         "type": "progress",
         "stage": "talk",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -3852,7 +4213,15 @@
           "progress": {
             "stage": "vote",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "vote.000000000034",
           "stage_started_at": "2024-03-07T23:31:22Z",
@@ -3878,7 +4247,15 @@
         "type": "progress",
         "stage": "vote",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3908,7 +4285,14 @@
         "type": "progress",
         "stage": "vote",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3916,7 +4300,13 @@
         "type": "progress",
         "stage": "vote",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3935,7 +4325,12 @@
         "type": "progress",
         "stage": "vote",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -3950,7 +4345,12 @@
           "progress": {
             "stage": "vote",
             "done": 3,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              111,
+              112,
+              113
+            ]
           }
         }
       }
@@ -3960,7 +4360,11 @@
         "type": "progress",
         "stage": "vote",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -3968,7 +4372,10 @@
         "type": "progress",
         "stage": "vote",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -3976,7 +4383,8 @@
         "type": "progress",
         "stage": "vote",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -4727,7 +5135,15 @@
           "progress": {
             "stage": "look",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "look.000000000034",
           "stage_started_at": "2024-03-07T23:29:48Z",
@@ -4754,7 +5170,14 @@
         "type": "progress",
         "stage": "look",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -4762,7 +5185,13 @@
         "type": "progress",
         "stage": "look",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -4770,7 +5199,12 @@
         "type": "progress",
         "stage": "look",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -4788,7 +5222,11 @@
         "type": "progress",
         "stage": "look",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -4802,7 +5240,11 @@
           "progress": {
             "stage": "look",
             "done": 4,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              112,
+              113
+            ]
           }
         }
       }
@@ -4812,7 +5254,10 @@
         "type": "progress",
         "stage": "look",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -4820,7 +5265,8 @@
         "type": "progress",
         "stage": "look",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -5076,7 +5522,15 @@
           "progress": {
             "stage": "talk",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "talk.000000000034",
           "stage_started_at": "2024-03-07T23:30:22Z",
@@ -5096,7 +5550,15 @@
         "type": "progress",
         "stage": "talk",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5123,7 +5585,14 @@
         "type": "progress",
         "stage": "talk",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5131,7 +5600,13 @@
         "type": "progress",
         "stage": "talk",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5139,7 +5614,12 @@
         "type": "progress",
         "stage": "talk",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5157,7 +5637,11 @@
         "type": "progress",
         "stage": "talk",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -5171,7 +5655,11 @@
           "progress": {
             "stage": "talk",
             "done": 4,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              112,
+              113
+            ]
           }
         }
       }
@@ -5181,7 +5669,10 @@
         "type": "progress",
         "stage": "talk",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -5189,7 +5680,8 @@
         "type": "progress",
         "stage": "talk",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -5298,7 +5790,15 @@
           "progress": {
             "stage": "vote",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "vote.000000000034",
           "stage_started_at": "2024-03-07T23:31:22Z",
@@ -5324,7 +5824,15 @@
         "type": "progress",
         "stage": "vote",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5354,7 +5862,14 @@
         "type": "progress",
         "stage": "vote",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5362,7 +5877,13 @@
         "type": "progress",
         "stage": "vote",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5370,7 +5891,12 @@
         "type": "progress",
         "stage": "vote",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -5389,7 +5915,11 @@
         "type": "progress",
         "stage": "vote",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -5404,7 +5934,11 @@
           "progress": {
             "stage": "vote",
             "done": 4,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              112,
+              113
+            ]
           }
         }
       }
@@ -5414,7 +5948,10 @@
         "type": "progress",
         "stage": "vote",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -5422,7 +5959,8 @@
         "type": "progress",
         "stage": "vote",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -6170,7 +6708,15 @@
           "progress": {
             "stage": "look",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "look.000000000034",
           "stage_started_at": "2024-03-07T23:29:48Z",
@@ -6190,7 +6736,14 @@
         "type": "progress",
         "stage": "look",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6198,7 +6751,13 @@
         "type": "progress",
         "stage": "look",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6206,7 +6765,12 @@
         "type": "progress",
         "stage": "look",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6214,7 +6778,11 @@
         "type": "progress",
         "stage": "look",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -6232,7 +6800,10 @@
         "type": "progress",
         "stage": "look",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -6246,7 +6817,10 @@
           "progress": {
             "stage": "look",
             "done": 5,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              113
+            ]
           }
         }
       }
@@ -6256,7 +6830,8 @@
         "type": "progress",
         "stage": "look",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -6512,7 +7087,15 @@
           "progress": {
             "stage": "talk",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "talk.000000000034",
           "stage_started_at": "2024-03-07T23:30:22Z",
@@ -6532,7 +7115,15 @@
         "type": "progress",
         "stage": "talk",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6559,7 +7150,14 @@
         "type": "progress",
         "stage": "talk",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6567,7 +7165,13 @@
         "type": "progress",
         "stage": "talk",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6575,7 +7179,12 @@
         "type": "progress",
         "stage": "talk",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6583,7 +7192,11 @@
         "type": "progress",
         "stage": "talk",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -6601,7 +7214,10 @@
         "type": "progress",
         "stage": "talk",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -6615,7 +7231,10 @@
           "progress": {
             "stage": "talk",
             "done": 5,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              113
+            ]
           }
         }
       }
@@ -6625,7 +7244,8 @@
         "type": "progress",
         "stage": "talk",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -6734,7 +7354,15 @@
           "progress": {
             "stage": "vote",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "vote.000000000034",
           "stage_started_at": "2024-03-07T23:31:22Z",
@@ -6760,7 +7388,15 @@
         "type": "progress",
         "stage": "vote",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6790,7 +7426,14 @@
         "type": "progress",
         "stage": "vote",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6798,7 +7441,13 @@
         "type": "progress",
         "stage": "vote",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6806,7 +7455,12 @@
         "type": "progress",
         "stage": "vote",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -6814,7 +7468,11 @@
         "type": "progress",
         "stage": "vote",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -6833,7 +7491,10 @@
         "type": "progress",
         "stage": "vote",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -6848,7 +7509,10 @@
           "progress": {
             "stage": "vote",
             "done": 5,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              113
+            ]
           }
         }
       }
@@ -6858,7 +7522,8 @@
         "type": "progress",
         "stage": "vote",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -7606,7 +8271,15 @@
           "progress": {
             "stage": "look",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "look.000000000034",
           "stage_started_at": "2024-03-07T23:29:48Z",
@@ -7619,7 +8292,14 @@
         "type": "progress",
         "stage": "look",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -7627,7 +8307,13 @@
         "type": "progress",
         "stage": "look",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -7635,7 +8321,12 @@
         "type": "progress",
         "stage": "look",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -7643,7 +8334,11 @@
         "type": "progress",
         "stage": "look",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -7651,7 +8346,10 @@
         "type": "progress",
         "stage": "look",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -7669,7 +8367,8 @@
         "type": "progress",
         "stage": "look",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -7819,7 +8518,8 @@
           "progress": {
             "stage": "look",
             "done": 6,
-            "needed": 6
+            "needed": 6,
+            "pending": []
           }
         }
       }
@@ -7927,7 +8627,15 @@
           "progress": {
             "stage": "talk",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "talk.000000000034",
           "stage_started_at": "2024-03-07T23:30:22Z",
@@ -7947,7 +8655,15 @@
         "type": "progress",
         "stage": "talk",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -7974,7 +8690,14 @@
         "type": "progress",
         "stage": "talk",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -7982,7 +8705,13 @@
         "type": "progress",
         "stage": "talk",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -7990,7 +8719,12 @@
         "type": "progress",
         "stage": "talk",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -7998,7 +8732,11 @@
         "type": "progress",
         "stage": "talk",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -8006,7 +8744,10 @@
         "type": "progress",
         "stage": "talk",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -8024,7 +8765,8 @@
         "type": "progress",
         "stage": "talk",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -8130,7 +8872,15 @@
           "progress": {
             "stage": "vote",
             "done": 0,
-            "needed": 6
+            "needed": 6,
+            "pending": [
+              108,
+              109,
+              110,
+              111,
+              112,
+              113
+            ]
           },
           "stage": "vote.000000000034",
           "stage_started_at": "2024-03-07T23:31:22Z",
@@ -8156,7 +8906,15 @@
         "type": "progress",
         "stage": "vote",
         "done": 0,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          108,
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -8170,7 +8928,8 @@
           "progress": {
             "stage": "talk",
             "done": 6,
-            "needed": 6
+            "needed": 6,
+            "pending": []
           }
         }
       }
@@ -8202,7 +8961,14 @@
         "type": "progress",
         "stage": "vote",
         "done": 1,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          109,
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -8210,7 +8976,13 @@
         "type": "progress",
         "stage": "vote",
         "done": 2,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          110,
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -8218,7 +8990,12 @@
         "type": "progress",
         "stage": "vote",
         "done": 3,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          111,
+          112,
+          113
+        ]
       }
     },
     {
@@ -8226,7 +9003,11 @@
         "type": "progress",
         "stage": "vote",
         "done": 4,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          112,
+          113
+        ]
       }
     },
     {
@@ -8234,7 +9015,10 @@
         "type": "progress",
         "stage": "vote",
         "done": 5,
-        "needed": 6
+        "needed": 6,
+        "pending": [
+          113
+        ]
       }
     },
     {
@@ -8253,7 +9037,8 @@
         "type": "progress",
         "stage": "vote",
         "done": 6,
-        "needed": 6
+        "needed": 6,
+        "pending": []
       }
     },
     {
@@ -8889,7 +9674,8 @@
           "progress": {
             "stage": "vote",
             "done": 6,
-            "needed": 6
+            "needed": 6,
+            "pending": []
           }
         }
       }

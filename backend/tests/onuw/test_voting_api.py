@@ -14,6 +14,7 @@ from rest_framework import status
 from apps.core.models import User
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.pending import seated_at
 from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
@@ -304,6 +305,7 @@ class TestVoting:
                 "stage": "vote",
                 "done": 1,
                 "needed": 3,
+                "pending": seated_at(game, users, "host_br", "p2_br"),
             }
 
     def test_non_player_cannot_vote(self, api_client, db):
@@ -660,6 +662,11 @@ class TestMeEndpointVotingStatus:
 
         # Nothing about the voter's choice, nor that they voted.
         assert response.data["my_vote"] is None
-        assert response.data["progress"] == {"stage": "vote", "done": 1, "needed": 3}
+        assert response.data["progress"] == {
+            "stage": "vote",
+            "done": 1,
+            "needed": 3,
+            "pending": seated_at(game, users, "host_mev3", "p2_mev3"),
+        }
         for player in response.data["players"]:
             assert set(player) == {"player_id", "display_name", "token", "seat"}

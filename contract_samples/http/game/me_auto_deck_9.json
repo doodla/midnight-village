@@ -116,7 +116,18 @@
   "progress": {
     "stage": "look",
     "done": 0,
-    "needed": 9
+    "needed": 9,
+    "pending": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+    ]
   },
   "stage": "look.000000000007",
   "stage_started_at": "2024-03-07T21:38:38Z",

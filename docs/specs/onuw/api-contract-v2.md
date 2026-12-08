@@ -12,8 +12,11 @@ commit.
 
 ## 1. Principles the API keeps
 
-- **Counts, never names.** While a stage runs, the table learns how many have looked, are ready or have locked in
-  (`progress`), never who, never what anyone picked.
+- **Who is pending, never what anyone picked.** While the look, the talk or the vote runs, the table learns how many
+  have looked, are ready or have locked in and who the stage still waits on (`progress.pending`: player ids in seat
+  order, the same on every phone; practice players and players gone past the grace period never in it). The owner,
+  8 December 2026: "where readying is a thing or voting. I need everyone to know who's pending." Everyone looks,
+  readies and votes, so the list tells no card; a pick or a changed vote does not show. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
   phone with nothing to choose (prompt `kind` `none`) sends nothing and is never waited for. Every answer has the
   same keys and status for every role; only the caller's own part differs. A window's close depends only on the

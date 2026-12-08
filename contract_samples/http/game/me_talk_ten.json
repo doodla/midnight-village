@@ -134,7 +134,19 @@
   "progress": {
     "stage": "talk",
     "done": 0,
-    "needed": 10
+    "needed": 10,
+    "pending": [
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73
+    ]
   },
   "stage": "talk.000000000016",
   "stage_started_at": "2024-03-07T22:15:48Z",

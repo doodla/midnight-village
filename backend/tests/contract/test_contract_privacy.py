@@ -149,9 +149,17 @@ def test_the_night_window_and_progress_events_go_to_the_whole_table(
 ) -> None:
     assert sample["group"] == "broadcast"
     assert len(sample["recipients"]) >= 5
-    # Counts and window numbers only: no player id, no role.
+    # Counts and window numbers, and who the look, the talk or the vote still waits
+    # on: no role, and at night no player id.
+    payload = _payload(sample)
     allowed = {"type", "stage", "done", "needed", "window", "deadline"}
-    assert set(_payload(sample)) <= allowed
+    if sample["type"] == "progress":
+        assert payload["stage"] in {"look", "talk", "vote"}
+        allowed |= {"pending"}
+        pending = payload["pending"]
+        assert all(type(pid) is int for pid in pending)
+        assert len(pending) <= payload["needed"] - payload["done"]
+    assert set(payload) <= allowed
 
 
 @pytest.mark.parametrize(

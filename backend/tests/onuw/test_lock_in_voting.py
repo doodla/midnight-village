@@ -3,7 +3,8 @@ Lock-in voting: a vote is *picked* (changeable, private) and then *locked* (give
 moving a given vote: ``test_vote_no_one.py``).
 
 ``POST /api/onuw/games/<id>/vote/`` requires ``lock`` (true or false). A pick sends
-no socket event at all; a lock sends a count-only ``progress``, never who. At any
+no socket event at all; a lock sends ``progress`` (the count and who is still pending),
+never whom anyone chose. At any
 reveal (everyone locked, the deadline, the host) every stored pick counts, locked or
 not, so a pick never needs to be sent twice and a dropped player's pick still counts.
 
@@ -24,6 +25,7 @@ from rest_framework.test import APIClient
 
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import WrongStageError
+from tests.onuw.pending import all_but
 from tests.onuw.stages import current_stage, staged
 from tests.onuw.test_night_windows import Night
 from tests.onuw.test_presence import drop, fire_grace, to_voting
@@ -135,7 +137,12 @@ class TestPickAndLock:
             "status": "submitted",
             "target_player_id": night.users["villager"].id,
             "locked": True,
-            "progress": {"stage": "vote", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "vote",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "robber"),
+            },
         }
         assert stored(night, "robber") == (night.users["villager"].id, True)
 
@@ -160,10 +167,10 @@ class TestPickAndLock:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["code"] == "bad_request"
         assert stored(night, "robber") == (None, False)
-        # A lock never announces WHO locked: only the count.
+        # A lock never announces whom: the count and who is still pending.
         locked = lock(night, "robber", "seer").data
         assert set(locked) == {"status", "target_player_id", "locked", "progress"}
-        assert set(locked["progress"]) == {"stage", "done", "needed"}
+        assert set(locked["progress"]) == {"stage", "done", "needed", "pending"}
         assert night.broadcasts("vote.submitted") == []
         assert me(night, "robber")["my_vote"] == {
             "target_player_id": night.users["seer"].id,
@@ -298,21 +305,27 @@ class TestSocketEvents:
         # Not to the group and not to any player's channel.
         assert night.recorder.events == []
 
-    def test_a_lock_sends_a_count_and_not_who(self, vote_night) -> None:
+    def test_a_lock_sends_a_count_and_who_is_pending_not_whom(self, vote_night) -> None:
         night = vote_night
 
         lock(night, "robber", "seer")
 
         assert night.broadcasts("vote.submitted") == []
         assert night.broadcasts("progress") == [
-            {"type": "progress", "stage": "vote", "done": 1, "needed": 5}
+            {
+                "type": "progress",
+                "stage": "vote",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "robber"),
+            }
         ]
         # Nothing at all goes to a single player.
         assert all(
             group == f"game_{night.game.id}" for group, _ in night.recorder.events
         )
 
-    def test_progress_event_carries_only_counts(self, vote_night) -> None:
+    def test_progress_event_carries_counts_and_who_is_pending(self, vote_night) -> None:
         night = vote_night
         pick(night, "wolf", "seer")  # picked but not locked: never counted
         lock(night, "robber", "seer")
@@ -321,10 +334,14 @@ class TestSocketEvents:
         events = night.broadcasts("progress")
 
         assert [(e["done"], e["needed"]) for e in events] == [(1, 5), (2, 5)]
+        assert [e["pending"] for e in events] == [
+            all_but(night, "robber"),
+            all_but(night, "robber", "villager"),
+        ]
         for event in events:
-            assert set(event) == {"type", "stage", "done", "needed"}
+            assert set(event) == {"type", "stage", "done", "needed", "pending"}
             assert event["stage"] == "vote"
-        # Everything broadcast is a count: no target, no name, anywhere.
+        # Everything broadcast is a count or who is pending: no target, anywhere.
         assert sorted(e["type"] for _, e in night.recorder.events) == [
             "progress",
             "progress",
@@ -341,6 +358,7 @@ class TestSocketEvents:
             "stage": "vote",
             "done": 0,
             "needed": 5,
+            "pending": all_but(night),
         }
 
     def test_a_grace_period_ending_changes_needed(self, vote_night) -> None:
@@ -355,7 +373,13 @@ class TestSocketEvents:
         fire_grace(night, "robber")
 
         assert night.broadcasts("progress") == [
-            {"type": "progress", "stage": "vote", "done": 1, "needed": 4}
+            {
+                "type": "progress",
+                "stage": "vote",
+                "done": 1,
+                "needed": 4,
+                "pending": all_but(night, "robber", "wolf"),
+            }
         ]
 
     def test_progress_has_a_socket_handler(self) -> None:
@@ -612,6 +636,7 @@ class TestMe:
                 "stage": "vote",
                 "done": 2,
                 "needed": 5,
+                "pending": all_but(night, "seer", "wolf"),
             }
 
     def test_progress_needed_leaves_out_a_player_gone_past_the_grace_period(
@@ -625,6 +650,7 @@ class TestMe:
             "stage": "vote",
             "done": 1,
             "needed": 4,
+            "pending": all_but(night, "villager", "seer"),
         }
 
     def test_my_vote_and_progress_are_null_outside_the_vote(self, make_night) -> None:

@@ -24,6 +24,7 @@ from rest_framework.test import APIClient
 
 from apps.onuw import night_window
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.pending import all_but, seated
 from tests.onuw.stages import current_stage, staged
 from tests.onuw.test_night_windows import Night
 from tests.onuw.test_presence import connect, drop, grace_callbacks
@@ -98,7 +99,12 @@ class TestTheTap:
         assert response.data == {
             "status": "ok",
             "ready": True,
-            "progress": {"stage": "talk", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "talk",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "seer"),
+            },
         }
         assert flag(night, "seer") is True
         assert all(flag(night, n) is False for n in ROLES if n != "seer")
@@ -113,13 +119,19 @@ class TestTheTap:
         assert undone.data == {
             "status": "ok",
             "ready": False,
-            "progress": {"stage": "talk", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "talk",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "wolf"),
+            },
         }
         assert progress_events(night) == [(1, 5), (2, 5), (1, 5)]
         assert me(night, "wolf")["progress"] == {
             "stage": "talk",
             "done": 1,
             "needed": 5,
+            "pending": all_but(night, "wolf"),
         }
 
     def test_tapping_twice_is_harmless(self, talk_night) -> None:
@@ -138,7 +150,13 @@ class TestTheTap:
             night_window.transition_to_discussion(night.game)
 
         assert night.broadcasts("progress") == [
-            {"type": "progress", "stage": "talk", "done": 0, "needed": 5}
+            {
+                "type": "progress",
+                "stage": "talk",
+                "done": 0,
+                "needed": 5,
+                "pending": all_but(night),
+            }
         ]
 
     def test_the_flags_start_clear_when_the_talk_opens(self, make_night) -> None:
@@ -151,7 +169,7 @@ class TestTheTap:
 
         assert not PlayerRole.objects.filter(game=night.game, phase_ready=True).exists()
 
-    def test_progress_event_carries_only_counts_and_nothing_goes_to_one_player(
+    def test_progress_event_goes_to_the_table_and_nothing_goes_to_one_player(
         self, talk_night
     ) -> None:
         night = talk_night
@@ -160,7 +178,13 @@ class TestTheTap:
         assert night.recorder.events == [
             (
                 f"game_{night.game.id}",
-                {"type": "progress", "stage": "talk", "done": 1, "needed": 5},
+                {
+                    "type": "progress",
+                    "stage": "talk",
+                    "done": 1,
+                    "needed": 5,
+                    "pending": all_but(night, "seer"),
+                },
             )
         ]
 
@@ -175,9 +199,10 @@ class TestTheTap:
                 "stage": "talk",
                 "done": 1,
                 "needed": 5,
+                "pending": all_but(night, "seer"),
             }
 
-    def test_other_players_pages_do_not_say_who_is_ready(self, talk_night) -> None:
+    def test_the_players_list_carries_no_ready_flag(self, talk_night) -> None:
         night = talk_night
         ready(night, "seer")
 
@@ -303,6 +328,7 @@ class TestEndingTheTalk:
             "stage": "vote",
             "done": 0,
             "needed": 5,
+            "pending": all_but(night),
         }
         # Tapping again once the vote is on is refused and changes nothing.
         again = ready(night, "villager", False)
@@ -458,6 +484,7 @@ class TestDroppedPhones:
             "stage": "talk",
             "done": 3,
             "needed": 4,
+            "pending": seated(night, "villager"),
         }
 
         ready(night, "villager")
@@ -493,7 +520,13 @@ class TestDroppedPhones:
         connect(night, "robber")
 
         assert night.broadcasts("progress") == [
-            {"type": "progress", "stage": "talk", "done": 1, "needed": 5}
+            {
+                "type": "progress",
+                "stage": "talk",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "wolf"),
+            }
         ]
 
     def test_every_phone_gone_means_nobody_ends_the_talk(self, talk_night) -> None:
