@@ -21,6 +21,8 @@ import 'package:midnight_village/features/game/presentation/shell/talk_square.da
     show MyNightPanel;
 
 import '../../../helpers/component_sheet.dart' show holdDown;
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/same_for_every_role.dart';
 import '../../../helpers/screen_sweep.dart' show sweepSizes;
@@ -33,9 +35,27 @@ final _talks = recordedRoles('me_discussion_');
 /// A role the server gives no night results: it slept.
 const _slept = 'me_discussion_choose_villager';
 
-void _answerAck(ShellSetup s) => s
-  ..answerPost('/night-results/seen/', 'game/night_results_seen')
-  ..answerPost('/ready/', 'game/ready_talk');
+/// The night's ack as recorded, and "Ready to vote" answered as this phone
+/// would hear it: done, with every other seat still to go.
+void _answerAck(ShellSetup s) {
+  s.answerPost('/night-results/seen/', 'game/night_results_seen');
+  final me = s.me['player_id'];
+  final seats = [for (final p in s.me['players'] as List) p['player_id']];
+  final ready = ContractSamples.map('http/game/ready_talk');
+  final progress = ready['progress'] as Map<String, dynamic>;
+  s.http.answer('POST', '/onuw/games/${s.gameId}/ready/', {
+    ...ready,
+    'progress': {
+      ...progress,
+      'done': 1,
+      'needed': seats.length,
+      'pending': [
+        for (final id in seats)
+          if (id != me) id,
+      ],
+    },
+  });
+}
 
 void _expectSealed(String why) {
   expect(find.byType(NightStoryView), findsNothing, reason: why);

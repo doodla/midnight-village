@@ -464,7 +464,7 @@ final screens = <String, Screen>{
             text(TalkCopy.deckCount),
             text(CommonCopy.progress),
             button(ready),
-            // Once someone is ready: who is not, "you" first while you are not.
+            // Once someone else is ready: who is not, "you" first while you are not.
             text(CommonCopy.stillToGo),
             if (ready == TalkCopy.readyToVote) text(CommonCopy.youPending),
             ..._face(value),

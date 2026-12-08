@@ -33,7 +33,7 @@ import 'pending_names.dart';
 /// tap on it replays the hold cue), then sends `ready` through the game's outbox and
 /// shows "Ready ✓" with how many are ready under its words from the tap on,
 /// as 08's. Under the button, how many have looked, as plain pips; once this
-/// phone is ready, in their place, who has not readied yet, by name
+/// phone and one more are ready, in their place, who has not, by name
 /// ([PendingNames]): the card never gives up room for them (the held face's
 /// reading floor). The time left (the table's
 /// `card_look_seconds`, by the server's deadline) is on the clock banner in

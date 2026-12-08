@@ -24,7 +24,6 @@ class PendingNames extends StatelessWidget {
   /// The lines the names keep to while they can.
   static const lines = 3;
 
-  /// Whether [me] has anyone to name.
   static bool shows(GameMe me) => switch (me.progress?.pending) {
     final pending? when pending.isNotEmpty =>
       me.progress!.done > (pending.contains(me.playerId) ? 0 : 1),
