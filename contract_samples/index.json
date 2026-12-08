@@ -2569,7 +2569,7 @@
         "Dev",
         "Esme"
       ],
-      "description": "Counts only: how many have looked, never who."
+      "description": "How many have looked, and who has not yet (pending)."
     },
     {
       "name": "ws/game/progress_look_open",
@@ -2599,7 +2599,7 @@
         "Dev",
         "Esme"
       ],
-      "description": "Counts only, in the talk."
+      "description": "How many are ready to vote, and who is not yet (pending)."
     },
     {
       "name": "ws/game/progress_talk_open",
@@ -2629,7 +2629,7 @@
         "Dev",
         "Esme"
       ],
-      "description": "Counts only, in the vote."
+      "description": "How many have locked, and who has not yet (pending); never whom."
     },
     {
       "name": "ws/game/progress_vote_open",
