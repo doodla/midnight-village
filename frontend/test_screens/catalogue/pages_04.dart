@@ -16,7 +16,6 @@ final _pages04 = <ScreenEntry>[
       '-held-werewolf-${wolf.name}': (tester) =>
           _withWerewolf(wolf, () => pumpYourCardHeldAs(tester, 'Werewolf')),
     '-ready': const _NoMain(_done, pumpYourCardReady),
-    // Who the look waits on: one, only you, and ten with long names.
     '-ready-one-left': const _NoMain(_done, pumpYourCardReadyOneLeft),
     '-you-last': pumpYourCardYouLast,
     '-10-long': pumpYourCardTenLong,

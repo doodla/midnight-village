@@ -25,7 +25,6 @@ final _pages09 = <ScreenEntry>[
     '-10-long': (tester) => pumpVoteTenLong(tester),
     '-10-long-x1.6': const _AtText(1.6, pumpVoteTenLong),
     '-practice': pumpVotePractice,
-    // Who the vote waits on: one, and only you.
     '-locked-one-left': const _NoMain(_done, pumpVoteLockedOneLeft),
     '-you-last': pumpVoteYouLast,
     '-x1.3': const _AtText(1.3, pumpVoteOpen),
