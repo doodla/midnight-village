@@ -15,10 +15,8 @@ def seated_at(game: Game, users: dict[str, Any], *names: str) -> list[int]:
 
 
 def seated(night: Any, *names: str) -> list[int]:
-    """``seated_at`` for a ``Night``."""
     return seated_at(night.game, night.users, *names)
 
 
 def all_but(night: Any, *names: str) -> list[int]:
-    """Every seat's id but ``names``, in seat order."""
     return seated(night, *(name for name in night.users if name not in names))
