@@ -12,7 +12,7 @@ part 'learned_store.g.dart';
 enum Cue {
   /// The breathing hold ring on whatever hides a secret (the card on 04,
   /// "You" on the night board, My night on 08); taught once: learned by the
-  /// first 0.8 s reveal on any face, and then gone from all of them.
+  /// first reveal on any face, and then gone from all of them.
   hold('hold'),
 
   /// The wave across the night board as it opens; learned by the first

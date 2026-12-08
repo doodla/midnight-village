@@ -117,11 +117,9 @@ void main() {
     final hold = await tester.startGesture(
       tester.getCenter(find.byType(FaceDownCard)),
     );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_cue, findsOneWidget, reason: 'not yet held');
     await tester.pump(HoldToReveal.holdDelay);
-    await tester.pump(HoldToReveal.revealedAfter ~/ 2);
-    expect(_cue, findsOneWidget, reason: 'the ring fills while held');
-    expect(_filled(tester), closeTo(0.5, 0.1));
-    await tester.pump(HoldToReveal.revealedAfter ~/ 2);
     await tester.pump();
     expect(app.read(learnedCuesProvider), contains(Cue.hold));
     expect(_ring, findsNothing, reason: 'learned: the card is a card');
@@ -131,16 +129,9 @@ void main() {
     expect(find.text(CardCopy.ready), findsOneWidget);
   });
 
-  testWidgets('a glance under 0.8 s teaches nothing and opens nothing', (
-    tester,
-  ) async {
+  testWidgets('a tap teaches nothing and opens nothing', (tester) async {
     final app = await _pump(tester);
-    final glance = await tester.startGesture(
-      tester.getCenter(find.byType(FaceDownCard)),
-    );
-    await tester.pump(HoldToReveal.holdDelay);
-    await tester.pump(const Duration(milliseconds: 500));
-    await glance.up();
+    await pressLikeAFinger(tester, find.byType(FaceDownCard));
     await tester.pump();
     expect(app.read(learnedCuesProvider), isEmpty);
     expect(_cue, findsOneWidget);

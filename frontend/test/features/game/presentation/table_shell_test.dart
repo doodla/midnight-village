@@ -260,8 +260,9 @@ void main() {
   });
 
   group('04 Your card', () {
-    testWidgets('"Ready" is locked until a 0.8 s hold; the hold shows the role '
-        'text; the pips count who has looked, never who', (tester) async {
+    testWidgets('"Ready" is locked until the card has been turned, and open '
+        'the moment it is; the hold shows the role text; the pips count who '
+        'has looked, never who', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_stage'));
       await s.settle(tester);
       expect(find.text(CardCopy.headline), findsOneWidget);
@@ -276,7 +277,13 @@ void main() {
       await tester.pump();
       expect(s.posts('/ready/'), 0);
 
-      final gesture = await holdDown(tester, find.byType(FaceDownCard));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(FaceDownCard).first),
+      );
+      await tester.pump(HoldToReveal.holdDelay);
+      await tester.pump();
+      expect(_phase(tester), ButtonPhase.ready, reason: 'seen: open at once');
+      await tester.pump(HoldToReveal.flip);
       expect(find.text('Seer'), findsWidgets, reason: 'the held face');
       await gesture.up();
       await tester.pump();

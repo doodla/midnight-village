@@ -17,7 +17,7 @@ const _pixelRatio = 2.0;
 const _mocksDir = '../docs/design/mocks';
 
 /// Frames drawn after an entry's build: 1 s in all, long enough for the screen
-/// transitions and the role reveal (0.8 s), short of the reveal moving on by
+/// transitions and the role card turning, short of the reveal moving on by
 /// itself (4 s). An animation needs frames to run, not one jump of the clock.
 const _settleFrames = 10;
 const _frameTime = Duration(milliseconds: 100);

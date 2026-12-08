@@ -283,7 +283,7 @@ class Phone {
   ) async {
     final gesture = await tester.startGesture(tester.getCenter(target.first));
     await tester.pump(HoldToReveal.holdDelay);
-    await tester.pump(HoldToReveal.revealedAfter);
+    await tester.pump(HoldToReveal.flip);
     await whileHeld();
     await gesture.up();
     await tester.pump();

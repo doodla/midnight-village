@@ -23,8 +23,8 @@ import 'sheet_data.dart';
 // each as a phone of a recorded game had it (sheet_data.dart).
 
 /// 04: the dealt card, face down; the whole role card while held; "Ready"
-/// locked until a 0.8 s reveal (a tap on it replays the hold cue); plain
-/// pips.
+/// locked until the card has been turned (a tap on it replays the hold cue);
+/// plain pips.
 class CardPage extends StatefulWidget {
   const CardPage({super.key, required this.viewer, this.look});
 

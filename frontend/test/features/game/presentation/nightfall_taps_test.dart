@@ -43,7 +43,7 @@ final _controls = <_Control>[
     press: (tester, s, at) async {
       final finger = await tester.startGesture(at);
       await tester.pump(HoldToReveal.holdDelay);
-      await tester.pump(HoldToReveal.revealedAfter);
+      await tester.pump(HoldToReveal.flip);
       final shown = find.text('Seer').evaluate().isNotEmpty;
       await finger.up();
       await tester.pump(fingerFrame);
