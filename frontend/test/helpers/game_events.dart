@@ -119,6 +119,17 @@ abstract final class GameEvents {
   static String playAgain({required String lobbyCode}) =>
       _event('ws/game/play_again', {'lobby_code': lobbyCode});
 
+  /// [playerId]'s "Play again" mark on the end board, set or cleared.
+  static String againMark({required int playerId, required bool again}) =>
+      _event(again ? 'ws/game/again_mark' : 'ws/game/again_mark_cleared', {
+        'player_id': playerId,
+        'again': again,
+      });
+
+  /// [playerId] left the table while the game's phones are at its end.
+  static String leftTable({required int playerId}) =>
+      _event('ws/game/player_left', {'player_id': playerId});
+
   // ---------------------------------------------------------------------------
   // Lobby socket
   // ---------------------------------------------------------------------------

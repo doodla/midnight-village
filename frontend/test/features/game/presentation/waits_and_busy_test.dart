@@ -121,9 +121,10 @@ void main() {
 
       // Sent, not answered: nothing is live.
       await pressLikeAFinger(tester, find.text(EndCopy.playAgain));
-      await pressLikeAFinger(tester, find.text(EndCopy.editDeck));
+      await pressLikeAFinger(tester, find.text(EndCopy.leave));
       await s.settle(tester);
       expect(_posts(s, 'play-again'), 1, reason: 'never sent twice');
+      expect(_posts(s, 'leave'), 0, reason: 'nothing else is live');
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).busy,
         isTrue,
@@ -152,30 +153,33 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('Edit deck shows busy on itself, not on Play again', (
+    testWidgets('the host\'s Leave shows busy on itself, not on Play again', (
       tester,
     ) async {
       final s = await _end(tester);
-      final path = '/lobbies/${_code(s)}/play-again/';
+      final path = '/lobbies/${_code(s)}/leave/';
       s.http.answer(
         'POST',
         path,
-        ContractSamples.load('http/lobby/play_again'),
+        ContractSamples.load('http/lobby/leave_not_member'),
+        status: 400,
       );
       s.http.hold(method: 'POST', path: path);
-      await pressLikeAFinger(tester, find.text(EndCopy.editDeck));
+      await pressLikeAFinger(tester, find.text(EndCopy.leave));
       await s.settle(tester);
+      expect(_leaveScrap(tester).busy, isTrue);
       expect(
         find.descendant(
           of: find.byType(PaperScrap),
           matching: find.byType(BusyGlow),
         ),
-        findsOneWidget,
+        findsNothing,
+        reason: 'bone paper takes no amber light',
       );
-      // Play again is not silently dead: it says what it waits for.
+      // Play again stays as it was: the screen takes no second request.
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase,
-        ButtonPhase.waiting,
+        ButtonPhase.ready,
       );
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).busy,
@@ -256,11 +260,8 @@ void main() {
       );
       await tester.pump();
       expect(
-        find.descendant(
-          of: find.byType(PaperScrap),
-          matching: find.byType(BusyGlow),
-        ),
-        findsOneWidget,
+        _leaveScrap(tester).busy,
+        isTrue,
         reason: 'busy on the scrap itself, in the frame of the tap',
       );
       await s.settle(tester);
@@ -426,3 +427,6 @@ void main() {
     });
   });
 }
+
+PaperScrap _leaveScrap(WidgetTester tester) =>
+    tester.widget<PaperScrap>(find.widgetWithText(PaperScrap, EndCopy.leave));

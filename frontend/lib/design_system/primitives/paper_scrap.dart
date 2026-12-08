@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../feel/ambient.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
@@ -14,15 +15,15 @@ import 'paper_piece.dart';
 export '../copy/copy.dart' show Words;
 
 /// A scrap of bone paper pinned to a board, and tapped as a whole: "What
-/// happened", "Edit deck", "Leave". Its paper is [paperHeight] tall (more where
-/// its words take two lines) and the finger's target is [touchHeight] tall,
-/// the paper and an invisible margin round it, so a scrap that looks 40 is hit
-/// at 48. The words are in the name face (16), never cut: they are set smaller
-/// or on two lines between words. It is a [PaperPiece] (part scrap), with the
-/// skin's flat pin through its top left; on a plain screen it is its words in
-/// the ground's ink, with the same target. A finger presses it from the frame
-/// it lands (`Pressable`): the paper sinks into its shadow; plain, the words
-/// dim as a quiet word's do.
+/// happened", "Leave", a guest's "Play again". Its paper is [paperHeight] tall
+/// (more where its words take two lines) and the finger's target is
+/// [touchHeight] tall, the paper and an invisible margin round it, so a scrap
+/// that looks 40 is hit at 48. The words are in the name face (16), never cut:
+/// they are set smaller or on two lines between words. It is a [PaperPiece]
+/// (part scrap), with the skin's flat pin through its top left; on a plain
+/// screen it is its words in the ground's ink, with the same target. A finger
+/// presses it from the frame it lands (`Pressable`): the paper sinks into its
+/// shadow; plain, the words dim as a quiet word's do.
 class PaperScrap extends StatelessWidget {
   const PaperScrap({
     super.key,
@@ -42,11 +43,16 @@ class PaperScrap extends StatelessWidget {
   /// Its tap sends a request, so it can be [busy].
   final bool sends;
 
-  /// Its request is on its way: as on `PrimaryButton` and `SecondaryButton`,
-  /// the paper is pressed in and lit from inside (bare words on the ground
-  /// are lit at their edge, [BusyGlow.around]), the words stay in their place
-  /// in their full ink, and a tap does nothing.
+  /// Its request is on its way: the paper is pressed in and its words
+  /// breathe, between their full ink and [busyInk] of it, in their place
+  /// (bone paper takes no lantern light: the screen's one amber is its main
+  /// button's); bare words on the ground are lit at their edge
+  /// ([BusyGlow.around]). A tap does nothing.
   final bool busy;
+
+  /// The least of their ink busy words breathe down to: still past 7:1 on
+  /// bone.
+  static const busyInk = 0.8;
 
   /// Seeds the tear and the tilt (the label when null).
   final Object? id;
@@ -124,21 +130,25 @@ class PaperScrap extends StatelessWidget {
   }
 }
 
-/// While busy: paper is lit from inside, under its dark ink (light words on
-/// the ground are lit at their edge, by [_Words]).
+/// While busy on paper its words breathe (light words on the ground are lit
+/// at their edge, by [_Words]).
 Widget _lit(BuildContext context, bool busy, Widget words) {
   if (!busy || !context.dress.isPaper) return words;
-  return Stack(
-    children: [
-      const Positioned.fill(child: BusyGlow()),
-      words,
-    ],
+  return Ambient.continuous(
+    still: 1,
+    period: Motion.breath,
+    builder: (context, breath, child) => FadeTransition(
+      opacity: breath.drive(Tween(begin: PaperScrap.busyInk, end: 1)),
+      child: child,
+    ),
+    child: words,
   );
 }
 
 /// A slip of bone paper that says something and is no control: the words of a
-/// step, "{host} deals next.", a number on a twine. Pinned when it is on a
-/// board, loose when it is not. Its words are in the name face, never cut.
+/// step, "{host} starts the next game.", a number on a twine. Pinned when it is
+/// on a board, loose when it is not. Its words are in the name face ([small]:
+/// the small one, 14), never cut.
 class PaperSlip extends StatelessWidget {
   const PaperSlip({
     super.key,
@@ -147,11 +157,16 @@ class PaperSlip extends StatelessWidget {
     this.pinned = true,
     this.maxWidth,
     this.maxLines,
+    this.small = false,
   });
 
   final String label;
   final Object? id;
   final bool pinned;
+
+  /// A line said in passing beside the controls it is about: the small name
+  /// face, on paper no taller than its words.
+  final bool small;
 
   /// The most lines its words wrap to (null: the lines [label] has): a
   /// sentence of any length on a slip of [maxWidth].
@@ -164,7 +179,12 @@ class PaperSlip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paper = context.dress.isPaper;
-    final words = _Words(label, pinned: pinned && paper, maxLines: maxLines);
+    final words = _Words(
+      label,
+      pinned: pinned && paper,
+      maxLines: maxLines,
+      small: small,
+    );
     final body = paper
         ? PaperPiece(part: PaperPart.scrap, id: id ?? label, child: words)
         : words;
@@ -190,11 +210,13 @@ class _Words extends StatelessWidget {
     this.maxLines,
     this.endRoom = Space.md,
     this.lit = false,
+    this.small = false,
   });
 
   final String label;
   final bool pinned;
   final int? maxLines;
+  final bool small;
 
   /// Busy: bare on the ground, its words are lit at their edge.
   final bool lit;
@@ -207,7 +229,8 @@ class _Words extends StatelessWidget {
     final paper = context.dress.isPaper;
     final drawn = '\n'.allMatches(label).length + 1;
     final lines = maxLines ?? drawn;
-    final style = context.skin.typography.name.copyWith(
+    final type = context.skin.typography;
+    final style = (small ? type.nameSmall : type.name).copyWith(
       color: paper
           ? PaperPiece.inkOf(context, PaperPart.scrap)
           : context.ground.text,
@@ -221,7 +244,9 @@ class _Words extends StatelessWidget {
     );
     final body = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: drawn > 1
+        minHeight: small
+            ? 0
+            : drawn > 1
             ? PaperScrap.paperHeightTwoLines
             : PaperScrap.paperHeight,
       ),

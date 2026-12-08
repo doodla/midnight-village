@@ -11,7 +11,7 @@ at the deal (a DEBUG backend's `forced_assignment`, added to the app's own Start
 request). The guest leg: a bot (Ada) makes the table, sets it up and deals through the
 API; the phone opens the link, types its name, joins, and plays as a guest: the host's
 name where a host's Start would be, the deck face up and not its to change, the deal
-coming to it, Leave and who deals next on the end board, the host's Play again
+coming to it, Leave and who starts the next game on the end board, the host's Play again
 bringing it back to 02. Each game: the deal, 04 (hold the card, Ready), the night (the
 phone's turn, whatever its role, and a touch on its result), the talk (hold My night, Ready to vote), the vote (a
 pick, Vote for), the end board's reveal, the next game.
@@ -389,7 +389,7 @@ async def game(run, t, tag, mine, table, guest=False):
         [say("VoteCopy.progress", d=1, n=table.seats)],
         tolerate=True,
     )
-    # A guest's end board has Leave and who deals next where the host's Play again is
+    # A guest's end board has Leave and who starts the next game where the host's Play again is
     # (words only: its torn Leave is not where a screen reader's board puts it).
     if guest:
         foot = ["=" + say("EndCopy.hostDealsNext", host=HOST_BOT)]

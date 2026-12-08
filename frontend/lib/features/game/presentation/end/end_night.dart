@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/layout/space.dart';
@@ -58,6 +59,21 @@ class EndNight extends ChangeNotifier {
 
   int? _step;
 
+  /// Told as the night falls (true) and as it lifts, at its end or stepped
+  /// back from; never inside a build (new results close it there).
+  ValueChanged<bool>? turned;
+
+  void _turned() {
+    final tell = turned, now = on;
+    if (tell == null) return;
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) => tell(now));
+    } else {
+      tell(now);
+    }
+  }
+
   /// The step shown (0: the deal); null when the night is off.
   int? get step => _step;
   bool get on => _step != null;
@@ -72,8 +88,19 @@ class EndNight extends ChangeNotifier {
     return s.steps[i - 1];
   }
 
-  /// The step's line, for the banner: the deal's, or the step's.
-  String get line => current?.line ?? StoryCopy.dealt;
+  /// The step's line, for the banner: the deal's, or the step's; in their
+  /// place, until the step changes, what [say] was given.
+  String get line => _said ?? current?.line ?? StoryCopy.dealt;
+
+  String? _said;
+
+  /// [words] in the banner in place of the step's line, until the step
+  /// changes (the table has moved on: play again). Nothing by day.
+  void say(String words) {
+    if (!on || _said == words) return;
+    _said = words;
+    notifyListeners();
+  }
 
   /// The faces before the step shown, and after it.
   StoryFaces get before {
@@ -106,8 +133,10 @@ class EndNight extends ChangeNotifier {
   void open() {
     if (story == null) return;
     _step = 0;
+    _said = null;
     _play();
     notifyListeners();
+    _turned();
   }
 
   void next() {
@@ -119,6 +148,7 @@ class EndNight extends ChangeNotifier {
     }
     if (_step! >= story!.steps.length) return close();
     _step = _step! + 1;
+    _said = null;
     _play();
     notifyListeners();
   }
@@ -129,6 +159,7 @@ class EndNight extends ChangeNotifier {
     _learned();
     if (_step == 0) return close();
     _step = _step! - 1;
+    _said = null;
     clock.value = 1;
     notifyListeners();
   }
@@ -137,8 +168,10 @@ class EndNight extends ChangeNotifier {
   void close() {
     if (!on) return;
     _step = null;
+    _said = null;
     clock.value = 0;
     notifyListeners();
+    _turned();
   }
 
   void _play() {

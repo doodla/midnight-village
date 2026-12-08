@@ -9,8 +9,9 @@ import 'dart:ui';
 // phone's text size (the `...For` functions).
 
 /// What a width is asked of: the card's name (16 serif), a role's words on its
-/// strip (12), a vote tag's name (16 serif), the red slip's words (16 serif).
-enum EndText { name, role, tag, slip }
+/// strip (12), a vote tag's name (16 serif), the red slip's words (16 serif),
+/// a card's stamp (12, the tag face).
+enum EndText { name, role, tag, slip, word }
 
 /// The width of [text] set as [kind] at this phone's text size.
 typedef EndMeasure = double Function(EndText kind, String text);
@@ -97,6 +98,20 @@ abstract final class EndMetrics {
   static const sealHang = 14.0;
   static const sealDown = 0.44;
 
+  /// The stamp on a card ("Go again", "Left the game"): just under the name,
+  /// this far below it and in from the card's sides.
+  static const wordIn = 2.0;
+
+  /// A stamp is this much wider and taller than its word: its one rule and
+  /// its room inside (`InkStamp.across`, `InkStamp.down` at `InkStamp.tight`
+  /// with no inner rule), so it fits under the name at text 1.6.
+  static const stampAcross = 11.0;
+  static const stampDown = 3.0;
+
+  /// A card whose player has left hangs crooked: its tilt and this much more
+  /// (in degrees, the most first), the first that covers nothing.
+  static const crookDegrees = [5.0, 3.5, 2.0];
+
   static const pin = 10.0;
   static const pinIn = 8.0;
   static const pinUp = 6.0;
@@ -135,12 +150,18 @@ abstract final class EndMetrics {
   static const slipHeight = 40.0;
   static const slipRoom = 33.0;
 
-  /// How far round the two cards the Hunter's slip may hang, looking for a
-  /// place that covers nothing.
+  /// How far round the two cards the middle of the Hunter's slip may be,
+  /// looking for a place that covers nothing: further, it is not read as on
+  /// their twine.
   static const slipReach = 40.0;
 
   /// How far the ribbon is turned on its card (`DeathMark.ribbonTurn`).
   static const ribbonTurn = 14 * math.pi / 180;
+
+  /// The ribbon's paper backing and shadow (`DeathMark.ribbonBacking`,
+  /// `DeathMark.ribbonShadow`): part of what it covers.
+  static const ribbonBacking = 1.16;
+  static const ribbonShadow = 2.5;
 
   // ---- The board (spec 2 and 3), x from the board's left edge.
   /// The board is the screen's width less this (2 each side).
@@ -227,6 +248,17 @@ abstract final class EndMetrics {
     return Size(
       (size.width * c + size.height * s - size.width) / 2,
       (size.width * s + size.height * c - size.height) / 2,
+    );
+  }
+
+  /// The box a [rect] fills when it is turned by [angle] about [pivot].
+  static Rect turnedAbout(Rect rect, Offset pivot, double angle) {
+    final d = rect.center - pivot;
+    final c = math.cos(angle), s = math.sin(angle);
+    final centre = pivot + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
+    return leaned(
+      Rect.fromCenter(center: centre, width: rect.width, height: rect.height),
+      angle,
     );
   }
 

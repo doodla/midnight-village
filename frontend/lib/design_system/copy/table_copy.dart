@@ -44,5 +44,5 @@ abstract final class TableCopy {
   static const practice = Words._('Practice');
 
   // Guest.
-  static const hostDeals = Template('{host} deals');
+  static const hostDeals = Template('{host} starts');
 }

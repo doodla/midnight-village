@@ -29,10 +29,13 @@ import '../../domain/end_story.dart';
 import '../../domain/game_outcome.dart';
 import '../../domain/outcome_view.dart' show endSeatsOf;
 export 'end_board_window.dart' show EndBoardWindow;
+export 'end_cards.dart' show EndMarksScope;
 export 'end_foot.dart' show EndAct;
 
 import 'end_board_window.dart';
+import 'end_cards.dart' show EndMarksScope;
 import 'end_foot.dart';
+import 'end_words.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_reveal.dart';
@@ -54,7 +57,9 @@ part 'end_board_sky.dart';
 ///
 /// Built from the results alone (what this phone's player may see is exactly
 /// what the results body gives), who this phone's player is ([viewerId]), and
-/// who is host.
+/// who is host. Who wants another game and who has left ([marks]) are worn
+/// on the cards and on this phone's "Play again"; they never move a card, so
+/// the plan is not made again for them.
 ///
 /// With [reveal] (the results arrived while this phone was in the game) the
 /// board plays its reveal once (`revealOf`, section 8 of the spec): face down
@@ -78,9 +83,10 @@ class EndBoardView extends StatefulWidget {
     required this.isHost,
     required this.hostName,
     this.onWhatHappened,
-    required this.onEditDeck,
     required this.onPlayAgain,
     required this.onLeave,
+    this.marks = EndMarks.none,
+    this.onMark,
     this.busy,
     this.failure,
     this.onTryAgain,
@@ -88,6 +94,8 @@ class EndBoardView extends StatefulWidget {
     this.reveal = false,
     this.stepTaught = false,
     this.onStepTaught,
+    this.newGame = false,
+    this.onStory,
   });
 
   final GameOutcome outcome;
@@ -98,9 +106,14 @@ class EndBoardView extends StatefulWidget {
   /// next." (null: not said).
   final String? hostName;
   final VoidCallback? onWhatHappened;
-  final VoidCallback onEditDeck;
   final VoidCallback onPlayAgain;
   final VoidCallback onLeave;
+
+  /// The marks as they stand now, this phone's own tap on them.
+  final EndMarks marks;
+
+  /// A guest's "Play again": sets or clears their mark.
+  final VoidCallback? onMark;
 
   /// The control whose request is on its way: it shows busy, and the others
   /// take no second request.
@@ -118,6 +131,12 @@ class EndBoardView extends StatefulWidget {
   final bool stepTaught;
   final VoidCallback? onStepTaught;
 
+  /// The host has played again: in What happened the banner says so
+  /// ([StoryCopy.newGame]) until the next step. [onStory] is told as What
+  /// happened opens and closes (the phone then goes where the table is).
+  final bool newGame;
+  final ValueChanged<bool>? onStory;
+
   @override
   State<EndBoardView> createState() => _EndBoardViewState();
 }
@@ -129,7 +148,13 @@ class _EndBoardViewState extends State<EndBoardView>
   late final _night = EndNight(vsync: this)
     ..story = endStoryOf(widget.outcome)
     ..cue = !widget.stepTaught
+    ..turned = ((on) => widget.onStory?.call(on))
     ..taught = () => widget.onStepTaught?.call();
+
+  String? get _newGameLine => switch (widget.hostName) {
+    final host? => StoryCopy.newGame.fillIn([host]),
+    null => null,
+  };
 
   AnimationController? _fade;
 
@@ -159,6 +184,8 @@ class _EndBoardViewState extends State<EndBoardView>
         ..close()
         ..story = endStoryOf(widget.outcome);
     }
+    final line = _newGameLine;
+    if (widget.newGame && !old.newGame && line != null) _night.say(line);
   }
 
   /// The board is standing up in a change of screen: its reveal waits on
@@ -284,16 +311,19 @@ class _EndBoardViewState extends State<EndBoardView>
     final fade = _fade;
     return EndNightScope(
       night: _night,
-      child: EndRevealScope(
-        driver: _settled ? null : _driver,
-        child: Listener(
-          // A touch anywhere settles the reveal; it is no button of its own,
-          // and the controls under it take the same touch.
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => _settle(),
-          child: fade == null
-              ? page
-              : FadeTransition(opacity: fade, child: page),
+      child: EndMarksScope(
+        marks: widget.marks,
+        child: EndRevealScope(
+          driver: _settled ? null : _driver,
+          child: Listener(
+            // A touch anywhere settles the reveal; it is no button of its own,
+            // and the controls under it take the same touch.
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => _settle(),
+            child: fade == null
+                ? page
+                : FadeTransition(opacity: fade, child: page),
+          ),
         ),
       ),
     );
@@ -328,6 +358,7 @@ class _EndBoardViewState extends State<EndBoardView>
       scale,
       direction,
       type.screenTitle,
+      widget.hostName,
     );
     double heightOf(List<String> forms, int minLines) => BannerSlice.heightOf(
       BannerSlice.fit(
@@ -354,6 +385,7 @@ class _EndBoardViewState extends State<EndBoardView>
                 for (final line in [
                   StoryCopy.dealt,
                   ...story.steps.map((s) => s.line),
+                  ?_newGameLine,
                 ])
                   heightOf([line], 1),
             ].reduce(math.max);
@@ -373,6 +405,7 @@ class _EndBoardViewState extends State<EndBoardView>
                 ...banner.forms,
                 ...?_night.story?.steps.map((s) => s.line),
                 StoryCopy.dealt,
+                ?_newGameLine,
               ].join(' '),
             ),
           )).$2;
@@ -419,9 +452,11 @@ class _EndBoardViewState extends State<EndBoardView>
                   failure: widget.failure,
                   onTryAgain: widget.onTryAgain,
                   onWhatHappened: _whatHappened,
-                  onEditDeck: widget.onEditDeck,
                   onPlayAgain: widget.onPlayAgain,
                   onLeave: widget.onLeave,
+                  marked: widget.marks.marked(widget.viewerId),
+                  onMark: widget.onMark,
+                  newGame: widget.newGame,
                 ),
               ),
             ],
@@ -507,28 +542,7 @@ class _EndBoardViewState extends State<EndBoardView>
     required double view,
   }) {
     final type = context.skin.typography;
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    TextPainter set(TextStyle style, String text) => TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: direction,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    double measure(TextStyle style, String text) {
-      final p = set(style, text);
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    double lineHeight(TextStyle style) {
-      final p = set(style, 'Ag');
-      final h = p.height;
-      p.dispose();
-      return h;
-    }
-
+    final words = EndWords.of(context);
     // Planned once for this room and text size, not on every build; keyed on
     // everything the plan reads, so a changed payload, viewer or host is
     // planned again.
@@ -540,9 +554,7 @@ class _EndBoardViewState extends State<EndBoardView>
       screen,
       boardTop,
       view,
-      scaler,
-      direction,
-      type,
+      words,
     );
     final kept = _plan;
     final plan = kept != null && kept.$1 == key
@@ -555,14 +567,11 @@ class _EndBoardViewState extends State<EndBoardView>
             screen: screen,
             boardTop: boardTop,
             viewHeight: view,
-            nameLine: lineHeight(type.name),
-            roleLine: lineHeight(type.tag),
-            measure: (kind, text) => switch (kind) {
-              EndText.role => measure(type.tag, text),
-              EndText.name ||
-              EndText.tag ||
-              EndText.slip => measure(type.name, text),
-            },
+            nameLine: words.line(type.name),
+            roleLine: words.line(type.tag),
+            wordLine: words.line(type.tag),
+            wordLeast: words.least(type.tag),
+            measure: words.measure,
           );
     _plan = (key, plan);
     _planned(plan);

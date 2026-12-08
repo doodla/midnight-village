@@ -53,7 +53,15 @@ class TestTheOwnerLeavesAtTheResultsScreen:
         for client, earlier in zip(table.clients[1:], before, strict=True):
             now = client.get(reverse("onuw:results", kwargs={"game_id": game_id}))
             assert now.status_code == status.HTTP_200_OK
-            assert now.data == earlier
+            gone = next(p for p in now.data["players"] if p["left"])
+            assert gone["player_id"] == table.ids[0]
+            assert now.data == {
+                **earlier,
+                "players": [
+                    {**p, "left": True} if p["player_id"] == table.ids[0] else p
+                    for p in earlier["players"]
+                ],
+            }
             me = client.get(reverse("onuw:game-me", kwargs={"game_id": game_id}))
             assert me.status_code == status.HTTP_200_OK
         assert lobby.host_id == table.ids[1]

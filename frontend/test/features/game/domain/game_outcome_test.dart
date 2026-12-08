@@ -68,6 +68,21 @@ void main() {
     }
   });
 
+  test('the marks are read from the results, and are no new result', () {
+    expect(outcome('results').marks, EndMarks.none);
+    final marked = outcome('results_marked');
+    expect(marked.marks.again, {4});
+    expect(marked.marks.left, isEmpty);
+    final left = outcome('results_left');
+    expect(left.marks, const EndMarks(again: {4}, left: {6}));
+    expect(left.marks.gone(6), isTrue);
+    expect(
+      outcome('results').withMarks(left.marks),
+      outcome('results'),
+      reason: 'the board is not laid again for a mark',
+    );
+  });
+
   test('a timeline the server could not build (null) leaves the rest', () {
     // The server sends null for an old game; the key is still sent.
     final json = ContractSamples.map('http/game/results')

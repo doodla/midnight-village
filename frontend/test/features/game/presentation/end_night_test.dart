@@ -266,6 +266,46 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('play again mid-story: the banner says a new game has started '
+      'in at most two lines at 24, the longest name whole, until the next '
+      'step; the foot no longer says who starts it; the board and Play '
+      'again do not move', (tester) async {
+    const host = 'Maximiliana Rosewood';
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final results = recordedResults('results');
+    await pumpEndBoardOn(tester, results, host: false, hostName: host);
+    final night = _night(tester);
+    await _tapScrap(tester, EndCopy.whatHappened);
+    await _done(tester);
+    final board = tester.getTopLeft(find.byType(EndBoardWindow));
+    final deals = find.text(EndCopy.hostDealsNext.fill({'host': host}));
+    final again = find.text(EndCopy.playAgain);
+    expect(deals.hitTestable(), findsOneWidget);
+    final button = tester.getTopLeft(again);
+    await pumpEndBoardOn(
+      tester,
+      results,
+      host: false,
+      hostName: host,
+      newGame: true,
+    );
+    expect(deals.hitTestable(), findsNothing);
+    expect(tester.getTopLeft(again), button);
+    final line = StoryCopy.newGame.fillIn([host]);
+    expect(_banner(tester), line);
+    final lines = find.descendant(
+      of: find.byType(BannerSlice),
+      matching: find.byType(Text),
+    );
+    expect(lines.evaluate().length, lessThanOrEqualTo(2));
+    expect(tester.getTopLeft(find.byType(EndBoardWindow)), board);
+    night.next();
+    await _done(tester);
+    expect(_banner(tester), night.current!.line);
+  });
+
   testWidgets('reduce motion: every change is a cut, a step a tap', (
     tester,
   ) async {
@@ -362,10 +402,10 @@ void main() {
     expect(night.step, 2);
   });
 
-  testWidgets('at night "Play again" and "Edit deck" take a real touch', (
+  testWidgets('at night "Play again" and "Leave" take a real touch', (
     tester,
   ) async {
-    var played = 0, edited = 0;
+    var played = 0, left = 0;
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -373,12 +413,12 @@ void main() {
       tester,
       recordedResults('results'),
       onPlayAgain: () => played++,
-      onEditDeck: () => edited++,
+      onLeave: () => left++,
     );
     await _tapScrap(tester, EndCopy.whatHappened);
     await _done(tester);
     await _tapBoard(tester);
-    for (final label in [EndCopy.playAgain, EndCopy.editDeck]) {
+    for (final label in [EndCopy.playAgain, EndCopy.leave]) {
       final at = tester.getCenter(find.text(label).first);
       final finger = await tester.startGesture(at);
       await tester.pump(const Duration(milliseconds: 80));
@@ -386,7 +426,42 @@ void main() {
       await tester.pump();
     }
     expect(played, 1);
-    expect(edited, 1);
+    expect(left, 1);
+  });
+
+  testWidgets('a phone turned at night stands the board where the step has '
+      'it at the new size, never where the board opens by day', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<(double day, double night)> fourSteps(Size opened) async {
+      tester.view.physicalSize = opened;
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpEndBoardOn(
+        tester,
+        recordedResults('results'),
+        controller: controller,
+      );
+      await tester.pump();
+      final day = controller.offset;
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      for (var i = 0; i < 4; i++) {
+        await _tapBoard(tester);
+        await _done(tester);
+      }
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pump();
+      await tester.pump();
+      final night = controller.offset;
+      await tester.pumpWidget(const SizedBox());
+      return (day, night);
+    }
+
+    final (day, there) = await fourSteps(const Size(360, 640));
+    expect(day, isNot(closeTo(there, 1)), reason: 'the step is not the day');
+    final (_, turned) = await fourSteps(const Size(390, 844));
+    expect(turned, closeTo(there, 0.5));
   });
 
   testWidgets('the first time, "Go on" until the first tap, and never again '

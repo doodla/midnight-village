@@ -15,6 +15,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   void _set(LiveGame next);
   void _afterApply(GameMe me, {bool told});
   void _loadOutcomeSoon();
+  void _reloadOutcome();
   void _invalidateTable();
   void _clearFetchFailure();
   bool _clockFromView(GameMe me);
@@ -136,10 +137,11 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   };
 
   /// The socket opening or coming back, and resume: anything may have
-  /// happened.
+  /// happened, the end board's marks too (their events are not sent again).
   void _healEverything({bool table = true}) {
     if (table) _invalidateTable();
     unawaited(refresh());
+    _reloadOutcome();
     final lost = state.value?.outbox.current(OutboxLane.ack);
     if (lost?.leg == Leg.unsent) unawaited(retry(OutboxLane.ack));
   }
@@ -231,6 +233,16 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
         // the view lost). The seat is not asked: the table is where it was.
         if (state.requireValue.server.place < place) unawaited(refresh());
         if (type == 'game_results') _results(results);
+      case MarkEvent():
+        // Held results only: results read later carry the mark already.
+        _update(
+          (s) => switch (s.outcome) {
+            final outcome? => s.copyWith(
+              outcome: outcome.withMarks(event.on(outcome.marks)),
+            ),
+            null => s,
+          },
+        );
       case TableMovedEvent() when _playingAgain:
         // This phone's own play again is out: its answer seats it. Should
         // it not come, the table is read then ([playAgain]).

@@ -46,10 +46,9 @@ abstract final class EndCopy {
   /// (two words; on two lines where one leaves no room).
   static const backToResult = Words._('The result');
   static const backToResultTwoLines = Words._('The\nresult');
-  static const editDeck = Words._('Edit deck');
   static const playAgain = Words._('Play again');
   static const leave = CommonCopy.leave;
-  static const hostDealsNext = Template('{host} deals next.');
+  static const hostDealsNext = Template('{host} starts the next game.');
 
   /// The slip the Hunter's pick hangs on.
   static const picked = Template("{hunter}'s pick");
@@ -67,6 +66,16 @@ abstract final class EndCopy {
   static const hangedStamp = Words._('HANGED');
   static const diedWord = Words._('Died.');
   static const wonWord = Words._('Won.');
+
+  /// The stamp on a card whose player has marked "Play again" (and on their
+  /// Play again, once marked), and on one whose player has left the table:
+  /// the owner's words, read across a table.
+  static const againTag = Words._('Go again');
+  static const leftTag = Words._('Left the game');
+
+  /// The same two, said by a screen reader with the card.
+  static const againWord = Words._('Wants to play again.');
+  static const leftWord = Words._('Left the table.');
   static const votes = Template('Votes: {names}.');
   static const middle = Template('Middle cards: {roles}.');
 }
@@ -117,11 +126,16 @@ enum StoryAct {
 /// is replayed on the end board. Each leads with the role that acted and
 /// ends with what came of it; never a bare "Left", "Right" or "Middle".
 abstract final class StoryCopy {
-  static const dealt = Words._('The cards as dealt.');
+  static const dealt = Words._('The cards at the start.');
 
   /// The first time only, on the board's lower edge: the board goes on
   /// (a cue, gone at the first step and never shown again on the device).
   static const goOn = Words._('Go on');
+
+  /// In the banner, in place of the step's line until the next step: the
+  /// host has played again while this phone is in What happened. Its end
+  /// (or the way back) leads to the table.
+  static const newGame = Template('{host} started a new game.');
 
   /// The one who acted: their role, then their name.
   static const who = Template('{role} {name}');

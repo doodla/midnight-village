@@ -25,6 +25,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core import timers
+from apps.core.again import clear_marks
 from apps.core.lobbies import bump_rev, ensure_tokens
 from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
@@ -154,6 +155,7 @@ class GameStartView(APIView):
 
         # Everything is validated: from here on the deal writes (same transaction).
         ensure_tokens(lobby, members)  # a member made before tokens existed
+        clear_marks(members)
         lobby.status = Lobby.Status.IN_GAME
         lobby.save(update_fields=["status", "updated_at"])
         bump_rev(lobby)  # the table's body changed (status, the dealt deck)

@@ -7,7 +7,7 @@ abstract final class TalkCopy {
   static const readyToVote = Words._('Ready to vote');
 
   /// My night's first page.
-  static const dealt = Template('Dealt: {role}');
+  static const dealt = Template('Started as {role}');
 
   /// Tonight's deck on 08: a role with more than one
   /// card in it ("3 Villagers").

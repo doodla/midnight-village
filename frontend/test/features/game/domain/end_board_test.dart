@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
+import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 
 import '../../../helpers/end_board_plans.dart';
@@ -348,7 +350,7 @@ void main() {
     });
 
     test('when it scrolls and opens at the top, a card is cut by the bottom '
-        'edge', () {
+        'edge, unless that would push the hanged and their tags under it', () {
       for (final entry in endSamples.entries) {
         for (final screen in [endPhone, endBig, endShort]) {
           final plan = endPlan(entry.value, screen: screen);
@@ -358,8 +360,30 @@ void main() {
           final cut = plan.cards.any(
             (c) => straddles(c.rect) || c.tags.any((t) => straddles(t.rect)),
           );
-          expect(cut, isTrue, reason: '${entry.key} on $screen: nothing cut');
+          final hangedUnder = plan.cards.any(
+            (c) =>
+                c.hanged &&
+                (c.rect.bottom > edge ||
+                    c.tags.any((t) => t.rect.bottom > edge)),
+          );
+          expect(
+            cut || hangedUnder,
+            isTrue,
+            reason: '${entry.key} on $screen: nothing cut',
+          );
         }
+      }
+    });
+
+    test('a board that scrolls and opens down it keeps no empty band between '
+        'two rows (no air added for an edge it never opens at)', () {
+      for (final (name, plan) in everyEndPlan()) {
+        if (!plan.scrolls || plan.initialScroll == 0) continue;
+        expect(
+          _widestBand(plan),
+          lessThanOrEqualTo(EndMetrics.gap + EndMetrics.mostSpare),
+          reason: name,
+        );
       }
     });
 
@@ -509,9 +533,99 @@ void main() {
     });
   });
 
+  group('the stamp and the crook', () {
+    for (final (name, plan) in everyEndPlan()) {
+      test('just under the name, centred unless the seal is in the way, '
+          'no smaller than the floor, clear of the name, strip, seal, '
+          'ribbon: $name', () {
+        for (final card in plan.cards.where((c) => !c.noOne)) {
+          final word = card.wordRect!;
+          expect(
+            word.top,
+            greaterThanOrEqualTo(card.rect.top + card.header),
+            reason: '${card.name}: $word on ${card.rect}',
+          );
+          expect(
+            word.top,
+            lessThan(card.portrait.bottom),
+            reason: '${card.name}: $word on ${card.rect}',
+          );
+          if (card.sealRect == null) {
+            expect(
+              word.center.dx,
+              closeTo(card.rect.center.dx, 0.01),
+              reason: card.name,
+            );
+          }
+          expect(word.overlaps(card.nameText), isFalse, reason: card.name);
+          expect(word.overlaps(card.stripUpright), isFalse, reason: card.name);
+          for (final part in [
+            card.sealRect,
+            card.ribbonDrawn,
+            card.dealtRect,
+          ]) {
+            if (part != null) {
+              expect(
+                card.wordDrawn!.overlaps(part),
+                isFalse,
+                reason: card.name,
+              );
+            }
+          }
+          expect(card.crook.abs(), lessThanOrEqualTo(5 * math.pi / 180 + 1e-9));
+          if (card.crook != 0 && card.angle != 0) {
+            expect(card.crook.sign, card.angle.sign, reason: card.name);
+          }
+        }
+      });
+    }
+
+    test(
+      'a mark set brings the viewer\'s own card whole into view, from '
+      'either end of a board that scrolls, and moves nothing it need not',
+      () {
+        var scrolling = 0;
+        for (final (name, plan) in everyEndPlan()) {
+          final you = plan.cards.firstWhere((c) => c.you).reach;
+          final most = plan.boardHeight - plan.viewHeight;
+          if (!plan.scrolls) {
+            expect(youInView(plan, 0), 0, reason: name);
+            continue;
+          }
+          scrolling++;
+          for (final from in [0.0, most]) {
+            final at = youInView(plan, from);
+            expect(at, inInclusiveRange(0, most), reason: name);
+            final seen = Rect.fromLTRB(
+              0,
+              at + EndMetrics.roof,
+              plan.screen.width,
+              at + plan.viewHeight - EndMetrics.lip,
+            ).inflate(0.5);
+            // Under the eave at the board's very top, or the lip at its end,
+            // as the board was laid out: no scroll shows more.
+            final reachable =
+                you.top - EndMetrics.roof >= 0 &&
+                you.bottom + EndMetrics.lip - plan.viewHeight <= most;
+            if (reachable && you.height <= seen.height - 1) {
+              expect(
+                seen.top <= you.top && seen.bottom >= you.bottom,
+                isTrue,
+                reason: '$name from $from: $you in $seen',
+              );
+            }
+          }
+          final still = youInView(plan, youInView(plan, 0));
+          expect(still, youInView(plan, 0), reason: name);
+        }
+        expect(scrolling, greaterThan(0));
+      },
+    );
+  });
+
   group('the foot', () {
-    test('the host has What happened, Edit deck, Play again; a guest has '
-        'Leave and who deals next', () {
+    test('the host has What happened, Leave, Play again; a guest has Leave, '
+        'their mark and who starts the next game', () {
       final host = endPlan(recordedResults('results'), host: true);
       expect(host.foot.host, isTrue);
       expect(host.foot.whatHappened, isTrue);
@@ -520,4 +634,30 @@ void main() {
       expect(guest.foot.hostName, 'Ana');
     });
   });
+}
+
+/// The most open air between two rows of [plan]: from the lowest thing the
+/// upper row holds (a card, a tag) to the highest the lower row holds up (a
+/// card, its dealt card, its ribbon).
+double _widestBand(EndBoardPlan plan) {
+  var most = 0.0;
+  for (var r = 0; r + 1 < plan.rows.length; r++) {
+    final above = [for (final i in plan.rows[r]) plan.cards[i]];
+    final below = [for (final i in plan.rows[r + 1]) plan.cards[i]];
+    final bottom = [
+      for (final a in above) ...[
+        a.lies.bottom,
+        for (final t in a.tags) t.rect.bottom,
+      ],
+    ].fold(0.0, math.max);
+    final top = [
+      for (final b in below) ...[
+        b.lies.top,
+        if (b.dealtRect case final d?) d.top,
+        if (b.ribbonDrawn case final d?) d.top,
+      ],
+    ].fold(double.infinity, math.min);
+    most = math.max(most, top - bottom);
+  }
+  return most;
 }

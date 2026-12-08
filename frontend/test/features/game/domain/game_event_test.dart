@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/game/domain/game_event.dart';
+import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/domain/stage_progress.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
@@ -59,6 +60,22 @@ void main() {
       expect(parsed.progress.done, json['done']);
       expect(parsed.progress.needed, json['needed']);
     }
+  });
+
+  test('the end board\'s marks: set, cleared, left, each on the marks', () {
+    final set = event('again_mark') as MarkEvent;
+    final cleared = event('again_mark_cleared') as MarkEvent;
+    final left = event('player_left') as MarkEvent;
+    expect((set.playerId, set.again), (3, true));
+    expect((cleared.playerId, cleared.again), (3, false));
+    expect((left.playerId, left.left), (6, true));
+    final marked = set.on(EndMarks.none);
+    expect(marked.marked(3), isTrue);
+    expect(cleared.on(marked), EndMarks.none);
+    final gone = left.on(EndMarks(again: {6}));
+    expect(gone.gone(6), isTrue);
+    expect(gone.marked(6), isFalse, reason: 'a mark is gone with its player');
+    expect(left.on(gone), gone, reason: 'told twice is told once');
   });
 
   test('presence and host changes are read', () {

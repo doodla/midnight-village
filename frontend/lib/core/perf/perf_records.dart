@@ -279,6 +279,7 @@ String cleanPath(String pathOrUrl) {
 const apiWords = {
   'action',
   'advance-wave',
+  'again',
   'api',
   'auth',
   'current-game',

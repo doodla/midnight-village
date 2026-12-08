@@ -14,6 +14,7 @@ import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
 import '../../domain/end_reveal.dart';
+import '../../domain/game_outcome.dart' show EndMarks;
 import 'end_reveal.dart';
 
 // The pieces of a card on the settled board, each at the place the plan gave
@@ -27,9 +28,25 @@ BoardPaper paperOf(EndCardLook look) => switch (look) {
   EndCardLook.werewolfLost => BoardPaper.werewolfLost,
 };
 
+/// Who wants another game and who has left, for the cards under it
+/// ([EndCardView]): the marks change as they come, the plan never does.
+class EndMarksScope extends InheritedWidget {
+  const EndMarksScope({super.key, required this.marks, required super.child});
+
+  final EndMarks marks;
+
+  static EndMarks of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<EndMarksScope>()?.marks ??
+      EndMarks.none;
+
+  @override
+  bool updateShouldNotify(EndMarksScope old) => old.marks != marks;
+}
+
 /// What a screen reader says for a card: the name (and that it is you, or the
-/// Hunter's pick), the role (and the dealt one), won, hanged, the votes.
-String spokenCard(EndCard c, EndBoardPlan plan) {
+/// Hunter's pick), the role (and the dealt one), won, hanged, the votes; and
+/// whether its player has left or wants another game ([marks]).
+String spokenCard(EndCard c, EndBoardPlan plan, [EndMarks? marks]) {
   if (c.noOne) {
     return [
       EndCopy.cardName.fill({'name': c.name}),
@@ -54,6 +71,10 @@ String spokenCard(EndCard c, EndBoardPlan plan) {
     else
       EndCopy.cardRole.fill({'role': c.strip.displayName}),
     if (c.hanged) EndCopy.hangedWord else if (c.won) EndCopy.wonWord,
+    if (marks?.gone(c.id) ?? false)
+      EndCopy.leftWord
+    else if (marks?.marked(c.id) ?? false)
+      EndCopy.againWord,
     if (c.tags.isNotEmpty)
       EndCopy.votes.fill({
         'names': c.tags.map((t) => t.name).join(EndCopy.listComma),
@@ -172,13 +193,20 @@ class EndCardView extends StatelessWidget {
   final EndBoardPlan plan;
   final Offset origin;
 
-  /// The card's face, as the settled board shows it.
-  /// [up] is the reveal's twin held up in the middle of the board, in the
-  /// light at [litAt]: its portrait full and bright, as a winner's is, and
-  /// filling a card of [up]'s size (as wide as the card, the art as wide as
-  /// the paper lets it), untilted (the twin turns it).
-  static Widget faceOf(EndCard c, EndBoardPlan plan, {Rect? up, Rect? litAt}) =>
-      c.noOne
+  /// The card's face, as the settled board shows it. [up] is the reveal's twin
+  /// held up in the middle of the board, in the light at [litAt]: its portrait
+  /// full and bright, as a winner's is, and filling a card of [up]'s size (as
+  /// wide as the card, the art as wide as the paper lets it), untilted (the
+  /// twin turns it). With [marks], a card whose player has left hangs
+  /// crooked ([EndCard.leftAngle]), and the card says so, and that they want
+  /// another game.
+  static Widget faceOf(
+    EndCard c,
+    EndBoardPlan plan, {
+    Rect? up,
+    Rect? litAt,
+    EndMarks? marks,
+  }) => c.noOne
       ? BoardCard(
           name: c.name,
           role: c.face,
@@ -224,11 +252,11 @@ class EndCardView extends StatelessWidget {
           size: c.rect.size,
           portraitWidth: c.portraitWidth,
           rect: litAt ?? c.rect,
-          angle: c.angle,
+          angle: (marks?.gone(c.id) ?? false) ? c.leftAngle : c.angle,
           raised: c.hanged,
           headerHeight: c.header,
           stripHeight: c.stripHeight,
-          semantics: spokenCard(c, plan),
+          semantics: spokenCard(c, plan, marks),
         );
 
   @override
@@ -248,7 +276,14 @@ class EndCardView extends StatelessWidget {
       return revealPinned(driver, kind, c.id, ribbon);
     }
 
-    final face = faceOf(c, plan);
+    final marks = EndMarksScope.of(context);
+    final face = faceOf(c, plan, marks: marks);
+    final gone = marks.gone(c.id);
+    final word = gone
+        ? EndCopy.leftTag
+        : marks.marked(c.id)
+        ? EndCopy.againTag
+        : null;
     // The card's own widgets in a box of its reach, placed by the plan.
     Offset local(Rect r) => r.topLeft - box.topLeft;
     return Positioned(
@@ -311,6 +346,30 @@ class EndCardView extends StatelessWidget {
                   LitAt(
                     rect: c.sealRect!,
                     child: YouSeal(token: c.token, size: c.sealRect!.width),
+                  ),
+                ),
+              ),
+            if (c.wordRect case final at? when word != null)
+              Positioned(
+                left: local(at).dx,
+                top: local(at).dy,
+                width: at.width,
+                height: at.height,
+                child: on(
+                  RevealBeat.grow,
+                  Transform.rotate(
+                    angle: gone ? c.leftAngle : c.angle,
+                    origin: c.rect.center - at.center,
+                    child: LitAt(
+                      rect: at,
+                      // Said with the card (spokenCard).
+                      child: CardStamp(
+                        label: word,
+                        ink: gone
+                            ? skin.parts.goneStamp
+                            : skin.parts.againStamp,
+                      ),
+                    ),
                   ),
                 ),
               ),

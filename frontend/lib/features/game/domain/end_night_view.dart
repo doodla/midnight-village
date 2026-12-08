@@ -20,7 +20,7 @@ const nightClear = EndMetrics.clear + EndMetrics.clear;
 /// stands at the window's edge away from the others, and each other card is
 /// lifted to the window's opposite edge, in front, for the step (or the
 /// first place in the window clear of the step's other cards, and of the
-/// other players' names where one is). [deal]: the
+/// other players' names and seals where one is). [deal]: the
 /// board as near its top as it can stand with the cards in view ("you", as
 /// the night begins).
 ({double scroll, Map<int, Offset> docked}) nightViewOf(
@@ -62,11 +62,11 @@ const nightClear = EndMetrics.clear + EndMetrics.clear;
           .clamp(0.0, most);
   final placed = [first];
   final docked = <int, Offset>{};
-  // The names of the cards the step is not about: a card lifted over them
-  // leaves them clear where it can.
+  // The names and seals of the cards the step is not about: a card lifted
+  // over them leaves them clear where it can.
   final names = [
     for (final c in plan.cards)
-      if (!rects.containsKey(c.id)) nightNameOf(c),
+      if (!rects.containsKey(c.id)) ...nightKeptOf(c),
   ];
   for (final MapEntry(key: id, value: r) in rects.entries) {
     if (id == players.first) continue;
@@ -196,10 +196,10 @@ bool nightLevel(Map<int, Offset> docked, int players) =>
 /// nothing. Where no place is clear
 /// of every card, it is lifted in front of the cards the step is not about,
 /// as the fit pass lifts a card ([nightViewOf]): clear of the step's own
-/// cards and seals ([step]) and of every player's name ([names]: a name is
-/// never covered); where that leaves no room, over the picture of a step's
-/// player card ([under]), still clear of every name; only where even that leaves none, clear of
-/// the step's own cards alone.
+/// cards and seals ([step]) and of every player's name and seal ([names],
+/// [nightKeptOf]: never covered); where that leaves no room, over the
+/// picture of a step's player card ([under]), still clear of every name;
+/// only where even that leaves none, clear of the step's own cards alone.
 Rect nightMiddleAt(
   EndBoardPlan plan, {
   required Rect actor,
@@ -356,6 +356,15 @@ Rect? _middleAt(
   }
   return clear ? null : slide(beside().first);
 }
+
+/// What a card lifted for the step never lies on, of [card] as it lies
+/// ([lift]): its name ([nightNameOf]) and its seal, which is drawn over
+/// every card, a lifted one too (spec section 8: lifting never covers a
+/// seal).
+List<Rect> nightKeptOf(EndCard card, [Offset lift = Offset.zero]) => [
+  nightNameOf(card, lift),
+  if (card.sealRect case final seal?) seal.shift(lift),
+];
 
 /// Where [card]'s name is drawn as the card lies ([lift]: its offset for the
 /// step): the room its letters have ([EndCard.nameText]), turned with the

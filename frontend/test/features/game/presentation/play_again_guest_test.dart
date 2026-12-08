@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
@@ -246,6 +247,34 @@ void main() {
     expect(s.screenOn(tester), AppScreen.yourCard);
     expect(find.byType(AtTableScreen), findsNothing);
     expect(next['game_id'], isNot(s.gameId));
+    await s.close(tester);
+  });
+
+  testWidgets('in What happened as the host plays again: the board stays, '
+      'the banner says a new game has started; the deal coming first takes '
+      'the phone into the new game, never back at 02', (tester) async {
+    final s = await _guestAtEnd(tester);
+    final night = tester
+        .widget<EndNightScope>(find.byType(EndNightScope))
+        .notifier!;
+    night.open();
+    await tester.pump();
+    _playAgain(s);
+    await _frames(tester, null, most: 30);
+    expect(s.screenOn(tester), AppScreen.end);
+    expect(night.line, StoryCopy.newGame.fillIn(['Ana']));
+    expect(find.byType(AtTableScreen), findsNothing);
+    _deal(s);
+    await _frames(
+      tester,
+      () =>
+          find.byType(YourCardScreen).evaluate().isNotEmpty &&
+          find.byType(CardWait).evaluate().isEmpty &&
+          find.byType(EndBoardView).evaluate().isEmpty,
+    );
+    await _frames(tester, null, most: 30);
+    expect(s.screenOn(tester), AppScreen.yourCard);
+    expect(find.byType(AtTableScreen), findsNothing);
     await s.close(tester);
   });
 

@@ -10,7 +10,10 @@ import 'text_scale.dart';
 /// The end board on the results [results], for the player in seat [viewer]
 /// (0 is the first), as a host or a guest, at text size [scale]. A guest's
 /// host is the first seat. With [reveal] the board plays its reveal from the
-/// first frame (the clock at 0 after this returns).
+/// first frame (the clock at 0 after this returns). [hostName] in place of
+/// the first seat's; with [hostLeft] a guest has no host to name;
+/// [newGame]: the host has played again. The marks are the results' own
+/// ([GameOutcome.marks]) unless [marks] says otherwise.
 Future<void> pumpEndBoardOn(
   WidgetTester tester,
   Map<String, dynamic> results, {
@@ -21,11 +24,16 @@ Future<void> pumpEndBoardOn(
   bool reveal = false,
   bool reduceMotion = false,
   VoidCallback? onPlayAgain,
-  VoidCallback? onEditDeck,
+  VoidCallback? onLeave,
+  EndMarks? marks,
+  VoidCallback? onMark,
   bool stepTaught = false,
   VoidCallback? onStepTaught,
   EndAct? busy,
   RequestFailure? failure,
+  bool hostLeft = false,
+  String? hostName,
+  bool newGame = false,
 }) async {
   final outcome = GameOutcome.fromJson(results);
   await tester.pumpWidget(
@@ -43,10 +51,14 @@ Future<void> pumpEndBoardOn(
         outcome: outcome,
         viewerId: outcome.seats[viewer].id,
         isHost: host,
-        hostName: host ? null : outcome.seats.first.name,
-        onEditDeck: onEditDeck ?? () {},
+        hostName: host || hostLeft
+            ? null
+            : hostName ?? outcome.seats.first.name,
+        newGame: newGame,
         onPlayAgain: onPlayAgain ?? () {},
-        onLeave: () {},
+        onLeave: onLeave ?? () {},
+        marks: marks ?? outcome.marks,
+        onMark: onMark,
         scrollController: controller,
         reveal: reveal,
         stepTaught: stepTaught,
