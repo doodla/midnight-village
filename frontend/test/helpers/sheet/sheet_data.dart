@@ -117,6 +117,13 @@ Map<String, dynamic> pendingOnly(Map<String, dynamic> me, Set<String> names) {
   return me;
 }
 
+/// [me] with everyone at its table pending but [names], in seat order.
+Map<String, dynamic> doneOnly(Map<String, dynamic> me, Set<String> names) =>
+    pendingOnly(me, {
+      for (final p in (me['players'] as List).cast<Map<String, dynamic>>())
+        if (!names.contains(p['display_name'])) p['display_name'] as String,
+    });
+
 /// Long names as a table has them, at most the server's 20 characters: one
 /// name of two words that has to wrap, and short ones beside them.
 const longNames = {

@@ -17,16 +17,17 @@ abstract final class CommonCopy {
 
   /// Who the look, the talk or the vote still waits on, by name, on every
   /// phone (04, 08, 09; owner, 8 December 2026: "I need everyone to know
-  /// who's pending"). Filled by [waitingOn].
-  static const waitingFor = Template('Waiting for {names}');
+  /// who's pending"). Not "Waiting for" (rule 9 bans it). Filled by
+  /// [waitingOn].
+  static const stillToGo = Template('Still to go: {names}');
 
-  /// This phone's own player among [waitingFor]'s names, first.
+  /// This phone's own player among [stillToGo]'s names, first.
   static const youPending = Words._('you');
 
-  /// [waitingFor] with [names] in seat order, [you] first when this phone
-  /// is pending too: "Waiting for you, Ben and Cleo".
+  /// [stillToGo] with [names] in seat order, [you] first when this phone
+  /// is pending too: "Still to go: you, Ben and Cleo".
   static Words waitingOn(List<String> names, {required bool you}) =>
-      waitingFor.fill({
+      stillToGo.fill({
         'names': StoryCopy.listOf([if (you) youPending, ...names]),
       });
 

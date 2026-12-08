@@ -32,7 +32,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`
   tries every screen).
 - 04, 08 and 09 name who is still pending (`PendingNames`, from `progress.pending`), the same on
-  every phone; nothing says whom anyone voted for until the reveal, and the night names no one.
+  every phone, once someone other than you is done; nothing says whom anyone voted for until the
+  reveal, and the night names no one.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against
   `request_budget.json`; `end_night_sweep_test.dart` fails when a card of the night's step is

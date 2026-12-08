@@ -26,10 +26,11 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    true or is read to follow the game is in full ink (playtest, 21 November 2026: "small and pale"). Counts a step
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}" with plain pips, and at the look, the talk and the vote
-   `CommonCopy.waitingFor` names who is still pending, the same on every phone, your own as `CommonCopy.youPending`,
+   `CommonCopy.stillToGo` names who is still pending, the same on every phone, your own as `CommonCopy.youPending`,
    first (owner, 8 December 2026: "where readying is a thing or voting. I need everyone to know who's pending"; spec
-   #405); a practice player is counted, never named. No copy says whom anyone voted for before the end board; the
-   night names no one.
+   #405); a practice player is counted, never named. The names show once someone other than you is done (till then
+   the count says it, and a list of the whole table would take the board's room). No copy says whom anyone voted for before the end
+   board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
@@ -202,7 +203,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
   cards). Once ready, `CommonCopy.readyDone` with `CommonCopy.progress` under its words, as 08, and in the pips' place
-  `CommonCopy.waitingFor`: who has not readied yet, by name; each drops off as they ready. The card never gives up
+  `CommonCopy.stillToGo`: who has not readied yet, by name; each drops off as they ready. The card never gives up
   room for the names (the held face keeps its reading floor on a 360 x 640 phone).
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
@@ -227,7 +228,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: "A. The banner from the other screens"). The night's ground, never the day's.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it. Under it
-  `CommonCopy.waitingFor` names who is not ready yet (spec #405); no marks on the tags.
+  `CommonCopy.stillToGo` names who is not ready yet (spec #405); no marks on the tags.
 - **Opening (owner, 29 November 2026: "Hide it until I hold"):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
@@ -245,7 +246,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-- Under the plaque `CommonCopy.waitingFor` names who has not voted yet (spec #405), never whom anyone chose.
+- Under the plaque `CommonCopy.stillToGo` names who has not voted yet (spec #405), never whom anyone chose.
 - Pass: "Tap a name, then Vote for it."
 
 **10: the end board**

@@ -95,20 +95,24 @@ Future<void> pumpYourCardHeldAs(WidgetTester tester, String role) async {
 Future<void> pumpYourCardReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_look_ready'));
 
-/// 04 after Ready with one left to look: "Waiting for Esme".
+/// 04 after Ready with one left to look: "Still to go: Esme".
 Future<void> pumpYourCardReadyOneLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_look_ready'), {sheet.esme.name}),
 );
 
-/// 04 after Ready at ten with long names, nobody else ready: nine waited on.
+/// 04 after Ready at ten with long names, Jo ready too: the most it names,
+/// eight (with only you ready the count says it all).
 Future<void> pumpYourCardTenLong(WidgetTester tester, {double textScale = 1}) =>
     _shell(
       tester,
-      sheet.tableOf(
-        sheet.recordedMe('me_look_ready'),
-        add: 5,
-        rename: _tenLongNames,
+      sheet.doneOnly(
+        sheet.tableOf(
+          sheet.recordedMe('me_look_ready'),
+          add: 5,
+          rename: _tenLongNames,
+        ),
+        {_tenLongNames['Ana']!, _tenLongNames['Cleo']!},
       ),
       textScale: textScale,
     );
@@ -383,7 +387,7 @@ Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
 Future<void> pumpTalkReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_talk_ready'));
 
-/// 08 with everyone else ready to vote: "Waiting for you".
+/// 08 with everyone else ready to vote: "Still to go: you".
 Future<void> pumpTalkYouLast(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_discussion_choose_seer'), {
@@ -443,6 +447,19 @@ Future<void> pumpTalkTenLong(WidgetTester tester) => pumpTalkAt(
     sheet.recordedMe('me_discussion_choose_drunk'),
     add: 1,
     rename: sheet.longNames,
+  ),
+);
+
+/// 08 at ten with long names, Jo ready: nine waited on, "you" among them.
+Future<void> pumpTalkNineLeft(WidgetTester tester) => pumpTalkAt(
+  tester,
+  sheet.doneOnly(
+    sheet.tableOf(
+      sheet.recordedMe('me_discussion_choose_drunk'),
+      add: 1,
+      rename: sheet.longNames,
+    ),
+    {sheet.longNames['Cleo']!},
   ),
 );
 
@@ -603,14 +620,29 @@ Future<void> pumpVoteTenLong(WidgetTester tester, {double textScale = 1}) =>
       textScale: textScale,
     );
 
-/// 09 given to Cleo with one left to vote: "Waiting for Dev".
+/// 09 at ten with long names, Gus's vote given: nine waited on, "you"
+/// among them.
+Future<void> pumpVoteNineLeft(WidgetTester tester) => _shell(
+  tester,
+  sheet.doneOnly(
+    sheet.tableOf(
+      sheet.recordedMe('me_voting_unpicked'),
+      add: 5,
+      rename: _tenLongNames,
+    ),
+    {'Gus'},
+  ),
+  learned: Cue.values.toSet(),
+);
+
+/// 09 given to Cleo with one left to vote: "Still to go: Dev".
 Future<void> pumpVoteLockedOneLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), {sheet.dev.name}),
   learned: Cue.values.toSet(),
 );
 
-/// 09 with everyone else's vote given: "Waiting for you".
+/// 09 with everyone else's vote given: "Still to go: you".
 Future<void> pumpVoteYouLast(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_unpicked'), {sheet.ana.name}),

@@ -409,6 +409,7 @@ final screens = <String, Screen>{
         headline(CardCopy.headline),
         button(CommonCopy.readyDone),
         text(CommonCopy.progress),
+        text(CommonCopy.stillToGo),
       ],
     },
   ),
@@ -463,6 +464,9 @@ final screens = <String, Screen>{
             text(TalkCopy.deckCount),
             text(CommonCopy.progress),
             button(ready),
+            // Once someone is ready: who is not, "you" first while you are not.
+            text(CommonCopy.stillToGo),
+            if (ready == TalkCopy.readyToVote) text(CommonCopy.youPending),
             ..._face(value),
           ],
     },
@@ -480,6 +484,8 @@ final screens = <String, Screen>{
           button(label),
           text(VoteCopy.progress),
           text(VoteCopy.noOne),
+          text(CommonCopy.stillToGo),
+          text(CommonCopy.youPending),
         ],
       // "No one" stands in the button's name, as a player's name does.
       'no one picked': [
@@ -493,6 +499,7 @@ final screens = <String, Screen>{
         headline(VoteCopy.headline),
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
+        text(CommonCopy.stillToGo),
       ],
       // Practice players among the rows, each tagged.
       'practice players at the table': [
