@@ -282,8 +282,9 @@ void main() {
       );
       await tester.pump(HoldToReveal.holdDelay);
       await tester.pump();
-      expect(find.text('Seer'), findsWidgets, reason: 'the held face');
       expect(_phase(tester), ButtonPhase.ready, reason: 'seen: open at once');
+      await tester.pump(HoldToReveal.flip);
+      expect(find.text('Seer'), findsWidgets, reason: 'the held face');
       await gesture.up();
       await tester.pump();
       expect(_phase(tester), ButtonPhase.ready);
