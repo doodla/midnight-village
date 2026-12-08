@@ -28,7 +28,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
 8. **Who is pending, never what.** Progress is "{d} of {n}" with plain pips, and at the look, the talk and the vote
    `CommonCopy.waitingFor` names who is still pending, the same on every phone, your own as `CommonCopy.youPending`,
    first (owner, 8 December 2026: "where readying is a thing or voting. I need everyone to know who's pending"; spec
-   #405). No copy says whom anyone voted for before the end board; the night names no one.
+   #405); a practice player is counted, never named. No copy says whom anyone voted for before the end board; the
+   night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).

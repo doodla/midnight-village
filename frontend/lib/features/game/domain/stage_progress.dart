@@ -30,7 +30,8 @@ class StageProgress {
   const StageProgress._(this.stage, this.done, this.needed, this.pending);
 
   /// `{"stage", "done", "needed", "pending"}` (the event's `type` is
-  /// ignored).
+  /// ignored). No `pending` is a server from before #406, still up during a
+  /// deploy: who is pending is unknown, not nobody.
   factory StageProgress.fromJson(Map<String, dynamic> json) {
     final done = json['done'] as int;
     final needed = json['needed'] as int;
@@ -38,14 +39,11 @@ class StageProgress {
       throw FormatException('Progress counts are never negative', json);
     }
     final pending = json['pending'];
-    if (pending is! List) {
-      throw FormatException('No pending in progress', json);
-    }
     return StageProgress._(
       ProgressStage.fromServer(json['stage']),
       done,
       needed,
-      List.unmodifiable(pending.cast<int>()),
+      pending == null ? null : List.unmodifiable((pending as List).cast<int>()),
     );
   }
 
@@ -53,20 +51,24 @@ class StageProgress {
   final int done;
   final int needed;
 
-  /// The player ids of everyone present who is not done yet, in seat order.
-  final List<int> pending;
+  /// The player ids of everyone present who is not done yet, in seat order;
+  /// null when the server did not say. A practice player is counted in
+  /// [needed] but never named, so there can be fewer names than
+  /// `needed - done`, or none.
+  final List<int>? pending;
 
   /// With [player] done or not, as this phone's own tap has it before the
   /// server counts it: the count moved by one (never below 0 or above
   /// [needed]), and [player] off [pending], or back on it at its place in
-  /// [seatOrder].
+  /// [seatOrder]. Unknown names stay unknown.
   StageProgress marked(
     int player, {
     required bool done,
     required List<int> seatOrder,
   }) {
-    final others = pending.where((id) => id != player).toList();
-    if (!done) {
+    final names = pending;
+    final others = names?.where((id) => id != player).toList();
+    if (others != null && !done) {
       others
         ..add(player)
         ..sort((a, b) => seatOrder.indexOf(a).compareTo(seatOrder.indexOf(b)));
@@ -75,7 +77,7 @@ class StageProgress {
       stage,
       (this.done + (done ? 1 : -1)).clamp(0, needed),
       needed,
-      List.unmodifiable(others),
+      others == null ? null : List.unmodifiable(others),
     );
   }
 
@@ -88,7 +90,8 @@ class StageProgress {
       listEquals(other.pending, pending);
 
   @override
-  int get hashCode => Object.hash(stage, done, needed, Object.hashAll(pending));
+  int get hashCode =>
+      Object.hash(stage, done, needed, Object.hashAll(pending ?? const []));
 
   @override
   String toString() =>

@@ -10,7 +10,8 @@ import '../../domain/game_me.dart';
 /// `progress` event): one quiet line on the ground under the count, "Waiting
 /// for you, Ben and Cleo", this phone's own player said as "you", first.
 /// Names drop off as each is done; it says nothing of what anyone chose.
-/// Nothing when nobody is pending. A long list is set smaller to keep to
+/// Nothing when nobody is pending, or the server did not say (the count
+/// stands alone). A long list is set smaller to keep to
 /// [lines] lines, never under the reading floor, and never cut: past the
 /// floor it takes more lines.
 class PendingNames extends StatelessWidget {
@@ -22,7 +23,7 @@ class PendingNames extends StatelessWidget {
   static const lines = 3;
 
   /// Whether [me] has anyone to name.
-  static bool shows(GameMe me) => me.progress?.pending.isNotEmpty ?? false;
+  static bool shows(GameMe me) => me.progress?.pending?.isNotEmpty ?? false;
 
   @override
   Widget build(BuildContext context) {

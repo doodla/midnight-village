@@ -169,10 +169,15 @@ void main() {
       expect(picked.progress, vote.progress, reason: 'a pick is not a vote');
     });
 
-    test('progress without who is pending is a broken payload', () {
-      final json = recordedMe('me_talk_ready');
+    test('progress from a server that names no one keeps its count and '
+        'names stay unknown through an own tap', () {
+      final json = recordedMe('me_discussion_choose_seer');
       (json['progress'] as Map<String, dynamic>).remove('pending');
-      expect(() => GameMe.fromJson(json), throwsFormatException);
+      final talk = GameMe.fromJson(json);
+      expect(talk.progress!.pending, isNull);
+      final ready = talk.withReady(true).progress!;
+      expect(ready.pending, isNull);
+      expect(ready.done, talk.progress!.done + 1);
     });
 
     test('the stage start and the vote list are carried as the server sent '
