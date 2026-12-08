@@ -25,8 +25,10 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    sizes, but keep the serif names"); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
    true or is read to follow the game is in full ink (playtest, 21 November 2026: "small and pale"). Counts a step
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
-8. **No naming in progress.** No copy names a player with presence, progress, readiness or a vote before the count.
-   Progress is "{d} of {n}" with plain pips: no tokens, no names.
+8. **Who is pending, never what.** Progress is "{d} of {n}" with plain pips, and at the look, the talk and the vote
+   `CommonCopy.waitingFor` names who is still pending, the same on every phone, your own as `CommonCopy.youPending`,
+   first (owner, 8 December 2026: "where readying is a thing or voting. I need everyone to know who's pending"; spec
+   #405). No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
@@ -198,7 +200,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
-  cards).
+  cards). Under them `CommonCopy.waitingFor`: who has not readied yet, by name; each drops off as they ready.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
   though there's one under the hood": a stage the server times is a stage the phone counts down). A table with no
@@ -221,8 +223,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **08 Talk**
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: "A. The banner from the other screens"). The night's ground, never the day's.
-- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it. No
-  marks on the tags and no list of who is ready.
+- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it. Under it
+  `CommonCopy.waitingFor` names who is not ready yet (spec #405); no marks on the tags.
 - **Opening (owner, 29 November 2026: "Hide it until I hold"):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
@@ -240,6 +242,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
+- Under the plaque `CommonCopy.waitingFor` names who has not voted yet (spec #405), never whom anyone chose.
 - Pass: "Tap a name, then Vote for it."
 
 **10: the end board**
@@ -303,7 +306,8 @@ overrides anything above that costs a player time, taps or a wasted turn to hide
 of friends notice the protection, or only the friction?
 
 **Kept (free for players):** secrets (your card, what you may do, what you saw, your team) show only while held;
-every player has a card to tap at night; progress is counts, never names; a request names its stage; one look for
+every player has a card to tap at night; progress names who is pending, never what they chose, and the night names
+no one; a request names its stage; one look for
 the Doppelganger; no sound or vibration at night.
 
 **Relaxed:**

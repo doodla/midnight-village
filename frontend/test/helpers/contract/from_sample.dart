@@ -23,15 +23,18 @@ abstract final class FromSample {
   }
 
   /// Counts for [stage] (`look`, `talk`, `vote`), as the `progress` event and
-  /// `/me/` carry them, built from the recorded event.
+  /// `/me/` carry them, built from the recorded event ([pending]: the
+  /// recorded one where null).
   static StageProgress progress(
     String stage, {
     required int done,
     required int needed,
+    List<int>? pending,
   }) {
     final event = withValues(ContractSamples.map('ws/game/progress_$stage'), {
       'done': done,
       'needed': needed,
+      'pending': ?pending,
     });
     checkSocketEvent(event);
     return StageProgress.fromJson(event);

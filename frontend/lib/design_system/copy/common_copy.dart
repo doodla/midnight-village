@@ -15,6 +15,21 @@ abstract final class CommonCopy {
   /// "1 of 5" on 04 read as cards, not players).
   static const progress = Template('{d} of {n} ready');
 
+  /// Who the look, the talk or the vote still waits on, by name, on every
+  /// phone (04, 08, 09; owner, 8 December 2026: "I need everyone to know
+  /// who's pending"). Filled by [waitingOn].
+  static const waitingFor = Template('Waiting for {names}');
+
+  /// This phone's own player among [waitingFor]'s names, first.
+  static const youPending = Words._('you');
+
+  /// [waitingFor] with [names] in seat order, [you] first when this phone
+  /// is pending too: "Waiting for you, Ben and Cleo".
+  static Words waitingOn(List<String> names, {required bool you}) =>
+      waitingFor.fill({
+        'names': StoryCopy.listOf([if (you) youPending, ...names]),
+      });
+
   /// Night and dawn share the title (05, 06).
   static const nightTitle = Words._('The village sleeps');
 

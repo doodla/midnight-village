@@ -58,7 +58,15 @@ void main() {
       expect(look.stage, startsWith('look.'));
       expect(look.deadline, DateTime.parse(recorded['deadline'] as String));
       expect(look.ready, isFalse);
-      expect(look.progress, FromSample.progress('look', done: 0, needed: 5));
+      expect(
+        look.progress,
+        FromSample.progress(
+          'look',
+          done: 0,
+          needed: 5,
+          pending: [for (final seat in look.seats) seat.id],
+        ),
+      );
       expect(look.prompt, isNull);
       expect(look.dealt, RoleId.seer);
     });
@@ -142,6 +150,29 @@ void main() {
       expect(talk.withProgress(vote).progress, talk.progress);
       final newer = me('me_talk_ready').progress!;
       expect(talk.withProgress(newer).progress, newer);
+    });
+
+    test('who is pending is read in seat order, and an own tap moves only '
+        'this phone at once', () {
+      final talk = me('me_discussion_choose_seer');
+      final ids = [for (final seat in talk.seats) seat.id];
+      expect(talk.progress!.pending, ids);
+      final ready = talk.withReady(true).progress!;
+      expect(ready.pending, ids.where((id) => id != talk.playerId));
+      expect(ready.done, talk.progress!.done + 1);
+      final back = talk.withReady(true).withReady(false).progress!;
+      expect(back, talk.progress, reason: 'back in its own seat');
+      final vote = me('me_voting_unpicked');
+      final locked = vote.withVote(const MyVote.local(29, locked: true));
+      expect(locked.progress!.pending, isNot(contains(vote.playerId)));
+      final picked = vote.withVote(const MyVote.local(29, locked: false));
+      expect(picked.progress, vote.progress, reason: 'a pick is not a vote');
+    });
+
+    test('progress without who is pending is a broken payload', () {
+      final json = recordedMe('me_talk_ready');
+      (json['progress'] as Map<String, dynamic>).remove('pending');
+      expect(() => GameMe.fromJson(json), throwsFormatException);
     });
 
     test('the stage start and the vote list are carried as the server sent '

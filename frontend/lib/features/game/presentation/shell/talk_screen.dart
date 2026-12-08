@@ -23,6 +23,7 @@ import '../../../../design_system/teach/learned_store.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'pending_names.dart';
 import 'talk_square.dart';
 
 /// 08 Talk, wired to the server: [TalkView] fed from `/me/` (with this
@@ -75,7 +76,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// board, from the top, only while it is held ([MyNightPanel]); on the
 /// cobbles the one amber "Ready to vote" with how many are ready under its
 /// words, "Ready ✓" in navy once tapped, tapped again to take it back, never
-/// locked. Who is ready is a count, never names.
+/// locked. Under it, who is not ready yet, by name ([PendingNames]).
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.ready]).
@@ -258,6 +259,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             )
           : null,
       action: button,
+      under: PendingNames.shows(me) ? PendingNames(me) : null,
     );
   }
 }

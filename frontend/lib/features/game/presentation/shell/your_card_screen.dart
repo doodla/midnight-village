@@ -24,6 +24,7 @@ import '../../../../design_system/teach/teaching_hold.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'pending_names.dart';
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
@@ -31,7 +32,8 @@ import '../stage_seconds.dart';
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's outbox and
 /// shows "Ready ✓" from the tap on. Under it, how many have looked, as plain
-/// pips: counts only, never who. The time left (the table's
+/// pips, and who has not readied yet, by name ([PendingNames]). The time
+/// left (the table's
 /// `card_look_seconds`, by the server's deadline) is on the clock banner in
 /// every state; a `/me/` with no deadline draws no number (the server has
 /// none: a table set to 0 has no look stage).
@@ -179,6 +181,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
             }),
             centred: true,
           ),
+        if (PendingNames.shows(me)) PendingNames(me),
       ],
     );
   }

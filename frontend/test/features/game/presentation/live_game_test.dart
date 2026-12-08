@@ -183,7 +183,12 @@ void main() {
       expect(setup.meFetches, 2, reason: 'another stage: behind, fetch');
       expect(
         setup.game.me.progress,
-        FromSample.progress('talk', done: 0, needed: 5),
+        FromSample.progress(
+          'talk',
+          done: 0,
+          needed: 5,
+          pending: [for (final seat in setup.game.me.seats) seat.id],
+        ),
       );
     });
 

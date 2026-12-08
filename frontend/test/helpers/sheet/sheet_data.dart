@@ -89,11 +89,31 @@ Map<String, dynamic> tableOf(
   for (final p in players) {
     p['display_name'] = rename[p['display_name']] ?? p['display_name'];
   }
-  // The counts are of the players at the table.
+  // The counts are of the players at the table; a seat added is pending.
   if (me['progress'] case final Map<String, dynamic> progress) {
+    final added = [for (final p in players.skip(players.length - add)) p];
+    final pending = [
+      ...(progress['pending'] as List).where((id) => !gone.contains(id)),
+      for (final p in added) p['player_id'],
+    ];
+    progress['pending'] = pending;
     progress['needed'] = players.length;
-    progress['done'] = (progress['done'] as int).clamp(0, players.length);
+    progress['done'] = players.length - pending.length;
   }
+  return me;
+}
+
+/// [me] with only [names] (display names at its table) still pending, in
+/// seat order, and everyone else done.
+Map<String, dynamic> pendingOnly(Map<String, dynamic> me, Set<String> names) {
+  final players = (me['players'] as List).cast<Map<String, dynamic>>();
+  final progress = me['progress'] as Map<String, dynamic>;
+  final pending = [
+    for (final p in players)
+      if (names.contains(p['display_name'])) p['player_id'],
+  ];
+  progress['pending'] = pending;
+  progress['done'] = (progress['needed'] as int) - pending.length;
   return me;
 }
 

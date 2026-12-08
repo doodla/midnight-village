@@ -9,17 +9,20 @@ import 'board_pieces.dart';
 /// board ([BoardFoot]) and on them the screen's one action, [action], no
 /// wider than the skin's `squareButtonWidest` and centred under the board on
 /// any width of phone, with a failed send's quiet
-/// line ([notice], a `Notice`) above it. It keeps clear of the system bar
-/// itself. Plain, it is the same column with no cobbles
-/// under it.
+/// line ([notice], a `Notice`) above it and who the stage waits on ([under])
+/// below it. It keeps clear of the system bar itself. Plain, it is the same
+/// column with no cobbles under it.
 class SquareFoot extends StatelessWidget {
-  const SquareFoot({super.key, required this.action, this.notice});
+  const SquareFoot({super.key, required this.action, this.notice, this.under});
 
   /// The screen's one button (a `PrimaryButton` in one of its forms).
   final Widget action;
 
   /// "Not sent." with its "Try again", where the last tap got no answer.
   final Widget? notice;
+
+  /// Under the button, no wider: who the stage still waits on.
+  final Widget? under;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -48,6 +51,13 @@ class SquareFoot extends StatelessWidget {
                   ),
                   child: SizedBox(width: double.infinity, child: action),
                 ),
+                if (under case final under?)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: context.skin.parts.squareButtonWidest,
+                    ),
+                    child: under,
+                  ),
               ],
             ),
           ),

@@ -24,6 +24,7 @@ import '../../domain/game_me.dart';
 import '../end/end_board_art.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'pending_names.dart';
 import 'vote_rows.dart';
 
 export 'vote_rows.dart';
@@ -99,7 +100,8 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
 /// and the plaque rests as a check and how many have voted (this phone's
-/// own counted at once), never who. Every other row stays a button: a tap
+/// own counted at once); under it who has not voted yet ([PendingNames]),
+/// never whom anyone chose. Every other row stays a button: a tap
 /// lifts it, nothing is sent, and the plaque says "Change to {name}"; given,
 /// the seal moves there. A tap on the sealed row puts the change down. In a
 /// first vote the slips nudge once, in a wave. A pick ticks and a vote
@@ -262,6 +264,7 @@ class _VoteViewState extends State<VoteView> {
                     )
                   : null,
               action: _plaque(count, others, pick, given),
+              under: PendingNames.shows(me) ? PendingNames(me) : null,
             ),
           ],
         ),

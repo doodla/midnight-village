@@ -24,6 +24,10 @@ final _pages08 = <ScreenEntry>[
     '-8-roles': pumpTalkEightRoles,
     '-9': pumpTalkNine,
     '-10-long': pumpTalkTenLong,
+    // Who the talk waits on: three, only you, and ten with long names.
+    '-ready-three-left': pumpTalkReadyThreeLeft,
+    '-you-last': pumpTalkYouLast,
+    '-10-long-x1.6': const _AtText(1.6, pumpTalkTenLong),
     '-x1.3': const _AtText(1.3, pumpTalkSeer),
   }),
   // The night order's rail for decks of 0, 1, 5 and 9 roles that wake, at

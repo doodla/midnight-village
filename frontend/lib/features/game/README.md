@@ -17,7 +17,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Requests | `frontend/lib/features/game/data/game_service.dart`, `frontend/lib/features/game/data/stage_requests.dart` | every stage request echoes its `stage`; a choose its prompt's `chosen` |
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
-| The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`) |
+| The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`), who is pending on 04, 08 and 09 (`pending_names.dart`) |
 | End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`) |
 
 ## Rules that bite here
@@ -31,7 +31,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   would drop the taps in flight.
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`
   tries every screen).
-- Nothing on 08 says who is ready; nothing on 09 says who locked until the reveal.
+- 04, 08 and 09 name who is still pending (`PendingNames`, from `progress.pending`), the same on
+  every phone; nothing says whom anyone voted for until the reveal, and the night names no one.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against
   `request_budget.json`; `end_night_sweep_test.dart` fails when a card of the night's step is

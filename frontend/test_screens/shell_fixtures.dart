@@ -95,6 +95,30 @@ Future<void> pumpYourCardHeldAs(WidgetTester tester, String role) async {
 Future<void> pumpYourCardReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_look_ready'));
 
+/// 04 after Ready with one left to look: "Waiting for Esme".
+Future<void> pumpYourCardReadyOneLeft(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_look_ready'), {sheet.esme.name}),
+);
+
+/// 04 with everyone else ready: "Waiting for you".
+Future<void> pumpYourCardYouLast(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_look_stage'), {sheet.ana.name}),
+);
+
+/// 04 at ten with long names, nobody ready: every name waited on.
+Future<void> pumpYourCardTenLong(WidgetTester tester, {double textScale = 1}) =>
+    _shell(
+      tester,
+      sheet.tableOf(
+        sheet.recordedMe('me_look_stage'),
+        add: 5,
+        rename: _tenLongNames,
+      ),
+      textScale: textScale,
+    );
+
 // ---------------------------------------------------------------------------
 // The night board
 // ---------------------------------------------------------------------------
@@ -365,6 +389,24 @@ Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
 Future<void> pumpTalkReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_talk_ready'));
 
+/// 08 with everyone else ready to vote: "Waiting for you".
+Future<void> pumpTalkYouLast(WidgetTester tester) => pumpTalkAt(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_discussion_choose_seer'), {
+    sheet.ana.name,
+  }),
+);
+
+/// 08 after "Ready to vote" with three still to ready.
+Future<void> pumpTalkReadyThreeLeft(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {
+    sheet.ben.name,
+    sheet.cleo.name,
+    sheet.esme.name,
+  }),
+);
+
 /// 08 when a ready got no answer: "Not sent." with "Try again".
 Future<void> pumpTalkNotSent(WidgetTester tester) async {
   final setup = await pumpTalkSeer(tester, learned: Cue.values.toSet());
@@ -566,6 +608,20 @@ Future<void> pumpVoteTenLong(WidgetTester tester, {double textScale = 1}) =>
       learned: Cue.values.toSet(),
       textScale: textScale,
     );
+
+/// 09 given to Cleo with one left to vote: "Waiting for Dev".
+Future<void> pumpVoteLockedOneLeft(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), {sheet.dev.name}),
+  learned: Cue.values.toSet(),
+);
+
+/// 09 with everyone else's vote given: "Waiting for you".
+Future<void> pumpVoteYouLast(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_voting_unpicked'), {sheet.ana.name}),
+  learned: Cue.values.toSet(),
+);
 
 /// 09 at a table with two practice players (Quin's phone): Scarecrow and
 /// Teapot tagged "Practice", Pia not.
