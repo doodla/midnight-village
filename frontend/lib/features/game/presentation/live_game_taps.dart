@@ -387,6 +387,60 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
     return false;
   });
 
+  /// This phone's "Play again" mark is on its way; the latest tap behind it.
+  bool _againOut = false;
+  bool? _againNext;
+
+  /// A guest's "Play again" on the end board: sets or clears this phone's
+  /// mark. It shows at once ([LiveGame.againTap]); taps in a row go out one
+  /// at a time, the latest last, and each answer is put on the results'
+  /// marks. No answer: the mark goes back to the server's and the caller
+  /// hears it (its "Not sent."). A refusal (the game has moved on, the
+  /// phone has left) says nothing: where the phone sits is read.
+  Future<void> setAgain(bool again) async {
+    _update((s) => s.copyWith(againTap: again));
+    if (_againOut) {
+      _againNext = again;
+      return;
+    }
+    _againOut = true;
+    var send = again;
+    try {
+      while (true) {
+        final stored = await playerRequest(
+          (door) => ref
+              .read(lobbyServiceProvider)
+              .setAgain(door, _game.server.lobbyCode, again: send),
+        );
+        if (!ref.mounted) return;
+        final viewer = _game.server.playerId;
+        _update(
+          (s) => switch (s.outcome) {
+            final outcome? => s.copyWith(
+              outcome: outcome.withMarks(
+                outcome.marks.withAgain(viewer, stored),
+              ),
+            ),
+            null => s,
+          },
+        );
+        final next = _againNext;
+        _againNext = null;
+        if (next == null || next == stored) break;
+        send = next;
+      }
+      _update((s) => s.copyWith(clearAgainTap: true));
+    } catch (e) {
+      _againNext = null;
+      if (!ref.mounted) return;
+      _update((s) => s.copyWith(clearAgainTap: true));
+      if (!serverAnswered(e)) rethrow;
+      askWhere(ref);
+    } finally {
+      _againOut = false;
+    }
+  }
+
   /// Leaves the table this game was played at (a table already gone: the
   /// same, with "This table has closed." on 01; a phone already off it
   /// counts as left, as at 02).

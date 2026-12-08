@@ -97,6 +97,9 @@ SizedCard sizeCard({
   required double angle,
   required double slot,
   required EndMeasure measure,
+  Size stamp = Size.zero,
+  Size marked = Size.zero,
+  double least = 1,
   bool wideStrand = false,
   int across = EndMetrics.tagsInOneColumn,
   int mostColumns = EndMetrics.mostTagColumns,
@@ -124,6 +127,18 @@ SizedCard sizeCard({
   final ribbonUp = rh * (1 - EndMetrics.ribbonInside);
   final height = EndMetrics.cardHeight(pw, header: header);
   final lean = EndMetrics.leanOf(Size(width, height), angle);
+  // A stamp wider than the card, even at its smallest, hangs over both sides;
+  // on your own card the mark steps left of the seal. Both count on every
+  // card, so no card moves with who is looking.
+  final room = width - 2 * EndMetrics.wordIn;
+  double widest(Size s) =>
+      math.max(s.width * math.min(least, 1.0), math.min(s.width, room));
+  final over = math.max(0.0, (widest(stamp) - room) / 2);
+  final overLeft = math.max(
+    over,
+    widest(marked) -
+        (width - (EndMetrics.seal - EndMetrics.sealHang) - EndMetrics.wordIn),
+  );
   final tagWidth = tagNames
       .map((n) => EndMetrics.tagApron + measure(EndText.tag, n))
       .fold(0.0, math.max);
@@ -156,11 +171,11 @@ SizedCard sizeCard({
     dealt: dealt,
     you: you,
     hanged: hanged,
-    reachLeft: dealt ? EndMetrics.dealtOutX * dw : 0,
+    reachLeft: math.max(dealt ? EndMetrics.dealtOutX * dw : 0, overLeft),
     reachRight: math.max(
       // Room for the seal on every card, so no card moves with who is looking.
       EndMetrics.sealHang,
-      hanged ? rw * (1 - EndMetrics.ribbonInside) : 0,
+      math.max(hanged ? rw * (1 - EndMetrics.ribbonInside) : 0, over),
     ),
     above:
         lean.height +

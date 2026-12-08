@@ -57,7 +57,7 @@ Map<int, Rect> nightLiftedOf(
       .reduce((a, b) => a > b ? a : b);
   final size = Size(widest, actor.rect.height - actor.header);
   final names = [
-    for (final c in plan.cards) nightNameOf(c, docked[c.id] ?? Offset.zero),
+    for (final c in plan.cards) ...nightKeptOf(c, docked[c.id] ?? Offset.zero),
   ];
   final under = [
     for (final c in plan.cards)
@@ -273,7 +273,8 @@ nightStepOf(
         ],
         names: [
           for (final c in plan.cards)
-            if (c.id != playerId) nightNameOf(c, docked[c.id] ?? Offset.zero),
+            if (c.id != playerId)
+              ...nightKeptOf(c, docked[c.id] ?? Offset.zero),
         ],
         under: [
           for (final c in plan.cards)

@@ -22,7 +22,8 @@ import 'stage_progress.dart';
 /// - [ProgressEvent]: `/me/`'s `progress` counts;
 /// - [PresenceEvent]: the player list's `connected` flag (not on any screen
 ///   decision);
-/// - [HostEvent]: `/me/`'s `host_id` (the event's names are for the notice).
+/// - [HostEvent]: `/me/`'s `host_id` (the event's names are for the notice);
+/// - [MarkEvent]: the results body's `again` and `left`.
 @immutable
 sealed class GameEvent {
   const GameEvent();
@@ -72,6 +73,11 @@ sealed class GameEvent {
         },
       ),
       'play_again' => const TableMovedEvent(),
+      'again_mark' => MarkEvent(
+        event['player_id'] as int,
+        again: event['again'] as bool,
+      ),
+      'player_left' => MarkEvent(event['player_id'] as int, left: true),
       // Read tolerantly: a token this app cannot read (an older server's
       // none, a phase it does not know) is no token, never a read; the
       // socket heard the frame all the same.
@@ -140,6 +146,24 @@ final class OwnViewEvent extends GameEvent {
 /// is `/me/table/`'s answer.
 final class TableMovedEvent extends GameEvent {
   const TableMovedEvent();
+}
+
+/// The end board's marks moved (`again_mark`, `player_left`): a player's
+/// "Play again" mark set or cleared, or a player gone from the table.
+final class MarkEvent extends GameEvent {
+  const MarkEvent(this.playerId, {this.again, this.left = false});
+
+  final int playerId;
+
+  /// The mark's value; null for a leave.
+  final bool? again;
+  final bool left;
+
+  EndMarks on(EndMarks marks) => switch ((left, again)) {
+    (true, _) => marks.withLeft(playerId),
+    (false, final bool mark) => marks.withAgain(playerId, mark),
+    _ => marks,
+  };
 }
 
 /// New counts for a stage.

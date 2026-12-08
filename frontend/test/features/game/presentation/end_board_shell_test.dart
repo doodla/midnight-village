@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
+import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
@@ -97,6 +101,9 @@ Future<void> _press(
   void Function()? asItLifts,
 }) => pressLikeAFinger(tester, target.first, beforeLift: asItLifts);
 
+EndNight _night(WidgetTester tester) =>
+    tester.widget<EndNightScope>(find.byType(EndNightScope)).notifier!;
+
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(EndScreen)));
 
@@ -121,6 +128,31 @@ Future<void> _until(WidgetTester tester, ShellSetup s, AppScreen screen) async {
     await tester.pump(Duration.zero);
   }
 }
+
+/// Whether a stamp says [word]: a guest's Play again once marked, or a
+/// card's "Left the game".
+bool _tagged(WidgetTester tester, String word) => tester
+    .widgetList<InkStamp>(find.byType(InkStamp))
+    .any((t) => t.label == word);
+
+/// The guest's Play again, once marked: the Go again stamp on the foot.
+Finder _marked() => find.descendant(
+  of: find.byType(EndFootBand),
+  matching: find.byWidgetPredicate(
+    (w) => w is InkStamp && w.label == EndCopy.againTag,
+  ),
+);
+
+BoardCard _card(WidgetTester tester, String name) => tester
+    .widgetList<BoardCard>(find.byType(BoardCard))
+    .firstWhere((c) => c.name == name);
+
+/// The last mark this phone sent.
+Object? _sent(ShellSetup s) =>
+    s.http.requests.lastWhere((r) => r.path.endsWith('/again/')).data;
+
+int _count(ShellSetup s, String path) =>
+    s.http.requests.where((r) => r.path == path).length;
 
 void main() {
   group('the results phase is the end board', () {
@@ -217,7 +249,7 @@ void main() {
     });
 
     testWidgets('What happened mid-reveal, and back to the result: the '
-        'settled board, no replay; a failed Edit deck stays settled too', (
+        'settled board, no replay; a failed Play again stays settled too', (
       tester,
     ) async {
       final s = await _fromVote(
@@ -239,7 +271,7 @@ void main() {
         'Server Error',
         status: 503,
       );
-      await _press(tester, find.text(EndCopy.editDeck));
+      await _press(tester, find.text(EndCopy.playAgain));
       await s.settle(tester);
       expect(said(BannerCopy.notSent), findsOneWidget);
       expect(s.screenOn(tester), AppScreen.end);
@@ -261,25 +293,85 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('play again while What happened plays: 02', (tester) async {
+    testWidgets('play again while What happened plays: the guest stays in '
+        'it, the banner says a new game has started until the next step, and '
+        'stepping back goes to 02', (tester) async {
+      final handle = tester.ensureSemantics();
       final s = await _late(tester, recordedResults('results'));
       await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
       await tester.pump(const Duration(milliseconds: 100));
       s.answerTable(_waiting(s, host: false));
       s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
       await s.settle(tester);
+      final line = StoryCopy.newGame.fillIn(['Ana']);
+      expect(s.screenOn(tester), AppScreen.end);
+      expect(find.bySemanticsLabel(line), findsOneWidget);
+      final night = _night(tester);
+      night.next();
+      await s.settle(tester);
+      expect(night.step, 1);
+      expect(find.bySemanticsLabel(line), findsNothing);
+      expect(s.screenOn(tester), AppScreen.end);
+      await _press(tester, find.bySemanticsLabel(EndCopy.backToResult));
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      expect(find.byType(EndBoardView), findsNothing);
+      handle.dispose();
+      await s.close(tester);
+    });
+
+    testWidgets('play again while What happened plays: at its last step the '
+        'next tap goes to 02', (tester) async {
+      final s = await _late(tester, recordedResults('results'));
+      await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
+      s.answerTable(_waiting(s, host: false));
+      s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+      await s.settle(tester);
+      final night = _night(tester);
+      final steps = night.story!.steps.length;
+      for (var i = 0; i < steps; i++) {
+        night.next();
+        await s.settle(tester);
+        expect(s.screenOn(tester), AppScreen.end, reason: 'step ${i + 1}');
+      }
+      night.next();
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      await s.close(tester);
+    });
+
+    testWidgets('the host\'s own Play again with What happened open: 02', (
+      tester,
+    ) async {
+      final s = await _late(tester, recordedResults('results'), viewer: 'Ana');
+      await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
+      await s.settle(tester);
+      s.http.answer(
+        'POST',
+        '/lobbies/${_code(s)}/play-again/',
+        s.playedAgain(),
+      );
+      await _press(
+        tester,
+        find.text(EndCopy.playAgain),
+        asItLifts: () => s.answerTable(_waiting(s, host: true)),
+      );
+      await s.settle(tester);
       expect(s.screenOn(tester), AppScreen.table);
       await s.close(tester);
     });
 
     testWidgets('the host leaves mid-reveal and the role moves to this '
-        'phone: "Play again" at once, the same board, settled in its time', (
-      tester,
-    ) async {
+        'phone: the host\'s "Play again" at once, the same board, settled in '
+        'its time', (tester) async {
       final s = await _fromVote(tester, recordedResults('results'));
       await tester.pump(const Duration(milliseconds: 300));
       final state = tester.state(find.byType(EndBoardView));
-      expect(find.text(EndCopy.playAgain), findsNothing, reason: 'a guest');
+      expect(
+        find.text('Ana starts the next game.'),
+        findsOneWidget,
+        reason: 'a guest',
+      );
       final me = resultsMeFor(
         recordedResults('results'),
         viewer: 'Ben',
@@ -293,7 +385,8 @@ void main() {
         ),
       );
       await s.settle(tester);
-      expect(find.text(EndCopy.playAgain), findsOneWidget);
+      expect(find.byType(PrimaryButton), findsOneWidget);
+      expect(find.textContaining('starts the next game'), findsNothing);
       expect(tester.state(find.byType(EndBoardView)), same(state));
       await tester.pump(const Duration(seconds: 4));
       expect(_driver(tester), isNull, reason: 'never stuck mid-reveal');
@@ -352,22 +445,23 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('"Edit deck": play again, then 03 on the host\'s phone', (
-      tester,
-    ) async {
+    testWidgets('the host\'s foot: Leave and the amber Play again, no Edit '
+        'deck; Leave ends the night for this phone: 01', (tester) async {
       final s = await _late(tester, recordedResults('results'), viewer: 'Ana');
+      expect(find.byType(PrimaryButton), findsOneWidget);
+      expect(find.text(EndCopy.playAgain), findsOneWidget);
+      expect(find.text('Edit deck'), findsNothing);
       s.http.answer(
         'POST',
-        '/lobbies/${_code(s)}/play-again/',
-        s.playedAgain(),
+        '/lobbies/${_code(s)}/leave/',
+        ContractSamples.load('http/lobby/left'),
       );
-      await _press(
-        tester,
-        find.text(EndCopy.editDeck),
-        asItLifts: () => s.answerTable(_waiting(s, host: true)),
-      );
+      s
+        ..answerTable(ContractSamples.map('http/lobby/my_table_none'))
+        ..answerHome();
+      await _press(tester, find.text(EndCopy.leave));
       await s.settle(tester);
-      expect(s.screenOn(tester), AppScreen.deck);
+      expect(s.screenOn(tester), AppScreen.join);
       await s.close(tester);
     });
 
@@ -430,25 +524,30 @@ void main() {
       });
     }
 
-    testWidgets('a guest: who deals next and "Leave", no "Play again"; '
-        'Leave goes to 01', (tester) async {
-      final s = await _late(tester, recordedResults('results'));
-      expect(find.text('Ana deals next.'), findsOneWidget);
-      expect(find.text(EndCopy.playAgain), findsNothing);
-      expect(find.text(EndCopy.editDeck), findsNothing);
-      s.http.answer(
-        'POST',
-        '/lobbies/${_code(s)}/leave/',
-        ContractSamples.load('http/lobby/left'),
-      );
-      s
-        ..answerTable(ContractSamples.map('http/lobby/my_table_none'))
-        ..answerHome();
-      await _press(tester, find.text(EndCopy.leave));
-      await s.settle(tester);
-      expect(s.screenOn(tester), AppScreen.join);
-      await s.close(tester);
-    });
+    testWidgets(
+      'a guest: who starts the next game, "Leave" and the amber "Play '
+      'again"; Leave goes to 01',
+      (tester) async {
+        final s = await _late(tester, recordedResults('results'));
+        expect(find.text('Ana starts the next game.'), findsOneWidget);
+        expect(
+          find.widgetWithText(PrimaryButton, EndCopy.playAgain),
+          findsOneWidget,
+        );
+        s.http.answer(
+          'POST',
+          '/lobbies/${_code(s)}/leave/',
+          ContractSamples.load('http/lobby/left'),
+        );
+        s
+          ..answerTable(ContractSamples.map('http/lobby/my_table_none'))
+          ..answerHome();
+        await _press(tester, find.text(EndCopy.leave));
+        await s.settle(tester);
+        expect(s.screenOn(tester), AppScreen.join);
+        await s.close(tester);
+      },
+    );
 
     testWidgets('What happened: the night on the board, "Go on" the first '
         'time, learned on this device by the first step', (tester) async {
@@ -493,6 +592,119 @@ void main() {
       expect(s.screenOn(tester), AppScreen.join);
       await s.close(tester);
       semantics.dispose();
+    });
+  });
+
+  group('the marks: Play again on a guest\'s phone, and who left', () {
+    testWidgets('a guest\'s Play again marks them on the tap, one request '
+        'each; tapped again it clears', (tester) async {
+      final s = await _late(tester, recordedResults('results'), viewer: 'Cleo');
+      final path = '/lobbies/${_code(s)}/again/';
+      s.http.answer('POST', path, ContractSamples.load('http/lobby/again'));
+      final held = s.http.hold(method: 'POST', path: path);
+      await _press(tester, find.text(EndCopy.playAgain));
+      await tester.pump();
+      expect(_marked(), findsOneWidget, reason: 'on the tap');
+      expect(_card(tester, 'Cleo').semantics, contains(EndCopy.againWord));
+      expect(held.length, 1);
+      expect(_sent(s), {'again': true});
+      held.releaseAll();
+      s.http.stopHolding(method: 'POST', path: path);
+      await s.settle(tester);
+      expect(_marked(), findsOneWidget);
+      s.http.answer(
+        'POST',
+        path,
+        ContractSamples.load('http/lobby/again_cleared'),
+      );
+      await _press(tester, _marked());
+      await s.settle(tester);
+      expect(_marked(), findsNothing);
+      expect(_sent(s), {'again': false});
+      expect(_card(tester, 'Cleo').semantics, isNot(contains('again')));
+      expect(find.byType(EndBoardView), findsOneWidget);
+      await s.close(tester);
+    });
+
+    testWidgets('a mark with no answer goes back, says "Not sent." and Try '
+        'again sends it', (tester) async {
+      final s = await _late(tester, recordedResults('results'), viewer: 'Cleo');
+      final path = '/lobbies/${_code(s)}/again/';
+      s.http.answer('POST', path, 'Server Error', status: 503);
+      await _press(tester, find.text(EndCopy.playAgain));
+      await s.settle(tester);
+      expect(said(BannerCopy.notSent), findsOneWidget);
+      expect(_marked(), findsNothing);
+      s.http.answer('POST', path, ContractSamples.load('http/lobby/again'));
+      await _press(tester, find.text(BannerCopy.tryAgain));
+      await s.settle(tester);
+      expect(said(BannerCopy.notSent), findsNothing);
+      expect(_marked(), findsOneWidget);
+      expect(_sent(s), {'again': true});
+      await s.close(tester);
+    });
+
+    testWidgets('a refused mark says nothing new and asks where the phone '
+        'sits', (tester) async {
+      final s = await _late(tester, recordedResults('results'), viewer: 'Cleo');
+      s.http.answer(
+        'POST',
+        '/lobbies/${_code(s)}/again/',
+        ContractSamples.load('http/lobby/again_wrong_stage'),
+        status: 409,
+      );
+      final before = _count(s, '/me/table/');
+      await _press(tester, find.text(EndCopy.playAgain));
+      await s.settle(tester);
+      expect(_marked(), findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
+      expect(_count(s, '/me/table/'), greaterThan(before));
+      await s.close(tester);
+    });
+
+    testWidgets('marks and leaves from the socket show on every phone, the '
+        'host\'s too; the board is not laid again', (tester) async {
+      final s = await _late(tester, recordedResults('results'), viewer: 'Ana');
+      final state = tester.state(find.byType(EndBoardView));
+      s.ws.addServerEvent(GameEvents.againMark(playerId: 3, again: true));
+      await tester.pump();
+      expect(_card(tester, 'Cleo').semantics, contains(EndCopy.againWord));
+      s.ws.addServerEvent(GameEvents.leftTable(playerId: 6));
+      await tester.pump();
+      expect(_tagged(tester, EndCopy.leftTag), isTrue);
+      expect(_card(tester, 'Fin').semantics, contains(EndCopy.leftWord));
+      s.ws.addServerEvent(GameEvents.againMark(playerId: 3, again: false));
+      await tester.pump();
+      expect(_card(tester, 'Cleo').semantics, isNot(contains('again')));
+      expect(tester.state(find.byType(EndBoardView)), same(state));
+      expect(find.byType(PrimaryButton), findsOneWidget);
+      await s.close(tester);
+    });
+
+    testWidgets('reopened at the end: the marks and the gone as the results '
+        'say; a socket back reads them again', (tester) async {
+      final s = await _late(tester, recordedResults('results_left'));
+      expect(_card(tester, 'Dev').semantics, contains(EndCopy.againWord));
+      expect(_tagged(tester, EndCopy.leftTag), isTrue);
+      s.answerResults(recordedResults('results'));
+      s.socket(connected: false);
+      s.socket(connected: true);
+      await s.settle(tester);
+      expect(_card(tester, 'Dev').semantics, isNot(contains('again')));
+      expect(_tagged(tester, EndCopy.leftTag), isFalse);
+      await s.close(tester);
+    });
+
+    testWidgets('the host\'s Play again never waits on the marks', (
+      tester,
+    ) async {
+      final s = await _late(tester, recordedResults('results'), viewer: 'Ana');
+      expect(find.byType(PrimaryButton), findsOneWidget);
+      expect(
+        tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed,
+        isNotNull,
+      );
+      await s.close(tester);
     });
   });
 

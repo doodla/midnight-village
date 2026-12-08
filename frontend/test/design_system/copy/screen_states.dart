@@ -505,7 +505,8 @@ final screens = <String, Screen>{
     },
   ),
   // The end board: the banner's two sentences (the whole line one and line
-  // two of each outcome), the foot, and the slip of the Hunter's pick. The
+  // two of each outcome), the foot, the slip of the Hunter's pick and the
+  // cards' word tags. The
   // names on cards, tags and strips are the players' and the roles', not
   // words.
   '12 End board': (
@@ -515,17 +516,22 @@ final screens = <String, Screen>{
           text(EndCopy.hangedToo),
           headline(you),
           text(EndCopy.picked),
+          text(EndCopy.againTag),
+          text(EndCopy.leftTag),
           button(EndCopy.whatHappened),
-          button(EndCopy.editDeck),
+          button(EndCopy.leave),
           button(EndCopy.playAgain),
         ],
         'guest, $you': [
           text(EndCopy.hangedToo),
           headline(you),
           text(EndCopy.picked),
+          text(EndCopy.againTag),
+          text(EndCopy.leftTag),
           button(EndCopy.whatHappened),
           text(EndCopy.hostDealsNext),
           button(EndCopy.leave),
+          button(EndCopy.playAgain),
         ],
       },
       // The reveal at the stamp: the word on the hanged card, the banner
@@ -535,7 +541,7 @@ final screens = <String, Screen>{
         headline(EndCopy.youWinVillage),
         text(EndCopy.hangedStamp),
         button(EndCopy.whatHappened),
-        button(EndCopy.editDeck),
+        button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
       'nobody hanged, count form': [
@@ -544,7 +550,7 @@ final screens = <String, Screen>{
         text(EndCopy.youWinShort),
         headline(EndCopy.youLoseShort),
         button(EndCopy.whatHappened),
-        button(EndCopy.editDeck),
+        button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
       // What happened: the step's line in the banner, the cue the first
@@ -553,7 +559,7 @@ final screens = <String, Screen>{
         headline(StoryCopy.dealt),
         text(StoryCopy.goOn),
         button(EndCopy.backToResult),
-        button(EndCopy.editDeck),
+        button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
       for (final line in _storyLines)
@@ -562,9 +568,17 @@ final screens = <String, Screen>{
           text(StoryCopy.who),
           text(StoryCopy.loneWerewolf),
           button(EndCopy.backToResult),
-          button(EndCopy.editDeck),
+          button(EndCopy.leave),
           button(EndCopy.playAgain),
         ],
+      // The host played again while this guest is in What happened: the
+      // banner says so, and the foot no longer says who starts the next game.
+      'what happened, a new game': [
+        headline(StoryCopy.newGame),
+        button(EndCopy.backToResult),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       'what happened, two lines': [button(EndCopy.backToResultTwoLines)],
       'one hanged, two hanged': [
         text(EndCopy.hanged),
@@ -633,6 +647,8 @@ final spoken = [
   EndCopy.hangedWord,
   EndCopy.diedWord,
   EndCopy.wonWord,
+  EndCopy.againWord,
+  EndCopy.leftWord,
   EndCopy.votes,
   EndCopy.middle,
   // 09's given row, and its button's name when it is no one.

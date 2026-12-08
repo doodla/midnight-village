@@ -13,10 +13,11 @@ import 'end_board_metrics.dart';
 /// above the foot's lip: the hanged and the viewer's own card; else the
 /// hanged with what hangs on them; else the hanged's cards (their tags going
 /// under the lip); else the vote's dead (the Hunter's pick further down). 0
-/// when they are in view at the top.
+/// when they are in view at the top. A null [viewerId]: the hanged alone,
+/// the same on every phone.
 double openingOf(
   List<EndCard> cards,
-  int viewerId,
+  int? viewerId,
   double view,
   double boardHeight,
 ) {

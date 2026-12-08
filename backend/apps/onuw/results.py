@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from apps.core.models import LobbyMember
 from apps.core.wire import public_name
 
 from .engine.win_conditions import get_effective_team
@@ -21,10 +22,17 @@ def results_body(game: Game, player_roles: list[PlayerRole]) -> dict[str, Any]:
     """The results of ``game`` (in ``results``), from every one of its rows in seat
     order with ``user`` loaded: the winning teams and reason, the eliminated, every
     player's dealt and final card, team, outcome and vote, the centre, the night's
-    log and its timeline (null when it cannot be built)."""
+    log and its timeline (null when it cannot be built), and the end board's own:
+    each player's "Play again" mark on this game (``again``, ``apps.core.again``)
+    and whether they have left the table (``left``)."""
     eliminated_ids = set(game.results.get("eliminated_players", []))
     elimination_reasons: dict[str, str] = game.results.get("elimination_reasons", {})
     outcomes: dict[str, str] = game.results.get("player_outcomes", {})
+    marks = dict(
+        LobbyMember.objects.filter(lobby_id=game.lobby_id).values_list(
+            "user_id", "again_after"
+        )
+    )
 
     current_roles: dict[int, str] = {}
     doppelganger_copied: dict[int, str] = {}
@@ -52,6 +60,8 @@ def results_body(game: Game, player_roles: list[PlayerRole]) -> dict[str, Any]:
                 "outcome": outcomes.get(str(pr.user_id), "lose"),
                 "vote_target_id": pr.vote_target_id,
                 "voted_no_one": pr.votes_for_no_one,
+                "again": marks.get(pr.user_id) == str(game.id),
+                "left": pr.user_id not in marks,
             }
         )
         if is_eliminated:

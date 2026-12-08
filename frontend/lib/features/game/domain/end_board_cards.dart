@@ -60,6 +60,8 @@ class EndCard {
     required this.sealRect,
     required this.header,
     required this.stripHeight,
+    this.wordRect,
+    this.crook = 0,
     this.noOne = false,
   });
 
@@ -132,18 +134,106 @@ class EndCard {
     EndMetrics.portraitHeight(portraitWidth),
   );
 
+  /// Where its stamp lies on the card, upright ("Go again" while its player
+  /// wants another game, "Left the game" once they have left; No one's piece
+  /// has none): just under the name. Kept whether a stamp shows or not, so a
+  /// mark set or cleared, or a player leaving, never moves anything.
+  final Rect? wordRect;
+
+  /// How much more the card leans once its player has left (the same way it
+  /// leans): as much as covers nothing, or 0.
+  final double crook;
+
+  double get leftAngle => angle + crook;
+
+  /// The role's strip, across the portrait's foot, upright.
+  Rect get stripUpright => Rect.fromLTWH(
+    rect.left,
+    portrait.bottom - stripHeight,
+    rect.width,
+    stripHeight,
+  );
+
+  /// [r], a box on the card, as it lies when the card is turned, either way
+  /// it can hang (its tilt, and crooked once its player has left).
+  Rect onCard(Rect r) => EndMetrics.turnedAbout(
+    r,
+    rect.center,
+    angle,
+  ).expandToInclude(EndMetrics.turnedAbout(r, rect.center, leftAngle));
+
+  /// The role's strip as it lies: a slip or a stamp never covers it.
+  Rect get stripRect => onCard(stripUpright);
+
+  /// The stamp as it lies.
+  Rect? get wordDrawn => switch (wordRect) {
+    null => null,
+    final r => onCard(r),
+  };
+
   /// The card as it lies tilted, as a box: its corners turned for real.
   Rect get leaned => EndMetrics.leaned(rect, angle);
 
-  /// The box the ribbon fills as drawn: turned by its own turn and the card's.
-  Rect? get ribbonDrawn => ribbonRect == null
-      ? null
-      : EndMetrics.leaned(ribbonRect!, EndMetrics.ribbonTurn + angle);
+  Rect get crookedLeaned => EndMetrics.leaned(rect, leftAngle);
 
-  /// Everything of this card: the card, what is pinned to it and its strand.
+  /// The card either way it can hang.
+  Rect get lies => leaned.expandToInclude(crookedLeaned);
+
+  /// This card hung crooked by [by] more once its player has left.
+  EndCard crooked(double by) => _with(crook: by);
+
+  EndCard stamped(Rect r) => _with(wordRect: r);
+
+  EndCard _with({double? crook, Rect? wordRect}) => EndCard(
+    id: id,
+    name: name,
+    token: token,
+    row: row,
+    look: look,
+    face: face,
+    strip: strip,
+    dealt: dealt,
+    won: won,
+    hanged: hanged,
+    pickedByHunter: pickedByHunter,
+    you: you,
+    lit: lit,
+    rect: rect,
+    portraitWidth: portraitWidth,
+    nameWidth: nameWidth,
+    angle: angle,
+    column: column,
+    tags: tags,
+    pin: pin,
+    dealtRect: dealtRect,
+    ribbonRect: ribbonRect,
+    sealRect: sealRect,
+    header: header,
+    stripHeight: stripHeight,
+    wordRect: wordRect ?? this.wordRect,
+    crook: crook ?? this.crook,
+    noOne: noOne,
+  );
+
+  /// The box the ribbon fills as drawn: its paper backing turned by its own
+  /// turn (the card's is not its), and its shadow round that.
+  Rect? get ribbonDrawn => switch (ribbonRect) {
+    null => null,
+    final r => EndMetrics.leaned(
+      Rect.fromCenter(
+        center: r.center,
+        width: r.width * EndMetrics.ribbonBacking,
+        height: r.height * EndMetrics.ribbonBacking,
+      ),
+      EndMetrics.ribbonTurn,
+    ).inflate(EndMetrics.ribbonShadow),
+  };
+
+  /// Everything of this card: the card (either way it hangs), what is pinned
+  /// to it and its strand.
   Rect get reach {
-    var r = leaned;
-    for (final part in [dealtRect, ribbonRect, sealRect, pin]) {
+    var r = lies;
+    for (final part in [dealtRect, ribbonRect, sealRect, pin, wordDrawn]) {
       if (part != null) r = r.expandToInclude(part);
     }
     for (final tag in tags) {
@@ -177,13 +267,15 @@ class EndFoot {
     required this.hostName,
   });
 
-  /// The host: "Edit deck" and "Play again"; a guest: "Leave".
+  /// Whose foot: the host's amber "Play again" or a guest's mark (both with
+  /// "Leave").
   final bool host;
 
   /// There is a night to replay (the results carry its timeline).
   final bool whatHappened;
 
-  /// A guest's "{host} deals next.": null when the host is not at the table.
+  /// A guest's line of who starts the next game: null when the host is
+  /// not at the table.
   final String? hostName;
 }
 

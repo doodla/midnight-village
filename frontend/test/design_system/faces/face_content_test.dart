@@ -90,7 +90,7 @@ void main() {
       );
       final seer = _myNight('me_discussion_choose_seer');
       expect(_lines(seer.pages.first), ["Cleo's card was: Werewolf."]);
-      expect(_lines(seer.pages.last), ['Dealt: Seer']);
+      expect(_lines(seer.pages.last), ['Started as Seer']);
     });
   });
 

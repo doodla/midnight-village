@@ -17,6 +17,7 @@ class GameOutcome {
     required this.result,
     required this.seats,
     required this.timeline,
+    required this.marks,
     required String body,
   }) : _body = body;
 
@@ -26,13 +27,28 @@ class GameOutcome {
       result: gameResultFromServer(data),
       seats: NightSeat.seatsOf(data),
       timeline: timeline == null ? null : NightTimeline.fromJson(timeline),
-      body: jsonEncode(data),
+      marks: EndMarks.fromResults(data),
+      body: jsonEncode(EndMarks.without(data)),
     );
   }
 
-  /// The body it was read from: two outcomes are the same when their bodies
-  /// are (the same results fetched again change nothing).
+  /// The body it was read from, less the marks: two outcomes are the same
+  /// when their results are. The same results fetched again change nothing,
+  /// and a mark or a leave is no new result, so the board is not laid again.
   final String _body;
+
+  /// Who wants another game and who has left: as the body said, then as the
+  /// game's socket told ([withMarks]).
+  final EndMarks marks;
+
+  /// The same results with [next] for their marks.
+  GameOutcome withMarks(EndMarks next) => GameOutcome._(
+    result: result,
+    seats: seats,
+    timeline: timeline,
+    marks: next,
+    body: _body,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -49,6 +65,69 @@ class GameOutcome {
   /// Null when the server could not build it (an old game): the rest of the
   /// results still show.
   final NightTimeline? timeline;
+}
+
+/// The end board's live marks (contract, section 7, "The end board's
+/// marks"): the players whose "Play again" mark is on ([again]) and those no
+/// longer at the table ([left]). Public, the same on every phone.
+@immutable
+class EndMarks {
+  const EndMarks({this.again = const {}, this.left = const {}});
+
+  static const none = EndMarks();
+
+  /// Each results player's `again` and `left` (none from an older server).
+  factory EndMarks.fromResults(Map<String, dynamic> data) {
+    final players = (data['players'] as List).cast<Map<String, dynamic>>();
+    return EndMarks(
+      again: {
+        for (final p in players)
+          if (p['again'] == true) p['player_id'] as int,
+      },
+      left: {
+        for (final p in players)
+          if (p['left'] == true) p['player_id'] as int,
+      },
+    );
+  }
+
+  /// [data] without the marks' keys: what the result itself is.
+  static Map<String, dynamic> without(Map<String, dynamic> data) => {
+    ...data,
+    'players': [
+      for (final p in (data['players'] as List).cast<Map<String, dynamic>>())
+        {...p}
+          ..remove('again')
+          ..remove('left'),
+    ],
+  };
+
+  final Set<int> again;
+  final Set<int> left;
+
+  /// [id]'s mark shows: on, and still at the table.
+  bool marked(int id) => again.contains(id) && !left.contains(id);
+
+  bool gone(int id) => left.contains(id);
+
+  EndMarks withAgain(int id, bool on) => EndMarks(
+    again: on ? {...again, id} : ({...again}..remove(id)),
+    left: left,
+  );
+
+  EndMarks withLeft(int id) => EndMarks(again: again, left: {...left, id});
+
+  @override
+  bool operator ==(Object other) =>
+      other is EndMarks &&
+      setEquals(other.again, again) &&
+      setEquals(other.left, left);
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAllUnordered(again),
+    Object.hashAllUnordered(left),
+  );
 }
 
 /// The results body as a [GameResult]: the one results parser, used by

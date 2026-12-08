@@ -14,16 +14,20 @@ import 'live_game.dart';
 
 part 'table_screen.g.dart';
 
-/// The step only this phone takes (the host opening 03), recorded with the
-/// server state it was taken in, and meaning nothing in any other: a deal,
-/// play again or a new game makes it lapse on its own, so it cannot strand a
-/// phone.
+/// The steps only this phone takes (the host opening 03, a player opening
+/// What happened), recorded with the server state they were taken in, and
+/// meaning nothing in any other: a deal, play again or a new game makes them
+/// lapse on their own, so they cannot strand a phone.
 @immutable
 class StepRecord {
-  const StepRecord({this.deckAt});
+  const StepRecord({this.deckAt, this.storyAt});
 
   /// The waiting table (code and its last game) where the host opened 03.
   final String? deckAt;
+
+  /// The table and game whose What happened is open: while it is, play
+  /// again leaves this phone on the end board; the next deal does not.
+  final String? storyAt;
 }
 
 /// Reads the seat this device last had ([LastSeat]) before the first frame
@@ -59,15 +63,19 @@ void _readLastSeatBeside(Ref ref, AsyncValue<MyTable?> table) {
   }
 }
 
-String _deckKey(MyTable table) => '${table.lobbyCode}|${table.gameId}';
+String _key(String lobbyCode, String? gameId) => '$lobbyCode|$gameId';
+
+String _deckKey(MyTable table) => _key(table.lobbyCode, table.gameId);
 
 /// What the local steps mean for [table] now.
-LocalSteps localStepsFor(StepRecord record, MyTable? table) => LocalSteps(
-  editingDeck:
-      table != null &&
-      table.status == TableStatus.waiting &&
-      record.deckAt == _deckKey(table),
-);
+LocalSteps localStepsFor(StepRecord record, MyTable? table) {
+  final waiting = table != null && table.status == TableStatus.waiting;
+  return LocalSteps(
+    editingDeck: waiting && record.deckAt == _deckKey(table),
+    finishingStory:
+        waiting && table.gameId != null && record.storyAt == _deckKey(table),
+  );
+}
 
 @Riverpod(keepAlive: true)
 class LocalStepsNotifier extends _$LocalStepsNotifier {
@@ -75,10 +83,27 @@ class LocalStepsNotifier extends _$LocalStepsNotifier {
   StepRecord build() => const StepRecord();
 
   /// The host opens 03 Deck at the waiting [table].
-  void openDeck(MyTable table) => state = StepRecord(deckAt: _deckKey(table));
+  void openDeck(MyTable table) =>
+      state = StepRecord(deckAt: _deckKey(table), storyAt: state.storyAt);
 
   /// 03 closes (Use this deck, or back).
-  void closeDeck() => state = const StepRecord();
+  void closeDeck() => state = StepRecord(storyAt: state.storyAt);
+
+  /// What happened of [gameId] at table [lobbyCode] opens, or closes (at
+  /// its end, or stepped back from): closed, a table that has moved on
+  /// shows 02.
+  void storyOpen({
+    required String lobbyCode,
+    required String gameId,
+    required bool open,
+  }) {
+    final key = _key(lobbyCode, gameId);
+    if (open) {
+      state = StepRecord(deckAt: state.deckAt, storyAt: key);
+    } else if (state.storyAt == key) {
+      state = StepRecord(deckAt: state.deckAt);
+    }
+  }
 }
 
 /// The screen to show, and the game it is of (null: no game).
@@ -123,8 +148,13 @@ AsyncValue<TableScreen> tableScreen(Ref ref) {
   final table = tableAsync.value;
   final local = localStepsFor(ref.watch(localStepsProvider), table);
   final gameId = table?.gameId;
+  // Play again while What happened is open: the end board stays until it
+  // closes, its game as it was ([LocalSteps.finishingStory]).
+  final atGame =
+      table != null &&
+      (table.status != TableStatus.waiting || local.finishingStory);
   GameMe? me;
-  if (gameId != null && table!.status != TableStatus.waiting) {
+  if (gameId != null && atGame) {
     final game = ref.watch(liveGameProvider(gameId)).value;
     if (game != null && game.tableClosed) {
       return const AsyncData(TableScreen(AppScreen.join));
@@ -134,7 +164,7 @@ AsyncValue<TableScreen> tableScreen(Ref ref) {
   return AsyncData(
     TableScreen(
       screenFor(TableView.fromMyTable(table), me: me, local: local),
-      gameId: table?.status == TableStatus.waiting ? null : gameId,
+      gameId: atGame ? gameId : null,
     ),
   );
 }

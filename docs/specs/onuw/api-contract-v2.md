@@ -111,6 +111,13 @@ there is public once the game has ended. `night_timeline` replays the night over
 (`backend/apps/onuw/engine/timeline.py`); it is null and logged whenever it cannot be built, and the rest still
 shows. History (`recent-games`, `current-game`) is the caller's own.
 
+**The end board's marks.** Each results player carries `again` (their "Play again" mark on this game) and `left`
+(no longer at the table); both are public. A member of a table whose newest game is finished sets or clears only
+their own mark (`POST /lobbies/<code>/again/`, `{"again": bool}`; the same value twice is one change); a stranger
+gets `403 not_in_lobby` and a table waiting or in a game `409 wrong_stage`. The mark answers one game, so the next
+deal clears it. A change and a leave from the finished game are told on its socket (`again_mark`, `player_left`:
+the `player_id` and, for a mark, the value).
+
 ## 8. Socket events
 
 Every event the table hears is a count, a window number, public identity or the end of the game. Every consumer
@@ -125,6 +132,8 @@ the table's events still go; the phone then reads `/me/`.
 **`beat`: the heartbeat,** sent by each socket to its own phone, the same bytes for every socket of one table,
 nothing about anyone (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a
 frame lost on a live socket costs one read, never a stuck screen. The beat also runs the game's lazy repair.
+
+**`player_left`:** on the lobby socket it carries `username`; on the game socket it carries `player_id`.
 
 ## 9. Sending a request twice
 

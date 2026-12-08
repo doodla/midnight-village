@@ -30,6 +30,9 @@ urlpatterns = [
         name="lobby-play-again",
     ),
     path(
+        "lobbies/<str:code>/again/", views.LobbyAgainView.as_view(), name="lobby-again"
+    ),
+    path(
         "lobbies/<str:code>/practice/",
         views.LobbyPracticeView.as_view(),
         name="lobby-practice",

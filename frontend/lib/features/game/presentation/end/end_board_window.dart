@@ -11,6 +11,7 @@ import '../../../../design_system/primitives/one_light.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../domain/end_board.dart';
+import '../../domain/end_board_marks.dart';
 import '../../domain/end_board_metrics.dart';
 import '../../domain/end_night_view.dart';
 import '../../domain/end_reveal.dart';
@@ -42,10 +43,14 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   int? _shown;
   double? _dayOffset;
 
+  /// Whether this phone's own mark was on when last read.
+  bool? _youMarked;
+
   /// Where the board was last brought for the night: the step shown and the
-  /// scroll it brings, read from the plan as it is now. Keyed on the value,
-  /// so a plan made again (a turned phone, a new text size) at the same step
-  /// brings the board where that plan says, as if opened there.
+  /// scroll it brings, read from the plan as it is now, so a step already
+  /// gliding there is not started again. A plan made again (a turned phone,
+  /// a new text size) brings the board where that plan says, as if opened
+  /// there, whatever moved it since.
   (int, double)? _aimed;
 
   // The board opens where the hanged are in view, in the reveal from its
@@ -65,7 +70,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   @override
   void didUpdateWidget(EndBoardWindow old) {
     super.didUpdateWidget(old);
-    _openWhereTheHangedAre();
     // The plan made again: once laid out, the night's step is brought into
     // view where the new plan has it (the plan's own room is laid out first).
     if (_shown != null) {
@@ -76,20 +80,26 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   }
 
   /// A controller from outside starts at 0: it is moved, once, where the
-  /// plan opens the board.
+  /// plan the board opened with opens it, as [_own] starts there. A plan
+  /// made again later (a turned phone, at night too) opens nothing.
   void _openWhereTheHangedAre() {
     final given = widget.scrollController;
-    if (given == null || _opened || widget.plan.initialScroll == 0) return;
+    if (given == null || _opened) return;
+    _opened = true;
+    final at = widget.plan.initialScroll;
+    if (at == 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !given.hasClients || _opened) return;
-      _opened = true;
-      given.jumpTo(widget.plan.initialScroll);
+      if (mounted && given.hasClients) given.jumpTo(at);
     });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final you = widget.plan.cards.where((c) => c.you).firstOrNull;
+    final marked = you != null && EndMarksScope.of(context).marked(you.id);
+    if (marked && _youMarked == false) _bringYou();
+    _youMarked = marked;
     final night = EndNightScope.read(context);
     if (night == _night) return;
     _night?.removeListener(_stepped);
@@ -130,6 +140,17 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     _aim(glide: !night!.cut);
   }
 
+  /// This phone's mark just set: by day, its own card glides whole into view
+  /// ([youInView]), so the stamp it now wears is seen.
+  void _bringYou() {
+    final c = _controller;
+    if (_shown != null || !c.hasClients) return;
+    final to = youInView(widget.plan, c.offset);
+    if (to == c.offset) return;
+    if (MediaQuery.disableAnimationsOf(context)) return c.jumpTo(to);
+    unawaited(c.animateTo(to, duration: Motion.settle, curve: Motion.curve));
+  }
+
   /// Brings the board where the plan, as it is now, has the step shown
   /// ([nightViewOf]); nothing when it is there already. A new step glides
   /// there; a plan made again jumps, as the board would stand had the night
@@ -148,8 +169,8 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       deal: night.opening,
     ).scroll.clamp(position.minScrollExtent, position.maxScrollExtent);
     final aim = (shown, to);
-    // Already there, or gliding there.
-    if (aim == _aimed) return;
+    // Gliding there already; a jump is to where the board is now.
+    if (glide && aim == _aimed) return;
     _aimed = aim;
     if (to == position.pixels) return;
     if (glide) {

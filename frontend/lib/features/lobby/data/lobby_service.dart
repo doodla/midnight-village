@@ -191,6 +191,24 @@ class LobbyService {
     }
   }
 
+  /// A guest's "Play again" mark on the end board, set or cleared.
+  ///
+  /// POST /lobbies/<code>/again/ with `{"again": bool}`. 403 `not_in_lobby`,
+  /// 409 `wrong_stage` (the game is not at its end). Returns the mark as
+  /// stored.
+  Future<bool> setAgain(Door door, String code, {required bool again}) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        door,
+        '/lobbies/$code/again/',
+        data: {'again': again},
+      );
+      return response.data!['again'] as bool;
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
   /// Fetches the current lobby state.
   ///
   /// GET /lobbies/<code>/

@@ -7,9 +7,9 @@ from typing import Any
 
 from django.conf import settings as django_settings
 
-from apps.core.games import GameHooks
+from apps.core.games import EndBoard, GameHooks
 
-from . import deal, presence
+from . import deal, groups, presence
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
 from .engine.validation import seats_of, validate_onuw_settings
 from .models import Game, Phase, PlayerRole
@@ -67,6 +67,13 @@ class OnuwHooks(GameHooks):
     def newest_game_finished(self, lobby) -> bool:
         game = _newest_game(lobby)
         return game is not None and game.phase == Phase.RESULTS
+
+    def end_board(self, lobby) -> EndBoard | None:
+        game = _newest_game(lobby)
+        if game is None or game.phase != Phase.RESULTS:
+            return None
+        players = PlayerRole.objects.filter(game=game).values_list("user_id", flat=True)
+        return EndBoard(str(game.id), groups.game_group(game.id), frozenset(players))
 
     def shows_table_extras(self, lobby) -> bool:
         return True  # every ONUW table: deck_preview, deal and presence

@@ -66,6 +66,7 @@ CONTROLS = frozenset(
 )
 SOCKET_EVENTS = frozenset(
     {
+        "again_mark",
         "error",
         "game_results",
         "game_started",

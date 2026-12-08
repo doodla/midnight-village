@@ -19,6 +19,9 @@ its line out.
 - The paper language (owner, 23 November 2026): the primary is one amber piece on a darker backing; a secondary is a
   bone scrap; a quiet action is plain serif words; chips and tags are cut-paper tags; picked and done are the
   `PaperMark` alone; focus is a lifted shadow; a pin only where something is pinned to a board, never on a button.
+- The end board's marks are not the `PaperMark` nor a tag (tags are votes): they are stamps in HANGED's language
+  (`InkStamp`, `death_mark.dart`), each in its own ink from the skin, a card's "Go again" or "Left the game"
+  (`CardStamp`, under the name) and a guest's Play again once marked, read across a table.
 - `PaperScrap` and `ScrapLabel` both stay: `ScrapLabel` is 02's "Edit deck" inside a row (no pin, no 48 box), and merging them changes 02's pixels.
 - The end board differs from the mock on purpose (no posts, no dim notices, a level row of middle cards, the banner
   red only for a Werewolf or lone Tanner win): `docs/specs/frontend/end-board.md` holds why.

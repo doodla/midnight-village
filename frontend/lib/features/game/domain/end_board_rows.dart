@@ -338,10 +338,11 @@ RowTops rowTopsOf(
   );
 }
 
-/// When the board scrolls, the bottom edge must cut a card (not fall between
-/// two rows), so it says "more below" without words: the first row that is not
-/// whole above [seen] is moved down until the edge cuts it. Moves [tops] and
-/// returns how much taller the board became.
+/// When the board scrolls and opens at its top, the bottom edge must cut a
+/// card (not fall between two rows), so it says "more below" without words:
+/// the first row that is not whole above [seen] is moved down until the edge
+/// cuts it, the rows above it spread apart as much between them. Moves [tops]
+/// and returns how much taller the board became.
 double cutByTheEdge(
   List<double> tops,
   Rows rows,
@@ -382,8 +383,10 @@ double cutByTheEdge(
     final k = tops[r] + EndMetrics.clear >= seen && r > 0 ? r - 1 : r;
     final extra = seen - EndMetrics.cutShows * card(k) - tops[k];
     if (extra <= 0) return 0;
-    for (var i = k; i < tops.length; i++) {
-      tops[i] += extra;
+    // Shared between the gaps above row k (above the first row when that is
+    // the one cut), so no gap stands open as a band once the board scrolls.
+    for (var i = 0; i < tops.length; i++) {
+      tops[i] += k == 0 ? extra : extra * math.min(i, k) / k;
     }
     return extra;
   }

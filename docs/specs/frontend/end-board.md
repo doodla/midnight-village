@@ -9,15 +9,20 @@ payload is `contract_samples/` (`GET .../results/`, plus `/me/` for who you are 
 
 A notice board in the village square at dawn, lit by one lantern. A banner says who was hanged and whether you won;
 every player's card is pinned on it, the winners bigger and in the light, the hanged with a black ribbon, the votes
-as name tags under the card they chose. The owner (23 November 2026): small "What happened" and "Edit deck" scraps,
-with air between the scraps, the middle cards and the plaque.
+as name tags under the card they chose. The owner (23 November 2026): small scraps, with air between the scraps, the
+middle cards and the plaque. Its foot: "Leave" and "Play again" on every phone, no "Edit deck" (the deck is
+edited at the table, 02). The host's Play again takes the table back at once; a guest's marks them as wanting another
+game, and every phone sees the marks and who has left.
 
 ## 1. Rules that hold everywhere
 
-- **Three text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 12 role strips and the stamp.
+- **Four text sizes:** 24 the banner; 16 names, tags, scraps, slips and the plaque; 14 who starts the next
+  game; 12 role strips and the stamps (HANGED, Go again, Left the game).
 - **Names are 16 Gloock and are never cut.** A card is always as wide as its name needs.
 - **Contrast:** at least 4.5:1, measured on what is really behind the letters.
-- **One amber control: Play again,** on the host's phone only. A guest's phone has none.
+- **One amber control: Play again,** on every phone, the same button and label. A guest's, once tapped, settles to
+  the Go again stamp their card wears (as big as the button); tapped again, it is amber again.
+- **The host's Play again never waits on marks:** it works from the first frame, whoever is marked or gone.
 - **Touch targets:** at least 48 tall, even where the scrap looks smaller.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
   happened plays, the moon is the light.
@@ -34,7 +39,23 @@ with air between the scraps, the middle cards and the plaque.
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
-- A guest sees who deals next only while the host is at the table.
+- A guest sees who starts the next game (14, on a paper slip above Play again) only while the host is at the table,
+  and not while What happened says the host started a new game.
+- **The mark:** a guest's Play again sets or clears their mark, shown on the tap; on every phone their card wears a
+  stamp, `EndCopy.againTag`, in green ink (`PaperParts.againStamp`). The owner (8 December 2026) found a paper tag
+  read as a vote tag; a stamp, in the HANGED stamp's language (a solid ink plate, one bone rule, the word in bone),
+  does not. It sits just under the name, centred, square to the card, over the card's sides where the card is
+  narrower than its word (each card keeps that room beside it), never on the name, the role's strip, the dealt
+  card, the seal or the ribbon; on your own card it steps left of the seal. Tapped again, it goes. The marker's own
+  card glides whole into view, just clear of the roof and the foot.
+- **Gone:** a player who leaves the table keeps their card in colour, and it becomes its own board object: a stamp,
+  `EndCopy.leftTag`, in plum ink (`PaperParts.goneStamp`), in the mark's place (a gone player's mark is not shown),
+  and the card hangs a little more crooked, where that covers nothing.
+- **The Hunter's slip** hangs at its twine: its middle within `EndMetrics.slipReach` of the two cards it joins,
+  inside the board, covering nothing; a fit step that cannot place it so is not taken.
+- **Busy:** a Leave on its way shows on Leave alone (pressed in, its word breathing); Play again stays as it was.
+- Marks and the gone follow the results body (`again`, `left`) and the socket's `again_mark` and `player_left`, on
+  every phone and after the app reopens. They never move a card: the plan is the result's alone.
 - Not shown: "Won", "Died", "Village", "Alone", "Werewolf team" (light, size, ribbon and red paper carry them), the
   vote count (the tags carry it), the server's `reason` text.
 
@@ -53,7 +74,9 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer fit
    a 360 x 780 phone, as far as the hard rule lets them (the owner's wish), closing up in steps (`EndFit`). Why: the
    owner found round three "too busy" and asked for calm; scrolling keeps every card, name and tag as at 6 players.
-   It opens showing the hanged, what hangs on them and your own card.
+   It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
+   (more below, without words), unless the air that adds would push the hanged down the board: opened down the
+   board, that air would only stand open between two rows.
 
 ## 4. Copy
 
@@ -97,6 +120,15 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **Card widths count the night,** so nothing moves when faces change.
 - **The way back is exact:** the settled board comes back as it stood.
 
+### The host plays again while a guest's What happened plays
+
+- **The guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` (the host's name, two
+  lines at most at 24) in place of the step's line, until the next step or a step back.
+- **The phone goes to the table (02) when the story ends:** the tap after its last step, or the way back to the
+  result. No timer, no countdown.
+- **A deal that comes first wins:** the phone goes into the new game, never through 02.
+- The host's own Play again goes to 02 at once, story open or not.
+
 ## 9. Haptics
 
 - **No vibration when cards turn,** by the owner's word: not on the reveal and not in What happened.
@@ -104,10 +136,12 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   knocks a beat apart; three, three.
 - **Nobody hanged:** `Haptics.light` once, as the banner unrolls.
 - **A skipped or reduce-motion reveal** fires one vibration as the board settles, if none had come yet; the knocks not yet come are not played.
-- **Never:** What happened and its steps, a scroll, Edit deck or Leave. **Play again:** as every main button.
+- **Never:** What happened and its steps, a scroll, Leave, or a guest's mark. **The host's Play again:** as every main
+  button.
 
 ## 10. Accessibility
 
 The banner first, as one sentence; then the board row by row in visual order, each card one node of 8 words or
-fewer; then the middle cards and the controls. Tags, twine, ribbon, seal, crows and the lantern are out of
-semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.
+fewer; then the middle cards and the controls. A card also says when its player wants to play again or has left the
+table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, stamps, crows and the
+lantern are out of semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.
