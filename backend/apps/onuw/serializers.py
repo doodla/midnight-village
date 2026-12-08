@@ -233,8 +233,8 @@ class GameMeSerializer(serializers.Serializer):
         return bool(player_role.phase_ready)
 
     def _progress(self, game: Game) -> dict[str, Any] | None:
-        """``{"stage", "done", "needed"}`` at the look, talk and vote stages: a
-        count of the table's taps, never who tapped. None elsewhere. The same for
+        """``{"stage", "done", "needed", "pending"}`` at the look, talk and vote
+        stages: the table's taps and who has not tapped. None elsewhere. The same for
         every player: a builder of several views counts once and passes it
         (``progress`` in the context, ``own_view.views_for``)."""
         if "progress" in self.context:

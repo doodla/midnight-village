@@ -167,9 +167,10 @@ def submit_vote(
     it, does not vote for themselves, and the target plays in it.
 
     A pick sends nothing, and neither does moving a given vote (the count is the
-    same, and nobody learns who moved). A first given vote sends the count-only
-    ``progress`` after the commit (never who) and reveals the vote when everyone
-    being waited for has given one (``_votes_ready``). The request names its
+    same, and nobody learns who moved). A first given vote sends ``progress`` (the
+    count and who is still pending, never whom) after the commit and reveals the
+    vote when everyone being waited for has given one (``_votes_ready``). The
+    request names its
     ``stage`` (compared under the Game lock: a vote for a stage that is over, a
     move after the reveal, raises ``WrongStageError`` and stores nothing), and a
     given vote that repeats the stored one (a resend whose answer was lost)

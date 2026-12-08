@@ -32,7 +32,7 @@ class PlayerListView(APIView):
     List all players in a game with public info only.
 
     Returns player IDs, display names, tokens, seats and whether each player is
-    connected. Never who has voted (the vote announces counts only).
+    connected. Never who has voted (that is ``progress.pending`` in ``/me/``).
 
     CRITICAL: Never reveals roles, night_action_data, or vote targets.
     """
