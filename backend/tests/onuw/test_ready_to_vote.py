@@ -4,8 +4,8 @@
 Each player taps ready (and may un-tap). When every player who is not gone past the
 grace period is ready the server calls ``end_discussion``, the very function the
 host's button calls, under the same Game lock and phase check. The talk never waits
-for anyone: readiness can only end it early. There are no grace timers in the talk,
-so ``needed`` is recomputed when a player taps and when a phone comes back.
+for anyone: readiness can only end it early. ``needed`` is recomputed when a player
+taps, when a phone comes back and when a dropped phone's grace period runs out.
 
 All through the real API; seat order differs from user-id order (``Night``).
 """
@@ -491,14 +491,14 @@ class TestDroppedPhones:
 
         assert night.refresh().phase == Phase.VOTING
 
-    def test_a_gone_talker_is_only_recounted_on_the_next_tap(self, talk_night) -> None:
+    def test_a_gone_talker_is_also_recounted_on_the_next_tap(self, talk_night) -> None:
         night = talk_night
         drop(night, "robber", seconds_ago=5)
         for name in ("wolf", "seer", "hunter", "villager"):
             ready(night, name)
         assert night.refresh().phase == Phase.DISCUSSION
-        # No grace timer exists in the talk, so nothing fires when it runs out...
-        assert grace_callbacks(night, "robber") == []
+        assert grace_callbacks(night, "robber")
+        # The grace period runs out before its timer fires...
         PlayerRole.objects.filter(game=night.game, user=night.users["robber"]).update(
             disconnected_at=timezone.now() - timedelta(seconds=60)
         )

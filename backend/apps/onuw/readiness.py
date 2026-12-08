@@ -28,6 +28,10 @@ from .protocol import (
 
 logger = logging.getLogger(__name__)
 
+# Where a dropped phone's grace period running out changes what the table sees
+# (the count and who is pending), and may end the stage.
+GRACE_PHASES = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING)
+
 
 def _progress(
     game: Game,
@@ -208,7 +212,7 @@ def _grace_timer_plan(
     timer cannot leave the game waiting for someone it has stopped waiting for.
     """
     grace = _grace_seconds(game)
-    if grace <= 0 or game.phase not in (Phase.NIGHT, Phase.VOTING):
+    if grace <= 0 or game.phase not in GRACE_PHASES:
         return []
     now = timezone.now()
     plan: list[tuple[int, float]] = []
@@ -227,7 +231,7 @@ def _grace_timer_plan(
 def _schedule_grace_timers_after_commit(game: Game) -> None:
     """Time the grace period of every player who is already disconnected.
 
-    Used when voting opens: a phone that dropped during the talk had no timer.
+    Used when voting opens, so the vote times every phone still away.
     """
     prs = list(game.player_roles.filter(disconnected_at__isnull=False))
     for user_id, delay in _grace_timer_plan(game, prs, include_expired=False):

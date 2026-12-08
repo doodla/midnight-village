@@ -223,7 +223,7 @@ class TestConnectionCounting:
                 "connected",
             }
 
-    def test_a_drop_in_the_talk_starts_no_grace_timer(self, make_night) -> None:
+    def test_a_drop_in_the_talk_starts_a_grace_timer(self, make_night) -> None:
         night = make_night(ROLES)
         night.start()
         Game.objects.filter(id=night.game.id).update(phase=Phase.DISCUSSION)
@@ -231,7 +231,7 @@ class TestConnectionCounting:
 
         drop(night, "seer")
 
-        assert grace_callbacks(night, "seer") == []
+        assert len(grace_callbacks(night, "seer")) == 1
         assert night.role_of("seer").disconnected_at is not None
 
 
@@ -593,8 +593,8 @@ class TestVoteWithADroppedPlayer:
             phase=Phase.DISCUSSION, current_wave=0
         )
         night.refresh()
-        drop(night, "robber", seconds_ago=10)  # in the talk: no timer yet
-        assert grace_callbacks(night, "robber") == []
+        drop(night, "robber", seconds_ago=10)
+        night.scheduled.clear()
 
         to_voting(night)
 
@@ -652,13 +652,13 @@ class TestTalkAndHost:
 
         for name in ROLES:
             drop(night, name, seconds_ago=60)
+        for name in ROLES:
+            fire_grace(night, name)
 
         assert night.refresh().phase == Phase.DISCUSSION
         assert night.game.phase_deadline == deadline
-        # ...and nothing was scheduled that could move it.
-        assert [k for k, _, _ in night.scheduled if ":grace:" in k] == []
 
-    def test_a_grace_timer_that_fires_in_the_talk_changes_nothing(
+    def test_a_night_grace_timer_that_fires_in_the_talk_only_recounts(
         self, make_night
     ) -> None:
         night = make_night(ROLES, night_wave_seconds=60, discussion_seconds=300)
@@ -672,8 +672,8 @@ class TestTalkAndHost:
         )
 
         fire_grace(night, "seer")
-
-        assert night.game.phase == Phase.DISCUSSION
+        heard = night.broadcasts("progress")[-1]
+        assert (night.game.phase, heard["needed"]) == (Phase.DISCUSSION, 3)
 
     def test_host_can_close_the_window_while_a_player_is_dropped(
         self, make_night
