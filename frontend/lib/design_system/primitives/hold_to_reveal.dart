@@ -47,14 +47,14 @@ class HoldPress extends InheritedWidget {
 ///
 /// - The face shows [holdDelay] after the press and hides on release, however
 ///   long it is held (no cap: spec section 8).
-/// - [onRevealed] fires once the face has been visible [revealedAfter]: a
-///   reveal counts then (it learns the `hold` cue and opens gates). Both are
+/// - [onRevealed] fires the moment the face shows: a reveal counts then (it
+///   learns the `hold` cue and opens gates), with no minimum time up (owner,
+///   8 December 2026: once they see it, allow them to ready up). The face is
 ///   timed from the finger, by the pointer events' own times
 ///   ([FingerTimedLongPress], [fingerTime]): a busy phone that handles the
-///   landing late still counts a hold of [holdDelay] plus [revealedAfter]
-///   as the finger leaves, lifted or taken back by the browser (a cancel).
+///   landing late still shows it, and counts it, for a hold of [holdDelay].
 ///   The hold is the first finger's: another touching the card meanwhile
-///   neither ends it nor starts its time again.
+///   does not end it.
 /// - A tap is not a reveal: it reaches the [cover] at once (on the night
 ///   board, a pick), with no double-tap wait.
 /// - A screen reader's activate, a switch or the keyboard (Enter, Space)
@@ -120,9 +120,6 @@ class HoldToReveal extends StatefulWidget {
   /// (on the night board, a pick).
   static const holdDelay = Duration(milliseconds: 120);
 
-  /// How long a face must be visible for the reveal to count.
-  static const revealedAfter = Duration(milliseconds: 800);
-
   /// Between the face's lower edge and the touch point.
   static const gap = Space.lg;
 
@@ -152,16 +149,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   var _showings = 0;
   var _focusHighlight = false;
 
-  Timer? _counts;
-
-  /// When the finger on the card landed and left, by the events' own
-  /// times ([fingerTime]): a hold that lasted long enough counts as it ends
-  /// even when the app was too busy to run its timers meanwhile.
-  Duration? _landed;
-  Duration? _lifted;
-
   /// The finger holding the card: once its face is up, only its own events
-  /// time the hold.
+  /// end the hold.
   int? _finger;
 
   bool get _visible => _shown != null;
@@ -182,7 +171,6 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _open() {
     if (_covered || _shown == _Shown.opened) return;
-    _stopTimers();
     final wasVisible = _visible;
     setState(() {
       _shown = _Shown.opened;
@@ -210,7 +198,6 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   @override
   void dispose() {
-    _stopTimers();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -224,15 +211,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _show(_Shown how, Offset anchor) {
     if (_covered) return;
-    _stopTimers();
-    if (how == _Shown.held) {
-      _counts = Timer(
-        HoldToReveal.revealedAfter,
-        () => widget.onRevealed?.call(),
-      );
-    } else {
-      widget.onRevealed?.call();
-    }
+    widget.onRevealed?.call();
     final wasVisible = _visible;
     setState(() {
       _shown = how;
@@ -247,7 +226,6 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _hide() {
     if (!mounted || !_visible) return;
-    _stopTimers();
     setState(() => _shown = null);
     _closePortal();
     widget.onRevealChanged?.call(false);
@@ -255,7 +233,6 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   /// Hides while this widget is being rebuilt, without calling setState.
   void _hideQuietly() {
-    _stopTimers();
     _shown = null;
     final changed = widget.onRevealChanged;
     scheduleMicrotask(() {
@@ -278,11 +255,6 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (mounted && !_visible && _portal.isShowing) _portal.hide();
   }
 
-  void _stopTimers() {
-    _counts?.cancel();
-    _counts = null;
-  }
-
   /// [touch], in the cover's own box, as a share of its size.
   /// Where [touch] is on the card, as a share of its size where it was last
   /// laid out (a hold is taken at the start of a frame, before its layout).
@@ -302,18 +274,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   void _release() {
-    if (_shown != _Shown.held) return;
-    final landed = _landed;
-    final lifted = _lifted;
-    if (_counts != null &&
-        landed != null &&
-        lifted != null &&
-        fingerTime(landed, lifted) >=
-            HoldToReveal.holdDelay + HoldToReveal.revealedAfter) {
-      _stopTimers();
-      widget.onRevealed?.call();
-    }
-    _hide();
+    if (_shown == _Shown.held) _hide();
   }
 
   /// Whether the hold gave up on the finger on the card in place (it slid
@@ -334,14 +295,11 @@ class _HoldToRevealState extends State<HoldToReveal>
   void _fingerOn(PointerDownEvent event) {
     if (_finger != null && _shown == _Shown.held) return;
     _finger = event.pointer;
-    _landed = event.timeStamp;
-    _lifted = null;
   }
 
   void _fingerOff(PointerEvent event) {
     if (event.pointer != _finger) return;
     _finger = null;
-    _lifted = event.timeStamp;
     if (_gaveUp) setState(() => _gaveUp = false);
     _release();
   }
