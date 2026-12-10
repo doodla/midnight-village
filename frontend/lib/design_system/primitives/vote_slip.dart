@@ -9,12 +9,12 @@ import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import 'coiled_rope.dart';
 import 'fit_line.dart';
-import 'name_tag.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
 import 'paper_seal.dart';
 import 'player_row.dart';
 import 'player_token.dart';
+import 'seal_turn.dart';
 import 'you_tag.dart';
 
 /// A player on the vote's board (09): a slip of bone paper laid on the felt

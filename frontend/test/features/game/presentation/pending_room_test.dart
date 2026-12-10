@@ -142,6 +142,35 @@ void main() {
     });
   }
 
+  // Only a fold slides the tags: a new phone size or text size puts each
+  // tag in its new place in the next frame.
+  for (final (screen, sample) in [
+    ('04', 'me_look_stage'),
+    ('08', 'me_discussion_choose_seer'),
+  ]) {
+    testWidgets('$screen at ten: a new phone size or text size puts every '
+        'tag in its place at once', (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final shell = await ShellSetup.pump(tester, _withPending(sample, 9));
+      await shell.settle(tester);
+      tester.view.physicalSize = const Size(360, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      await tester.pump();
+      await tester.pump();
+      final next = {
+        for (final tag in _tags(tester)) tag.name: _rectOf(tester, tag),
+      };
+      await shell.settle(tester);
+      for (final tag in _tags(tester)) {
+        expect(next[tag.name], _rectOf(tester, tag), reason: tag.name);
+      }
+      await shell.close(tester);
+    });
+  }
+
   // One size for every tag on a screen: 16 where every name drawn at 16
   // fits, 14 on a phone too short for that, never smaller; and the name is
   // drawn at that size, not set smaller again.

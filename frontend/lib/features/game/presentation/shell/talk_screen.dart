@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -151,10 +152,18 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// its least under them, small where it would not ([_sizeFor]).
   var _size = TagSize.full;
 
+  /// The body's height the deck and the rail do not get (the note and the
+  /// gaps round it), as last laid out: the body keeps the rail's least
+  /// height over it, so held, its "You" tag is never cut.
+  var _beside = 0.0;
+
   @override
   Widget build(BuildContext context) {
-    final least = context.skin.parts.squareLeastBoard;
     final me = widget.me;
+    final least = math.max(
+      context.skin.parts.squareLeastBoard,
+      NightRail.leastHeightOf(context, me.deck) + _beside,
+    );
     return ScreenFrame(
       ground: GroundKind.night,
       dress: Dress.paper,
@@ -176,7 +185,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(child: _boardAndRail(context, me)),
+                        Expanded(
+                          child: _boardAndRail(context, me, box.maxHeight),
+                        ),
                         const SizedBox(height: Space.sm),
                         Center(child: _note(me, pressed: _held)),
                         const SizedBox(height: Space.md),
@@ -214,26 +225,36 @@ class _TalkViewState extends ConsumerState<TalkView> {
   }
 
   /// The deck, and the night order beside it where it fits; held, My night
-  /// takes the deck's place, the order beside it.
-  Widget _boardAndRail(BuildContext context, GameMe me) => LayoutBuilder(
-    builder: (context, box) {
-      final rail = NightRail.widthOf(context, me.deck);
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: _held ? _panelOf(me) : SquareBoard(deck: me.deck)),
-          if (SquareBoard.drawsRail(
-            context,
-            deck: me.deck,
-            room: box.biggest,
-            rail: rail,
-            held: _held,
-          ))
-            NightRail(deck: me.deck, you: _held ? me.dealt : null),
-        ],
+  /// takes the deck's place, the order beside it. [body] is the body's
+  /// height, for [_beside].
+  Widget _boardAndRail(BuildContext context, GameMe me, double body) =>
+      LayoutBuilder(
+        builder: (context, box) {
+          final beside = body - box.maxHeight;
+          if ((beside - _beside).abs() > 0.5) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _beside = beside);
+            });
+          }
+          final rail = NightRail.widthOf(context, me.deck);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _held ? _panelOf(me) : SquareBoard(deck: me.deck),
+              ),
+              if (SquareBoard.drawsRail(
+                context,
+                deck: me.deck,
+                room: box.biggest,
+                rail: rail,
+                held: _held,
+              ))
+                NightRail(deck: me.deck, you: _held ? me.dealt : null),
+            ],
+          );
+        },
       );
-    },
-  );
 
   /// The sealed note: held, the night shows on the board.
   Widget _note(GameMe me, {required bool pressed}) {

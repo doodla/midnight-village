@@ -29,7 +29,8 @@ import '../../domain/game_me.dart';
 /// screen moves as tags fold into seals: the tags after a fold slide to
 /// their new places, along the line and up from the next, each tag keeping
 /// its own width while it turns. Yours never folds, so the rows fall the
-/// same on every phone at the table, whoever is holding it.
+/// same on every phone at the table, whoever is holding it. A new width,
+/// text size or tag size lays the tags out afresh, in their places at once.
 class PendingNames extends StatelessWidget {
   const PendingNames(
     this.me, {
@@ -218,7 +219,11 @@ class PendingNames extends StatelessWidget {
         return SizedBox(
           width: width,
           height: whole,
-          child: Stack(clipBehavior: Clip.none, children: tags),
+          child: Stack(
+            key: ValueKey((width, scaler, size)),
+            clipBehavior: Clip.none,
+            children: tags,
+          ),
         );
       },
     );

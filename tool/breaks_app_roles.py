@@ -176,10 +176,10 @@ ROLES: tuple[Break, ...] = (
     _talk_leak(
         "talk_buzzes_by_night",
         "the phone buzzes as the talk opens for a player whose night told them something",
-        "    final me = widget.me;\n    return ScreenFrame(",
+        "    final me = widget.me;\n    final least = math.max(",
         "    final me = widget.me;\n"
         "    if (me.hasUnseenResults) HapticFeedback.heavyImpact();\n"
-        "    return ScreenFrame(",
+        "    final least = math.max(",
         Edit(
             TALK,
             "import 'package:material_ui/material_ui.dart';\n",
@@ -262,8 +262,8 @@ ROLES: tuple[Break, ...] = (
         "talk_own_tag_rings_by_night",
         "the player's own name tag gets a thin amber ring when their night told them"
         " something: inside the part a Volatile names",
-        "    final me = widget.me;\n    return ScreenFrame(",
-        "    final me = widget.me;\n    NameTag.glow = me.hasUnseenResults;\n    return ScreenFrame(",
+        "    final me = widget.me;\n    final least = math.max(",
+        "    final me = widget.me;\n    NameTag.glow = me.hasUnseenResults;\n    final least = math.max(",
         Edit(
             TALK,
             "import '../../../../design_system/primitives/notice.dart';\n",

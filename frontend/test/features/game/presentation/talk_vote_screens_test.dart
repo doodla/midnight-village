@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
@@ -23,6 +24,7 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
@@ -82,10 +84,15 @@ void _expectAtRest(WidgetTester tester) {
 }
 
 /// How many players the tags say are done (rule 8).
-int _done(WidgetTester tester) => tester
-    .widgetList<NameTag>(find.byType(NameTag))
-    .where((t) => t.state == TagState.done)
-    .length;
+int _done(WidgetTester tester) =>
+    tester
+        .widgetList<NameTag>(find.byType(NameTag))
+        .where((t) => t.state == TagState.done)
+        .length +
+    tester
+        .widgetList<VoteSlip>(find.byType(VoteSlip))
+        .where((r) => r.wait == TagState.done)
+        .length;
 
 /// Where the tags say who is still to go, no count stands beside them.
 void _noCount(WidgetTester tester) => expect(
@@ -455,7 +462,7 @@ void main() {
   group('09 Vote', () {
     testWidgets(
       'as the vote opens: every other player, none picked; "Pick a '
-      'name"; who voted on the tags (no count); the seconds by the deadline',
+      'name"; who voted on the seals of the rows (no count); the seconds by the deadline',
       (tester) async {
         final me = recordedMe('me_voting_unpicked');
         final s = await ShellSetup.pump(
@@ -486,9 +493,21 @@ void main() {
         _noCount(tester);
         expect(_done(tester), 0);
 
-        s.ws.addServerEvent(ContractSamples.map('ws/game/progress_vote'));
+        s.ws.addServerEvent(
+          withValues(ContractSamples.map('ws/game/progress_vote'), {
+            'pending': [27, 29, 30, 31],
+          }),
+        );
         await s.settle(tester);
         expect(_done(tester), 1);
+        expect(
+          tester
+              .widgetList<VoteSlip>(find.byType(VoteSlip))
+              .firstWhere((r) => r.wait == TagState.done)
+              .name,
+          'Ben',
+        );
+        _noCount(tester);
         await s.close(tester);
       },
     );
@@ -762,7 +781,8 @@ void main() {
         final size = '${width.toInt()} x ${height.toInt()}, text x$scale';
         // Ten long names on the narrowest phone are more than the board
         // holds: it scrolls there, and its end comes into view whole. Held,
-        // My night takes the deck's and the tags' place, nothing faded.
+        // My night takes the deck's place, nothing faded; there, under the
+        // tags' rows on the shelf, the night scrolls too, nothing cut.
         final scrolls = width < 360 && label != 'five';
         Future<ShellSetup> pump(WidgetTester tester) async {
           tester.view.physicalSize = Size(width, height);
@@ -797,7 +817,9 @@ void main() {
         }
 
         testWidgets('$label, $size: held, the card\'s words are all above '
-            'the note, on the board', (tester) async {
+            'the note, on the board (scrolling where the board does)', (
+          tester,
+        ) async {
           final s = await pump(tester);
           final finger = await holdDown(tester, find.byType(SealedNote));
           final count = tester.getRect(find.byType(SealedNote)).top;
@@ -806,42 +828,55 @@ void main() {
             matching: find.byType(RichText),
           );
           expect(words, findsWidgets);
-          for (final element in words.evaluate()) {
-            final rect = tester.getRect(
-              find.byElementPredicate((e) => e == element),
-            );
-            expect(rect.bottom, lessThanOrEqualTo(count));
-          }
-          expect(faded(), isFalse, reason: 'held, the whole night shows');
-          await finger.up();
-          await s.close(tester);
-        });
-
-        testWidgets('$label, $size: put away, every pile of the deck and '
-            'every name tag is whole above the note, none faded', (
-          tester,
-        ) async {
-          final s = await pump(tester);
-          final count = tester.getRect(find.byType(SealedNote)).top;
-          final chips = find.byWidgetPredicate(
-            (w) => w is DeckPile || w is NameTag,
-          );
-          final parsed = GameMe.fromJson(me());
-          expect(
-            chips,
-            findsNWidgets(parsed.deck.length + parsed.seats.length),
-          );
           if (scrolls) {
-            await tester.drag(find.byType(SquareBoard), const Offset(0, -3000));
-            await tester.pumpAndSettle();
-            final last = tester.getRect(find.byType(NameTag).last);
-            expect(last.bottom, lessThanOrEqualTo(count));
+            expect(
+              find.descendant(
+                of: find.byType(NightStoryView),
+                matching: find.byType(FadingScroll),
+              ),
+              findsOneWidget,
+            );
+            expect(truncatedText(tester), isEmpty);
           } else {
-            for (final element in chips.evaluate()) {
+            for (final element in words.evaluate()) {
               final rect = tester.getRect(
                 find.byElementPredicate((e) => e == element),
               );
               expect(rect.bottom, lessThanOrEqualTo(count));
+            }
+            expect(faded(), isFalse, reason: 'held, the whole night shows');
+          }
+          await finger.up();
+          await s.close(tester);
+        });
+
+        testWidgets('$label, $size: put away, every pile of the deck is '
+            'whole above the note and every name tag whole between the note '
+            'and the button, none faded', (tester) async {
+          final s = await pump(tester);
+          final note = tester.getRect(find.byType(SealedNote));
+          final button = tester.getRect(find.byType(PrimaryButton).last);
+          final parsed = GameMe.fromJson(me());
+          expect(find.byType(DeckPile), findsNWidgets(parsed.deck.length));
+          expect(find.byType(NameTag), findsNWidgets(parsed.seats.length));
+          for (final element in find.byType(NameTag).evaluate()) {
+            final rect = tester.getRect(
+              find.byElementPredicate((e) => e == element),
+            );
+            expect(rect.top, greaterThanOrEqualTo(note.bottom));
+            expect(rect.bottom, lessThanOrEqualTo(button.top));
+          }
+          if (scrolls) {
+            await tester.drag(find.byType(SquareBoard), const Offset(0, -3000));
+            await tester.pumpAndSettle();
+            final last = tester.getRect(find.byType(DeckPile).last);
+            expect(last.bottom, lessThanOrEqualTo(note.top));
+          } else {
+            for (final element in find.byType(DeckPile).evaluate()) {
+              final rect = tester.getRect(
+                find.byElementPredicate((e) => e == element),
+              );
+              expect(rect.bottom, lessThanOrEqualTo(note.top));
             }
             expect(faded(), isFalse);
           }

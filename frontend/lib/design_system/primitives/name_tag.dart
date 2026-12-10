@@ -9,23 +9,10 @@ import '../skin/skin_type.dart';
 import 'art_picture.dart';
 import 'fit_line.dart';
 import 'paper_piece.dart';
+import 'seal_turn.dart';
 import 'you_seal.dart';
 
-/// Where a player is in a stage the table waits on (04, 08, 09).
-enum TagState {
-  /// No stage waits, or the server did not say who is done: the tag at rest.
-  plain,
-
-  /// Still to go: the tag lifted, the eye goes to it.
-  pending,
-
-  /// Done: the green seal alone; yours, its seal turned green.
-  done,
-
-  /// Left the table while it waited: the tag torn and gone grey, the name
-  /// kept (`PaperParts.gonePaper`).
-  gone,
-}
+export 'seal_turn.dart' show SealTurn, TagState;
 
 /// A tag's measures, one for every tag on a screen (`PendingNames`).
 enum TagSize {
@@ -248,79 +235,5 @@ class NameTag extends StatelessWidget {
             child: content,
           )
         : content;
-  }
-}
-
-/// [child] folding into a seal of green wax pressed with [token] ([size]
-/// across) when [sealed], with the skin's settle and a small squash
-/// (`PaperParts.sealSquash`); the seal opening back into it when not. A
-/// done player's mark wherever they are drawn: their name tag (04, 08), the
-/// sigil on their ballot row (09).
-class SealTurn extends StatelessWidget {
-  const SealTurn({
-    super.key,
-    required this.sealed,
-    required this.token,
-    required this.size,
-    required this.child,
-  });
-
-  final bool sealed;
-  final TokenId? token;
-  final double size;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = context.skin.parts;
-    return AnimatedSwitcher(
-      duration: Motion.within(context, Motion.settle),
-      switchInCurve: Motion.curve,
-      switchOutCurve: Motion.curve,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [...previous, ?current],
-      ),
-      transitionBuilder: (child, fold) =>
-          _Fold(fold: fold, squash: parts.sealSquash, child: child),
-      child: sealed
-          ? KeyedSubtree(
-              key: const ValueKey(true),
-              child: WaxSeal(
-                token: token,
-                size: size,
-                wax: parts.doneWax,
-                relief: parts.doneRelief,
-              ),
-            )
-          : KeyedSubtree(key: const ValueKey(false), child: child),
-    );
-  }
-}
-
-/// A tag folding into its seal, or the seal coming out of it: squashed to
-/// [squash] of its height and faded at the start of [fold], whole at its end.
-class _Fold extends AnimatedWidget {
-  const _Fold({
-    required Animation<double> fold,
-    required this.squash,
-    required this.child,
-  }) : super(listenable: fold);
-
-  final double squash;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = (listenable as Animation<double>).value;
-    return Opacity(
-      opacity: t.clamp(0.0, 1.0),
-      child: Transform.scale(
-        scaleX: 1,
-        scaleY: squash + (1 - squash) * t,
-        child: child,
-      ),
-    );
   }
 }
