@@ -211,7 +211,6 @@ class PrimaryButton extends StatefulWidget {
     return size;
   }
 
-  /// A detail's line under the label.
   static double _detailLineOf(BuildContext context) => _lineOf(
     context,
     SpokenCopy.working,

@@ -334,7 +334,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  /// What the button says.
   static Words _label(GameMe me) =>
       (me.ready ?? false) ? CommonCopy.readyDone : TalkCopy.readyToVote;
 
