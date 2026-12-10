@@ -53,10 +53,10 @@ class PrimaryButton extends StatefulWidget {
     this.icon,
     this.rises = false,
     this.detail,
+    this.roomForDetail = false,
   }) : onLockedTap = null,
        reason = null,
        slot = false,
-       roomForDetail = false,
        _phase = ButtonPhase.ready;
 
   /// A toggle that is on ([ButtonPhase.on]): a tap takes it back.
@@ -66,13 +66,13 @@ class PrimaryButton extends StatefulWidget {
     required VoidCallback this.onPressed,
     this.size = ButtonSize.regular,
     this.detail,
+    this.roomForDetail = false,
   }) : onLockedTap = null,
        reason = null,
        icon = null,
        busy = false,
        rises = false,
        slot = false,
-       roomForDetail = false,
        _phase = ButtonPhase.on;
 
   /// Nothing to do yet, and its label names what is missing ("Pick a name",
@@ -104,11 +104,11 @@ class PrimaryButton extends StatefulWidget {
     this.icon,
     this.slot = false,
     this.detail,
+    this.roomForDetail = false,
   }) : onPressed = null,
        reason = null,
        busy = false,
        rises = false,
-       roomForDetail = false,
        _phase = ButtonPhase.locked;
 
   /// It acts, outlined: never the screen's amber.
@@ -178,9 +178,10 @@ class PrimaryButton extends StatefulWidget {
   /// the label's full ink.
   final String? detail;
 
-  /// Done with no [detail], as tall as with one: the label stays centred and
-  /// the screen above does not move when a detail comes and goes (09's vote
-  /// at rest and its change).
+  /// As tall with a [detail] or none, with the check mark or none: the label
+  /// stays centred and the screen above does not move when a detail or the
+  /// mark comes and goes (09's vote at rest and its change, the count giving
+  /// way to the players' tags).
   final bool roomForDetail;
   final ButtonPhase _phase;
 
@@ -481,43 +482,44 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   Widget _withDetail(Widget label, Color ink) {
     final detail = widget.detail;
     final style = context.skin.typography.caption.copyWith(color: ink);
-    if (detail == null && widget.roomForDetail) {
-      final scaler = MediaQuery.textScalerOf(context);
-      double line(TextStyle style) {
-        final painter = TextPainter(
-          text: TextSpan(text: SpokenCopy.working, style: style),
-          textDirection: Directionality.of(context),
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout();
-        final height = painter.height;
-        painter.dispose();
-        return height;
-      }
-
-      // The mark can stand taller than the label's line: it takes that much
-      // of the room.
-      final labelStyle = widget.size.label(context.skin.typography);
-      final labelLine = line(labelStyle);
-      final mark = _markSize(scaler.scale(labelStyle.fontSize!));
-      final room = line(style) - math.max(0, mark - labelLine);
-      return Padding(
-        padding: EdgeInsets.symmetric(vertical: math.max(0, room) / 2),
-        child: label,
-      );
+    final shown = detail == null
+        ? label
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              label,
+              FitWords(
+                detail,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: style,
+              ),
+            ],
+          );
+    if (!widget.roomForDetail) return shown;
+    final scaler = MediaQuery.textScalerOf(context);
+    double line(TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: SpokenCopy.working, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
     }
-    if (detail == null) return label;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        label,
-        FitWords(
-          detail,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          style: style,
-        ),
-      ],
+
+    // The label's line as tall as with the mark, whether or not it shows,
+    // and a detail's line under it, whether or not there is one.
+    final labelStyle = widget.size.label(context.skin.typography);
+    final labelLine = math.max(
+      line(labelStyle),
+      _markSize(scaler.scale(labelStyle.fontSize!)),
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: labelLine + line(style)),
+      child: Align(heightFactor: 1, child: shown),
     );
   }
 

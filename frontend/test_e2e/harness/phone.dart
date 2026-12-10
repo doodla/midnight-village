@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
+import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
@@ -198,12 +199,12 @@ class Phone {
     expect(text(accuse), isTrue, reason: 'the rows, at once');
     await ui.settle();
     expect(button.label, VoteCopy.pickName);
-    expect(find.text(alice.displayName), findsNothing, reason: 'not herself');
+    expect(_row(alice.displayName), findsNothing, reason: 'not herself');
     await shoot('vote');
 
     final target = t.player(accuse);
     await ui.tapAndSubmit(
-      find.text(accuse),
+      _row(accuse),
       until: () => button.label == VoteCopy.voteFor.fill({'name': accuse}),
     );
     await api(
@@ -345,3 +346,7 @@ class Phone {
   Future<void> shoot(String state) =>
       ui.captureFrame(name, '${(++_frame).toString().padLeft(2, '0')}-$state');
 }
+
+/// [name]'s row on 09: the tags over the plaque name every player too.
+Finder _row(String name) =>
+    find.descendant(of: find.byType(VoteSlip), matching: find.text(name));

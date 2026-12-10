@@ -62,7 +62,12 @@ class SquareBoard extends StatelessWidget {
     required this.deck,
     required this.seats,
     required this.you,
+    this.sealedOf,
   });
+
+  /// Each seat's tag sealed done, raised still to go, or plain
+  /// ([NameTag.sealed]); none draws every tag plain.
+  final bool? Function(int seat)? sealedOf;
 
   final Map<RoleId, int> deck;
   final List<NightSeat> seats;
@@ -130,6 +135,7 @@ class SquareBoard extends StatelessWidget {
                       name: seat.name,
                       token: seat.token,
                       you: seat.id == you,
+                      sealed: sealedOf?.call(seat.id),
                     ),
                   ),
               ],

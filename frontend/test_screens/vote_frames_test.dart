@@ -105,7 +105,7 @@ void main() {
     final film = _Film('vote');
     await film.frame(tester, 'open');
     s.answerPost('/vote/', 'game/vote_repicked');
-    final cleo = find.text(sheet.cleo.name);
+    final cleo = voteRow(sheet.cleo.name);
     final finger = await tester.startGesture(tester.getCenter(cleo));
     await film.run(tester, const Duration(milliseconds: 85), 'finger');
     await finger.up();

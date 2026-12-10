@@ -31,12 +31,14 @@ import 'pending_names.dart';
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's outbox and
-/// shows "Ready ✓" with how many are ready under its words from the tap on,
-/// as 08's. Under the button, how many have looked, as plain pips; once this
-/// phone and one more are ready, in their place, who has not, by name
-/// ([PendingNames]): the card never gives up room for them (the held face's
-/// reading floor). The time left (the table's
-/// `card_look_seconds`, by the server's deadline) is on the clock banner in
+/// shows "Ready ✓". Under the button, how many have looked, as plain pips.
+/// Once this phone and one more are ready, every player's name tag
+/// ([PendingNames]) stands in the place of the button and the pips: sealed
+/// in green wax for each one ready (this phone's among them) and raised for
+/// each still to go. That place is as tall as the taller of the two from the
+/// start, so the card is one size before Ready and after (the held face's
+/// reading floor). The time left (the table's `card_look_seconds`, by the
+/// server's deadline) is on the clock banner in
 /// every state; a `/me/` with no deadline draws no number (the server has
 /// none: a table set to 0 has no look stage).
 ///
@@ -172,18 +174,28 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
             action: BannerCopy.tryAgain,
             onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
           ),
-        _button(me),
-        if (progress != null && !(me.ready ?? false))
-          ProgressPips(
-            done: progress.done,
-            total: progress.needed,
-            label: CommonCopy.progress.fill({
-              'd': progress.done,
-              'n': progress.needed,
-            }),
-            centred: true,
+        PendingNames(
+          me,
+          insteadShows: !((me.ready ?? false) && PendingNames.shows(me)),
+          instead: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.lg,
+            children: [
+              _button(me),
+              if (progress != null)
+                ProgressPips(
+                  done: progress.done,
+                  total: progress.needed,
+                  label: CommonCopy.progress.fill({
+                    'd': progress.done,
+                    'n': progress.needed,
+                  }),
+                  centred: true,
+                ),
+            ],
           ),
-        if ((me.ready ?? false) && PendingNames.shows(me)) PendingNames(me),
+        ),
       ],
     );
   }
@@ -212,15 +224,8 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
 
   Widget _button(GameMe me) {
     if (me.ready ?? false) {
-      final progress = me.progress;
-      return PrimaryButton.done(
+      return const PrimaryButton.done(
         label: CommonCopy.readyDone,
-        detail: progress == null
-            ? null
-            : CommonCopy.progress.fill({
-                'd': progress.done,
-                'n': progress.needed,
-              }),
         size: ButtonSize.large,
       );
     }

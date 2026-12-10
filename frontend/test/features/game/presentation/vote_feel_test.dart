@@ -326,7 +326,7 @@ void main() {
       await pressLikeAFinger(tester, _row(cleo));
       await tester.pump(Motion.quick);
       final before = contrast(
-        tester.widget<Text>(find.text(cleo)).style!.color!,
+        tester.widget<Text>(voteRow(cleo)).style!.color!,
         _paintedPaper(tester, cleo),
       );
       expect(before, greaterThanOrEqualTo(4.5), reason: 'before the lock');
@@ -337,7 +337,7 @@ void main() {
         await tester.pump(
           t == 0 ? Duration.zero : const Duration(milliseconds: 17),
         );
-        final ink = tester.widget<Text>(find.text(cleo)).style!.color!;
+        final ink = tester.widget<Text>(voteRow(cleo)).style!.color!;
         final paper = _paintedPaper(tester, cleo);
         expect(
           contrast(ink, paper),
@@ -541,7 +541,7 @@ void main() {
       );
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_repicked');
-      await pressLikeAFinger(tester, find.text(cleo));
+      await pressLikeAFinger(tester, voteRow(cleo));
       await tester.pump(Motion.quick);
       return s;
     }
@@ -722,7 +722,7 @@ void main() {
       await s.settle(tester);
       expect(buzzes, isEmpty);
       s.answerPost('/vote/', 'game/vote_repicked');
-      await pressLikeAFinger(tester, find.text(cleo));
+      await pressLikeAFinger(tester, voteRow(cleo));
       await tester.pump();
       expect(buzzes, ['HapticFeedbackType.selectionClick']);
       s.answerPost('/vote/', 'game/vote_locked');
@@ -748,7 +748,7 @@ void main() {
         onLock: locks.add,
         accepts: () => false,
       );
-      await pressLikeAFinger(tester, find.text(cleo));
+      await pressLikeAFinger(tester, voteRow(cleo));
       await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();

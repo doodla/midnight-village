@@ -76,7 +76,9 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// board, from the top, only while it is held ([MyNightPanel]); on the
 /// cobbles the one amber "Ready to vote" with how many are ready under its
 /// words, "Ready ✓" in navy once tapped, tapped again to take it back, never
-/// locked. Under it, who is not ready yet, by name ([PendingNames]).
+/// locked. Who is not ready yet is on the tags themselves ([PendingNames]):
+/// once they say it, a ready player's tag is sealed in green wax and one
+/// still to go stands raised, and the count leaves the button.
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.ready]).
@@ -169,6 +171,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
                                       deck: me.deck,
                                       seats: me.seats,
                                       you: me.playerId,
+                                      sealedOf: (seat) =>
+                                          PendingNames.sealedOf(me, seat),
                                     ),
                             ),
                             if (SquareBoard.drawsRail(
@@ -232,22 +236,25 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  /// On the cobbles: the one button, with the count under its words.
+  /// On the cobbles: the one button, with the count under its words until
+  /// the tags on the board say it.
   Widget _foot(BuildContext context, GameMe me) {
     final progress = me.progress;
     final ready = me.ready ?? false;
-    final count = progress == null
+    final count = progress == null || PendingNames.shows(me)
         ? null
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     final button = ready
         ? PrimaryButton.on(
             label: CommonCopy.readyDone,
             detail: count,
+            roomForDetail: true,
             onPressed: widget.onReady,
           )
         : PrimaryButton(
             label: TalkCopy.readyToVote,
             detail: count,
+            roomForDetail: true,
             onPressed: widget.onReady,
           );
     return SquareFoot(
@@ -259,7 +266,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
             )
           : null,
       action: button,
-      under: PendingNames.shows(me) ? PendingNames(me) : null,
     );
   }
 }

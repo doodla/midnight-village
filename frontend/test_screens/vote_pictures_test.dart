@@ -3,6 +3,7 @@
 // size). Run it with `just vote-pictures`; it is not part of `just flutter-test`.
 // `just contact-sheet <folder>` makes one sheet of a folder.
 import '../test/helpers/finger.dart';
+import '../test/helpers/shell_setup.dart' show voteRow;
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -135,7 +136,7 @@ Future<void> _save(WidgetTester tester, String name) async {
 }
 
 Future<void> _pick(WidgetTester tester, String name) async {
-  await pressLikeAFinger(tester, find.text(name));
+  await pressLikeAFinger(tester, voteRow(name));
   await tester.pump(const Duration(milliseconds: 400));
 }
 

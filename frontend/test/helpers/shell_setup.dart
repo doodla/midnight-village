@@ -13,6 +13,7 @@ import 'package:midnight_village/core/router/routes.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
+import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
@@ -425,3 +426,7 @@ class ShellSetup {
     await _connection.close();
   }
 }
+
+/// [name]'s row on 09: the tags over the plaque name every player too.
+Finder voteRow(String name) =>
+    find.descendant(of: find.byType(VoteSlip), matching: find.text(name));

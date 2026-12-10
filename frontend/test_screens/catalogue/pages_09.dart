@@ -27,7 +27,13 @@ final _pages09 = <ScreenEntry>[
     '-practice': pumpVotePractice,
     '-locked-one-left': const _NoMain(_done, pumpVoteLockedOneLeft),
     '-you-last': pumpVoteYouLast,
+    '-nine-left': pumpVoteNineLeft,
+    '-nine-left-voted': const _NoMain(_done, pumpVoteNineLeftVoted),
     '-nine-left-x1.6': const _AtText(1.6, pumpVoteNineLeft),
+    '-you-last-x1.3': const _AtText(1.3, pumpVoteYouLast),
+    '-all-voted': const _NoMain(_done, pumpVoteAllVoted),
+    '-last-gone': const _NoMain(_done, pumpVoteLastGone),
+    '-10-one-left-x1.6': const _NoMain(_done, pumpVoteTenOneLeft, scale: 1.6),
     '-x1.3': const _AtText(1.3, pumpVoteOpen),
   }),
 ];

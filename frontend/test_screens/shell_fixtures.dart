@@ -95,14 +95,35 @@ Future<void> pumpYourCardHeldAs(WidgetTester tester, String role) async {
 Future<void> pumpYourCardReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_look_ready'));
 
-/// 04 after Ready with one left to look: "Still to go: Esme".
+/// 04 after Ready with one left to look: Esme's tag raised, the rest sealed.
 Future<void> pumpYourCardReadyOneLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_look_ready'), {sheet.esme.name}),
 );
 
-/// 04 after Ready at ten with long names, Jo ready too: the most it names,
-/// eight (with only you ready the count says it all).
+/// 04 after Ready with everyone ready, as the last `progress` says it
+/// before the night: every tag sealed.
+Future<void> pumpYourCardAllReady(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_look_ready'), const {}),
+);
+
+/// 04 after Ready at ten with long names, one left to look.
+Future<void> pumpYourCardTenOneLeft(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(
+    sheet.tableOf(
+      sheet.recordedMe('me_look_ready'),
+      add: 5,
+      rename: _tenLongNames,
+    ),
+    {'Gus'},
+  ),
+);
+
+/// 04 after Ready at ten with long names, Jo ready too: the most tags
+/// raised, eight (with only you ready the tags are plain and the count says
+/// it).
 Future<void> pumpYourCardTenLong(WidgetTester tester, {double textScale = 1}) =>
     _shell(
       tester,
@@ -387,7 +408,7 @@ Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
 Future<void> pumpTalkReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_talk_ready'));
 
-/// 08 with everyone else ready to vote: "Still to go: you".
+/// 08 with everyone else ready to vote: only this phone's tag raised.
 Future<void> pumpTalkYouLast(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_discussion_choose_seer'), {
@@ -404,6 +425,54 @@ Future<void> pumpTalkReadyThreeLeft(WidgetTester tester) => _shell(
     sheet.esme.name,
   }),
 );
+
+/// 08 after "Ready to vote" with everyone ready, as the last `progress`
+/// says it before the vote opens: every tag sealed.
+Future<void> pumpTalkAllReady(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), const {}),
+);
+
+/// 08 after the last one still to go dropped past the grace period: the
+/// server counts them out of `needed` and `pending` at once, so their tag
+/// is sealed with the rest.
+Future<void> pumpTalkLastGone(WidgetTester tester) {
+  final me = sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), const {});
+  final progress = me['progress'] as Map<String, dynamic>;
+  progress['needed'] = (progress['needed'] as int) - 1;
+  progress['done'] = progress['needed'];
+  return _shell(tester, me);
+}
+
+/// 08 at ten with long names after "Ready to vote", one left: Rosalind
+/// Fairweather's tag raised.
+Future<void> pumpTalkTenOneLeft(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(
+    sheet.tableOf(
+      sheet.recordedMe('me_talk_ready'),
+      add: 5,
+      rename: _tenLongNames,
+    ),
+    {'Rosalind Fairweather'},
+  ),
+);
+
+/// 08 after "Ready to vote" with one left whose name is a single word of
+/// the server's 20 characters.
+Future<void> pumpTalkOneLongWord(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(
+    sheet.tableOf(
+      sheet.recordedMe('me_talk_ready'),
+      rename: {sheet.ben.name: _longWord},
+    ),
+    {_longWord, sheet.cleo.name},
+  ),
+);
+
+/// A name of one word as long as the server allows.
+const _longWord = 'Bartholomewfernandez';
 
 /// 08 when a ready got no answer: "Not sent." with "Try again".
 Future<void> pumpTalkNotSent(WidgetTester tester) async {
@@ -450,7 +519,8 @@ Future<void> pumpTalkTenLong(WidgetTester tester) => pumpTalkAt(
   ),
 );
 
-/// 08 at ten with long names, Jo ready: nine waited on, "you" among them.
+/// 08 at ten with long names, Jo ready: nine tags raised, this phone's
+/// among them.
 Future<void> pumpTalkNineLeft(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.doneOnly(
@@ -540,7 +610,7 @@ Future<ShellSetup> pumpVoteOpen(WidgetTester tester, {double textScale = 1}) =>
 Future<ShellSetup> pumpVotePicked(WidgetTester tester) async {
   final setup = await pumpVoteOpen(tester);
   setup.answerPost('/vote/', 'game/vote_repicked');
-  await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+  await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
   await setup.settle(tester);
   return setup;
 }
@@ -578,7 +648,7 @@ Future<void> pumpVoteChanging(WidgetTester tester) async {
     sheet.recordedMe('me_voting_locked'),
     learned: Cue.values.toSet(),
   );
-  await pressLikeAFinger(tester, find.text(sheet.ben.name));
+  await pressLikeAFinger(tester, voteRow(sheet.ben.name));
   await setup.settle(tester);
 }
 
@@ -620,8 +690,8 @@ Future<void> pumpVoteTenLong(WidgetTester tester, {double textScale = 1}) =>
       textScale: textScale,
     );
 
-/// 09 at ten with long names, Gus's vote given: nine waited on, "you"
-/// among them.
+/// 09 at ten with long names, Gus's vote given: nine tags raised, this
+/// phone's among them.
 Future<void> pumpVoteNineLeft(WidgetTester tester) => _shell(
   tester,
   sheet.doneOnly(
@@ -635,14 +705,61 @@ Future<void> pumpVoteNineLeft(WidgetTester tester) => _shell(
   learned: Cue.values.toSet(),
 );
 
-/// 09 given to Cleo with one left to vote: "Still to go: Dev".
+/// 09 at ten with long names, Gus's and this phone's votes given: eight
+/// tags raised, this phone's sealed.
+Future<void> pumpVoteNineLeftVoted(WidgetTester tester) => _shell(
+  tester,
+  sheet.doneOnly(
+    sheet.tableOf(
+      sheet.recordedMe('me_voting_locked'),
+      add: 5,
+      rename: _tenLongNames,
+    ),
+    {'Gus', _tenLongNames['Ana']!},
+  ),
+  learned: Cue.values.toSet(),
+);
+
+/// 09 given, with every vote in, as the last `progress` says it before the
+/// end: every tag sealed.
+Future<void> pumpVoteAllVoted(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), const {}),
+  learned: Cue.values.toSet(),
+);
+
+/// 09 given at ten with long names, one left to vote.
+Future<void> pumpVoteTenOneLeft(WidgetTester tester) => _shell(
+  tester,
+  sheet.pendingOnly(
+    sheet.tableOf(
+      sheet.recordedMe('me_voting_locked'),
+      add: 5,
+      rename: _tenLongNames,
+    ),
+    {'Gus'},
+  ),
+  learned: Cue.values.toSet(),
+);
+
+/// 09 given after the last one still to vote dropped past the grace period:
+/// counted out of `needed` and `pending` at once, so their tag is sealed.
+Future<void> pumpVoteLastGone(WidgetTester tester) {
+  final me = sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), const {});
+  final progress = me['progress'] as Map<String, dynamic>;
+  progress['needed'] = (progress['needed'] as int) - 1;
+  progress['done'] = progress['needed'];
+  return _shell(tester, me, learned: Cue.values.toSet());
+}
+
+/// 09 given to Cleo with one left to vote: Dev's tag raised.
 Future<void> pumpVoteLockedOneLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), {sheet.dev.name}),
   learned: Cue.values.toSet(),
 );
 
-/// 09 with everyone else's vote given: "Still to go: you".
+/// 09 with everyone else's vote given: only this phone's tag raised.
 Future<void> pumpVoteYouLast(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_unpicked'), {sheet.ana.name}),
@@ -829,7 +946,7 @@ Future<void> pumpYourCardNotSent(WidgetTester tester) async {
 Future<void> pumpVoteNotSent(WidgetTester tester) async {
   final setup = await pumpVoteOpen(tester);
   setup.failPost('/vote/');
-  await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+  await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
   await setup.settle(tester);
 }
 

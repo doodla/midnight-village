@@ -79,8 +79,8 @@ double _linesDrawnAt(WidgetTester tester) {
 
 /// 04's face-down card on a [size] phone at [textScale], as the real screen
 /// lays it out: the smaller of the look before Ready and after it with Esme
-/// ready too (who is still to go named), so neither takes room the face
-/// needs.
+/// ready too (the tags in the button's place); they are the same size, and
+/// the face is checked in the smaller should they part.
 Future<Size> _frameOf(
   WidgetTester tester,
   Size size, {

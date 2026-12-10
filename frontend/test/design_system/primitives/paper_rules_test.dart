@@ -337,8 +337,17 @@ List<PaperPieceFacts> surfacesOf(WidgetTester tester) {
 }
 
 /// On the route that is on top: what a sheet covers (behind its scrim) lies on
-/// nothing the sheet is.
-bool _shown(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
+/// nothing the sheet is. A piece hidden by a [Visibility] that keeps its room
+/// is not painted, so it is not judged.
+bool _shown(Element e) {
+  var hidden = false;
+  e.visitAncestorElements((a) {
+    final w = a.widget;
+    hidden = w is Visibility && !w.visible;
+    return !hidden;
+  });
+  return !hidden && (ModalRoute.of(e)?.isCurrent ?? true);
+}
 
 List<PaperPieceFacts> piecesOf(WidgetTester tester) {
   final pieces = <PaperPieceFacts>[];

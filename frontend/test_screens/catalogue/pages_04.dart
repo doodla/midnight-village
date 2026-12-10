@@ -17,6 +17,17 @@ final _pages04 = <ScreenEntry>[
           _withWerewolf(wolf, () => pumpYourCardHeldAs(tester, 'Werewolf')),
     '-ready': const _NoMain(_done, pumpYourCardReady),
     '-ready-one-left': const _NoMain(_done, pumpYourCardReadyOneLeft),
+    '-ready-one-left-x1.3': const _NoMain(
+      _done,
+      pumpYourCardReadyOneLeft,
+      scale: 1.3,
+    ),
+    '-all-ready': const _NoMain(_done, pumpYourCardAllReady),
+    '-ready-10-one-left-x1.6': const _NoMain(
+      _done,
+      pumpYourCardTenOneLeft,
+      scale: 1.6,
+    ),
     '-ready-10-long': const _NoMain(_done, pumpYourCardTenLong),
     '-ready-10-long-x1.6': const _NoMain(
       _done,

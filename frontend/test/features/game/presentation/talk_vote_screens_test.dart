@@ -496,7 +496,7 @@ void main() {
       );
       // Ana settles on Cleo: the recorded pick that names her.
       s.answerPost('/vote/', 'game/vote_repicked');
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await tester.pump();
       expect(_row(tester, sheet.cleo.name).picked, isTrue);
       expect(_button(tester), 'Vote for Cleo');
@@ -530,7 +530,7 @@ void main() {
 
       // A tap on another row after the vote only lifts it: nothing is sent
       // until "Change to".
-      await pressLikeAFinger(tester, find.text(sheet.ben.name));
+      await pressLikeAFinger(tester, voteRow(sheet.ben.name));
       await s.settle(tester);
       expect(s.posts('/vote/'), 2);
       expect(_button(tester), 'Change to Ben');
@@ -546,18 +546,18 @@ void main() {
       _expectAtRest(tester, '1 of 5 voted');
 
       // Tapping the given row changes nothing.
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       _expectAtRest(tester, '1 of 5 voted');
 
-      await pressLikeAFinger(tester, find.text(sheet.ben.name));
+      await pressLikeAFinger(tester, voteRow(sheet.ben.name));
       await s.settle(tester);
       expect(_row(tester, sheet.ben.name).picked, isTrue);
       expect(_row(tester, sheet.cleo.name).sealed, isTrue, reason: 'still');
       expect(_button(tester), 'Change to Ben');
       expect(_phase(tester), ButtonPhase.ready);
       // Back on the given row: the change is let go, nothing sent.
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       _expectAtRest(tester, '1 of 5 voted');
       expect(s.posts('/vote/'), 0);
@@ -569,9 +569,9 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       _expectGivenTo(tester, VoteCopy.noOne);
-      _expectAtRest(tester, '2 of 5 voted');
+      _expectAtRest(tester, VoteCopy.voted);
 
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       expect(_button(tester), 'Change to Cleo');
       s.answerPost('/vote/', 'game/vote_moved');
@@ -621,10 +621,10 @@ void main() {
       final first = seat('vote_picked');
       final other = seat('vote_repicked');
       s.answerPost('/vote/', 'game/vote_picked');
-      await pressLikeAFinger(tester, find.text(first.name));
+      await pressLikeAFinger(tester, voteRow(first.name));
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_repicked');
-      await pressLikeAFinger(tester, find.text(other.name));
+      await pressLikeAFinger(tester, voteRow(other.name));
       await s.settle(tester);
       expect(_row(tester, other.name).picked, isTrue);
       expect(_row(tester, first.name).picked, isFalse);
@@ -650,7 +650,7 @@ void main() {
       s = await ShellSetup.pump(tester, recordedMe('me_voting_no_one'));
       await s.settle(tester);
       _expectGivenTo(tester, VoteCopy.noOne);
-      _expectAtRest(tester, '2 of 5 voted');
+      _expectAtRest(tester, VoteCopy.voted);
       await s.close(tester);
 
       s = await ShellSetup.pump(tester, recordedMe('me_voting_no_one_picked'));
@@ -670,7 +670,7 @@ void main() {
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_after_reveal', status: 409);
       final fetched = s.meFetches;
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
       expect(find.text(BannerCopy.tryAgain), findsNothing);
@@ -711,7 +711,7 @@ void main() {
       );
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_invalid_target', status: 400);
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       expect(_button(tester), VoteCopy.pickName);
       expect(find.text(BannerCopy.tryAgain), findsNothing);

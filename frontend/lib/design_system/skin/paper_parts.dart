@@ -48,6 +48,7 @@ class PaperParts {
     this.onTeamTag = const Color(0xFFE9E2D0),
     this.againStamp = const Color(0xFF24492F),
     this.goneStamp = const Color(0xFF4B2B57),
+    this.doneWax = const Color(0xFF2E5E3C),
     this.cardRim = const Color(0xFF080A1A),
     this.outSaturation = 0.15,
     this.holdBand = 0.07,
@@ -232,6 +233,12 @@ class PaperParts {
   /// their words in the paper's bone.
   final Color againStamp;
   final Color goneStamp;
+
+  /// The wax a player's tag is sealed with once they are done with a stage
+  /// (04, 08, 09): a green of [againStamp]'s family, so done reads as good,
+  /// never red (red says something is wrong). The mean of the wax, its
+  /// shading kept (`WaxSeal`).
+  final Color doneWax;
 
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
   /// red (red is the Werewolf team's, on its tag, rows and markers, and

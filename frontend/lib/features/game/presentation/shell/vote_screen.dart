@@ -100,9 +100,12 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
 /// and the plaque rests as a check and how many have voted (this phone's
-/// own counted at once); under it who has not voted yet ([PendingNames]),
-/// never whom anyone chose. Every other row stays a button: a tap
-/// lifts it, nothing is sent, and the plaque says "Change to {name}"; given,
+/// own counted at once). Over the plaque, every player's name tag
+/// ([PendingNames]): once someone else has voted, a tag sealed in green wax
+/// for each vote given and one raised for each still to go, and the count
+/// leaves the plaque; never whom anyone chose. Every other row stays a
+/// button: a tap lifts it, nothing is sent, and the plaque says "Change to
+/// {name}"; given,
 /// the seal moves there. A tap on the sealed row puts the change down. In a
 /// first vote the slips nudge once, in a wave. A pick ticks and a vote
 /// knocks ([OpenDay]: the vote is the day's, whatever its sky).
@@ -206,7 +209,7 @@ class _VoteViewState extends State<VoteView> {
     final changing = _changing, mine = vote?.choice;
     final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
     final progress = me.progress;
-    final Words? count = progress == null
+    final Words? count = progress == null || PendingNames.shows(me)
         ? null
         : VoteCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     return OpenDay(
@@ -263,8 +266,8 @@ class _VoteViewState extends State<VoteView> {
                       onAction: widget.onTryAgain,
                     )
                   : null,
+              over: PendingNames(me),
               action: _plaque(count, others, pick, given),
-              under: PendingNames.shows(me) ? PendingNames(me) : null,
             ),
           ],
         ),
@@ -273,7 +276,8 @@ class _VoteViewState extends State<VoteView> {
   }
 
   /// The one plaque: what unlocks it, the vote, the change, or the vote at
-  /// rest (a check and the count, no button: the seal is the row's).
+  /// rest (a check and the count, or "Voted" while the tags over it say
+  /// the count; no button: the seal is the row's).
   Widget _plaque(
     Words? count,
     List<NightSeat> others,
@@ -283,13 +287,14 @@ class _VoteViewState extends State<VoteView> {
     if (given != null && (pick == null || pick == given)) {
       return PrimaryButton.done(
         label: count ?? VoteCopy.voted,
-        roomForDetail: count != null,
+        roomForDetail: true,
       );
     }
     if (pick == null) {
       return PrimaryButton.locked(
         label: VoteCopy.pickName,
         detail: count,
+        roomForDetail: true,
         onLockedTap: _replay.replay,
       );
     }
@@ -302,6 +307,7 @@ class _VoteViewState extends State<VoteView> {
       builder: (context) => PrimaryButton(
         label: words.fill({'name': name}),
         detail: count,
+        roomForDetail: true,
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap
           // the phone declines.
