@@ -20,21 +20,58 @@ PIN = re.search(
 
 WORKFLOWS: tuple[Break, ...] = (
     Break(
-        name="the_guards_step_reads_no_description",
+        name="the_description_step_reads_no_description",
         promise="the-wall",
-        why="the prove-guards step is not given the pull request's description: a pull"
-        " request that removes a break and says why in it still fails (#332)",
+        why="the 'PR description' step is not given the pull request's description: a pull"
+        " request that names a guard it edited or a break it removed still fails (#332)",
         edits=(
             Edit(
-                ".github/workflows/backend-tests.yml",
+                ".github/workflows/pr-description.yml",
                 "        env:\n          PR_BODY: ${{ github.event.pull_request.body }}\n"
-                "        run: just prove-guards",
-                "        run: just prove-guards",
+                "        run: just description-check",
+                "        run: just description-check",
             ),
         ),
         tests=(
             f"{GUARDRAILS}/test_workflows.py::TheDescriptionReachesWhatReadsIt"
             ".test_every_step_that_reads_the_description_is_given_it",
+        ),
+        tier="every",
+    ),
+    Break(
+        name="a_heavy_workflow_reruns_on_a_description_edit",
+        promise="the-wall",
+        why="a heavy workflow runs on `edited` again: every edit of the description reruns"
+        " ~15 jobs (13-16 minutes) and cancels the run in progress (owner, 10 Dec 2026)",
+        edits=(
+            Edit(
+                ".github/workflows/backend-tests.yml",
+                "types: [opened, synchronize, reopened]",
+                "types: [opened, synchronize, reopened, edited]",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::TheDescriptionIsJudgedByOneLightCheck"
+            ".test_only_the_description_workflow_runs_on_an_edit",
+        ),
+        tier="every",
+    ),
+    Break(
+        name="a_heavy_step_judges_the_description_again",
+        promise="the-wall",
+        why="a heavy step is given the description again: a wrong one at push time leaves a"
+        " red required check that fixing the description cannot clear",
+        edits=(
+            Edit(
+                ".github/workflows/flutter-tests.yml",
+                "        run: just prove-guards --runner flutter --reached",
+                "        env:\n          PR_BODY: ${{ github.event.pull_request.body }}\n"
+                "        run: just prove-guards --runner flutter --reached",
+            ),
+        ),
+        tests=(
+            f"{GUARDRAILS}/test_workflows.py::TheDescriptionIsJudgedByOneLightCheck"
+            ".test_the_heavy_workflows_hold_nothing_that_reads_the_description",
         ),
         tier="every",
     ),

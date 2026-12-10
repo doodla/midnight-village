@@ -27,7 +27,7 @@ import subprocess
 import sys
 
 TITLE = "main is red"
-WATCHED = ("Backend Tests", "Flutter Tests", "Deployed Check")
+WATCHED = ("Backend Tests", "Flutter Tests", "PR Description", "Deployed Check")
 
 
 def decide(conclusion: str, issue_open: bool, others_green: bool) -> str:

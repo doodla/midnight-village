@@ -468,6 +468,7 @@ LIGHT = {
     "flutter-format-check",
     "test-guardrails",
     "guard-edits",
+    "description-check",
     "lint",
     "typecheck",
 }

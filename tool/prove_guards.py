@@ -14,6 +14,8 @@
                                          when you edit a break list or a guard)
     just prove-guards --runner backend,guardrails,cmd   only breaks of those kinds
                                          (GitHub: "Backend Checks"; flutter: "Analyze and Format")
+    just prove-guards --description      no break runs: only whether the list of breaks grew or lost
+                                         one the description does not name ("PR description")
     just prove-guards --redundant [guard file]...   run EVERY killer of each break, not the
                                          first, and list per guard file whether every break it
                                          kills another guard kills too. It lists; it never
@@ -36,9 +38,10 @@ run prints its first error lines, then its last. `just prove-guards` fails when:
   broken, so a kill that is not the promise's own assertion would be counted;
 - a file marked `Guard file` kills no break, or every break naming it ran and none saw a
   test in it fail;
-- the list grew where it may only shrink and the pull request's description does not say
-  why (tool/breaks_rules.py; elsewhere that is only said), or a break cannot run on
-  GitHub (no Flutter where Flutter breaks are asked for).
+- a break cannot run on GitHub (no Flutter where Flutter breaks are asked for).
+
+A list that grew where it may only shrink, without the description saying why, is judged by
+`--description` alone (tool/breaks_rules.py), so editing a description reruns no break.
 """
 
 from __future__ import annotations
@@ -63,6 +66,7 @@ from breaks_rules import (  # noqa: E402
     description_rule,
     git,
     guard_files,
+    judge_description,
     list_problems,
     lists_at,
     proved,
@@ -510,8 +514,10 @@ def lists_now() -> dict:
 
 
 def problems_before_running(base: str | None) -> list[str]:
+    """What stops a run before any break: the list's own faults. The description is only said
+    here, never failed: editing it reruns no heavy check. `--description` judges it."""
     problems = list_problems(BREAKS, guard_files(), NOT_YET_PROVED, was_guard_on(base))
-    fails, says = description_rule(lists_now(), lists_at(base), os.environ)
+    fails, says = description_rule(lists_now(), lists_at(base), {})
     for line in says:
         print(f"prove-guards: {line}")
     return problems + fails
@@ -536,12 +542,14 @@ def main(argv: list[str]) -> int:
     )
     flags = {a for a in args if a.startswith("--")}
     names = [a for a in args if not a.startswith("--")]
-    for flag in sorted(flags - {"--list", "--redundant", "--reached"}):
+    for flag in sorted(flags - {"--list", "--redundant", "--reached", "--description"}):
         print(
             f"prove-guards: unknown flag {flag}; the usage:\n{__doc__.split('\n\n')[1]}"
         )
         return 2
     base = change_base(ROOT)
+    if "--description" in flags:
+        return judge_description(lists_now(), lists_at(base), os.environ)
     problems = problems_before_running(base)
     for problem in problems:
         print(f"prove-guards: {problem}")
