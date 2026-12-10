@@ -104,24 +104,18 @@ Future<Size> _frameOf(
 void main() {
   // Every phone and text size checked: the face whole, nothing cut. Where
   // [floor] is true the lines are at the reading floor too; on the small
-  // phones the longest roles are set smaller (the type has already stepped
-  // down; the role text is what it is) and the least is checked to stay
-  // legible: at the caption floor on a 360 x 640 phone, whose card gives
-  // the name tags under it their room.
+  // phones at larger text the longest roles are set smaller (the type has
+  // already stepped down; the role text is what it is) and the least is
+  // checked to stay legible.
   const cases = [
-    (phone: Size(390, 844), text: 1.0, floor: true, least: ReadingFloor.act),
-    (phone: Size(390, 844), text: 1.3, floor: true, least: ReadingFloor.act),
-    (
-      phone: Size(360, 640),
-      text: 1.0,
-      floor: false,
-      least: ReadingFloor.caption,
-    ),
-    (phone: Size(360, 640), text: 1.3, floor: false, least: 10.0),
-    (phone: Size(320, 568), text: 1.0, floor: false, least: 10.0),
-    (phone: Size(320, 568), text: 1.3, floor: false, least: 10.0),
+    (phone: Size(390, 844), text: 1.0, floor: true),
+    (phone: Size(390, 844), text: 1.3, floor: true),
+    (phone: Size(360, 640), text: 1.0, floor: true),
+    (phone: Size(360, 640), text: 1.3, floor: false),
+    (phone: Size(320, 568), text: 1.0, floor: false),
+    (phone: Size(320, 568), text: 1.3, floor: false),
   ];
-  for (final (:phone, :text, :floor, :least) in cases) {
+  for (final (:phone, :text, :floor) in cases) {
     final name = '${phone.width.toInt()} x ${phone.height.toInt()}';
     testWidgets('04 on a $name phone at text x$text: every role card keeps '
         'a whole face${floor ? ', its lines at the reading floor' : ''}, '
@@ -156,7 +150,7 @@ void main() {
         expect(truncatedText(tester), isEmpty, reason: role.name);
         expect(
           _linesDrawnAt(tester),
-          greaterThanOrEqualTo(least),
+          greaterThanOrEqualTo(floor ? ReadingFloor.act : 10),
           reason: role.name,
         );
       }
@@ -238,13 +232,11 @@ void main() {
     tester,
   ) async {
     addTearDown(tester.view.reset);
-    // The least is the Minion's, the longest text, in the card left by the
-    // name tags' room under it.
     for (final (phone, least) in const [
-      (Size(412, 915), 0.78),
-      (Size(390, 844), 0.66),
-      (Size(360, 780), 0.5),
-      (Size(360, 640), 0.3),
+      (Size(412, 915), 0.8),
+      (Size(390, 844), 0.7),
+      (Size(360, 780), 0.55),
+      (Size(360, 640), 0.35),
     ]) {
       final frame = await _frameOf(tester, phone);
       final inner = frame.width - HeldFace.padding.horizontal;

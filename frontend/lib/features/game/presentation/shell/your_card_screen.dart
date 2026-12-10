@@ -25,18 +25,19 @@ import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'pending_names.dart';
+import 'tags_by_button.dart';
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's
-/// outbox and shows "Ready ✓". Over the button, every player's name tag
-/// ([PendingNames]), yours first: lifted, named, for each still to look, a
-/// green seal for each one ready. Their room is kept from the start, so the
-/// card is one size all through the stage. Where the server did not say who
-/// is pending, plain pips under the button count instead. The time left
-/// (the table's `card_look_seconds`, by the server's deadline) is on the
+/// outbox and shows "Ready ✓". Beside and over the button, every player's
+/// name tag ([TagsByButton]), yours first: lifted, named, for each still to
+/// look, a green seal for each one ready. Their room is kept from the start,
+/// so the card is one size all through the stage. Where the server did not
+/// say who is pending, plain pips under the button count instead. The time
+/// left (the table's `card_look_seconds`, by the server's deadline) is on the
 /// clock banner in every state; a `/me/` with no deadline draws no number
 /// (the server has none: a table set to 0 has no look stage).
 ///
@@ -129,12 +130,12 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     final me = widget.game.me;
     final progress = me.progress;
     final unsent = widget.game.unsent.contains(OutboxLane.ready);
+    final tagged = PendingNames.shows(me);
     return ScreenFrame(
       ground: GroundKind.night,
       topScene: LayeredSceneId.nightVillage,
       topArtLayout: TopArtLayout.backdrop,
       fitsHeight: true,
-      minBodyHeight: PendingNames.leastLook(context, me),
       topSlot: ClockBanner(
         title: CardCopy.headline,
         countdown: stageCountdown(
@@ -143,47 +144,49 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           startedAt: me.stageStartedAt,
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              // The card takes the whole room between the title and the foot
-              // (the face's portrait is as large as that allows); it is the
-              // screen's board, which stands first at the nightfall.
-              builder: (context, room) => Center(
-                child: ChangePart(
-                  name: ScreenPart.board,
-                  child: _card(
-                    me,
-                    math.min(room.maxWidth, HeldFace.maxWidth),
-                    room.maxHeight,
+      body: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TagsByButton.underCard,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                // The card takes the whole room between the title and the
+                // foot (the face's portrait is as large as that allows); it
+                // is the screen's board, which stands first at the nightfall.
+                builder: (context, room) => Center(
+                  child: ChangePart(
+                    name: ScreenPart.board,
+                    child: _card(
+                      me,
+                      math.min(room.maxWidth, HeldFace.maxWidth),
+                      room.maxHeight,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (PendingNames.shows(me))
-            Padding(
-              padding: const EdgeInsets.only(top: PendingNames.underCard),
-              child: PendingNames(
-                me,
-                gone: PendingNames.goneOf(me, widget.game.presence),
-                yoursFirst: true,
+            if (tagged)
+              ChangePart(
+                name: ScreenPart.foot,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: TagsByButton.underCard,
+                  children: [
+                    if (unsent) _notSent(),
+                    _foot(context, me, box.maxHeight),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
       actionGap: Space.lg,
       actions: [
-        if (unsent)
-          Notice(
-            message: BannerCopy.notSent,
-            action: BannerCopy.tryAgain,
-            onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
-          ),
-        _button(me),
-        if (progress != null && !PendingNames.shows(me))
+        if (!tagged && unsent) _notSent(),
+        if (!tagged) _button(me),
+        if (progress != null && !tagged)
           ProgressPips(
             done: progress.done,
             total: progress.needed,
@@ -196,6 +199,34 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
       ],
     );
   }
+
+  /// Every label [_button] says, for the room beside it.
+  static const _labels = [
+    CardCopy.ready,
+    CardCopy.readyLocked,
+    CommonCopy.readyDone,
+  ];
+
+  Widget _notSent() => Notice(
+    message: BannerCopy.notSent,
+    action: BannerCopy.tryAgain,
+    onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
+  );
+
+  /// The tags and the button on one footing ([TagsByButton]), at the one
+  /// size a [body] this tall holds with every name drawn
+  /// ([PendingNames.sizeIn]).
+  Widget _foot(BuildContext context, GameMe me, double body) => TagsByButton(
+    me,
+    gone: PendingNames.goneOf(me, widget.game.presence),
+    labels: _labels,
+    size: PendingNames.sizeIn(
+      body,
+      (size) =>
+          TagsByButton.leastLook(context, me, size: size, labels: _labels),
+    ),
+    button: _button(me),
+  );
 
   /// The card the night board's "You" is carried from (`CardFlight`), face
   /// down whatever is up as it goes.

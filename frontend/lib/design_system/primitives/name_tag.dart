@@ -5,6 +5,7 @@ import '../skin/art_set.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
+import '../skin/skin_type.dart';
 import 'art_picture.dart';
 import 'fit_line.dart';
 import 'paper_piece.dart';
@@ -26,19 +27,82 @@ enum TagState {
   gone,
 }
 
+/// A tag's measures, one for every tag on a screen (`PendingNames`).
+enum TagSize {
+  /// The name in the name face (16).
+  full(
+    least: 32,
+    sigil: 24,
+    yours: 26,
+    seal: 28,
+    inset: Space.xs,
+    end: Space.md,
+    gap: Space.xs,
+  ),
+
+  /// The name in the small name face (14, the body floor), the paper, the
+  /// sigil, the seal and the gaps between tags closer round it: where a
+  /// short phone has no room for every tag at [full].
+  small(
+    least: 26,
+    sigil: 20,
+    yours: 22,
+    seal: 24,
+    inset: Space.xxs,
+    end: Space.sm,
+    gap: Space.xxs,
+  );
+
+  const TagSize({
+    required this.least,
+    required this.sigil,
+    required this.yours,
+    required this.seal,
+    required this.inset,
+    required this.end,
+    required this.gap,
+  });
+
+  /// The tag's least height (it grows with the text).
+  final double least;
+
+  /// The printed sigil, and your own seal in its place.
+  final double sigil;
+  final double yours;
+
+  /// A done player's seal, across.
+  final double seal;
+
+  /// Round the name: over and under it, and between the sigil and it; and
+  /// after it, to the paper's torn end.
+  final double inset;
+  final double end;
+
+  /// Between two tags, across and down.
+  final double gap;
+
+  /// The room a tag keeps beside its name: its width is this and the name's.
+  double get apron => Space.sm + yours + inset + end;
+
+  TextStyle styleOf(SkinType type) => switch (this) {
+    full => type.name,
+    small => type.nameSmall,
+  };
+}
+
 /// A player as a tag of bone paper, set down square: their sigil printed in
 /// the paper's ink (the same on every phone and every screen) and their name
-/// in the name face (16). Your own tag carries your wax seal ([YouSeal])
+/// in the name face ([size]). Your own tag carries your wax seal ([YouSeal])
 /// where the sigil is. Where a stage waits on the table, [state] says where
 /// this player is: [TagState.pending] lifts the tag; [TagState.done] folds it
-/// into a seal of green wax ([seal] across) pressed with their sigil, no
-/// paper and no name, so the tags still to go are what the eye finds; it
-/// folds with the skin's settle and a small squash. Your own tag stays
-/// lifted and never folds (the others are whom you nudge): done, only your
-/// seal turns green, at once, so nothing on the row moves for your own tap,
-/// the same at every seat. As wide as the name needs; where it is given less room the name is set smaller
-/// ([FitLine]), never cut. It is not a button: a tap does nothing. Plain, it
-/// is the sigil and the name, no paper.
+/// into a seal of green wax ([TagSize.seal] across) pressed with their
+/// sigil, no paper and no name, so the tags still to go are what the eye
+/// finds; it folds with the skin's settle and a small squash. Your own tag
+/// stays lifted and never folds (the others are whom you nudge): done, only
+/// your seal turns green, at once, so nothing on the row moves for your own
+/// tap, the same at every seat. As wide as the name needs; where it is given
+/// less room the name is set smaller ([FitLine]), never cut. It is not a
+/// button: a tap does nothing. Plain, it is the sigil and the name, no paper.
 class NameTag extends StatelessWidget {
   const NameTag({
     super.key,
@@ -46,6 +110,7 @@ class NameTag extends StatelessWidget {
     required this.token,
     this.you = false,
     this.state = TagState.plain,
+    this.size = TagSize.full,
   });
 
   final String name;
@@ -58,32 +123,22 @@ class NameTag extends StatelessWidget {
 
   final TagState state;
 
-  /// The tag's least height (it grows with the text).
-  static const height = 32.0;
-
-  /// The printed sigil, and your own seal in its place.
-  static const sigil = 24.0;
-  static const yours = 26.0;
-
-  /// A done player's seal, across.
-  static const seal = 28.0;
-
-  /// The room a tag keeps beside its name: its width is this and the name's.
-  static const apron = Space.sm + yours + Space.xs + Space.md;
+  final TagSize size;
 
   /// Whether [state] is the seal alone (never your own tag).
   static bool folded(TagState state) =>
       state == TagState.done || state == TagState.gone;
 
-  /// How wide a tag for [name] is in [state], at [style] (the name face) and
-  /// [scaler].
+  /// How wide a tag for [name] is in [state], at [size] (its name in
+  /// [style], its face) and [scaler].
   static double widthOf(
     String name,
     TextStyle style,
     TextScaler scaler, {
     TagState state = TagState.plain,
+    TagSize size = TagSize.full,
   }) {
-    if (folded(state)) return seal;
+    if (folded(state)) return size.seal;
     final painter = TextPainter(
       text: TextSpan(text: name, style: style),
       textDirection: TextDirection.ltr,
@@ -92,11 +147,15 @@ class NameTag extends StatelessWidget {
     )..layout();
     final width = painter.width;
     painter.dispose();
-    return (apron + width).ceilToDouble();
+    return (size.apron + width).ceilToDouble();
   }
 
-  /// How tall a tag is at [style] and [scaler].
-  static double heightOf(TextStyle style, TextScaler scaler) {
+  /// How tall a tag is at [size] (its name in [style]) and [scaler].
+  static double heightOf(
+    TextStyle style,
+    TextScaler scaler, {
+    TagSize size = TagSize.full,
+  }) {
     final painter = TextPainter(
       text: TextSpan(text: ' ', style: style),
       textDirection: TextDirection.ltr,
@@ -105,7 +164,8 @@ class NameTag extends StatelessWidget {
     )..layout();
     final line = painter.height;
     painter.dispose();
-    return line + 2 * Space.xs > height ? line + 2 * Space.xs : height;
+    final tall = line + 2 * size.inset;
+    return tall > size.least ? tall : size.least;
   }
 
   @override
@@ -131,7 +191,7 @@ class NameTag extends StatelessWidget {
               key: ValueKey(state),
               child: WaxSeal(
                 token: token,
-                size: seal,
+                size: size.seal,
                 wax: state == TagState.done
                     ? skin.parts.doneWax
                     : skin.parts.goneStamp,
@@ -158,18 +218,18 @@ class NameTag extends StatelessWidget {
     final ink = paper
         ? PaperPiece.inkOf(context, PaperPart.scrap)
         : context.ground.text;
-    final style = skin.typography.name.copyWith(color: ink);
+    final style = size.styleOf(skin.typography).copyWith(color: ink);
     final mark = you && state == TagState.done
         ? WaxSeal(
             token: token,
-            size: yours,
+            size: size.yours,
             wax: skin.parts.doneWax,
             relief: skin.parts.doneRelief,
           )
         : you
-        ? YouSeal(token: token, size: yours)
+        ? YouSeal(token: token, size: size.yours)
         : SizedBox.square(
-            dimension: sigil,
+            dimension: size.sigil,
             child: token == null
                 ? null
                 : ColorFiltered(
@@ -179,18 +239,22 @@ class NameTag extends StatelessWidget {
           );
     final content = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: heightOf(style, MediaQuery.textScalerOf(context)),
+        minHeight: heightOf(
+          style,
+          MediaQuery.textScalerOf(context),
+          size: size,
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(left: Space.sm, right: Space.md),
+        padding: EdgeInsets.only(left: Space.sm, right: size.end),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: yours,
+              width: size.yours,
               child: Center(child: mark),
             ),
-            const SizedBox(width: Space.xs),
+            SizedBox(width: size.inset),
             Flexible(child: FitLine(name, style: style)),
           ],
         ),

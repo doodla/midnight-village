@@ -95,7 +95,7 @@ class PaperParts {
     this.squareButtonWidest = 264,
     this.squareLeastBody = 380,
     this.squareLeastBesideTags = 220,
-    this.lookLeastCard = 330,
+    this.lookLeastCard = 385,
     this.railFace = 28,
     this.railRim = 2.5,
     this.railMoon = 16,
@@ -337,10 +337,11 @@ class PaperParts {
   /// together rather than squeeze the deck or the vote's rows away.
   final double squareLeastBesideTags;
 
-  /// 04's card at the least, at every text size (its held face sets its
-  /// words smaller before the card leaves the screen): the face still at
-  /// the reading floor. Where the tags under it leave less, the band and
-  /// body scroll together.
+  /// 04's card on the narrowest phone (360 wide) at the least its held
+  /// face sets every role's words at the reading floor: where the tags
+  /// at full under it would leave less, they are drawn small
+  /// (`TagsByButton.leastLook`). The card is never scrolled; past that it
+  /// gives way.
   final double lookLeastCard;
 
   /// 08's night order (`NightRail`): a role's disc at its widest (it only

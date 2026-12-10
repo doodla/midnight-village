@@ -341,17 +341,8 @@ List<PaperPieceFacts> surfacesOf(WidgetTester tester) {
 }
 
 /// On the route that is on top: what a sheet covers (behind its scrim) lies on
-/// nothing the sheet is. A piece hidden by a [Visibility] that keeps its room
-/// is not painted, so it is not judged.
-bool _shown(Element e) {
-  var hidden = false;
-  e.visitAncestorElements((a) {
-    final w = a.widget;
-    hidden = w is Visibility && !w.visible;
-    return !hidden;
-  });
-  return !hidden && (ModalRoute.of(e)?.isCurrent ?? true);
-}
+/// nothing the sheet is.
+bool _shown(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
 
 List<PaperPieceFacts> piecesOf(WidgetTester tester) {
   final pieces = <PaperPieceFacts>[];
@@ -408,8 +399,9 @@ double contrast(Color a, Color b) {
   return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
 }
 
-/// The faults of [pieces] lying on their own ground ([ground] when unknown): a piece that does not stand off
-/// what is under it, has no shadow, or whose words are under 4.5:1.
+/// The faults of [pieces] lying on their own ground ([ground] when unknown):
+/// a piece that does not stand off what is under it, has no shadow, or whose
+/// words are under 4.5:1.
 List<String> separationFaults(
   List<PaperPieceFacts> pieces,
   Color ground,

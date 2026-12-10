@@ -155,6 +155,45 @@ class PrimaryButton extends StatefulWidget {
   /// every phone (a device's fallback font would draw its own).
   static const checkMark = ' ✓';
 
+  /// The least a [size] button takes on this phone to set each of [labels]
+  /// on one line, check and all, padded as drawn: where a row has the
+  /// button beside other things (04's tags), every label it will say fits.
+  static Size leastFor(
+    BuildContext context,
+    Iterable<Words> labels, {
+    ButtonSize size = ButtonSize.regular,
+  }) {
+    final style = size.label(context.skin.typography);
+    final scaler = MediaQuery.textScalerOf(context);
+    final scaled = scaler.scale(style.fontSize!);
+    final mark = context.dress.isPaper
+        ? scaled * context.skin.parts.markScale
+        : scaled;
+    var width = 0.0;
+    var height = 0.0;
+    for (final label in labels) {
+      final marked = label.endsWith(checkMark);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: marked
+              ? label.substring(0, label.length - checkMark.length)
+              : label,
+          style: style,
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      width = math.max(width, painter.width + (marked ? mark + Space.xs : 0));
+      height = math.max(height, math.max(painter.height, marked ? mark : 0));
+      painter.dispose();
+    }
+    return Size(
+      math.max(size.minWidth, width + 2 * Space.xl),
+      math.max(size.primaryHeight, height + 2 * Space.sm),
+    );
+  }
+
   final Words label;
   final VoidCallback? onPressed;
   final VoidCallback? onLockedTap;

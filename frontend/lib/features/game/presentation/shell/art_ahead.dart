@@ -40,8 +40,8 @@ abstract final class ArtAhead {
   ) => TableChanges.ready(screen, me, skin, wolf);
 
   /// The talk's square: this game's deck ([deckArt]), then each seated
-  /// player's sigil on their tag, and your seal on your tag and on
-  /// "My night".
+  /// player's sigil on their tag at each size it may be drawn, and your
+  /// seal on your tag and on "My night".
   static List<(ArtImage, Size)> talk(
     GameMe me,
     Skin skin,
@@ -53,14 +53,23 @@ abstract final class ArtAhead {
       ...deckArt(skin, me.deck.keys, wolf),
       for (final seat in me.seats)
         if (seat.token case final token?) ...[
-          (art.token(token), Size.square(NameTag.seal * WaxSeal.sigilShare)),
-          if (seat.id != me.playerId)
-            (art.token(token), const Size.square(NameTag.sigil))
-          else
-            for (final size in [NameTag.yours, SealedNote.seal])
-              (art.token(token), Size.square(size * YouSeal.sigilShare)),
+          for (final tag in TagSize.values) ...[
+            (art.token(token), Size.square(tag.seal * WaxSeal.sigilShare)),
+            if (seat.id != me.playerId)
+              (art.token(token), Size.square(tag.sigil))
+            else
+              (art.token(token), Size.square(tag.yours * YouSeal.sigilShare)),
+          ],
+          if (seat.id == me.playerId)
+            (
+              art.token(token),
+              Size.square(SealedNote.seal * YouSeal.sigilShare),
+            ),
         ],
-      for (final size in [NameTag.seal, NameTag.yours, SealedNote.seal])
+      for (final size in [
+        for (final tag in TagSize.values) ...[tag.seal, tag.yours],
+        SealedNote.seal,
+      ])
         (seal, Size.square(size)),
     ];
   }

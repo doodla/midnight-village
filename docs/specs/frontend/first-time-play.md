@@ -34,7 +34,9 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    who to nudge, not who is done; one left is one name among seals. The fold takes the skin's settle with a small
    squash; yours stays a lifted tag and only its seal turns green, at once; nothing idles or vibrates. A player who left while the table waited is a plum seal.
    The tags stand in seat order, the same on every phone (04 puts yours first), on as many lines as the names need,
-   never a name dropped. Nothing moves as players finish: on 04 and 08 the tags keep the room every name drawn would
+   never a name dropped. Every tag on a screen is one size: at 16, or, where the screen cannot hold every name
+   drawn at 16 (a short phone, ten long names, large text), every one at 14, the body floor, its paper, sigil
+   and seal closer round it (`TagSize`); never smaller, never a sigil alone. Nothing moves as players finish: on 04 and 08 the tags keep the room every name drawn would
    take from the first frame; on 09 the rows above are a list from its top that shows more of itself.
    Tags or the count, never both: when the server says who is pending the tags say it and
    `CommonCopy.progress` / `VoteCopy.progress` are not drawn; when it does not, the count says it (08 keeps plain
@@ -211,11 +213,14 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
-  cards) while the server does not say who is pending; when it does, every player's name tag (rule 8) stands under
-  the card, above the button, instead, yours first. After Ready the button keeps `CommonCopy.readyDone`. The tags' room is every name
-  drawn, from the first frame, so the card is one size before Ready and after; it gives up about 40 pt to five
-  players' tags, so on a 360x640 phone the longest face (Minion) reads at 12.7, above the caption floor. Where the card and every name drawn cannot both fit (ten
-  long names at 360x640, large text), the band and body scroll together and the button stays put.
+  cards) while the server does not say who is pending; when it does, every player's name tag (rule 8) stands in
+  the pips' place instead, yours first: the last tags beside the button and the rest on lines over it
+  (`TagsByButton`), so five players take the pips' room and the card keeps its reading floor (360x640: the Minion
+  at 14). After Ready the button keeps `CommonCopy.readyDone`. The tags' room is every name drawn, for every word
+  the button says, from the first frame, so the card is one size before Ready and after. Nothing scrolls: where
+  the card would fall under its least (`PaperParts.lookLeastCard`) the tags are at 14, and where even that
+  leaves less (ten long names at 360x640: about 333 tall, the Minion near 12.7; at text x1.6 about 186) the card
+  gives way, never the names.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
   though there's one under the hood": a stage the server times is a stage the phone counts down). A table with no
@@ -241,8 +246,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it only
   while the server does not say who is ready (rule 8).
 - **Tags:** every player's name tag (rule 8) stands inside the board, pinned over My night and out of the deck's
-  scroll, never under its fade. Where the deck and every name drawn cannot both fit (a short phone, large text), the
-  band and board scroll together and the cobbles stay put.
+  scroll, never under its fade. Held, My night takes the deck's and the tags' place, so a short phone shows the
+  whole night; let go, the tags are back where they were. Where the deck and every name drawn cannot both fit
+  even at 14 (large text on a 360 phone), the band and board scroll together and the cobbles stay put.
 - **Opening (owner, 29 November 2026: "Hide it until I hold"):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place

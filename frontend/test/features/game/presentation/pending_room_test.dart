@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/features/game/presentation/shell/pending_names.dart';
+import 'package:midnight_village/features/game/presentation/shell/tags_by_button.dart';
 
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
@@ -82,10 +84,73 @@ void main() {
     }
   }
 
+  testWidgets('04 at five on a 360x640 phone: the last tags beside the '
+      'button, the rest on one line over it, none on the button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final shell = await ShellSetup.pump(
+      tester,
+      sheet.recordedMe('me_look_stage'),
+    );
+    await shell.settle(tester);
+    final button = tester.getRect(find.byType(PrimaryButton));
+    final tags = [
+      for (final element in find.byType(NameTag).evaluate())
+        tester.getRect(find.byElementPredicate((e) => e == element)),
+    ];
+    expect(tags, hasLength(5));
+    expect(tags.map((t) => t.top.round()).toSet(), hasLength(2));
+    final beside = tags.where((t) => t.center.dy > button.top).toList();
+    expect(beside, isNotEmpty);
+    for (final tag in tags) {
+      expect(tag.overlaps(button), isFalse, reason: '$tag on $button');
+    }
+    for (final tag in beside) {
+      expect(tag.right, lessThanOrEqualTo(button.left));
+    }
+    await shell.close(tester);
+  });
+
+  // One size for every tag on a screen: 16 where every name drawn at 16
+  // fits, 14 on a phone too short for that, never smaller. 09's board is
+  // the shortest at its least (its rows scroll in it), so its tags drop at
+  // a larger text.
+  for (final MapEntry(key: screen, value: samples) in screens.entries) {
+    final short = screen == '09' ? 1.3 : 1.0;
+    testWidgets('$screen at ten with long names: every tag at 14 on a '
+        '360x640 phone at text x$short, at 16 on a 412x915 one', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
+      for (final (phone, scale, size) in [
+        (const Size(360, 640), short, TagSize.small),
+        (const Size(412, 915), 1.0, TagSize.full),
+      ]) {
+        tester.view.physicalSize = phone;
+        final shell = await ShellSetup.pump(
+          tester,
+          _withPending(samples.last, 9),
+          textScale: scale,
+        );
+        await shell.settle(tester);
+        final sizes = tester
+            .widgetList<NameTag>(find.byType(NameTag))
+            .map((t) => t.size)
+            .toSet();
+        expect(sizes, {size}, reason: '$phone x$scale');
+        await shell.close(tester);
+      }
+    });
+  }
+
   // Every name still to go is on the screen whole, on any of the three
   // screens at the narrowest phone and the largest text: no tag is a sigil
-  // alone, under the foot or off the board. Where the band and body scroll
-  // together (too short a phone for the card or the deck and every tag),
+  // alone, under the foot, off the board or over 04's card. Where the band
+  // and body scroll together (too short a phone for the deck and every tag),
   // each is scrolled to, as a finger would.
   for (final MapEntry(key: screen, value: samples) in screens.entries) {
     testWidgets('$screen at ten with long names at 360x640: every name still '
@@ -108,7 +173,9 @@ void main() {
         final screenRect = Offset.zero & const Size(360, 640);
         final tags = tester.widgetList<NameTag>(
           find.descendant(
-            of: find.byType(PendingNames),
+            of: find.byWidgetPredicate(
+              (w) => w is PendingNames || w is TagsByButton,
+            ),
             matching: find.byType(NameTag),
           ),
         );
@@ -124,12 +191,18 @@ void main() {
             rect,
             reason: '${tag.name} at text x$textScale',
           );
-          expect(
-            rect.bottom,
-            lessThanOrEqualTo(part(ScreenPart.foot).top),
-            reason: '${tag.name} above the foot at text x$textScale',
-          );
-          if (screen != '04') {
+          if (screen == '04') {
+            expect(
+              rect.top,
+              greaterThanOrEqualTo(part(ScreenPart.board).bottom),
+              reason: '${tag.name} under the card at text x$textScale',
+            );
+          } else {
+            expect(
+              rect.bottom,
+              lessThanOrEqualTo(part(ScreenPart.foot).top),
+              reason: '${tag.name} above the foot at text x$textScale',
+            );
             final board = part(ScreenPart.board);
             expect(
               board.intersect(rect),

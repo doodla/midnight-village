@@ -8,6 +8,7 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
+import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
@@ -223,7 +224,7 @@ class _VoteViewState extends State<VoteView> {
         bleed: true,
         topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
         fitsHeight: true,
-        minBodyHeight: PendingNames.leastBody(context, me),
+        minBodyHeight: PendingNames.leastBody(context, me, size: TagSize.small),
         foot: SquareFoot(
           notice: widget.notSent && widget.onTryAgain != null
               ? Notice(
@@ -234,59 +235,68 @@ class _VoteViewState extends State<VoteView> {
               : null,
           action: _plaque(count, others, pick, given),
         ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ChangePart(
-                name: ScreenPart.board,
-                child: BoardFrame(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                          ),
-                          child: TeachOnce(
-                            cue: Cue.voteLock,
-                            replay: _replay,
-                            builder: (context, teaching) => VoteRows(
-                              seats: others,
-                              practice: me.practiceIds,
-                              pick: pick,
-                              sealed: given,
-                              nudge: teaching && given == null,
-                              onPick: _picked,
-                              accepts: widget.accepts,
+        body: LayoutBuilder(
+          builder: (context, box) {
+            final size = PendingNames.sizeIn(
+              box.maxHeight,
+              (size) => PendingNames.leastBody(context, me, size: size),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ChangePart(
+                    name: ScreenPart.board,
+                    child: BoardFrame(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                Space.md,
+                                Space.md,
+                                Space.md,
+                                Space.md,
+                              ),
+                              child: TeachOnce(
+                                cue: Cue.voteLock,
+                                replay: _replay,
+                                builder: (context, teaching) => VoteRows(
+                                  seats: others,
+                                  practice: me.practiceIds,
+                                  pick: pick,
+                                  sealed: given,
+                                  nudge: teaching && given == null,
+                                  onPick: _picked,
+                                  accepts: widget.accepts,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                          if (PendingNames.shows(me))
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                Space.sm,
+                                0,
+                                Space.sm,
+                                Space.md,
+                              ),
+                              child: PendingNames(
+                                me,
+                                gone: widget.gone,
+                                keepsRoom: false,
+                                size: size,
+                              ),
+                            ),
+                        ],
                       ),
-                      if (PendingNames.shows(me))
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.sm,
-                            0,
-                            Space.sm,
-                            Space.md,
-                          ),
-                          child: PendingNames(
-                            me,
-                            gone: widget.gone,
-                            keepsRoom: false,
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

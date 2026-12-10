@@ -761,7 +761,8 @@ void main() {
       {
         final size = '${width.toInt()} x ${height.toInt()}, text x$scale';
         // Ten long names on the narrowest phone are more than the board
-        // holds: it scrolls there, and its end comes into view whole.
+        // holds: it scrolls there, and its end comes into view whole. Held,
+        // My night takes the deck's and the tags' place, nothing faded.
         final scrolls = width < 360 && label != 'five';
         Future<ShellSetup> pump(WidgetTester tester) async {
           tester.view.physicalSize = Size(width, height);
@@ -811,7 +812,7 @@ void main() {
             );
             expect(rect.bottom, lessThanOrEqualTo(count));
           }
-          expect(faded(), scrolls);
+          expect(faded(), isFalse, reason: 'held, the whole night shows');
           await finger.up();
           await s.close(tester);
         });

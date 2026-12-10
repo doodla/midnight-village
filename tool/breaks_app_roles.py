@@ -41,8 +41,8 @@ HELPER = (
     "frontend/test/helpers/same_for_every_role_frames.dart",
 )
 NOTE_GAP = (
-    "                    Center(child: _note(me, pressed: _held)),\n"
-    "                    const SizedBox(height: Space.md),\n"
+    "                        Center(child: _note(me, pressed: _held)),\n"
+    "                        const SizedBox(height: Space.md),\n"
 )
 
 

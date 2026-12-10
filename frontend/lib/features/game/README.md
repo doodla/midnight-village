@@ -39,7 +39,10 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - 04, 08 and 09 show who is still pending on the players' own name tags (`PendingNames`, from
   `progress.pending`), the same on every phone, in seat order (04: yours first): a player still to go is a lifted
   paper tag with their name, a done one folds into a green wax seal, one who left a plum seal;
-  while the tags say it no count is drawn. On 04 and 08 they keep the room of every name drawn
+  while the tags say it no count is drawn. Every tag on a screen is one size, 16 or, where the
+  screen would not hold every name at 16, 14 (`TagSize`, `PendingNames.sizeIn`). On 04 the last
+  tags stand beside Ready (`TagsByButton`), so the card keeps its size and nothing scrolls.
+  On 04 and 08 they keep the room of every name drawn
   and on 09 the rows above show more, so nothing moves; nothing says whom anyone voted for until the reveal, and the night names no one.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against

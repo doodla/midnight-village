@@ -9,6 +9,7 @@ import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
+import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -73,11 +74,12 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 
 /// 08 Talk as the square (the owner's choice, 23 November 2026): the clock
 /// banner (the owner chose A on the board, 28 November 2026: "A. The banner
-/// from the other screens (adds "The village wakes")"); on the board, the deck in
-/// play (a tap or a hold on a pile opens the role; it alone scrolls where it
-/// must), then every player as a name tag pinned under it ([PendingNames],
-/// in seat order), then "My night" sealed at the board's foot, its night shown
-/// on the board, from the top, only while it is held ([MyNightPanel]); on the
+/// from the other screens (adds "The village wakes")"); on the board, the
+/// deck in play (a tap or a hold on a pile opens the role; it alone scrolls
+/// where it must), then every player as a name tag pinned under it
+/// ([PendingNames], in seat order, small on a phone too short for them
+/// full), then "My night" sealed at the board's foot, its night shown on the
+/// board, from the top, only while it is held ([MyNightPanel]); on the
 /// cobbles the one amber "Ready to vote", "Ready ✓" in navy once tapped,
 /// tapped again to take it back, never locked. Who is not ready yet is on the
 /// tags themselves: lifted and named while still to go, a green seal once
@@ -156,48 +158,66 @@ class _TalkViewState extends ConsumerState<TalkView> {
       bleed: true,
       topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
       fitsHeight: true,
-      minBodyHeight: PendingNames.leastBody(
-        context,
-        me,
-        always: true,
-        beside: _railLeast(context, me),
-        rail: NightRail.widthOf(context, me.deck),
-      ),
+      minBodyHeight: _least(context, me, TagSize.small),
       foot: _foot(context, me),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ChangePart(
-              name: ScreenPart.board,
-              child: BoardFrame(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _boardAndRail(context, me)),
-                    const SizedBox(height: Space.sm),
-                    Center(child: _note(me, pressed: _held)),
-                    const SizedBox(height: Space.md),
-                  ],
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final size = PendingNames.sizeIn(
+            box.maxHeight,
+            (size) => _least(context, me, size),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ChangePart(
+                  name: ScreenPart.board,
+                  child: BoardFrame(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: _boardAndRail(context, me, size)),
+                        const SizedBox(height: Space.sm),
+                        Center(child: _note(me, pressed: _held)),
+                        const SizedBox(height: Space.md),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
 
-  /// The deck (or My night held) over the tags. The night order stands
-  /// beside the deck where it keeps its least there with the tags across the
-  /// board's whole width under both; where it would not, it runs beside the
-  /// tags too. Either way the tags wrap as wide whether or not it is drawn,
-  /// so holding My night never moves a name.
-  Widget _boardAndRail(BuildContext context, GameMe me) => LayoutBuilder(
+  static double _least(BuildContext context, GameMe me, TagSize size) =>
+      PendingNames.leastBody(
+        context,
+        me,
+        size: size,
+        always: true,
+        beside: _railLeast(context, me),
+        rail: NightRail.widthOf(context, me.deck),
+      );
+
+  /// The deck over the tags. The night order stands beside the deck where
+  /// it keeps its least there with the tags across the board's whole width
+  /// under both; where it would not, it runs beside the tags too. Held, My
+  /// night takes the deck's place and the tags' (the whole night in view
+  /// on a short phone too), the order beside it; let go, the tags are back
+  /// where they were, so holding it never moves a name.
+  Widget _boardAndRail(
+    BuildContext context,
+    GameMe me,
+    TagSize size,
+  ) => LayoutBuilder(
     builder: (context, box) {
       final rail = NightRail.widthOf(context, me.deck);
       double tagsAcross(double width) =>
-          Space.sm + PendingNames.roomAcross(context, me, width, always: true);
+          Space.sm +
+          PendingNames.roomAcross(context, me, width, size: size, always: true);
       final whole = tagsAcross(box.maxWidth - 2 * Space.sm);
       final under =
           rail == 0 ||
@@ -213,45 +233,66 @@ class _TalkViewState extends ConsumerState<TalkView> {
         held: _held,
       );
       final side = Space.sm + (under || drawn ? 0 : rail / 2);
-      final names = Padding(
-        padding: EdgeInsets.fromLTRB(side, Space.sm, side, 0),
-        child: ChangePart(
-          name: ScreenPart.tag,
-          child: PendingNames(me, gone: widget.gone, always: true),
-        ),
-      );
-      final board = _held ? _panelOf(me) : SquareBoard(deck: me.deck);
-      final order = NightRail(deck: me.deck, you: _held ? me.dealt : null);
-      if (under) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: board),
-                  if (drawn) order,
-                ],
+      final Widget names = _held
+          ? SizedBox(height: tags)
+          : Padding(
+              padding: EdgeInsets.fromLTRB(side, Space.sm, side, 0),
+              child: ChangePart(
+                name: ScreenPart.tag,
+                child: PendingNames(
+                  me,
+                  gone: widget.gone,
+                  always: true,
+                  size: size,
+                ),
               ),
-            ),
-            names,
-          ],
-        );
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Column(
+            );
+      final Widget board = _held
+          ? const SizedBox()
+          : SquareBoard(deck: me.deck);
+      final order = NightRail(deck: me.deck, you: _held ? me.dealt : null);
+      final layout = under
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: board),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: board),
+                      if (drawn) order,
+                    ],
+                  ),
+                ),
                 names,
               ],
-            ),
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: board),
+                      names,
+                    ],
+                  ),
+                ),
+                if (drawn) order,
+              ],
+            );
+      if (!_held) return layout;
+      return Stack(
+        children: [
+          Positioned.fill(child: layout),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            right: rail,
+            child: _panelOf(me),
           ),
-          if (drawn) order,
         ],
       );
     },
