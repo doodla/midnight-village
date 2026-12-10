@@ -95,9 +95,10 @@ enum TagSize {
 /// the seal in the middle of your tag's room, which it keeps, so nothing
 /// around it moves by whose phone it is. Your own tag is lifted while it
 /// waits. [TagState.gone] tears it and turns it grey, the sigil torn off
-/// with it, the name kept and "left" after it ([CommonCopy.left]), about as
-/// wide as the tag was. As wide as the name needs; where it
-/// is given less room the name is set smaller ([FitLine]), never cut. It is
+/// with it, the name kept and "left" after it in the caption face
+/// ([CommonCopy.left]) in the sigil's room, so it is as wide as it was. As
+/// wide as the name needs; where it is given less room the name is set
+/// smaller ([FitLine]), never cut. It is
 /// not a button: a tap does nothing. Plain, it is the sigil and the name, no
 /// paper.
 class NameTag extends StatelessWidget {
@@ -126,23 +127,22 @@ class NameTag extends StatelessWidget {
   static bool folded(TagState state) => state == TagState.done;
 
   /// How wide a tag for [name] is in [state], at [size] (its name in
-  /// [style], its face) and [scaler].
+  /// [style], its face, and "left" in [note], the caption face) and
+  /// [scaler]: torn, as wide as named where "left" fits the sigil's room.
   static double widthOf(
     String name,
     TextStyle style,
     TextScaler scaler, {
     TagState state = TagState.plain,
     TagSize size = TagSize.full,
+    TextStyle? note,
   }) {
     if (folded(state)) return size.seal;
     final words = _across(name, style, scaler);
-    final left = state == TagState.gone
-        ? Space.sm +
-              size.inset +
-              _across(CommonCopy.left, style, scaler) +
-              size.end
-        : size.apron;
-    return (left + words).ceilToDouble();
+    final over = state == TagState.gone
+        ? _across(CommonCopy.left, note ?? style, scaler) - size.yours
+        : 0.0;
+    return (size.apron + words + (over > 0 ? over : 0)).ceilToDouble();
   }
 
   static double _across(String text, TextStyle style, TextScaler scaler) {
@@ -247,7 +247,14 @@ class NameTag extends StatelessWidget {
             Flexible(child: FitLine(name, style: style)),
             if (gone) ...[
               SizedBox(width: size.inset),
-              Text(CommonCopy.left, style: style, maxLines: 1),
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: size.yours),
+                child: Text(
+                  CommonCopy.left,
+                  style: skin.typography.caption.copyWith(color: ink),
+                  maxLines: 1,
+                ),
+              ),
             ],
           ],
         ),

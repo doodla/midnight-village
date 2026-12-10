@@ -36,7 +36,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    button says it was you: a bare check and
    its word on the cobbles, never in the navy plate, which only means "not yet". Nothing idles or vibrates. A player
    who left while the table waited keeps their name on a greyed, torn tag, no sigil and no seal, `CommonCopy.left`
-   after the name (`PaperParts.gonePaper`); the room kept allows any one player to leave without adding a line.
+   small after the name in the sigil's room, so the tag keeps its width (`PaperParts.gonePaper`); where large text
+   makes the word wider, the room kept allows any one player to leave without adding a line.
    The tags stand in seat order, the same on every phone, on as many lines as the names need, centred and
    bottom-aligned on the rows right over the button; as one folds the rest slide to their new places, never a jump,
    never a name dropped. Yours folding in the room your tag had is what keeps the rows alike on every phone at the

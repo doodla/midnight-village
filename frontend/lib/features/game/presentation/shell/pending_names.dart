@@ -100,9 +100,17 @@ class PendingNames extends StatelessWidget {
     TextStyle style,
     TextScaler scaler, {
     TagSize size = TagSize.full,
+    TextStyle? note,
   }) {
     double across(NightSeat seat, TagState state) => math.min(
-      NameTag.widthOf(seat.name, style, scaler, state: state, size: size),
+      NameTag.widthOf(
+        seat.name,
+        style,
+        scaler,
+        state: state,
+        size: size,
+        note: note,
+      ),
       width,
     );
     final seats = me.seats;
@@ -222,6 +230,7 @@ class PendingNames extends StatelessWidget {
       size.styleOf(context.skin.typography),
       MediaQuery.textScalerOf(context),
       size: size,
+      note: context.skin.typography.caption,
     );
   }
 
@@ -232,6 +241,7 @@ class PendingNames extends StatelessWidget {
       builder: (context, room) {
         final width = room.maxWidth;
         final style = size.styleOf(context.skin.typography);
+        final note = context.skin.typography.caption;
         final scaler = MediaQuery.textScalerOf(context);
         final tall = NameTag.heightOf(style, scaler, size: size);
         final seats = me.seats;
@@ -247,13 +257,14 @@ class PendingNames extends StatelessWidget {
                 scaler,
                 state: seat.id == me.playerId ? TagState.plain : states[i],
                 size: size,
+                note: note,
               ),
               width,
             ),
         ];
         final lines = linesOf(widths, width, size.gap);
         final whole = math.max(
-          roomFor(me, width, style, scaler, size: size),
+          roomFor(me, width, style, scaler, size: size, note: note),
           heightOf(lines.length, style, scaler, size: size),
         );
         final drawn = lines.length * (tall + size.down) - size.down;
