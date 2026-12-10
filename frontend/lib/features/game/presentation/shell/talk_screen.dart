@@ -10,7 +10,6 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/night/story_plan.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
-import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -78,13 +77,13 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// deck in play (a tap or a hold on a pile opens the role; it alone scrolls
 /// where it must), then "My night" sealed at the board's foot, its night
 /// shown on the board, from the top, only while it is held ([MyNightPanel]);
-/// on the cobbles every player as a name tag ([PendingNames], in seat order,
-/// small on a phone too short for them full) on the rows over the one amber
-/// "Ready to vote", which is "✓ Ready" once tapped, as done is everywhere,
-/// tapped again to take it back, never locked. Who is not ready yet is on the
-/// tags themselves: lifted and named while still to go, a green seal once
-/// ready, yours too. Only where the server did not say who is pending are
-/// the tags plain and the count under the button's words.
+/// on the cobbles every player as a seal ([PendingNames], in seat order) on
+/// the rows over the one amber "Ready to vote", which is "✓ Ready" once
+/// tapped, as done is everywhere, tapped again to take it back, never
+/// locked. Who is not ready yet is on the seals themselves: raised paper
+/// while still to go, green wax once ready, yours too; a tap on one shows
+/// the name. Only where the server did not say who is pending are the seals
+/// plain and the count under the button's words.
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.ready]).
@@ -167,12 +166,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
       topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
       fitsHeight: true,
       minBodyHeight: least,
-      foot: Builder(
-        builder: (context) => _foot(context, me, _sizeOf(context, me, least)),
-      ),
+      foot: _foot(me),
       body: LayoutBuilder(
         builder: (context, box) {
-          assert(_asReckoned(context, me, box.maxHeight, least));
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -222,43 +218,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
         NightRail.widthOf(context, me.deck);
     return StoryPlan.slipOf(context, NightStory.of(me.report), width).height +
         2 * Space.sm;
-  }
-
-  static TagSize _sizeOf(BuildContext context, GameMe me, double least) =>
-      PendingNames.squareSizeOf(
-        context,
-        me,
-        least: least,
-        title: TalkCopy.headline,
-        labels: [_label(me)],
-        always: true,
-      );
-
-  static double _bodyAt(BuildContext context, GameMe me, TagSize size) =>
-      PendingNames.squareBodyAt(
-        context,
-        me,
-        size,
-        title: TalkCopy.headline,
-        labels: [_label(me)],
-        always: true,
-      );
-
-  /// Whether the [body] laid out is the one [_sizeOf] reckoned (a notice
-  /// aside): where it is not, the reckoning has drifted from the parts and
-  /// the tags would open at the wrong size.
-  bool _asReckoned(BuildContext context, GameMe me, double body, double least) {
-    if (widget.notSent && widget.onTryAgain != null) return true;
-    final reckoned = math.max(
-      least,
-      _bodyAt(context, me, _sizeOf(context, me, least)),
-    );
-    if ((reckoned - body).abs() < 0.5) return true;
-    throw FlutterError(
-      'TalkScreen: the body is $body tall, the tags were sized for '
-      '$reckoned. Fix: keep ClockBanner.heightOf, SquareFoot.heightOf and '
-      'PrimaryButton.leastFor true to what they draw.',
-    );
   }
 
   /// The deck, and the night order beside it where it fits; held, My night
@@ -327,9 +286,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
   static Words _label(GameMe me) =>
       (me.ready ?? false) ? CommonCopy.readyDone : TalkCopy.readyToVote;
 
-  /// On the cobbles: the tags, and under them the one button, with the
-  /// count under its words where the tags do not say it.
-  Widget _foot(BuildContext context, GameMe me, TagSize size) {
+  /// On the cobbles: the seals, and under them the one button, with the
+  /// count under its words where the seals do not say it.
+  Widget _foot(GameMe me) {
     final progress = me.progress;
     final ready = me.ready ?? false;
     final count = progress == null || PendingNames.shows(me)
@@ -340,12 +299,14 @@ class _TalkViewState extends ConsumerState<TalkView> {
             label: _label(me),
             detail: count,
             roomForDetail: !PendingNames.shows(me),
+            roomForMark: true,
             onPressed: widget.onReady,
           )
         : PrimaryButton(
             label: _label(me),
             detail: count,
             roomForDetail: !PendingNames.shows(me),
+            roomForMark: true,
             onPressed: widget.onReady,
           );
     return SquareFoot(
@@ -356,7 +317,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
               onAction: widget.onTryAgain,
             )
           : null,
-      tags: PendingNames(me, gone: widget.gone, always: true, size: size),
+      tags: PendingNames(me, gone: widget.gone, always: true),
       action: button,
     );
   }

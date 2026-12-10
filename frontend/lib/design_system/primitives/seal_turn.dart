@@ -7,24 +7,25 @@ import 'you_seal.dart';
 
 /// Where a player is in a stage the table waits on (04, 08, 09).
 enum TagState {
-  /// No stage waits, or the server did not say who is done: the tag at rest.
+  /// No stage waits, or the server did not say who is done: the seal at
+  /// rest.
   plain,
 
-  /// Still to go: the tag lifted, the eye goes to it.
+  /// Still to go: the paper disc raised, the eye goes to it.
   pending,
 
-  /// Done: the green seal alone, yours too.
+  /// Done: stamped to green wax, yours too.
   done,
 
-  /// Left the table while it waited: the tag torn and gone grey, the name
-  /// kept and "left" after it (`PaperParts.gonePaper`).
+  /// Left the table while it waited: the disc torn and gone grey
+  /// (`PaperParts.gonePaper`).
   gone,
 }
 
-/// [child] folding into a seal of green wax pressed with [token] ([size]
-/// across) when [sealed], with the skin's settle and a small squash
-/// (`PaperParts.sealSquash`); the seal opening back into it when not. A
-/// done player's mark on their name tag (04, 08, 09).
+/// [child] stamped to a seal of green wax pressed with [token] ([size]
+/// across) when [sealed], in place, in [Motion.stamp] with a small
+/// squash (`PaperParts.sealSquash`); the wax lifting back off it when not.
+/// A done player's seal (`PlayerSeal`, 04, 08, 09).
 class SealTurn extends StatelessWidget {
   const SealTurn({
     super.key,
@@ -43,7 +44,7 @@ class SealTurn extends StatelessWidget {
   Widget build(BuildContext context) {
     final parts = context.skin.parts;
     return AnimatedSwitcher(
-      duration: Motion.within(context, Motion.settle),
+      duration: Motion.within(context, Motion.stamp),
       switchInCurve: Motion.curve,
       switchOutCurve: Motion.curve,
       layoutBuilder: (current, previous) => Stack(
@@ -68,7 +69,7 @@ class SealTurn extends StatelessWidget {
   }
 }
 
-/// A tag folding into its seal, or the seal coming out of it: squashed to
+/// A disc stamped to its seal, or the seal lifting off it: squashed to
 /// [squash] of its height and faded at the start of [fold], whole at its end.
 /// Whole, it is drawn as it is, with no layer of its own; its [child] is
 /// kept across, so nothing in it starts over.

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/pending_names.dart';
 
@@ -11,7 +12,7 @@ int _id(GameMe me, String name) =>
     me.seats.firstWhere((seat) => seat.name == name).id;
 
 void main() {
-  group('the tags say who is done', () {
+  group('the seals say who is done', () {
     test('from the stage\'s first moment, nobody done yet', () {
       final me = _me(sheet.recordedMe('me_discussion_choose_seer'));
       expect(PendingNames.shows(me), isTrue);
@@ -24,7 +25,7 @@ void main() {
       }
     });
 
-    test('with only you done: your seal, every other name', () {
+    test('with only you done: yours wax, every other paper', () {
       final me = _me(sheet.recordedMe('me_talk_ready'));
       expect(PendingNames.shows(me), isTrue);
       expect(PendingNames.stateOf(me, me.playerId), TagState.done);
@@ -37,7 +38,7 @@ void main() {
       }
     });
 
-    test('once everyone is done, every tag a seal', () {
+    test('once everyone is done, every seal wax', () {
       final me = _me(
         sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), const {}),
       );
@@ -67,8 +68,8 @@ void main() {
     });
   });
 
-  group('each tag', () {
-    test('a seal when done, named while still to go, you among them', () {
+  group('each seal', () {
+    test('wax when done, paper while still to go, you among them', () {
       final me = _me(
         sheet.pendingOnly(sheet.recordedMe('me_discussion_choose_seer'), {
           sheet.ana.name,
@@ -86,7 +87,7 @@ void main() {
       expect(PendingNames.stateOf(me, _id(me, sheet.ben.name)), TagState.done);
     });
 
-    test('a seal for a practice player, whom the server plays at once', () {
+    test('wax for a practice player, whom the server plays at once', () {
       final json = sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {
         sheet.cleo.name,
       });
@@ -102,15 +103,15 @@ void main() {
       );
     });
 
-    test('as many to a line as fit, in seat order', () {
-      expect(PendingNames.linesOf([40, 50, 30, 60], 100, 4), [
-        [0, 1],
-        [2, 3],
-      ]);
-      expect(PendingNames.linesOf([120, 10], 100, 4), [
-        [0],
-        [1],
-      ]);
+    test('as many to a line as fit, the lines as even as they can be', () {
+      expect(PendingNames.linesOf(0, 360), isEmpty);
+      expect(PendingNames.linesOf(5, 360), [5]);
+      expect(PendingNames.linesOf(7, 336), [7]);
+      expect(PendingNames.linesOf(10, 336), [5, 5]);
+      expect(PendingNames.linesOf(9, 288), [5, 4]);
+      expect(PendingNames.linesOf(3, 10), [1, 1, 1]);
+      expect(PendingNames.roomFor(10, 336), 2 * PlayerSeal.cell);
+      expect(PendingNames.roomFor(5, 360), PlayerSeal.cell);
     });
   });
 

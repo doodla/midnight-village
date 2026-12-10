@@ -7,12 +7,13 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
@@ -76,31 +77,31 @@ void _expectGivenTo(WidgetTester tester, String name) {
 }
 
 /// The foot at rest after a vote is given: a check and "Voted", no button
-/// and no count (the tags say who is still to go).
+/// and no count (the seals say who is still to go).
 void _expectAtRest(WidgetTester tester) {
   expect(_phase(tester), ButtonPhase.done);
   expect(_button(tester), VoteCopy.voted);
   _noCount(tester);
 }
 
-/// How many players the tags say are done (rule 8).
+/// How many players the seals say are done (rule 8).
 int _done(WidgetTester tester) => tester
-    .widgetList<NameTag>(find.byType(NameTag))
+    .widgetList<PlayerSeal>(find.byType(PlayerSeal))
     .where((t) => t.state == TagState.done)
     .length;
 
-/// Where the tags say who is still to go, no count stands beside them.
+/// Where the seals say who is still to go, no count stands beside them.
 void _noCount(WidgetTester tester) => expect(
   find.textContaining(RegExp(r'\d+ of \d+')),
   findsNothing,
-  reason: 'the tags or the count, never both',
+  reason: 'the seals or the count, never both',
 );
 
 void main() {
   group('08 Talk', () {
     testWidgets('fed from /me/: the seconds left by the deadline, the title '
-        'spoken by the band, every player as a name tag, the deck, who is '
-        'ready on the tags (no count); "Ready to vote" the one amber action '
+        'spoken by the band, every player as a seal, the deck, who is '
+        'ready on the seals (no count); "Ready to vote" the one amber action '
         'and never locked', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -124,15 +125,12 @@ void main() {
         reason: 'drawn on the banner (the owner\'s option A)',
       );
       final parsed = GameMe.fromJson(me);
-      final tags = tester.widgetList<NameTag>(find.byType(NameTag));
+      final seals = tester.widgetList<PlayerSeal>(find.byType(PlayerSeal));
       expect(
-        tags.map((t) => t.name),
+        seals.map((t) => t.name),
         sheet.fiveSeats.map((s) => s.name),
-        reason: 'every player, in seat order',
+        reason: 'every player, in seat order, you in your own seat',
       );
-      expect(tags.where((t) => t.you).map((t) => t.name), [
-        parsed.seats.singleWhere((s) => s.id == parsed.playerId).name,
-      ]);
       expect(find.byType(DeckPile), findsNWidgets(parsed.deck.length));
 
       _noCount(tester);
@@ -497,7 +495,7 @@ void main() {
         expect(_done(tester), 1);
         expect(
           tester
-              .widgetList<NameTag>(find.byType(NameTag))
+              .widgetList<PlayerSeal>(find.byType(PlayerSeal))
               .firstWhere((t) => t.state == TagState.done)
               .name,
           'Ben',
@@ -776,8 +774,8 @@ void main() {
         final size = '${width.toInt()} x ${height.toInt()}, text x$scale';
         // Ten long names on the narrowest phone are more than the board
         // holds: it scrolls there, and its end comes into view whole. Held,
-        // My night takes the deck's place, nothing faded; there, under the
-        // tags' rows on the shelf, the night scrolls too, nothing cut.
+        // My night takes the deck's place, nothing faded; where it is more
+        // than that room, the night scrolls too, nothing cut.
         final scrolls = width < 360 && label != 'five';
         Future<ShellSetup> pump(WidgetTester tester) async {
           tester.view.physicalSize = Size(width, height);
@@ -823,14 +821,16 @@ void main() {
             matching: find.byType(RichText),
           );
           expect(words, findsWidgets);
-          if (scrolls) {
-            expect(
-              find.descendant(
+          // The night scrolls only where it is more than its room: then
+          // nothing in it is cut; else every word is above the note.
+          final nightScrolls = find
+              .descendant(
                 of: find.byType(NightStoryView),
                 matching: find.byType(FadingScroll),
-              ),
-              findsOneWidget,
-            );
+              )
+              .evaluate()
+              .isNotEmpty;
+          if (nightScrolls) {
             expect(truncatedText(tester), isEmpty);
           } else {
             for (final element in words.evaluate()) {
@@ -846,15 +846,15 @@ void main() {
         });
 
         testWidgets('$label, $size: put away, every pile of the deck is '
-            'whole above the note and every name tag whole between the note '
+            'whole above the note and every seal whole between the note '
             'and the button, none faded', (tester) async {
           final s = await pump(tester);
           final note = tester.getRect(find.byType(SealedNote));
           final button = tester.getRect(find.byType(PrimaryButton).last);
           final parsed = GameMe.fromJson(me());
           expect(find.byType(DeckPile), findsNWidgets(parsed.deck.length));
-          expect(find.byType(NameTag), findsNWidgets(parsed.seats.length));
-          for (final element in find.byType(NameTag).evaluate()) {
+          expect(find.byType(PlayerSeal), findsNWidgets(parsed.seats.length));
+          for (final element in find.byType(PlayerSeal).evaluate()) {
             final rect = tester.getRect(
               find.byElementPredicate((e) => e == element),
             );

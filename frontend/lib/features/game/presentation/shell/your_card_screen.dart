@@ -33,11 +33,10 @@ import 'tag_shelf.dart';
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's
 /// outbox and shows "Ready ✓". On the rows over the button, every player's
-/// name tag in seat order ([TagShelf]): lifted, named, for each still to
-/// look, a green seal for each one ready, yours too.
-/// Their room is kept from
-/// the start, so the card is one size all through the stage and the button
-/// is in one place. Where the server did not
+/// seal in seat order ([TagShelf]): raised paper for each still to look,
+/// green wax for each one ready, yours too; a tap on one shows the name.
+/// Their room is kept from the start, so the card is one size all through
+/// the stage and the button is in one place. Where the server did not
 /// say who is pending, plain pips under the button count instead. The time
 /// left (the table's `card_look_seconds`, by the server's deadline) is on the
 /// clock banner in every state; a `/me/` with no deadline draws no number
@@ -146,43 +145,38 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           startedAt: me.stageStartedAt,
         ),
       ),
-      body: LayoutBuilder(
-        builder: (context, box) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TagShelf.underCard,
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                // The card takes the whole room between the title and the
-                // foot (the face's portrait is as large as that allows); it
-                // is the screen's board, which stands first at the nightfall.
-                builder: (context, room) => Center(
-                  child: ChangePart(
-                    name: ScreenPart.board,
-                    child: _card(
-                      me,
-                      math.min(room.maxWidth, HeldFace.maxWidth),
-                      room.maxHeight,
-                    ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TagShelf.underCard,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              // The card takes the whole room between the title and the
+              // foot (the face's portrait is as large as that allows); it
+              // is the screen's board, which stands first at the nightfall.
+              builder: (context, room) => Center(
+                child: ChangePart(
+                  name: ScreenPart.board,
+                  child: _card(
+                    me,
+                    math.min(room.maxWidth, HeldFace.maxWidth),
+                    room.maxHeight,
                   ),
                 ),
               ),
             ),
-            if (tagged)
-              ChangePart(
-                name: ScreenPart.foot,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TagShelf.underCard,
-                  children: [
-                    if (unsent) _notSent(),
-                    _foot(context, me, box.maxHeight),
-                  ],
-                ),
+          ),
+          if (tagged)
+            ChangePart(
+              name: ScreenPart.foot,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TagShelf.underCard,
+                children: [if (unsent) _notSent(), _foot(me)],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
       actionGap: Space.lg,
       actions: [
@@ -202,28 +196,16 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     );
   }
 
-  /// Every label [_button] says, for the room it keeps.
-  static const _labels = [
-    CardCopy.ready,
-    CardCopy.readyLocked,
-    CommonCopy.readyDone,
-  ];
-
   Widget _notSent() => Notice(
     message: BannerCopy.notSent,
     action: BannerCopy.tryAgain,
     onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
   );
 
-  /// The tags over the button ([TagShelf]), at the one size a [body] this
-  /// tall holds with every name drawn ([PendingNames.sizeIn]).
-  Widget _foot(BuildContext context, GameMe me, double body) => TagShelf(
+  /// The seals over the button ([TagShelf]).
+  Widget _foot(GameMe me) => TagShelf(
     me,
     gone: PendingNames.goneOf(me, widget.game.presence),
-    size: PendingNames.sizeIn(
-      body,
-      (size) => TagShelf.leastLook(context, me, size: size, labels: _labels),
-    ),
     button: _button(me),
   );
 

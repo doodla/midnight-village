@@ -2,17 +2,17 @@
 // of the talk (seven: a recorded nine with two gone), on three phones at
 // text 1, 1.3 and 1.6, drawn on the real fonts and measured from the real
 // render boxes as painted (a turned card by its turned corners). Nothing is
-// cut; no pile of the deck lies on another or on a tag (a scrolling board
-// clips the piles past its window); no tag on another;
-// the deck lies inside the board, the tags on the cobbles over the button
+// cut; no pile of the deck lies on another or on a seal (a scrolling board
+// clips the piles past its window); no seal on another;
+// the deck lies inside the board, the seals on the cobbles over the button
 // (the pinned foot, never under the body's fade; the band and board scroll
 // to the note on a short phone at large text); the note, the
 // button and the clock lie on the screen and apart; the note and the button
 // are each at least 48 to touch; portraits are never below what reads as a
 // face (the skin's least): the cards become name-only first, before the board
 // ever scrolls; where the board holds too much (a short phone, large text) it
-// scrolls and its end comes into view whole; every player has a tag, and only
-// this phone's carries the seal. And My night held, every night's picture story
+// scrolls and its end comes into view whole; every player has a seal. And My
+// night held, every night's picture story
 // (story_samples.dart) on the same phones and text sizes: nothing cut, no
 // card on another or on the slip, the story inside its room (scrolling where
 // it must, its end coming into view whole), never on the note.
@@ -22,7 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -207,17 +207,15 @@ void main() {
           await tester.pump();
           expect(truncatedText(tester), isEmpty);
 
-          final tags = tester.widgetList<NameTag>(find.byType(NameTag));
-          expect(tags.length, players);
-          expect(tags.where((t) => t.you).length, 1);
+          expect(find.byType(PlayerSeal), findsNWidgets(players));
           expect(find.byType(DeckPile), findsNWidgets(me.deck.length));
 
           final screen = Offset.zero & size;
           final board = tester.getRect(find.byType(SquareBoard));
           final piles = _all(find.byType(DeckPile));
-          final names = _all(find.byType(NameTag));
+          final names = _all(find.byType(PlayerSeal));
           _apart(piles, piles, 'pile on pile', same: true);
-          _apart(names, names, 'tag on tag', same: true);
+          _apart(names, names, 'seal on seal', same: true);
           final scrollable = find.descendant(
             of: find.byType(SquareBoard),
             matching: find.byType(Scrollable),
@@ -235,7 +233,7 @@ void main() {
           _apart(
             scrolls ? [for (final p in piles) p.intersect(board)] : piles,
             names,
-            'pile on tag',
+            'pile on seal',
           );
           // The rule: portraits below what reads as a face are not drawn at
           // all, the cards become name-only; and they do before the board

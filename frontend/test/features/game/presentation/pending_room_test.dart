@@ -2,9 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
+import 'package:midnight_village/features/game/presentation/shell/pending_names.dart';
 
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
@@ -56,22 +58,14 @@ Future<(Rect, Rect)> _placesOf(
   return places;
 }
 
-List<NameTag> _tags(WidgetTester tester) =>
-    tester.widgetList<NameTag>(find.byType(NameTag)).toList();
+List<PlayerSeal> _seals(WidgetTester tester) =>
+    tester.widgetList<PlayerSeal>(find.byType(PlayerSeal)).toList();
 
-Rect _rectOf(WidgetTester tester, NameTag tag) =>
-    tester.getRect(find.byWidget(tag));
-
-/// The size [tag]'s name is drawn at, text scale and all.
-double _drawn(WidgetTester tester, NameTag tag, double scale) {
-  final text = tester.widget<Text>(
-    find.descendant(of: find.byWidget(tag), matching: find.byType(Text)),
-  );
-  return text.style!.fontSize! * scale;
-}
+Rect _rectOf(WidgetTester tester, PlayerSeal seal) =>
+    tester.getRect(find.byWidget(seal));
 
 void main() {
-  // The tags keep one room all through a stage, the room of the whole
+  // The seals keep one room all through a stage, the room of the whole
   // table, so the board above them and the button under them never move as
   // players finish.
   const screens = {
@@ -106,14 +100,14 @@ void main() {
     }
   }
 
-  // 04, 08 and 09: the tags in seat order on the rows right over the button,
-  // none on it, the last row the same gap above it at every count.
+  // 04, 08 and 09: the seals in seat order on the rows right over the
+  // button, none on it.
   for (final (screen, sample) in [
     ('04', 'me_look_stage'),
     ('08', 'me_discussion_choose_seer'),
     ('09', 'me_voting_unpicked'),
   ]) {
-    testWidgets('$screen at five on a 360x640 phone: the tags in seat order '
+    testWidgets('$screen at five on a 360x640 phone: the seals in seat order '
         'on the rows right over the button', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
@@ -122,9 +116,11 @@ void main() {
       final shell = await ShellSetup.pump(tester, me);
       await shell.settle(tester);
       final button = tester.getRect(find.byType(PrimaryButton));
-      final tags = _tags(tester);
-      expect(tags, hasLength(5));
-      final rects = {for (final tag in tags) tag.name: _rectOf(tester, tag)};
+      final seals = _seals(tester);
+      expect(seals, hasLength(5));
+      final rects = {
+        for (final seal in seals) seal.name: _rectOf(tester, seal),
+      };
       final read = rects.keys.toList()
         ..sort((a, b) {
           final top = rects[a]!.top.compareTo(rects[b]!.top);
@@ -143,15 +139,15 @@ void main() {
     });
   }
 
-  // Only a fold slides the tags: a new phone size or text size puts each
-  // tag in its new place in the next frame.
+  // Nothing slides a seal: a new phone size or text size puts each seal in
+  // its new place in the next frame.
   for (final (screen, sample) in [
     ('04', 'me_look_stage'),
     ('08', 'me_discussion_choose_seer'),
     ('09', 'me_voting_unpicked'),
   ]) {
     testWidgets('$screen at ten: a new phone size or text size puts every '
-        'tag in its place at once', (tester) async {
+        'seal in its place at once', (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -163,54 +159,73 @@ void main() {
       await tester.pump();
       await tester.pump();
       final next = {
-        for (final tag in _tags(tester)) tag.name: _rectOf(tester, tag),
+        for (final seal in _seals(tester)) seal.name: _rectOf(tester, seal),
       };
       await shell.settle(tester);
-      for (final tag in _tags(tester)) {
-        expect(next[tag.name], _rectOf(tester, tag), reason: tag.name);
+      for (final seal in _seals(tester)) {
+        expect(next[seal.name], _rectOf(tester, seal), reason: seal.name);
       }
       await shell.close(tester);
     });
   }
 
-  // One size for every tag on a screen: 16 where every name drawn at 16
-  // fits, 14 on a phone too short for that, never smaller; and the name is
-  // drawn at that size, not set smaller again.
+  // One size for every seal in every state, and the shelf's room set by
+  // the number of players and the width alone: the same at every text size,
+  // whoever is done.
   for (final screen in screens.keys) {
-    testWidgets('$screen at ten with long names: every tag at 14 on a '
-        '360x640 phone, at 16 on a 412x915 one, drawn so', (tester) async {
-      addTearDown(tester.view.reset);
+    testWidgets('$screen at ten: every seal one size, done or not, the '
+        'shelf one room at every text size', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
-      for (final (phone, size, drawn) in [
-        (const Size(360, 640), TagSize.small, 14.0),
-        (const Size(412, 915), TagSize.full, 16.0),
-      ]) {
-        tester.view.physicalSize = phone;
-        final shell = await ShellSetup.pump(
-          tester,
-          _withPending(screens[screen]!.last, 9),
-        );
-        await shell.settle(tester);
-        final tags = _tags(tester);
-        expect(tags.map((t) => t.size).toSet(), {size}, reason: '$phone');
-        for (final tag in tags.where((t) => t.state == TagState.pending)) {
-          expect(
-            _drawn(tester, tag, 1),
-            drawn,
-            reason: '${tag.name} on $phone',
+      addTearDown(tester.view.reset);
+      final rooms = <String, Size>{};
+      for (final textScale in [1.0, 1.6]) {
+        for (final count in [0, 1, 9]) {
+          final shell = await ShellSetup.pump(
+            tester,
+            _withPending(screens[screen]!.last, count),
+            textScale: textScale,
           );
+          await shell.settle(tester);
+          final why = '$count to go at text x$textScale';
+          final seals = _seals(tester);
+          expect(seals, hasLength(10), reason: why);
+          for (final seal in seals) {
+            expect(
+              tester.getSize(find.byWidget(seal)),
+              const Size.square(PlayerSeal.cell),
+              reason: '${seal.name}, $why',
+            );
+            expect(
+              tester.getSize(
+                find.descendant(
+                  of: find.byWidget(seal),
+                  matching: find.byType(SealTurn),
+                ),
+              ),
+              const Size.square(PlayerSeal.size),
+              reason: '${seal.name}, $why',
+            );
+          }
+          final shelf = tester.getSize(find.byType(PendingNames));
+          expect(
+            shelf.height,
+            PendingNames.roomFor(10, shelf.width),
+            reason: why,
+          );
+          rooms[why] = shelf;
+          await shell.close(tester);
         }
-        await shell.close(tester);
       }
+      expect(rooms.values.toSet(), hasLength(1), reason: '$rooms');
     });
   }
 
-  // Every name still to go is on the screen whole at the narrowest phone
-  // and the largest text: no tag is a sigil alone, over 04's card, on 08's
-  // board, or under the button.
+  // Every seal is on the screen whole at the narrowest phone and the
+  // largest text: none over 04's card, on 08's board, or under the button.
   for (final screen in screens.keys) {
-    testWidgets('$screen at ten with long names at 360x640: every name still '
-        'to go whole, over the button', (tester) async {
+    testWidgets('$screen at ten at 360x640: every seal whole, between the '
+        'board and the button', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -222,15 +237,13 @@ void main() {
         );
         await shell.settle(tester);
         final screenRect = Offset.zero & const Size(360, 640);
-        final tags = _tags(tester);
-        expect(tags, hasLength(10), reason: 'text x$textScale');
-        final named = tags.where((t) => t.state == TagState.pending).toList();
-        expect(named, hasLength(9), reason: 'text x$textScale');
+        final seals = _seals(tester);
+        expect(seals, hasLength(10), reason: 'text x$textScale');
         final board = _seen(tester, ScreenPart.board);
         final button = tester.getRect(find.byType(PrimaryButton));
-        for (final tag in named) {
-          final rect = _rectOf(tester, tag);
-          final why = '${tag.name} at text x$textScale';
+        for (final seal in seals) {
+          final rect = _rectOf(tester, seal);
+          final why = '${seal.name} at text x$textScale';
           expect(screenRect.intersect(rect), rect, reason: why);
           expect(rect.top, greaterThanOrEqualTo(board.bottom), reason: why);
           expect(rect.bottom, lessThanOrEqualTo(button.top), reason: why);
@@ -239,6 +252,35 @@ void main() {
       }
     });
   }
+
+  // 09: the shelf takes only its seals' room, so the ballot keeps room to
+  // choose in at the narrowest phone and the largest text: four rows whole
+  // at least.
+  testWidgets('09 at ten at 360x640 and text x1.6: at least four ballot '
+      'rows whole on the screen', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final shell = await ShellSetup.pump(
+      tester,
+      _withPending('me_voting_unpicked', 9),
+      textScale: 1.6,
+    );
+    await shell.settle(tester);
+    final slips = find.byType(VoteSlip);
+    final window = tester.getRect(
+      find.ancestor(of: slips.first, matching: find.byType(Scrollable)).first,
+    );
+    final whole = [
+      for (final slip in slips.evaluate())
+        if (tester.getRect(find.byWidget(slip.widget)) case final row
+            when row.top >= window.top - 0.5 &&
+                row.bottom <= window.bottom + 0.5)
+          row,
+    ];
+    expect(whole.length, greaterThanOrEqualTo(4));
+    await shell.close(tester);
+  });
 
   // 09: the rows are for choosing only; who has voted is on the shelf, so
   // a row keeps its look, its size and its place whoever has voted.

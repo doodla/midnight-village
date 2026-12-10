@@ -54,6 +54,7 @@ class PrimaryButton extends StatefulWidget {
     this.rises = false,
     this.detail,
     this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onLockedTap = null,
        reason = null,
        slot = false,
@@ -67,6 +68,7 @@ class PrimaryButton extends StatefulWidget {
     this.size = ButtonSize.regular,
     this.detail,
     this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onLockedTap = null,
        reason = null,
        icon = null,
@@ -92,6 +94,7 @@ class PrimaryButton extends StatefulWidget {
        slot = false,
        detail = null,
        roomForDetail = false,
+       roomForMark = false,
        _phase = ButtonPhase.waiting;
 
   /// A gate, locked: a tap calls [onLockedTap] (replay the cue) and does not
@@ -105,6 +108,7 @@ class PrimaryButton extends StatefulWidget {
     this.slot = false,
     this.detail,
     this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onPressed = null,
        reason = null,
        busy = false,
@@ -125,6 +129,7 @@ class PrimaryButton extends StatefulWidget {
        slot = false,
        detail = null,
        roomForDetail = false,
+       roomForMark = false,
        _phase = ButtonPhase.quiet;
 
   /// After the action: [label] says the state, and it stays disabled.
@@ -134,6 +139,7 @@ class PrimaryButton extends StatefulWidget {
     this.size = ButtonSize.regular,
     this.detail,
     this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onPressed = null,
        icon = null,
        onLockedTap = null,
@@ -154,40 +160,6 @@ class PrimaryButton extends StatefulWidget {
   /// no such glyph, so it is drawn as an icon after the words, the same on
   /// every phone (a device's fallback font would draw its own).
   static const checkMark = ' ✓';
-
-  /// The least a [size] button takes on this phone to set each of [labels]
-  /// on one line, check and all, padded as drawn: where a row has the
-  /// button beside other things (04's tags), every label it will say fits.
-  /// With [detail], the room for a detail's line under it too
-  /// ([roomForDetail]).
-  static Size leastFor(
-    BuildContext context,
-    Iterable<Words> labels, {
-    ButtonSize size = ButtonSize.regular,
-    bool detail = false,
-  }) {
-    final style = size.label(context.skin.typography);
-    final mark = _markOf(context, style);
-    var width = 0.0;
-    var height = 0.0;
-    for (final label in labels) {
-      final marked = label.endsWith(checkMark);
-      final line = _lineOf(
-        context,
-        marked ? label.substring(0, label.length - checkMark.length) : label,
-        style,
-      );
-      width = math.max(width, line.width + (marked ? mark + Space.xs : 0));
-      height = math.max(height, math.max(line.height, marked ? mark : 0));
-    }
-    if (detail) {
-      height = math.max(height, mark) + _detailLineOf(context);
-    }
-    return Size(
-      math.max(size.minWidth, width + 2 * Space.xl),
-      math.max(size.primaryHeight, height + 2 * Space.sm),
-    );
-  }
 
   /// The check's size beside a label set in [style] on this phone: dressed
   /// up the done mark is the paper's own (wax and a brush tick), larger.
@@ -243,8 +215,13 @@ class PrimaryButton extends StatefulWidget {
   /// As tall with a [detail] or none, with the check mark or none: the label
   /// stays centred and the screen above does not move when a detail or the
   /// mark comes and goes (09's vote at rest and its change, the count giving
-  /// way to the players' tags).
+  /// way to the players' seals).
   final bool roomForDetail;
+
+  /// As tall with the check mark or none, a detail's line aside: the screen
+  /// above does not move when the mark comes and goes (08 and 09 while the
+  /// seals say the count).
+  final bool roomForMark;
   final ButtonPhase _phase;
 
   ButtonPhase get phase => _phase;
@@ -553,9 +530,10 @@ class _PrimaryButtonState extends State<PrimaryButton> {
               ),
             ],
           );
-    if (!widget.roomForDetail) return shown;
+    if (!widget.roomForDetail && !widget.roomForMark) return shown;
     // The label's line as tall as with the mark, whether or not it shows,
-    // and a detail's line under it, whether or not there is one.
+    // and a detail's line under it, whether or not there is one, where
+    // that is kept too.
     final labelStyle = widget.size.label(context.skin.typography);
     final labelLine = math.max(
       PrimaryButton._lineOf(context, SpokenCopy.working, labelStyle).height,
@@ -563,7 +541,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     );
     return ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: labelLine + PrimaryButton._detailLineOf(context),
+        minHeight:
+            labelLine +
+            (widget.roomForDetail ? PrimaryButton._detailLineOf(context) : 0),
       ),
       child: Align(heightFactor: 1, child: shown),
     );

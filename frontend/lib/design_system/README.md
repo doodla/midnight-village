@@ -79,9 +79,9 @@ its line out.
   `countdown`, `cut_paper`, `cut_title`, `death_mark`, `deck_pile`, `deckle`, `deckle_parts`, `deckled_paper`, `dots`, `drawn`, `end_lantern`, `face_down_card`, `faint_art`, `fanned`, `finger_hold`,
   `fit_line`, `furled_scroll`, `hanging_lantern`, `hold_to_reveal`, `icon_action`, `lantern_pool`, `layered_art`, `mood`, `name_tag`, `night_rail`, `notice`, `nudge`, `one_light`, `panels`,
   `paper_banner`, `paper_card`, `paper_flip`, `paper_grain`, `paper_lantern`, `paper_light`, `paper_mark`, `paper_piece`, `paper_pin`, `paper_scrap`, `paper_seal`, `pending`, `player_row`,
-  `player_token`, `primary_button`, `primary_button_kinds`, `progress_pips`, `qr_picture`, `role_card`, `role_rules`, `role_sheet_body`, `rule`, `scene_switcher`, `scrap_label`, `screen_frame`,
-  `screen_frame_layout`, `screen_lantern`, `seal_turn`, `sealed_note`, `secondary_button`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `square_foot`, `story_card`,
-  `tag_chip`, `text_action`, `text_backing`, `tilted_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`, `you_tag`
+  `player_seal`, `player_token`, `primary_button`, `primary_button_kinds`, `progress_pips`, `qr_picture`, `role_card`, `role_rules`, `role_sheet_body`, `rule`, `scene_switcher`, `scrap_label`,
+  `screen_frame`, `screen_frame_layout`, `screen_lantern`, `seal_turn`, `sealed_note`, `secondary_button`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `square_foot`,
+  `story_card`, `tag_chip`, `text_action`, `text_backing`, `tilted_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`, `you_tag`
 - `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`
 - `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`

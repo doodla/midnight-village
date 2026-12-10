@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/art_precache.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
@@ -168,9 +168,9 @@ void main() {
                 reason: '$where: a pile is drawn before its portrait',
               );
               expect(
-                _blank(tester, find.byType(NameTag)),
+                _blank(tester, find.byType(PlayerSeal)),
                 isEmpty,
-                reason: '$where: a tag is drawn before its sigil',
+                reason: '$where: a seal is drawn before its sigil',
               );
             }
           }
@@ -224,7 +224,7 @@ void main() {
     );
     for (var frame = 0; ; frame++) {
       if (_blank(tester, find.byType(DeckPile)).isEmpty &&
-          _blank(tester, find.byType(NameTag)).isEmpty) {
+          _blank(tester, find.byType(PlayerSeal)).isEmpty) {
         break;
       }
       expect(frame, lessThan(2000), reason: 'the talk never became whole');

@@ -102,10 +102,10 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
 /// and the plaque rests as a check and how many have voted (this phone's
 /// own counted at once). The rows are for choosing only: who has voted is
-/// on the shelf over the plaque, as on 04 and 08 ([PendingNames]: your seal
-/// first, a green seal for each player who has voted, a lifted tag for each
-/// still to vote, never whom anyone chose), and while it says it the plaque
-/// has no count. A player who left keeps a plain row. Every other row stays
+/// on the shelf over the plaque, as on 04 and 08 ([PendingNames]: a seal
+/// for every player in seat order, green wax for each who has voted, raised
+/// paper for each still to vote, a tap on one showing the name, never whom
+/// anyone chose), and while it says it the plaque has no count. A player who left keeps a plain row. Every other row stays
 /// a button: a tap lifts it, nothing is sent, and the plaque says "Change to
 /// {name}"; given, the seal moves there. A tap on the sealed row puts the change down. In a
 /// first vote the slips nudge once, in a wave. A pick ticks and a vote
@@ -235,17 +235,7 @@ class _VoteViewState extends State<VoteView> {
                   )
                 : null,
             tags: PendingNames.shows(me)
-                ? PendingNames(
-                    me,
-                    gone: widget.gone,
-                    size: PendingNames.squareSizeOf(
-                      context,
-                      me,
-                      least: context.skin.parts.squareLeastBoard,
-                      title: VoteCopy.headline,
-                      labels: const [VoteCopy.pickName, VoteCopy.voted],
-                    ),
-                  )
+                ? PendingNames(me, gone: widget.gone)
                 : null,
             action: _plaque(count, others, pick, given),
           ),
@@ -307,6 +297,7 @@ class _VoteViewState extends State<VoteView> {
       return PrimaryButton.done(
         label: count ?? VoteCopy.voted,
         roomForDetail: !PendingNames.shows(widget.me),
+        roomForMark: true,
       );
     }
     if (pick == null) {
@@ -314,6 +305,7 @@ class _VoteViewState extends State<VoteView> {
         label: VoteCopy.pickName,
         detail: count,
         roomForDetail: !PendingNames.shows(widget.me),
+        roomForMark: true,
         onLockedTap: _replay.replay,
       );
     }
@@ -327,6 +319,7 @@ class _VoteViewState extends State<VoteView> {
         label: words.fill({'name': name}),
         detail: count,
         roomForDetail: !PendingNames.shows(widget.me),
+        roomForMark: true,
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap
           // the phone declines.

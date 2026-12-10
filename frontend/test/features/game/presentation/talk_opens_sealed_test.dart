@@ -12,9 +12,10 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/paper_light.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/you_seal.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
@@ -95,15 +96,14 @@ final _sealed = SameForEveryRole(
       drawnFor: (w) => w is ArtPicture ? w.image.path : null,
     ),
     'their seat': Volatile(
-      'the player\'s own name tag carries their seal and folds into a green '
-      'seal once they are ready: whose phone it is, where they sit at the '
-      'table',
+      'the player\'s own seal, stamped to green wax once they are ready, '
+      'sits in their seat: whose phone it is, where they sit at the table',
       read: () {
         final me = _talkAt(_talk)?.me;
         return me?.seats.where((s) => s.id == me.playerId).firstOrNull?.name;
       },
-      drawnFor: (w) => w is NameTag ? w.name : null,
-      // Folded, the whole tag is masked: where it sits differs by seat, not role.
+      drawnFor: (w) => w is PlayerSeal ? w.name : null,
+      // Stamped, the whole seal is masked: where it sits differs by seat, not role.
       shownBy: (w) =>
           w is YouSeal || w is WaxSeal || (w is SealTurn && w.sealed),
       cast: (e) => e.widget is SealTurn

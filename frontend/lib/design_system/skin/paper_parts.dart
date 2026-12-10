@@ -96,7 +96,6 @@ class PaperParts {
     this.squareButtonWidest = 264,
     this.squareLeastBody = 380,
     this.squareLeastBoard = 260,
-    this.lookLeastCard = 385,
     this.railFace = 28,
     this.railRim = 2.5,
     this.railMoon = 16,
@@ -238,7 +237,7 @@ class PaperParts {
   final Color againStamp;
   final Color goneStamp;
 
-  /// The wax a player's tag is sealed with once they are done with a stage
+  /// The wax a player's seal is stamped to once they are done with a stage
   /// (04, 08, 09): a green of [againStamp]'s family, lighter and fuller, so
   /// done reads as good and stands off the board, never red (red says
   /// something is wrong). The mean of the wax, its shading kept (`WaxSeal`)
@@ -247,13 +246,14 @@ class PaperParts {
   final Color doneWax;
   final double doneRelief;
 
-  /// How far a name tag squashes as it folds into its seal (`NameTag`): its
-  /// height at the fold's middle, as a share of its own.
+  /// How far a player's seal squashes as it is stamped to wax
+  /// (`PlayerSeal`): its height at the stamp's middle, as a share of its own.
   final double sealSquash;
 
-  /// The paper of a player who left while the table waited (a name tag, a
-  /// vote slip): bone gone to ash, its edge torn, the name kept in the
-  /// paper's ink (6:1 on it). Torn and grey is gone; a seal is done.
+  /// The paper of a player who left while the table waited (their seal's
+  /// disc, the name tag a tap on it shows): bone gone to ash, its edge torn,
+  /// the sigil or the name kept in the paper's ink (6:1 on it). Torn and
+  /// grey is gone; wax is done.
   final Color gonePaper;
 
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
@@ -328,7 +328,7 @@ class PaperParts {
   final double squarePortraitStep;
 
   /// 08's spare height: the share above the deck (the rest is below it,
-  /// over the players' tags).
+  /// over the players' seals).
   final double squareSpareAbove;
 
   /// 08's one button's widest, on the cobbles, and the least height a
@@ -342,13 +342,6 @@ class PaperParts {
   /// board scroll together rather than squeeze the deck or the vote's rows
   /// away: [squareLeastBody] with the cobbles' height taken off.
   final double squareLeastBoard;
-
-  /// 04's card on the narrowest phone (360 wide) at the least its held
-  /// face sets every role's words at the reading floor: where the tags
-  /// at full under it would leave less, they are drawn small
-  /// (`TagShelf.leastLook`). The card is never scrolled; past that it
-  /// gives way.
-  final double lookLeastCard;
 
   /// 08's night order (`NightRail`): a role's disc at its widest (it only
   /// shrinks, never grows with the text), the paper rim round its face, the

@@ -455,12 +455,20 @@ const inventory = <PartEntry>[
         'a player\'s card pinned on the board: bone paper for a winner, dull for a loser (portrait darkened and drained), the Werewolf team\'s red, No one\'s night blue with the coiled rope for a portrait and no strip, a name header, a 4:3 portrait with the role on a strip across its foot, a little darker the further it is from the lantern, its shadow away from it and bigger when raised; the small older sepia card tucked behind its corner; the lantern\'s warm pool on the living winners (screen blend) with the two darkenings; the cobbles with a torn lip and a shadow thrown up onto the board',
   ),
   PartEntry(
+    'PlayerSeal',
+    'primitives/player_seal.dart',
+    part: PaperPart.disc,
+    plain: 'the player\'s sigil, a finger\'s room round it',
+    paper:
+        'a player on the shelf over the button (04, 08, 09), one size in every state: still to go, a raised disc of bone paper with their sigil in its ink; done, stamped in place to green wax with the sigil; left, the disc torn and grey; a tap shows their name over it',
+  ),
+  PartEntry(
     'NameTag',
     'primitives/name_tag.dart',
     part: PaperPart.scrap,
     plain: 'the player\'s sigil and their name, no paper',
     paper:
-        'a player in the square (08): a tag of bone paper set a hair off square, the player\'s sigil in a small disc (your own tag: your wax seal) and their name in the name face, set smaller rather than cut; not a button',
+        'a player\'s name popped up over their seal: a tag of bone paper set square and raised, the sigil printed in its ink and the name in the name face, set smaller rather than cut; left, torn and grey with "left" after the name; not a button',
   ),
   PartEntry(
     'DeckPile',
@@ -514,7 +522,7 @@ const notAComponent = <String, String>{
   'primitives/card_link.dart':
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
   'primitives/seal_turn.dart':
-      'part of the NameTag row: how a tag folds into its green seal',
+      'part of the PlayerSeal row: how a disc is stamped to green wax',
   'primitives/screen_frame_layout.dart':
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',
