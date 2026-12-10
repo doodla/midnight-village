@@ -775,6 +775,17 @@ class TheDescriptionIsJudgedByItsOwnRun(unittest.TestCase):
         code, said = self.run_main(["--description"], {**pull, "PR_BODY": self.SAID})
         self.assertEqual(code, 0, said)
 
+    def test_a_reminder_names_the_check_that_fails_and_a_pass_says_so(self):
+        _, said = self.run_main(["--description"], {})
+        self.assertIn('"PR description" check fails without the line', said)
+        self.assertNotIn("Backend Checks", said)
+        code, said = self.run_main(
+            ["--description"],
+            {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": self.SAID},
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("every line the list of breaks needs is there", said)
+
     def test_the_description_run_runs_no_break(self):
         code, said = self.run_main(
             ["--description"],

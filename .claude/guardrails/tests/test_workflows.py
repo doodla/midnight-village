@@ -667,11 +667,36 @@ def grab(pattern, text, group=1):
 
 
 def types_of(text):
-    """The `pull_request` event types of one workflow, as written."""
-    found = re.search(
-        r"(?m)^  pull_request:\n(?:    .*\n)*?    types:\s*\[(.*?)\]", text
-    )
-    return [w.strip() for w in found.group(1).split(",")] if found else []
+    """The `pull_request` event types of one workflow, in any YAML form (`[a, b]`, a list
+    wrapped over lines, or `- a` lines); a `types:` it cannot read fails, never reads as none."""
+    event = re.search(r"(?m)^  pull_request:[ \t]*\n((?:    .*\n|[ \t]*\n)*)", text)
+    if not event:
+        return []
+    lines = [ln.split("#", 1)[0].rstrip() for ln in event.group(1).splitlines()]
+    for n, line in enumerate(lines):
+        found = re.match(r"    types:\s*(.*)$", line)
+        if not found:
+            continue
+        rest = found.group(1)
+        if rest.startswith("["):
+            for more in lines[n + 1 :]:
+                if "]" in rest:
+                    break
+                rest += " " + more.strip()
+            closed = re.match(r"\[(.*?)\]\s*$", rest)
+            assert closed, f"cannot read `types:` of pull_request: {rest!r}"
+            return [w.strip() for w in closed.group(1).split(",") if w.strip()]
+        assert not rest, f"cannot read `types:` of pull_request: {rest!r}"
+        listed = []
+        for more in lines[n + 1 :]:
+            item = re.match(r"\s+- (\w+)\s*$", more)
+            if item:
+                listed.append(item.group(1))
+            elif more.strip():
+                break
+        assert listed, "cannot read `types:` of pull_request: it lists nothing"
+        return listed
+    return []
 
 
 def description_problems(name, text, readers, flagged=frozenset()):
@@ -773,6 +798,25 @@ class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
         self.assertEqual(len(problems), 2, problems)
         self.assertIn("rerun checks that cannot change", problems[0])
         self.assertIn("would fail on text a description edit cannot rerun", problems[1])
+
+    def test_the_event_types_are_read_in_every_form_and_an_unreadable_one_fails(self):
+        head = "on:\n  pull_request:\n    branches: [main]\n"
+        forms = {
+            "one line": "    types: [opened, edited]\n",
+            "wrapped": "    types: [opened,\n      edited]\n",
+            "wrapped with a comment": "    types: [opened, # new\n      edited]  # fix\n",
+            "block": "    types:\n      - opened\n      - edited\n",
+            "block at the key's indent": "    types:\n    - opened\n    - edited\n",
+            "block, a key after it": "    types:\n      - opened\n      - edited\n"
+            "  push:\n    branches: [main]\n",
+        }
+        for form, written in forms.items():
+            with self.subTest(form=form):
+                self.assertEqual(types_of(head + written), ["opened", "edited"])
+        self.assertEqual(types_of(head + "jobs:\n"), [])
+        for broken in ("    types: opened\n", "    types:\n    branches: [main]\n"):
+            with self.subTest(broken=broken), self.assertRaises(AssertionError):
+                types_of(head + broken)
 
     def test_prove_guards_reads_the_description_only_when_told_to(self):
         readers, flagged = {"prove-guards"}, {"prove-guards"}

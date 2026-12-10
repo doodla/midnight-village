@@ -233,7 +233,11 @@ def shrink_problems(now: dict, before: dict | None, body: str | None) -> list[st
     """What grew or went since the base, and is not named in the description."""
     if before and "error" in before:
         return [f"the base's list of breaks cannot be read: {before['error']}"]
-    hint = "" if body is not None else " (a pull request fails without the line)"
+    hint = (
+        ""
+        if body is not None
+        else ' (a pull request\'s "PR description" check fails without the line)'
+    )
     return [
         f"{move}: the description needs '- {Path(name).name}: <why>'{hint}"
         for name, move in shrink_moves(now, before)
@@ -265,7 +269,7 @@ def judge_description(now: dict, before: dict | None, env) -> int:
     for line in fails:
         print(f"prove-guards: FAIL {line}")
     if not (fails or says):
-        print("prove-guards: the list of breaks needs no line in the description.")
+        print("prove-guards: every line the list of breaks needs is there.")
     return 1 if fails else 0
 
 
