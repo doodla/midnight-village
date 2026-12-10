@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
+import '../../../../design_system/skin/end_art.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/teach/learned_store.dart';
@@ -64,6 +66,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
       notSent: widget.game.unsent.contains(OutboxLane.ready),
       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),
+      gone: PendingNames.goneOf(me, widget.game.presence),
     );
   }
 }
@@ -71,14 +74,15 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// 08 Talk as the square (the owner's choice, 23 November 2026): the clock
 /// banner (the owner chose A on the board, 28 November 2026: "A. The banner
 /// from the other screens (adds "The village wakes")"); on the board, the deck in
-/// play (a tap or a hold on a pile opens the role) and every player as a
-/// name tag; "My night" sealed at the board's foot, its night shown on the
-/// board, from the top, only while it is held ([MyNightPanel]); on the
-/// cobbles the one amber "Ready to vote" with how many are ready under its
-/// words, "Ready ✓" in navy once tapped, tapped again to take it back, never
-/// locked. Who is not ready yet is on the tags themselves ([PendingNames]):
-/// once they say it, a ready player's tag is sealed in green wax and one
-/// still to go stands raised, and the count leaves the button.
+/// play (a tap or a hold on a pile opens the role; it alone scrolls where it
+/// must), then every player as a name tag pinned under it ([PendingNames],
+/// in seat order), then "My night" sealed at the board's foot, its night shown
+/// on the board, from the top, only while it is held ([MyNightPanel]); on the
+/// cobbles the one amber "Ready to vote", "Ready ✓" in navy once tapped,
+/// tapped again to take it back, never locked. Who is not ready yet is on the
+/// tags themselves: lifted and named while still to go, a green seal once
+/// ready. Only where the server did not say who is pending are the tags
+/// plain and the count under the button's words.
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.ready]).
@@ -91,9 +95,13 @@ class TalkView extends ConsumerStatefulWidget {
     this.onMyNightSeen,
     this.notSent = false,
     this.onTryAgain,
+    this.gone = const {},
   });
 
   final GameMe me;
+
+  /// The players who left while the table waited (`PendingNames.goneOf`).
+  final Set<int> gone;
 
   /// What the clock counts down; null: the talk has no deadline (no number).
   final Countdown? clock;
@@ -148,7 +156,14 @@ class _TalkViewState extends ConsumerState<TalkView> {
       bleed: true,
       topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
       fitsHeight: true,
-      minBodyHeight: context.skin.parts.squareLeastBody,
+      minBodyHeight: PendingNames.leastBody(
+        context,
+        me,
+        always: true,
+        beside: _railLeast(context, me),
+        rail: NightRail.widthOf(context, me.deck),
+      ),
+      foot: _foot(context, me),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -159,38 +174,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, box) => Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _held
-                                  ? _panelOf(me)
-                                  : SquareBoard(
-                                      deck: me.deck,
-                                      seats: me.seats,
-                                      you: me.playerId,
-                                      sealedOf: (seat) =>
-                                          PendingNames.sealedOf(me, seat),
-                                    ),
-                            ),
-                            if (SquareBoard.drawsRail(
-                              context,
-                              deck: me.deck,
-                              seats: me.seats,
-                              room: box.biggest,
-                              rail: NightRail.widthOf(context, me.deck),
-                              held: _held,
-                            ))
-                              NightRail(
-                                deck: me.deck,
-                                you: _held ? me.dealt : null,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    Expanded(child: _boardAndRail(context, me)),
                     const SizedBox(height: Space.sm),
                     Center(child: _note(me, pressed: _held)),
                     const SizedBox(height: Space.md),
@@ -199,10 +183,90 @@ class _TalkViewState extends ConsumerState<TalkView> {
               ),
             ),
           ),
-          _foot(context, me),
         ],
       ),
     );
+  }
+
+  /// The deck (or My night held) over the tags. The night order stands
+  /// beside the deck where it keeps its least there with the tags across the
+  /// board's whole width under both; where it would not, it runs beside the
+  /// tags too. Either way the tags wrap as wide whether or not it is drawn,
+  /// so holding My night never moves a name.
+  Widget _boardAndRail(BuildContext context, GameMe me) => LayoutBuilder(
+    builder: (context, box) {
+      final rail = NightRail.widthOf(context, me.deck);
+      double tagsAcross(double width) =>
+          Space.sm + PendingNames.roomAcross(context, me, width, always: true);
+      final whole = tagsAcross(box.maxWidth - 2 * Space.sm);
+      final under =
+          rail == 0 ||
+          box.maxHeight - whole >= NightRail.leastHeightOf(context, me.deck);
+      final tags = under
+          ? whole
+          : tagsAcross(box.maxWidth - rail - 2 * Space.sm);
+      final drawn = SquareBoard.drawsRail(
+        context,
+        deck: me.deck,
+        room: Size(box.maxWidth, math.max(0, box.maxHeight - tags)),
+        rail: rail,
+        held: _held,
+      );
+      final side = Space.sm + (under || drawn ? 0 : rail / 2);
+      final names = Padding(
+        padding: EdgeInsets.fromLTRB(side, Space.sm, side, 0),
+        child: ChangePart(
+          name: ScreenPart.tag,
+          child: PendingNames(me, gone: widget.gone, always: true),
+        ),
+      );
+      final board = _held ? _panelOf(me) : SquareBoard(deck: me.deck);
+      final order = NightRail(deck: me.deck, you: _held ? me.dealt : null);
+      if (under) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: board),
+                  if (drawn) order,
+                ],
+              ),
+            ),
+            names,
+          ],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: board),
+                names,
+              ],
+            ),
+          ),
+          if (drawn) order,
+        ],
+      );
+    },
+  );
+
+  /// The board with the night order at its least beside the deck and the
+  /// tags: the rail, the note, the gaps round it, the frame.
+  static double _railLeast(BuildContext context, GameMe me) {
+    final rail = NightRail.leastHeightOf(context, me.deck);
+    if (rail == 0) return 0;
+    return SliceArt.frame.ends.vertical +
+        rail +
+        Space.sm +
+        SealedNote.heightOf(context, context.skin.typography.buttonLabel) +
+        Space.md;
   }
 
   /// The sealed note: held, the night shows on the board.
@@ -236,8 +300,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  /// On the cobbles: the one button, with the count under its words until
-  /// the tags on the board say it.
+  /// On the cobbles: the one button, with the count under its words where
+  /// the tags on the board do not say it.
   Widget _foot(BuildContext context, GameMe me) {
     final progress = me.progress;
     final ready = me.ready ?? false;

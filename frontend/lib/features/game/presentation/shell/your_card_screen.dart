@@ -30,17 +30,15 @@ import 'pending_names.dart';
 /// card face down, as large as the screen allows; holding it shows the role
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
 /// locked until the card has been turned on this phone in this stage (a
-/// tap on it replays the hold cue), then sends `ready` through the game's outbox and
-/// shows "Ready ✓". Under the button, how many have looked, as plain pips.
-/// Once this phone and one more are ready, every player's name tag
-/// ([PendingNames]) stands in the place of the button and the pips: sealed
-/// in green wax for each one ready (this phone's among them) and raised for
-/// each still to go. That place is as tall as the taller of the two from the
-/// start, so the card is one size before Ready and after (the held face's
-/// reading floor). The time left (the table's `card_look_seconds`, by the
-/// server's deadline) is on the clock banner in
-/// every state; a `/me/` with no deadline draws no number (the server has
-/// none: a table set to 0 has no look stage).
+/// tap on it replays the hold cue), then sends `ready` through the game's
+/// outbox and shows "Ready ✓". Over the button, every player's name tag
+/// ([PendingNames]), yours first: lifted, named, for each still to look, a
+/// green seal for each one ready. Their room is kept from the start, so the
+/// card is one size all through the stage. Where the server did not say who
+/// is pending, plain pips under the button count instead. The time left
+/// (the table's `card_look_seconds`, by the server's deadline) is on the
+/// clock banner in every state; a `/me/` with no deadline draws no number
+/// (the server has none: a table set to 0 has no look stage).
 ///
 /// While held, the card turns over where it is (a friendly game: no popup,
 /// no moving it out from under the thumb).
@@ -136,6 +134,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
       topScene: LayeredSceneId.nightVillage,
       topArtLayout: TopArtLayout.backdrop,
       fitsHeight: true,
+      minBodyHeight: PendingNames.leastLook(context, me),
       topSlot: ClockBanner(
         title: CardCopy.headline,
         countdown: stageCountdown(
@@ -164,6 +163,15 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
               ),
             ),
           ),
+          if (PendingNames.shows(me))
+            Padding(
+              padding: const EdgeInsets.only(top: PendingNames.underCard),
+              child: PendingNames(
+                me,
+                gone: PendingNames.goneOf(me, widget.game.presence),
+                yoursFirst: true,
+              ),
+            ),
         ],
       ),
       actionGap: Space.lg,
@@ -174,28 +182,17 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
             action: BannerCopy.tryAgain,
             onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
           ),
-        PendingNames(
-          me,
-          insteadShows: !((me.ready ?? false) && PendingNames.shows(me)),
-          instead: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: Space.lg,
-            children: [
-              _button(me),
-              if (progress != null)
-                ProgressPips(
-                  done: progress.done,
-                  total: progress.needed,
-                  label: CommonCopy.progress.fill({
-                    'd': progress.done,
-                    'n': progress.needed,
-                  }),
-                  centred: true,
-                ),
-            ],
+        _button(me),
+        if (progress != null && !PendingNames.shows(me))
+          ProgressPips(
+            done: progress.done,
+            total: progress.needed,
+            label: CommonCopy.progress.fill({
+              'd': progress.done,
+              'n': progress.needed,
+            }),
+            centred: true,
           ),
-        ),
       ],
     );
   }

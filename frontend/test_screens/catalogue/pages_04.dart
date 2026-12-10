@@ -28,6 +28,7 @@ final _pages04 = <ScreenEntry>[
       pumpYourCardTenOneLeft,
       scale: 1.6,
     ),
+    '-held-10-long': pumpYourCardHeldTenLong,
     '-ready-10-long': const _NoMain(_done, pumpYourCardTenLong),
     '-ready-10-long-x1.6': const _NoMain(
       _done,

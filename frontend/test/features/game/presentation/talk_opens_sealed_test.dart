@@ -91,14 +91,14 @@ final _sealed = SameForEveryRole(
       drawnFor: (w) => w is ArtPicture ? w.image.path : null,
     ),
     'their seat': Volatile(
-      'the player\'s own name tag carries their seal: whose phone it is, '
-      'where they sit at the table',
+      'the player\'s own name tag carries their seal, green once they are '
+      'ready: whose phone it is, where they sit at the table',
       read: () {
         final me = _talkAt(_talk)?.me;
         return me?.seats.where((s) => s.id == me.playerId).firstOrNull?.name;
       },
       drawnFor: (w) => w is NameTag ? w.name : null,
-      shownBy: (w) => w is YouSeal,
+      shownBy: (w) => w is YouSeal || w is WaxSeal,
     ),
   },
   noHold: const {

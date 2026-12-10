@@ -9,21 +9,16 @@ import 'board_pieces.dart';
 /// board ([BoardFoot]) and on them the screen's one action, [action], no
 /// wider than the skin's `squareButtonWidest` and centred under the board on
 /// any width of phone, with a failed send's quiet line ([notice], a `Notice`)
-/// above it and who the stage waits on ([over]) across the top of the
-/// cobbles. It keeps clear of the system bar itself. Plain, it is the same
+/// above it. It keeps clear of the system bar itself. Plain, it is the same
 /// column with no cobbles under it.
 class SquareFoot extends StatelessWidget {
-  const SquareFoot({super.key, required this.action, this.notice, this.over});
+  const SquareFoot({super.key, required this.action, this.notice});
 
   /// The screen's one button (a `PrimaryButton` in one of its forms).
   final Widget action;
 
   /// "Not sent." with its "Try again", where the last tap got no answer.
   final Widget? notice;
-
-  /// Across the top of the cobbles, the screen's whole width less the
-  /// gutters: who the stage still waits on (the players' name tags).
-  final Widget? over;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -33,9 +28,9 @@ class SquareFoot extends StatelessWidget {
       SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
+          padding: const EdgeInsets.fromLTRB(
             Space.gutter,
-            over == null ? Space.xl : Space.sm,
+            Space.xl,
             Space.gutter,
             Space.xl,
           ),
@@ -45,8 +40,6 @@ class SquareFoot extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: Space.sm,
               children: [
-                if (over case final over?)
-                  SizedBox(width: double.infinity, child: over),
                 ?notice,
                 ConstrainedBox(
                   constraints: BoxConstraints(

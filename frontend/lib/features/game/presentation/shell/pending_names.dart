@@ -2,74 +2,110 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../../../../design_system/skin/skin.dart';
-
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
+import '../../../../design_system/skin/end_art.dart';
+import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
 
 /// Who the look (04), the talk (08) or the vote (09) still waits on, the same
 /// on every phone (`/me/`'s `progress.pending`, kept current by the
-/// `progress` event), drawn on the players' own name tags ([NameTag.sealed]):
-/// a player who is done has their tag sealed with green wax, one still to go
-/// stands raised. It says nothing of what anyone chose. On 08 the square's own
-/// tags carry it ([sealedOf]); on 04 and 09 this is a row of every player's
-/// tag, in seat order, as many to a line as fit, centred.
+/// `progress` event), drawn on the players' own name tags ([NameTag.state]):
+/// a player still to go is their tag, lifted, name and all; a player who is
+/// done is a green seal alone, so the names left are what the eye finds. It
+/// says nothing of what anyone chose. The table in seat order, the same on
+/// every phone (on 04, [yoursFirst]: your own tag first), as many to a line
+/// as fit, centred, on as many lines as the names need. A practice player is done at once (the server plays
+/// them). A player who left while the table waited is a plum seal
+/// ([goneOf]).
 ///
-/// The tags are the count: while they say it ([shows]) the button does not.
-/// Until someone other than this phone's player is done, or when the server
-/// did not say who is pending, the tags are drawn plain and the count on the
-/// button says it. A practice player is never named as pending, so their tag
-/// is always plain. The row is every player's tag whatever their state, a
-/// tag the same size sealed, raised or plain, so it keeps one room all
-/// through the stage and nothing above or beside it moves; [instead] stands
-/// in that room while [insteadShows] (04's button and pips), the room as
-/// tall as the taller of the two. The row is at most [maxLines] lines of
-/// named tags, so the card or the vote rows keep their room: where the
-/// table's names need more at this width and text size, every tag is its
-/// mark alone ([NameTag.named]), decided by the seats and never by who is
-/// done, set closer where that keeps them to one line.
+/// The tags are the count: while they say it ([shows]) no count is drawn.
+/// When the server did not say who is pending, the count says it and the
+/// tags are not drawn ([always]: drawn plain). The row keeps ([keepsRoom])
+/// the room every
+/// tag named would take at this width and text size, from the first frame of
+/// the stage, so nothing above it moves as tags fold into seals and the lines
+/// wrap again; the tags sit at the foot of that room, against the button.
 class PendingNames extends StatelessWidget {
   const PendingNames(
     this.me, {
     super.key,
-    this.instead,
-    this.insteadShows = false,
-    this.maxLines = 2,
+    this.gone = const {},
+    this.always = false,
+    this.keepsRoom = true,
+    this.yoursFirst = false,
   });
 
   final GameMe me;
-  final Widget? instead;
-  final bool insteadShows;
-  final int maxLines;
 
-  /// Whether the tags say who is done: the server said who is pending, and
-  /// someone other than this phone's player is done (everyone, once the
-  /// stage is over).
-  static bool shows(GameMe me) => switch (me.progress?.pending) {
-    final pending? =>
-      me.progress!.done > (pending.contains(me.playerId) ? 0 : 1),
-    null => false,
-  };
+  /// The players who left while the table waited ([goneOf]).
+  final Set<int> gone;
 
-  /// The tag of the player in [seat]: sealed (true), still to go (false), or
-  /// plain (null) while the tags do not say it or for a practice player.
-  static bool? sealedOf(GameMe me, int seat) {
-    if (!shows(me) || me.practiceIds.contains(seat)) return null;
-    return !me.progress!.pending!.contains(seat);
+  /// Drawn, plain, even when the server did not say who is pending (08's
+  /// square, where the tags are the table).
+  final bool always;
+
+  /// Keeps the room every tag named would take. Off where what stands over
+  /// the tags is a list from its top (09's rows): as tags fold, the list
+  /// shows more of itself and nothing in it moves.
+  final bool keepsRoom;
+
+  /// Your own tag first (04, where yours is what Ready just sealed).
+  final bool yoursFirst;
+
+  /// Whether the tags say who is done: the server said who is pending.
+  static bool shows(GameMe me) => me.progress?.pending != null;
+
+  /// Where the player in [seat] is: plain while the tags do not say it.
+  static TagState stateOf(GameMe me, int seat, {Set<int> gone = const {}}) {
+    final pending = me.progress?.pending;
+    if (pending == null) return TagState.plain;
+    if (pending.contains(seat)) return TagState.pending;
+    return gone.contains(seat) ? TagState.gone : TagState.done;
   }
 
-  /// Whether every seat's named tag fits in [maxLines] lines of [width].
-  static bool namesFit(
+  /// The players who left while the table waited: the server counts a phone
+  /// gone past its grace out of `needed` and off `pending`, without saying
+  /// whose; this phone saw who dropped (`player_presence`). A player off
+  /// `pending` whose phone dropped is gone when no more of them dropped than
+  /// the count says left; otherwise (a phone asleep after its tap) none is.
+  static Set<int> goneOf(GameMe me, Map<int, bool> presence) {
+    final progress = me.progress;
+    final pending = progress?.pending;
+    if (progress == null || pending == null) return const {};
+    final left = me.seats.length - progress.needed;
+    if (left <= 0) return const {};
+    final away = {
+      for (final seat in me.seats)
+        if (presence[seat.id] == false &&
+            seat.id != me.playerId &&
+            !pending.contains(seat.id) &&
+            !me.practiceIds.contains(seat.id))
+          seat.id,
+    };
+    return away.length <= left ? away : const {};
+  }
+
+  /// The tags' order: the table in seat order; with [yoursFirst], this
+  /// phone's own first.
+  static List<NightSeat> ordered(GameMe me, {bool yoursFirst = false}) => [
+    if (yoursFirst) ...me.seats.where((s) => s.id == me.playerId),
+    ...me.seats.where((s) => !yoursFirst || s.id != me.playerId),
+  ];
+
+  /// The room every tag named takes in [width], at [style] and [scaler].
+  static double roomFor(
     GameMe me,
     double width,
     TextStyle style,
-    TextScaler scaler,
-    int maxLines,
-  ) {
+    TextScaler scaler, {
+    bool yoursFirst = false,
+  }) {
+    if (me.seats.isEmpty) return 0;
     var lines = 1;
     var line = 0.0;
-    for (final seat in me.seats) {
+    for (final seat in ordered(me, yoursFirst: yoursFirst)) {
       final tag = math.min(NameTag.widthOf(seat.name, style, scaler), width);
       if (line > 0 && line + Space.xs + tag > width) {
         lines += 1;
@@ -77,54 +113,107 @@ class PendingNames extends StatelessWidget {
       }
       line += (line > 0 ? Space.xs : 0) + tag;
     }
-    return lines <= maxLines;
+    return lines * NameTag.heightOf(style, scaler) + (lines - 1) * Space.xs;
+  }
+
+  /// The height the tags every name drawn would take across [width] on
+  /// this phone; none where they are not drawn.
+  static double roomAcross(
+    BuildContext context,
+    GameMe me,
+    double width, {
+    bool always = false,
+    bool yoursFirst = false,
+  }) {
+    if (!shows(me) && !always) return 0;
+    return roomFor(
+      me,
+      width,
+      context.skin.typography.name,
+      MediaQuery.textScalerOf(context),
+      yoursFirst: yoursFirst,
+    );
+  }
+
+  /// The least the board of 08 or 09 takes on this phone: the board, and
+  /// under it the tags every name drawn would take; on a phone too short for
+  /// both the band and board scroll together, the cobbles under them still.
+  /// [beside] is the board's least with 08's night order ([rail] wide) at
+  /// its least: the less of the order beside the deck with the tags across
+  /// the whole width under both, or the order beside the deck and the tags,
+  /// which wrap in the room it leaves.
+  static double leastBody(
+    BuildContext context,
+    GameMe me, {
+    bool always = false,
+    double beside = 0,
+    double rail = 0,
+  }) {
+    final parts = context.skin.parts;
+    final across =
+        MediaQuery.sizeOf(context).width -
+        SliceArt.frame.ends.horizontal -
+        2 * Space.sm;
+    final board = MediaQuery.textScalerOf(
+      context,
+    ).scale(parts.squareLeastBesideTags);
+    double tags(double width) => roomAcross(context, me, width, always: always);
+    if (rail == 0) return math.max(board + tags(across), beside);
+    return math.min(
+      math.max(board, beside) + Space.sm + tags(across),
+      math.max(board + tags(across - rail), beside),
+    );
+  }
+
+  /// Between 04's card and the tags under it: close, so the card gives as
+  /// little of its height as it can.
+  static const underCard = Space.xs;
+
+  /// The least the body of 04 takes on this phone: the card at the least
+  /// its held face reads at, and under it the tags every name drawn would
+  /// take; on a phone too short for both the band and body scroll together.
+  static double leastLook(BuildContext context, GameMe me) {
+    final tags = roomAcross(
+      context,
+      me,
+      MediaQuery.sizeOf(context).width - 2 * Space.gutter,
+      yoursFirst: true,
+    );
+    final card = context.skin.parts.lookLeastCard;
+    return tags == 0 ? card : card + underCard + tags;
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      final named = namesFit(
-        me,
-        room.maxWidth,
-        context.skin.typography.name,
-        MediaQuery.textScalerOf(context),
-        maxLines,
-      );
-      final seats = me.seats.length;
-      final tags = Wrap(
-        alignment: WrapAlignment.center,
-        spacing: named || seats < 2
-            ? Space.xs
-            : ((room.maxWidth - seats * NameTag.bare) / (seats - 1)).clamp(
-                0,
-                Space.xs,
-              ),
-        runSpacing: Space.xs,
-        children: [
-          for (final seat in me.seats)
-            NameTag(
-              name: seat.name,
-              token: seat.token,
-              you: seat.id == me.playerId,
-              sealed: sealedOf(me, seat.id),
-              named: named,
-            ),
-        ],
-      );
-      final instead = this.instead;
-      if (instead == null) return tags;
-      return Stack(
-        alignment: Alignment.center,
-        children: [_shown(!insteadShows, tags), _shown(insteadShows, instead)],
-      );
-    },
-  );
-
-  static Widget _shown(bool visible, Widget child) => Visibility(
-    visible: visible,
-    maintainSize: true,
-    maintainAnimation: true,
-    maintainState: true,
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    if (!shows(me) && !always) return const SizedBox.shrink();
+    final tags = Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.xs,
+      runSpacing: Space.xs,
+      children: [
+        for (final seat in ordered(me, yoursFirst: yoursFirst))
+          NameTag(
+            key: ValueKey(seat.id),
+            name: seat.name,
+            token: seat.token,
+            you: seat.id == me.playerId,
+            state: stateOf(me, seat.id, gone: gone),
+          ),
+      ],
+    );
+    if (!keepsRoom) return tags;
+    return LayoutBuilder(
+      builder: (context, room) => SizedBox(
+        height: roomFor(
+          me,
+          room.maxWidth,
+          context.skin.typography.name,
+          MediaQuery.textScalerOf(context),
+          yoursFirst: yoursFirst,
+        ),
+        child: Align(alignment: Alignment.bottomCenter, child: tags),
+      ),
+    );
+  }
 }

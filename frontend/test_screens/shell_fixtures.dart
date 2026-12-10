@@ -16,6 +16,7 @@ import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 
 import '../test/helpers/component_sheet.dart' show holdDown;
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
+import '../test/helpers/game_events.dart';
 import '../test/helpers/shell_setup.dart';
 
 // The rebuilt screens through the real shell (TableShell), as a phone of a
@@ -87,6 +88,19 @@ Future<void> pumpYourCardHeldMinion(WidgetTester tester) =>
 Future<void> pumpYourCardHeldAs(WidgetTester tester, String role) async {
   final me = sheet.recordedMe('me_auto_deck_9');
   (me['your_role'] as Map<String, dynamic>)['original_role'] = role;
+  await _shell(tester, me, learned: const {});
+  await holdDown(tester, find.byType(FaceDownCard));
+}
+
+/// 04 held at ten with long names, nobody ready: the card at its least,
+/// the most tags under it, the Minion's words (the longest).
+Future<void> pumpYourCardHeldTenLong(WidgetTester tester) async {
+  final me = sheet.tableOf(
+    sheet.recordedMe('me_look_stage'),
+    add: 5,
+    rename: _tenLongNames,
+  );
+  (me['your_role'] as Map<String, dynamic>)['original_role'] = 'Minion';
   await _shell(tester, me, learned: const {});
   await holdDown(tester, find.byType(FaceDownCard));
 }
@@ -433,16 +447,11 @@ Future<void> pumpTalkAllReady(WidgetTester tester) => _shell(
   sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), const {}),
 );
 
-/// 08 after the last one still to go dropped past the grace period: the
-/// server counts them out of `needed` and `pending` at once, so their tag
-/// is sealed with the rest.
-Future<void> pumpTalkLastGone(WidgetTester tester) {
-  final me = sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), const {});
-  final progress = me['progress'] as Map<String, dynamic>;
-  progress['needed'] = (progress['needed'] as int) - 1;
-  progress['done'] = progress['needed'];
-  return _shell(tester, me);
-}
+/// 08 after "Ready to vote" while Esme's phone dropped past the grace
+/// period: the server counts her out of `needed` and `pending`, this phone
+/// saw her drop, so her seal is the plum of one who left; Dev still to go.
+Future<void> pumpTalkLastGone(WidgetTester tester) =>
+    _gone(tester, sheet.recordedMe('me_talk_ready'));
 
 /// 08 at ten with long names after "Ready to vote", one left: Rosalind
 /// Fairweather's tag raised.
@@ -742,14 +751,36 @@ Future<void> pumpVoteTenOneLeft(WidgetTester tester) => _shell(
   learned: Cue.values.toSet(),
 );
 
-/// 09 given after the last one still to vote dropped past the grace period:
-/// counted out of `needed` and `pending` at once, so their tag is sealed.
-Future<void> pumpVoteLastGone(WidgetTester tester) {
-  final me = sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), const {});
+/// 09 given while Esme's phone dropped past the grace period: her seal the
+/// plum of one who left, Dev still to vote.
+Future<void> pumpVoteLastGone(WidgetTester tester) => _gone(
+  tester,
+  sheet.recordedMe('me_voting_locked'),
+  learned: Cue.values.toSet(),
+);
+
+/// [me] with Dev still to go and Esme gone: out of the server's count, and
+/// her phone's drop seen on this one.
+Future<void> _gone(
+  WidgetTester tester,
+  Map<String, dynamic> me, {
+  Set<Cue> learned = const {Cue.hold},
+}) async {
+  sheet.pendingOnly(me, {sheet.dev.name});
   final progress = me['progress'] as Map<String, dynamic>;
   progress['needed'] = (progress['needed'] as int) - 1;
-  progress['done'] = progress['needed'];
-  return _shell(tester, me, learned: Cue.values.toSet());
+  progress['done'] = (progress['done'] as int) - 1;
+  final esme = (me['players'] as List).cast<Map<String, dynamic>>().firstWhere(
+    (p) => p['display_name'] == sheet.esme.name,
+  );
+  final setup = await _shell(tester, me, learned: learned);
+  setup.ws.addServerEvent(
+    GameEvents.playerPresence(
+      playerId: esme['player_id'] as int,
+      connected: false,
+    ),
+  );
+  await setup.settle(tester);
 }
 
 /// 09 given to Cleo with one left to vote: Dev's tag raised.

@@ -27,15 +27,19 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}" with plain pips, and at the look, the talk and the vote
    the players' own name tags say who is still pending, the same on every phone (owner, 8 December 2026: "where
-   readying is a thing or voting. I need everyone to know who's pending"; spec #405): a tag still to go stands raised
-   and clean, the eye-catcher at arm's length; a done tag lies flat, still lit, its sigil pressed in green wax
-   (`NameTag.sealed`, `PaperParts.doneWax`; owner, 10 December 2026, on red wax: "red feels like something is
-   wrong"). No words: the tags are the count, so `CommonCopy.progress` / `VoteCopy.progress` leave the button while
-   they say it. They say it once someone other than you is done (till then the tags are plain and the count says
-   it), and not when the server did not say who is pending. A practice player's tag is always plain. Every tag keeps
-   its size in every state, so nothing moves as players finish; where a row of tags has no room for the names at
-   that width and text size, each tag is its sigil alone, decided by the table, never by who is done. No copy says whom anyone voted for before the end
-   board; the night names no one.
+   readying is a thing or voting. I need everyone to know who's pending"; spec #405). A player still to go is their
+   tag: full-bright paper, level, lifted on a shadow, the sigil printed in ink beside the name at 16. A player who is
+   done folds into a green wax seal alone, about 28 pt, no paper and no name (`NameTag`, `TagState`,
+   `PaperParts.doneWax`; owner, 10 December 2026, on red wax: "red feels like something is wrong"), so the eye finds
+   who to nudge, not who is done; one left is one name among seals. The fold takes the skin's settle with a small
+   squash; yours stays a lifted tag and only its seal turns green, at once; nothing idles or vibrates. A player who left while the table waited is a plum seal.
+   The tags stand in seat order, the same on every phone (04 puts yours first), on as many lines as the names need,
+   never a name dropped. Nothing moves as players finish: on 04 and 08 the tags keep the room every name drawn would
+   take from the first frame; on 09 the rows above are a list from its top that shows more of itself.
+   Tags or the count, never both: when the server says who is pending the tags say it and
+   `CommonCopy.progress` / `VoteCopy.progress` are not drawn; when it does not, the count says it (08 keeps plain
+   tags). A practice player is done at once. No copy says whom anyone voted for before the end board; the night
+   names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
@@ -207,10 +211,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
-  cards). Once ready, `CommonCopy.readyDone` over the pips; once someone else is ready too, every player's name tag
-  (rule 8) stands in the place of the button and the pips, sealed as each readies, yours among them. That place is as
-  tall as the taller of the two from the start, at most two lines of named tags, so the card is one size before Ready
-  and after (the held face keeps its reading floor on a 360 x 640 phone).
+  cards) while the server does not say who is pending; when it does, every player's name tag (rule 8) stands under
+  the card, above the button, instead, yours first. After Ready the button keeps `CommonCopy.readyDone`. The tags' room is every name
+  drawn, from the first frame, so the card is one size before Ready and after; it gives up about 40 pt to five
+  players' tags, so on a 360x640 phone the longest face (Minion) reads at 12.7, above the caption floor. Where the card and every name drawn cannot both fit (ten
+  long names at 360x640, large text), the band and body scroll together and the button stays put.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
   though there's one under the hood": a stage the server times is a stage the phone counts down). A table with no
@@ -233,8 +238,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **08 Talk**
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: "A. The banner from the other screens"). The night's ground, never the day's.
-- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it until
-  the square's own tags say who is ready (rule 8).
+- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it only
+  while the server does not say who is ready (rule 8).
+- **Tags:** every player's name tag (rule 8) stands inside the board, pinned over My night and out of the deck's
+  scroll, never under its fade. Where the deck and every name drawn cannot both fit (a short phone, large text), the
+  band and board scroll together and the cobbles stay put.
 - **Opening (owner, 29 November 2026: "Hide it until I hold"):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
@@ -242,7 +250,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   different spot"). Nothing about it vibrates.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
-  names outrank the rail: with no room it is not drawn at rest.
+  names outrank the rail: with no room it is not drawn at rest. The board keeps room for it held, its `NightCopy.you`
+  tag whole: beside the deck, or beside the deck and the name tags on a board too short for that.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.
@@ -252,10 +261,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-- Over the plaque, every player's name tag (rule 8), sealed as each votes, never whom anyone chose; the plaque at
-  rest says `VoteCopy.voted` while the tags are the count. At most two lines: where the names need more, each tag is
-  its sigil alone in one line (the rows above pair each sigil with its name), so the tags never crowd the rows out,
-  and the rows never move as votes come in.
+- Inside the board, at its foot over the plaque, every player's name tag (rule 8), sealed as each votes, never whom
+  anyone chose; the plaque at rest says `VoteCopy.voted` while the tags are the count. The rows scroll above the
+  tags from the top: as tags fold the rows show more of themselves and none moves; where the rows and every name
+  drawn cannot both fit, the band and board scroll together and the cobbles stay put.
 - Pass: "Tap a name, then Vote for it."
 
 **10: the end board**

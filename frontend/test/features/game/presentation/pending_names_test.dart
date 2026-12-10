@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/pending_names.dart';
 
@@ -11,40 +12,41 @@ int _id(GameMe me, String name) =>
 
 void main() {
   group('the tags say who is done', () {
-    test('not while nobody is done: the count says everyone', () {
-      expect(
-        PendingNames.shows(_me(sheet.recordedMe('me_discussion_choose_seer'))),
-        isFalse,
-      );
+    test('from the stage\'s first moment, nobody done yet', () {
+      final me = _me(sheet.recordedMe('me_discussion_choose_seer'));
+      expect(PendingNames.shows(me), isTrue);
+      for (final seat in me.seats) {
+        expect(
+          PendingNames.stateOf(me, seat.id),
+          TagState.pending,
+          reason: seat.name,
+        );
+      }
     });
 
-    test('not while only you are done: the count says everyone but you', () {
-      expect(
-        PendingNames.shows(_me(sheet.recordedMe('me_talk_ready'))),
-        isFalse,
-      );
+    test('with only you done: your seal, every other name', () {
+      final me = _me(sheet.recordedMe('me_talk_ready'));
+      expect(PendingNames.shows(me), isTrue);
+      expect(PendingNames.stateOf(me, me.playerId), TagState.done);
+      for (final seat in me.seats.where((s) => s.id != me.playerId)) {
+        expect(
+          PendingNames.stateOf(me, seat.id),
+          TagState.pending,
+          reason: seat.name,
+        );
+      }
     });
 
-    test('once someone else is done, whether or not you are', () {
-      final readyThreeLeft = sheet.pendingOnly(
-        sheet.recordedMe('me_talk_ready'),
-        {sheet.ben.name, sheet.cleo.name, sheet.esme.name},
-      );
-      final youLast = sheet.pendingOnly(
-        sheet.recordedMe('me_discussion_choose_seer'),
-        {sheet.ana.name},
-      );
-      expect(PendingNames.shows(_me(readyThreeLeft)), isTrue);
-      expect(PendingNames.shows(_me(youLast)), isTrue);
-    });
-
-    test('once everyone is done, every tag sealed', () {
+    test('once everyone is done, every tag a seal', () {
       final me = _me(
         sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), const {}),
       );
-      expect(PendingNames.shows(me), isTrue);
       for (final seat in me.seats) {
-        expect(PendingNames.sealedOf(me, seat.id), isTrue, reason: seat.name);
+        expect(
+          PendingNames.stateOf(me, seat.id),
+          TagState.done,
+          reason: seat.name,
+        );
       }
     });
 
@@ -56,25 +58,35 @@ void main() {
       final me = _me(json);
       expect(PendingNames.shows(me), isFalse);
       for (final seat in me.seats) {
-        expect(PendingNames.sealedOf(me, seat.id), isNull, reason: seat.name);
+        expect(
+          PendingNames.stateOf(me, seat.id),
+          TagState.plain,
+          reason: seat.name,
+        );
       }
     });
   });
 
   group('each tag', () {
-    test('sealed when done, raised while still to go, you among them', () {
+    test('a seal when done, named while still to go, you among them', () {
       final me = _me(
         sheet.pendingOnly(sheet.recordedMe('me_discussion_choose_seer'), {
           sheet.ana.name,
           sheet.cleo.name,
         }),
       );
-      expect(PendingNames.sealedOf(me, _id(me, sheet.ana.name)), isFalse);
-      expect(PendingNames.sealedOf(me, _id(me, sheet.cleo.name)), isFalse);
-      expect(PendingNames.sealedOf(me, _id(me, sheet.ben.name)), isTrue);
+      expect(
+        PendingNames.stateOf(me, _id(me, sheet.ana.name)),
+        TagState.pending,
+      );
+      expect(
+        PendingNames.stateOf(me, _id(me, sheet.cleo.name)),
+        TagState.pending,
+      );
+      expect(PendingNames.stateOf(me, _id(me, sheet.ben.name)), TagState.done);
     });
 
-    test('plain for a practice player, never named as pending', () {
+    test('a seal for a practice player, whom the server plays at once', () {
       final json = sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {
         sheet.cleo.name,
       });
@@ -83,15 +95,74 @@ void main() {
         (p) => p['display_name'] == sheet.esme.name,
       )['practice'] = true;
       final me = _me(json);
-      expect(PendingNames.sealedOf(me, _id(me, sheet.esme.name)), isNull);
-      expect(PendingNames.sealedOf(me, _id(me, sheet.cleo.name)), isFalse);
+      expect(PendingNames.stateOf(me, _id(me, sheet.esme.name)), TagState.done);
+      expect(
+        PendingNames.stateOf(me, _id(me, sheet.cleo.name)),
+        TagState.pending,
+      );
     });
 
-    test('plain for everyone while only you are done', () {
-      final me = _me(sheet.recordedMe('me_talk_ready'));
-      for (final seat in me.seats) {
-        expect(PendingNames.sealedOf(me, seat.id), isNull, reason: seat.name);
-      }
+    test('the table in seat order, the same on every phone', () {
+      final json = sheet.recordedMe('me_talk_ready');
+      json['player_id'] = _id(_me(json), sheet.cleo.name);
+      final me = _me(json);
+      expect(PendingNames.ordered(me).map((s) => s.name), [
+        sheet.ana.name,
+        sheet.ben.name,
+        sheet.cleo.name,
+        sheet.dev.name,
+        sheet.esme.name,
+      ]);
+    });
+
+    test('on 04, yours first, then the table in seat order', () {
+      final json = sheet.recordedMe('me_talk_ready');
+      json['player_id'] = _id(_me(json), sheet.cleo.name);
+      final me = _me(json);
+      expect(PendingNames.ordered(me, yoursFirst: true).map((s) => s.name), [
+        sheet.cleo.name,
+        sheet.ana.name,
+        sheet.ben.name,
+        sheet.dev.name,
+        sheet.esme.name,
+      ]);
+    });
+  });
+
+  group('a player who left', () {
+    Map<String, dynamic> esmeOut() {
+      final json = sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {
+        sheet.dev.name,
+      });
+      final progress = json['progress'] as Map<String, dynamic>;
+      progress['needed'] = (progress['needed'] as int) - 1;
+      progress['done'] = (progress['done'] as int) - 1;
+      return json;
+    }
+
+    test('is gone when the count says one left and their phone dropped', () {
+      final me = _me(esmeOut());
+      final esme = _id(me, sheet.esme.name);
+      final gone = PendingNames.goneOf(me, {esme: false});
+      expect(gone, {esme});
+      expect(PendingNames.stateOf(me, esme, gone: gone), TagState.gone);
+    });
+
+    test('is not told from a phone asleep after its tap', () {
+      final me = _me(esmeOut());
+      final esme = _id(me, sheet.esme.name);
+      final ben = _id(me, sheet.ben.name);
+      expect(PendingNames.goneOf(me, {esme: false, ben: false}), isEmpty);
+    });
+
+    test('is nobody while the count says no one left', () {
+      final me = _me(
+        sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {sheet.dev.name}),
+      );
+      expect(
+        PendingNames.goneOf(me, {_id(me, sheet.esme.name): false}),
+        isEmpty,
+      );
     });
   });
 }

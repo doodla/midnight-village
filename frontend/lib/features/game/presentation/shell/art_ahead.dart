@@ -52,13 +52,15 @@ abstract final class ArtAhead {
     return [
       ...deckArt(skin, me.deck.keys, wolf),
       for (final seat in me.seats)
-        if (seat.token case final token?)
+        if (seat.token case final token?) ...[
+          (art.token(token), Size.square(NameTag.seal * WaxSeal.sigilShare)),
           if (seat.id != me.playerId)
             (art.token(token), const Size.square(NameTag.sigil))
           else
-            for (final size in [NameTag.seal, SealedNote.seal])
+            for (final size in [NameTag.yours, SealedNote.seal])
               (art.token(token), Size.square(size * YouSeal.sigilShare)),
-      for (final size in [NameTag.seal, SealedNote.seal])
+        ],
+      for (final size in [NameTag.seal, NameTag.yours, SealedNote.seal])
         (seal, Size.square(size)),
     ];
   }

@@ -48,7 +48,9 @@ class PaperParts {
     this.onTeamTag = const Color(0xFFE9E2D0),
     this.againStamp = const Color(0xFF24492F),
     this.goneStamp = const Color(0xFF4B2B57),
-    this.doneWax = const Color(0xFF2E5E3C),
+    this.doneWax = const Color(0xFF2A7A42),
+    this.doneRelief = 2.2,
+    this.sealSquash = 0.8,
     this.cardRim = const Color(0xFF080A1A),
     this.outSaturation = 0.15,
     this.holdBand = 0.07,
@@ -89,10 +91,11 @@ class PaperParts {
     this.squarePortraitMany = 64,
     this.squarePortraitLeast = 48,
     this.squarePortraitStep = 2,
-    this.squareSpareAbove = 0.3,
-    this.squareSpareBetween = 0.4,
+    this.squareSpareAbove = 0.4,
     this.squareButtonWidest = 264,
     this.squareLeastBody = 380,
+    this.squareLeastBesideTags = 220,
+    this.lookLeastCard = 330,
     this.railFace = 28,
     this.railRim = 2.5,
     this.railMoon = 16,
@@ -235,10 +238,17 @@ class PaperParts {
   final Color goneStamp;
 
   /// The wax a player's tag is sealed with once they are done with a stage
-  /// (04, 08, 09): a green of [againStamp]'s family, so done reads as good,
-  /// never red (red says something is wrong). The mean of the wax, its
-  /// shading kept (`WaxSeal`).
+  /// (04, 08, 09): a green of [againStamp]'s family, lighter and fuller, so
+  /// done reads as good and stands off the board, never red (red says
+  /// something is wrong). The mean of the wax, its shading kept (`WaxSeal`)
+  /// and deepened by [doneRelief] so its rim catches the light and the
+  /// sigil pressed in the middle reads in bone (about 5:1).
   final Color doneWax;
+  final double doneRelief;
+
+  /// How far a name tag squashes as it folds into its seal (`NameTag`): its
+  /// height at the fold's middle, as a share of its own.
+  final double sealSquash;
 
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
   /// red (red is the Werewolf team's, on its tag, rows and markers, and
@@ -311,15 +321,27 @@ class PaperParts {
   final double squarePortraitLeast;
   final double squarePortraitStep;
 
-  /// 08's spare height: the share above the deck, and the share between the
-  /// deck and the tags (the rest is below).
+  /// 08's spare height: the share above the deck (the rest is below it,
+  /// over the players' tags).
   final double squareSpareAbove;
-  final double squareSpareBetween;
 
   /// 08's one button's widest, on the cobbles, and the least height the
   /// board and its foot are given before the band and body scroll together.
   final double squareButtonWidest;
   final double squareLeastBody;
+
+  /// 08's and 09's board without the players' tags, at the least, at text
+  /// x1.0 (it grows with the text); the cobbles under it stay put
+  /// (`ScreenFrame.foot`). Where the tags every name drawn would take
+  /// (`PendingNames.leastBody`) leave less, the band and board scroll
+  /// together rather than squeeze the deck or the vote's rows away.
+  final double squareLeastBesideTags;
+
+  /// 04's card at the least, at every text size (its held face sets its
+  /// words smaller before the card leaves the screen): the face still at
+  /// the reading floor. Where the tags under it leave less, the band and
+  /// body scroll together.
+  final double lookLeastCard;
 
   /// 08's night order (`NightRail`): a role's disc at its widest (it only
   /// shrinks, never grows with the text), the paper rim round its face, the

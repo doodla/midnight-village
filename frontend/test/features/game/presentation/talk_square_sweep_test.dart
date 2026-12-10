@@ -2,14 +2,16 @@
 // of the talk (seven: a recorded nine with two gone), on three phones at
 // text 1, 1.3 and 1.6, drawn on the real fonts and measured from the real
 // render boxes as painted (a turned card by its turned corners). Nothing is
-// cut; no pile of the deck lies on another or on a tag; no tag on another;
-// the deck and the tags lie inside the board, above the note; the note, the
+// cut; no pile of the deck lies on another or on a tag (a scrolling board
+// clips the piles past its window); no tag on another;
+// the deck lies inside the board, the tags under it and above the note (the
+// band and board scroll to it on a short phone at large text); the note, the
 // button and the clock lie on the screen and apart; the note and the button
 // are each at least 48 to touch; portraits are never below what reads as a
 // face (the skin's least): the cards become name-only first, before the board
-// ever scrolls; where the board holds too much (a short
-// phone, large text) it scrolls and its end comes into view whole; every player has a tag, and only this phone's
-// carries the seal. And My night held, every night's picture story
+// ever scrolls; where the board holds too much (a short phone, large text) it
+// scrolls and its end comes into view whole; every player has a tag, and only
+// this phone's carries the seal. And My night held, every night's picture story
 // (story_samples.dart) on the same phones and text sizes: nothing cut, no
 // card on another or on the slip, the story inside its room (scrolling where
 // it must, its end coming into view whole), never on the note.
@@ -23,6 +25,7 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
@@ -140,6 +143,8 @@ Future<void> _heldStory(
     ),
   );
   await tester.pump();
+  await tester.ensureVisible(find.byType(SealedNote));
+  await tester.pumpAndSettle();
   final finger = await holdDown(tester, find.byType(SealedNote));
   expect(truncatedText(tester), isEmpty);
   expect(brokenWords(tester), isEmpty);
@@ -212,7 +217,6 @@ void main() {
           final names = _all(find.byType(NameTag));
           _apart(piles, piles, 'pile on pile', same: true);
           _apart(names, names, 'tag on tag', same: true);
-          _apart(piles, names, 'pile on tag');
           final scrollable = find.descendant(
             of: find.byType(SquareBoard),
             matching: find.byType(Scrollable),
@@ -226,6 +230,12 @@ void main() {
                       .position
                       .maxScrollExtent >
                   0;
+          // A scrolling board clips what lies past its window.
+          _apart(
+            scrolls ? [for (final p in piles) p.intersect(board)] : piles,
+            names,
+            'pile on tag',
+          );
           // The rule: portraits below what reads as a face are not drawn at
           // all, the cards become name-only; and they do before the board
           // ever scrolls.
@@ -252,34 +262,38 @@ void main() {
               reason: 'the board scrolls while the cards still have portraits',
             );
           }
+          final frame = tester.getRect(find.byType(BoardFrame));
+          final under = Rect.fromLTRB(
+            frame.left,
+            board.bottom,
+            frame.right,
+            tester.getRect(find.byType(SealedNote)).top,
+          );
+          _inside(names, under, 'the tags, under the deck and over the note');
           if (!scrolls) {
-            _inside([...piles, ...names], board, 'on the board');
+            _inside(piles, board, 'on the board');
           } else {
             // Too much for the board (many players, large text, a short
             // phone): it scrolls (it has something to scroll to, so its fade
-            // is drawn: no name sits under a fade on a board that does not
+            // is drawn: no pile sits under a fade on a board that does not
             // move), and its end comes into view whole.
             final wide = Rect.fromLTRB(board.left, -1e6, board.right, 1e6);
-            _inside([...piles, ...names], wide, 'across the board');
+            _inside(piles, wide, 'across the board');
             await tester.drag(find.byType(SquareBoard), const Offset(0, -3000));
             await tester.pumpAndSettle();
-            _inside(_all(find.byType(NameTag).last), board, 'scrolled');
+            _inside(_all(find.byType(DeckPile).last), board, 'scrolled');
           }
 
-          final note = tester.getRect(find.byType(SealedNote));
           final button = tester.getRect(find.byType(PrimaryButton));
           final sky = tester.getRect(find.byType(ClockBanner));
-          _inside([note, button, sky], screen, 'on the screen');
-          // Scrolled pieces past the board's window are clipped by it, not on
-          // the note.
-          _apart(
-            [note],
-            [
-              button,
-              if (!scrolls) ...[...piles, ...names],
-            ],
-            'the note',
-          );
+          _inside([button, sky], screen, 'on the screen');
+          // A short phone at large text: the band and board scroll together
+          // to the note, the button still.
+          await tester.ensureVisible(find.byType(SealedNote));
+          await tester.pumpAndSettle();
+          final note = tester.getRect(find.byType(SealedNote));
+          _inside([note], screen, 'on the screen');
+          _apart([note], [button], 'the note');
           _apart([button], [sky], 'the button');
           expect(note.height, greaterThanOrEqualTo(48), reason: 'touch');
           expect(button.height, greaterThanOrEqualTo(48), reason: 'touch');

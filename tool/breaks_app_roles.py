@@ -21,9 +21,16 @@ DOPPELGANGER_HUNTER = (
 )
 NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
 TAG_PAPER = (
-    "      child: paper\n"
-    "          ? PaperPiece(part: PaperPart.scrap, id: name, child: content)\n"
-    "          : content,\n"
+    "    return paper\n"
+    "        ? PaperPiece(\n"
+    "            part: PaperPart.scrap,\n"
+    "            id: name,\n"
+    "            level: true,\n"
+    "            lifted: you || state == TagState.pending,\n"
+    "            duration: Motion.within(context, Motion.settle),\n"
+    "            child: content,\n"
+    "          )\n"
+    "        : content;\n"
 )
 HELD_FIELD = (
     "  /// The note is held (or shown to a screen reader).\n  var _held = false;\n"
@@ -60,6 +67,23 @@ def _talk_leak(
         promise="hidden-information",
         why=why,
         edits=(Edit(TALK, old, new), *more),
+        tests=(test,),
+        guards=HELPER,
+    )
+
+
+PENDING = "frontend/lib/features/game/presentation/shell/pending_names.dart"
+OWN_TAG = "            you: seat.id == me.playerId,\n"
+
+
+def _tag_leak(
+    name: str, why: str, new: str, *more: Edit, test: str = SEER_AS_VILLAGER
+) -> Break:
+    return Break(
+        name=name,
+        promise="hidden-information",
+        why=why,
+        edits=(Edit(PENDING, OWN_TAG, new), *more),
         tests=(test,),
         guards=HELPER,
     )
@@ -167,12 +191,11 @@ ROLES: tuple[Break, ...] = (
         "topSlot: ClockBanner(title: TalkCopy.headline,",
         "topSlot: ClockBanner(title: me.hasUnseenResults ? 'You woke.' : TalkCopy.headline,",
     ),
-    _talk_leak(
+    _tag_leak(
         "talk_board_by_night",
         "the board leaves the seal off the player's own tag when their night told them"
-        " something: inside the square, which once was excused whole",
-        "                            you: me.playerId,\n",
-        "                            you: me.hasUnseenResults ? -1 : me.playerId,\n",
+        " something: on the tags inside the board, where the square once was excused whole",
+        "            you: seat.id == me.playerId && !me.hasUnseenResults,\n",
     ),
     _talk_leak(
         "talk_screen_tinted_by_night",
@@ -185,22 +208,20 @@ ROLES: tuple[Break, ...] = (
         "      child: TalkView(",
         Edit(
             TALK,
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    );\n",
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    ));\n",
+            "      gone: PendingNames.goneOf(me, widget.game.presence),\n    );\n",
+            "      gone: PendingNames.goneOf(me, widget.game.presence),\n    ));\n",
         ),
     ),
     # One per hole the second review found (four of the nine it planted).
-    _talk_leak(
+    _tag_leak(
         "talk_board_for_a_copied_sleeper",
         "the board leaves the seal off the own tag of a Doppelganger who copied a sleeper:"
         " a role alone at its table, once compared only across tables",
-        "                            you: me.playerId,\n",
-        "                            you: me.dealt == RoleId.doppelganger &&\n"
-        "                                    me.nightResultCount == 1\n"
-        "                                ? -1\n"
-        "                                : me.playerId,\n",
+        "            you:\n"
+        "                seat.id == me.playerId &&\n"
+        "                !(me.dealt == RoleId.doppelganger && me.nightResultCount == 1),\n",
         Edit(
-            TALK,
+            PENDING,
             "import '../../../../design_system/layout/space.dart';\n",
             "import '../../../../design_system/layout/space.dart';\n"
             "import '../../../../design_system/models/role.dart';\n",
@@ -255,12 +276,19 @@ ROLES: tuple[Break, ...] = (
         Edit(
             NAME_TAG,
             TAG_PAPER,
-            "      child: CustomPaint(\n"
-            "        foregroundPainter: _Glow(on: you && glow),\n"
-            "        child: paper\n"
-            "            ? PaperPiece(part: PaperPart.scrap, id: name, child: content)\n"
-            "            : content,\n"
-            "      ),\n",
+            "    return CustomPaint(\n"
+            "      foregroundPainter: _Glow(on: you && glow),\n"
+            "      child: paper\n"
+            "          ? PaperPiece(\n"
+            "              part: PaperPart.scrap,\n"
+            "              id: name,\n"
+            "              level: true,\n"
+            "              lifted: you || state == TagState.pending,\n"
+            "              duration: Motion.within(context, Motion.settle),\n"
+            "              child: content,\n"
+            "            )\n"
+            "          : content,\n"
+            "    );\n",
         ),
         Edit(
             NAME_TAG,

@@ -1,10 +1,10 @@
-// The deck's portraits and the players' names outrank the night rail (#340;
-// the owner, 28 November 2026: "The images are all gone dude"; a name is never
-// cut or hidden). Every `/me/` the server recorded in the talk, on every phone
-// of the sweep at every text size: at rest the rail is drawn exactly where
-// its width costs no pile the portrait the board's whole width draws and
-// pushes no name or pile the whole width shows out of view (under the board's
-// fade); held, it is drawn, where it stands at rest.
+// The deck's portraits outrank the night rail (#340; the owner, 28 November
+// 2026: "The images are all gone dude"). Every `/me/` the server recorded in
+// the talk, on every phone of the sweep at every text size: at rest the rail
+// is drawn exactly where its width costs no pile the portrait the board's
+// whole width draws and pushes no pile the whole width shows out of view
+// (under the board's fade); held, it is drawn, where it stands at rest. The
+// players' names are not in the square (they stand pinned under it).
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +12,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -49,10 +48,10 @@ final _railedOn = <String>{};
 /// How far a part's edge may lie past the view by rounding alone.
 const _slack = 0.5;
 
-/// What the board does in view: whether any pile is its words alone, how
-/// many name tags and how many piles lie whole inside the board and above
-/// the fade over its foot (drawn while more of it is below).
-typedef _View = ({bool words, int names, int piles});
+/// What the board does in view: whether any pile is its words alone, and
+/// how many piles lie whole inside the board and above the fade over its
+/// foot (drawn while more of it is below).
+typedef _View = ({bool words, int piles});
 
 _View _viewOf(WidgetTester tester) {
   final square = find.byType(SquareBoard);
@@ -80,7 +79,6 @@ _View _viewOf(WidgetTester tester) {
     words: tester
         .widgetList<DeckPile>(find.byType(DeckPile))
         .any((p) => p.nameOnly),
-    names: inView(NameTag),
     piles: inView(DeckPile),
   );
 }
@@ -88,7 +86,7 @@ _View _viewOf(WidgetTester tester) {
 void main() {
   for (final MapEntry(key: name, value: json) in _talks.entries) {
     testWidgets('$name: the rail at rest only where it costs no portrait '
-        'and hides no name; held, always, in its place', (tester) async {
+        'and hides no pile; held, always, in its place', (tester) async {
       final me = GameMe.fromJson(json);
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -109,6 +107,8 @@ void main() {
               ),
             ),
           );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.byType(SealedNote));
           await tester.pumpAndSettle();
           final rails = find.byType(NightRail);
           final board = tester.getRect(find.byType(SquareBoard));
@@ -155,11 +155,7 @@ void main() {
                 child: SizedBox(
                   width: other,
                   height: board.height,
-                  child: SquareBoard(
-                    deck: me.deck,
-                    seats: me.seats,
-                    you: me.playerId,
-                  ),
+                  child: SquareBoard(deck: me.deck),
                 ),
               ),
             ),
@@ -172,8 +168,7 @@ void main() {
               ? (view, otherView)
               : (otherView, view);
           final portraits = !narrow.words || whole.words;
-          final shown =
-              narrow.names >= whole.names && narrow.piles >= whole.piles;
+          final shown = narrow.piles >= whole.piles;
           if (railed) {
             expect(
               portraits,
@@ -181,13 +176,6 @@ void main() {
               reason:
                   '$at: the rail is drawn at rest and its piles are words '
                   'alone, where the whole width draws their portraits',
-            );
-            expect(
-              narrow.names,
-              greaterThanOrEqualTo(whole.names),
-              reason:
-                  '$at: the rail is drawn at rest and pushes names out of '
-                  'view that the whole width shows',
             );
             expect(
               narrow.piles,
@@ -202,7 +190,7 @@ void main() {
               isFalse,
               reason:
                   '$at: no rail at rest, though beside it the piles keep '
-                  'their portraits and every name stays in view',
+                  'their portraits and every pile stays in view',
             );
           }
         }

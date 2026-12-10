@@ -58,6 +58,20 @@ class NightRail extends StatelessWidget {
   static double widthOf(BuildContext context, Map<RoleId, int> deck) =>
       rolesIn(deck).isEmpty ? 0 : _Rail.of(context).width;
 
+  /// The least height it takes on [deck] at this text size, its gaps closed
+  /// and its faces at their smallest, room kept for the "You" tag: below it
+  /// the tag would be cut. Nothing where no role wakes.
+  static double leastHeightOf(BuildContext context, Map<RoleId, int> deck) {
+    final n = rolesIn(deck).length;
+    if (n == 0) return 0;
+    return _fixed(context.skin.parts, _Rail.of(context)) +
+        n * Space.sm +
+        (n + 1) * Space.xs;
+  }
+
+  static double _fixed(PaperParts parts, _Rail rail) =>
+      2 * Space.sm + parts.railMoon + parts.railSun + rail.tagRoom + Space.xs;
+
   static String _said(RoleId role, int count, {required bool mine}) {
     final name = count > 1 ? role.pluralName : role.displayName;
     return mine ? '${SpokenCopy.nightOrderYou.fill({'role': name})}' : name;
@@ -95,8 +109,7 @@ class NightRail extends StatelessWidget {
     final parts = skin.parts;
     final ground = context.ground;
     final n = roles.length;
-    final fixed =
-        2 * Space.sm + parts.railMoon + parts.railSun + rail.tagRoom + Space.xs;
+    final fixed = _fixed(parts, rail);
     var face = parts.railFace;
     var gap = Space.md;
     if (room.isFinite) {

@@ -16,7 +16,6 @@ import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/ground.dart';
-import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../data/stage_requests.dart';
@@ -87,6 +86,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
       accepts: () => _notifier.voteDeclined == null,
       notSent: widget.game.unsent.contains(OutboxLane.vote),
       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.vote)),
+      gone: PendingNames.goneOf(me, widget.game.presence),
     );
   }
 }
@@ -100,10 +100,10 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
 /// and the plaque rests as a check and how many have voted (this phone's
-/// own counted at once). Over the plaque, every player's name tag
-/// ([PendingNames]): once someone else has voted, a tag sealed in green wax
-/// for each vote given and one raised for each still to go, and the count
-/// leaves the plaque; never whom anyone chose. Every other row stays a
+/// own counted at once). At the board's foot, over the plaque, every
+/// player's name tag ([PendingNames]), in seat order: lifted, named, for each
+/// still to vote, a green seal for each vote given, never whom anyone chose;
+/// while they say it the plaque has no count. Every other row stays a
 /// button: a tap lifts it, nothing is sent, and the plaque says "Change to
 /// {name}"; given,
 /// the seal moves there. A tap on the sealed row puts the change down. In a
@@ -122,9 +122,13 @@ class VoteView extends StatefulWidget {
     this.accepts = VoteRows.defaultAccepts,
     this.notSent = false,
     this.onTryAgain,
+    this.gone = const {},
   });
 
   final GameMe me;
+
+  /// The players who left while the table waited (`PendingNames.goneOf`).
+  final Set<int> gone;
 
   /// What the clock counts down; null: the vote has no deadline (no number).
   final Countdown? clock;
@@ -219,7 +223,17 @@ class _VoteViewState extends State<VoteView> {
         bleed: true,
         topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
         fitsHeight: true,
-        minBodyHeight: context.skin.parts.squareLeastBody,
+        minBodyHeight: PendingNames.leastBody(context, me),
+        foot: SquareFoot(
+          notice: widget.notSent && widget.onTryAgain != null
+              ? Notice(
+                  message: BannerCopy.notSent,
+                  action: BannerCopy.tryAgain,
+                  onAction: widget.onTryAgain,
+                )
+              : null,
+          action: _plaque(count, others, pick, given),
+        ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -253,21 +267,24 @@ class _VoteViewState extends State<VoteView> {
                           ),
                         ),
                       ),
+                      if (PendingNames.shows(me))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.sm,
+                            0,
+                            Space.sm,
+                            Space.md,
+                          ),
+                          child: PendingNames(
+                            me,
+                            gone: widget.gone,
+                            keepsRoom: false,
+                          ),
+                        ),
                     ],
                   ),
                 ),
               ),
-            ),
-            SquareFoot(
-              notice: widget.notSent && widget.onTryAgain != null
-                  ? Notice(
-                      message: BannerCopy.notSent,
-                      action: BannerCopy.tryAgain,
-                      onAction: widget.onTryAgain,
-                    )
-                  : null,
-              over: PendingNames(me),
-              action: _plaque(count, others, pick, given),
             ),
           ],
         ),

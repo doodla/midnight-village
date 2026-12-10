@@ -2,24 +2,37 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
+import '../skin/dress_style.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
 import 'paper_light.dart';
+import 'paper_piece.dart';
 
-/// A blank seal of wax ([EndPiece.seal]) pressed with a player's sigil, in
-/// grey, as if the wax had taken it; [size] across. The art's own wax is
-/// black ([YouSeal]); given a [wax] colour, the seal is that wax with all of
-/// the art's shading, grain and drips kept (a tag sealed done is
+/// A blank seal of wax ([EndPiece.seal]) pressed with a player's sigil;
+/// [size] across. The art's own wax is black ([YouSeal]), its sigil in grey
+/// as if the wax had taken it; given a [wax] colour, the seal is that wax
+/// with all of the art's shading, grain and drips kept, deepened by
+/// [relief], and its sigil is the bone of the paper (a tag sealed done is
 /// `PaperParts.doneWax`). Plain, it is the sigil alone.
 class WaxSeal extends StatelessWidget {
-  const WaxSeal({super.key, required this.token, required this.size, this.wax});
+  const WaxSeal({
+    super.key,
+    required this.token,
+    required this.size,
+    this.wax,
+    this.relief = 1,
+  });
 
   final TokenId? token;
   final double size;
 
   /// The wax's colour at the art's mean; null keeps the art's own.
   final Color? wax;
+
+  /// How much deeper than the art's the [wax]'s shading is: 1 as drawn;
+  /// more lights the rim and sinks the hollows.
+  final double relief;
 
   /// The sigil's share of the seal's width.
   static const sigilShare = 0.52;
@@ -39,12 +52,31 @@ class WaxSeal extends StatelessWidget {
     0, 0, 0, 1, 0,
   ]);
 
+  /// A sigil's art as its shape alone, printed in [ink]: its light figure
+  /// kept, the dark disc and rim it is drawn on gone.
+  static ColorFilter printed(Color ink) => ColorFilter.matrix(<double>[
+    0, 0, 0, 0, ink.r * 255, //
+    0, 0, 0, 0, ink.g * 255,
+    0, 0, 0, 0, ink.b * 255,
+    0.2126 * _figure, 0.7152 * _figure, 0.0722 * _figure, 0, -90 * _figure,
+  ]);
+
+  /// The figure is the art's light: nothing at 90 of 255, whole by 180.
+  static const _figure = 255 / 90;
+
   /// A matrix that turns the art's wax to [wax]: each pixel's luminance over
-  /// [artLuminance], times the colour.
-  static ColorFilter tint(Color wax) {
+  /// [artLuminance], its distance from that mean times [relief], times the
+  /// colour.
+  static ColorFilter tint(Color wax, {double relief = 1}) {
     List<double> row(double channel) {
-      final k = channel / artLuminance;
-      return [0.2126 * k, 0.7152 * k, 0.0722 * k, 0, 0];
+      final k = channel * relief / artLuminance;
+      return [
+        0.2126 * k,
+        0.7152 * k,
+        0.0722 * k,
+        0,
+        channel * (1 - relief) * 255,
+      ];
     }
 
     return ColorFilter.matrix(<double>[
@@ -94,10 +126,20 @@ class WaxSeal extends StatelessWidget {
                 ),
               ),
               if (wax case final wax?)
-                ColorFiltered(colorFilter: tint(wax), child: art)
+                ColorFiltered(
+                  colorFilter: tint(wax, relief: relief),
+                  child: art,
+                )
               else
                 art,
-              if (sigil != null)
+              if (sigil != null && wax != null)
+                ColorFiltered(
+                  colorFilter: printed(
+                    PaperPiece.fillOf(context, PaperPart.scrap),
+                  ),
+                  child: SizedBox.square(dimension: inner, child: sigil),
+                )
+              else if (sigil != null)
                 Opacity(
                   opacity: sigilAlpha,
                   child: ColorFiltered(

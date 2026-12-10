@@ -7,12 +7,10 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
-import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/night/night_story_view.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/deck_pile.dart';
-import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/role_sheet_body.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
@@ -29,10 +27,11 @@ abstract final class SquareMetrics {
   static const fewRoles = 6;
   static const fewestColumns = 2;
 
-  /// Between piles in a row (at most), between the deck's rows, between tags.
+  /// Between piles in a row (at most), between the deck's rows, and over
+  /// and under the deck.
   static const pileGap = Space.xl;
   static const rowGap = Space.lg;
-  static const tagGap = Space.sm;
+  static const edgeGap = Space.sm;
 }
 
 /// One pile of the deck in play: the role, how many, and its words.
@@ -51,34 +50,21 @@ List<Pile> pilesOf(Map<RoleId, int> deck) => [
 ];
 
 /// The square at rest, on the board's felt: the deck in play (public: the
-/// game's set-up), then every player as a name tag in seat order, centred,
-/// as many to a row as fit. The deck's portraits are as large as lets both
-/// fit whole in the room; below the least that still reads as a face the
-/// cards become name-only (the role's words on its team's paper), and only if
-/// those do not fit either does the board scroll (fading at its foot).
+/// game's set-up). The deck's portraits are as large as lets it fit whole in
+/// the room; below the least that still reads as a face the cards become
+/// name-only (the role's words on its team's paper), and only if those do
+/// not fit either does the deck scroll (fading at its foot). The players'
+/// tags are not in it: they stand pinned under it (`PendingNames`), never
+/// under the fade.
 class SquareBoard extends StatelessWidget {
-  const SquareBoard({
-    super.key,
-    required this.deck,
-    required this.seats,
-    required this.you,
-    this.sealedOf,
-  });
-
-  /// Each seat's tag sealed done, raised still to go, or plain
-  /// ([NameTag.sealed]); none draws every tag plain.
-  final bool? Function(int seat)? sealedOf;
+  const SquareBoard({super.key, required this.deck});
 
   final Map<RoleId, int> deck;
-  final List<NightSeat> seats;
-
-  /// This phone's player.
-  final int you;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final plan = _Plan.of(context, pilesOf(deck), seats, box.biggest);
+      final plan = _Plan.of(context, pilesOf(deck), box.biggest);
       final content = _content(context, plan, box.maxWidth);
       return plan.fits ? content : FadingScroll(child: content);
     },
@@ -92,7 +78,7 @@ class SquareBoard extends StatelessWidget {
       child: Column(
         children: [
           SizedBox(
-            height: SquareMetrics.tagGap + spare * parts.squareSpareAbove,
+            height: SquareMetrics.edgeGap + spare * parts.squareSpareAbove,
           ),
           for (final (i, row) in plan.rows.indexed) ...[
             if (i > 0) const SizedBox(height: SquareMetrics.rowGap),
@@ -118,30 +104,7 @@ class SquareBoard extends StatelessWidget {
               ],
             ),
           ],
-          SizedBox(
-            height: SquareMetrics.rowGap + spare * parts.squareSpareBetween,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: SquareMetrics.tagGap,
-              runSpacing: SquareMetrics.tagGap,
-              children: [
-                for (final seat in seats)
-                  ChangePart(
-                    name: ScreenPart.tag,
-                    child: NameTag(
-                      name: seat.name,
-                      token: seat.token,
-                      you: seat.id == you,
-                      sealed: sealedOf?.call(seat.id),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: SquareMetrics.tagGap),
+          const SizedBox(height: SquareMetrics.edgeGap),
         ],
       ),
     );
@@ -150,23 +113,21 @@ class SquareBoard extends StatelessWidget {
   /// Whether the night rail, [rail] wide, is drawn beside this board in
   /// [room] (the board's whole width): always while My night is [held]; at
   /// rest only where its width costs no pile the portrait the whole width
-  /// draws, and pushes no name tag or pile the whole width shows out of view
-  /// (the portraits and the names outrank the rail).
+  /// draws, and pushes no pile the whole width shows out of view (the
+  /// portraits outrank the rail).
   static bool drawsRail(
     BuildContext context, {
     required Map<RoleId, int> deck,
-    required List<NightSeat> seats,
     required Size room,
     required double rail,
     required bool held,
   }) {
     if (held || rail <= 0) return true;
     _Plan at(double width) =>
-        _Plan.of(context, pilesOf(deck), seats, Size(width, room.height));
+        _Plan.of(context, pilesOf(deck), Size(width, room.height));
     final whole = at(room.width);
     final narrow = at(room.width - rail);
     return (!narrow.nameOnly || whole.nameOnly) &&
-        narrow.tagsInView >= whole.tagsInView &&
         narrow.pilesInView >= whole.pilesInView;
   }
 
@@ -200,7 +161,6 @@ class _Plan {
     required this.used,
     required this.spare,
     required this.fits,
-    required this.tagsInView,
     required this.pilesInView,
   });
 
@@ -217,37 +177,14 @@ class _Plan {
   final double spare;
   final bool fits;
 
-  /// How many name tags and piles lie whole in view: all where it fits, else
-  /// those above the fade over the foot of the scrolling board.
-  final int tagsInView;
+  /// How many piles lie whole in view: all where it fits, else those above
+  /// the fade over the foot of the scrolling board.
   final int pilesInView;
 
-  static _Plan of(
-    BuildContext context,
-    List<Pile> piles,
-    List<NightSeat> seats,
-    Size room,
-  ) {
+  static _Plan of(BuildContext context, List<Pile> piles, Size room) {
     final type = context.skin.typography;
     final scaler = MediaQuery.textScalerOf(context);
     final width = room.width - 2 * Space.sm;
-    // The tags, wrapped as the Wrap will.
-    final tagHeight = NameTag.heightOf(type.name, scaler);
-    var tagRows = 1;
-    final tagsOnRow = [0];
-    var line = 0.0;
-    for (final seat in seats) {
-      final w = math.min(width, NameTag.widthOf(seat.name, type.name, scaler));
-      if (line > 0 && line + SquareMetrics.tagGap + w > width) {
-        tagRows++;
-        tagsOnRow.add(0);
-        line = w;
-      } else {
-        line += (line > 0 ? SquareMetrics.tagGap : 0) + w;
-      }
-      tagsOnRow.last++;
-    }
-    final tags = tagRows * tagHeight + (tagRows - 1) * SquareMetrics.tagGap;
     final parts = context.skin.parts;
     // [list] in [count] rows, as even as they go (the first longer).
     List<List<Pile>> rowsOf(List<Pile> list, int count) {
@@ -354,20 +291,13 @@ class _Plan {
       }
       final deck =
           rows.length * cardHeight + (rows.length - 1) * SquareMetrics.rowGap;
-      final used =
-          2 * SquareMetrics.tagGap + deck + SquareMetrics.rowGap + tags;
+      final used = 2 * SquareMetrics.edgeGap + deck;
       // Scrolling, the column is as tall as its rows draw; the fade covers
       // what is under the view's foot.
-      final drawn = 2 * SquareMetrics.tagGap + rowTop + tags;
+      final drawn = 2 * SquareMetrics.edgeGap + rowTop - SquareMetrics.rowGap;
       final view = fits
           ? double.infinity
           : room.height - FadingScroll.fadeOver(drawn - room.height);
-      final tagsTop = SquareMetrics.tagGap + rowTop;
-      var tagsInView = 0;
-      for (final (i, count) in tagsOnRow.indexed) {
-        final foot = tagsTop + (i + 1) * tagHeight + i * SquareMetrics.tagGap;
-        if (foot <= view) tagsInView += count;
-      }
       return _Plan(
         rows: rows,
         gaps: gaps,
@@ -377,9 +307,8 @@ class _Plan {
         used: used,
         spare: math.max(0.0, room.height - used),
         fits: fits,
-        tagsInView: tagsInView,
         pilesInView: pileFeet
-            .where((foot) => SquareMetrics.tagGap + foot <= view)
+            .where((foot) => SquareMetrics.edgeGap + foot <= view)
             .length,
       );
     }

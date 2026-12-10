@@ -37,9 +37,10 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`
   tries every screen).
 - 04, 08 and 09 show who is still pending on the players' own name tags (`PendingNames`, from
-  `progress.pending`), the same on every phone, once someone other than you is done: a tag still
-  to go stands raised, a done one is sealed in green wax; nothing says whom anyone voted for until
-  the reveal, and the night names no one.
+  `progress.pending`), the same on every phone, in seat order (04: yours first): a player still to go is a lifted
+  paper tag with their name, a done one folds into a green wax seal, one who left a plum seal;
+  while the tags say it no count is drawn. On 04 and 08 they keep the room of every name drawn
+  and on 09 the rows above show more, so nothing moves; nothing says whom anyone voted for until the reveal, and the night names no one.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against
   `request_budget.json`; `end_night_sweep_test.dart` fails when a card of the night's step is

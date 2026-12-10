@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
-import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/features/game/presentation/shell/pending_names.dart';
 
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
@@ -83,60 +82,64 @@ void main() {
     }
   }
 
-  testWidgets('04 at 360x640: five players\' tags take no more room than the '
-      'button and the pips, so the card keeps its room', (tester) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    for (final textScale in [1.0, 1.3]) {
-      final shell = await ShellSetup.pump(
-        tester,
-        sheet.pendingOnly(sheet.recordedMe('me_look_ready'), {sheet.esme.name}),
-        textScale: textScale,
-      );
-      await shell.settle(tester);
-      final pending = find.byType(PendingNames);
-      final tags = find.descendant(of: pending, matching: find.byType(Wrap));
-      final button = find.ancestor(
-        of: find.byType(PrimaryButton),
-        matching: find.byType(Column),
-      );
-      expect(
-        tester.getSize(tags.first).height,
-        lessThanOrEqualTo(tester.getSize(button.first).height),
-        reason: 'text x$textScale',
-      );
-      await shell.close(tester);
-    }
-  });
-
-  testWidgets('09 at ten with long names at 360x640: one line of tags, each '
-      'its sigil alone, so the vote rows keep their room', (tester) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    for (final textScale in [1.0, 1.6]) {
-      final shell = await ShellSetup.pump(
-        tester,
-        _withPending('me_voting_locked', 1),
-        textScale: textScale,
-      );
-      await shell.settle(tester);
-      final tags = find.descendant(
-        of: find.byType(PendingNames),
-        matching: find.byType(NameTag),
-      );
-      expect(tags, findsNWidgets(10));
-      final tops = {
-        for (final tag in tags.evaluate())
-          tester.getTopLeft(find.byWidget(tag.widget)).dy,
-      };
-      expect(tops, hasLength(1), reason: 'text x$textScale');
-      expect(
-        tester.widgetList<NameTag>(tags).every((tag) => !tag.named),
-        isTrue,
-      );
-      await shell.close(tester);
-    }
-  });
+  // Every name still to go is on the screen whole, on any of the three
+  // screens at the narrowest phone and the largest text: no tag is a sigil
+  // alone, under the foot or off the board. Where the band and body scroll
+  // together (too short a phone for the card or the deck and every tag),
+  // each is scrolled to, as a finger would.
+  for (final MapEntry(key: screen, value: samples) in screens.entries) {
+    testWidgets('$screen at ten with long names at 360x640: every name still '
+        'to go reached, whole', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final textScale in [1.0, 1.6]) {
+        final shell = await ShellSetup.pump(
+          tester,
+          _withPending(samples.last, 9),
+          textScale: textScale,
+        );
+        await shell.settle(tester);
+        Rect part(Object name) => tester.getRect(
+          find
+              .byWidgetPredicate((w) => w is ChangePart && w.name == name)
+              .first,
+        );
+        final screenRect = Offset.zero & const Size(360, 640);
+        final tags = tester.widgetList<NameTag>(
+          find.descendant(
+            of: find.byType(PendingNames),
+            matching: find.byType(NameTag),
+          ),
+        );
+        expect(tags, hasLength(10), reason: 'text x$textScale');
+        final named = tags.where((t) => t.state == TagState.pending).toList();
+        expect(named, hasLength(9), reason: 'text x$textScale');
+        for (final tag in named) {
+          await tester.ensureVisible(find.byWidget(tag));
+          await tester.pump();
+          final rect = tester.getRect(find.byWidget(tag));
+          expect(
+            screenRect.intersect(rect),
+            rect,
+            reason: '${tag.name} at text x$textScale',
+          );
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(part(ScreenPart.foot).top),
+            reason: '${tag.name} above the foot at text x$textScale',
+          );
+          if (screen != '04') {
+            final board = part(ScreenPart.board);
+            expect(
+              board.intersect(rect),
+              rect,
+              reason: '${tag.name} on the board at text x$textScale',
+            );
+          }
+        }
+        await shell.close(tester);
+      }
+    });
+  }
 }
