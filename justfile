@@ -75,6 +75,17 @@ guard-edits *args:
     tool/words_added.py {{args}} || status=$?
     exit "$status"
 
+# Everything that judges a pull request by its description, and nothing else: the guard edits
+# and words added above, and whether the list of breaks may shrink (prove_guards.py --description,
+# no break runs). GitHub's "PR description" check runs this, again on every edit of the
+# description; the heavy checks do not read it. Locally it only reminds. All run even when one fails.
+description-check:
+    #!/usr/bin/env bash
+    status=0
+    just guard-edits || status=$?
+    tool/prove_guards.py --description || status=$?
+    exit "$status"
+
 # Give the disk back: a worktree gone quiet (no source change for hours, no process in it)
 # loses its build output; one whose branch is merged (its remote is gone) is removed when
 # nothing in it is uncommitted. `just tidy --dry-run` says what it would do (tool/tidy.py).

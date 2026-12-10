@@ -256,6 +256,19 @@ def description_rule(
     return [f"{f}; {unread}" if unread else f for f in found], []
 
 
+def judge_description(now: dict, before: dict | None, env) -> int:
+    """`prove_guards.py --description`: only the list's shrink against the pull request's
+    description (guard_edits.description decides who fails); no break runs. Seconds."""
+    fails, says = description_rule(now, before, env)
+    for line in says:
+        print(f"prove-guards: {line}")
+    for line in fails:
+        print(f"prove-guards: FAIL {line}")
+    if not (fails or says):
+        print("prove-guards: the list of breaks needs no line in the description.")
+    return 1 if fails else 0
+
+
 def proved(breaks, results, root: Path = ROOT) -> set[str]:
     """The guard files a run saw bite: a killer test that failed, and the helper guards
     that test (or a conftest above it) imports."""

@@ -19,7 +19,9 @@
 #   just test-privacy-wide   (the viewers' two-deal games)
 #
 # Required check: "Backend Checks", which passes only when both jobs ran and passed
-# (the Flutter ones are listed in flutter-tests.yml).
+# (the Flutter ones are listed in flutter-tests.yml; "PR description", which judges the
+# description alone, in pr-description.yml). Nothing here reads the pull request's
+# description, so editing it reruns none of this.
 # No paths filter: a required check that does not start would block the merge for ever.
 
 name: Backend Tests
@@ -29,9 +31,9 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
-    # `edited`: the guard-edits and prove-guards steps read the description, so fixing it
-    # re-runs the check (test_workflows.py).
-    types: [opened, synchronize, reopened, edited]
+    # No `edited`: editing the description reruns none of these (it is judged by "PR
+    # description", pr-description.yml; test_workflows.py).
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   # every break once a night, not only those a change reaches (main-red.yml says a failure)
   schedule:
@@ -120,24 +122,11 @@ jobs:
 
       # Each deliberate break of the server and the tools this change reaches (every one
       # at night), in a copy of the tree, must fail its guard's tests (tool/prove_guards.py).
-      # It reads the description too: a break removed or left surviving is named there.
+      # It does not read the description: a break removed or left surviving is named there
+      # and judged by "PR description" (just prove-guards --description).
       - name: The guards bite
         if: ${{ !cancelled() }}
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
         run: just prove-guards --runner backend,guardrails,cmd --reached
-
-      # A pull request that edits a guard test (a rule held for the whole app) must
-      # say so and why in its description. Does nothing on a push to main.
-      - name: Guard tests are not edited quietly
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-        # Kept, so "What failed" can say it again as the job's last lines.
-        shell: bash
-        run: |
-          mkdir -p backend/build
-          just guard-edits 2>&1 | tee backend/build/guard-edits.txt
 
       # Only does work when the change has a migration: the live server migrates
       # the database while the previous build still serves, so that build's own
@@ -151,8 +140,6 @@ jobs:
         if: failure()
         run: |
           tool/failed_tests.py junit backend/build/junit.xml
-          # No test failed, or not only a test: what the guard-edits step said.
-          if [ -s backend/build/guard-edits.txt ]; then echo; cat backend/build/guard-edits.txt; fi
 
   # The tiers a plain run leaves out (backend/tests/tiers.py), on a machine of their own so
   # the wall is no slower; backend/tests/test_left_out_runs_on_github.py fails if a tier

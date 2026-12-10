@@ -727,6 +727,75 @@ class TheInterpreterIsReadyOrTheRunStops(unittest.TestCase):
                 self.assertIn("network unreachable", said)
 
 
+class TheDescriptionIsJudgedByItsOwnRun(unittest.TestCase):
+    """Editing a pull request's description must not rerun the heavy checks, so they never
+    fail on it: the list's shrink is judged by `prove_guards.py --description` (the
+    "PR description" check), and the heavy run only says it."""
+
+    NOW = {"names": ["a"], "survives": ["b"], "debt": ["x.dart"]}
+    BEFORE = {"names": ["a", "z"], "survives": [], "debt": []}
+    SAID = (
+        "- z: merged into the break a, which holds the same promise\n"
+        "- x.dart: its rule moves to a new test, later\n"
+        "- b: it still survives while its tool is rewritten"
+    )
+
+    def run_main(self, argv, env):
+        said = io.StringIO()
+        with (
+            mock.patch.object(pg, "run_all", side_effect=AssertionError("ran a break")),
+            mock.patch.object(pg, "lists_now", return_value=self.NOW),
+            mock.patch.object(pg, "lists_at", return_value=self.BEFORE),
+            mock.patch.object(pg, "list_problems", return_value=[]),
+            mock.patch.dict(pg.os.environ, env, clear=True),
+            redirect_stdout(said),
+        ):
+            return pg.main(argv), said.getvalue()
+
+    def test_the_heavy_run_never_fails_on_the_description(self):
+        for env in (
+            {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": ""},
+            {"GITHUB_EVENT_NAME": "pull_request"},
+        ):
+            with (
+                self.subTest(env=env),
+                mock.patch.object(pg, "lists_now", return_value=self.NOW),
+                mock.patch.object(pg, "lists_at", return_value=self.BEFORE),
+                mock.patch.object(pg, "list_problems", return_value=[]),
+                mock.patch.dict(pg.os.environ, env, clear=True),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(pg.problems_before_running("base"), [])
+
+    def test_the_description_run_fails_for_a_line_missing_and_passes_with_it(self):
+        pull = {"GITHUB_EVENT_NAME": "pull_request"}
+        code, said = self.run_main(["--description"], {**pull, "PR_BODY": ""})
+        self.assertEqual(code, 1)
+        self.assertIn("the description needs '- z: <why>'", said)
+        code, said = self.run_main(["--description"], {**pull, "PR_BODY": self.SAID})
+        self.assertEqual(code, 0, said)
+
+    def test_the_description_run_runs_no_break(self):
+        code, said = self.run_main(
+            ["--description"],
+            {"GITHUB_EVENT_NAME": "pull_request", "PR_BODY": self.SAID},
+        )
+        self.assertEqual(code, 0, said)
+
+    def test_the_description_run_only_says_it_off_a_pull_request(self):
+        for env in ({"GITHUB_EVENT_NAME": "push", "PR_BODY": ""}, {}):
+            with self.subTest(env=env):
+                code, said = self.run_main(["--description"], env)
+                self.assertEqual(code, 0, said)
+
+    def test_the_description_run_still_fails_when_the_description_is_not_given(self):
+        code, said = self.run_main(
+            ["--description"], {"GITHUB_EVENT_NAME": "pull_request"}
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("PR_BODY: ${{ github.event.pull_request.body }}", said)
+
+
 class AnUnknownFlagRunsNothing(unittest.TestCase):
     """Review 2 of #347: `prove_guards.py --help` ran every break."""
 
