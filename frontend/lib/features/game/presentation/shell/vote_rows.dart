@@ -8,6 +8,7 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
@@ -38,6 +39,7 @@ class VoteRows extends StatefulWidget {
     required this.nudge,
     required this.onPick,
     this.practice = const {},
+    this.wait = const {},
     this.accepts = defaultAccepts,
   });
 
@@ -48,6 +50,10 @@ class VoteRows extends StatefulWidget {
 
   /// The practice players among [seats], tagged "Practice".
   final Set<int> practice;
+
+  /// Where each of [seats] is in the vote (`PendingNames.stateOf`): a done
+  /// player's sigil is a green seal, a player who left is torn and grey.
+  final Map<int, TagState> wait;
 
   /// The row lifted as picked.
   final VoteChoice? pick;
@@ -280,6 +286,7 @@ class _VoteRowsState extends State<VoteRows> {
             size: size,
             stretch: stretch,
             practice: widget.practice.contains(seat.id),
+            wait: widget.wait[seat.id] ?? TagState.plain,
             picked: picked,
             sealed: sealed,
             onTap: onTap,

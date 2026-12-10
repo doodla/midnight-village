@@ -25,17 +25,19 @@ import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'pending_names.dart';
-import 'tags_by_button.dart';
+import 'tag_shelf.dart';
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's
-/// outbox and shows "Ready ✓". Beside and over the button, every player's
-/// name tag ([TagsByButton]), yours first: lifted, named, for each still to
-/// look, a green seal for each one ready. Their room is kept from the start,
-/// so the card is one size all through the stage. Where the server did not
+/// outbox and shows "Ready ✓". On the rows over the button, every player's
+/// name tag in seat order ([TagShelf]): lifted, named, for each still to
+/// look, a green seal for each one ready (yours, its seal turned green).
+/// Their room is kept from
+/// the start, so the card is one size all through the stage and the button
+/// is in one place. Where the server did not
 /// say who is pending, plain pips under the button count instead. The time
 /// left (the table's `card_look_seconds`, by the server's deadline) is on the
 /// clock banner in every state; a `/me/` with no deadline draws no number
@@ -147,7 +149,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
       body: LayoutBuilder(
         builder: (context, box) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TagsByButton.underCard,
+          spacing: TagShelf.underCard,
           children: [
             Expanded(
               child: LayoutBuilder(
@@ -172,7 +174,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TagsByButton.underCard,
+                  spacing: TagShelf.underCard,
                   children: [
                     if (unsent) _notSent(),
                     _foot(context, me, box.maxHeight),
@@ -200,7 +202,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     );
   }
 
-  /// Every label [_button] says, for the room beside it.
+  /// Every label [_button] says, for the room it keeps.
   static const _labels = [
     CardCopy.ready,
     CardCopy.readyLocked,
@@ -213,17 +215,14 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
   );
 
-  /// The tags and the button on one footing ([TagsByButton]), at the one
-  /// size a [body] this tall holds with every name drawn
-  /// ([PendingNames.sizeIn]).
-  Widget _foot(BuildContext context, GameMe me, double body) => TagsByButton(
+  /// The tags over the button ([TagShelf]), at the one size a [body] this
+  /// tall holds with every name drawn ([PendingNames.sizeIn]).
+  Widget _foot(BuildContext context, GameMe me, double body) => TagShelf(
     me,
     gone: PendingNames.goneOf(me, widget.game.presence),
-    labels: _labels,
     size: PendingNames.sizeIn(
       body,
-      (size) =>
-          TagsByButton.leastLook(context, me, size: size, labels: _labels),
+      (size) => TagShelf.leastLook(context, me, size: size, labels: _labels),
     ),
     button: _button(me),
   );

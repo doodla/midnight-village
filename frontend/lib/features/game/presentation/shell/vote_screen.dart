@@ -8,7 +8,7 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
-import '../../../../design_system/primitives/name_tag.dart';
+import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
@@ -101,10 +101,11 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
 /// and the plaque rests as a check and how many have voted (this phone's
-/// own counted at once). At the board's foot, over the plaque, every
-/// player's name tag ([PendingNames]), in seat order: lifted, named, for each
-/// still to vote, a green seal for each vote given, never whom anyone chose;
-/// while they say it the plaque has no count. Every other row stays a
+/// own counted at once). Each player who has voted has a green seal for the
+/// sigil on their own row ([VoteRows.wait], `PendingNames.stateOf`), the row
+/// its size and in its place, never whom anyone chose; a player who left
+/// has their row torn and grey, the name kept. While the seals say it the
+/// plaque has no count. Every other row stays a
 /// button: a tap lifts it, nothing is sent, and the plaque says "Change to
 /// {name}"; given,
 /// the seal moves there. A tap on the sealed row puts the change down. In a
@@ -224,7 +225,7 @@ class _VoteViewState extends State<VoteView> {
         bleed: true,
         topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
         fitsHeight: true,
-        minBodyHeight: PendingNames.leastBody(context, me, size: TagSize.small),
+        minBodyHeight: context.skin.parts.squareLeastBoard,
         foot: SquareFoot(
           notice: widget.notSent && widget.onTryAgain != null
               ? Notice(
@@ -235,75 +236,60 @@ class _VoteViewState extends State<VoteView> {
               : null,
           action: _plaque(count, others, pick, given),
         ),
-        body: LayoutBuilder(
-          builder: (context, box) {
-            final size = PendingNames.sizeIn(
-              box.maxHeight,
-              (size) => PendingNames.leastBody(context, me, size: size),
-            );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ChangePart(
-                    name: ScreenPart.board,
-                    child: BoardFrame(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                Space.md,
-                                Space.md,
-                                Space.md,
-                                Space.md,
-                              ),
-                              child: TeachOnce(
-                                cue: Cue.voteLock,
-                                replay: _replay,
-                                builder: (context, teaching) => VoteRows(
-                                  seats: others,
-                                  practice: me.practiceIds,
-                                  pick: pick,
-                                  sealed: given,
-                                  nudge: teaching && given == null,
-                                  onPick: _picked,
-                                  accepts: widget.accepts,
-                                ),
-                              ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ChangePart(
+                name: ScreenPart.board,
+                child: BoardFrame(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.md,
+                            Space.md,
+                            Space.md,
+                            Space.md,
+                          ),
+                          child: TeachOnce(
+                            cue: Cue.voteLock,
+                            replay: _replay,
+                            builder: (context, teaching) => VoteRows(
+                              seats: others,
+                              practice: me.practiceIds,
+                              pick: pick,
+                              sealed: given,
+                              nudge: teaching && given == null,
+                              onPick: _picked,
+                              accepts: widget.accepts,
+                              wait: {
+                                for (final seat in others)
+                                  seat.id: PendingNames.stateOf(
+                                    me,
+                                    seat.id,
+                                    gone: widget.gone,
+                                  ),
+                              },
                             ),
                           ),
-                          if (PendingNames.shows(me))
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                Space.sm,
-                                0,
-                                Space.sm,
-                                Space.md,
-                              ),
-                              child: PendingNames(
-                                me,
-                                gone: widget.gone,
-                                keepsRoom: false,
-                                size: size,
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   /// The one plaque: what unlocks it, the vote, the change, or the vote at
-  /// rest (a check and the count, or "Voted" while the tags over it say
+  /// rest (a check and the count, or "Voted" while the rows' seals say
   /// the count; no button: the seal is the row's).
   Widget _plaque(
     Words? count,

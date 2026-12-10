@@ -30,6 +30,7 @@ final _pages04 = <ScreenEntry>[
     ),
     '-held-10-long': pumpYourCardHeldTenLong,
     '-ready-10-long': const _NoMain(_done, pumpYourCardTenLong),
+    '-10-all-ready': const _NoMain(_done, pumpYourCardTenAllReady),
     '-ready-10-long-x1.6': const _NoMain(
       _done,
       pumpYourCardTenLong,

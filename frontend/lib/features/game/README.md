@@ -37,13 +37,16 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`
   tries every screen).
 - 04, 08 and 09 show who is still pending on the players' own name tags (`PendingNames`, from
-  `progress.pending`), the same on every phone, in seat order (04: yours first): a player still to go is a lifted
-  paper tag with their name, a done one folds into a green wax seal, one who left a plum seal;
-  while the tags say it no count is drawn. Every tag on a screen is one size, 16 or, where the
-  screen would not hold every name at 16, 14 (`TagSize`, `PendingNames.sizeIn`). On 04 the last
-  tags stand beside Ready (`TagsByButton`), so the card keeps its size and nothing scrolls.
-  On 04 and 08 they keep the room of every name drawn
-  and on 09 the rows above show more, so nothing moves; nothing says whom anyone voted for until the reveal, and the night names no one.
+  `progress.pending`), the same on every phone, in seat order: a player still to go is a lifted
+  paper tag with their name, a done one folds into a green wax seal (yours stays a tag, its seal
+  turned green), one who left a
+  greyed, torn tag with the name kept; while the tags say it no count is drawn. On 04 and 08 the
+  tags stand on the rows right over the button (`TagShelf`, `SquareFoot`), keep the room of every
+  name drawn and slide as one folds (yours never folds, so the rows fall alike on every phone);
+  every tag is one size, 16 or 14 where 16 would not fit
+  (`TagSize`, `PendingNames.sizeIn`). On 09 a voter's sigil on their own ballot row is the seal
+  (`VoteSlip.wait`); rows never move. Done on the button is a bare check and a word, never the
+  navy plate. Nothing says whom anyone voted for until the reveal, and the night names no one.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against
   `request_budget.json`; `end_night_sweep_test.dart` fails when a card of the night's step is

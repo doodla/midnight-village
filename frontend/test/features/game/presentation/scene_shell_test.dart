@@ -66,6 +66,32 @@ PartLook _look(WidgetTester tester, Finder found) {
   return screen.lookAt(rect.center);
 }
 
+/// How the part [found] looks where it shows itself: the first point of it,
+/// row by row, that none of the parts inside it covers (a board holds rows).
+PartLook _lookBare(WidgetTester tester, Finder found) {
+  final (screen, rect) = _screenOf(tester, found);
+  final outer = tester.renderObject<RenderBox>(found.first);
+  final inside = <Rect>[];
+  void visit(RenderObject node) {
+    if (node is RenderPartMark && node.hasSize) {
+      inside.add(
+        screen.globalToLocal(node.localToGlobal(Offset.zero)) & node.size,
+      );
+    }
+    node.visitChildren(visit);
+  }
+
+  outer.visitChildren(visit);
+  final bare = rect.deflate(Space.xs);
+  for (var y = bare.top; y <= bare.bottom; y += Space.xs) {
+    for (var x = bare.left; x <= bare.right; x += Space.xs) {
+      final at = Offset(x, y);
+      if (!inside.any((r) => r.contains(at))) return screen.lookAt(at);
+    }
+  }
+  fail('every point of $rect is under a part inside it');
+}
+
 /// How much of [found] is there to read and use now.
 double _inkOf(WidgetTester tester, Finder found) {
   final (screen, rect) = _screenOf(tester, found);
@@ -207,7 +233,7 @@ bool _sunFaded(WidgetTester tester) {
     ),
   );
   if (board.evaluate().isEmpty) return null;
-  final look = _look(tester, board);
+  final look = _lookBare(tester, board);
   return (
     tester.getRect(board),
     !look.moving && look.height >= 1 - 1e-6 && look.alpha >= 1,
@@ -448,11 +474,11 @@ void main() {
       expect(header.height, lessThan(row.height), reason: 'then top down');
       await tester.pump(Motion.dawnStand - Motion.foldStagger);
       expect(
-        _look(tester, part(talk, ScreenPart.board)).height,
+        _lookBare(tester, part(talk, ScreenPart.board)).height,
         greaterThan(0),
         reason: 'the board stands first, as one piece',
       );
-      expect(_look(tester, part(talk, ScreenPart.board)).alpha, 1);
+      expect(_lookBare(tester, part(talk, ScreenPart.board)).alpha, 1);
       expect(_look(tester, part(talk, ScreenPart.row(0))).height, 0);
       await tester.pump(Motion.dawnCards - Motion.dawnStand + _ms * 60);
       expect(

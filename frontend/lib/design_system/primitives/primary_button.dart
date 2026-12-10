@@ -25,9 +25,9 @@ export 'primary_button_kinds.dart';
 /// The one main action of a screen: lantern amber with a hard shadow (and an
 /// ink edge on day grounds), pressed down while held, when [phase] is ready.
 /// Waiting, locked and quiet are an outline with no fill; done is no
-/// button at all, a check and its word in quiet ink: so the only amber on a
-/// screen is a button that acts, and a finished step never looks like a gate
-/// or a thing to tap. A label ending in [checkMark] is drawn with the check
+/// button at all, a check and its word in quiet ink, and so is on (a done
+/// step a tap takes back): so the only amber on a screen is a button that
+/// acts, and a finished step never looks like a gate. A label ending in [checkMark] is drawn with the check
 /// before the words, in every phase. [busy] keeps a ready button filled and
 /// readable, pressed in and lit from inside ([BusyGlow]) while the action is
 /// on its way, and ignores more taps.
@@ -333,14 +333,15 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     final down = widget.busy || _rising;
     final travel = rest.travel(keep);
     final sunk = down ? travel : Offset.zero;
-    // Dressed up every phase but done is a piece of paper (`PaperPiece`): the
+    // Dressed up every phase but done and on is a piece of paper (`PaperPiece`): the
     // amber plaque when ready; when it waits or is locked (a slot too) the
     // quietest piece (dark indigo, barely lifted: one locked form), its label saying why; a
     // quiet button a bone scrap.
-    final onPaper = context.dress.isPaper && widget.phase != ButtonPhase.done;
+    final bare =
+        widget.phase == ButtonPhase.done || widget.phase == ButtonPhase.on;
+    final onPaper = context.dress.isPaper && !bare;
     final part = switch (widget.phase) {
       ButtonPhase.quiet => PaperPart.scrap,
-      ButtonPhase.on => PaperPart.primaryOn,
       _ => PaperPart.primary,
     };
     final dim =
@@ -372,7 +373,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                 ? Border.all(color: edge, width: skin.shape.stroke)
                 : null,
           )
-        : widget.phase == ButtonPhase.done
+        : bare
         ? const BoxDecoration()
         : BoxDecoration(
             // An outline pressed fills with a hairline (as a secondary does).
@@ -452,7 +453,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           return AnimatedContainer(
             // A button that has done its thing is cut in, not blended from
             // the amber it was (a muddy middle for a few frames).
-            key: ValueKey((_rises, widget.phase == ButtonPhase.done)),
+            key: ValueKey((_rises, bare)),
             duration: duration,
             curve: Motion.curve,
             constraints: BoxConstraints(

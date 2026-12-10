@@ -25,7 +25,9 @@ TAG_PAPER = (
     "        ? PaperPiece(\n"
     "            part: PaperPart.scrap,\n"
     "            id: name,\n"
-    "            level: true,\n"
+    "            level: !gone,\n"
+    "            torn: gone,\n"
+    "            fill: gone ? skin.parts.gonePaper : null,\n"
     "            lifted: you || state == TagState.pending,\n"
     "            duration: Motion.within(context, Motion.settle),\n"
     "            child: content,\n"
@@ -194,7 +196,7 @@ ROLES: tuple[Break, ...] = (
     _tag_leak(
         "talk_board_by_night",
         "the board leaves the seal off the player's own tag when their night told them"
-        " something: on the tags inside the board, where the square once was excused whole",
+        " something: on the tags on the shelf, where the square once was excused whole",
         "            you: seat.id == me.playerId && !me.hasUnseenResults,\n",
     ),
     _talk_leak(
@@ -282,7 +284,9 @@ ROLES: tuple[Break, ...] = (
             "          ? PaperPiece(\n"
             "              part: PaperPart.scrap,\n"
             "              id: name,\n"
-            "              level: true,\n"
+            "              level: !gone,\n"
+            "              torn: gone,\n"
+            "              fill: gone ? skin.parts.gonePaper : null,\n"
             "              lifted: you || state == TagState.pending,\n"
             "              duration: Motion.within(context, Motion.settle),\n"
             "              child: content,\n"

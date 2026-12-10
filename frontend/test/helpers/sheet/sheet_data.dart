@@ -138,6 +138,42 @@ const longNames = {
   'Seat 41': 'Penelope',
 };
 
+/// The ten of [tenLong], in seat order, each with their sigil.
+const tenNames = [
+  ('Christopher', TokenId.moth),
+  ('Maximiliano', TokenId.hare),
+  ('Jo', TokenId.spindle),
+  ('Esmeralda', TokenId.scythe),
+  ('Bartholomew', TokenId.bell),
+  ('Ida', TokenId.crow),
+  ('Rosalind Fairweather', TokenId.key),
+  ('Wolfgang', TokenId.thorn),
+  ('Penelope', TokenId.antler),
+  ('Gus', TokenId.lantern),
+];
+
+/// [me]'s table at ten with long names, the same ten on every screen: as
+/// many seats added as make ten ([tableOf]), the table turned so this
+/// phone's player sits first, then each seat given [tenNames]' name and
+/// sigil in seat order, so this phone's player is Christopher, the moth,
+/// on 04, 08 and 09 alike. Only names, sigils and seats change: every id,
+/// and so every count and pick, is the recording's.
+Map<String, dynamic> tenLong(Map<String, dynamic> me) {
+  final at = (me['players'] as List).length;
+  tableOf(me, add: tenNames.length - at);
+  final players = (me['players'] as List).cast<Map<String, dynamic>>();
+  final you = players.indexWhere((p) => p['player_id'] == me['player_id']);
+  final turned = [...players.skip(you), ...players.take(you)];
+  for (final (seat, player) in turned.indexed) {
+    final (name, token) = tenNames[seat];
+    player['seat'] = seat;
+    player['display_name'] = name;
+    player['token'] = token.name;
+  }
+  me['players'] = turned;
+  return me;
+}
+
 /// Game 7's deck, as the strips and the builder count it.
 final deckCounts = deckOf(recordedMe('me_choose_prompt_seer'));
 

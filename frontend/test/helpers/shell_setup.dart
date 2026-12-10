@@ -427,6 +427,6 @@ class ShellSetup {
   }
 }
 
-/// [name]'s row on 09: the tags over the plaque name every player too.
+/// [name]'s row on 09, the name on its ballot slip.
 Finder voteRow(String name) =>
     find.descendant(of: find.byType(VoteSlip), matching: find.text(name));

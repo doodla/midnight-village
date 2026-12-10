@@ -51,6 +51,7 @@ class PaperParts {
     this.doneWax = const Color(0xFF2A7A42),
     this.doneRelief = 2.2,
     this.sealSquash = 0.8,
+    this.gonePaper = const Color(0xFF9D978A),
     this.cardRim = const Color(0xFF080A1A),
     this.outSaturation = 0.15,
     this.holdBand = 0.07,
@@ -94,7 +95,7 @@ class PaperParts {
     this.squareSpareAbove = 0.4,
     this.squareButtonWidest = 264,
     this.squareLeastBody = 380,
-    this.squareLeastBesideTags = 220,
+    this.squareLeastBoard = 260,
     this.lookLeastCard = 385,
     this.railFace = 28,
     this.railRim = 2.5,
@@ -250,6 +251,11 @@ class PaperParts {
   /// height at the fold's middle, as a share of its own.
   final double sealSquash;
 
+  /// The paper of a player who left while the table waited (a name tag, a
+  /// vote slip): bone gone to ash, its edge torn, the name kept in the
+  /// paper's ink (6:1 on it). Torn and grey is gone; a seal is done.
+  final Color gonePaper;
+
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
   /// red (red is the Werewolf team's, on its tag, rows and markers, and
   /// nowhere else; `paper_red_test.dart`).
@@ -325,22 +331,22 @@ class PaperParts {
   /// over the players' tags).
   final double squareSpareAbove;
 
-  /// 08's one button's widest, on the cobbles, and the least height the
-  /// board and its foot are given before the band and body scroll together.
+  /// 08's one button's widest, on the cobbles, and the least height a
+  /// board with no cobbles of its own (08's and 09's wait) is given before
+  /// the band and body scroll together.
   final double squareButtonWidest;
   final double squareLeastBody;
 
-  /// 08's and 09's board without the players' tags, at the least, at text
-  /// x1.0 (it grows with the text); the cobbles under it stay put
-  /// (`ScreenFrame.foot`). Where the tags every name drawn would take
-  /// (`PendingNames.leastBody`) leave less, the band and board scroll
-  /// together rather than squeeze the deck or the vote's rows away.
-  final double squareLeastBesideTags;
+  /// 08's and 09's board over its cobbles (`ScreenFrame.foot`, never
+  /// scrolled) at the least: where the band leaves it less, the band and
+  /// board scroll together rather than squeeze the deck or the vote's rows
+  /// away: [squareLeastBody] with the cobbles' height taken off.
+  final double squareLeastBoard;
 
   /// 04's card on the narrowest phone (360 wide) at the least its held
   /// face sets every role's words at the reading floor: where the tags
   /// at full under it would leave less, they are drawn small
-  /// (`TagsByButton.leastLook`). The card is never scrolled; past that it
+  /// (`TagShelf.leastLook`). The card is never scrolled; past that it
   /// gives way.
   final double lookLeastCard;
 

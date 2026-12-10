@@ -347,6 +347,6 @@ class Phone {
       ui.captureFrame(name, '${(++_frame).toString().padLeft(2, '0')}-$state');
 }
 
-/// [name]'s row on 09: the tags over the plaque name every player too.
+/// [name]'s row on 09, the name on its ballot slip.
 Finder _row(String name) =>
     find.descendant(of: find.byType(VoteSlip), matching: find.text(name));

@@ -19,11 +19,11 @@ enum TagState {
   /// Still to go: the tag lifted, the eye goes to it.
   pending,
 
-  /// Done: the green seal alone.
+  /// Done: the green seal alone; yours, its seal turned green.
   done,
 
-  /// Left the table while it waited: the seal alone in the plum of "Left the
-  /// game" (`PaperParts.goneStamp`).
+  /// Left the table while it waited: the tag torn and gone grey, the name
+  /// kept (`PaperParts.gonePaper`).
   gone,
 }
 
@@ -44,11 +44,11 @@ enum TagSize {
   /// sigil, the seal and the gaps between tags closer round it: where a
   /// short phone has no room for every tag at [full].
   small(
-    least: 26,
+    least: 22,
     sigil: 20,
     yours: 22,
-    seal: 24,
-    inset: Space.xxs,
+    seal: 22,
+    inset: Space.hairline,
     end: Space.sm,
     gap: Space.xxs,
   );
@@ -96,13 +96,13 @@ enum TagSize {
 /// where the sigil is. Where a stage waits on the table, [state] says where
 /// this player is: [TagState.pending] lifts the tag; [TagState.done] folds it
 /// into a seal of green wax ([TagSize.seal] across) pressed with their
-/// sigil, no paper and no name, so the tags still to go are what the eye
-/// finds; it folds with the skin's settle and a small squash. Your own tag
-/// stays lifted and never folds (the others are whom you nudge): done, only
-/// your seal turns green, at once, so nothing on the row moves for your own
-/// tap, the same at every seat. As wide as the name needs; where it is given
-/// less room the name is set smaller ([FitLine]), never cut. It is not a
-/// button: a tap does nothing. Plain, it is the sigil and the name, no paper.
+/// sigil, no paper and no name ([SealTurn]). Your own tag stays lifted and
+/// never folds: done, only your seal turns green, at once, so what your own
+/// tap changes is your seal alone, the same at every seat
+/// (`talk_opens_sealed_test.dart`). [TagState.gone] tears it and turns it
+/// grey, the name kept. As wide as the name needs; where it is given less room the
+/// name is set smaller ([FitLine]), never cut. It is not a button: a tap does
+/// nothing. Plain, it is the sigil and the name, no paper.
 class NameTag extends StatelessWidget {
   const NameTag({
     super.key,
@@ -125,9 +125,8 @@ class NameTag extends StatelessWidget {
 
   final TagSize size;
 
-  /// Whether [state] is the seal alone (never your own tag).
-  static bool folded(TagState state) =>
-      state == TagState.done || state == TagState.gone;
+  /// Whether [state] is the seal alone.
+  static bool folded(TagState state) => state == TagState.done;
 
   /// How wide a tag for [name] is in [state], at [size] (its name in
   /// [style], its face) and [scaler].
@@ -170,38 +169,14 @@ class NameTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
     final duration = you
         ? Duration.zero
         : Motion.within(context, Motion.settle);
-    final folds = folded(state) && !you;
-    final turn = AnimatedSwitcher(
-      duration: duration,
-      switchInCurve: Motion.curve,
-      switchOutCurve: Motion.curve,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [...previous, ?current],
-      ),
-      transitionBuilder: (child, fold) =>
-          _Fold(fold: fold, squash: skin.parts.sealSquash, child: child),
-      child: folds
-          ? KeyedSubtree(
-              key: ValueKey(state),
-              child: WaxSeal(
-                token: token,
-                size: size.seal,
-                wax: state == TagState.done
-                    ? skin.parts.doneWax
-                    : skin.parts.goneStamp,
-                relief: skin.parts.doneRelief,
-              ),
-            )
-          : KeyedSubtree(
-              key: const ValueKey(TagState.plain),
-              child: _tag(context),
-            ),
+    final turn = SealTurn(
+      sealed: folded(state) && !you,
+      token: token,
+      size: size.seal,
+      child: _tag(context),
     );
     return Semantics(
       label: name,
@@ -219,7 +194,7 @@ class NameTag extends StatelessWidget {
         ? PaperPiece.inkOf(context, PaperPart.scrap)
         : context.ground.text;
     final style = size.styleOf(skin.typography).copyWith(color: ink);
-    final mark = you && state == TagState.done
+    final mark = you && folded(state)
         ? WaxSeal(
             token: token,
             size: size.yours,
@@ -260,16 +235,67 @@ class NameTag extends StatelessWidget {
         ),
       ),
     );
+    final gone = state == TagState.gone;
     return paper
         ? PaperPiece(
             part: PaperPart.scrap,
             id: name,
-            level: true,
+            level: !gone,
+            torn: gone,
+            fill: gone ? skin.parts.gonePaper : null,
             lifted: you || state == TagState.pending,
             duration: Motion.within(context, Motion.settle),
             child: content,
           )
         : content;
+  }
+}
+
+/// [child] folding into a seal of green wax pressed with [token] ([size]
+/// across) when [sealed], with the skin's settle and a small squash
+/// (`PaperParts.sealSquash`); the seal opening back into it when not. A
+/// done player's mark wherever they are drawn: their name tag (04, 08), the
+/// sigil on their ballot row (09).
+class SealTurn extends StatelessWidget {
+  const SealTurn({
+    super.key,
+    required this.sealed,
+    required this.token,
+    required this.size,
+    required this.child,
+  });
+
+  final bool sealed;
+  final TokenId? token;
+  final double size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = context.skin.parts;
+    return AnimatedSwitcher(
+      duration: Motion.within(context, Motion.settle),
+      switchInCurve: Motion.curve,
+      switchOutCurve: Motion.curve,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, fold) =>
+          _Fold(fold: fold, squash: parts.sealSquash, child: child),
+      child: sealed
+          ? KeyedSubtree(
+              key: const ValueKey(true),
+              child: WaxSeal(
+                token: token,
+                size: size,
+                wax: parts.doneWax,
+                relief: parts.doneRelief,
+              ),
+            )
+          : KeyedSubtree(key: const ValueKey(false), child: child),
+    );
   }
 }
 

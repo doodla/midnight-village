@@ -44,6 +44,7 @@ class PaperPiece extends StatelessWidget {
     this.fill,
     this.press,
     this.level = false,
+    this.torn = false,
   });
 
   final PaperPart part;
@@ -67,6 +68,10 @@ class PaperPiece extends StatelessWidget {
   /// Set down square whatever its part's tilt (a name tag waited on: a
   /// row of them reads as a list, not a scatter).
   final bool level;
+
+  /// Torn, not cut: the wider, rougher edge of a strip torn off (a name tag
+  /// of a player who left).
+  final bool torn;
 
   /// The paper's colour for [part] on the current ground.
   static Color fillOf(BuildContext context, PaperPart part) {
@@ -215,6 +220,7 @@ class PaperPiece extends StatelessWidget {
           : step,
       round: style.round,
       blob: style.blob,
+      torn: torn,
       edgeLine: false,
       side: BorderSide.none,
     );

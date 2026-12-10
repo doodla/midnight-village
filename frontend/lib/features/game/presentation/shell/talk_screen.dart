@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +18,6 @@ import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
-import '../../../../design_system/skin/end_art.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/teach/learned_store.dart';
@@ -76,15 +74,15 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// banner (the owner chose A on the board, 28 November 2026: "A. The banner
 /// from the other screens (adds "The village wakes")"); on the board, the
 /// deck in play (a tap or a hold on a pile opens the role; it alone scrolls
-/// where it must), then every player as a name tag pinned under it
-/// ([PendingNames], in seat order, small on a phone too short for them
-/// full), then "My night" sealed at the board's foot, its night shown on the
-/// board, from the top, only while it is held ([MyNightPanel]); on the
-/// cobbles the one amber "Ready to vote", "Ready ✓" in navy once tapped,
+/// where it must), then "My night" sealed at the board's foot, its night
+/// shown on the board, from the top, only while it is held ([MyNightPanel]);
+/// on the cobbles every player as a name tag ([PendingNames], in seat order,
+/// small on a phone too short for them full) on the rows over the one amber
+/// "Ready to vote", which is "✓ Ready" once tapped, as done is everywhere,
 /// tapped again to take it back, never locked. Who is not ready yet is on the
 /// tags themselves: lifted and named while still to go, a green seal once
-/// ready. Only where the server did not say who is pending are the tags
-/// plain and the count under the button's words.
+/// ready (yours, its seal turned green). Only where the server did not say who is pending are
+/// the tags plain and the count under the button's words.
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.ready]).
@@ -149,8 +147,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
     if (shown) widget.onMyNightSeen?.call();
   }
 
+  /// The one size of the tags on the cobbles: full where the board keeps
+  /// its least under them, small where it would not ([_sizeFor]).
+  var _size = TagSize.full;
+
   @override
   Widget build(BuildContext context) {
+    final least = context.skin.parts.squareLeastBoard;
     final me = widget.me;
     return ScreenFrame(
       ground: GroundKind.night,
@@ -158,14 +161,11 @@ class _TalkViewState extends ConsumerState<TalkView> {
       bleed: true,
       topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
       fitsHeight: true,
-      minBodyHeight: _least(context, me, TagSize.small),
+      minBodyHeight: least,
       foot: _foot(context, me),
       body: LayoutBuilder(
         builder: (context, box) {
-          final size = PendingNames.sizeIn(
-            box.maxHeight,
-            (size) => _least(context, me, size),
-          );
+          _sizeFor(context, me, box, least);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -176,7 +176,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(child: _boardAndRail(context, me, size)),
+                        Expanded(child: _boardAndRail(context, me)),
                         const SizedBox(height: Space.sm),
                         Center(child: _note(me, pressed: _held)),
                         const SizedBox(height: Space.md),
@@ -192,123 +192,48 @@ class _TalkViewState extends ConsumerState<TalkView> {
     );
   }
 
-  static double _least(BuildContext context, GameMe me, TagSize size) =>
-      PendingNames.leastBody(
-        context,
-        me,
-        size: size,
-        always: true,
-        beside: _railLeast(context, me),
-        rail: NightRail.widthOf(context, me.deck),
-      );
-
-  /// The deck over the tags. The night order stands beside the deck where
-  /// it keeps its least there with the tags across the board's whole width
-  /// under both; where it would not, it runs beside the tags too. Held, My
-  /// night takes the deck's place and the tags' (the whole night in view
-  /// on a short phone too), the order beside it; let go, the tags are back
-  /// where they were, so holding it never moves a name.
-  Widget _boardAndRail(
+  /// The tags' size for a board given [box] with the tags at [_size] on the
+  /// cobbles under it: full where the board would have more than its
+  /// [least] under tags drawn full, else small (a board held at its least
+  /// may have had less), drawn from the next frame.
+  void _sizeFor(
     BuildContext context,
     GameMe me,
-    TagSize size,
-  ) => LayoutBuilder(
+    BoxConstraints box,
+    double least,
+  ) {
+    final width = box.maxWidth - 2 * Space.gutter;
+    double shelf(TagSize size) =>
+        PendingNames.roomAcross(context, me, width, size: size, always: true);
+    final full = box.maxHeight + shelf(_size) - shelf(TagSize.full);
+    final size = full > least ? TagSize.full : TagSize.small;
+    if (size == _size) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _size = size);
+    });
+  }
+
+  /// The deck, and the night order beside it where it fits; held, My night
+  /// takes the deck's place, the order beside it.
+  Widget _boardAndRail(BuildContext context, GameMe me) => LayoutBuilder(
     builder: (context, box) {
       final rail = NightRail.widthOf(context, me.deck);
-      double tagsAcross(double width) =>
-          Space.sm +
-          PendingNames.roomAcross(context, me, width, size: size, always: true);
-      final whole = tagsAcross(box.maxWidth - 2 * Space.sm);
-      final under =
-          rail == 0 ||
-          box.maxHeight - whole >= NightRail.leastHeightOf(context, me.deck);
-      final tags = under
-          ? whole
-          : tagsAcross(box.maxWidth - rail - 2 * Space.sm);
-      final drawn = SquareBoard.drawsRail(
-        context,
-        deck: me.deck,
-        room: Size(box.maxWidth, math.max(0, box.maxHeight - tags)),
-        rail: rail,
-        held: _held,
-      );
-      final side = Space.sm + (under || drawn ? 0 : rail / 2);
-      final Widget names = _held
-          ? SizedBox(height: tags)
-          : Padding(
-              padding: EdgeInsets.fromLTRB(side, Space.sm, side, 0),
-              child: ChangePart(
-                name: ScreenPart.tag,
-                child: PendingNames(
-                  me,
-                  gone: widget.gone,
-                  always: true,
-                  size: size,
-                ),
-              ),
-            );
-      final Widget board = _held
-          ? const SizedBox()
-          : SquareBoard(deck: me.deck);
-      final order = NightRail(deck: me.deck, you: _held ? me.dealt : null);
-      final layout = under
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: board),
-                      if (drawn) order,
-                    ],
-                  ),
-                ),
-                names,
-              ],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: board),
-                      names,
-                    ],
-                  ),
-                ),
-                if (drawn) order,
-              ],
-            );
-      if (!_held) return layout;
-      return Stack(
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned.fill(child: layout),
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            right: rail,
-            child: _panelOf(me),
-          ),
+          Expanded(child: _held ? _panelOf(me) : SquareBoard(deck: me.deck)),
+          if (SquareBoard.drawsRail(
+            context,
+            deck: me.deck,
+            room: box.biggest,
+            rail: rail,
+            held: _held,
+          ))
+            NightRail(deck: me.deck, you: _held ? me.dealt : null),
         ],
       );
     },
   );
-
-  /// The board with the night order at its least beside the deck and the
-  /// tags: the rail, the note, the gaps round it, the frame.
-  static double _railLeast(BuildContext context, GameMe me) {
-    final rail = NightRail.leastHeightOf(context, me.deck);
-    if (rail == 0) return 0;
-    return SliceArt.frame.ends.vertical +
-        rail +
-        Space.sm +
-        SealedNote.heightOf(context, context.skin.typography.buttonLabel) +
-        Space.md;
-  }
 
   /// The sealed note: held, the night shows on the board.
   Widget _note(GameMe me, {required bool pressed}) {
@@ -341,8 +266,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  /// On the cobbles: the one button, with the count under its words where
-  /// the tags on the board do not say it.
+  /// On the cobbles: the tags, and under them the one button, with the
+  /// count under its words where the tags do not say it.
   Widget _foot(BuildContext context, GameMe me) {
     final progress = me.progress;
     final ready = me.ready ?? false;
@@ -353,13 +278,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
         ? PrimaryButton.on(
             label: CommonCopy.readyDone,
             detail: count,
-            roomForDetail: true,
+            roomForDetail: !PendingNames.shows(me),
             onPressed: widget.onReady,
           )
         : PrimaryButton(
             label: TalkCopy.readyToVote,
             detail: count,
-            roomForDetail: true,
+            roomForDetail: !PendingNames.shows(me),
             onPressed: widget.onReady,
           );
     return SquareFoot(
@@ -370,6 +295,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
               onAction: widget.onTryAgain,
             )
           : null,
+      tags: PendingNames(me, gone: widget.gone, always: true, size: _size),
       action: button,
     );
   }

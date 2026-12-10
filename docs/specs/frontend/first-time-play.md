@@ -32,12 +32,18 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    done folds into a green wax seal alone, about 28 pt, no paper and no name (`NameTag`, `TagState`,
    `PaperParts.doneWax`; owner, 10 December 2026, on red wax: "red feels like something is wrong"), so the eye finds
    who to nudge, not who is done; one left is one name among seals. The fold takes the skin's settle with a small
-   squash; yours stays a lifted tag and only its seal turns green, at once; nothing idles or vibrates. A player who left while the table waited is a plum seal.
-   The tags stand in seat order, the same on every phone (04 puts yours first), on as many lines as the names need,
-   never a name dropped. Every tag on a screen is one size: at 16, or, where the screen cannot hold every name
+   squash. Yours stays a lifted tag and never folds; once you are done its seal turns green, at once, and the
+   button says it was you: a bare check and
+   its word on the cobbles, never in the navy plate, which only means "not yet". Nothing idles or vibrates. A player
+   who left while the table waited keeps their name on a greyed, torn tag, no seal (`PaperParts.gonePaper`).
+   The tags stand in seat order, the same on every phone, on as many lines as the names need, centred and
+   bottom-aligned on the rows right over the button; as one folds the rest slide to their new places, never a jump,
+   never a name dropped. Yours never folding is what keeps the rows alike on every phone at the table: your own
+   tap changes your seal alone, so nothing on them says whose phone it is or what its night was
+   (`talk_opens_sealed_test.dart`). Every tag on a screen is one size: at 16, or, where the screen cannot hold every name
    drawn at 16 (a short phone, ten long names, large text), every one at 14, the body floor, its paper, sigil
    and seal closer round it (`TagSize`); never smaller, never a sigil alone. Nothing moves as players finish: on 04 and 08 the tags keep the room every name drawn would
-   take from the first frame; on 09 the rows above are a list from its top that shows more of itself.
+   take from the first frame; on 09 there are no tags: each voter's sigil on their own ballot row turns to the seal.
    Tags or the count, never both: when the server says who is pending the tags say it and
    `CommonCopy.progress` / `VoteCopy.progress` are not drawn; when it does not, the count says it (08 keeps plain
    tags). A practice player is done at once. No copy says whom anyone voted for before the end board; the night
@@ -214,12 +220,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
   cards) while the server does not say who is pending; when it does, every player's name tag (rule 8) stands in
-  the pips' place instead, yours first: the last tags beside the button and the rest on lines over it
-  (`TagsByButton`), so five players take the pips' room and the card keeps its reading floor (360x640: the Minion
-  at 14). After Ready the button keeps `CommonCopy.readyDone`. The tags' room is every name drawn, for every word
-  the button says, from the first frame, so the card is one size before Ready and after. Nothing scrolls: where
+  the pips' place instead, on the rows right over the button (`TagShelf`), the button in one place in every state.
+  After Ready the button keeps `CommonCopy.readyDone`. The tags' room is every name drawn, for every word the button
+  says, from the first frame, so the card is one size before Ready and after. Nothing scrolls: where
   the card would fall under its least (`PaperParts.lookLeastCard`) the tags are at 14, and where even that
-  leaves less (ten long names at 360x640: about 333 tall, the Minion near 12.7; at text x1.6 about 186) the card
+  leaves less (ten long names at 360x640: about 335 tall, the Minion near 12; at text x1.6 about 193) the card
   gives way, never the names.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
@@ -245,10 +250,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   2026: "A. The banner from the other screens"). The night's ground, never the day's.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it only
   while the server does not say who is ready (rule 8).
-- **Tags:** every player's name tag (rule 8) stands inside the board, pinned over My night and out of the deck's
-  scroll, never under its fade. Held, My night takes the deck's and the tags' place, so a short phone shows the
-  whole night; let go, the tags are back where they were. Where the deck and every name drawn cannot both fit
-  even at 14 (large text on a 360 phone), the band and board scroll together and the cobbles stay put.
+- **Tags:** every player's name tag (rule 8) stands on the cobbles, on the rows right over the button, never in
+  the board: the board keeps main's room (at 360x640 with ten long names the Insomniac and Doppelganger row shows
+  whole), and the tags are at 14 where full ones would leave the board under its least
+  (`PaperParts.squareLeastBoard`). Where even that leaves less (large text on a 360 phone), the band and board
+  scroll together and the cobbles stay put.
 - **Opening (owner, 29 November 2026: "Hide it until I hold"):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
@@ -257,7 +263,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
   names outrank the rail: with no room it is not drawn at rest. The board keeps room for it held, its `NightCopy.you`
-  tag whole: beside the deck, or beside the deck and the name tags on a board too short for that.
+  tag whole beside the deck.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.
@@ -267,10 +273,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-- Inside the board, at its foot over the plaque, every player's name tag (rule 8), sealed as each votes, never whom
-  anyone chose; the plaque at rest says `VoteCopy.voted` while the tags are the count. The rows scroll above the
-  tags from the top: as tags fold the rows show more of themselves and none moves; where the rows and every name
-  drawn cannot both fit, the band and board scroll together and the cobbles stay put.
+- Who has voted (rule 8) is on the ballot itself: a voter's sigil on their own row folds into the green seal, never
+  whom they chose; the row keeps its size and its place, and no strip of tags takes the rows' room. A player who
+  left keeps their row, greyed and torn, name kept. The plaque at rest says `VoteCopy.voted` while the seals are
+  the count.
 - Pass: "Tap a name, then Vote for it."
 
 **10: the end board**

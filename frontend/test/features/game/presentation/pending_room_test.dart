@@ -1,57 +1,79 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/features/game/presentation/shell/pending_names.dart';
-import 'package:midnight_village/features/game/presentation/shell/tags_by_button.dart';
+import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 
-/// [me] at ten with long names and [count] of them still to go: none; one
-/// other; or everyone but one other, this phone's player among them.
+/// [sample] at ten with long names and [count] of them still to go: none;
+/// one other; or everyone but one other, this phone's player among them.
 Map<String, dynamic> _withPending(String sample, int count) {
-  final me = sheet.tableOf(
-    sheet.recordedMe(sample),
-    add: 5,
-    rename: sheet.longNames,
-  );
-  final self = me['player_id'];
-  final players = (me['players'] as List).cast<Map<String, dynamic>>();
-  final others = [
-    for (final p in players)
-      if (p['player_id'] != self) p['display_name'] as String,
-  ];
-  final selfName = players.firstWhere(
-    (p) => p['player_id'] == self,
-  )['display_name'];
+  final me = sheet.tenLong(sheet.recordedMe(sample));
+  final names = [for (final (name, _) in sheet.tenNames) name];
   final pending = switch (count) {
     0 => <String>{},
-    1 => {others.first},
-    _ => {selfName as String, ...others.skip(1).take(count - 1)},
+    1 => {names[1]},
+    _ => {names.first, ...names.skip(2).take(count - 1)},
   };
   return sheet.pendingOnly(me, pending);
 }
 
-Future<Rect> _boardOf(
+Finder _partFinder(Object name) =>
+    find.byWidgetPredicate((w) => w is ChangePart && w.name == name).first;
+
+Rect _part(WidgetTester tester, Object name) =>
+    tester.getRect(_partFinder(name));
+
+/// The part of [name] that shows: where the band and the board scroll
+/// together (the least height is more than the phone leaves), what is
+/// inside the scroll's window.
+Rect _seen(WidgetTester tester, Object name) {
+  final part = _part(tester, name);
+  final scroll = find.ancestor(
+    of: _partFinder(name),
+    matching: find.byType(Scrollable),
+  );
+  if (scroll.evaluate().isEmpty) return part;
+  return part.intersect(tester.getRect(scroll.first));
+}
+
+Future<(Rect, Rect)> _placesOf(
   WidgetTester tester,
   Map<String, dynamic> me,
   double textScale,
 ) async {
   final shell = await ShellSetup.pump(tester, me, textScale: textScale);
   await shell.settle(tester);
-  final board = find.byWidgetPredicate(
-    (w) => w is ChangePart && w.name == ScreenPart.board,
+  final places = (
+    _part(tester, ScreenPart.board),
+    tester.getRect(find.byType(PrimaryButton)),
   );
-  final rect = tester.getRect(board);
   await shell.close(tester);
-  return rect;
+  return places;
+}
+
+List<NameTag> _tags(WidgetTester tester) =>
+    tester.widgetList<NameTag>(find.byType(NameTag)).toList();
+
+Rect _rectOf(WidgetTester tester, NameTag tag) =>
+    tester.getRect(find.byWidget(tag));
+
+/// The size [tag]'s name is drawn at, text scale and all.
+double _drawn(WidgetTester tester, NameTag tag, double scale) {
+  final text = tester.widget<Text>(
+    find.descendant(of: find.byWidget(tag), matching: find.byType(Text)),
+  );
+  return text.style!.fontSize! * scale;
 }
 
 void main() {
   // The tags keep one room all through a stage, the room of the whole
-  // table, so the board above them never moves as players finish.
+  // table, so the board above them and the button under them never move as
+  // players finish.
   const screens = {
     '04': ['me_look_stage', 'me_look_ready'],
     '08': ['me_discussion_choose_seer', 'me_talk_ready'],
@@ -59,160 +81,172 @@ void main() {
   };
   for (final MapEntry(key: screen, value: samples) in screens.entries) {
     for (final textScale in [1.0, 1.6]) {
-      testWidgets('$screen at text x$textScale: the board stays put with 0, '
-          '1 and 9 still to go, before and after this phone is done', (
-        tester,
-      ) async {
+      testWidgets('$screen at text x$textScale: the board and the button '
+          'stay put with 0, 1 and 9 still to go, before and after this '
+          'phone is done', (tester) async {
         tester.view.physicalSize = const Size(360, 640);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final rects = <String, Rect>{};
+        final places = <String, (Rect, Rect)>{};
         for (final sample in samples) {
           for (final count in [0, 1, 9]) {
-            rects['$sample, $count to go'] = await _boardOf(
+            places['$sample, $count to go'] = await _placesOf(
               tester,
               _withPending(sample, count),
               textScale,
             );
           }
         }
-        final first = rects.values.first;
-        for (final MapEntry(:key, :value) in rects.entries) {
-          expect(value, first, reason: '$key: ${rects.keys.first} was $first');
+        final (board, button) = places.values.first;
+        for (final MapEntry(:key, value: (b, p)) in places.entries) {
+          expect(b, board, reason: '$key: the board');
+          expect(p.bottom, button.bottom, reason: '$key: the button');
         }
       });
     }
   }
 
-  testWidgets('04 at five on a 360x640 phone: the last tags beside the '
-      'button, the rest on one line over it, none on the button', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final shell = await ShellSetup.pump(
-      tester,
-      sheet.recordedMe('me_look_stage'),
-    );
-    await shell.settle(tester);
-    final button = tester.getRect(find.byType(PrimaryButton));
-    final tags = [
-      for (final element in find.byType(NameTag).evaluate())
-        tester.getRect(find.byElementPredicate((e) => e == element)),
-    ];
-    expect(tags, hasLength(5));
-    expect(tags.map((t) => t.top.round()).toSet(), hasLength(2));
-    final beside = tags.where((t) => t.center.dy > button.top).toList();
-    expect(beside, isNotEmpty);
-    for (final tag in tags) {
-      expect(tag.overlaps(button), isFalse, reason: '$tag on $button');
-    }
-    for (final tag in beside) {
-      expect(tag.right, lessThanOrEqualTo(button.left));
-    }
-    await shell.close(tester);
-  });
+  // 04 and 08: the tags in seat order on the rows right over the button,
+  // none on it, the last row the same gap above it at every count.
+  for (final (screen, sample) in [
+    ('04', 'me_look_stage'),
+    ('08', 'me_discussion_choose_seer'),
+  ]) {
+    testWidgets('$screen at five on a 360x640 phone: the tags in seat order '
+        'on the rows right over the button', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final me = sheet.recordedMe(sample);
+      final shell = await ShellSetup.pump(tester, me);
+      await shell.settle(tester);
+      final button = tester.getRect(find.byType(PrimaryButton));
+      final tags = _tags(tester);
+      expect(tags, hasLength(5));
+      final rects = {for (final tag in tags) tag.name: _rectOf(tester, tag)};
+      final read = rects.keys.toList()
+        ..sort((a, b) {
+          final top = rects[a]!.top.compareTo(rects[b]!.top);
+          return top != 0 ? top : rects[a]!.left.compareTo(rects[b]!.left);
+        });
+      expect(read, [
+        for (final p in (me['players'] as List).cast<Map>())
+          p['display_name'] as String,
+      ]);
+      final lowest = rects.values
+          .map((r) => r.bottom)
+          .reduce((a, b) => a > b ? a : b);
+      expect(lowest, lessThanOrEqualTo(button.top));
+      expect(button.top - lowest, lessThanOrEqualTo(Space.xl));
+      await shell.close(tester);
+    });
+  }
 
   // One size for every tag on a screen: 16 where every name drawn at 16
-  // fits, 14 on a phone too short for that, never smaller. 09's board is
-  // the shortest at its least (its rows scroll in it), so its tags drop at
-  // a larger text.
-  for (final MapEntry(key: screen, value: samples) in screens.entries) {
-    final short = screen == '09' ? 1.3 : 1.0;
+  // fits, 14 on a phone too short for that, never smaller; and the name is
+  // drawn at that size, not set smaller again.
+  for (final screen in ['04', '08']) {
     testWidgets('$screen at ten with long names: every tag at 14 on a '
-        '360x640 phone at text x$short, at 16 on a 412x915 one', (
-      tester,
-    ) async {
+        '360x640 phone, at 16 on a 412x915 one, drawn so', (tester) async {
       addTearDown(tester.view.reset);
       tester.view.devicePixelRatio = 1;
-      for (final (phone, scale, size) in [
-        (const Size(360, 640), short, TagSize.small),
-        (const Size(412, 915), 1.0, TagSize.full),
+      for (final (phone, size, drawn) in [
+        (const Size(360, 640), TagSize.small, 14.0),
+        (const Size(412, 915), TagSize.full, 16.0),
       ]) {
         tester.view.physicalSize = phone;
         final shell = await ShellSetup.pump(
           tester,
-          _withPending(samples.last, 9),
-          textScale: scale,
+          _withPending(screens[screen]!.last, 9),
         );
         await shell.settle(tester);
-        final sizes = tester
-            .widgetList<NameTag>(find.byType(NameTag))
-            .map((t) => t.size)
-            .toSet();
-        expect(sizes, {size}, reason: '$phone x$scale');
+        final tags = _tags(tester);
+        expect(tags.map((t) => t.size).toSet(), {size}, reason: '$phone');
+        for (final tag in tags.where((t) => t.state == TagState.pending)) {
+          expect(
+            _drawn(tester, tag, 1),
+            drawn,
+            reason: '${tag.name} on $phone',
+          );
+        }
         await shell.close(tester);
       }
     });
   }
 
-  // Every name still to go is on the screen whole, on any of the three
-  // screens at the narrowest phone and the largest text: no tag is a sigil
-  // alone, under the foot, off the board or over 04's card. Where the band
-  // and body scroll together (too short a phone for the deck and every tag),
-  // each is scrolled to, as a finger would.
-  for (final MapEntry(key: screen, value: samples) in screens.entries) {
+  // Every name still to go is on the screen whole at the narrowest phone
+  // and the largest text: no tag is a sigil alone, over 04's card, on 08's
+  // board, or under the button.
+  for (final screen in ['04', '08']) {
     testWidgets('$screen at ten with long names at 360x640: every name still '
-        'to go reached, whole', (tester) async {
+        'to go whole, over the button', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       for (final textScale in [1.0, 1.6]) {
         final shell = await ShellSetup.pump(
           tester,
-          _withPending(samples.last, 9),
+          _withPending(screens[screen]!.last, 9),
           textScale: textScale,
         );
         await shell.settle(tester);
-        Rect part(Object name) => tester.getRect(
-          find
-              .byWidgetPredicate((w) => w is ChangePart && w.name == name)
-              .first,
-        );
         final screenRect = Offset.zero & const Size(360, 640);
-        final tags = tester.widgetList<NameTag>(
-          find.descendant(
-            of: find.byWidgetPredicate(
-              (w) => w is PendingNames || w is TagsByButton,
-            ),
-            matching: find.byType(NameTag),
-          ),
-        );
+        final tags = _tags(tester);
         expect(tags, hasLength(10), reason: 'text x$textScale');
         final named = tags.where((t) => t.state == TagState.pending).toList();
         expect(named, hasLength(9), reason: 'text x$textScale');
+        final board = _seen(tester, ScreenPart.board);
+        final button = tester.getRect(find.byType(PrimaryButton));
         for (final tag in named) {
-          await tester.ensureVisible(find.byWidget(tag));
-          await tester.pump();
-          final rect = tester.getRect(find.byWidget(tag));
-          expect(
-            screenRect.intersect(rect),
-            rect,
-            reason: '${tag.name} at text x$textScale',
-          );
-          if (screen == '04') {
-            expect(
-              rect.top,
-              greaterThanOrEqualTo(part(ScreenPart.board).bottom),
-              reason: '${tag.name} under the card at text x$textScale',
-            );
-          } else {
-            expect(
-              rect.bottom,
-              lessThanOrEqualTo(part(ScreenPart.foot).top),
-              reason: '${tag.name} above the foot at text x$textScale',
-            );
-            final board = part(ScreenPart.board);
-            expect(
-              board.intersect(rect),
-              rect,
-              reason: '${tag.name} on the board at text x$textScale',
-            );
-          }
+          final rect = _rectOf(tester, tag);
+          final why = '${tag.name} at text x$textScale';
+          expect(screenRect.intersect(rect), rect, reason: why);
+          expect(rect.top, greaterThanOrEqualTo(board.bottom), reason: why);
+          expect(rect.bottom, lessThanOrEqualTo(button.top), reason: why);
         }
         await shell.close(tester);
       }
     });
   }
+
+  // 09: a voter's mark is on their own row, the sigil folded into a green
+  // seal; a row keeps its size and its place whoever has voted.
+  testWidgets('09 at ten with long names: a seal for the sigil on each '
+      "voter's row, every row where it was", (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final names = {for (final (name, _) in sheet.tenNames) name};
+    Future<Map<String, (Rect, TagState)>> rows(Set<String> pending) async {
+      final shell = await ShellSetup.pump(
+        tester,
+        sheet.pendingOnly(
+          sheet.tenLong(sheet.recordedMe('me_voting_unpicked')),
+          pending,
+        ),
+      );
+      await shell.settle(tester);
+      final slips = {
+        for (final slip in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
+          if (!slip.noOne)
+            slip.name: (tester.getRect(find.byWidget(slip)), slip.wait),
+      };
+      await shell.close(tester);
+      return slips;
+    }
+
+    final open = await rows(names);
+    final half = await rows({sheet.tenNames[1].$1});
+    expect(open.keys, half.keys);
+    for (final name in open.keys) {
+      expect(half[name]!.$1, open[name]!.$1, reason: name);
+      expect(open[name]!.$2, TagState.pending, reason: name);
+      expect(
+        half[name]!.$2,
+        name == sheet.tenNames[1].$1 ? TagState.pending : TagState.done,
+        reason: name,
+      );
+    }
+    expect(find.byType(NameTag), findsNothing);
+  });
 }

@@ -33,6 +33,7 @@ final _pages08 = <ScreenEntry>[
     '-all-ready': pumpTalkAllReady,
     '-all-ready-x1.6': const _AtText(1.6, pumpTalkAllReady),
     '-10-one-left': pumpTalkTenOneLeft,
+    '-10-all-ready': pumpTalkTenAllReady,
     '-last-gone': pumpTalkLastGone,
     '-x1.3': const _AtText(1.3, pumpTalkSeer),
   }),

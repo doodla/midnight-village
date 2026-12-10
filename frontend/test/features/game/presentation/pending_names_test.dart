@@ -102,29 +102,14 @@ void main() {
       );
     });
 
-    test('the table in seat order, the same on every phone', () {
-      final json = sheet.recordedMe('me_talk_ready');
-      json['player_id'] = _id(_me(json), sheet.cleo.name);
-      final me = _me(json);
-      expect(PendingNames.ordered(me).map((s) => s.name), [
-        sheet.ana.name,
-        sheet.ben.name,
-        sheet.cleo.name,
-        sheet.dev.name,
-        sheet.esme.name,
+    test('as many to a line as fit, in seat order', () {
+      expect(PendingNames.linesOf([40, 50, 30, 60], 100, 4), [
+        [0, 1],
+        [2, 3],
       ]);
-    });
-
-    test('on 04, yours first, then the table in seat order', () {
-      final json = sheet.recordedMe('me_talk_ready');
-      json['player_id'] = _id(_me(json), sheet.cleo.name);
-      final me = _me(json);
-      expect(PendingNames.ordered(me, yoursFirst: true).map((s) => s.name), [
-        sheet.cleo.name,
-        sheet.ana.name,
-        sheet.ben.name,
-        sheet.dev.name,
-        sheet.esme.name,
+      expect(PendingNames.linesOf([120, 10], 100, 4), [
+        [0],
+        [1],
       ]);
     });
   });

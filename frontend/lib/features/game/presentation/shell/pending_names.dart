@@ -3,40 +3,39 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/layout/space.dart';
-import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
-import '../../../../design_system/skin/end_art.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
 
-/// Who the look (04), the talk (08) or the vote (09) still waits on, the same
-/// on every phone (`/me/`'s `progress.pending`, kept current by the
-/// `progress` event), drawn on the players' own name tags ([NameTag.state]):
-/// a player still to go is their tag, lifted, name and all; a player who is
-/// done is a green seal alone, so the names left are what the eye finds. It
-/// says nothing of what anyone chose. The table in seat order, the same on
-/// every phone (on 04, [ordered] yours first, `TagsByButton`), as many to a
-/// line as fit, centred, on as many lines as the names need. A practice
-/// player is done at once (the server plays them). A player who left while
-/// the table waited is a plum seal ([goneOf]).
+/// Who the look (04) or the talk (08) still waits on, the same on every
+/// phone (`/me/`'s `progress.pending`, kept current by the `progress` event),
+/// drawn on the players' own name tags ([NameTag.state]): a player still to go
+/// is their tag, lifted, name and all; another player who is done is a green
+/// seal alone; yours stays a tag, its seal turned green ([NameTag]). It says
+/// nothing of what anyone chose. The table in seat order, the same on every
+/// phone, as many to a line as fit, centred, on as many lines as the names
+/// need, on the shelf right over the screen's one button ([TagShelf]). A
+/// practice player is done at once (the server plays them). A player who
+/// left while the table waited is their tag torn and grey ([goneOf]).
 ///
 /// Every tag on a screen is one [size]: full, or small where the screen
 /// would not hold every name drawn at full ([sizeIn]).
 ///
 /// The tags are the count: while they say it ([shows]) no count is drawn.
 /// When the server did not say who is pending, the count says it and the
-/// tags are not drawn ([always]: drawn plain). The row keeps ([keepsRoom])
-/// the room every tag named would take at this width and text size, from the
-/// first frame of the stage, so nothing above it moves as tags fold into
-/// seals and the lines wrap again; the tags sit at the foot of that room,
-/// against the button.
+/// tags are not drawn ([always]: drawn plain). They keep the room every tag
+/// named takes at this width and text size, from the first frame of the
+/// stage, the last line at its foot against the button, so nothing on the
+/// screen moves as tags fold into seals: the tags after a fold slide to
+/// their new places, along the line and up from the next, each tag keeping
+/// its own width while it turns. Yours never folds, so the rows fall the
+/// same on every phone at the table, whoever is holding it.
 class PendingNames extends StatelessWidget {
   const PendingNames(
     this.me, {
     super.key,
     this.gone = const {},
     this.always = false,
-    this.keepsRoom = true,
     this.size = TagSize.full,
   });
 
@@ -48,11 +47,6 @@ class PendingNames extends StatelessWidget {
   /// Drawn, plain, even when the server did not say who is pending (08's
   /// square, where the tags are the table).
   final bool always;
-
-  /// Keeps the room every tag named would take. Off where what stands over
-  /// the tags is a list from its top (09's rows): as tags fold, the list
-  /// shows more of itself and nothing in it moves.
-  final bool keepsRoom;
 
   final TagSize size;
 
@@ -89,13 +83,6 @@ class PendingNames extends StatelessWidget {
     return away.length <= left ? away : const {};
   }
 
-  /// The tags' order: the table in seat order; with [yoursFirst], this
-  /// phone's own first (04, where yours is what Ready just sealed).
-  static List<NightSeat> ordered(GameMe me, {bool yoursFirst = false}) => [
-    if (yoursFirst) ...me.seats.where((s) => s.id == me.playerId),
-    ...me.seats.where((s) => !yoursFirst || s.id != me.playerId),
-  ];
-
   /// The room every tag named takes in [width] at [size], its names in
   /// [style], at [scaler].
   static double roomFor(
@@ -105,37 +92,41 @@ class PendingNames extends StatelessWidget {
     TextScaler scaler, {
     TagSize size = TagSize.full,
   }) {
-    return linesOf(
+    final lines = linesOf(
       [
         for (final seat in me.seats)
-          NameTag.widthOf(seat.name, style, scaler, size: size),
+          math.min(
+            NameTag.widthOf(seat.name, style, scaler, size: size),
+            width,
+          ),
       ],
       width,
-      NameTag.heightOf(style, scaler, size: size),
       size.gap,
     );
+    if (lines.isEmpty) return 0;
+    final tall = NameTag.heightOf(style, scaler, size: size);
+    return lines.length * tall + (lines.length - 1) * size.gap;
   }
 
-  /// The height tags of [widths], each [height] tall, take wrapped across
-  /// [width] with [gap] between them and between their lines.
-  static double linesOf(
+  /// [widths] wrapped across [width] with [gap] between them: the indexes on
+  /// each line.
+  static List<List<int>> linesOf(
     List<double> widths,
     double width,
-    double height,
     double gap,
   ) {
-    if (widths.isEmpty) return 0;
-    var lines = 1;
+    final lines = <List<int>>[];
     var line = 0.0;
-    for (final wide in widths) {
-      final tag = math.min(wide, width);
-      if (line > 0 && line + gap + tag > width) {
-        lines += 1;
-        line = 0;
+    for (final (i, wide) in widths.indexed) {
+      if (lines.isEmpty || line + gap + wide > width) {
+        lines.add([i]);
+        line = wide;
+      } else {
+        lines.last.add(i);
+        line += gap + wide;
       }
-      line += (line > 0 ? gap : 0) + tag;
     }
-    return lines * height + (lines - 1) * gap;
+    return lines;
   }
 
   /// The tags' one size on a screen whose body is [body] tall, where
@@ -164,71 +155,72 @@ class PendingNames extends StatelessWidget {
     );
   }
 
-  /// The least the board of 08 or 09 takes on this phone: the board, and
-  /// under it the tags every name drawn at [size] would take; on a phone too
-  /// short for both the band and board scroll together, the cobbles under
-  /// them still.
-  /// [beside] is the board's least with 08's night order ([rail] wide) at
-  /// its least: the less of the order beside the deck with the tags across
-  /// the whole width under both, or the order beside the deck and the tags,
-  /// which wrap in the room it leaves.
-  static double leastBody(
-    BuildContext context,
-    GameMe me, {
-    required TagSize size,
-    bool always = false,
-    double beside = 0,
-    double rail = 0,
-  }) {
-    final parts = context.skin.parts;
-    final across =
-        MediaQuery.sizeOf(context).width -
-        SliceArt.frame.ends.horizontal -
-        2 * Space.sm;
-    final board = MediaQuery.textScalerOf(
-      context,
-    ).scale(parts.squareLeastBesideTags);
-    double tags(double width) =>
-        roomAcross(context, me, width, size: size, always: always);
-    if (rail == 0) return math.max(board + tags(across), beside);
-    return math.min(
-      math.max(board, beside) + Space.sm + tags(across),
-      math.max(board + tags(across - rail), beside),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!shows(me) && !always) return const SizedBox.shrink();
-    final tags = Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: size.gap,
-      runSpacing: size.gap,
-      children: [
-        for (final seat in me.seats)
-          NameTag(
-            key: ValueKey(seat.id),
-            name: seat.name,
-            token: seat.token,
-            you: seat.id == me.playerId,
-            state: stateOf(me, seat.id, gone: gone),
-            size: size,
-          ),
-      ],
-    );
-    if (!keepsRoom) return tags;
     return LayoutBuilder(
-      builder: (context, room) => SizedBox(
-        height: roomFor(
-          me,
-          room.maxWidth,
-          size.styleOf(context.skin.typography),
-          MediaQuery.textScalerOf(context),
-          size: size,
-        ),
-        child: Align(alignment: Alignment.bottomCenter, child: tags),
-      ),
+      builder: (context, room) {
+        final width = room.maxWidth;
+        final style = size.styleOf(context.skin.typography);
+        final scaler = MediaQuery.textScalerOf(context);
+        final tall = NameTag.heightOf(style, scaler, size: size);
+        final seats = me.seats;
+        final states = [
+          for (final seat in seats) stateOf(me, seat.id, gone: gone),
+        ];
+        final widths = [
+          for (final (i, seat) in seats.indexed)
+            math.min(
+              NameTag.widthOf(
+                seat.name,
+                style,
+                scaler,
+                state: seat.id == me.playerId ? TagState.plain : states[i],
+                size: size,
+              ),
+              width,
+            ),
+        ];
+        final lines = linesOf(widths, width, size.gap);
+        final whole = roomFor(me, width, style, scaler, size: size);
+        final drawn = lines.length * (tall + size.gap) - size.gap;
+        final duration = Motion.within(context, Motion.settle);
+        final tags = <Widget>[];
+        for (final (row, line) in lines.indexed) {
+          final across =
+              line.fold(0.0, (sum, i) => sum + widths[i]) +
+              (line.length - 1) * size.gap;
+          var left = (width - across) / 2;
+          for (final i in line) {
+            final seat = seats[i];
+            final tag = NameTag(
+              name: seat.name,
+              token: seat.token,
+              you: seat.id == me.playerId,
+              state: states[i],
+              size: size,
+            );
+            tags.add(
+              AnimatedPositioned(
+                key: ValueKey(seat.id),
+                duration: duration,
+                curve: Motion.curve,
+                left: left,
+                top: whole - drawn + row * (tall + size.gap),
+                width: widths[i],
+                height: tall,
+                child: OverflowBox(minWidth: 0, maxWidth: width, child: tag),
+              ),
+            );
+            left += widths[i] + size.gap;
+          }
+        }
+        return SizedBox(
+          width: width,
+          height: whole,
+          child: Stack(clipBehavior: Clip.none, children: tags),
+        );
+      },
     );
   }
 }
