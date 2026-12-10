@@ -11,7 +11,8 @@
 #   "Analyze and Format", "Release has no debug toolbar", "Widget Tests",
 #   "Golden Tests", "Screens strict at 360", "Screens strict at 390",
 #   "Integration Tests", "End-to-end Harness", "Web page smoke", "Android build"
-# (the backend's is in backend-tests.yml: "Backend Checks"). No job has a paths
+# (the backend's is in backend-tests.yml: "Backend Checks"; the description's, "PR
+# description", in pr-description.yml). No job has a paths
 # filter: a required check that does not start would block the merge for ever.
 #
 # GOLDEN BASELINES:
@@ -31,8 +32,9 @@ on:
     branches: ["main", "spec/**"]
   pull_request:
     branches: ["main", "spec/**"]
-    # `edited`: the prove-guards step reads the description, so fixing it re-runs the check.
-    types: [opened, synchronize, reopened, edited]
+    # No `edited`: editing the description reruns none of this (it is judged by "PR
+    # description", pr-description.yml; test_workflows.py).
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       update_goldens:
@@ -100,8 +102,6 @@ jobs:
       # must fail its guard's tests (tool/breaks_app.py; the server's: "Backend Checks").
       - name: The app's guards bite
         if: ${{ !cancelled() }}
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
         run: just prove-guards --runner flutter --reached
 
   # ─── Release has no debug toolbar ──────────────────────────────────────────

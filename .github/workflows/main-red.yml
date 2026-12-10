@@ -12,7 +12,7 @@ name: Main Is Red
 
 on:
   workflow_run:
-    workflows: ["Backend Tests", "Flutter Tests", "Deployed Check"]
+    workflows: ["Backend Tests", "Flutter Tests", "PR Description", "Deployed Check"]
     types: [completed]
     branches: ["main"]
 

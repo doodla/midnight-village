@@ -24,6 +24,15 @@ Every required check runs on GitHub (`docs/claude-architecture.md`, "GitHub: the
   fix it. A job is re-run at most once, and only after saying why it is believed flaky; a
   second red is a cause to find.
 - A change to words or screens runs `just test-harness` before its pull request.
+- Editing a pull request's description reruns no test: only the light check `PR description` runs again.
+  It judges the description (guard lines, words added, breaks removed).
+- **A check added to the wall is a settings change only the owner can make** (this repo's agents get a
+  403 on rulesets). `docs/dev/main-ruleset.json` and `docs/dev/rulesets/spec-branches.json` say what it
+  should be. Either: repo Settings, Rules, Rulesets, "main is the wall", under "Require status checks to
+  pass" add the check (it is offered once it has run on a pull request), then Save; or
+  `gh api repos/doodla/midnight-village/rulesets` for the ruleset's id, then
+  `gh api -X PUT repos/doodla/midnight-village/rulesets/<id> --input docs/dev/main-ruleset.json`.
+  Until then the new check runs and shows on every pull request but does not block a merge.
 
 Two sessions run the work: the coordinating one (design and the app) and the codebase health one
 (checks, hooks, setup, docs, the server queue), each on its own machine and branch, talking

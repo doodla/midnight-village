@@ -39,7 +39,8 @@
           { "context": "Integration Tests" },
           { "context": "End-to-end Harness" },
           { "context": "Web page smoke" },
-          { "context": "Android build" }
+          { "context": "Android build" },
+          { "context": "PR description" }
         ]
       }
     }
