@@ -17,15 +17,14 @@ enum TagState {
   done,
 
   /// Left the table while it waited: the tag torn and gone grey, the name
-  /// kept (`PaperParts.gonePaper`).
+  /// kept and "left" after it (`PaperParts.gonePaper`).
   gone,
 }
 
 /// [child] folding into a seal of green wax pressed with [token] ([size]
 /// across) when [sealed], with the skin's settle and a small squash
 /// (`PaperParts.sealSquash`); the seal opening back into it when not. A
-/// done player's mark wherever they are drawn: their name tag (04, 08), the
-/// sigil on their ballot row (09).
+/// done player's mark on their name tag (04, 08, 09).
 class SealTurn extends StatelessWidget {
   const SealTurn({
     super.key,

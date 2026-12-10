@@ -106,11 +106,12 @@ void main() {
     }
   }
 
-  // 04 and 08: the tags in seat order on the rows right over the button,
+  // 04, 08 and 09: the tags in seat order on the rows right over the button,
   // none on it, the last row the same gap above it at every count.
   for (final (screen, sample) in [
     ('04', 'me_look_stage'),
     ('08', 'me_discussion_choose_seer'),
+    ('09', 'me_voting_unpicked'),
   ]) {
     testWidgets('$screen at five on a 360x640 phone: the tags in seat order '
         'on the rows right over the button', (tester) async {
@@ -147,6 +148,7 @@ void main() {
   for (final (screen, sample) in [
     ('04', 'me_look_stage'),
     ('08', 'me_discussion_choose_seer'),
+    ('09', 'me_voting_unpicked'),
   ]) {
     testWidgets('$screen at ten: a new phone size or text size puts every '
         'tag in its place at once', (tester) async {
@@ -174,7 +176,7 @@ void main() {
   // One size for every tag on a screen: 16 where every name drawn at 16
   // fits, 14 on a phone too short for that, never smaller; and the name is
   // drawn at that size, not set smaller again.
-  for (final screen in ['04', '08']) {
+  for (final screen in screens.keys) {
     testWidgets('$screen at ten with long names: every tag at 14 on a '
         '360x640 phone, at 16 on a 412x915 one, drawn so', (tester) async {
       addTearDown(tester.view.reset);
@@ -206,7 +208,7 @@ void main() {
   // Every name still to go is on the screen whole at the narrowest phone
   // and the largest text: no tag is a sigil alone, over 04's card, on 08's
   // board, or under the button.
-  for (final screen in ['04', '08']) {
+  for (final screen in screens.keys) {
     testWidgets('$screen at ten with long names at 360x640: every name still '
         'to go whole, over the button', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
@@ -238,15 +240,15 @@ void main() {
     });
   }
 
-  // 09: a voter's mark is on their own row, the sigil folded into a green
-  // seal; a row keeps its size and its place whoever has voted.
-  testWidgets('09 at ten with long names: a seal for the sigil on each '
-      "voter's row, every row where it was", (tester) async {
+  // 09: the rows are for choosing only; who has voted is on the shelf, so
+  // a row keeps its look, its size and its place whoever has voted.
+  testWidgets('09 at ten with long names: no mark on any row, every row '
+      'where it was, whoever has voted', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final names = {for (final (name, _) in sheet.tenNames) name};
-    Future<Map<String, (Rect, TagState)>> rows(Set<String> pending) async {
+    Future<Map<String, Rect>> rows(Set<String> pending) async {
       final shell = await ShellSetup.pump(
         tester,
         sheet.pendingOnly(
@@ -255,10 +257,16 @@ void main() {
         ),
       );
       await shell.settle(tester);
+      expect(
+        find.descendant(
+          of: find.byType(VoteSlip),
+          matching: find.byType(SealTurn),
+        ),
+        findsNothing,
+      );
       final slips = {
         for (final slip in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
-          if (!slip.noOne)
-            slip.name: (tester.getRect(find.byWidget(slip)), slip.wait),
+          if (!slip.noOne) slip.name: tester.getRect(find.byWidget(slip)),
       };
       await shell.close(tester);
       return slips;
@@ -268,14 +276,7 @@ void main() {
     final half = await rows({sheet.tenNames[1].$1});
     expect(open.keys, half.keys);
     for (final name in open.keys) {
-      expect(half[name]!.$1, open[name]!.$1, reason: name);
-      expect(open[name]!.$2, TagState.pending, reason: name);
-      expect(
-        half[name]!.$2,
-        name == sheet.tenNames[1].$1 ? TagState.pending : TagState.done,
-        reason: name,
-      );
+      expect(half[name], open[name], reason: name);
     }
-    expect(find.byType(NameTag), findsNothing);
   });
 }

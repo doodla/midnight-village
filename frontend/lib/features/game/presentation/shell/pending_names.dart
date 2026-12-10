@@ -3,35 +3,41 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/night/night_pick.dart';
+import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/name_tag.dart';
+import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/screen_frame.dart';
+import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
 
-/// Who the look (04) or the talk (08) still waits on, the same on every
-/// phone (`/me/`'s `progress.pending`, kept current by the `progress` event),
-/// drawn on the players' own name tags ([NameTag.state]): a player still to go
-/// is their tag, lifted, name and all; a player who is done, you too, is a
-/// green seal alone ([NameTag]). It says
-/// nothing of what anyone chose. The table in seat order, the same on every
-/// phone, as many to a line as fit, centred, on as many lines as the names
-/// need, on the shelf right over the screen's one button ([TagShelf]). A
-/// practice player is done at once (the server plays them). A player who
-/// left while the table waited is their tag torn and grey ([goneOf]).
+/// Who the look (04), the talk (08) or the vote (09) still waits on, the
+/// same on every phone (`/me/`'s `progress.pending`, kept current by the
+/// `progress` event), drawn on the players' own name tags ([NameTag.state]):
+/// a player still to go is their tag, lifted, name and all; a player who is
+/// done, you too, is a green seal alone ([NameTag]). It says nothing of what
+/// anyone chose. The table in seat order, the same on every phone, as many
+/// to a line as fit, centred, on as many lines as the names need, on the
+/// shelf right over the screen's one button ([TagShelf], `SquareFoot`).
+/// A practice player is done at once (the server plays them). A player who
+/// left while the table waited is their tag torn and grey, "left" after the
+/// name ([goneOf]).
 ///
 /// Every tag on a screen is one [size]: full, or small where the screen
-/// would not hold every name drawn at full ([sizeIn]).
+/// would not hold every name drawn at full ([sizeIn], [squareSizeOf]).
 ///
 /// The tags are the count: while they say it ([shows]) no count is drawn.
 /// When the server did not say who is pending, the count says it and the
-/// tags are not drawn ([always]: drawn plain). They keep the room every tag
-/// named takes at this width and text size, from the first frame of the
-/// stage, the last line at its foot against the button, so nothing on the
-/// screen moves as tags fold into seals: the tags after a fold slide to
+/// tags are not drawn ([always]: drawn plain). They keep the room every name
+/// drawn takes, one of them "left", at this width and text size, from the
+/// first frame of the stage, the last line at its foot against the button, so nothing on
+/// the screen moves as tags fold into seals: the tags after a fold slide to
 /// their new places, along the line and up from the next, each tag keeping
 /// its own width while it turns. Yours folds in its place, which keeps your
 /// tag's room, so the rows fall the same on every phone at the table,
-/// whoever is holding it. A new width,
-/// text size or tag size lays the tags out afresh, in their places at once.
+/// whoever is holding it. A new width, text size or tag size lays the tags
+/// out afresh, in their places at once.
 class PendingNames extends StatelessWidget {
   const PendingNames(
     this.me, {
@@ -85,8 +91,9 @@ class PendingNames extends StatelessWidget {
     return away.length <= left ? away : const {};
   }
 
-  /// The room every tag named takes in [width] at [size], its names in
-  /// [style], at [scaler].
+  /// The room every tag takes in [width] at [size], its names in [style], at
+  /// [scaler]: every tag named, and room for any one player's tag to turn
+  /// "left" ([TagState.gone]), so a player leaving adds no line.
   static double roomFor(
     GameMe me,
     double width,
@@ -94,20 +101,32 @@ class PendingNames extends StatelessWidget {
     TextScaler scaler, {
     TagSize size = TagSize.full,
   }) {
-    final lines = linesOf(
-      [
-        for (final seat in me.seats)
-          math.min(
-            NameTag.widthOf(seat.name, style, scaler, size: size),
-            width,
-          ),
-      ],
+    double across(NightSeat seat, TagState state) => math.min(
+      NameTag.widthOf(seat.name, style, scaler, state: state, size: size),
       width,
-      size.gap,
     );
-    if (lines.isEmpty) return 0;
+    final seats = me.seats;
+    final named = [for (final seat in seats) across(seat, TagState.plain)];
+    var count = linesOf(named, width, size.gap).length;
+    for (final (i, seat) in seats.indexed) {
+      if (seat.id == me.playerId) continue;
+      final left = [...named]..[i] = across(seat, TagState.gone);
+      count = math.max(count, linesOf(left, width, size.gap).length);
+    }
+    return heightOf(count, style, scaler, size: size);
+  }
+
+  /// How tall [lines] lines of tags are at [size], their names in [style],
+  /// at [scaler].
+  static double heightOf(
+    int lines,
+    TextStyle style,
+    TextScaler scaler, {
+    required TagSize size,
+  }) {
+    if (lines == 0) return 0;
     final tall = NameTag.heightOf(style, scaler, size: size);
-    return lines.length * tall + (lines.length - 1) * size.down;
+    return lines * tall + (lines - 1) * size.down;
   }
 
   /// [widths] wrapped across [width] with [gap] between them: the indexes on
@@ -137,6 +156,55 @@ class PendingNames extends StatelessWidget {
   /// text). It counts every name, so it holds for the whole stage.
   static TagSize sizeIn(double body, double Function(TagSize) leastAt) =>
       leastAt(TagSize.full) <= body ? TagSize.full : TagSize.small;
+
+  /// The one size of the tags on a square's cobbles (08, 09): full where the
+  /// body keeps more than its [least] under them drawn full, else small.
+  /// Reckoned from the page before anything is laid out, so the tags open at
+  /// their size and only a finished player slides them; a notice is not
+  /// counted, so coming or going it resizes no tag.
+  static TagSize squareSizeOf(
+    BuildContext context,
+    GameMe me, {
+    required double least,
+    required Words title,
+    required Iterable<Words> labels,
+    bool always = false,
+  }) =>
+      squareBodyAt(
+            context,
+            me,
+            TagSize.full,
+            title: title,
+            labels: labels,
+            always: always,
+          ) >
+          least
+      ? TagSize.full
+      : TagSize.small;
+
+  /// A square's body on this page under the [title] banner, with the tags
+  /// at [size] over a button set to the longest of [labels], and no notice.
+  static double squareBodyAt(
+    BuildContext context,
+    GameMe me,
+    TagSize size, {
+    required Words title,
+    required Iterable<Words> labels,
+    bool always = false,
+  }) {
+    final page = MediaQuery.sizeOf(context);
+    final width = math.min(page.width, ScreenFrame.maxWidth) - 2 * Space.gutter;
+    final foot = SquareFoot.heightOf(
+      context,
+      tags: roomAcross(context, me, width, size: size, always: always),
+      action: PrimaryButton.leastFor(
+        context,
+        labels,
+        detail: !shows(me),
+      ).height,
+    );
+    return page.height - ClockBanner.heightOf(context, title) - foot;
+  }
 
   /// The height the tags every name drawn at [size] would take across
   /// [width] on this phone; none where they are not drawn.
@@ -184,7 +252,10 @@ class PendingNames extends StatelessWidget {
             ),
         ];
         final lines = linesOf(widths, width, size.gap);
-        final whole = roomFor(me, width, style, scaler, size: size);
+        final whole = math.max(
+          roomFor(me, width, style, scaler, size: size),
+          heightOf(lines.length, style, scaler, size: size),
+        );
         final drawn = lines.length * (tall + size.down) - size.down;
         final duration = Motion.within(context, Motion.settle);
         final tags = <Widget>[];

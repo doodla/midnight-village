@@ -9,7 +9,7 @@ import 'board_pieces.dart';
 /// board ([BoardFoot]) and on them the screen's one action, [action], no
 /// wider than the skin's `squareButtonWidest` and centred under the board on
 /// any width of phone; on the rows right over it the players' name tags
-/// ([tags], 08), and over those a failed send's quiet line ([notice], a
+/// ([tags], 08 and 09), and over those a failed send's quiet line ([notice], a
 /// `Notice`), so the button is in one place in every state. It keeps clear
 /// of the system bar itself. Plain, it is the same column with no cobbles
 /// under it.
@@ -33,12 +33,17 @@ class SquareFoot extends StatelessWidget {
   static const gap = Space.sm;
 
   /// The foot's height on this phone with no notice, [tags] tall rows of
-  /// tags and an [action] as tall: known before anything is laid out.
+  /// tags (none: no tags given) and an [action] as tall: known before
+  /// anything is laid out.
   static double heightOf(
     BuildContext context, {
     required double tags,
     required double action,
-  }) => MediaQuery.paddingOf(context).bottom + 2 * edge + tags + gap + action;
+  }) =>
+      MediaQuery.paddingOf(context).bottom +
+      2 * edge +
+      (tags > 0 ? tags + gap : 0) +
+      action;
 
   @override
   Widget build(BuildContext context) => Stack(

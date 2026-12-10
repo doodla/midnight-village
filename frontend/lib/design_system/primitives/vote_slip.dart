@@ -14,7 +14,6 @@ import 'paper_piece.dart';
 import 'paper_seal.dart';
 import 'player_row.dart';
 import 'player_token.dart';
-import 'seal_turn.dart';
 import 'you_tag.dart';
 
 /// A player on the vote's board (09): a slip of bone paper laid on the felt
@@ -37,10 +36,6 @@ import 'you_tag.dart';
 /// - [dimmed]: lies down into the felt (the paper solid, its shadow gone)
 ///   and its sigil and name dim alike.
 /// - [practice]: "Practice" after the name, on its line.
-/// - [wait]: where this player is in the vote, the same on every phone:
-///   [TagState.done], their sigil folds into a green seal ([SealTurn]);
-///   [TagState.gone], they left, the slip torn and grey, the name kept. The
-///   row keeps its size and its place, and stays a button.
 ///
 /// [VoteSlip.noOne] is the board's last row: night-blue paper with bone
 /// words, "No one", and a [CoiledRope] where the sigil sits.
@@ -55,7 +50,6 @@ class VoteSlip extends StatefulWidget {
     this.sealed = false,
     this.dimmed = false,
     this.practice = false,
-    this.wait = TagState.plain,
     this.onTap,
   }) : noOne = false;
 
@@ -70,7 +64,6 @@ class VoteSlip extends StatefulWidget {
   }) : token = null,
        name = VoteCopy.noOne,
        practice = false,
-       wait = TagState.plain,
        noOne = true;
 
   final TokenId? token;
@@ -83,7 +76,6 @@ class VoteSlip extends StatefulWidget {
   final bool sealed;
   final bool dimmed;
   final bool practice;
-  final TagState wait;
   final bool noOne;
   final VoidCallback? onTap;
 
@@ -131,7 +123,6 @@ class _VoteSlipState extends State<VoteSlip> {
     final ground = context.ground;
     const part = PaperPart.scrap;
     final night = w.noOne && !w.sealed;
-    final gone = w.wait == TagState.gone && !w.sealed;
     final ink = w.sealed
         ? ground.onDanger
         : night
@@ -146,12 +137,7 @@ class _VoteSlipState extends State<VoteSlip> {
         if (w.noOne)
           CoiledRope(size: tokenSize)
         else
-          SealTurn(
-            sealed: w.wait == TagState.done,
-            token: w.token,
-            size: tokenSize,
-            child: PlayerToken(w.token, size: w.size.token, ringColor: ink),
-          ),
+          PlayerToken(w.token, size: w.size.token, ringColor: ink),
         // Stamped inside the sigil's lower right corner, so it never hangs
         // below the paper or reaches the name.
         if (w.sealed)
@@ -199,11 +185,8 @@ class _VoteSlipState extends State<VoteSlip> {
       pressed: w.dimmed,
       press: press,
       lifted: w.picked,
-      torn: gone,
       fill: w.sealed
           ? ground.danger
-          : gone
-          ? skin.parts.gonePaper
           : night
           ? Color.lerp(
               skin.night.panel,

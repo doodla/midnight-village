@@ -84,15 +84,10 @@ void _expectAtRest(WidgetTester tester) {
 }
 
 /// How many players the tags say are done (rule 8).
-int _done(WidgetTester tester) =>
-    tester
-        .widgetList<NameTag>(find.byType(NameTag))
-        .where((t) => t.state == TagState.done)
-        .length +
-    tester
-        .widgetList<VoteSlip>(find.byType(VoteSlip))
-        .where((r) => r.wait == TagState.done)
-        .length;
+int _done(WidgetTester tester) => tester
+    .widgetList<NameTag>(find.byType(NameTag))
+    .where((t) => t.state == TagState.done)
+    .length;
 
 /// Where the tags say who is still to go, no count stands beside them.
 void _noCount(WidgetTester tester) => expect(
@@ -502,8 +497,8 @@ void main() {
         expect(_done(tester), 1);
         expect(
           tester
-              .widgetList<VoteSlip>(find.byType(VoteSlip))
-              .firstWhere((r) => r.wait == TagState.done)
+              .widgetList<NameTag>(find.byType(NameTag))
+              .firstWhere((t) => t.state == TagState.done)
               .name,
           'Ben',
         );

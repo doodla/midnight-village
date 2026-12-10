@@ -224,35 +224,26 @@ class _TalkViewState extends ConsumerState<TalkView> {
         2 * Space.sm;
   }
 
-  /// The one size of the tags on the cobbles: full where the board keeps
-  /// more than its [least] under them drawn full, else small. Reckoned from
-  /// the page before anything is laid out, so the tags open at their size
-  /// and only a finished player slides them; a notice is not counted, so
-  /// coming or going it resizes no tag.
+  /// The one size of the tags on the cobbles ([PendingNames.squareSizeOf]).
   static TagSize _sizeOf(BuildContext context, GameMe me, double least) =>
-      _bodyAt(context, me, TagSize.full) > least ? TagSize.full : TagSize.small;
-
-  /// The body's height on this page with the tags at [size] and no notice.
-  static double _bodyAt(BuildContext context, GameMe me, TagSize size) {
-    final page = MediaQuery.sizeOf(context);
-    final width = math.min(page.width, ScreenFrame.maxWidth) - 2 * Space.gutter;
-    final foot = SquareFoot.heightOf(
-      context,
-      tags: PendingNames.roomAcross(
+      PendingNames.squareSizeOf(
         context,
         me,
-        width,
-        size: size,
+        least: least,
+        title: TalkCopy.headline,
+        labels: [_label(me)],
         always: true,
-      ),
-      action: PrimaryButton.leastFor(context, [
-        _label(me),
-      ], detail: !PendingNames.shows(me)).height,
-    );
-    return page.height -
-        ClockBanner.heightOf(context, TalkCopy.headline) -
-        foot;
-  }
+      );
+
+  static double _bodyAt(BuildContext context, GameMe me, TagSize size) =>
+      PendingNames.squareBodyAt(
+        context,
+        me,
+        size,
+        title: TalkCopy.headline,
+        labels: [_label(me)],
+        always: true,
+      );
 
   /// Whether the [body] laid out is the one [_sizeOf] reckoned (a notice
   /// aside): where it is not, the reckoning has drifted from the parts and

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -93,10 +94,12 @@ enum TagSize {
 /// sigil, no paper and no name ([SealTurn]); yours too, your tap's answer,
 /// the seal in the middle of your tag's room, which it keeps, so nothing
 /// around it moves by whose phone it is. Your own tag is lifted while it
-/// waits. [TagState.gone] tears it and turns it
-/// grey, the name kept. As wide as the name needs; where it is given less room the
-/// name is set smaller ([FitLine]), never cut. It is not a button: a tap does
-/// nothing. Plain, it is the sigil and the name, no paper.
+/// waits. [TagState.gone] tears it and turns it grey, the sigil torn off
+/// with it, the name kept and "left" after it ([CommonCopy.left]), about as
+/// wide as the tag was. As wide as the name needs; where it
+/// is given less room the name is set smaller ([FitLine]), never cut. It is
+/// not a button: a tap does nothing. Plain, it is the sigil and the name, no
+/// paper.
 class NameTag extends StatelessWidget {
   const NameTag({
     super.key,
@@ -132,15 +135,26 @@ class NameTag extends StatelessWidget {
     TagSize size = TagSize.full,
   }) {
     if (folded(state)) return size.seal;
+    final words = _across(name, style, scaler);
+    final left = state == TagState.gone
+        ? Space.sm +
+              size.inset +
+              _across(CommonCopy.left, style, scaler) +
+              size.end
+        : size.apron;
+    return (left + words).ceilToDouble();
+  }
+
+  static double _across(String text, TextStyle style, TextScaler scaler) {
     final painter = TextPainter(
-      text: TextSpan(text: name, style: style),
+      text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
       textScaler: scaler,
       maxLines: 1,
     )..layout();
     final width = painter.width;
     painter.dispose();
-    return (size.apron + width).ceilToDouble();
+    return width;
   }
 
   /// How tall a tag is at [size] (its name in [style]) and [scaler].
@@ -209,6 +223,7 @@ class NameTag extends StatelessWidget {
                     child: ClipOval(child: ArtPicture(skin.art.token(token!))),
                   ),
           );
+    final gone = state == TagState.gone;
     final content = ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: heightOf(
@@ -222,17 +237,22 @@ class NameTag extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              width: size.yours,
-              child: Center(child: mark),
-            ),
-            SizedBox(width: size.inset),
+            if (!gone) ...[
+              SizedBox(
+                width: size.yours,
+                child: Center(child: mark),
+              ),
+              SizedBox(width: size.inset),
+            ],
             Flexible(child: FitLine(name, style: style)),
+            if (gone) ...[
+              SizedBox(width: size.inset),
+              Text(CommonCopy.left, style: style, maxLines: 1),
+            ],
           ],
         ),
       ),
     );
-    final gone = state == TagState.gone;
     return paper
         ? PaperPiece(
             part: PaperPart.scrap,

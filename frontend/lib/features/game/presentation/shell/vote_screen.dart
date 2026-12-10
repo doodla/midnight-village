@@ -101,14 +101,13 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
 /// and the plaque rests as a check and how many have voted (this phone's
-/// own counted at once). Each player who has voted has a green seal for the
-/// sigil on their own row ([VoteRows.wait], `PendingNames.stateOf`), the row
-/// its size and in its place, never whom anyone chose; a player who left
-/// has their row torn and grey, the name kept. While the seals say it the
-/// plaque has no count. Every other row stays a
-/// button: a tap lifts it, nothing is sent, and the plaque says "Change to
-/// {name}"; given,
-/// the seal moves there. A tap on the sealed row puts the change down. In a
+/// own counted at once). The rows are for choosing only: who has voted is
+/// on the shelf over the plaque, as on 04 and 08 ([PendingNames]: your seal
+/// first, a green seal for each player who has voted, a lifted tag for each
+/// still to vote, never whom anyone chose), and while it says it the plaque
+/// has no count. A player who left keeps a plain row. Every other row stays
+/// a button: a tap lifts it, nothing is sent, and the plaque says "Change to
+/// {name}"; given, the seal moves there. A tap on the sealed row puts the change down. In a
 /// first vote the slips nudge once, in a wave. A pick ticks and a vote
 /// knocks ([OpenDay]: the vote is the day's, whatever its sky).
 ///
@@ -226,15 +225,30 @@ class _VoteViewState extends State<VoteView> {
         topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
         fitsHeight: true,
         minBodyHeight: context.skin.parts.squareLeastBoard,
-        foot: SquareFoot(
-          notice: widget.notSent && widget.onTryAgain != null
-              ? Notice(
-                  message: BannerCopy.notSent,
-                  action: BannerCopy.tryAgain,
-                  onAction: widget.onTryAgain,
-                )
-              : null,
-          action: _plaque(count, others, pick, given),
+        foot: Builder(
+          builder: (context) => SquareFoot(
+            notice: widget.notSent && widget.onTryAgain != null
+                ? Notice(
+                    message: BannerCopy.notSent,
+                    action: BannerCopy.tryAgain,
+                    onAction: widget.onTryAgain,
+                  )
+                : null,
+            tags: PendingNames.shows(me)
+                ? PendingNames(
+                    me,
+                    gone: widget.gone,
+                    size: PendingNames.squareSizeOf(
+                      context,
+                      me,
+                      least: context.skin.parts.squareLeastBoard,
+                      title: VoteCopy.headline,
+                      labels: const [VoteCopy.pickName, VoteCopy.voted],
+                    ),
+                  )
+                : null,
+            action: _plaque(count, others, pick, given),
+          ),
         ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -265,14 +279,6 @@ class _VoteViewState extends State<VoteView> {
                               nudge: teaching && given == null,
                               onPick: _picked,
                               accepts: widget.accepts,
-                              wait: {
-                                for (final seat in others)
-                                  seat.id: PendingNames.stateOf(
-                                    me,
-                                    seat.id,
-                                    gone: widget.gone,
-                                  ),
-                              },
                             ),
                           ),
                         ),
@@ -289,8 +295,8 @@ class _VoteViewState extends State<VoteView> {
   }
 
   /// The one plaque: what unlocks it, the vote, the change, or the vote at
-  /// rest (a check and the count, or "Voted" while the rows' seals say
-  /// the count; no button: the seal is the row's).
+  /// rest (a check and the count, or "Voted" while the shelf says the
+  /// count; no button: the seal is the row's).
   Widget _plaque(
     Words? count,
     List<NightSeat> others,
@@ -300,14 +306,14 @@ class _VoteViewState extends State<VoteView> {
     if (given != null && (pick == null || pick == given)) {
       return PrimaryButton.done(
         label: count ?? VoteCopy.voted,
-        roomForDetail: true,
+        roomForDetail: !PendingNames.shows(widget.me),
       );
     }
     if (pick == null) {
       return PrimaryButton.locked(
         label: VoteCopy.pickName,
         detail: count,
-        roomForDetail: true,
+        roomForDetail: !PendingNames.shows(widget.me),
         onLockedTap: _replay.replay,
       );
     }
@@ -320,7 +326,7 @@ class _VoteViewState extends State<VoteView> {
       builder: (context) => PrimaryButton(
         label: words.fill({'name': name}),
         detail: count,
-        roomForDetail: true,
+        roomForDetail: !PendingNames.shows(widget.me),
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap
           // the phone declines.

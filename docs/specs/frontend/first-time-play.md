@@ -35,15 +35,17 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    squash. Yours folds the same, in its own place (the rows fall alike on every phone), and the
    button says it was you: a bare check and
    its word on the cobbles, never in the navy plate, which only means "not yet". Nothing idles or vibrates. A player
-   who left while the table waited keeps their name on a greyed, torn tag, no seal (`PaperParts.gonePaper`).
+   who left while the table waited keeps their name on a greyed, torn tag, no sigil and no seal, `CommonCopy.left`
+   after the name (`PaperParts.gonePaper`); the room kept allows any one player to leave without adding a line.
    The tags stand in seat order, the same on every phone, on as many lines as the names need, centred and
    bottom-aligned on the rows right over the button; as one folds the rest slide to their new places, never a jump,
    never a name dropped. Yours folding in the room your tag had is what keeps the rows alike on every phone at the
    table: your own tap folds your tag alone, so nothing on them says whose phone it is or what its night was
    (`talk_opens_sealed_test.dart`). Every tag on a screen is one size: at 16, or, where the screen cannot hold every name
    drawn at 16 (a short phone, ten long names, large text), every one at 14, the body floor, its paper, sigil
-   and seal closer round it (`TagSize`); never smaller, never a sigil alone. Nothing moves as players finish: on 04 and 08 the tags keep the room every name drawn would
-   take, at their one size, from the first frame (08 reckons the size from the page before anything is drawn); on 09 there are no tags: each voter's sigil on their own ballot row turns to the seal.
+   and seal closer round it (`TagSize`); never smaller, never a sigil alone. Nothing moves as players finish: the
+   tags keep the room every name drawn would take, at their one size, from the first frame (08 and
+   09 reckon the size from the page before anything is drawn).
    Tags or the count, never both: when the server says who is pending the tags say it and
    `CommonCopy.progress` / `VoteCopy.progress` are not drawn; when it does not, the count says it (08 keeps plain
    tags). A practice player is done at once. No copy says whom anyone voted for before the end board; the night
@@ -225,7 +227,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   says, from the first frame, so the card is one size before Ready and after. Nothing scrolls: where
   the card would fall under its least (`PaperParts.lookLeastCard`) the tags are at 14, and where even that
   leaves less (ten long names at 360x640: about 335 tall, the Minion near 12; at text x1.6 about 193) the card
-  gives way, never the names.
+  gives way, never the names; its cream frame narrows with it, so it stays a card on the sheet.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
   though there's one under the hood": a stage the server times is a stage the phone counts down). A table with no
@@ -274,10 +276,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-- Who has voted (rule 8) is on the ballot itself: a voter's sigil on their own row folds into the green seal, never
-  whom they chose; the row keeps its size and its place, and no strip of tags takes the rows' room. A player who
-  left keeps their row, greyed and torn, name kept. The plaque at rest says `VoteCopy.voted` while the seals are
-  the count.
+- Who has voted (rule 8) is on the same shelf as 04 and 08, right over the plaque, never whom they chose: the rows
+  are for choosing only (a seal on a row read as a vote), and a voter still to go is never below the ballot's fold.
+  A player who left keeps a plain row, tappable. The plaque at rest says `VoteCopy.voted` while the tags are the
+  count.
 - Pass: "Tap a name, then Vote for it."
 
 **10: the end board**

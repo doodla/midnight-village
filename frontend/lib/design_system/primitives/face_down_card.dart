@@ -475,8 +475,30 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
       FaceDownCard._holdRing(width, widget.owner, widget.hold);
 
   /// The one card a screen is about: the back in a paper frame, lifted, with
-  /// the hold ring on it while the hold is taught (04).
+  /// the hold ring on it while the hold is taught (04). Given a height too
+  /// short for the back at [width] ([cardHeight]), the frame narrows round
+  /// the back, its margin with it, so it stays a card and not a picture on
+  /// a wide sheet; centred in the card's room, which keeps its size.
   Widget _hero(BuildContext context, double width) {
+    final framed = _framedWidth(context, width);
+    return framed < width
+        ? Center(
+            child: SizedBox(width: framed, child: _heroAt(context, framed)),
+          )
+        : _heroAt(context, width);
+  }
+
+  /// The frame's width round the whole back in a card [width] wide and
+  /// [cardHeight] tall, its margin a share of its own width as in the mock.
+  double _framedWidth(BuildContext context, double width) {
+    final height = widget.cardHeight;
+    if (height == null) return width;
+    final margin = 2 * Space.smPlus / size.mock.width;
+    final aspect = context.cardBack.pixels.aspectRatio;
+    return math.min(width, height / ((1 - margin) / aspect + margin));
+  }
+
+  Widget _heroAt(BuildContext context, double width) {
     final skin = context.skin;
     final ground = context.ground;
     final scale = width / size.mock.width;
