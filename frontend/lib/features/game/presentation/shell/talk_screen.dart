@@ -224,7 +224,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
         2 * Space.sm;
   }
 
-  /// The one size of the tags on the cobbles ([PendingNames.squareSizeOf]).
   static TagSize _sizeOf(BuildContext context, GameMe me, double least) =>
       PendingNames.squareSizeOf(
         context,
