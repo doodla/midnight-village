@@ -158,41 +158,65 @@ class PrimaryButton extends StatefulWidget {
   /// The least a [size] button takes on this phone to set each of [labels]
   /// on one line, check and all, padded as drawn: where a row has the
   /// button beside other things (04's tags), every label it will say fits.
+  /// With [detail], the room for a detail's line under it too
+  /// ([roomForDetail]).
   static Size leastFor(
     BuildContext context,
     Iterable<Words> labels, {
     ButtonSize size = ButtonSize.regular,
+    bool detail = false,
   }) {
     final style = size.label(context.skin.typography);
-    final scaler = MediaQuery.textScalerOf(context);
-    final scaled = scaler.scale(style.fontSize!);
-    final mark = context.dress.isPaper
-        ? scaled * context.skin.parts.markScale
-        : scaled;
+    final mark = _markOf(context, style);
     var width = 0.0;
     var height = 0.0;
     for (final label in labels) {
       final marked = label.endsWith(checkMark);
-      final painter = TextPainter(
-        text: TextSpan(
-          text: marked
-              ? label.substring(0, label.length - checkMark.length)
-              : label,
-          style: style,
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      width = math.max(width, painter.width + (marked ? mark + Space.xs : 0));
-      height = math.max(height, math.max(painter.height, marked ? mark : 0));
-      painter.dispose();
+      final line = _lineOf(
+        context,
+        marked ? label.substring(0, label.length - checkMark.length) : label,
+        style,
+      );
+      width = math.max(width, line.width + (marked ? mark + Space.xs : 0));
+      height = math.max(height, math.max(line.height, marked ? mark : 0));
+    }
+    if (detail) {
+      height = math.max(height, mark) + _detailLineOf(context);
     }
     return Size(
       math.max(size.minWidth, width + 2 * Space.xl),
       math.max(size.primaryHeight, height + 2 * Space.sm),
     );
   }
+
+  /// The check's size beside a label set in [style] on this phone: dressed
+  /// up the done mark is the paper's own (wax and a brush tick), larger.
+  static double _markOf(BuildContext context, TextStyle style) {
+    final scaled = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    return context.dress.isPaper
+        ? scaled * context.skin.parts.markScale
+        : scaled;
+  }
+
+  /// [text] set on one line in [style] on this phone.
+  static Size _lineOf(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final size = painter.size;
+    painter.dispose();
+    return size;
+  }
+
+  /// A detail's line under the label.
+  static double _detailLineOf(BuildContext context) => _lineOf(
+    context,
+    SpokenCopy.working,
+    context.skin.typography.caption,
+  ).height;
 
   final Words label;
   final VoidCallback? onPressed;
@@ -284,17 +308,11 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     ButtonPhase.waiting || ButtonPhase.done => null,
   };
 
-  /// The check's size beside a label of [scaled] size: dressed up the done
-  /// mark is the paper's own (wax and a brush tick), larger.
-  double _markSize(double scaled) =>
-      context.dress.isPaper ? scaled * context.skin.parts.markScale : scaled;
-
   Widget _label(TextStyle style) {
     final label = widget.label;
     Widget words(String text) =>
         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
-    final scaled = MediaQuery.textScalerOf(context).scale(style.fontSize!);
-    final markSize = _markSize(scaled);
+    final markSize = PrimaryButton._markOf(context, style);
     final check = context.dress.isPaper
         ? PaperMark(size: markSize)
         : Icon(Icons.check, color: style.color, size: markSize);
@@ -537,28 +555,17 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             ],
           );
     if (!widget.roomForDetail) return shown;
-    final scaler = MediaQuery.textScalerOf(context);
-    double line(TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: SpokenCopy.working, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      final height = painter.height;
-      painter.dispose();
-      return height;
-    }
-
     // The label's line as tall as with the mark, whether or not it shows,
     // and a detail's line under it, whether or not there is one.
     final labelStyle = widget.size.label(context.skin.typography);
     final labelLine = math.max(
-      line(labelStyle),
-      _markSize(scaler.scale(labelStyle.fontSize!)),
+      PrimaryButton._lineOf(context, SpokenCopy.working, labelStyle).height,
+      PrimaryButton._markOf(context, labelStyle),
     );
     return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: labelLine + line(style)),
+      constraints: BoxConstraints(
+        minHeight: labelLine + PrimaryButton._detailLineOf(context),
+      ),
       child: Align(heightFactor: 1, child: shown),
     );
   }

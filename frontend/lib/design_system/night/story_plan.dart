@@ -158,27 +158,12 @@ class StoryPlan {
   @visibleForTesting
   static int layouts = 0;
 
-  /// The plan of [story] in [room]: every word measured once, then the
-  /// largest portrait that lets the whole fit found by halving.
-  static StoryPlan of(BuildContext context, NightStory story, Size room) {
-    layouts++;
-    final type = context.skin.typography;
+  /// The slip of [story]'s sentence in a room [width] wide: its words at
+  /// the widest it is given; wrapped, evened out (the narrowest width that
+  /// keeps as many lines, no word left alone on the last, every word whole).
+  static Size slipOf(BuildContext context, NightStory story, double width) {
     final scaler = MediaQuery.textScalerOf(context);
-    final width = room.width;
     final inner = width - 2 * Space.sm;
-    final nameLine = _measure(
-      TextSpan(text: NightCopy.you, style: type.name),
-      scaler,
-    );
-    final strip =
-        _measure(
-          TextSpan(text: NightCopy.left, style: type.tag),
-          scaler,
-        ).height +
-        Space.xs;
-    final inset = StoryCardFace.inset;
-    final pad = StoryCardFace.tabPad;
-    // The slip's words at the widest it is given.
     final parts = context.skin.parts;
     final slipWidth = math.min(inner, parts.storySlipWidest);
     final words = sentence(context, story, context.ground.text);
@@ -203,10 +188,34 @@ class StoryPlan {
       }
       text = _measure(words, scaler, maxWidth: high);
     }
-    final slipSize = Size(
+    return Size(
       text.width + slipPadding.horizontal + 1,
       text.height + slipPadding.vertical,
     );
+  }
+
+  /// The plan of [story] in [room]: every word measured once, then the
+  /// largest portrait that lets the whole fit found by halving.
+  static StoryPlan of(BuildContext context, NightStory story, Size room) {
+    layouts++;
+    final type = context.skin.typography;
+    final scaler = MediaQuery.textScalerOf(context);
+    final width = room.width;
+    final inner = width - 2 * Space.sm;
+    final nameLine = _measure(
+      TextSpan(text: NightCopy.you, style: type.name),
+      scaler,
+    );
+    final strip =
+        _measure(
+          TextSpan(text: NightCopy.left, style: type.tag),
+          scaler,
+        ).height +
+        Space.xs;
+    final inset = StoryCardFace.inset;
+    final pad = StoryCardFace.tabPad;
+    final parts = context.skin.parts;
+    final slipSize = slipOf(context, story, width);
 
     // Per card, measured once: the least width its words need (its name's
     // and its role's), and later its tab's height at a card width (kept).

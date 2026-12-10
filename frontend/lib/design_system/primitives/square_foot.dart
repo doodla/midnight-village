@@ -32,6 +32,14 @@ class SquareFoot extends StatelessWidget {
   /// Between the rows on the cobbles.
   static const gap = Space.sm;
 
+  /// The foot's height on this phone with no notice, [tags] tall rows of
+  /// tags and an [action] as tall: known before anything is laid out.
+  static double heightOf(
+    BuildContext context, {
+    required double tags,
+    required double action,
+  }) => MediaQuery.paddingOf(context).bottom + 2 * edge + tags + gap + action;
+
   @override
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.topCenter,

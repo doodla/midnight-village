@@ -25,6 +25,7 @@ enum TagSize {
     inset: Space.xs,
     end: Space.md,
     gap: Space.xs,
+    down: Space.xs,
   ),
 
   /// The name in the small name face (14, the body floor), the paper, the
@@ -38,6 +39,7 @@ enum TagSize {
     inset: Space.hairline,
     end: Space.sm,
     gap: Space.xxs,
+    down: Space.xs,
   );
 
   const TagSize({
@@ -48,6 +50,7 @@ enum TagSize {
     required this.inset,
     required this.end,
     required this.gap,
+    required this.down,
   });
 
   /// The tag's least height (it grows with the text).
@@ -65,8 +68,12 @@ enum TagSize {
   final double inset;
   final double end;
 
-  /// Between two tags, across and down.
+  /// Between two tags on a line.
   final double gap;
+
+  /// Between two lines of tags: more than [PaperPiece.lift], so a lifted
+  /// tag stays clear of the seal over it.
+  final double down;
 
   /// The room a tag keeps beside its name: its width is this and the name's.
   double get apron => Space.sm + yours + inset + end;
@@ -83,10 +90,10 @@ enum TagSize {
 /// where the sigil is. Where a stage waits on the table, [state] says where
 /// this player is: [TagState.pending] lifts the tag; [TagState.done] folds it
 /// into a seal of green wax ([TagSize.seal] across) pressed with their
-/// sigil, no paper and no name ([SealTurn]). Your own tag stays lifted and
-/// never folds: done, only your seal turns green, at once, so what your own
-/// tap changes is your seal alone, the same at every seat
-/// (`talk_opens_sealed_test.dart`). [TagState.gone] tears it and turns it
+/// sigil, no paper and no name ([SealTurn]); yours too, your tap's answer,
+/// the seal in the middle of your tag's room, which it keeps, so nothing
+/// around it moves by whose phone it is. Your own tag is lifted while it
+/// waits. [TagState.gone] tears it and turns it
 /// grey, the name kept. As wide as the name needs; where it is given less room the
 /// name is set smaller ([FitLine]), never cut. It is not a button: a tap does
 /// nothing. Plain, it is the sigil and the name, no paper.
@@ -156,11 +163,9 @@ class NameTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = you
-        ? Duration.zero
-        : Motion.within(context, Motion.settle);
+    final duration = Motion.within(context, Motion.settle);
     final turn = SealTurn(
-      sealed: folded(state) && !you,
+      sealed: folded(state),
       token: token,
       size: size.seal,
       child: _tag(context),
@@ -168,9 +173,21 @@ class NameTag extends StatelessWidget {
     return Semantics(
       label: name,
       excludeSemantics: true,
-      child: duration == Duration.zero
+      child: you
+          ? _room(context, turn)
+          : duration == Duration.zero
           ? turn
           : AnimatedSize(duration: duration, curve: Motion.curve, child: turn),
+    );
+  }
+
+  Widget _room(BuildContext context, Widget child) {
+    final style = size.styleOf(context.skin.typography);
+    final scaler = MediaQuery.textScalerOf(context);
+    return SizedBox(
+      width: widthOf(name, style, scaler, size: size),
+      height: heightOf(style, scaler, size: size),
+      child: child,
     );
   }
 
@@ -181,14 +198,7 @@ class NameTag extends StatelessWidget {
         ? PaperPiece.inkOf(context, PaperPart.scrap)
         : context.ground.text;
     final style = size.styleOf(skin.typography).copyWith(color: ink);
-    final mark = you && folded(state)
-        ? WaxSeal(
-            token: token,
-            size: size.yours,
-            wax: skin.parts.doneWax,
-            relief: skin.parts.doneRelief,
-          )
-        : you
+    final mark = you
         ? YouSeal(token: token, size: size.yours)
         : SizedBox.square(
             dimension: size.sigil,

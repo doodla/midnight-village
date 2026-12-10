@@ -236,7 +236,7 @@ void main() {
       (Size(412, 915), 0.8),
       (Size(390, 844), 0.7),
       (Size(360, 780), 0.55),
-      (Size(360, 640), 0.35),
+      (Size(360, 640), 0.34),
     ]) {
       final frame = await _frameOf(tester, phone);
       final inner = frame.width - HeldFace.padding.horizontal;

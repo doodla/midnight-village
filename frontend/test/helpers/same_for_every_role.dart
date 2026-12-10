@@ -52,15 +52,25 @@ List<String> recordedRoles(String prefix) => [
 /// says draws them (its words, or null) is recorded in place by kind alone,
 /// and its insides are compared as a set: a seat's part moves with the seat.
 /// Its pixels are compared but for what draws the Volatile: the parts inside
-/// it [shownBy] names, else each text or picture holding its words. Its
+/// it [shownBy] names, else each text or picture holding its words, a
+/// part [shownBy] names with the shadow it casts past its box ([cast]). Its
 /// words may never name a role.
 class Volatile {
-  const Volatile(this.why, {required this.read, this.drawnFor, this.shownBy});
+  const Volatile(
+    this.why, {
+    required this.read,
+    this.drawnFor,
+    this.shownBy,
+    this.cast,
+  });
 
   final String why;
   final String? Function() read;
   final String? Function(Widget widget)? drawnFor;
   final bool Function(Widget widget)? shownBy;
+
+  /// How far past its box the part [shownBy] names paints, at [element].
+  final EdgeInsets Function(Element element)? cast;
 }
 
 /// The part a comparison is narrowed to, and why the rest of the screen is

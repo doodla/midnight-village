@@ -16,6 +16,8 @@ import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 
 import '../test/helpers/component_sheet.dart' show holdDown;
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
+import '../test/helpers/contract/contract_samples.dart';
+import '../test/helpers/contract/server_json.dart' show withValues;
 import '../test/helpers/game_events.dart';
 import '../test/helpers/shell_setup.dart';
 
@@ -741,8 +743,10 @@ Future<void> pumpVoteLastGone(WidgetTester tester) => _gone(
   learned: Cue.values.toSet(),
 );
 
-/// [me] with [pending] still to go (Dev) and [left] gone (Esme): out of the
-/// server's count, and their phone's drop seen on this one.
+/// [me] with [pending] still to go (Dev) and [left] gone (Esme), in the
+/// order the server tells it: [left] still to go as the stage opens, their
+/// phone's drop seen on this one, then the count past the grace that takes
+/// them out of it.
 Future<void> _gone(
   WidgetTester tester,
   Map<String, dynamic> me, {
@@ -750,19 +754,30 @@ Future<void> _gone(
   String? left,
   Set<String>? pending,
 }) async {
-  sheet.pendingOnly(me, pending ?? {sheet.dev.name});
+  final name = left ?? sheet.esme.name;
+  final still = pending ?? {sheet.dev.name};
+  sheet.pendingOnly(me, {...still, name});
+  final players = (me['players'] as List).cast<Map<String, dynamic>>();
+  final leaver = players.firstWhere((p) => p['display_name'] == name);
   final progress = me['progress'] as Map<String, dynamic>;
-  progress['needed'] = (progress['needed'] as int) - 1;
-  progress['done'] = (progress['done'] as int) - 1;
-  final esme = (me['players'] as List).cast<Map<String, dynamic>>().firstWhere(
-    (p) => p['display_name'] == (left ?? sheet.esme.name),
-  );
+  final stage = me['phase'] == 'voting' ? 'vote' : 'talk';
   final setup = await _shell(tester, me, learned: learned);
   setup.ws.addServerEvent(
     GameEvents.playerPresence(
-      playerId: esme['player_id'] as int,
+      playerId: leaver['player_id'] as int,
       connected: false,
     ),
+  );
+  await setup.settle(tester);
+  setup.ws.addServerEvent(
+    withValues(ContractSamples.map('ws/game/progress_$stage'), {
+      'done': progress['done'],
+      'needed': (progress['needed'] as int) - 1,
+      'pending': [
+        for (final p in players)
+          if (still.contains(p['display_name'])) p['player_id'],
+      ],
+    }),
   );
   await setup.settle(tester);
 }

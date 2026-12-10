@@ -10,8 +10,8 @@ import '../../domain/game_me.dart';
 /// Who the look (04) or the talk (08) still waits on, the same on every
 /// phone (`/me/`'s `progress.pending`, kept current by the `progress` event),
 /// drawn on the players' own name tags ([NameTag.state]): a player still to go
-/// is their tag, lifted, name and all; another player who is done is a green
-/// seal alone; yours stays a tag, its seal turned green ([NameTag]). It says
+/// is their tag, lifted, name and all; a player who is done, you too, is a
+/// green seal alone ([NameTag]). It says
 /// nothing of what anyone chose. The table in seat order, the same on every
 /// phone, as many to a line as fit, centred, on as many lines as the names
 /// need, on the shelf right over the screen's one button ([TagShelf]). A
@@ -28,8 +28,9 @@ import '../../domain/game_me.dart';
 /// stage, the last line at its foot against the button, so nothing on the
 /// screen moves as tags fold into seals: the tags after a fold slide to
 /// their new places, along the line and up from the next, each tag keeping
-/// its own width while it turns. Yours never folds, so the rows fall the
-/// same on every phone at the table, whoever is holding it. A new width,
+/// its own width while it turns. Yours folds in its place, which keeps your
+/// tag's room, so the rows fall the same on every phone at the table,
+/// whoever is holding it. A new width,
 /// text size or tag size lays the tags out afresh, in their places at once.
 class PendingNames extends StatelessWidget {
   const PendingNames(
@@ -106,7 +107,7 @@ class PendingNames extends StatelessWidget {
     );
     if (lines.isEmpty) return 0;
     final tall = NameTag.heightOf(style, scaler, size: size);
-    return lines.length * tall + (lines.length - 1) * size.gap;
+    return lines.length * tall + (lines.length - 1) * size.down;
   }
 
   /// [widths] wrapped across [width] with [gap] between them: the indexes on
@@ -184,7 +185,7 @@ class PendingNames extends StatelessWidget {
         ];
         final lines = linesOf(widths, width, size.gap);
         final whole = roomFor(me, width, style, scaler, size: size);
-        final drawn = lines.length * (tall + size.gap) - size.gap;
+        final drawn = lines.length * (tall + size.down) - size.down;
         final duration = Motion.within(context, Motion.settle);
         final tags = <Widget>[];
         for (final (row, line) in lines.indexed) {
@@ -207,7 +208,7 @@ class PendingNames extends StatelessWidget {
                 duration: duration,
                 curve: Motion.curve,
                 left: left,
-                top: whole - drawn + row * (tall + size.gap),
+                top: whole - drawn + row * (tall + size.down),
                 width: widths[i],
                 height: tall,
                 child: OverflowBox(minWidth: 0, maxWidth: width, child: tag),

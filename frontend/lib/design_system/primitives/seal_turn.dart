@@ -13,7 +13,7 @@ enum TagState {
   /// Still to go: the tag lifted, the eye goes to it.
   pending,
 
-  /// Done: the green seal alone; yours, its seal turned green.
+  /// Done: the green seal alone, yours too.
   done,
 
   /// Left the table while it waited: the tag torn and gone grey, the name
@@ -71,26 +71,37 @@ class SealTurn extends StatelessWidget {
 
 /// A tag folding into its seal, or the seal coming out of it: squashed to
 /// [squash] of its height and faded at the start of [fold], whole at its end.
-class _Fold extends AnimatedWidget {
-  const _Fold({
-    required Animation<double> fold,
-    required this.squash,
-    required this.child,
-  }) : super(listenable: fold);
+/// Whole, it is drawn as it is, with no layer of its own; its [child] is
+/// kept across, so nothing in it starts over.
+class _Fold extends StatefulWidget {
+  const _Fold({required this.fold, required this.squash, required this.child});
 
+  final Animation<double> fold;
   final double squash;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final t = (listenable as Animation<double>).value;
-    return Opacity(
-      opacity: t.clamp(0.0, 1.0),
-      child: Transform.scale(
-        scaleX: 1,
-        scaleY: squash + (1 - squash) * t,
-        child: child,
-      ),
-    );
-  }
+  State<_Fold> createState() => _FoldState();
+}
+
+class _FoldState extends State<_Fold> {
+  final _kept = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.fold,
+    builder: (context, _) {
+      final t = widget.fold.value;
+      final child = KeyedSubtree(key: _kept, child: widget.child);
+      if (t >= 1) return child;
+      return Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.scale(
+          scaleX: 1,
+          scaleY: widget.squash + (1 - widget.squash) * t,
+          child: child,
+        ),
+      );
+    },
+  );
 }

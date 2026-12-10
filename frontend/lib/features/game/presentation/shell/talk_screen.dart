@@ -8,6 +8,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
+import '../../../../design_system/night/story_plan.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/night_rail.dart';
@@ -82,7 +83,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// "Ready to vote", which is "✓ Ready" once tapped, as done is everywhere,
 /// tapped again to take it back, never locked. Who is not ready yet is on the
 /// tags themselves: lifted and named while still to go, a green seal once
-/// ready (yours, its seal turned green). Only where the server did not say who is pending are
+/// ready, yours too. Only where the server did not say who is pending are
 /// the tags plain and the count under the button's words.
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
@@ -148,21 +149,16 @@ class _TalkViewState extends ConsumerState<TalkView> {
     if (shown) widget.onMyNightSeen?.call();
   }
 
-  /// The one size of the tags on the cobbles: full where the board keeps
-  /// its least under them, small where it would not ([_sizeFor]).
-  var _size = TagSize.full;
-
-  /// The body's height the deck and the rail do not get (the note and the
-  /// gaps round it), as last laid out: the body keeps the rail's least
-  /// height over it, so held, its "You" tag is never cut.
-  var _beside = 0.0;
-
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
     final least = math.max(
       context.skin.parts.squareLeastBoard,
-      NightRail.leastHeightOf(context, me.deck) + _beside,
+      math.max(
+            NightRail.leastHeightOf(context, me.deck),
+            _storyLeastOf(context, me),
+          ) +
+          _besideOf(context),
     );
     return ScreenFrame(
       ground: GroundKind.night,
@@ -171,10 +167,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
       topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
       fitsHeight: true,
       minBodyHeight: least,
-      foot: _foot(context, me),
+      foot: Builder(
+        builder: (context) => _foot(context, me, _sizeOf(context, me, least)),
+      ),
       body: LayoutBuilder(
         builder: (context, box) {
-          _sizeFor(context, me, box, least);
+          assert(_asReckoned(context, me, box.maxHeight, least));
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -203,39 +201,88 @@ class _TalkViewState extends ConsumerState<TalkView> {
     );
   }
 
-  /// The tags' size for a board given [box] with the tags at [_size] on the
-  /// cobbles under it: full where the board would have more than its
-  /// [least] under tags drawn full, else small (a board held at its least
-  /// may have had less), drawn from the next frame.
-  void _sizeFor(
-    BuildContext context,
-    GameMe me,
-    BoxConstraints box,
-    double least,
-  ) {
-    final width = box.maxWidth - 2 * Space.gutter;
-    double shelf(TagSize size) =>
-        PendingNames.roomAcross(context, me, width, size: size, always: true);
-    final full = box.maxHeight + shelf(_size) - shelf(TagSize.full);
-    final size = full > least ? TagSize.full : TagSize.small;
-    if (size == _size) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _size = size);
-    });
+  /// The body's height the deck and the rail do not get: the board's frame
+  /// (08 is always dressed in paper), and the note with the gaps round it.
+  /// The body keeps the rail's least over it, so held, its "You" tag is
+  /// never cut.
+  static double _besideOf(BuildContext context) =>
+      BoardFrame.ends.vertical +
+      Space.sm +
+      SealedNote.heightOf(context, context.skin.typography.buttonLabel) +
+      Space.md;
+
+  /// The least room held My night takes: its slip whole, at the width it
+  /// has beside the night order, so scrolled to its end the slip is all in
+  /// view.
+  static double _storyLeastOf(BuildContext context, GameMe me) {
+    final page = MediaQuery.sizeOf(context);
+    final width =
+        math.min(page.width, ScreenFrame.maxWidth) -
+        BoardFrame.ends.horizontal -
+        NightRail.widthOf(context, me.deck);
+    return StoryPlan.slipOf(context, NightStory.of(me.report), width).height +
+        2 * Space.sm;
+  }
+
+  /// The one size of the tags on the cobbles: full where the board keeps
+  /// more than its [least] under them drawn full, else small. Reckoned from
+  /// the page before anything is laid out, so the tags open at their size
+  /// and only a finished player slides them; a notice is not counted, so
+  /// coming or going it resizes no tag.
+  static TagSize _sizeOf(BuildContext context, GameMe me, double least) =>
+      _bodyAt(context, me, TagSize.full) > least ? TagSize.full : TagSize.small;
+
+  /// The body's height on this page with the tags at [size] and no notice.
+  static double _bodyAt(BuildContext context, GameMe me, TagSize size) {
+    final page = MediaQuery.sizeOf(context);
+    final width = math.min(page.width, ScreenFrame.maxWidth) - 2 * Space.gutter;
+    final foot = SquareFoot.heightOf(
+      context,
+      tags: PendingNames.roomAcross(
+        context,
+        me,
+        width,
+        size: size,
+        always: true,
+      ),
+      action: PrimaryButton.leastFor(context, [
+        _label(me),
+      ], detail: !PendingNames.shows(me)).height,
+    );
+    return page.height -
+        ClockBanner.heightOf(context, TalkCopy.headline) -
+        foot;
+  }
+
+  /// Whether the [body] laid out is the one [_sizeOf] reckoned (a notice
+  /// aside): where it is not, the reckoning has drifted from the parts and
+  /// the tags would open at the wrong size.
+  bool _asReckoned(BuildContext context, GameMe me, double body, double least) {
+    if (widget.notSent && widget.onTryAgain != null) return true;
+    final reckoned = math.max(
+      least,
+      _bodyAt(context, me, _sizeOf(context, me, least)),
+    );
+    if ((reckoned - body).abs() < 0.5) return true;
+    throw FlutterError(
+      'TalkScreen: the body is $body tall, the tags were sized for '
+      '$reckoned. Fix: keep ClockBanner.heightOf, SquareFoot.heightOf and '
+      'PrimaryButton.leastFor true to what they draw.',
+    );
   }
 
   /// The deck, and the night order beside it where it fits; held, My night
   /// takes the deck's place, the order beside it. [body] is the body's
-  /// height, for [_beside].
+  /// height, to check [_besideOf] by.
   Widget _boardAndRail(BuildContext context, GameMe me, double body) =>
       LayoutBuilder(
         builder: (context, box) {
-          final beside = body - box.maxHeight;
-          if ((beside - _beside).abs() > 0.5) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() => _beside = beside);
-            });
-          }
+          assert(
+            (body - box.maxHeight - _besideOf(context)).abs() < 0.5,
+            'TalkScreen: the note and the frame take '
+            '${body - box.maxHeight}, not ${_besideOf(context)}. Fix: keep '
+            '_besideOf true to the body.',
+          );
           final rail = NightRail.widthOf(context, me.deck);
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -287,9 +334,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
+  /// What the button says.
+  static Words _label(GameMe me) =>
+      (me.ready ?? false) ? CommonCopy.readyDone : TalkCopy.readyToVote;
+
   /// On the cobbles: the tags, and under them the one button, with the
   /// count under its words where the tags do not say it.
-  Widget _foot(BuildContext context, GameMe me) {
+  Widget _foot(BuildContext context, GameMe me, TagSize size) {
     final progress = me.progress;
     final ready = me.ready ?? false;
     final count = progress == null || PendingNames.shows(me)
@@ -297,13 +348,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     final button = ready
         ? PrimaryButton.on(
-            label: CommonCopy.readyDone,
+            label: _label(me),
             detail: count,
             roomForDetail: !PendingNames.shows(me),
             onPressed: widget.onReady,
           )
         : PrimaryButton(
-            label: TalkCopy.readyToVote,
+            label: _label(me),
             detail: count,
             roomForDetail: !PendingNames.shows(me),
             onPressed: widget.onReady,
@@ -316,7 +367,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
               onAction: widget.onTryAgain,
             )
           : null,
-      tags: PendingNames(me, gone: widget.gone, always: true, size: _size),
+      tags: PendingNames(me, gone: widget.gone, always: true, size: size),
       action: button,
     );
   }

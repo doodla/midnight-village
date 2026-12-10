@@ -32,18 +32,18 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    done folds into a green wax seal alone, about 28 pt, no paper and no name (`NameTag`, `TagState`,
    `PaperParts.doneWax`; owner, 10 December 2026, on red wax: "red feels like something is wrong"), so the eye finds
    who to nudge, not who is done; one left is one name among seals. The fold takes the skin's settle with a small
-   squash. Yours stays a lifted tag and never folds; once you are done its seal turns green, at once, and the
+   squash. Yours folds the same, in its own place (the rows fall alike on every phone), and the
    button says it was you: a bare check and
    its word on the cobbles, never in the navy plate, which only means "not yet". Nothing idles or vibrates. A player
    who left while the table waited keeps their name on a greyed, torn tag, no seal (`PaperParts.gonePaper`).
    The tags stand in seat order, the same on every phone, on as many lines as the names need, centred and
    bottom-aligned on the rows right over the button; as one folds the rest slide to their new places, never a jump,
-   never a name dropped. Yours never folding is what keeps the rows alike on every phone at the table: your own
-   tap changes your seal alone, so nothing on them says whose phone it is or what its night was
+   never a name dropped. Yours folding in the room your tag had is what keeps the rows alike on every phone at the
+   table: your own tap folds your tag alone, so nothing on them says whose phone it is or what its night was
    (`talk_opens_sealed_test.dart`). Every tag on a screen is one size: at 16, or, where the screen cannot hold every name
    drawn at 16 (a short phone, ten long names, large text), every one at 14, the body floor, its paper, sigil
    and seal closer round it (`TagSize`); never smaller, never a sigil alone. Nothing moves as players finish: on 04 and 08 the tags keep the room every name drawn would
-   take from the first frame; on 09 there are no tags: each voter's sigil on their own ballot row turns to the seal.
+   take, at their one size, from the first frame (08 reckons the size from the page before anything is drawn); on 09 there are no tags: each voter's sigil on their own ballot row turns to the seal.
    Tags or the count, never both: when the server says who is pending the tags say it and
    `CommonCopy.progress` / `VoteCopy.progress` are not drawn; when it does not, the count says it (08 keeps plain
    tags). A practice player is done at once. No copy says whom anyone voted for before the end board; the night
@@ -259,7 +259,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
   (owner, 23 November 2026: "The 'My night' thing seems like it floats: depending on where I tap it, it shows up in a
-  different spot"). Nothing about it vibrates.
+  different spot"). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
+  order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
   names outrank the rail: with no room it is not drawn at rest. The board keeps room for it held, its `NightCopy.you`

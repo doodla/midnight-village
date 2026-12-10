@@ -73,6 +73,7 @@ class _Line {
     this.parts = const {},
     this.ink,
     this.shows = const {},
+    this.cast = EdgeInsets.zero,
   });
 
   final int depth;
@@ -91,6 +92,10 @@ class _Line {
 
   /// The Volatiles whose [Volatile.shownBy] names it.
   final Set<String> shows;
+
+  /// How far past [rect] it paints, for the Volatiles it shows
+  /// ([Volatile.cast]).
+  final EdgeInsets cast;
 
   String get raw => '$depth|$kind|$box$what|$parts';
 }
@@ -503,6 +508,10 @@ class _Recorder {
             for (final MapEntry(:key, :value) in same.volatile.entries)
               if (value.shownBy?.call(w) ?? false) key,
           },
+          cast: [
+            for (final value in same.volatile.values)
+              if (value.shownBy?.call(w) ?? false) ?value.cast?.call(e),
+          ].fold(EdgeInsets.zero, _wider),
         ),
       );
       e.visitChildren((child) => walk(child, depth + 1));
@@ -660,3 +669,11 @@ final _appParts = {
     ).allMatches(f.text))
       m.group(1)!,
 };
+
+/// The larger of [a] and [b] on each side.
+EdgeInsets _wider(EdgeInsets a, EdgeInsets b) => EdgeInsets.fromLTRB(
+  math.max(a.left, b.left),
+  math.max(a.top, b.top),
+  math.max(a.right, b.right),
+  math.max(a.bottom, b.bottom),
+);

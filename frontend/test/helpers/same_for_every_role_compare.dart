@@ -319,7 +319,7 @@ extension on SameForEveryRole {
       if (masked >= 0 && l.depth <= masked) masked = -1;
       if (masked < 0 && draws(l, key)) masked = l.depth;
       if (masked >= 0) {
-        if (l.rect case final r?) masks.add(r);
+        if (l.rect case final r?) masks.add(l.cast.inflateRect(r));
       }
     }
 

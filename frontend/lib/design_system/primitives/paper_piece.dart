@@ -55,6 +55,9 @@ class PaperPiece extends StatelessWidget {
   final bool pressed;
   final Animation<double>? press;
   final bool lifted;
+
+  /// How far a [lifted] piece rises off its place.
+  static const lift = Offset(0, -Space.xxs);
   final bool enabled;
 
   /// Dimmed to say "not yet" but still tapped (a gate): it sinks under a
@@ -183,7 +186,7 @@ class PaperPiece extends StatelessWidget {
       sunk
           ? rest.travel(keep)
           : lifted
-          ? const Offset(0, -Space.xxs)
+          ? lift
           : Offset.zero,
     );
     final (shown, sink) = look(pressed && enabled);

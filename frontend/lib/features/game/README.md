@@ -38,11 +38,10 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   tries every screen).
 - 04, 08 and 09 show who is still pending on the players' own name tags (`PendingNames`, from
   `progress.pending`), the same on every phone, in seat order: a player still to go is a lifted
-  paper tag with their name, a done one folds into a green wax seal (yours stays a tag, its seal
-  turned green), one who left a
+  paper tag with their name, a done one, you too, folds into a green wax seal, one who left a
   greyed, torn tag with the name kept; while the tags say it no count is drawn. On 04 and 08 the
   tags stand on the rows right over the button (`TagShelf`, `SquareFoot`), keep the room of every
-  name drawn and slide as one folds (yours never folds, so the rows fall alike on every phone);
+  name drawn and slide as one folds (yours folds in its place, so the rows fall alike on every phone);
   every tag is one size, 16 or 14 where 16 would not fit
   (`TagSize`, `PendingNames.sizeIn`). On 09 a voter's sigil on their own ballot row is the seal
   (`VoteSlip.wait`); rows never move. Done on the button is a bare check and a word, never the

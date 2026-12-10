@@ -114,6 +114,19 @@ class ClockBanner extends StatelessWidget {
         ScreenLantern.wordsTop(title, style, scaler),
       );
 
+  /// The banner's whole height over a screen for [title], the phone's inset
+  /// over it and all, in either dress: known before anything is laid out.
+  static double heightOf(BuildContext context, String title) {
+    final type = context.skin.typography;
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: maxScale);
+    return MediaQuery.paddingOf(context).top +
+        titleTop(title, type.screenTitle, scaler) +
+        lineHeight(type, scaler) +
+        Space.md;
+  }
+
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: maxScale,

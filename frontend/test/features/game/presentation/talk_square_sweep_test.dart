@@ -4,8 +4,9 @@
 // render boxes as painted (a turned card by its turned corners). Nothing is
 // cut; no pile of the deck lies on another or on a tag (a scrolling board
 // clips the piles past its window); no tag on another;
-// the deck lies inside the board, the tags under it and above the note (the
-// band and board scroll to it on a short phone at large text); the note, the
+// the deck lies inside the board, the tags on the cobbles over the button
+// (the pinned foot, never under the body's fade; the band and board scroll
+// to the note on a short phone at large text); the note, the
 // button and the clock lie on the screen and apart; the note and the button
 // are each at least 48 to touch; portraits are never below what reads as a
 // face (the skin's least): the cards become name-only first, before the board
@@ -25,7 +26,7 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
-import 'package:midnight_village/design_system/primitives/sliced_art.dart';
+import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
@@ -262,14 +263,14 @@ void main() {
               reason: 'the board scrolls while the cards still have portraits',
             );
           }
-          final frame = tester.getRect(find.byType(BoardFrame));
-          final under = Rect.fromLTRB(
-            frame.left,
-            board.bottom,
-            frame.right,
-            tester.getRect(find.byType(SealedNote)).top,
+          final foot = tester.getRect(find.byType(SquareFoot));
+          final shelf = Rect.fromLTRB(
+            foot.left,
+            foot.top,
+            foot.right,
+            tester.getRect(find.byType(PrimaryButton)).top,
           );
-          _inside(names, under, 'the tags, under the deck and over the note');
+          _inside(names, shelf, 'the tags, on the cobbles over the button');
           if (!scrolls) {
             _inside(piles, board, 'on the board');
           } else {

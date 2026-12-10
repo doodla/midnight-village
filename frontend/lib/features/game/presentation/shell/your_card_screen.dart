@@ -34,7 +34,7 @@ import 'tag_shelf.dart';
 /// tap on it replays the hold cue), then sends `ready` through the game's
 /// outbox and shows "Ready ✓". On the rows over the button, every player's
 /// name tag in seat order ([TagShelf]): lifted, named, for each still to
-/// look, a green seal for each one ready (yours, its seal turned green).
+/// look, a green seal for each one ready, yours too.
 /// Their room is kept from
 /// the start, so the card is one size all through the stage and the button
 /// is in one place. Where the server did not
