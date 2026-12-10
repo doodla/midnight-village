@@ -47,6 +47,7 @@ class PlayerSeal extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: name,
     button: onTap != null,
+    onTap: onTap,
     excludeSemantics: true,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,

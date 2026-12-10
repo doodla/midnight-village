@@ -19,21 +19,7 @@ DOPPELGANGER_HUNTER = (
     f"{SEALED_TEST}::08 before a hold, the hold learned: me_discussion_choose_doppelganger_hunter"
     " draws as me_discussion_beside_doppelganger_hunter, every frame"
 )
-NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
-TAG_PAPER = (
-    "    return paper\n"
-    "        ? PaperPiece(\n"
-    "            part: PaperPart.scrap,\n"
-    "            id: name,\n"
-    "            level: !gone,\n"
-    "            torn: gone,\n"
-    "            fill: gone ? skin.parts.gonePaper : null,\n"
-    "            lifted: you || state == TagState.pending,\n"
-    "            duration: Motion.within(context, Motion.settle),\n"
-    "            child: content,\n"
-    "          )\n"
-    "        : content;\n"
-)
+PLAYER_SEAL = "frontend/lib/design_system/primitives/player_seal.dart"
 HELD_FIELD = (
     "  /// The note is held (or shown to a screen reader).\n  var _held = false;\n"
 )
@@ -75,7 +61,17 @@ def _talk_leak(
 
 
 PENDING = "frontend/lib/features/game/presentation/shell/pending_names.dart"
-OWN_TAG = "            you: seat.id == me.playerId,\n"
+OWN_SEAL = (
+    "                  state: PendingNames.stateOf(me, seat.id, gone: widget.gone),\n"
+)
+SEAL_AT = (
+    "                child: PlayerSeal(\n"
+    "                  name: seat.name,\n"
+    "                  token: seat.token,\n"
+    "                  state: PendingNames.stateOf(me, seat.id, gone: widget.gone),\n"
+    "                  onTap: () => _tap(seat.id),\n"
+    "                ),\n"
+)
 
 
 def _tag_leak(
@@ -85,7 +81,7 @@ def _tag_leak(
         name=name,
         promise="hidden-information",
         why=why,
-        edits=(Edit(PENDING, OWN_TAG, new), *more),
+        edits=(Edit(PENDING, OWN_SEAL, new), *more),
         tests=(test,),
         guards=HELPER,
     )
@@ -195,9 +191,12 @@ ROLES: tuple[Break, ...] = (
     ),
     _tag_leak(
         "talk_board_by_night",
-        "the board leaves the seal off the player's own tag when their night told them"
-        " something: on the tags on the shelf, where the square once was excused whole",
-        "            you: seat.id == me.playerId && !me.hasUnseenResults,\n",
+        "the board lays the player's own seal flat while they are still to go when their"
+        " night told them something: on the seals on the shelf, where the square once was"
+        " excused whole",
+        "                  state: seat.id == me.playerId && me.hasUnseenResults\n"
+        "                      ? TagState.plain\n"
+        "                      : PendingNames.stateOf(me, seat.id, gone: widget.gone),\n",
     ),
     _talk_leak(
         "talk_screen_tinted_by_night",
@@ -217,11 +216,14 @@ ROLES: tuple[Break, ...] = (
     # One per hole the second review found (four of the nine it planted).
     _tag_leak(
         "talk_board_for_a_copied_sleeper",
-        "the board leaves the seal off the own tag of a Doppelganger who copied a sleeper:"
+        "the board lays the own seal flat of a Doppelganger who copied a sleeper:"
         " a role alone at its table, once compared only across tables",
-        "            you:\n"
-        "                seat.id == me.playerId &&\n"
-        "                !(me.dealt == RoleId.doppelganger && me.nightResultCount == 1),\n",
+        "                  state:\n"
+        "                      seat.id == me.playerId &&\n"
+        "                          me.dealt == RoleId.doppelganger &&\n"
+        "                          me.nightResultCount == 1\n"
+        "                      ? TagState.plain\n"
+        "                      : PendingNames.stateOf(me, seat.id, gone: widget.gone),\n",
         Edit(
             PENDING,
             "import '../../../../design_system/layout/space.dart';\n",
@@ -259,43 +261,40 @@ ROLES: tuple[Break, ...] = (
         test=SEER_UNTAUGHT,
     ),
     _talk_leak(
-        "talk_own_tag_rings_by_night",
-        "the player's own name tag gets a thin amber ring when their night told them"
+        "talk_own_seal_rings_by_night",
+        "the player's own seal gets a thin amber ring when their night told them"
         " something: inside the part a Volatile names",
         "    final me = widget.me;\n    final least = math.max(",
-        "    final me = widget.me;\n    NameTag.glow = me.hasUnseenResults;\n    final least = math.max(",
+        "    final me = widget.me;\n"
+        "    PlayerSeal.glow = me.hasUnseenResults\n"
+        "        ? me.seats.where((s) => s.id == me.playerId).firstOrNull?.name\n"
+        "        : null;\n"
+        "    final least = math.max(",
         Edit(
             TALK,
             "import '../../../../design_system/primitives/notice.dart';\n",
-            "import '../../../../design_system/primitives/name_tag.dart';\n"
-            "import '../../../../design_system/primitives/notice.dart';\n",
+            "import '../../../../design_system/primitives/notice.dart';\n"
+            "import '../../../../design_system/primitives/player_seal.dart';\n",
         ),
         Edit(
-            NAME_TAG,
-            "  final bool you;\n",
-            "  final bool you;\n  static bool glow = false;\n",
+            PLAYER_SEAL,
+            "  static const size = 32.0;\n",
+            "  static const size = 32.0;\n  static String? glow;\n",
         ),
         Edit(
-            NAME_TAG,
-            TAG_PAPER,
-            "    return CustomPaint(\n"
-            "      foregroundPainter: _Glow(on: you && glow),\n"
-            "      child: paper\n"
-            "          ? PaperPiece(\n"
-            "              part: PaperPart.scrap,\n"
-            "              id: name,\n"
-            "              level: !gone,\n"
-            "              torn: gone,\n"
-            "              fill: gone ? skin.parts.gonePaper : null,\n"
-            "              lifted: you || state == TagState.pending,\n"
-            "              duration: Motion.within(context, Motion.settle),\n"
-            "              child: content,\n"
-            "            )\n"
-            "          : content,\n"
-            "    );\n",
+            PLAYER_SEAL,
+            "  Widget build(BuildContext context) => Semantics(\n",
+            "  Widget build(BuildContext context) => CustomPaint(\n"
+            "    foregroundPainter: _Glow(on: name == glow),\n"
+            "    child: Semantics(\n",
         ),
         Edit(
-            NAME_TAG,
+            PLAYER_SEAL,
+            "    ),\n  );\n\n  Widget _disc(BuildContext context) {\n",
+            "    ),\n  ),\n  );\n\n  Widget _disc(BuildContext context) {\n",
+        ),
+        Edit(
+            PLAYER_SEAL,
             None,
             "\nclass _Glow extends CustomPainter {\n"
             "  const _Glow({required this.on});\n"
