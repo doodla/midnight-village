@@ -112,6 +112,10 @@ break on any change of its side, and of any file its killers import or name); al
 or when the change cannot be known (a failed fetch), a red night opening main-red's issue.
 `just handover` and `just piece-check` run none (`test_github_checks.py`): after editing a break or a guard, run `just prove-guards --reached`.
 
+**Replay.** `just replay` (`tool/replay.py`, cases in `tool/replay_cases.py`, `docs/dev/replay.md`) puts past
+incidents back on a scratch worktree and runs only the narrow check that should fire;
+`--without <check>` lists what only that check catches. By hand only, never GitHub.
+
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule
 stands pictures in as words (`test_speed_verdict.py`'s `MapAnswers`), and a trace as a few fake threads
