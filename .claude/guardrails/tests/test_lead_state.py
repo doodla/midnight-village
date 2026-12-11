@@ -165,19 +165,57 @@ class TheMemoryCache(unittest.TestCase):
         self.assertIn("OLD-STANDING", text)
         self.assertNotIn("The cache memory.md", text)
 
-    def test_no_tracked_file_names_the_memory_artifact_or_the_owner_file(self):
-        done = subprocess.run(
-            ["git", "ls-files", "docs/dev/owner-directions.md"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(done.stdout.strip(), "")
+    def test_an_empty_or_blank_cache_falls_back_to_standing(self):
+        for blank in ("", "  \n\n"):
+            self.co.write("memory.md", blank)
+            self.assertIn("OLD-STANDING", self.standing())
+
+    def test_a_cache_or_standing_that_is_not_utf8_still_prints_the_header(self):
+        (self.co.lead / "memory.md").write_bytes(b"caf\xe9 top\n")
+        text = self.standing()
+        self.assertIn("Lead mode:", text)
+        self.assertIn("top", text)
+        (self.co.lead / "memory.md").unlink()
+        (self.co.lead / "standing.md").write_bytes(b"caf\xe9 old\n")
+        self.assertIn("Lead mode:", self.standing())
+
+    def test_an_oversize_cache_says_to_trim_the_artifact_and_counts_the_top_part(self):
+        limit = lead_state.LIMITS["standing"]
+        top = "x" * (limit + 10)
+        self.co.write("memory.md", top + "\n## Full record\n" + "y" * 100)
+        text = self.standing()
+        self.assertIn("The top part of memory.md is", text)
+        self.assertIn(f"{len(top):,} characters", text)
+        self.assertIn("Trim it in the memory artifact, then refresh the cache.", text)
+
+    def test_a_malformed_reference_gives_no_refresh_line(self):
+        for bad in (
+            "not json",
+            "[]",
+            "{}",
+            '{"slug": ""}',
+            '{"slug": "  "}',
+            '{"slug": 5}',
+        ):
+            self.co.write("memory.json", bad)
+            self.assertNotIn("The cache memory.md", self.standing(), bad)
+
+    def test_no_tracked_file_names_a_local_memory_artifact_slug(self):
         for name in ("memory.md", "memory.json", "inbox.jsonl", "inbox.sorted"):
             done = subprocess.run(
                 ["git", "check-ignore", "-q", f".claude/lead/{name}"], cwd=ROOT
             )
             self.assertEqual(done.returncode, 0, name)
+        ref = ROOT / ".claude" / "lead" / "memory.json"
+        if not ref.exists():
+            self.skipTest("no local memory.json here")
+        slug = lead_state.memory_slug(ref.parent)
+        if not slug:
+            self.skipTest("no slug in the local memory.json")
+        found = subprocess.run(
+            ["git", "grep", "-lF", "--", slug], cwd=ROOT, capture_output=True, text=True
+        )
+        self.assertEqual(found.stdout.strip(), "")
 
 
 class NobodyElse(unittest.TestCase):
@@ -282,10 +320,10 @@ class TheInbox(unittest.TestCase):
         self.co = Checkout(self)
         self.co.switch_on()
 
-    def sorted_mark(self) -> subprocess.CompletedProcess:
+    def sorted_mark(self, *at: str) -> subprocess.CompletedProcess:
         env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.co.root)}
         return subprocess.run(
-            [sys.executable, str(SWITCH), "sorted"],
+            [sys.executable, str(SWITCH), "sorted", *at],
             capture_output=True,
             text=True,
             env=env,
@@ -299,7 +337,7 @@ class TheInbox(unittest.TestCase):
         lines = (self.co.lead / lead_state.INBOX).read_text().splitlines()
         entry = json.loads(lines[0])
         self.assertEqual(entry["text"], said)
-        self.assertLess(abs(entry["at"] - time.time()), 60)
+        self.assertLess(abs(lead_state.when(entry["at"]) - time.time()), 60)
 
     def test_earlier_unsorted_prompts_are_reminded_with_how_to_sort_them(self):
         self.co.prompt(prompt="one")
@@ -308,13 +346,51 @@ class TheInbox(unittest.TestCase):
         self.assertIn("2 of the owner's earlier messages", line)
         self.assertIn("tool/lead_mode.py sorted", line)
 
-    def test_sorted_clears_the_reminder_until_a_new_prompt_arrives(self):
+    def test_sorted_marks_only_what_the_reminder_showed_so_a_message_in_between_stays(
+        self,
+    ):
         self.co.prompt(prompt="one")
         self.co.prompt(prompt="two")
+        self.co.prompt(prompt="three")
         done = self.sorted_mark()
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.co.prompt(prompt="three"), "")
         self.assertIn("1 of the owner's earlier", self.co.prompt(prompt="four"))
+        self.sorted_mark()
+        self.assertIn("1 of the owner's earlier", self.co.prompt(prompt="five"))
+
+    def test_sorted_with_an_at_marks_up_to_it(self):
+        self.co.prompt(prompt="one")
+        self.co.prompt(prompt="two")
+        lines = (self.co.lead / lead_state.INBOX).read_text().splitlines()
+        at = json.loads(lines[-1])["at"]
+        self.sorted_mark(at)
+        self.assertEqual(self.co.prompt(prompt="three"), "")
+
+    def test_clearing_the_inbox_never_silences_the_reminder(self):
+        self.co.prompt(prompt="one")
+        self.co.prompt(prompt="two")
+        self.sorted_mark()
+        (self.co.lead / lead_state.INBOX).unlink()
+        for word in ("three", "four"):
+            line = self.co.prompt(prompt=word)
+        self.assertIn("1 of the owner's earlier", line)
+
+    def test_a_pasted_line_separator_is_one_message_not_two(self):
+        self.co.prompt(prompt="line a\u2028line b")
+        self.assertEqual(self.co.prompt(prompt="next")[:2], "1 ")
+
+    def test_lines_with_a_number_for_at_are_still_read(self):
+        self.co.lead.mkdir(parents=True, exist_ok=True)
+        (self.co.lead / lead_state.INBOX).write_text(
+            json.dumps({"at": 1.0, "text": "old"}) + "\n"
+        )
+        self.assertIn("1 of the owner's earlier", self.co.prompt(prompt="new"))
+
+    def test_the_time_kept_is_an_iso_date_time(self):
+        self.co.prompt(prompt="one")
+        line = (self.co.lead / lead_state.INBOX).read_text().splitlines()[0]
+        at = json.loads(line)["at"]
+        self.assertRegex(at, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
 
     def test_nothing_is_kept_for_another_session_or_a_subagent(self):
         self.co.prompt(prompt="x", session_id=DESIGN)
@@ -392,6 +468,17 @@ class TheSwitch(unittest.TestCase):
         self.assertNotEqual(self.co.start("compact"), "")
         self.assertIn("on for this session", self.switch("status").stdout)
         self.assertIn("on for another session", self.switch("status", DESIGN).stdout)
+
+    def test_status_shows_the_cache_age_and_whether_the_reference_is_there(self):
+        self.switch("on")
+        out = self.switch("status").stdout
+        self.assertIn("memory.md (cache): missing.", out)
+        self.assertIn("memory.json: missing", out)
+        self.co.write("memory.md", "top", age=3 * HOUR)
+        self.co.write("memory.json", '{"slug": "s"}')
+        out = self.switch("status").stdout
+        self.assertIn("memory.md (cache): 3 h old.", out)
+        self.assertIn("memory.json: present.", out)
 
     def test_on_prints_the_install_line_of_the_compaction_mod_the_marketplace_lists(
         self,

@@ -20,18 +20,26 @@ REVIEWERS = (
 
 
 class WhatBlocks(unittest.TestCase):
-    def test_the_list_is_in_one_place_with_the_four_reasons_and_the_later_ticket(self):
+    def test_the_list_is_in_one_place_with_the_six_reasons_and_the_later_ticket(self):
         text = (ROOT / LIST).read_text()
         self.assertEqual(text.count(HEADING), 1)
-        section = text.split(HEADING)[1].split("\n## ")[0]
+        section = " ".join(text.split(HEADING)[1].split("\n## ")[0].split())
         for reason in (
             "failing test or check",
             "player would hit",
             "live data",
             "quoted",
+            "stops the work",
+            "memory artifact's address",
         ):
             self.assertIn(reason, section)
         self.assertIn("later ticket", section)
+
+    def test_the_architecture_page_points_to_the_list_and_does_not_restate_it(self):
+        text = " ".join((ROOT / "docs" / "claude-architecture.md").read_text().split())
+        self.assertIn(f'`{LIST}`, "What blocks a piece"', text)
+        for reason in ("live data", "player would hit", "failing test or check"):
+            self.assertNotIn(reason, text)
 
     def test_every_reviewer_sorts_into_two_and_points_to_the_list_without_restating_it(
         self,

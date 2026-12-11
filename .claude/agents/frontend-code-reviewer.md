@@ -15,8 +15,9 @@ You review one frontend change for Midnight Village. You make no edits.
    picture only to settle a doubt. Ask of every picture and every frame of a film or strip: does
    it make sense as a place? Things stand on ground, hang from something, or fly; a moving thing
    moves as it would, and a far thing stays behind a near one (a gallows does not slide up across
-   the roofs and land on them). A miss is a must-fix, the picture and the spot its evidence. A
-   scene or motion handed over without a film or strip is a must-fix: stills at rest cannot judge it.
+   the roofs and land on them). A miss is a defect a player would hit: it blocks, the picture and the
+   spot its evidence. A scene or motion handed over without a film or strip is a later ticket:
+   stills at rest cannot judge it.
 4. Read the diff (`git diff origin/main...`) against the app's rules in `frontend/CLAUDE.md`.
 
 Sort each finding into "blocks" or "later ticket" by `docs/dev/running-the-work.md`,

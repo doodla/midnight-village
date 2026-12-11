@@ -23,6 +23,10 @@ Every reviewer sorts each finding into "blocks" or "later ticket". A finding blo
 - a failing test or check;
 - a defect a player would hit: wrong or broken behaviour, a crash, a leak of hidden information;
 - a risk to live data;
+- a defect in the machinery that stops the work: a hook or guard that crashes, or silently stops
+  doing its job;
+- a leak of the owner's private words, or of the memory artifact's address, into the repository
+  (it is public);
 - a break of the owner's written words (`docs/dev/owner-feedback.md`, a spec, his words in the brief),
   quoted.
 

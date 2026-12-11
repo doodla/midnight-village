@@ -21,7 +21,7 @@ id is its input's `session_id` and the input has no `agent_id` (a subagent's).
   shows memory.md up to its "## Full record" heading, else standing.md; when the cache is
   missing or over a day old and memory.json exists, it tells the lead to refresh it.
 - `lead_state.py remind` (UserPromptSubmit, which adds context without blocking): keeps the
-  prompt in `.claude/lead/inbox.jsonl` (`{"at", "text"}` a line, verbatim); then says, in one
+  prompt in `.claude/lead/inbox.jsonl` (`{"at": ISO time, "text"}` a line, verbatim); then says, in one
   line each, that earlier prompts are unsorted (`tool/lead_mode.py sorted` marks them: the
   count is kept in `inbox.sorted`) and that state.md is over 30 minutes old after work since
   (at most once per 30 minutes). A reminder, never a block.
@@ -36,6 +36,7 @@ import os
 import shutil
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,7 @@ MEMORY_AGE = 24 * 60 * 60
 FULL_RECORD = "\n## Full record"
 INBOX = "inbox.jsonl"
 SORTED = "inbox.sorted"
+SHOWN = "inbox.shown"
 HOOK_CAP = 10_000
 STALE = 30 * 60
 GRACE = 120
@@ -70,7 +72,7 @@ HEADER = (
     " run tool/lead_mode.py sorted.\n"
     "- Write history, not the present: every line dated; a change is a new dated line and"
     " the old one marked superseded, not rewritten.\n"
-    "- Before a decision and before briefing a helper, look it up: standing, state, the issue.\n"
+    "- Before a decision and before briefing a helper, look it up: memory, standing, state, the issue.\n"
     "- About one helper session in five gets a retro (.claude/skills/retro/SKILL.md).\n"
     "- When your context is large or a big piece has landed, hand over to a fresh chief of"
     " staff on purpose: both files up to date, tell the owner, stop. A fresh lead starts"
@@ -121,20 +123,32 @@ def age_text(seconds: float) -> str:
     return f"{minutes // (24 * 60)} d"
 
 
-def clip(name: str, text: str, file: str) -> str:
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def clip(name: str, text: str, what: str, fix: str) -> str:
     limit = LIMITS[name]
     if len(text) <= limit:
         return text
     return (
-        f"{text[:limit]}\n\n{file} is {len(text):,} characters, over its limit of"
-        f" {limit:,}: only the first {limit:,} are above. Cut it below {limit:,} now."
+        f"{text[:limit]}\n\n{what} is {len(text):,} characters, over its limit of"
+        f" {limit:,}: only the first {limit:,} are above. {fix}"
     )
 
 
-def refresh_line(folder: Path, cached: Path, now: float) -> str:
+def memory_slug(folder: Path) -> str:
     try:
-        slug = json.loads((folder / MEMORY_REF).read_text())["slug"]
-    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        data = json.loads(read(folder / MEMORY_REF))
+    except (FileNotFoundError, ValueError):
+        return ""
+    slug = data.get("slug") if isinstance(data, dict) else None
+    return slug.strip() if isinstance(slug, str) else ""
+
+
+def refresh_line(folder: Path, cached: Path, now: float) -> str:
+    slug = memory_slug(folder)
+    if not slug:
         return ""
     if cached.exists() and now - cached.stat().st_mtime < MEMORY_AGE:
         return ""
@@ -145,13 +159,26 @@ def refresh_line(folder: Path, cached: Path, now: float) -> str:
     )
 
 
+def memory_top(cached: Path) -> str:
+    try:
+        return read(cached).split(FULL_RECORD)[0]
+    except FileNotFoundError:
+        return ""
+
+
 def standing_part(folder: Path, now: float) -> str:
     cached = folder / MEMORY
-    if cached.exists():
-        body = clip("standing", cached.read_text().split(FULL_RECORD)[0], MEMORY)
+    top = memory_top(cached)
+    if top.strip():
+        body = clip(
+            "standing",
+            top,
+            f"The top part of {MEMORY}",
+            "Trim it in the memory artifact, then refresh the cache.",
+        )
     else:
         path = folder / "standing.md"
-        body = clip("standing", path.read_text(), path.name)
+        body = clip("standing", read(path), path.name, "Cut it below its limit now.")
     return f"{HEADER}\n\n{body}{refresh_line(folder, cached, now)}"
 
 
@@ -159,9 +186,9 @@ def part(name: str, folder: Path, now: float) -> str:
     if name == "standing":
         return standing_part(folder, now)
     path = folder / f"{name}.md"
-    text = path.read_text()
-    body = clip(name, text, path.name)
-    if text == (TEMPLATES / f"{name}.md").read_text():
+    text = read(path)
+    body = clip(name, text, path.name, "Cut it below its limit now.")
+    if text == read(TEMPLATES / f"{name}.md"):
         age = "still its empty template: fill it in"
     else:
         age = f"last updated {age_text(now - path.stat().st_mtime)} ago"
@@ -193,54 +220,91 @@ def stale_state(hook: dict, folder: Path, now: float) -> str | None:
     return f"state.md is {minutes} min old: update it (in flight, owed, next) before you go on."
 
 
-def count_sorted(folder: Path) -> int:
+def when(value) -> float:
     try:
-        return int((folder / SORTED).read_text().strip() or 0)
-    except (FileNotFoundError, ValueError):
-        return 0
+        if isinstance(value, (int, float)):
+            return float(value)
+        text = str(value).strip()
+        try:
+            return float(text)
+        except ValueError:
+            return datetime.fromisoformat(text).timestamp()
+    except (ValueError, OverflowError, OSError):
+        return 0.0
 
 
-def inbox_size(folder: Path) -> int:
+def stamp(now: float) -> str:
+    return datetime.fromtimestamp(now, UTC).isoformat(timespec="microseconds")
+
+
+def inbox_times(folder: Path) -> list[float]:
     try:
-        return len((folder / INBOX).read_text().splitlines())
+        text = read(folder / INBOX)
     except FileNotFoundError:
-        return 0
+        return []
+    times = []
+    for line in text.split("\n"):
+        try:
+            entry = json.loads(line)
+            times.append(when(entry["at"]))
+        except (ValueError, KeyError, TypeError):
+            continue
+    return times
 
 
-def mark_sorted(folder: Path) -> int:
+def sorted_until(folder: Path) -> float:
+    try:
+        return when(read(folder / SORTED))
+    except FileNotFoundError:
+        return 0.0
+
+
+def unsorted_times(folder: Path) -> list[float]:
+    cut = sorted_until(folder)
+    return [t for t in inbox_times(folder) if t > cut]
+
+
+def mark_sorted(folder: Path, at: str | None = None) -> int:
     folder.mkdir(parents=True, exist_ok=True)
-    total = inbox_size(folder)
-    (folder / SORTED).write_text(f"{total}\n")
-    return total
+    if at:
+        until = when(at)
+    else:
+        try:
+            until = when(read(folder / SHOWN))
+        except FileNotFoundError:
+            until = max(inbox_times(folder), default=0.0)
+    (folder / SORTED).write_text(f"{until!r}\n")
+    return len([t for t in inbox_times(folder) if t <= until])
 
 
-def keep_prompt(hook: dict, folder: Path, now: float) -> bool:
+def keep_prompt(hook: dict, folder: Path, now: float) -> None:
     text = hook.get("prompt")
     if not isinstance(text, str) or not text:
-        return False
+        return
     folder.mkdir(parents=True, exist_ok=True)
-    line = json.dumps({"at": round(now, 3), "text": text}, ensure_ascii=False)
+    line = json.dumps({"at": stamp(now), "text": text}, ensure_ascii=False)
     with open(folder / INBOX, "a", encoding="utf-8") as inbox:
         inbox.write(line + "\n")
-    return True
 
 
-def unsorted_line(folder: Path, just_kept: bool) -> str | None:
-    waiting = inbox_size(folder) - count_sorted(folder) - (1 if just_kept else 0)
-    if waiting < 1:
+def unsorted_line(folder: Path) -> str | None:
+    waiting = unsorted_times(folder)
+    if not waiting:
         return None
+    (folder / SHOWN).write_text(f"{max(waiting)!r}\n")
     return (
-        f"{waiting} of the owner's earlier messages in .claude/lead/inbox.jsonl are not yet"
+        f"{len(waiting)} of the owner's earlier messages in .claude/lead/inbox.jsonl are not yet"
         " sorted: move any lasting direction, verbatim and dated, into his memory artifact,"
-        " then run tool/lead_mode.py sorted."
+        " then run tool/lead_mode.py sorted (it marks these, not any that arrive meanwhile)."
     )
 
 
 def reminder(hook: dict, folder: Path, now: float) -> str | None:
     if not is_on(hook, folder):
         return None
-    kept = keep_prompt(hook, folder, now)
-    lines = [unsorted_line(folder, kept), stale_state(hook, folder, now)]
+    line = unsorted_line(folder)
+    keep_prompt(hook, folder, now)
+    lines = [line, stale_state(hook, folder, now)]
     return "\n".join(line for line in lines if line) or None
 
 

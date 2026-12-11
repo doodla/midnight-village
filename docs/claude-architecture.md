@@ -226,11 +226,10 @@ owner's connectors (about 70k tokens), `Skill` the account's whole skill listing
 
 ## What blocks a piece
 
-One closed list in `docs/dev/running-the-work.md`, "What blocks a piece": a failing test or check, a defect a
-player would hit, a risk to live data, a break of the owner's quoted words. Each reviewing agent (both code
-reviewers, both critics, `eyes`, `play-tester`) sorts each finding into "blocks" or "later ticket" and points
-there; `chief-of-staff` and `implement-spec` stop at two rounds of fixes and ship what passes
-(`.claude/guardrails/tests/test_review_limit.py`).
+The closed list of what may block a piece is in `docs/dev/running-the-work.md`, "What blocks a piece", and only there.
+Each reviewing agent (both code reviewers, both critics, `eyes`, `play-tester`) sorts each finding into "blocks" or
+"later ticket" and points there; `chief-of-staff` and `implement-spec` stop at two rounds of fixes and ship what
+passes (`.claude/guardrails/tests/test_review_limit.py`).
 
 ## Skills (`.claude/skills/`)
 
