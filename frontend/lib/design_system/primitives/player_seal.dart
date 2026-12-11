@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../feel/press.dart';
+import '../feel/press_paint.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -15,9 +17,10 @@ import 'you_seal.dart';
 /// still to go, a disc of bone paper raised off the ground with their sigil
 /// in its ink; done, the disc stamped to green wax in place ([SealTurn]);
 /// gone, the disc torn and grey (`PaperParts.gonePaper`). It takes a
-/// finger's room ([cell]) round it, and a tap on it calls [onTap] (the
-/// shelf shows the name, `PendingNames`); it sends nothing. Plain (the
-/// server did not say who is pending), the disc lies flat.
+/// finger's room ([cell]) round it and settles under one ([Pressable]); a
+/// tap on it calls [onTap] (the shelf shows the name, `PendingNames`); it
+/// sends nothing. Plain (the server did not say who is pending), the disc
+/// lies flat.
 class PlayerSeal extends StatelessWidget {
   const PlayerSeal({
     super.key,
@@ -49,17 +52,22 @@ class PlayerSeal extends StatelessWidget {
     button: onTap != null,
     onTap: onTap,
     excludeSemantics: true,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: SizedBox.square(
-        dimension: cell,
-        child: Center(
-          child: SealTurn(
-            sealed: state == TagState.done,
-            token: token,
-            size: size,
-            child: _disc(context),
+    child: Pressable(
+      enabled: onTap != null,
+      builder: (context, press, child) =>
+          PressSettle(press: press, child: child!),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: cell,
+          child: Center(
+            child: SealTurn(
+              sealed: state == TagState.done,
+              token: token,
+              size: size,
+              child: _disc(context),
+            ),
           ),
         ),
       ),
