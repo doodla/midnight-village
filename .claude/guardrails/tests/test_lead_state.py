@@ -29,6 +29,7 @@ import lead_state  # noqa: E402
 LEAD = "lead-session-0001"
 DESIGN = "design-session-0002"
 HOUR = 3600
+MARK = "[envelope removed]"
 
 
 class Checkout:
@@ -415,7 +416,7 @@ class TheInbox(unittest.TestCase):
 
     def test_every_name_on_the_closed_list_is_an_envelope(self):
         for name in lead_state.ENVELOPES:
-            self.co.prompt(prompt=f"<{name}>made up</{name}>")
+            self.co.prompt(prompt=f"<{name}>\nmade up\n</{name}>")
         self.assertEqual(self.kept(), [])
         self.assertEqual(
             set(lead_state.ENVELOPES),
@@ -434,7 +435,7 @@ class TheInbox(unittest.TestCase):
     ):
         self.co.write("state.md", "x", age=2 * HOUR)
         self.co.touch_transcript()
-        line = self.co.prompt(prompt="<wake>tick</wake>")
+        line = self.co.prompt(prompt="<wake>\ntick\n</wake>")
         self.assertIn("state.md is", line)
         self.assertEqual(self.kept(), [])
 
@@ -442,7 +443,7 @@ class TheInbox(unittest.TestCase):
         self,
     ):
         self.co.prompt(prompt="one")
-        line = self.co.prompt(prompt="<wake>tick</wake>")
+        line = self.co.prompt(prompt="<wake>\ntick\n</wake>")
         self.assertIn("1 of the owner's earlier", line)
         self.assertEqual(self.kept(), ["one"])
         self.assertIn("1 of the owner's earlier", self.co.prompt(prompt="two"))
@@ -454,19 +455,22 @@ class TheInbox(unittest.TestCase):
         )
         self.co.prompt(prompt=said)
         self.co.prompt(
-            prompt="<system-reminder>\nmade up\n</system-reminder>  Just this.  "
+            prompt="<system-reminder>\nmade up\n</system-reminder>\nJust this.  "
         )
         self.assertEqual(
             self.kept(),
-            ["Please look at this.\n\nThen carry on.", "Just this."],
+            [
+                f"Please look at this.\n{MARK}\nThen carry on.",
+                f"{MARK}\nJust this.",
+            ],
         )
 
     def test_an_opening_tag_may_carry_attributes_and_many_envelopes_go(self):
         self.co.prompt(
-            prompt='a <cross-session-message from="x" id="2">m</cross-session-message>'
-            ' b <webhook-payload kind="pr">{"n": 1}</webhook-payload> c'
+            prompt='a\n<cross-session-message from="x" id="2">\nm\n</cross-session-message>\n'
+            'b\n<webhook-payload kind="pr">\n{"n": 1}\n</webhook-payload>\nc'
         )
-        self.assertEqual(self.kept(), ["a  b  c"])
+        self.assertEqual(self.kept(), [f"a\n{MARK}\nb\n{MARK}\nc"])
 
     def test_only_whole_envelopes_go_and_only_those_on_the_list(self):
         for said in (
@@ -475,6 +479,10 @@ class TheInbox(unittest.TestCase):
             "<agent-message>mismatched</wake>",
             "<b>bold</b> and <task-notificationx>no</task-notificationx>",
             "an <agent-messages>x</agent-messages> look-alike",
+            "<wake>tick</wake>",
+            "<wake>\ntick</wake>",
+            "<wake>\ntick\n</wake> and then his words",
+            "<wake>\ntick\n  </wake>",
         ):
             self.co.prompt(prompt=said)
             self.assertEqual(self.kept()[-1], said)
@@ -483,6 +491,50 @@ class TheInbox(unittest.TestCase):
         said = "A comment he relayed:\n> <b>keep</b> this\nand ```code``` too"
         self.co.prompt(prompt=said)
         self.assertEqual(self.kept(), [said])
+
+    def test_a_report_that_quotes_its_own_closing_tag_goes_whole(self):
+        said = (
+            "Look at this.\n"
+            '<agent-message from="a1">\n'
+            "[Subagent hand-back] the harness ends a message with </agent-message>\n"
+            "    </agent-message>\n"
+            "</agent-message> is how it ends\n"
+            "more of the report\n"
+            "</agent-message>  \n"
+            "Then carry on."
+        )
+        self.co.prompt(prompt=said)
+        self.assertEqual(self.kept(), [f"Look at this.\n{MARK}\nThen carry on."])
+
+    def test_his_words_between_two_envelopes_of_one_name_stay(self):
+        self.co.prompt(prompt="<wake>\na\n</wake>\nStop the build.\n<wake>\nb\n</wake>")
+        self.assertEqual(self.kept(), [f"{MARK}\nStop the build.\n{MARK}"])
+
+    def test_a_plain_prompt_is_kept_verbatim_spaces_and_all(self):
+        said = "  \n  two spaces in front, three behind   \n\n"
+        self.co.prompt(prompt=said)
+        self.assertEqual(self.kept(), [said])
+
+    def test_the_marker_shows_where_an_envelope_was_cut_and_only_when_words_remain(
+        self,
+    ):
+        self.co.prompt(prompt="<wake>\ntick\n</wake>")
+        self.assertEqual(self.kept(), [])
+        self.co.prompt(prompt="my log:\nline 1\n<wake>\ntick\n</wake>\nline 2")
+        self.assertEqual(self.kept(), [f"my log:\nline 1\n{MARK}\nline 2"])
+
+    def test_a_long_paste_of_unclosed_opening_tags_is_cut_in_linear_time(self):
+        said = "<wake>" * 30_000 + "\nhis words"
+        began = time.perf_counter()
+        self.assertEqual(lead_state.owners_words(said), said)
+        self.assertLess(time.perf_counter() - began, 1.0)
+
+    def test_many_envelopes_among_his_words_are_cut_in_linear_time(self):
+        said = "\n".join("<wake>\nx\n</wake>\nwords" for _ in range(5_000))
+        began = time.perf_counter()
+        cut = lead_state.owners_words(said)
+        self.assertLess(time.perf_counter() - began, 1.0)
+        self.assertEqual(cut.count(MARK), 5_000)
 
     def test_a_blank_prompt_is_not_kept(self):
         self.co.prompt(prompt="  \n\t ")
