@@ -16,6 +16,7 @@ class Run:
     cmd: list
     cwd: str
     expect: str
+    mark: str = ""
     env: dict = field(default_factory=dict)
 
 
@@ -34,12 +35,14 @@ class Case:
 
 
 def backend(test: str, expect: str) -> Run:
-    return Run("Backend Tests", ["just", "test-backend", test], "backend", expect)
+    return Run(
+        "backend-tests", ["just", "test-backend", test], "backend", expect, "FAILED"
+    )
 
 
 def widget(test: str, expect: str) -> Run:
     cmd = ["flutter", "test", "--dart-define=ENV=dev", test]
-    return Run("Widget Tests", cmd, "frontend", expect)
+    return Run("widget-tests", cmd, "frontend", expect, "[E]")
 
 
 def bug(name, pr, fix, title, run, seen="fix+test"):
@@ -107,7 +110,7 @@ CASES: list[Case] = [
         "the Doppelganger's look was not drawn by seat",
         backend(
             T + "onuw/test_doppelganger_always_copies.py",
-            "test_doppelganger_always_copies",
+            "test_a_copied_drunk_is_swapped_by_the_server_too",
         ),
         "owner found it; Deployed Check red",
     ),
@@ -141,7 +144,7 @@ CASES: list[Case] = [
         "the seal stirred at night",
         widget(
             F + "features/game/presentation/talk_opens_sealed_test.dart",
-            "talk_opens_sealed_test.dart",
+            "before a hold",
         ),
     ),
     bug(
@@ -149,7 +152,10 @@ CASES: list[Case] = [
         208,
         "f109da4f",
         "the beat compared with the wrong rev",
-        widget(F + "features/resume_and_beat_test.dart", "two revs on"),
+        widget(
+            F + "features/resume_and_beat_test.dart",
+            "the next beat at that rev reads nothing",
+        ),
     ),
     bug(
         "b13_poll_redraw",
@@ -175,7 +181,10 @@ CASES: list[Case] = [
         208,
         "eba08549",
         "a socket whose token read failed stayed counted",
-        backend(T + "onuw/test_game_consumer.py", "test_game_consumer"),
+        backend(
+            T + "onuw/test_game_consumer.py",
+            "test_a_failing_token_read_leaves_no_presence_row",
+        ),
     ),
     Case(
         "g01_guard_skipped",
@@ -191,17 +200,18 @@ CASES: list[Case] = [
         ],
         runs=[
             Run(
-                "guard_edits",
+                "guard-edits",
                 ["tool/guard_edits.py", "--base", "HEAD"],
                 ".",
                 "Guards changed",
-                {"GITHUB_EVENT_NAME": "pull_request"},
+                env={"GITHUB_EVENT_NAME": "pull_request"},
             ),
             Run(
-                "prove_guards B7",
+                "prove-guards-b7",
                 ["tool/prove_guards.py", "B7_ready_over_the_socket"],
                 ".",
                 "B7_ready_over_the_socket",
+                "FAIL",
             ),
         ],
         seen="the 'twice a guard was loosened' incident",
@@ -220,11 +230,11 @@ CASES: list[Case] = [
         ],
         runs=[
             Run(
-                "words_added",
+                "words-added",
                 ["tool/words_added.py", "--base", "HEAD"],
                 ".",
                 "needs its line",
-                {"GITHUB_EVENT_NAME": "pull_request"},
+                env={"GITHUB_EVENT_NAME": "pull_request"},
             )
         ],
         seen="the word-budget rule (#330)",
@@ -243,11 +253,11 @@ CASES: list[Case] = [
         ],
         runs=[
             Run(
-                "prove_guards --description",
+                "prove-guards-description",
                 ["tool/prove_guards.py", "--description"],
                 ".",
                 "FAIL",
-                {"GITHUB_EVENT_NAME": "pull_request"},
+                env={"GITHUB_EVENT_NAME": "pull_request"},
             )
         ],
         seen="#409 round 7",

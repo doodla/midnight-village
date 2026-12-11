@@ -10,17 +10,22 @@
     just replay <id>...               only those
     just replay --list                every case, with what it asks (replayable or not)
     just replay --without <check>[,<check>]
-                                      the ablation: those checks are not run; a case that
-                                      only they catch is listed as lost
+                                      the ablation: a case is lost without those checks when
+                                      they caught it and no other check did (check ids have
+                                      no spaces; every run still runs, the baseline is the
+                                      yardstick)
     just replay --kind bug|guard      only that kind
 
-A case (tool/replay_cases.py) puts one fault into a scratch worktree of this checkout, by
-reversing the change that fixed it or by one small edit, then runs the named checks. It is
-caught when one of them fails with the named test in its output; missed when all pass;
-broken when one fails without it or the fault no longer applies. Every run is local: no
-network, no live server, the tests' own throwaway databases. A scratch worktree is made
-once, cleaned between cases and removed at the end. Exit 1 when a case is not caught (or,
-with --without, when nothing was lost: nothing to learn is not an error, so exit 0).
+A case (tool/replay_cases.py) puts one fault into a scratch worktree made from the HEAD
+of the checkout that runs it, by reversing the change that fixed it (its pull request's
+commits are fetched from origin when missing) or by one small edit, then runs the named
+checks. Each run is first made on the clean tree and must pass there, or the case is
+broken. It is caught when a run then fails with the runner's own failure line naming the
+expected test (pytest `FAILED file::test`, flutter `[E]`, a guard tool's own line); missed
+when all pass; broken when one fails any other way, times out, or the fault no longer
+applies. Runs use the tests' own throwaway databases and never the live server; fetching
+pull requests and flutter resolving packages use the network. Exit 1 when a case is not
+caught (with --without it only reports, exit 0).
 """
 
 from __future__ import annotations
@@ -39,6 +44,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from replay_cases import CASES, Case, Run  # noqa: E402
 
 LIMIT = 900
+TIMEOUT_CODE = 124
+TIMED_OUT = "timed out after"
 CODE = re.compile(r"^(frontend/lib|backend/apps|backend/config)/.*\.(py|dart)$")
 
 
@@ -84,7 +91,7 @@ def put_fault(case: Case, scratch: Path) -> None:
         target.write_text(text.replace(old, new, 1))
 
 
-def run_one(run: Run, scratch: Path) -> tuple[bool, str]:
+def run_one(run: Run, scratch: Path) -> tuple[int, str]:
     env = {**os.environ, "DB_NAME": f"replay_{os.getpid()}", "GITHUB_EVENT_NAME": ""}
     env.update(run.env)
     env.pop("VIRTUAL_ENV", None)
@@ -101,15 +108,22 @@ def run_one(run: Run, scratch: Path) -> tuple[bool, str]:
         )
         out, code = done.stdout + done.stderr, done.returncode
     except subprocess.TimeoutExpired as err:
-        out, code = f"timed out after {LIMIT} s\n{err.stdout or ''}", 124
-    out = f"[{time.monotonic() - started:.0f} s] " + out
-    return code != 0, out
+        seen = err.stdout.decode(errors="replace") if err.stdout else ""
+        out, code = f"{TIMED_OUT} {LIMIT} s\n{seen}", TIMEOUT_CODE
+    return code, f"[{time.monotonic() - started:.0f} s] " + out
 
 
-def judge(run: Run, failed: bool, out: str) -> str:
-    if not failed:
+def judge(run: Run, code: int, out: str) -> str:
+    """passed; fired (red, and the runner's own failure line names the expected test);
+    broken (red for any other reason, or timed out)."""
+    if code == 0:
         return "passed"
-    return "fired" if run.expect in out else "broken"
+    if code == TIMEOUT_CODE:
+        return "broken"
+    for line in out.splitlines():
+        if run.expect in line and (not run.mark or run.mark in line):
+            return "fired"
+    return "broken"
 
 
 def reset(scratch: Path) -> None:
@@ -117,27 +131,27 @@ def reset(scratch: Path) -> None:
     git(scratch, "clean", "-fdq", "-e", ".env", "-e", ".venv")
 
 
-def replay(case: Case, scratch: Path, off: set[str]) -> dict:
+def replay(case: Case, scratch: Path, clean: dict) -> dict:
     started = time.monotonic()
-    result = {
-        "id": case.id,
-        "kind": case.kind,
-        "caught_by": [],
-        "skipped": [],
-        "tail": "",
-    }
+    result = {"id": case.id, "kind": case.kind, "caught_by": [], "tail": ""}
     reset(scratch)
+    for run in case.runs:
+        key = (tuple(run.cmd), run.cwd, tuple(sorted(run.env.items())))
+        if key not in clean:
+            clean[key] = run_one(run, scratch)
+        code, out = clean[key]
+        if code:
+            tail = "\n".join(out.splitlines()[-8:])
+            note = f"{run.check} fails on the clean tree\n{tail}"
+            return {**result, "status": "broken", "tail": note, "secs": 0}
     try:
         put_fault(case, scratch)
     except LookupError as err:
         return {**result, "status": "broken", "tail": str(err), "secs": 0}
     seen = {}
     for run in case.runs:
-        if run.check in off:
-            result["skipped"].append(run.check)
-            continue
-        failed, out = run_one(run, scratch)
-        seen[run.check] = judge(run, failed, out)
+        code, out = run_one(run, scratch)
+        seen[run.check] = judge(run, code, out)
         if seen[run.check] == "fired":
             result["caught_by"].append(run.check)
         elif seen[run.check] == "broken":
@@ -183,7 +197,7 @@ def report(results: list[dict], off: set[str], total: float) -> int:
     print(f"\nreplay: {caught} of {len(results)} caught in {total:.0f} s")
     if not off:
         return 0 if caught == len(results) else 1
-    lost = [r["id"] for r in results if r["skipped"] and not r["caught_by"]]
+    lost = [r["id"] for r in results if r["caught_by"] and set(r["caught_by"]) <= off]
     print(f"without {', '.join(sorted(off))}: {len(lost)} lost")
     for name in lost:
         print(f"  only they catch {name}")
@@ -226,9 +240,10 @@ def main(argv: list[str]) -> int:
     scratch = make_scratch()
     started = time.monotonic()
     results = []
+    clean: dict = {}
     try:
         for case in cases:
-            results.append(replay(case, scratch, off))
+            results.append(replay(case, scratch, clean))
             print(f"... {results[-1]['status']} {case.id}", file=sys.stderr, flush=True)
     finally:
         drop_scratch(scratch)
