@@ -108,9 +108,10 @@ prove-guards *args:
 
 # Past incidents as pass/fail cases (tool/replay.py, docs/dev/replay.md): each real bug is put back on a
 # scratch copy of this tree and only the narrow test that should fire is run. `--list` lists the cases,
-# `--without <check>` is the ablation: what only that check catches. A run is minutes: use `just heavy --start`.
+# `--without <check>` is the ablation: what only that check catches. A full run is minutes, so a helper's
+# shell gets a job (`just heavy --ask <job>`); it waits its turn in the heavy queue like prove-guards.
 replay *args:
-    @tool/replay.py {{args}}
+    @tool/jobs.py front replay -- tool/heavy.py --name replay -- tool/replay.py {{args}}
 
 # The queue every heavy command goes through. (tool/heavy.py: a few at once, the rest wait their
 # turn and say where they are. The recipes that are heavy (tests, builds, screens, phone-frames,

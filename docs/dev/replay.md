@@ -8,7 +8,15 @@ the yardstick for cutting machinery: take a check or guard away and see which ca
 - `just replay --without <check>[,<check>]`: the ablation. Every run still runs; a case is lost
   without those checks when they caught it and no other check did. Check ids have no spaces
   (`backend-tests`, `widget-tests`, `guard-edits`, `words-added`, `prove-guards-b7`,
-  `prove-guards-description`). `--kind bug|guard` and case ids narrow it.
+  `prove-guards-description`). `--kind bug|guard` and case ids narrow it. A flag with no
+  value, an unknown kind, case, check or flag is refused (exit 2), never a crash or an empty run.
+
+`just replay` goes through the heavy queue and, in a helper's shell, is a job (`just heavy --ask
+<job>`), as `prove-guards` is: a full run is longer than a foreground limit. Each run is a
+process group of its own, so a timeout or the queue's SIGTERM stops everything it started, drops
+its test databases (`test_replay_<pid>_*`) and removes the scratch worktree. A replay killed
+outright leaves its `replay-*` folder (it holds a pid file) and databases; the next start
+removes those of a replay that is gone.
 
 A case lives in `tool/replay_cases.py`. The scratch worktree is made from the HEAD of the
 checkout that runs it. A bug case names the commit that fixed it; the replay reverses that
@@ -18,8 +26,10 @@ the description rule that must fail it.
 
 A case is caught only when: its run passes on the clean scratch tree first; then, with the
 fault in, it fails and the runner's own failure line names the expected test (pytest
-`FAILED file::test`, flutter `[E]`, the guard tools' own line). Red without that line, or a
-timeout, is broken, never caught. Runs use the tests' own throwaway databases and never the
+`FAILED file::test - AssertionError`, flutter `[E]`, the guard tools' own line). Red without that
+line, or a timeout, is broken, never caught; so is a pytest test that crashes (an AttributeError,
+say) or whose reason is cut off: only an assertion is a catch. Flutter's `[E]` is still
+credited for any failure of the named test. Runs use the tests' own throwaway databases and never the
 live server; fetching pull requests and flutter resolving packages use the network.
 
 Honest limits. Checks that need the live server (Deployed Check) cannot be replayed.
