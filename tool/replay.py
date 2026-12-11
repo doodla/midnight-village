@@ -130,17 +130,17 @@ def psql_args(env: dict) -> list[str]:
     return args + (["-U", env["DB_USER"]] if env.get("DB_USER") else [])
 
 
-def found_databases(env: dict) -> list[str]:
+def found_databases(env: dict, quiet: bool = False) -> list[str]:
+    """The test databases of any replay; `quiet` for the look at the start, which is
+    best effort (a machine with no server to look at is not a fault of this run)."""
     try:
         done = _psql(env)
+        problem = done.stderr.strip()[:200] if done.returncode else ""
     except OSError as err:
-        print(f"replay: cannot list test databases: {err}", file=sys.stderr)
-        return []
-    if done.returncode:
-        print(
-            f"replay: cannot list test databases: {done.stderr.strip()[:200]}",
-            file=sys.stderr,
-        )
+        done, problem = None, str(err)
+    if done is None or done.returncode:
+        if not quiet:
+            print(f"replay: cannot list test databases: {problem}", file=sys.stderr)
         return []
     return done.stdout.split()
 
@@ -337,7 +337,7 @@ def clear_stale() -> None:
         )
     git(ROOT, "worktree", "prune")
     env = pg_env()
-    for name in found_databases(env):
+    for name in found_databases(env, quiet=True):
         found = re.fullmatch(r"test_replay_(\d+)_\d+", name)
         if found and not is_alive(int(found[1])):
             drop_databases(int(found[1]))
