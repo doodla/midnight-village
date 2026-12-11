@@ -38,7 +38,6 @@ class EndBoardWindow extends StatefulWidget {
 
 class _EndBoardWindowState extends State<EndBoardWindow> {
   ScrollController? _own;
-  var _opened = false;
   EndNight? _night;
   int? _shown;
   double? _dayOffset;
@@ -53,19 +52,8 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   /// there, whatever moved it since.
   (int, double)? _aimed;
 
-  // The board opens where the hanged are in view, in the reveal from its
-  // first frame too: the seats never move while it plays.
   ScrollController get _controller =>
-      widget.scrollController ??
-      (_own ??= ScrollController(
-        initialScrollOffset: widget.plan.initialScroll,
-      ));
-
-  @override
-  void initState() {
-    super.initState();
-    _openWhereTheHangedAre();
-  }
+      widget.scrollController ?? (_own ??= ScrollController());
 
   @override
   void didUpdateWidget(EndBoardWindow old) {
@@ -77,20 +65,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
         if (mounted) _aim(glide: false);
       });
     }
-  }
-
-  /// A controller from outside starts at 0: it is moved, once, where the
-  /// plan the board opened with opens it, as [_own] starts there. A plan
-  /// made again later (a turned phone, at night too) opens nothing.
-  void _openWhereTheHangedAre() {
-    final given = widget.scrollController;
-    if (given == null || _opened) return;
-    _opened = true;
-    final at = widget.plan.initialScroll;
-    if (at == 0) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && given.hasClients) given.jumpTo(at);
-    });
   }
 
   @override
@@ -244,6 +218,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    _OpensAt(plan.initialScroll),
                     still(content),
                     _NightRoom(plan: plan.atNight),
                   ],
@@ -348,6 +323,37 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
           : revealPinned(driver, RevealBeat.pick, pick.pickId, slip),
     );
   }
+}
+
+/// Opens the scroll view it stands in at [at], the plan's opening (the hanged
+/// in view; in the reveal too, the seats never move while it plays), before
+/// the board's first layout: whichever controller the view has, the first
+/// frame is drawn there. Once; a plan made again later (a turned phone, at
+/// night too) opens nothing.
+class _OpensAt extends StatefulWidget {
+  const _OpensAt(this.at);
+
+  final double at;
+
+  @override
+  State<_OpensAt> createState() => _OpensAtState();
+}
+
+class _OpensAtState extends State<_OpensAt> {
+  var _opened = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_opened) return;
+    _opened = true;
+    Scrollable.maybeOf(
+      context,
+    )?.position.restoreOffset(widget.at, initialRestore: true);
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// At night, room under a board that scrolls: its lowest card can stand

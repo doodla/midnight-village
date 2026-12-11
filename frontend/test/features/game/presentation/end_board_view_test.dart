@@ -335,6 +335,42 @@ void main() {
       expect(controller.offset, closeTo(youInView(plan, from), 0.5));
     });
 
+    testWidgets('a board that scrolls is drawn at its opening from its first '
+        'frame, whoever holds the scroll', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.reset);
+      final results = widened(
+        recordedResults('results_doppelganger'),
+        add: 2,
+        rename: longEndNames,
+      );
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      for (final given in [controller, null]) {
+        double? first;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          first = tester
+              .state<ScrollableState>(
+                find.descendant(
+                  of: find.byType(EndBoardWindow),
+                  matching: find.byType(Scrollable),
+                ),
+              )
+              .position
+              .pixels;
+        });
+        await pumpEndBoardOn(tester, results, controller: given);
+        final plan = tester
+            .widget<EndBoardWindow>(find.byType(EndBoardWindow))
+            .plan;
+        expect(plan.scrolls, isTrue);
+        expect(plan.initialScroll, greaterThan(0));
+        expect(first, plan.initialScroll);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('the seal is on the viewer\'s card alone', (tester) async {
       await _pump(tester, recordedResults('results'), viewer: 2);
       expect(find.byType(YouSeal), findsOneWidget);

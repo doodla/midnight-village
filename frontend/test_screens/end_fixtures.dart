@@ -2,7 +2,6 @@ import '../test/helpers/finger.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
-import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/contract/server_json.dart';
@@ -154,7 +153,10 @@ Future<void> pumpResultsOfflineUnderStatusBar(WidgetTester tester) async {
 /// banner says a new game has started.
 Future<void> pumpResultsStoryNewGame(WidgetTester tester) async {
   final setup = await _end(tester, recordedResults('results'), viewer: 'Ben');
-  tester.widget<EndNightScope>(find.byType(EndNightScope)).notifier!.open();
+  await pressLikeAFinger(
+    tester,
+    find.bySemanticsLabel(EndCopy.whatHappened).first,
+  );
   await setup.settle(tester);
   final code = setup.me['lobby_code'] as String;
   setup

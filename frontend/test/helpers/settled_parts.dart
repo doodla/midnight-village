@@ -8,6 +8,8 @@ import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/cut_title.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
+import 'package:midnight_village/features/game/presentation/end/end_reveal.dart'
+    show RenderRevealPaint;
 
 // Nothing that is on the screen moves unless it is the thing being touched
 // (the owner, 28 November 2026, on 01 in Chrome on a Pixel: "when I tap, the
@@ -116,7 +118,7 @@ Rect _layoutRect(RenderBox box) =>
     MatrixUtils.transformRect(_chain(box), Offset.zero & box.size);
 
 /// The paint transforms from [box] to the screen, without the paint-only
-/// ones.
+/// ones (a transform, a slide, a press's sink, the end board's reveal).
 Matrix4 _chain(RenderBox box) {
   final steps = <Matrix4>[];
   RenderObject child = box;
@@ -124,7 +126,8 @@ Matrix4 _chain(RenderBox box) {
   while (parent != null) {
     if (parent is! RenderTransform &&
         parent is! RenderFractionalTranslation &&
-        parent is! RenderPressSink) {
+        parent is! RenderPressSink &&
+        parent is! RenderRevealPaint) {
       final step = Matrix4.identity();
       parent.applyPaintTransform(child, step);
       steps.add(step);
