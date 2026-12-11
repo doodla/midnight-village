@@ -862,6 +862,17 @@ def doppelganger_table(run: Recording) -> Table:
         "who left (gone).",
     )
     t.record(
+        "game/ready_talk_gone",
+        "POST",
+        "Cleo",
+        GAME_READY,
+        {"ready": True},
+        status=200,
+        about="Ready to vote while someone has left: the count without them, "
+        "and who left (gone).",
+    )
+    t.call("POST", "Cleo", GAME_READY, {"ready": False})
+    t.record(
         "game/end_discussion_not_a_player",
         "POST",
         OUTSIDER,

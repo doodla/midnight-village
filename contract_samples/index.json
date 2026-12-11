@@ -1234,6 +1234,14 @@
       "description": "A player is ready to vote."
     },
     {
+      "name": "http/game/ready_talk_gone",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/ready/",
+      "status": 200,
+      "description": "Ready to vote while someone has left: the count without them, and who left (gone)."
+    },
+    {
       "name": "http/game/ready_talk_off",
       "kind": "http",
       "method": "POST",

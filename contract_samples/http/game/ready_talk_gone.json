@@ -1,0 +1,20 @@
+{
+  "status": "ok",
+  "ready": true,
+  "progress": {
+    "stage": "talk",
+    "done": 1,
+    "needed": 7,
+    "pending": [
+      8,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "gone": [
+      7
+    ]
+  }
+}

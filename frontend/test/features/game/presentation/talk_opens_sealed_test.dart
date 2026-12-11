@@ -41,11 +41,17 @@ final _talks = recordedRoles('me_discussion_');
 const _slept = 'me_discussion_choose_villager';
 
 /// The night's ack as recorded, and "Ready to vote" answered as this phone
-/// would hear it: done, with every other seat still to go.
+/// would hear it: done, with every other seat still to go but those its
+/// `/me/` says left.
 void _answerAck(ShellSetup s) {
   s.answerPost('/night-results/seen/', 'game/night_results_seen');
   final me = s.me['player_id'];
-  final seats = [for (final p in s.me['players'] as List) p['player_id']];
+  final gone =
+      (s.me['progress'] as Map<String, dynamic>?)?['gone'] as List? ?? const [];
+  final seats = [
+    for (final p in s.me['players'] as List)
+      if (!gone.contains(p['player_id'])) p['player_id'],
+  ];
   final ready = ContractSamples.map('http/game/ready_talk');
   final progress = ready['progress'] as Map<String, dynamic>;
   s.http.answer('POST', '/onuw/games/${s.gameId}/ready/', {
@@ -58,6 +64,7 @@ void _answerAck(ShellSetup s) {
         for (final id in seats)
           if (id != me) id,
       ],
+      'gone': gone,
     },
   });
 }

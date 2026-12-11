@@ -42,6 +42,7 @@ void main() {
           'done': 3,
           'needed': 5,
           'pending': [30, 31],
+          'gone': <int>[],
         },
       }),
     );
@@ -191,6 +192,7 @@ void main() {
       'done': 2,
       'needed': 5,
       'pending': [29, 30, 31],
+      'gone': <int>[],
     };
     setup.answerMe(
       withValues(recordedMe('me_voting_locked'), {'progress': two}),
