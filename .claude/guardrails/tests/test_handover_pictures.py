@@ -242,6 +242,7 @@ class Reached(unittest.TestCase):
                 "owners": staticmethod(lambda: {}),
                 "importers": staticmethod(lambda: {}),
                 "states_for": staticmethod(lambda changed, *a: (set(picked), "")),
+                "test_reach": staticmethod(lambda names, widgets: (None, "")),
             },
         )
 
@@ -269,16 +270,46 @@ class Reached(unittest.TestCase):
         said = files.screens({"states": [], "why_all": why})
         self.assertEqual(said, [f"Nothing drawn: {why}."])
 
-    def test_a_recorded_sample_or_a_helper_the_catalogue_imports_draws_every_state(
+    def test_a_recorded_sample_or_an_asset_draws_every_state_and_names_the_file(
         self,
     ):
         for changed in (
             "contract_samples/index.json",
-            "frontend/test/helpers/sweep.dart",
+            "frontend/assets/a.png",
+            "frontend/pubspec.yaml",
         ):
             states, why = self.reached({changed: "// changed again\n"})
             self.assertEqual(states, ["08-talk", "09-vote"], changed)
             self.assertIn(changed, why)
+
+    def test_a_test_side_file_is_left_to_the_reach_that_reads_the_code(self):
+        seen = []
+
+        def reach(names):
+            seen.append(names)
+            return {"09-vote"}, ""
+
+        screens = self.screens()
+        screens.states_for = staticmethod(lambda changed, w, o, i, test: test(changed))
+        screens.test_reach = staticmethod(lambda names, widgets: reach(names))
+        self.repo.commit({"frontend/test/helpers/sweep.dart": "// changed\n"})
+        states, why = self.pictures.reached_states(
+            ["frontend/test/helpers/sweep.dart"], screens, self.base
+        )
+        self.assertEqual((states, why), (["09-vote"], ""))
+        self.assertEqual(seen, [["frontend/test/helpers/sweep.dart"]])
+
+    def test_a_test_side_file_that_reaches_everything_says_which_one(self):
+        screens = self.screens()
+        screens.states_for = staticmethod(
+            lambda changed, *a: (None, "x.dart is loaded")
+        )
+        self.repo.commit({"frontend/test/helpers/sweep.dart": "// changed\n"})
+        states, why = self.pictures.reached_states(
+            ["frontend/test/helpers/sweep.dart"], screens, self.base
+        )
+        self.assertEqual(states, ["08-talk", "09-vote"])
+        self.assertEqual(why, "x.dart is loaded")
 
     def test_an_app_file_draws_the_states_that_reach_it(self):
         states, why = self.reached(

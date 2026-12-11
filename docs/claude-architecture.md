@@ -151,7 +151,15 @@ Its pictures draw only when a changed file is one they are drawn from (`tool/dra
 keep main's side once per machine, draw several at once (`test_handover_pictures.py`), hold
 one sheet (`test_handover_sheet.py`). Prunes skip keys in use; main's picture missing
 fails, never "new". Changed files players see that no state draws are named "Seen by players,
-not drawable here".
+not drawable here". A changed Dart file outside `frontend/lib/` draws only the states that reach it
+(`tool/state_reach.py`, `test_state_reach.py`): each state's entry records where it was registered,
+and the files the drawing loads are read declaration by declaration, so a gallery file draws its
+own states, a helper judging code alone uses draws none (and says so), and what every drawing
+loads (look_test.dart, the test config, assets, pubspec, contract samples) stays wide and is
+named in one line. `tool/piece_screens.py`'s strict screens use the same reach. The argument is
+the file the hand-over writes: one git tracks, or any existing file that is not an earlier
+hand-over file, is refused with exit 2, changed nothing and never saved (`tool/handover_target.py`,
+`test_handover.py`, `Target`).
 Its background run starts the frontend test files first, in parts side by side (`tool/handover_parts.py`;
 a plain `flutter test` shares the build folders, `tool/heavy_uses.py`), so a failing test says FAILED before
 the pictures end (`test_side_by_side.py`). `just piece-check` keeps cheapest first and skips a step that

@@ -2,6 +2,9 @@
 // its tree, written to build/state_widgets.json. `tool/piece_check.py` turns
 // class names into files and so knows which states a changed file can reach.
 // Nothing is drawn to a picture here: a state is built, settled and walked.
+// Also written, to build/state_sources.json: where each state is registered
+// (`ScreenEntry.registeredAt`), which `tool/state_reach.py` follows from a changed
+// gallery file or helper to the states it reaches.
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,13 +18,22 @@ const _out = String.fromEnvironment(
   defaultValue: 'build/state_widgets.json',
 );
 
+const _sourcesOut = String.fromEnvironment(
+  'STATE_SOURCES_OUT',
+  defaultValue: 'build/state_sources.json',
+);
+
 void main() {
   final seen = <String, List<String>>{};
+  final sources = <String, List<String>>{};
 
   tearDownAll(() {
     File(_out)
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(seen));
+    File(_sourcesOut)
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(sources));
   });
 
   for (final entry in screenCatalogue) {
@@ -58,6 +70,7 @@ void main() {
       }
       FlutterError.onError = report;
       seen[entry.id] = names.toList()..sort();
+      sources[entry.id] = entry.registeredAt;
     });
   }
 }

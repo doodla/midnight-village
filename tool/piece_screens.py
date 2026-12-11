@@ -16,8 +16,12 @@ Which states is worked out from the app itself, with nothing kept by hand:
    that declares no widget any state draws (a notifier, the copy, the skin) is
    followed to the files that import it, until files with drawn widgets are met.
 
-Everything is rendered instead when that cannot be trusted: an asset, the
-catalogue or a test helper changed, or a state could not be built.
+A changed Dart file outside lib/ (a gallery page, a fixture, a pump or judging helper) reaches
+the states whose entry calls what it declares, from the code's own names
+(tool/state_reach.py); one only judging code uses reaches none.
+
+Everything is rendered instead when that cannot be trusted: an asset changed, or a file every
+drawing loads, or a state could not be built.
 
 More than 60 states are rendered at 390 only, unless --both-widths.
 
@@ -31,6 +35,9 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import state_reach
 
 ROOT = Path(__file__).resolve().parents[1]
 DECLARED = re.compile(
@@ -95,6 +102,23 @@ def state_widgets() -> dict[str, list[str]]:
     return json.loads(out.read_text())
 
 
+def state_sources() -> dict[str, list[str]]:
+    """{state id: where its entry was made}, written with the widget trees; empty when it
+    was not (every test-side change then reaches every state)."""
+    found = frontend() / "build" / "state_sources.json"
+    try:
+        return json.loads(found.read_text())
+    except OSError, ValueError:
+        return {}
+
+
+def test_reach(
+    changed: list[str], widgets: dict[str, list[str]]
+) -> tuple[set[str] | None, str]:
+    """The states changed Dart files outside lib/ reach (tool/state_reach.py)."""
+    return state_reach.reach(ROOT, changed, sorted(widgets), state_sources())
+
+
 def owners() -> dict[str, set[str]]:
     """{class name: the lib files that declare one} (a private name can be in two)."""
     found: dict[str, set[str]] = defaultdict(set)
@@ -132,21 +156,36 @@ def states_for(
     widgets: dict[str, list[str]],
     owner: dict[str, set[str]],
     imported_by: dict[str, set[str]],
+    test_reach=None,
 ) -> tuple[set[str] | None, str]:
-    """(the states to render, or None for all of them; why)."""
+    """(the states to render, or None for all of them; why: when that is all of them, or
+    none because only test-side files changed). `test_reach(files)` says what changed Dart
+    files outside lib/ reach; without it they reach every state."""
+    test_side = []
     for name in changed:
-        if name.startswith(
-            ("frontend/assets/", "frontend/test_screens/", "frontend/test/helpers/")
+        if name.startswith("frontend/assets/") or name in (
+            "frontend/pubspec.yaml",
+            "frontend/pubspec.lock",
         ):
             return None, f"{name} can change any state"
-        if name in ("frontend/pubspec.yaml", "frontend/pubspec.lock"):
+        if state_reach.is_test_side(name):
+            if test_reach is None:
+                return None, f"{name} can change any state"
+            test_side.append(name)
+        elif name.startswith(("frontend/test_screens/", "frontend/test/")):
             return None, f"{name} can change any state"
+    picked: set[str] = set()
+    test_why = ""
+    if test_side and test_reach is not None:
+        found, test_why = test_reach(test_side)
+        if found is None:
+            return None, test_why
+        picked |= found
     drawn_in: dict[str, set[str]] = defaultdict(set)
     for state, names in widgets.items():
         for class_name in names:
             for path in owner.get(class_name, ()):
                 drawn_in[path].add(state)
-    picked: set[str] = set()
     for name in changed:
         if not (name.startswith("frontend/lib/") and name.endswith(".dart")):
             continue
@@ -161,7 +200,7 @@ def states_for(
                     following |= imported_by.get(path, set()) - seen
             seen |= following
             frontier = following
-    return picked, ""
+    return picked, ("" if picked else test_why)
 
 
 def render(states: set[str] | None, widths: tuple[int, ...] = WIDTHS) -> int:
@@ -212,12 +251,20 @@ def main(argv: list[str]) -> int:
     only_list, both = "--list" in argv, "--both-widths" in argv
     changed = [a for a in argv if not a.startswith("--")]
     widgets = state_widgets()
-    states, why_all = states_for(changed, widgets, owners(), importers())
+    states, why_all = states_for(
+        changed,
+        widgets,
+        owners(),
+        importers(),
+        lambda names: test_reach(names, widgets),
+    )
     total = len(widgets)
     if states is not None and len(states) > MOST * total:
         states, why_all = None, f"{len(states)} of {total} states draw what changed"
     if states is not None and not states:
-        print("screens: no state draws what changed; nothing to render.")
+        print(
+            f"screens: no state draws what changed; nothing to render. {why_all}".strip()
+        )
         return 0
     count = total if states is None else len(states)
     widths = widths_for(count, both)
