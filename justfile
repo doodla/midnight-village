@@ -211,6 +211,10 @@ phone-frames-live *args:
 field-report *args:
     uv run --quiet tool/field_report.py {{args}}
 
+# The week's numbers for the owner's board, read from GitHub (REST, about 2 minutes): hours from opened to merged, rounds of fixes, false alarms, check minutes per merged pull request. Usage: just week-numbers [--end YYYY-MM-DD] [--json]
+week-numbers *args:
+    uv run --quiet tool/week_numbers.py {{args}}
+
 # Boot the harness backend, then run the end-to-end harness (API + UI runners)
 # against it and tear it down (needs Postgres; see docs/dev/debug-harness/)
 test-harness:
