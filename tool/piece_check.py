@@ -507,9 +507,7 @@ def in_pieces(steps, kept) -> int:
     ]
     print(for_the_description(), end="")
     if not rows:
-        print(
-            "\nThis is the fast check: GitHub runs the whole suite on the pull request."
-        )
+        print(kept.closing(len(steps)))
         return 0
     path, how = jobs.create("piece-check", rows, ROOT, queue=True)
     print(f"\npiece-check: the {len(rows)} slow steps run as one job, cheapest first.")
@@ -584,13 +582,12 @@ def main(argv: list[str]) -> int:
     print()
     for ok, what, took in results:
         print(f"{'ok  ' if ok else 'FAIL'} {took:5.0f} s  {what}")
-    for what, _, _ in steps[len(results) :]:
+    passed = all(ok for ok, _, _ in results)
+    for what, _, _ in [] if passed else steps[len(results) :]:
         print(f"not run   {what} (an earlier step failed: fix it first)")
     print(for_the_description(), end="")
-    if all(ok for ok, _, _ in results):
-        print(
-            "\nThis is the fast check: GitHub runs the whole suite on the pull request."
-        )
+    if passed:
+        print(kept.closing(len(steps)))
         return 0
     return 1
 

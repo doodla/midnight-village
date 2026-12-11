@@ -499,20 +499,54 @@ class Looking(unittest.TestCase):
         self.assertFalse(heavy.try_lock(other))
 
 
+class Usage(Heavy):
+    def test_help_prints_the_usage_and_runs_nothing(self):
+        for flag in ("--help", "-h"):
+            done = subprocess.run(
+                [sys.executable, str(HEAVY), flag],
+                env=self.env,
+                capture_output=True,
+                text=True,
+                timeout=BOUND,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            for word in ("--status", "--start", "--alone", "just heavy"):
+                self.assertIn(word, done.stdout, f"heavy.py {flag}: usage lacks {word}")
+
+
 class Counting(unittest.TestCase):
+    LARGEST_MEASURED_MB = 6041  # whole-suite Flutter run, history.jsonl, 11 Dec 2026
+
+    def slots_on(self, mb: int) -> int:
+        with unittest.mock.patch.object(heavy, "memory_mb", return_value=mb):
+            with unittest.mock.patch.dict(os.environ):
+                os.environ.pop("HEAVY_SLOTS", None)
+                return heavy.slot_count()
+
+    def test_a_slot_is_sized_for_the_largest_job_ever_measured(self):
+        self.assertGreaterEqual(
+            heavy.JOB_PEAK_MB,
+            self.LARGEST_MEASURED_MB,
+            "heavy.py JOB_PEAK_MB is below a peak its own history recorded."
+            " Fix: raise it to the largest peak in history.jsonl",
+        )
+
     def test_slots_follow_the_memory_the_machine_has(self):
-        with unittest.mock.patch.object(heavy, "memory_mb", return_value=15000) as mb:
-            os.environ.pop("HEAVY_SLOTS", None)
-            self.assertEqual(
-                heavy.slot_count(),
-                min(heavy.MAX_SLOTS, (15000 - heavy.HEADROOM_MB) // heavy.JOB_PEAK_MB),
-            )
-            mb.return_value = 4000
-            self.assertEqual(
-                heavy.slot_count(), 1, "a small machine still runs one at a time"
-            )
-            mb.return_value = 64000
-            self.assertEqual(heavy.slot_count(), heavy.MAX_SLOTS)
+        self.assertEqual(self.slots_on(16087), 2, "this machine: two Flutter suites")
+        self.assertEqual(self.slots_on(64000), heavy.MAX_SLOTS)
+        for mb in range(0, 70000, 500):
+            slots = self.slots_on(mb)
+            self.assertGreaterEqual(slots, 1, f"{mb} MB: never below one slot")
+            if slots > 1:
+                self.assertLessEqual(
+                    slots * heavy.JOB_PEAK_MB + heavy.HEADROOM_MB,
+                    mb,
+                    f"{mb} MB: {slots} jobs at their peak and the headroom do not fit",
+                )
+
+    def test_a_machine_too_small_for_two_still_runs_one(self):
+        self.assertEqual(self.slots_on(4000), 1)
+        self.assertEqual(self.slots_on(0), 1)
 
     def test_the_slot_count_can_be_set(self):
         os.environ["HEAVY_SLOTS"] = "5"
