@@ -4,7 +4,7 @@ Off unless the lead's own session switched it on; never for a subagent or anothe
 the owner's memory shown from its local cache (memory.md, up to its "## Full record"), standing.md
 without one, and a refresh note when the cache is missing or a day old; every prompt the owner
 types kept in an inbox with a reminder while earlier ones are unsorted; cut at its limits and saying so; a missing file made from its template; one reminder line
-when state.md is stale and work happened since; never blocks the session.
+when state.md is stale and work happened since, and one when it has changed since its last copy to the owner's private page (stamp `state.copied`); never blocks the session.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
@@ -287,6 +287,7 @@ class TheReminder(unittest.TestCase):
     def setUp(self):
         self.co = Checkout(self)
         self.co.switch_on()
+        self.co.write(lead_state.COPIED, "")
 
     def test_stale_state_and_work_since_gives_one_line(self):
         self.co.write("state.md", "in flight", age=45 * 60)
@@ -314,6 +315,38 @@ class TheReminder(unittest.TestCase):
         self.assertEqual(self.co.prompt(), "")
         self.co.write(lead_state.REMINDED, "", age=31 * 60)
         self.assertNotEqual(self.co.prompt(), "")
+
+
+class TheCopyToThePrivatePage(unittest.TestCase):
+    def setUp(self):
+        self.co = Checkout(self)
+        self.co.switch_on()
+
+    def test_a_changed_state_is_named_once_then_not_again_within_thirty_minutes(self):
+        self.co.write("state.md", "in flight", age=5 * 60)
+        first = self.co.prompt()
+        self.assertIn("state.md has changed since you last copied it", first)
+        self.assertIn("touch .claude/lead/state.copied", first)
+        self.assertEqual(len(first.splitlines()), 1)
+        self.assertEqual(self.co.prompt(), "")
+        self.co.write(lead_state.COPY_REMINDED, "", age=31 * 60)
+        self.assertIn("state.copied", self.co.prompt())
+
+    def test_touching_the_stamp_silences_it_until_state_changes_again(self):
+        self.co.write("state.md", "in flight", age=10 * 60)
+        self.co.write(lead_state.COPIED, "", age=5 * 60)
+        self.assertEqual(self.co.prompt(), "")
+        self.co.write("state.md", "in flight, and more", age=60)
+        self.co.write(lead_state.COPY_REMINDED, "", age=31 * 60)
+        self.assertIn("state.copied", self.co.prompt())
+
+    def test_a_state_that_is_only_the_template_is_not_named(self):
+        self.co.write("state.md", (TEMPLATES / "state.md").read_text())
+        self.assertEqual(self.co.prompt(), "")
+
+    def test_nothing_is_said_for_a_session_that_did_not_switch_lead_mode_on(self):
+        self.co.write("state.md", "in flight")
+        self.assertEqual(self.co.context("remind", {"session_id": DESIGN}), "")
 
 
 class TheInbox(unittest.TestCase):
@@ -651,6 +684,34 @@ class TheSwitch(unittest.TestCase):
         self.assertNotEqual(self.co.start("compact"), "")
         self.assertIn("on for this session", self.switch("status").stdout)
         self.assertIn("on for another session", self.switch("status", DESIGN).stdout)
+
+    def test_a_fresh_folder_prints_the_restore_steps_before_anything_else(self):
+        out = self.switch("on").stdout
+        self.assertTrue(out.startswith("This machine has no lead notes yet."), out)
+        for step in (
+            "list_artifacts",
+            '"Your taste"',
+            "memory.md, owner-feedback.md and lead/state.md",
+            ".claude/lead/memory.json",
+            "touch .claude/lead/state.copied",
+        ):
+            self.assertIn(step, out)
+        self.assertLess(out.index("list_artifacts"), out.index("Part 1 of 2"))
+
+    def test_a_folder_with_memory_json_and_a_real_state_prints_no_steps(self):
+        self.co.write("memory.json", '{"slug": "s"}')
+        self.co.write("state.md", "PR 231 waits on review.")
+        out = self.switch("on").stdout
+        self.assertNotIn("list_artifacts", out)
+        self.assertIn("Part 1 of 2", out)
+
+    def test_memory_json_alone_or_a_real_state_alone_still_prints_the_steps(self):
+        self.co.write("memory.json", '{"slug": "s"}')
+        self.assertIn("list_artifacts", self.switch("on").stdout)
+        other = Checkout(self)
+        other.write("state.md", "PR 231 waits on review.")
+        self.co = other
+        self.assertIn("list_artifacts", self.switch("on").stdout)
 
     def test_status_shows_the_cache_age_and_whether_the_reference_is_there(self):
         self.switch("on")

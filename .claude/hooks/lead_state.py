@@ -33,6 +33,13 @@ id is its input's `session_id` and the input has no `agent_id` (a subagent's).
   line each, that earlier prompts are unsorted (`tool/lead_mode.py sorted` marks them: the
   count is kept in `inbox.sorted`) and that state.md is over 30 minutes old after work since
   (at most once per 30 minutes). A reminder, never a block.
+- The same hook says, in one line, when state.md has changed since the lead last copied it to
+  the owner's private memory page (as the file `lead/state.md`; the page also holds
+  `memory.md` and `owner-feedback.md`), at most once per 30 minutes. The lead records a copy
+  by touching `.claude/lead/state.copied`; with no stamp, a state.md that is more than its
+  template counts as not copied. On a machine with none of these notes, `tool/lead_mode.py on`
+  prints the steps to get them back from that page. Neither the page's slug nor its address is
+  ever written to the repository: the slug is only in the ignored `memory.json`.
 
 A missing standing.md or state.md is copied in from `.claude/lead-templates/`. A part over
 its limit is cut and says so. Any failure lets the session go on (exit 0, one line on stderr).
@@ -77,6 +84,8 @@ ONE_LINE = re.compile(rf"^<({NAMES})(?:\s[^<>\n]*)?>[^\n]*</\1>[ \t\r]*$", re.MU
 REMOVED = "[envelope removed]"
 MARKER = "on"
 REMINDED = ".reminded"
+COPIED = "state.copied"
+COPY_REMINDED = ".copy-reminded"
 
 HEADER = (
     "Lead mode: your own notes, kept outside git in .claude/lead/, put back after a"
@@ -243,6 +252,32 @@ def stale_state(hook: dict, folder: Path, now: float) -> str | None:
     return f"state.md is {minutes} min old: update it (in flight, owed, next) before you go on."
 
 
+def state_is_template(folder: Path) -> bool:
+    try:
+        return read(folder / "state.md") == read(TEMPLATES / "state.md")
+    except FileNotFoundError:
+        return True
+
+
+def uncopied_state(folder: Path, now: float) -> str | None:
+    if state_is_template(folder):
+        return None
+    written = (folder / "state.md").stat().st_mtime
+    try:
+        if (folder / COPIED).stat().st_mtime >= written:
+            return None
+    except FileNotFoundError:
+        pass
+    reminded = folder / COPY_REMINDED
+    if reminded.exists() and now - reminded.stat().st_mtime < STALE:
+        return None
+    reminded.touch()
+    return (
+        "state.md has changed since you last copied it to the private memory page: copy it"
+        f" there as lead/state.md, then run `touch .claude/lead/{COPIED}`."
+    )
+
+
 def when(value) -> float:
     try:
         if isinstance(value, (int, float)):
@@ -374,7 +409,7 @@ def reminder(hook: dict, folder: Path, now: float) -> str | None:
         return None
     line = unsorted_line(folder)
     keep_prompt(hook, folder, now)
-    lines = [line, stale_state(hook, folder, now)]
+    lines = [line, stale_state(hook, folder, now), uncopied_state(folder, now)]
     return "\n".join(line for line in lines if line) or None
 
 
