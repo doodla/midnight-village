@@ -23,8 +23,10 @@ id is its input's `session_id` and the input has no `agent_id` (a subagent's).
 - `lead_state.py remind` (UserPromptSubmit, which adds context without blocking): keeps the
   prompt in `.claude/lead/inbox.jsonl` (`{"at": ISO time, "text"}` a line, verbatim, minus
   whole harness envelopes: the tags in `ENVELOPES`, such as a task notice or a helper's report.
-  An envelope runs from its opening tag to the first closing tag of that name that stands
-  alone at the start of a line, so a report that quotes its own closing tag goes whole; each
+  An envelope runs from an opening tag that starts its line to the first closing tag of that
+  name that stands alone at the start of a line (or, on one line, to the closing tag that ends
+  it: a routine's "This task fired at ..." reminder), so a report that quotes its own closing
+  tag goes whole and his own words naming a tag are never paired with a later one; each
   cut is shown as `[envelope removed]`, so a pasted log he typed is not silently shortened. A
   prompt with nothing else in it is not kept, so it is never counted as unsorted, but the
   lines below still come with it); then says, in one
@@ -69,8 +71,9 @@ ENVELOPES = (
     "system-reminder",
 )
 NAMES = "|".join(map(re.escape, ENVELOPES))
-OPENING = re.compile(rf"<({NAMES})(?:\s[^<>]*)?>")
-CLOSING = re.compile(rf"^</({NAMES})>[ \t]*$", re.MULTILINE)
+OPENING = re.compile(rf"^<({NAMES})(?:\s[^<>]*)?>", re.MULTILINE)
+CLOSING = re.compile(rf"^</({NAMES})>[ \t\r]*$", re.MULTILINE)
+ONE_LINE = re.compile(rf"^<({NAMES})(?:\s[^<>\n]*)?>[^\n]*</\1>[ \t\r]*$", re.MULTILINE)
 REMOVED = "[envelope removed]"
 MARKER = "on"
 REMINDED = ".reminded"
@@ -298,9 +301,12 @@ def mark_sorted(folder: Path, at: str | None = None) -> int:
 
 
 def envelope_spans(text: str) -> list[tuple[int, int]]:
-    """Where whole envelopes lie: from an opening tag to the first closing tag of the same
-    name that stands alone at the start of a line (a helper's report is indented, and may
-    quote the tag). Each closing tag is looked up once, so a paste with thousands of
+    """Where whole envelopes lie: from an opening tag that starts its line to the first
+    closing tag of the same name that stands alone at the start of a line (a helper's
+    report is indented, and may quote the tag), or, for one line (a routine's "This task
+    fired at ..." reminder), to the closing tag that ends that line. An opening tag in the
+    middle of a line is his, so his words about a tag never pair with the harness's closing
+    tag further down. Each closing tag is looked up once, so a paste with thousands of
     unclosed opening tags costs one pass."""
     closings: dict[str, list[tuple[int, int]]] = {}
     for found in CLOSING.finditer(text):
@@ -308,6 +314,10 @@ def envelope_spans(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     at = 0
     while found := OPENING.search(text, at):
+        if whole := ONE_LINE.match(text, found.start()):
+            spans.append((whole.start(), whole.end()))
+            at = whole.end()
+            continue
         later = closings.get(found[1], [])
         i = bisect_left(later, (found.end(),))
         if i == len(later):
