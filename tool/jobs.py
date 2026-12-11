@@ -53,6 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground
 import heavy
 import job_run
+import piece_kept
 from change_base import MAIN
 from job_run import FAILED, PASSED, RUNNING, SKIPPED, WAITING, a_state, load, save
 
@@ -338,12 +339,13 @@ def supersede(path: Path, by: str) -> None:
 def create(
     name: str, steps: list[tuple], cwd: Path, queue: bool, again: bool = False
 ) -> tuple[Path, str]:
-    """Starts a job of `steps` [(what, folder, command)], or joins the one that runs them
+    """Starts a job of `steps` [(what, folder, command, {more of the row})], or joins the one that runs them
     now on these files in this environment: (its state, "started" or "running")."""
     root = worktree(cwd)
     rows = [
         {"what": w, "folder": str(Path(f).resolve()), "command": c, "queue": queue}
-        for w, f, c in steps
+        | (more[0] if more else {})
+        for w, f, c, *more in steps
     ]
     seen, env = inputs(root), environment()
     files = fingerprint_of(seen)
@@ -510,7 +512,9 @@ def again(job: str) -> int:
 
 def run(path: Path) -> int:
     state = a_state(load(path), path)
-    return job_run.run_steps(state, path, lock_of(path), ENTRY, publish, progress)
+    code = job_run.run_steps(state, path, lock_of(path), ENTRY, publish, progress)
+    piece_kept.after_job(state["steps"])
+    return code
 
 
 def main(argv: list[str]) -> int:

@@ -1,5 +1,5 @@
 """What two heavy jobs at once contend for, and so what the queue keeps apart
-(tool/heavy.py asks `uses` for each job as it joins the line)."""
+(tool/heavy.py asks `uses` for each job as it joins the line, and `clash` for two)."""
 
 import re
 import subprocess
@@ -18,6 +18,9 @@ from pathlib import Path
 #   backend/config/test_database.py), ports (each server a run starts takes a free one),
 #   the headless browser (each run launches its own Chrome) and the Flutter SDK's
 #   startup lock (seen in 3 of 6 runs at once, held for seconds).
+# - A plain `flutter test` only reads what the others write, so such runs of one worktree
+#   share its folders (the hand-over's test files run in parts side by side, as GitHub's
+#   do); one that writes a report, coverage or goldens holds them.
 FLUTTER = re.compile(
     r"(^|/)(flutter|dart)$|(run_harness|tap_hold/run|phone_timing/run|phone_frames/run"
     r"|web_smoke/run|check_release_has_no_debug|web_build_cached)\.sh$"
@@ -42,9 +45,23 @@ def frontend_recipes(root: Path) -> set[str]:
     return set(re.findall(r"(?m)^@?([a-z][\w-]*)(?:\s[^:\n]*)?:(?!=)", text))
 
 
+SHARED = "shared: "
+WRITES = ("--update-goldens", "--coverage", "--file-reporter", "--merge-coverage")
+
+
+def plain_test(command: list[str]) -> bool:
+    return (
+        len(command) > 1
+        and Path(command[0]).name == "flutter"
+        and command[1] == "test"
+        and not any(w.split("=")[0] in WRITES for w in command)
+    )
+
+
 def uses(command: list[str], cwd: Path) -> list[str]:
     """What a job holds that no job beside it may hold: its worktree's Flutter build
-    folders, when it runs in frontend/, runs flutter or dart, or a tool or recipe that does."""
+    folders, when it runs in frontend/, runs flutter or dart, or a tool or recipe that does.
+    A plain `flutter test` shares them (`SHARED`)."""
     root = toplevel(cwd)
     words = [w for w in command[:4] if not w.startswith("-")]
     recipe = command[:1] == ["just"] and len(command) > 1
@@ -53,5 +70,18 @@ def uses(command: list[str], cwd: Path) -> list[str]:
         or any(FLUTTER.search(w) for w in words)
         or (recipe and command[1] in frontend_recipes(root))
     ):
-        return [f"the Flutter build folders of {root}"]
+        shared = SHARED if plain_test(command) else ""
+        return [f"{shared}the Flutter build folders of {root}"]
     return []
+
+
+def clash(mine, theirs) -> bool:
+    """Two jobs' uses keep them apart when one holds a thing the other holds or shares."""
+
+    def held(given) -> set[str]:
+        return {u for u in given if not u.startswith(SHARED)}
+
+    def every(given) -> set[str]:
+        return {u.removeprefix(SHARED) for u in given}
+
+    return bool(held(mine) & every(theirs) or held(theirs) & every(mine))

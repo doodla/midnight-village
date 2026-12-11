@@ -151,6 +151,10 @@ keep main's side once per machine, draw several at once (`test_handover_pictures
 one sheet (`test_handover_sheet.py`). Prunes skip keys in use; main's picture missing
 fails, never "new". Changed files players see that no state draws are named "Seen by players,
 not drawable here".
+Its background run starts the frontend test files first, in parts side by side (`tool/handover_parts.py`;
+a plain `flutter test` shares the build folders, `tool/heavy_uses.py`), so a failing test says FAILED before
+the pictures end (`test_side_by_side.py`). `just piece-check` keeps cheapest first and skips a step that
+passed while nothing it can see has changed (`tool/piece_kept.py`, `test_piece_kept.py`; `--again` runs all).
 
 ## Adding a check
 

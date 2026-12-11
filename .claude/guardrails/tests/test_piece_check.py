@@ -131,6 +131,50 @@ class FrontendTests(unittest.TestCase):
             ["test/samples_test.dart"],
         )
 
+    def far_from_the_band(self) -> None:
+        """app -> a -> b -> c -> band; three tests see the band only through the app,
+        so a change to the band leaves them past the cutoff."""
+        self.put("frontend/lib/c.dart", "import 'kit/band.dart';\n")
+        self.put("frontend/lib/b.dart", "import 'c.dart';\n")
+        self.put("frontend/lib/a.dart", "import 'b.dart';\n")
+        self.put("frontend/lib/app.dart", "import 'a.dart';\n")
+        self.put(
+            "frontend/test/helpers/contract/from_sample.dart",
+            "const root = '../contract_samples';\n",
+        )
+        self.put(
+            "frontend/test/builds_test.dart",
+            "import 'package:game/app.dart';\n"
+            "import 'helpers/contract/from_sample.dart';\n",
+        )
+        self.put(
+            "frontend/test/names_test.dart",
+            "import 'package:game/app.dart';\nimport 'helpers/samples.dart';\n"
+            "final told = load('http/game/me_told.json');\n",
+        )
+        self.put(
+            "frontend/test/other_test.dart",
+            "import 'package:game/app.dart';\nimport 'helpers/samples.dart';\n"
+            "final other = load('me_other');\n",
+        )
+
+    def test_a_test_that_builds_a_changed_payload_is_nearest_whatever_its_imports(self):
+        # t407-sealed (#409): a widget test built its game from the changed samples
+        # through the contract helpers, but sat 5 imports from the changed screen
+        self.far_from_the_band()
+        picked = self.picked(
+            "frontend/lib/kit/band.dart", "contract_samples/http/game/me_told.json"
+        )
+        self.assertIn("test/builds_test.dart", picked)
+        self.assertIn("test/names_test.dart", picked)
+        self.assertNotIn("test/other_test.dart", picked)
+
+    def test_a_change_that_touches_no_sample_picks_as_before(self):
+        self.far_from_the_band()
+        self.assertEqual(
+            self.picked("frontend/lib/kit/band.dart"), ["test/talk_test.dart"]
+        )
+
     def test_what_cannot_be_mapped_runs_everything_and_says_why(self):
         tests, why_all = self.check.frontend_tests(["frontend/pubspec.yaml"])
         self.assertEqual(tests, [])
@@ -409,9 +453,10 @@ class CheapestFirst(unittest.TestCase):
                 ("second", ".", [sys.executable, "-c", "raise SystemExit(1)"]),
                 ("third", ".", [sys.executable, "-c", f"open({str(marker)!r}, 'w')"]),
             ]
+            nowhere = tool.piece_kept.Kept(Path(tmp))
             with unittest.mock.patch.dict(os.environ, {"HEAVY_SLOT": "1"}):
                 with contextlib.redirect_stdout(io.StringIO()):
-                    results = tool.run_until_failure(steps)
+                    results = tool.run_until_failure(steps, nowhere)
             self.assertEqual(
                 [(ok, what) for ok, what, _ in results],
                 [(True, "first"), (False, "second")],

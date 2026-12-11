@@ -207,6 +207,8 @@ def step_rows(state: dict) -> list[str]:
             took = f"{s['seconds']} s"
         else:
             took = "-"
+        if "at" in s and took != "-":
+            took += f", from {s['at']} s"
         shown = {PASSED: "passed", FAILED: "**FAILED**"}.get(s["status"], s["status"])
         note = " (passed earlier on this same commit)" if s.get("kept") else ""
         where = " (background)" if s.get("part") == "slow" else ""
