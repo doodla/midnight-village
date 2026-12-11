@@ -14,7 +14,7 @@ where things are. This prints the facts, word for word, so a brief can say
 "run `just brief 09`" plus the task:
 
 - the spec's own section for the screen, and where else the specs name it;
-- every line the owner said about it (docs/dev/owner-feedback.md), with its date;
+- every line the owner said about it (his local copy, tool/owner_words.py), with its date;
 - its catalogue states, and the faults parked for them (not_yet_swept.dart);
 - the app files that draw it, each with its size against the 600-line limit,
   the design-system parts it uses, and its copy classes;
@@ -33,13 +33,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path
+import owner_words
 from brief_docs import DOCS, app_rules, capped
 from change_base import MAIN, base_ref
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = "docs/specs/frontend/first-time-play.md"
 SPECS = "docs/specs/frontend"
-FEEDBACK = "docs/dev/owner-feedback.md"
 PARKED = "frontend/test/screen_cases/not_yet_swept.dart"
 LIMIT = 600
 DESIGN_README = "frontend/lib/design_system/README.md"
@@ -379,13 +379,16 @@ def doc_part(asked: str, numbers: list[str], sections) -> list[str]:
             + "\n"
         )
 
-    out.append(f"## What the owner said ({FEEDBACK})\n")
+    out.append(f"## What the owner said ({owner_words.COPY}, his local copy)\n")
     out.append(
         "Every line that names the screen by number or by name"
         " (so some are about another screen: read them)."
     )
-    said = said_by_owner(DOCS.text(FEEDBACK), numbers, the_names(numbers, sections))
-    if not said:
+    words = owner_words.text()
+    if words is None:
+        out.append(owner_words.MISSING + "\n")
+    said = said_by_owner(words or "", numbers, the_names(numbers, sections))
+    if words is not None and not said:
         out.append("Nothing names this screen.\n")
     heading = None
     for under, number, line in said:

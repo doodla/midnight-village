@@ -1,8 +1,8 @@
 # How the game feels: motion, touch, vibration and sound
 
-The principles every polish pass and every new screen keeps, and the owner's words behind them. The owner's bar
-(22 November 2026): "a game that can win awards. Micro interactions matter", "look prettier and feel better, without
-costing usability", "include vibration". What moves and how is the code (`Motion`, `Pressable`, `Ambient`,
+The principles every polish pass and every new screen keeps, and the owner's rulings behind them. The owner's bar
+(22 November 2026): a game that can win awards, where micro interactions matter; prettier and better to feel, without
+costing usability; with vibration. What moves and how is the code (`Motion`, `Pressable`, `Ambient`,
 `PhaseChange`; their doc comments) and its pictures (`just look`); where this page and
 `docs/specs/frontend/first-time-play.md` differ, the spec wins.
 
@@ -41,8 +41,8 @@ neighbour who acted or what role someone holds.
 
 - Three strengths only: `tick` (a vote pick moving, taking back Ready), `light` (Ready to vote, giving a vote,
   nobody hanged), `thud` (each HANGED stamp; the one medium). No `heavyImpact`, no long vibrate.
-- Nothing vibrates when a card is held, turned or revealed. The owner, 23 November 2026: "The vibration on the card
-  after I press to reveal it, I don't like it so maybe get rid of it."
+- Nothing vibrates when a card is held, turned or revealed. The owner, 23 November 2026: the vibration
+  after a reveal was disliked and went.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a
   player coming or going; for anything only one phone gets.
 - A vibration goes with a visible change on its frame, never alone, and only through `Haptics`
@@ -82,9 +82,8 @@ owner sees them before the pass merges. A reviewer checks, yes or no:
 
 ## 6. Sound
 
-The owner asked for sound on 24 November 2026: "Use 11labs for the audio... I want something nice, eery and it
-should be loopable for the main theme... Proper sfx as well." The same day: "Every tap was delayed... I need a focus
-on performance". So the rule: **sound never delays a start, a tap or a frame.**
+The owner asked for sound on 24 November 2026: a nice, eerie loopable main theme and proper effects. The same day he asked
+for a focus on performance, as every tap was delayed. So the rule: **sound never delays a start, a tap or a frame.**
 
 `Sounds` (`frontend/lib/design_system/feel/sounds.dart`) is the one place a screen asks for a sound; the theme has
 one owner, the shell; a cue starts in the same call as its tap or is dropped; hidden is silent. The engine's doc

@@ -19,7 +19,7 @@ Look up a name a comment mentions before you judge it (Grep), so you know what i
 **Keep**, always:
 - a `Guard file` marker; a generated-file header; a licence line;
 - a lint suppression that gives its reason;
-- a link to `docs/specs/`, `docs/design/` or `docs/dev/owner-feedback.md`;
+- a link to `docs/specs/`, or `docs/design/`;
 - how to use, or why, on a design-system part (`frontend/lib/design_system/`) or an HTTP endpoint;
 - a rule of something we cannot change: a dependency, Flutter, Django or Channels, the browser, the platform, a protocol;
 - a "why" about our own code (the reason, the trade-off, the owner's words), unless this same

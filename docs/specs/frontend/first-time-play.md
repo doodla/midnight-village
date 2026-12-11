@@ -1,6 +1,6 @@
 # First-time play: teach once, say little
 
-The rules and rulings behind every screen, and the owner's words about them. What a screen looks
+The rules and rulings behind every screen, and the owner's rulings on them. What a screen looks
 like is its picture (`just look <state>`, `just screens`); what it says is the copy library
 (`just copy-page`); what the server sends is `contract_samples/`. This page wins over the mocks;
 `docs/specs/onuw/` wins over it. Sections 7 and 8 override the text above them.
@@ -21,17 +21,17 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
 5. **Where rules are stated.** Only in the role text (cards and 03b) and on the night face of "You". Every other
    screen states facts ("Nobody got 2 or more votes.").
 6. **Gestures are never explained in text.** The one exception is the cue "Hold".
-7. **Reading floor.** 14 px for anything read to act (buttons 15, names 16; the owner, 23 November 2026: "Tight
-   sizes, but keep the serif names"); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
-   true or is read to follow the game is in full ink (playtest, 21 November 2026: "small and pale"). Counts a step
+7. **Reading floor.** 14 px for anything read to act (buttons 15, names 16; owner, 23 November 2026: sizes stay tight, and
+   the serif names stay); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
+   true or is read to follow the game is in full ink (playtest, 21 November 2026: the small pale lines were missed). Counts a step
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}" with plain pips, and at the look, the talk and the vote
-   every player's seal says who is still pending, the same on every phone (owner, 8 December 2026: "where
-   readying is a thing or voting. I need everyone to know who's pending"; spec #405; owner, 10 December 2026: "I
-   think just show the seals and show on tap"). The shelf shows a seal for every player, never a name
+   every player's seal says who is still pending, the same on every phone (owner, 8 December 2026: wherever readying or
+   voting is a thing, everyone must see who is pending; spec #405; owner, 10 December 2026: show the seals, and the
+   names on a tap). The shelf shows a seal for every player, never a name
    (`PlayerSeal`, `TagState`): a player still to go is an unpressed seal, a raised disc of bone paper with their
    sigil in ink; a player who is done is stamped in place to green wax with the sigil (`PaperParts.doneWax`;
-   owner, 10 December 2026, on red wax: "red feels like something is wrong"), in 250 ms (`Motion.stamp`) with a
+   owner, 10 December 2026: red wax felt like a fault), in 250 ms (`Motion.stamp`) with a
    small squash, no slide; a player who left while the table waited (`progress.gone`, on every phone alike) is the
    disc torn and grey (`PaperParts.gonePaper`), no word on the shelf. Every seal is one size in every state, so nothing reflows as
    one turns. Yours turns the same, in its own seat (the rows fall alike on every phone, so nothing on them says
@@ -53,7 +53,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
     ink outline (amber on dawn grey is 1.55:1). A selection is lift plus an outline (bone on night, ink on day).
     Disabled buttons are outlined, no fill.
-11. **Which, how many, where** (issue 37: "See 1 or 2 cards is ambiguous"). Cover the face of "You" and read the
+11. **Which, how many, where** (issue 37: a title that does not say how many cards is ambiguous). Cover the face of "You" and read the
     title with the board's labels: can the player say which cards, how many and from where, in words a card or label
     on the board carries (a name, "You", "Center", "Left", "Middle", "Right", the Seer's three labels, "card",
     "role")? A title fails on a word no card shows ("table", "deck", "pile"), or when the role may pick two kinds of
@@ -68,8 +68,8 @@ exit stays locked until the thing is done) and holds in every game on every phon
 that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a friend's phone). A cue never adds a wait.
 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8). A reveal counts
-the moment the face shows, with no minimum time (owner, 8 December 2026: "once they see it, allow them to ready
-up"). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
+the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
+up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
 under the thumb, and faces are a similar size. Every phone has a face at the same moment, so a held
 thumb only means "looking".
 
@@ -86,7 +86,7 @@ they wrap, or the board takes fewer cards to a row; faces cap their own text sca
 
 A copy key in backticks (`TalkCopy.readyToVote`) stands for its words; the words live only in
 `frontend/lib/design_system/copy/`. `tool/copy_page.py --check-spec` fails on a key that does not exist and on a
-quote in this section that repeats a key's words. Words with no key (a pass line, an owner's quote) stay in quotes.
+quote in this section that repeats a key's words. Words with no key (a pass line) stay in quotes.
 
 ### The night, second by second
 
@@ -137,16 +137,14 @@ server adds later throws in a player's hand.
 
 ### Role text (single source for the 04 face, 03b and the role name on faces)
 
-Laid out in rows (owner, 24 November 2026: "I'd like the copy updated with different formatting so it's easier to
-parse"): the tag over the name, then a label column (`DeckCopy.night`, the Hunter's `DeckCopy.vote`,
+Laid out in rows (owner, 24 November 2026: easier to parse): the tag over the name, then a label column (`DeckCopy.night`, the Hunter's `DeckCopy.vote`,
 `RoleCopy.winsLabel`) beside one short line per case, then the shared line `RoleCopy.shared` across the width, a rule
 of the game rather than of the role. Form parts them, not words: no role gained words.
-**Tag** (owner, 24 November 2026: "There's a double label as well."): a team's tag never repeats the role's name.
+**Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
-On the held face the team leads as the end board's role cards (owner: "Better off being the role cards as they show
-on the end screen. It's more familiar."), the role small under them. The Minion is never among her Werewolves.
+On the held face the team leads as the end board's role cards (owner: the end board's role cards are the familiar look), the role small under them. The Minion is never among her Werewolves.
 
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
 1. "You are your last card": for a Doppelganger card, "your card" means the role she copied. Her own line says this.
@@ -188,11 +186,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **02 Table**
 - Loudest (host): the QR code for `/join/{code}`. An app build with no web address has no QR code.
-- `TableCopy.start` (the owner, 23 November 2026: "Just say 'Start the game' or whatever") unlocks exactly when the
+- `TableCopy.start` (owner, 23 November 2026: plain words) unlocks exactly when the
   server says the deal would go (`deal.ok`). Until then the one main button says what to do and a tap does it:
   players before the deck. The phone holds no deck-size rule.
-- **The deck is always face up** (owner, 21 November 2026: "everybody should see what characters have been
-  selected"), for host and guests; a deck that does not fit is said once, by the main button.
+- **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
+  are selected), for host and guests; a deck that does not fit is said once, by the main button.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
 - A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
@@ -203,10 +201,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   line, the second leaves: the host is never trapped. A deck is always fixable in one tap.
 - The server stays the authority on the deck (players + 3); the phone only shows the distance. Every change is saved
   as made; a refused change is dropped and the page read again.
-- Every length is the host's to set (the owner: "I just need the things to be editable"; the pace chips are gone).
-  Each timer but Talk and Vote has a two- or three-word caption (the owner, 23 November 2026: "The timers aren't
-  really explained"). No length the page offers can freeze a game (the server's ranges).
-- **Practice players** (owner, 22 November 2026: "hidden enable so it's not visible to everyone"): holding the word
+- Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
+  Each timer but Talk and Vote has a two- or three-word caption (owner, 23 November 2026: the timers were not
+  explained). No length the page offers can freeze a game (the server's ranges).
+- **Practice players** (owner, 22 November 2026: a hidden switch, not visible to everyone): holding the word
   `DeckCopy.players` switches them on; nothing on any screen names the gesture; a hold with some seated does nothing,
   so a resting thumb never removes everyone. What to tell the owner: "On the set-up page, press and hold the word
   Players."
@@ -223,8 +221,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   After Ready the button keeps `CommonCopy.readyDone`. The seals' room is set from the first frame, so the card is
   one size before Ready and after, and its cream frame hugs it.
 - The host has no "Don't wait": the backstop covers it.
-- Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
-  though there's one under the hood": a stage the server times is a stage the phone counts down). A table with no
+- Clock: the look stage's time left, in every state (owner, 24 November 2026: some stages showed no timer though
+  the server runs one: a stage the server times is a stage the phone counts down). A table with no
   look length has no look stage.
 - Pass: "Hold the card."
 
@@ -235,7 +233,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Hold `NightCopy.you`, tap a card, then Choose. Choose needs a whole pick by the server's prompt (section 8).
 - Layout (product owner, 20 November 2026): the other players' cards in balanced rows; your own card in front of
   them beside the table's three, in the same place and size on every phone.
-- **Own card face down** (owner, 28 November 2026: "I remember saying the own role card should be hidden as well."):
+- **Own card face down** (owner, 28 November 2026: it was to be hidden too):
   nothing on it or spoken for it names the role; held, it shows the face. It is still the "do nothing" pick.
 - Pass: "Hold You, tap a card, Choose."
 
@@ -243,17 +241,17 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **08 Talk**
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
-  2026: "A. The banner from the other screens"). The night's ground, never the day's.
+  2026: the banner of the other screens). The night's ground, never the day's.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it only
   while the server does not say who is ready (rule 8).
 - **Seals:** every player's seal (rule 8) stands on the cobbles, on the rows right over the button, never in
   the board. Where the board holds more than the phone leaves (large text on a 360 phone), the band and board
   scroll together and the cobbles stay put.
-- **Opening (owner, 29 November 2026: "Hide it until I hold"):** every phone opens the talk with My night SEALED,
+- **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
-  (owner, 23 November 2026: "The 'My night' thing seems like it floats: depending on where I tap it, it shows up in a
-  different spot"). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
+  (owner, 23 November 2026: it floated, showing in a different spot
+  by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
   order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
@@ -266,7 +264,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
-- **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a seal.
+- **A given vote** (owner, 22 November 2026, option B): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
 - Who has voted (rule 8) is on the same shelf as 04 and 08, right over the plaque, never whom they chose: the rows
   are for choosing only (a seal on a row read as a vote), and a voter still to go is never below the ballot's fold.
@@ -317,11 +315,11 @@ nothing: a late tap never lands in the next stage.
 - **The phone never waits for the answer to change what others can see.** On Choose the picks clear and the button
   locks at once, on every phone. The server does the same reads for every role; timing the network is outside what
   this app defends against.
-- **A settled result opens by itself, once** (owner, 25 November 2026: "The seer thing is actually weird. It should
-  show when the person selects"). A role whose result is fixed the moment it chooses gets it in the choose's answer;
+- **A settled result opens by itself, once** (owner, 25 November 2026: the Seer's result shows when the pick
+  is made). A role whose result is fixed the moment it chooses gets it in the choose's answer;
   it opens right after Choose on the held face, a touch puts it away, and a reload never reopens it. The Insomniac
   waits for the close.
-- **The result is never lost to the dawn** (owner, 4 December 2026: "Delaying information is not a good thing"). A
+- **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
   window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.
 

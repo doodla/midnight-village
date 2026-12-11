@@ -1,6 +1,6 @@
 # PR Description: the one check that reads a pull request's description.
 #
-# Owner, 10 Dec 2026: "I don't think we should rerun tests if the PR description is edited."
+# Owner, 10 Dec 2026: a changed description is no reason to rerun tests.
 # So the heavy workflows (backend-tests.yml, flutter-tests.yml) do not run on `edited` and do
 # not read the description. Everything that does lives here, light (seconds, no database, no
 # Flutter), and runs again on every edit, which is how a missing line goes green:

@@ -122,7 +122,7 @@ TABLES = {
             ["Werewolf", "Drunk", "Insomniac"],
         ),
     ),
-    # The owner's table of 28 November 2026 ("The images are all gone dude"): six
+    # The owner's table of 28 November 2026 (the role images had gone): six
     # seats, nine cards of eight kinds, five of the six people guests.
     "owners": Table(
         "6 seats: the phone and five bots, 8 kinds of role (the owner's table)",

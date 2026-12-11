@@ -315,7 +315,7 @@ class TheHandoverRunsThemToo(unittest.TestCase):
 
 
 class TheBreaksAreGitHubs(unittest.TestCase):
-    """The owner, 5 Dec 2026: "local iteration should be a tight loop". Only GitHub runs
+    """The owner, 5 Dec 2026: local iteration is a tight loop. Only GitHub runs
     the deliberate breaks, and the hand-over's table says so."""
 
     CHANGED = [
@@ -375,7 +375,6 @@ class TheFile(unittest.TestCase):
             "words": [],
             "specs": [],
             "screen_code": [],
-            "owner_feedback": False,
         }
         steps = [
             {**r, "status": "passed" if r["ok"] else "FAILED", "part": "slow"}

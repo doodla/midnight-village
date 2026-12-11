@@ -119,8 +119,8 @@ of instances: good enough for its job, and no shared store is needed.
 * **The toolbar**: a build with no `ENV` is prod and has no `/debug` toolbar;
   dev is explicit (`--dart-define=ENV=dev`, which the just recipes, the harness and CI pass).
   `frontend/tool/vercel_build.sh` also runs `frontend/tool/check_release_has_no_debug.sh` on `frontend/build/web` and fails the deploy if the toolbar is in it.
-* **Removing or renaming a file the app draws, and a new build reaching an open tab** (owner: "Reload only when nobody
-  waits"): `frontend/docs/app-rules.md`, "An app left open". The installed Android app never reloads; it only talks to
+* **Removing or renaming a file the app draws, and a new build reaching an open tab** (owner: reload only when nobody
+  waits): `frontend/docs/app-rules.md`, "An app left open". The installed Android app never reloads; it only talks to
   a newer server, which is one more reason every server change is deploy-safe.
 * **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
@@ -131,9 +131,8 @@ of instances: good enough for its job, and no shared store is needed.
   (`just build-android`; Android SDK platform 36, build-tools 36.0.0, `ANDROID_HOME`). Hand out
   `app-arm64-v8a-release.apk`. A release build stops without an https `PUBLIC_ORIGIN` with no
   path (the script and `android/app/build.gradle.kts` both refuse).
-* **The signing key is public, on purpose** (owner, 22 November 2026: "Just put it in the repo ...
-  App is not being sent to the play store yet. Custom installs only. We'll rotate it when
-  publishing"): `frontend/android/release-key/`. Replace it with a private key kept as a build
+* **The signing key is public, on purpose** (owner, 22 November 2026: keep it in the repo; the app is not
+  sent to the play store yet, custom installs only, and it is rotated when publishing): `frontend/android/release-key/`. Replace it with a private key kept as a build
   secret before any store release. An APK signed with another key does not update in place:
   uninstall once.
 * **Table links open the installed app**: the manifest's `https://<PUBLIC_ORIGIN host>/join/`

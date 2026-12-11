@@ -415,13 +415,13 @@ TOOLS: tuple[Break, ...] = (
         "test_lead_state.py",
     ),
     _tool(
-        "the_owners_chief_of_staff_words_improved",
+        "a_chief_of_staff_rule_is_reversed",
         "the-wall",
-        "a sentence of the owner's own chief-of-staff text is reworded in the skill",
+        "a rule of the chief-of-staff skill is turned into its opposite in the skill",
         Edit(
             ".claude/skills/chief-of-staff/SKILL.md",
-            "Protect your context window.",
-            "Keep your context small.",
+            "Do all work in subagents",
+            "Do some work in subagents",
         ),
         "test_lead_skills.py",
     ),

@@ -10,11 +10,11 @@ The night order's faces (08's rail) are cut from the same masters, no new art: `
 round each night role's face (`frontend/tool/skin_art.py`, FACES: centre and side by eye) to
 `frontend/assets/skins/shadow_paper/faces/<name>.webp`, 96 x 96, one per Werewolf portrait.
 
-## The owner's words (23 November 2026)
+## The owner's choice (23 November 2026)
 
-The first Werewolf portrait was "dopey and not dangerous". Shown five redraws (A to E), the owner chose:
-"Lunging. I also like the cold stare/snarling. Randomize these as well for the game" ("as well" as the card
-backs). So C is `werewolf_lunge`, B is `werewolf_stare`, A is `werewolf_snarl`; D (the turning) and E (the
+The first Werewolf portrait was not dangerous enough. Shown five redraws (A to E), the owner chose the lunging one,
+liked the cold stare and the snarl too, and wanted them randomised in the game, as the card backs are. So C is `werewolf_lunge`,
+B is `werewolf_stare`, A is `werewolf_snarl`; D (the turning) and E (the
 moon silhouette) were not kept, and the old werewolf.jpg is gone.
 
 ## Werewolf redraw: where the candidates came from

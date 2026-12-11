@@ -96,7 +96,6 @@ class Tip(unittest.TestCase):
                 "words": [],
                 "specs": [],
                 "screen_code": [],
-                "owner_feedback": False,
             },
             "steps": handover_run.steps_state(steps, fast, None, False),
         }

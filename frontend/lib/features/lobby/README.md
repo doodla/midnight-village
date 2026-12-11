@@ -29,8 +29,8 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 - **The camera is never touched before the tap** on the scan action and stops the moment the
   scanner leaves; a test brings its own scanner (`frontend/test/helpers/fake_code_scanner.dart`).
 - **Exactly one amber plaque on 01** at any moment (`JoinView.plaqueOf`, `join_plaque_test.dart`).
-- **Practice players are hidden** (the owner: "hidden enable so it's not visible to
-  everyone"): a hold on the word "Players" on 03 switches them on; nothing on screen offers it.
+- **Practice players are hidden** (the owner: a hidden switch, not visible to
+  everyone): a hold on the word "Players" on 03 switches them on; nothing on screen offers it.
   A hold switches them off only at 0. To tell the owner: "On the set-up page, press and hold the
   word Players."
 - What the app asks on opening and on Start or Join is pinned by

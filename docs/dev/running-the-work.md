@@ -27,7 +27,7 @@ Every reviewer sorts each finding into "blocks" or "later ticket". A finding blo
   doing its job;
 - a leak of the owner's private words, or of the memory artifact's address, into the repository
   (it is public);
-- a break of the owner's written words (`docs/dev/owner-feedback.md`, a spec, his words in the brief),
+- a break of the owner's written words (his local play reports, `.claude/lead/owner-feedback.md`, a spec, his words in the brief),
   quoted.
 
 Everything else is a "later ticket": filed against the piece, never a reason to send it back. Taste,
@@ -74,8 +74,8 @@ A hook refuses any other worker (`.claude/guardrails/config.toml`):
 - Only this repo's agents (`.claude/agents/`): any other carries the owner's connectors.
 - Only `opus`, `sonnet` or `haiku`, with an effort set; never this session's own model, so never a
   fork: a fresh worker, its context in its brief.
-- Haiku is on trial at the owner's request (22 Nov 2026: "Haiku will go a long way and it's
-  faster"), only for work whose result something else checks (a test, a check script, a
+- Haiku is on trial at the owner's request (22 Nov 2026: it goes a long way and is
+  faster), only for work whose result something else checks (a test, a check script, a
   reviewer): lookups, running checks, fact-checks, bookkeeping from given facts, exact edits; a
   small fix only with a reviewer after it; not yet design, anything players see, the server or
   the game's rules.
@@ -100,5 +100,6 @@ When they run: their descriptions. Their top issues are fixed or answered in one
 ## The owner
 
 What needs the owner's eyes or a decision goes on the owner's board (`docs/dev/owner-board.md`).
-Their reports from the live app, in their words, and what is in flight:
-`docs/dev/owner-feedback.md`. Keep it current: it is what a new session starts from.
+Their reports from the live app live on the private page; the lead keeps a local copy at
+`.claude/lead/owner-feedback.md` in the main checkout (git-ignored, never in the public repository).
+`just brief <screen>` prints a screen's lines from it, and says so when it is not there.
