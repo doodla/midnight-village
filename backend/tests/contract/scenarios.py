@@ -852,6 +852,15 @@ def doppelganger_table(run: Recording) -> Table:
         about="/me/ in the same talk for a seat beside the stand-in host (the "
         "Werewolf): a phone the stand-in's is compared with.",
     )
+    t.fire(f"{{game_id}}:grace:{t.pid('Ana')}")
+    t.record_event(
+        "game/progress_talk_gone",
+        "Ben",
+        "game",
+        "progress",
+        about="The owner's grace ran out: the talk's count without them, and "
+        "who left (gone).",
+    )
     t.record(
         "game/end_discussion_not_a_player",
         "POST",

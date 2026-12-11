@@ -117,6 +117,7 @@ void main() {
         'done': 0,
         'needed': 5,
         'pending': await _seated(t, players),
+        'gone': [],
       });
       expect(stage['action_prompt'], isNull);
       await expectLater(
@@ -244,6 +245,7 @@ void main() {
         'done': 0,
         'needed': 5,
         'pending': await _seated(t, players),
+        'gone': [],
       });
       for (final p in [alice, bob, cara, dan]) {
         await _staged(t, p, 'ready', {'ready': true});
@@ -315,6 +317,7 @@ void main() {
         'done': 1,
         'needed': 5,
         'pending': notAlice,
+        'gone': [],
       });
       expect(await vote(alice, cara), {
         'status': 'submitted',
@@ -325,6 +328,7 @@ void main() {
           'done': 1,
           'needed': 5,
           'pending': notAlice,
+          'gone': [],
         },
       });
       final voteStage = (await t.me(alice))['stage'] as String;

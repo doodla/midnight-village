@@ -761,7 +761,8 @@ Future<void> _gone(
   final stage = me['phase'] == 'voting' ? 'vote' : 'talk';
   final setup = await _shell(tester, me, learned: learned);
   setup.ws.addServerEvent(
-    withValues(ContractSamples.map('ws/game/progress_$stage'), {
+    withValues(ContractSamples.map('ws/game/progress_talk_gone'), {
+      'stage': stage,
       'done': progress['done'],
       'needed': (progress['needed'] as int) - 1,
       'pending': [

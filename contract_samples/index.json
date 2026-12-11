@@ -2698,6 +2698,24 @@
       "description": "How many are ready to vote, and who is not yet (pending)."
     },
     {
+      "name": "ws/game/progress_talk_gone",
+      "kind": "ws",
+      "socket": "game",
+      "type": "progress",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Fin",
+        "Gus",
+        "Hana"
+      ],
+      "description": "The owner's grace ran out: the talk's count without them, and who left (gone)."
+    },
+    {
       "name": "ws/game/progress_talk_open",
       "kind": "ws",
       "socket": "game",
