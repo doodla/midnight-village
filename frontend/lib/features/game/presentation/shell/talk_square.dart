@@ -32,6 +32,11 @@ abstract final class SquareMetrics {
   static const pileGap = Space.xl;
   static const rowGap = Space.lg;
   static const edgeGap = Space.sm;
+
+  /// How far a pile's foot may reach into the fade over a scrolling board
+  /// and still count as whole in view: under a pixel, where the fade has
+  /// not begun to show.
+  static const intoFade = 0.5;
 }
 
 /// One pile of the deck in play: the role, how many, and its words.
@@ -308,7 +313,10 @@ class _Plan {
         spare: math.max(0.0, room.height - used),
         fits: fits,
         pilesInView: pileFeet
-            .where((foot) => SquareMetrics.edgeGap + foot <= view)
+            .where(
+              (foot) =>
+                  SquareMetrics.edgeGap + foot <= view + SquareMetrics.intoFade,
+            )
             .length,
       );
     }
