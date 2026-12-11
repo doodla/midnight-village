@@ -23,7 +23,8 @@ id is its input's `session_id` and the input has no `agent_id` (a subagent's).
 - `lead_state.py remind` (UserPromptSubmit, which adds context without blocking): keeps the
   prompt in `.claude/lead/inbox.jsonl` (`{"at": ISO time, "text"}` a line, verbatim, minus
   whole harness envelopes: the tags in `ENVELOPES`, such as a task notice or a helper's report;
-  a prompt with nothing else in it is not kept and raises no reminder); then says, in one
+  a prompt with nothing else in it is not kept, so it is never counted as unsorted, but the
+  lines below still come with it); then says, in one
   line each, that earlier prompts are unsorted (`tool/lead_mode.py sorted` marks them: the
   count is kept in `inbox.sorted`) and that state.md is over 30 minutes old after work since
   (at most once per 30 minutes). A reminder, never a block.
@@ -322,9 +323,6 @@ def unsorted_line(folder: Path) -> str | None:
 
 def reminder(hook: dict, folder: Path, now: float) -> str | None:
     if not is_on(hook, folder):
-        return None
-    said = hook.get("prompt")
-    if isinstance(said, str) and said and not owners_words(said).strip():
         return None
     line = unsorted_line(folder)
     keep_prompt(hook, folder, now)

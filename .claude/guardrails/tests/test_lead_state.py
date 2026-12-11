@@ -429,16 +429,22 @@ class TheInbox(unittest.TestCase):
             },
         )
 
-    def test_a_prompt_that_is_only_envelopes_raises_no_reminder_and_changes_no_count(
+    def test_an_envelope_only_prompt_is_not_kept_but_the_stale_state_line_still_comes(
+        self,
+    ):
+        self.co.write("state.md", "x", age=2 * HOUR)
+        self.co.touch_transcript()
+        line = self.co.prompt(prompt="<wake>tick</wake>")
+        self.assertIn("state.md is", line)
+        self.assertEqual(self.kept(), [])
+
+    def test_an_envelope_only_prompt_still_gets_the_line_for_earlier_unsorted_messages(
         self,
     ):
         self.co.prompt(prompt="one")
-        self.co.write("state.md", "x", age=2 * HOUR)
-        self.co.touch_transcript()
-        quiet = self.co.prompt(prompt="<wake>tick</wake>")
-        self.assertEqual(quiet, "")
-        self.assertFalse((self.co.lead / lead_state.SHOWN).exists())
-        self.assertEqual(len(self.kept()), 1)
+        line = self.co.prompt(prompt="<wake>tick</wake>")
+        self.assertIn("1 of the owner's earlier", line)
+        self.assertEqual(self.kept(), ["one"])
         self.assertIn("1 of the owner's earlier", self.co.prompt(prompt="two"))
 
     def test_the_owners_words_around_an_envelope_are_kept_without_it(self):
