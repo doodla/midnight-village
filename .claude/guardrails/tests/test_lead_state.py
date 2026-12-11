@@ -479,13 +479,53 @@ class TheInbox(unittest.TestCase):
             "<agent-message>mismatched</wake>",
             "<b>bold</b> and <task-notificationx>no</task-notificationx>",
             "an <agent-messages>x</agent-messages> look-alike",
-            "<wake>tick</wake>",
             "<wake>\ntick</wake>",
+            "he said <wake>tick</wake> in a note",
+            "<wake>tick</wake> and then his words",
             "<wake>\ntick\n</wake> and then his words",
             "<wake>\ntick\n  </wake>",
         ):
             self.co.prompt(prompt=said)
             self.assertEqual(self.kept()[-1], said)
+
+    def test_a_routines_one_line_reminder_goes_and_is_not_kept_alone(self):
+        reminder = "<system-reminder>This task fired at 2031-05-06T07:08:09Z.</system-reminder>"
+        self.co.prompt(prompt=reminder)
+        self.assertEqual(self.kept(), [])
+        self.co.prompt(prompt=f"Water the made-up plants.\n\n{reminder}")
+        self.assertEqual(self.kept(), [f"Water the made-up plants.\n\n{MARK}"])
+
+    def test_a_one_line_envelope_is_cut_only_where_it_fills_its_line(self):
+        said = "first <wake>tick</wake>\n<wake>tock</wake> and then\nlast"
+        self.assertEqual(lead_state.owners_words(said), said)
+
+    def test_his_words_naming_a_tag_do_not_pair_with_a_closing_tag_further_down(self):
+        said = (
+            "How does the <system-reminder> tag end up in my notes?\n"
+            "I want a second line kept.\n"
+            "<system-reminder>\nmade up\n</system-reminder>"
+        )
+        self.co.prompt(prompt=said)
+        self.assertEqual(
+            self.kept(),
+            [
+                "How does the <system-reminder> tag end up in my notes?\n"
+                f"I want a second line kept.\n{MARK}"
+            ],
+        )
+
+    def test_an_opening_tag_with_no_closing_tag_of_its_own_is_never_paired_up(self):
+        said = "a line about <wake> alone\nthe harness ends with\n</wake>\nnext words"
+        self.assertEqual(lead_state.owners_words(said), said)
+
+    def test_line_ends_of_a_windows_paste_do_not_stop_a_closing_tag_matching(self):
+        self.assertEqual(
+            lead_state.owners_words("a\r\n<wake>\r\ntick\r\n</wake>\r\nb"),
+            f"a\r\n{MARK}\nb",
+        )
+        self.assertEqual(
+            lead_state.owners_words("<wake>tick</wake>\r\nb"), f"{MARK}\nb"
+        )
 
     def test_pasted_text_inside_the_owners_words_stays(self):
         said = "A comment he relayed:\n> <b>keep</b> this\nand ```code``` too"
