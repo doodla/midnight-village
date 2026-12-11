@@ -10,7 +10,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 ## Known faults (things a player can hit)
 
-- Three screens are not yet "settled" (`frontend/test/screen_cases/settled_not_yet.dart`): 04 Your card and 06 Night board react late to a press; 12 End jumps to its top on its second frame.
 - Nothing built on 28 November was tried on a real phone.
 - Two phones can show the countdown about a second apart; the fix is the server's time in the `/me/` body (unchecked).
 - Scanning and table links are not checked on a real phone; a native build needs `PUBLIC_ORIGIN`.

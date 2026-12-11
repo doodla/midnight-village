@@ -42,20 +42,20 @@ Future<void> pumpEndBoard(
   if (screen != null) {
     tester.view.physicalSize = screen * tester.view.devicePixelRatio;
   }
-  final controller = ScrollController();
-  addTearDown(controller.dispose);
   await pumpEndBoardOn(
     tester,
     results,
     viewer: viewer,
     host: host,
     scale: textScale,
-    controller: controller,
     busy: busy,
     hostLeft: hostLeft,
   );
-  if (controller.hasClients && (scrolled || top)) {
-    controller.jumpTo(scrolled ? controller.position.maxScrollExtent : 0);
+  if (scrolled || top) {
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      Offset(0, scrolled ? -10000 : 10000),
+    );
     await tester.pump();
   }
 }
