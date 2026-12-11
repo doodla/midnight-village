@@ -21,7 +21,6 @@ from job_run import whole
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_FOR = ("frontend/lib/features/", "frontend/lib/design_system/copy/")
-OWNER_FEEDBACK = "docs/dev/owner-feedback.md"
 
 PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
     "passed",
@@ -107,7 +106,6 @@ def facts(changed: list[str], base: str) -> dict:
             for c in changed
             if c.startswith(SPEC_FOR) and not c.endswith((".g.dart", ".freezed.dart"))
         ],
-        "owner_feedback": OWNER_FEEDBACK in changed,
     }
 
 
@@ -330,8 +328,7 @@ def spec_lines(found: dict) -> list[str]:
         )
     else:
         said = "No screen or copy file changed, and no spec file."
-    changed = "was changed." if found["owner_feedback"] else "was not changed."
-    return [said, f"`{OWNER_FEEDBACK}` {changed}"]
+    return [said]
 
 
 def render(state: dict, rows=None) -> str:
@@ -379,7 +376,7 @@ def render(state: dict, rows=None) -> str:
         ]
     else:
         out.append("No word a player reads changed.")
-    out += ["", "## Spec and the owner's feedback", "", *spec_lines(found)]
+    out += ["", "## Spec", "", *spec_lines(found)]
     out += ["", f"## Changed files ({len(state['changed'])})", ""]
     out += [f"- `{name}`" for name in state["changed"]]
     return "\n".join(out) + "\n"

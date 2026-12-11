@@ -209,8 +209,8 @@ APP: tuple[Break, ...] = (
         name="the_clock_slot_sized_to_its_number",
         promise="one-look",
         why="the clock banner's number takes its own width, so the title shifts as"
-        ' the clock goes from minutes to seconds (the owner, 28 Nov 2026: "The timers'
-        ' up top are all different styles and widths")',
+        " the clock goes from minutes to seconds (the owner, 28 Nov 2026: the timers up top"
+        " differed in style and width)",
         edits=(
             Edit(
                 "frontend/lib/design_system/primitives/clock_banner.dart",
@@ -232,7 +232,7 @@ APP: tuple[Break, ...] = (
         name="the_clock_line_comes_back",
         promise="one-look",
         why="a thin line runs along the clock banner's foot again (the owner, 29 Nov 2026:"
-        ' "Drop the underlines.")',
+        " the underlines go)",
         edits=(
             Edit(
                 CLOCK_BANNER,

@@ -19,7 +19,7 @@ design-system builders, so a rule that is not bold is not quoted.
 - A control that waits for the next screen is freed when that read fails (`readAnswered`); the lantern goes out.
 - A failure is the control's: never global state that can show up later on another screen.
 - Nothing here waits.
-- **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: "Every tap was delayed and took a second to respond"; measured,
+- **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: every tap was delayed; measured,
   0.4 to 1.6 s from the finger to the request on a slowed phone): the session's tokens are held in memory (`TokenStorage`: storage is read once at start and
   written through on every change), so signing a request reads no storage, and `AuthenticatedClient` and `ApiClient` send through `inThisTask`
   (`frontend/lib/core/api/in_this_task.dart`: Dio's own steps of no length run as microtasks, not as browser tasks the app's frames can come between).
@@ -71,7 +71,7 @@ design-system builders, so a rule that is not bold is not quoted.
   (`BUILD_COMMIT`), reads `/commit.txt`, and reloads at a safe moment through the cold opening, so
   a seated player lands in their seat. Only on 01 at once; at the table and in a running game it
   never reloads on a screen change, a phase change or the timer, only when the tab comes back after
-  a while away (owner, 24 November 2026: "Reload only when nobody waits"). It updates the service worker and waits
+  a while away (owner, 24 November 2026: reload only when nobody waits). It updates the service worker and waits
   for it to take over before reloading; it never deletes the worker or its caches. Nothing is
   shown. A build with no commit (local, tests, the
   installed app) never looks. A new place that shows a screen or starts a request must not break

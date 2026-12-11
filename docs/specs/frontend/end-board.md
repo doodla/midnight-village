@@ -73,7 +73,7 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 8. **Nobody hanged.** No dead row and no ribbon; every card carries its tags; the gallows hangs empty.
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer fit
    a 360 x 780 phone, as far as the hard rule lets them (the owner's wish), closing up in steps (`EndFit`). Why: the
-   owner found round three "too busy" and asked for calm; scrolling keeps every card, name and tag as at 6 players.
+   owner found round three too busy and asked for calm; scrolling keeps every card, name and tag as at 6 players.
    It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
    (more below, without words), unless the air that adds would push the hanged down the board: opened down the
    board, that air would only stand open between two rows.
@@ -113,8 +113,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   The step's line is in the banner, which keeps the room its tallest line needs, so the board never moves.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
 - **A middle card is lifted onto the board for its step** (owner, 24 November 2026: a thread down to the foot
-  "sweeps a long way"); never a bare "Left", "Right" or "Middle"; lifting never covers a name, card, seal or tag.
-- **Links** (owner, 24 November 2026: "The links are not at all polished there are breaks."): one part,
+  swept a long way); never a bare "Left", "Right" or "Middle"; lifting never covers a name, card, seal or tag.
+- **Links** (owner, 24 November 2026: the links were unpolished and had breaks): one part,
   `CardLink`, tied on each card's edge, clear of every other card; a take and a swap solid, a look gapped, a team
   gapped (red for the Werewolves and the Minion, bone for the Masons).
 - **Card widths count the night,** so nothing moves when faces change.

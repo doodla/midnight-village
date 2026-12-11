@@ -1,11 +1,11 @@
 # The type scale (the owner's choice, 23 November 2026)
 
-The owner: text across the game felt "so huge", "especially around the names". Their reference
+The owner found the text across the game too large, especially around the names. Their reference
 (a generic phone mock at 390): headline 38-40, names 16 in chips with 28 avatars, small labels 12,
 body 15, room code 32, button label 14 bold. An audit found 16 distinct sizes (and three set by
 hand) and one name drawn at 18, 21, 24 or 26 depending on the screen. Two candidate scales were
-rendered (Compact and Tight). The owner chose on 23 November 2026: **"Tight sizes, but keep the
-serif names."** The other scale, the old values and the render switch are deleted.
+rendered (Compact and Tight). The owner chose on 23 November 2026: **the Tight sizes, with the
+serif names kept.** The other scale, the old values and the render switch are deleted.
 
 ## The scale (one home: the skin's roles in `frontend/lib/design_system/skin/skins/shadow_paper.dart`)
 

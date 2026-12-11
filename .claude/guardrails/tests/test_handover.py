@@ -149,7 +149,6 @@ def tip(steps, pictures=None, found=None, states=("09-vote",), stopped=""):
             "words": [],
             "specs": [],
             "screen_code": [],
-            "owner_feedback": False,
         },
         "steps": steps,
     }
@@ -198,7 +197,7 @@ class TheFile(unittest.TestCase):
                 "## Screens",
                 "## For the pull request",
                 "## Words",
-                "## Spec and the owner's feedback",
+                "## Spec",
                 "## Changed files",
             ],
         )
@@ -258,13 +257,12 @@ class TheFile(unittest.TestCase):
             "words": [("VoteCopy.lock", "Lock", "Lock my vote")],
             "specs": [],
             "screen_code": ["frontend/lib/features/game/vote.dart"],
-            "owner_feedback": False,
         }
         _, text = self.write(tip([done("analyze")], self.DRAWN, found))
         self.assertIn("- type_guard_test.dart: <why, in a sentence>", text)
         self.assertIn("| `VoteCopy.lock` | Lock | Lock my vote |", text)
         self.assertIn("**No spec file changed**", text)
-        self.assertIn("owner-feedback.md` was not changed", text)
+        self.assertNotIn("owner-feedback", text)
 
     def test_a_removed_break_needs_its_line_like_a_guard(self):
         """Off a pull request prove-guards only says it, so the builder learned it from a
@@ -279,7 +277,6 @@ class TheFile(unittest.TestCase):
             "words": [],
             "specs": [],
             "screen_code": [],
-            "owner_feedback": False,
         }
         _, text = self.write(tip([done("analyze")], self.DRAWN, found))
         self.assertIn("Guards changed", text)

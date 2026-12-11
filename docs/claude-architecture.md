@@ -53,7 +53,7 @@ side: "Backend Checks" needs its tests' job and the privacy cases' job (the tier
 <!-- end generated -->
 
 **The description is judged by its own check.** Editing a pull request's description reruns none of the heavy
-checks (owner, 10 Dec 2026: "I don't think we should rerun tests if the PR description is edited"): a rerun
+checks (owner, 10 Dec 2026: a changed description is not a reason to rerun tests): a rerun
 took 13-16 minutes, cancelled the run in progress and showed the cancelled jobs as failures. Only
 `.github/workflows/pr-description.yml` runs on `edited`: one light job, `PR description`, that runs
 `just description-check` (`just guard-edits`: a guard test edited, words added; and `prove_guards.py --description`:
@@ -241,13 +241,19 @@ Each reviewing agent (both code reviewers, both critics, `eyes`, `play-tester`) 
 "later ticket" and points there; `chief-of-staff` and `implement-spec` stop at two rounds of fixes and ship what
 passes (`.claude/guardrails/tests/test_review_limit.py`).
 
+**The owner's words are not in the repository (it is public).** His play reports are a private page; the lead keeps a
+git-ignored copy, `.claude/lead/owner-feedback.md`, in the main checkout. A worktree under `.claude/worktrees/` finds it
+through `git rev-parse --git-common-dir` (`tool/owner_words.py`), and `just brief <screen>` prints that screen's lines from it,
+or says in one line that there is no copy and carries on (`.claude/guardrails/tests/test_owner_words.py`). A spec, skill, agent or
+doc keeps each rule in plain words, with no quote of his.
+
 ## Skills (`.claude/skills/`)
 
 `correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
 `.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
 From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`; `test_lead_skills.py`), and the lead's
 `to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked
-(the owner, 29 Nov 2026: "To spec and to tickets have to be model invocable. I'm not gonna be running them."), each reached by its description, trigger first.
+(the owner, 29 Nov 2026: he does not run them himself), each reached by its description, trigger first.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
 capped per file but not in the surface (`tool/context_budget.py`). An agent names the skill and its file in the
 step that uses it and reads it then; `test_agent_briefs.py` fails a named skill an agent cannot load.

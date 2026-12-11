@@ -6,7 +6,7 @@ looks like now: `just look <state>` and `just screens`, never these mocks.
 
 - `mocks/`: the first mocks at 390x844, PNG and markup (`*.dc.html`, every value inline; image `src` values only
   resolve in the mock canvas, so use `art/`). `10-the-count` and `11-results` show screens since replaced by the end
-  board. Where a mock and the spec differ, the spec wins. The owner's verdict on them: "close enough"; build them and
+  board. Where a mock and the spec differ, the spec wins. The owner's verdict on them: close enough; build them and
   iterate on the real app. The canvas where he comments: https://claude.ai/artifact/AQ2LuLA5KkRPXHiZoGb6j9 ("Round 4").
 - `art/`: the originals (role portraits, tokens, scenes, card backs, the end board's and the dawn's pieces, the layered
   headers). Each folder's `PROVENANCE.md` says how its pictures were made and, for the layers, how far each may move:

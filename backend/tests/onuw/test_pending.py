@@ -1,8 +1,8 @@
 """
 Who a stage still waits on: ``progress.pending`` at the look, the talk and the vote.
 
-The owner, 8 December 2026: "where readying is a thing or voting. I need everyone to
-know who's pending." Every phone gets the same list of player ids, in seat order, in
+The owner, 8 December 2026: wherever readying or voting is a thing, everyone must see
+who is pending. Every phone gets the same list of player ids, in seat order, in
 ``/me/``, in a tap's answer and in the table's ``progress`` event. Everyone looks,
 readies and votes, so the list never depends on a card or on what anyone voted for.
 Practice players and players gone past the grace period are never in it; the night

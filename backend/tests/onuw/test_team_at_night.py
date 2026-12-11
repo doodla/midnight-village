@@ -1,6 +1,6 @@
 """A role that wakes to see its team sees it when its turn opens, not at dawn (#341).
 
-The owner: "In the night. Werewolf should see who the other one is as well." A
+The owner asked that a Werewolf see the other one in the night. A
 Werewolf in a pack, the Minion and a Mason are told their team the moment window 2
 opens; a Doppelganger who copied one of them is told when that role wakes (window 2
 for the Werewolf and the Mason, at once after her look for the Minion, whose turn is

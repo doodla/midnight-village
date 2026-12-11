@@ -163,7 +163,7 @@ In the physical game, the narrator counts to approximately 10 after each role ca
 - The server progresses to the next wave automatically when the timer expires or all expected actions are received
 - The Doppelganger may need extra time since they must peek first and then potentially perform a follow-up action
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
-  (product owner, 25 November 2026: "It should show when the person selects"): the Seer (first of the movers' group, and nothing
+  (product owner, 25 November 2026: it shows when the player selects): the Seer (first of the movers' group, and nothing
   before her moves a card), the Robber (only the Seer, who moves nothing, is before her), the Troublemaker and the Drunk (they learn
   only their own picks), a lone Werewolf's centre look, and the Doppelganger's follow-up (window 1 holds only her). A team view shows
   as its turn opens. The Insomniac learns at the close: every swap of the window comes before her look. A choice cannot be

@@ -41,7 +41,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Subtitle 16/500 quiet | `type.lede`, `ground.quietText`; gap `Space.xs` |
 | Column gaps 18 | `Space.lgPlus` |
 | "Your name" label 13/700 +0.12em | **Cut** by the first-time play spec (no labels; the field's hint "Your name" says it) |
-| Name field: paper, 52 tall, radius 6, 4,4 shadow, Gloock 20 (the mock's 56 and 26; the owner, 22 November 2026: text on the first screen and the table feels too big, "Names") | `SkinField.paper` (`ground.paper`, `elevation.raised`, `type.title` set to `SkinField.nameSize`) |
+| Name field: paper, 52 tall, radius 6, 4,4 shadow, Gloock 20 (the mock's 56 and 26; the owner, 22 November 2026: text on the first screen and the table feels too big, the names above all) | `SkinField.paper` (`ground.paper`, `elevation.raised`, `type.title` set to `SkinField.nameSize`) |
 | "Start a table" 60 tall, 21 px, 6,6 shadow | `PrimaryButton(size: ButtonSize.large)` |
 | Gap 14 between the button and the code row | `Space.mdPlus` |
 | Code field: 52 tall, 2 px outline in quiet, 17/700 +0.12em | `SkinField.code` (`ground.outline`, `shape.stroke`, `type.code`) |
@@ -184,7 +184,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Bar 8 px, track hairline, 30% danger line | **Replaced** by the `ClockBanner`'s candle |
 | "Who dies today?" 34 lh 1.05, margin-top 6 | `type.screenTitle`, the banner's title (above) |
 | Rows 68 tall, radius 34/6, padding 0 16 0 8, gap 14, token 52, Gloock 26; gap 12 | `PlayerRow(size: PlayerRowSize.large, onTap:)`; `Space.md`. Sized to the room (`VoteRows`, measuring each name at the text size): `PlayerRowSize.compact` with `Space.sm` when the tall rows do not fit, scrolling with the fade (`FadingScroll`) only when nothing does. Each row keeps `Space.xs` for the lift, out of the gap, so a lifted row leaves the gaps even |
-| Picked: blood fill, 4,4 indigo, bone ring | `picked: true`: lifts and takes `ground.selection` (ink) at `shape.selectedRing`; the blood fill is cut while choosing. Once locked the pick's row turns dried-blood red with a seal on its token (owner, 22 November 2026: "B: red row and seal", replacing "stays as it is") and every other row is `dimmed: true` (owner, 20 November 2026) |
+| Picked: blood fill, 4,4 indigo, bone ring | `picked: true`: lifts and takes `ground.selection` (ink) at `shape.selectedRing`; the blood fill is cut while choosing. Once locked the pick's row turns dried-blood red with a seal on its token (owner, 22 November 2026: option B, red row and seal, replacing the pick staying as it is) and every other row is `dimmed: true` (owner, 20 November 2026) |
 | X icon 26, stroke 3.5, "Your pick" | "Lock in {name}": `PrimaryButton(icon: Icons.lock_outline)`; the X is cut (it read as "remove") |
 | Token pips, "3 of 5 locked in" | `ProgressPips` plain, "{d} of {n} locked" |
 | "Lock in Cleo" | `PrimaryButton` |

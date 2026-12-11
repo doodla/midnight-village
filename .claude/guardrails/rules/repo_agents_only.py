@@ -1,6 +1,6 @@
 """A subagent is one of this repo's own agents (.claude/agents/), never one with all tools.
 
-The owner: "The connectors should not be available to the agents". An agent with no
+The owner's rule: the connectors are not available to the agents. An agent with no
 `tools:` list gets every tool the lead has, the owner's connectors (MCP servers) among
 them (code.claude.com/docs/en/sub-agents: "Inherits every tool available to subagents if
 omitted"; "Subagents inherit the built-in tools and MCP tools available in the main
@@ -10,7 +10,7 @@ call with no type (general-purpose), and a fork, which is a copy of the lead wit
 So an Agent/Task call's `subagent_type`, and each workflow agent(...) call's `agentType`,
 must name a definition in the project's .claude/agents/ whose `tools:` lists no `mcp__`
 tool. The names are read from those files; nothing is listed here. The lead itself keeps
-every connector (the owner: "Don't block yourself").
+every connector (the owner's rule: the lead is not blocked).
 """
 
 from agent_defs import repo_agents, tool_list

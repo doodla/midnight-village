@@ -4,7 +4,7 @@ Hooks from settings run inside subagents too, and only there does the input carr
 `agent_id`: "Unique identifier for the subagent or in-process teammate the hook fires in"
 (code.claude.com/docs/en/hooks, "Common input fields"; seen live: the lead's own call has
 none, a general-purpose subagent's has one). So a call of an `mcp__` tool with an
-`agent_id` is refused, and the lead keeps every connector (the owner: "Don't block yourself").
+`agent_id` is refused, and the lead keeps every connector (the owner's rule: the lead is not blocked).
 """
 
 EVENTS = {"PreToolUse"}

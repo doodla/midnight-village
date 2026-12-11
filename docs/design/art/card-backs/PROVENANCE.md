@@ -1,8 +1,8 @@
 # The card backs: where they came from
 
 Five backs, one drawn for a whole game (`frontend/lib/design_system/skin/card_back.dart`: chosen from the
-game's id; the calm one, `moon`, outside a game). The owner saw five options and said "Randomize between
-all 5. They're all better than the current one." They replace the single card back (a thorn-framed eye)
+game's id; the calm one, `moon`, outside a game). The owner saw five options and chose to randomise between
+all five: all better than the current one. They replace the single card back (a thorn-framed eye)
 that shipped before.
 
 All five are 1200 x 1600 JPEG masters (3:4). `just skin-art` makes

@@ -12,7 +12,7 @@
   them as one into main does.
 
 Editing a pull request's description reruns none of the heavy checks (owner, 10 Dec 2026:
-"I don't think we should rerun tests if the PR description is edited."). What reads the
+a changed description is no reason to rerun tests). What reads the
 description is one light workflow, pr-description.yml, the only one that runs on `edited` (see
 TheDescriptionIsJudgedByOneLightCheck).
 
@@ -833,8 +833,8 @@ DESCRIPTION_CHECK = "PR description"
 
 
 class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
-    """Owner, 10 Dec 2026: "I don't think we should rerun tests if the PR description is
-    edited." Each edit reran ~15 jobs (13-16 minutes), the run in progress was cancelled and
+    """Owner, 10 Dec 2026: a changed description is no reason to rerun tests.
+    Each edit reran ~15 jobs (13-16 minutes), the run in progress was cancelled and
     its jobs reported as failures. Now only one light, required check runs on an edit, and
     no heavy check judges the description (a wrong one at push time would leave a red check
     that fixing it cannot clear)."""

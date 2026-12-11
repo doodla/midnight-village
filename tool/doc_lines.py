@@ -25,8 +25,7 @@ indented under its text. Words, order and punctuation are untouched:
 `.claude/guardrails/tests/test_doc_lines.py` holds that the text with its
 whitespace collapsed is the same, and that the rendered page is.
 
-Checked: every tracked `*.md` but the ones in SKIPPED (the owner's words as
-written, quoted by line; recorded samples; licences).
+Checked: every tracked `*.md` but the ones in SKIPPED (recorded samples; licences).
 """
 
 import re
@@ -38,7 +37,6 @@ ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 200  # the check: no prose line longer
 WIDTH = 160  # the reflow: where a sentence too long for one line is broken
 SKIPPED = (
-    "docs/dev/owner-feedback.md",  # the owner's words as written: quoted by line
     "contract_samples/",
     "frontend/ios/",
     "frontend/android/",

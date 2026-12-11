@@ -3,8 +3,7 @@
 21 November 2026. The owner, alone at a live table, could not get past the lobby: a game needs
 three phones. Two ways one person could try it, with rough cost. Recommended: **A**.
 
-**Built (22 November 2026), with the owner's hidden switch** ("hidden enable so it's not
-visible to everyone"). How it works now: `backend/apps/core/README.md` and
+**Built (22 November 2026), with the owner's hidden switch** (not visible to everyone). How it works now: `backend/apps/core/README.md` and
 `backend/apps/onuw/practice.py`, the API in
 `docs/specs/onuw/api-contract-v2.md`, the screens in `docs/specs/frontend/first-time-play.md`
 (02, 03, 09). Where the build differs from the plan below, and why:

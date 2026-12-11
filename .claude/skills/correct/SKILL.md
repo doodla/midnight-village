@@ -6,7 +6,7 @@ description: Turn a mistake that happened here (a review's must-fix, a red GitHu
 # Correct
 
 Input: one mistake that happened, with its evidence: a review file, a red run, a line of
-`docs/dev/owner-feedback.md`, a fix commit. Not one that might happen. Decide alone; ask no one.
+the owner's local play reports (`.claude/lead/owner-feedback.md`, if there), a fix commit. Not one that might happen. Decide alone; ask no one.
 
 1. **Name the promise it broke**, in one sentence, not the instance: "a recipe name means one
    thing in every folder", not "`cd frontend && just test` ran the backend's tests". Say who is

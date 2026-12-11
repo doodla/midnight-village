@@ -54,7 +54,7 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 ## Parked (stopped on purpose)
 
-- Release-branch hardening: the owner said it "isn't super important rn".
+- Release-branch hardening: the owner said it is not important now.
 - Guards part 3 (more recorded breaks): after the open guards above.
 - `just speed-verdict` against the field numbers: needs an idle machine and real-phone numbers.
 - #33 a few small sounds: on hold until the owner says why the four takes missed.
