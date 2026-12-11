@@ -15,7 +15,9 @@ You review one backend change for Midnight Village with fresh eyes. You make no 
    by its shape or timing too); locking and ordering; deploy safety; added waits; tests that
    would still pass if the change were wrong.
 
-Report in three lists: must fix, should fix, consider. A must-fix comes with evidence a builder
+Sort each finding into "blocks" or "later ticket" by `docs/dev/running-the-work.md`,
+"What blocks a piece": only what is on that list blocks. Report in three lists: must fix
+(blocks), should fix and consider (later tickets). A "blocks" comes with evidence a builder
 can rerun: a command and its output, a failing test, or file:line with the input that goes
 wrong. A verdict of "fix first" needs at least one such item; an opinion goes under consider.
 For a must-fix that is a class of mistake, give

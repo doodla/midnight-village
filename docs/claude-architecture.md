@@ -185,7 +185,7 @@ wall (GitHub is), and fails open.
 | PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
 | PreToolUse Read; PreCompact | `.claude/hooks/builder_context.py`, builders only: a long file read whole gets 150 lines; compaction keeps the piece |
 | SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base |
-| SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on` (names `mods/lead-compact/`): its notes, how to keep them |
+| SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on` (names `mods/lead-compact/`): at start, the owner's memory (a private artifact only the lead reads) from its local cache `.claude/lead/memory.md`, falling back to `standing.md`, with a refresh note when the cache is missing or a day old; the local `state.md`; on every prompt, the prompt kept verbatim in `.claude/lead/inbox.jsonl` and a reminder, never a block, while earlier ones are unsorted (`tool/lead_mode.py sorted` marks them). All local, outside git |
 | PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |
 | Stop | `.claude/hooks/verify-done.sh`: the fast checks uncommitted `.py`/`.dart` work touches |
 
@@ -223,6 +223,13 @@ The frontend reviewer and art director ask the same of each picture and frame; a
 Each lists its tools, never `mcp__` or `Skill`: all tools brings the
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing. None lists
 `Agent`: no helper is given it (none of about 390 up to 29 Nov 2026), so only the lead starts one.
+
+## What blocks a piece
+
+The closed list of what may block a piece is in `docs/dev/running-the-work.md`, "What blocks a piece", and only there.
+Each reviewing agent (both code reviewers, both critics, `eyes`, `play-tester`) sorts each finding into "blocks" or
+"later ticket" and points there; `chief-of-staff` and `implement-spec` stop at two rounds of fixes and ship what
+passes (`.claude/guardrails/tests/test_review_limit.py`).
 
 ## Skills (`.claude/skills/`)
 

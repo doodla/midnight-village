@@ -10,9 +10,13 @@ on      make `.claude/lead/` from the templates where a file is missing, write t
         Bash call), print what the hooks will put back after a compaction, and how to
         install the lead's compaction mod (mods/lead-compact/).
 off     remove the marker: no hook acts for any session.
-status  on (for this session or another) or off, and the age and size of both files.
+status  on (for this session or another) or off, the age and size of both files, and how many
+        of the owner's inbox messages are unsorted.
+sorted  mark the inbox messages (.claude/lead/inbox.jsonl) the last reminder showed as sorted, or
+        up to the `at` you give: run it after moving any lasting direction into the owner's
+        memory. A message that arrived meanwhile stays unsorted.
 
-usage: tool/lead_mode.py on|off|status
+usage: tool/lead_mode.py on|off|status|sorted [at]
 """
 
 import os
@@ -33,7 +37,7 @@ def session() -> str:
     return os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
 
 
-def switch_on(folder: Path) -> int:
+def switch_on(folder: Path, *_: str) -> int:
     me = session()
     if not me:
         print(
@@ -51,13 +55,13 @@ def switch_on(folder: Path) -> int:
     return 0
 
 
-def switch_off(folder: Path) -> int:
+def switch_off(folder: Path, *_: str) -> int:
     (folder / lead_state.MARKER).unlink(missing_ok=True)
     print("Lead mode is off: no hook acts until tool/lead_mode.py on.")
     return 0
 
 
-def status(folder: Path) -> int:
+def status(folder: Path, *_: str) -> int:
     held = lead_state.holder(folder)
     if not held:
         print("Lead mode: off.")
@@ -75,15 +79,30 @@ def status(folder: Path) -> int:
         age = lead_state.age_text(now - path.stat().st_mtime)
         over = " OVER, cut it" if size > limit else ""
         print(f"{name}.md: {age} old, {size:,} of {limit:,} characters{over}.")
+    cached = folder / lead_state.MEMORY
+    if cached.exists():
+        age = lead_state.age_text(now - cached.stat().st_mtime)
+        print(f"memory.md (cache): {age} old.")
+    else:
+        print("memory.md (cache): missing.")
+    ref = "present" if lead_state.memory_slug(folder) else "missing or without a slug"
+    print(f"memory.json: {ref}.")
+    print(f"inbox: {len(lead_state.unsorted_times(folder))} unsorted.")
+    return 0
+
+
+def mark(folder: Path, at: str | None = None) -> int:
+    print(f"inbox: {lead_state.mark_sorted(folder, at)} messages marked sorted.")
     return 0
 
 
 def main(argv: list[str]) -> int:
-    commands = {"on": switch_on, "off": switch_off, "status": status}
-    if len(argv) != 2 or argv[1] not in commands:
+    commands = {"on": switch_on, "off": switch_off, "status": status, "sorted": mark}
+    ok = len(argv) == 2 or (len(argv) == 3 and argv[1] == "sorted")
+    if not ok or argv[1] not in commands:
         print(__doc__.strip().splitlines()[-1])
         return 2
-    return commands[argv[1]](lead_state.lead_dir())
+    return commands[argv[1]](lead_state.lead_dir(), *argv[2:])
 
 
 if __name__ == "__main__":

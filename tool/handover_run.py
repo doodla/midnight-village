@@ -42,7 +42,11 @@ import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import job_run  # noqa: E402
 from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
-from job_run import first_failure, load, state_at  # noqa: E402,F401 (its tests read first_failure here)
+from job_run import (  # noqa: E402,F401 (its tests read first_failure here)
+    first_failure,
+    load,
+    state_at,
+)
 
 POLL = 2.0
 HEARTBEAT = job_run.HEARTBEAT

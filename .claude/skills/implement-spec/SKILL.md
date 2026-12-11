@@ -15,6 +15,9 @@ description: When a spec has tickets on the frontier (every blocker done): each 
 4. **A fresh builder per ticket**, in its own worktree from the spec branch (or main), then a
    fresh reviewer. In the background; whenever the
    frontier moves, start what it unblocked. Done when every ticket is merged and closed.
+   Fix only what blocks (`docs/dev/running-the-work.md`, "What blocks a piece"): at most two rounds of
+   fixes per ticket, then ship what passes and file the rest as later tickets;
+   going further is the owner's call.
 5. **End of a spec branch**: one review of the whole spec, `just play-through origin/spec/<name>`,
    pictures of the whole on the owner's board, then ONE pull request to main.
 6. **Clean up**: close the spec, remove its worktrees. Done when `git worktree list` shows none
