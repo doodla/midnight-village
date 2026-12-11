@@ -48,6 +48,10 @@ class PaperParts {
     this.onTeamTag = const Color(0xFFE9E2D0),
     this.againStamp = const Color(0xFF24492F),
     this.goneStamp = const Color(0xFF4B2B57),
+    this.doneWax = const Color(0xFF2A7A42),
+    this.doneRelief = 2.2,
+    this.sealSquash = 0.8,
+    this.gonePaper = const Color(0xFF9D978A),
     this.cardRim = const Color(0xFF080A1A),
     this.outSaturation = 0.15,
     this.holdBand = 0.07,
@@ -88,10 +92,10 @@ class PaperParts {
     this.squarePortraitMany = 64,
     this.squarePortraitLeast = 48,
     this.squarePortraitStep = 2,
-    this.squareSpareAbove = 0.3,
-    this.squareSpareBetween = 0.4,
+    this.squareSpareAbove = 0.4,
     this.squareButtonWidest = 264,
     this.squareLeastBody = 380,
+    this.squareLeastBoard = 260,
     this.railFace = 28,
     this.railRim = 2.5,
     this.railMoon = 16,
@@ -233,6 +237,25 @@ class PaperParts {
   final Color againStamp;
   final Color goneStamp;
 
+  /// The wax a player's seal is stamped to once they are done with a stage
+  /// (04, 08, 09): a green of [againStamp]'s family, lighter and fuller, so
+  /// done reads as good and stands off the board, never red (red says
+  /// something is wrong). The mean of the wax, its shading kept (`WaxSeal`)
+  /// and deepened by [doneRelief] so its rim catches the light and the
+  /// sigil pressed in the middle reads in bone (about 5:1).
+  final Color doneWax;
+  final double doneRelief;
+
+  /// How far a player's seal squashes as it is stamped to wax
+  /// (`PlayerSeal`): its height at the stamp's middle, as a share of its own.
+  final double sealSquash;
+
+  /// The paper of a player who left while the table waited (their seal's
+  /// disc, the name tag a tap on it shows): bone gone to ash, its edge torn,
+  /// the sigil or the name kept in the paper's ink (6:1 on it). Torn and
+  /// grey is gone; wax is done.
+  final Color gonePaper;
+
   /// The paper a face-down card's navy layer lies on: a darker indigo, never
   /// red (red is the Werewolf team's, on its tag, rows and markers, and
   /// nowhere else; `paper_red_test.dart`).
@@ -304,15 +327,21 @@ class PaperParts {
   final double squarePortraitLeast;
   final double squarePortraitStep;
 
-  /// 08's spare height: the share above the deck, and the share between the
-  /// deck and the tags (the rest is below).
+  /// 08's spare height: the share above the deck (the rest is below it,
+  /// over the players' seals).
   final double squareSpareAbove;
-  final double squareSpareBetween;
 
-  /// 08's one button's widest, on the cobbles, and the least height the
-  /// board and its foot are given before the band and body scroll together.
+  /// 08's one button's widest, on the cobbles, and the least height a
+  /// board with no cobbles of its own (08's and 09's wait) is given before
+  /// the band and body scroll together.
   final double squareButtonWidest;
   final double squareLeastBody;
+
+  /// 08's and 09's board over its cobbles (`ScreenFrame.foot`, never
+  /// scrolled) at the least: where the band leaves it less, the band and
+  /// board scroll together rather than squeeze the deck or the vote's rows
+  /// away: [squareLeastBody] with the cobbles' height taken off.
+  final double squareLeastBoard;
 
   /// 08's night order (`NightRail`): a role's disc at its widest (it only
   /// shrinks, never grows with the text), the paper rim round its face, the

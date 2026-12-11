@@ -551,15 +551,33 @@ class TestAWholeGameAlone:
         )
         # The look: the practice players looked the moment it opened.
         me = t.me("Ana")
-        assert me["progress"] == {"stage": "look", "done": 4, "needed": 5}
+        assert me["progress"] == {
+            "stage": "look",
+            "done": 4,
+            "needed": 5,
+            "pending": [ana],
+            "gone": [],
+        }
         # A Villager has nothing to choose: once the person has looked, the
         # practice players' chooses close the night with nobody waiting.
         assert t.ready("Ana").status_code == status.HTTP_200_OK
         assert t.refresh().phase == Phase.DISCUSSION
-        assert t.me("Ana")["progress"] == {"stage": "talk", "done": 4, "needed": 5}
+        assert t.me("Ana")["progress"] == {
+            "stage": "talk",
+            "done": 4,
+            "needed": 5,
+            "pending": [ana],
+            "gone": [],
+        }
         assert t.ready("Ana").status_code == status.HTTP_200_OK
         assert t.refresh().phase == Phase.VOTING
-        assert t.me("Ana")["progress"] == {"stage": "vote", "done": 4, "needed": 5}
+        assert t.me("Ana")["progress"] == {
+            "stage": "vote",
+            "done": 4,
+            "needed": 5,
+            "pending": [ana],
+            "gone": [],
+        }
         assert t.vote("Ana", bots[0]).status_code == status.HTTP_200_OK
         game = t.refresh()
         assert game.phase == Phase.RESULTS
@@ -758,7 +776,13 @@ def test_at_a_mixed_table_the_game_waits_for_the_people_only(table):
     )
 
     t.ready("Ana")
-    assert t.me("Ana")["progress"] == {"stage": "look", "done": 3, "needed": 4}
+    assert t.me("Ana")["progress"] == {
+        "stage": "look",
+        "done": 3,
+        "needed": 4,
+        "pending": [ben],
+        "gone": [],
+    }
     t.ready("Ben")
     game = t.refresh()
     assert (game.phase, game.current_wave) == (Phase.NIGHT, 2)
@@ -769,7 +793,13 @@ def test_at_a_mixed_table_the_game_waits_for_the_people_only(table):
     assert t.refresh().phase == Phase.DISCUSSION
     t.ready("Ana")
     assert t.refresh().phase == Phase.DISCUSSION
-    assert t.me("Ben")["progress"] == {"stage": "talk", "done": 3, "needed": 4}
+    assert t.me("Ben")["progress"] == {
+        "stage": "talk",
+        "done": 3,
+        "needed": 4,
+        "pending": [ben],
+        "gone": [],
+    }
     t.ready("Ben")
     assert t.refresh().phase == Phase.VOTING
     t.vote("Ana", b1)

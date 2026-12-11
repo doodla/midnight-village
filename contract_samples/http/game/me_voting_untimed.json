@@ -70,7 +70,13 @@
   "progress": {
     "stage": "vote",
     "done": 0,
-    "needed": 3
+    "needed": 3,
+    "pending": [
+      61,
+      62,
+      63
+    ],
+    "gone": []
   },
   "stage": "vote.000000000015",
   "stage_started_at": null,

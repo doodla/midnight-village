@@ -8,18 +8,29 @@ import 'board_pieces.dart';
 /// The foot of a day board (08's square, 09's vote): the cobbles under the
 /// board ([BoardFoot]) and on them the screen's one action, [action], no
 /// wider than the skin's `squareButtonWidest` and centred under the board on
-/// any width of phone, with a failed send's quiet
-/// line ([notice], a `Notice`) above it. It keeps clear of the system bar
-/// itself. Plain, it is the same column with no cobbles
+/// any width of phone; on the rows right over it the players' seals
+/// ([tags], 08 and 09), and over those a failed send's quiet line ([notice], a
+/// `Notice`), so the button is in one place in every state. It keeps clear
+/// of the system bar itself. Plain, it is the same column with no cobbles
 /// under it.
 class SquareFoot extends StatelessWidget {
-  const SquareFoot({super.key, required this.action, this.notice});
+  const SquareFoot({super.key, required this.action, this.notice, this.tags});
 
   /// The screen's one button (a `PrimaryButton` in one of its forms).
   final Widget action;
 
   /// "Not sent." with its "Try again", where the last tap got no answer.
   final Widget? notice;
+
+  /// The table's seals (`PendingNames`), across the cobbles between the
+  /// gutters.
+  final Widget? tags;
+
+  /// Over the cobbles' first row and under the button.
+  static const edge = Space.xl;
+
+  /// Between the rows on the cobbles.
+  static const gap = Space.sm;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -31,25 +42,30 @@ class SquareFoot extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             Space.gutter,
-            Space.xl,
+            edge,
             Space.gutter,
-            Space.xl,
+            edge,
           ),
-          child: ChangePart(
-            name: ScreenPart.foot,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: Space.sm,
-              children: [
-                ?notice,
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: context.skin.parts.squareButtonWidest,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
+            children: [
+              if (notice case final notice?) Center(child: notice),
+              if (tags case final tags?)
+                ChangePart(name: ScreenPart.tag, child: tags),
+              Center(
+                child: ChangePart(
+                  name: ScreenPart.foot,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: context.skin.parts.squareButtonWidest,
+                    ),
+                    child: SizedBox(width: double.infinity, child: action),
                   ),
-                  child: SizedBox(width: double.infinity, child: action),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -7,7 +7,7 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
@@ -68,8 +68,8 @@ final _controls = <_Control>[
     },
   ),
   (
-    name: 'a name tag',
-    find: () => _inTalk(find.byType(NameTag)),
+    name: 'a seal',
+    find: () => _inTalk(find.byType(PlayerSeal)),
     press: (tester, s, at) async {
       await pressAtLikeAFinger(tester, at);
       return true;

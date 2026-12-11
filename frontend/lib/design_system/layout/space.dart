@@ -130,6 +130,14 @@ abstract final class Motion {
   /// turning). A tap skips it; nothing waits on it.
   static const beat = Duration(milliseconds: 1200);
 
+  /// How long a name tapped up off its seal stays (04, 08, 09's shelf); the
+  /// next tap ends it.
+  static const glance = Duration(seconds: 2);
+
+  /// A seal stamped to wax in its place, or the wax lifting off it (04, 08,
+  /// 09's shelf, `SealTurn`).
+  static const stamp = Duration(milliseconds: 250);
+
   /// A larger arrival on the end board: the night's story opening, and the
   /// reveal's banner coming down.
   static const scene = Duration(milliseconds: 500);

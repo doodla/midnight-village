@@ -40,8 +40,8 @@ A later given vote replaces it until the vote ends;
 a bare pick after giving is refused (409).
 
 - The vote ends once every player the table still waits for (not gone past the grace period) has given a vote, or at the deadline.
-  A change after that is refused. Others see only a count:
-  never who, at whom, or that a vote moved.
+  A change after that is refused. Others see a count and who has not given a vote yet:
+  never at whom, or that a vote moved.
 - **At any reveal (early, the deadline, or the host's force-reveal) every stored pick counts, given or not**, a dropped player's too.
 - A pick counts for the **Hunter chain** like a given vote. A Hunter who voted for no one takes nobody.
 

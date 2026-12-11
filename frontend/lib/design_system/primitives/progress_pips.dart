@@ -7,8 +7,8 @@ import '../skin/skin.dart';
 import 'paper_piece.dart';
 
 /// "3 of 5" as a row of plain pips and the words. Plain on purpose: no token,
-/// no name, so progress never says who is slow (first-time play spec, copy
-/// rule 8). In a skin whose pips stretch, they share the row's width as
+/// no name; who is pending is the screen's to name (first-time play spec,
+/// copy rule 8). In a skin whose pips stretch, they share the row's width as
 /// bars.
 class ProgressPips extends StatelessWidget {
   const ProgressPips({

@@ -93,7 +93,16 @@
   "progress": {
     "stage": "vote",
     "done": 0,
-    "needed": 6
+    "needed": 6,
+    "pending": [
+      117,
+      118,
+      119,
+      120,
+      121,
+      122
+    ],
+    "gone": []
   },
   "stage": "vote.000000000036",
   "stage_started_at": "2024-03-07T23:42:38Z",

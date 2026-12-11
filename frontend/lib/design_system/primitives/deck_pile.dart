@@ -109,12 +109,18 @@ class DeckPile extends StatelessWidget {
     );
   }
 
-  /// How far the copies behind lift above the card's top: a name-only card
-  /// is wide and short, so a copy turned about its foot lifts its outer
-  /// corner by half its width times the fan's sine (a portrait card is tall
-  /// enough that the board's margin above takes it).
+  /// How far the copies behind lift above the card's top: a copy turned
+  /// about its foot lifts its outer corner by half its width times the fan's
+  /// sine, less what turning lowers its top (a portrait card's height times
+  /// one less the fan's cosine; a name-only card is too short to count it).
   static double rise(Size card, int count, {required bool nameOnly}) =>
-      nameOnly && count >= 2 ? card.width / 2 * math.sin(fan) : 0.0;
+      count < 2
+      ? 0.0
+      : math.max(
+          0.0,
+          card.width / 2 * math.sin(fan) -
+              (nameOnly ? 0.0 : card.height * (1 - math.cos(fan))),
+        );
 
   bool get _red => role.team == TeamId.werewolf;
 

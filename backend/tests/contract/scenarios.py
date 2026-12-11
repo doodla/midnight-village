@@ -852,6 +852,26 @@ def doppelganger_table(run: Recording) -> Table:
         about="/me/ in the same talk for a seat beside the stand-in host (the "
         "Werewolf): a phone the stand-in's is compared with.",
     )
+    t.fire(f"{{game_id}}:grace:{t.pid('Ana')}")
+    t.record_event(
+        "game/progress_talk_gone",
+        "Ben",
+        "game",
+        "progress",
+        about="The owner's grace ran out: the talk's count without them, and "
+        "who left (gone).",
+    )
+    t.record(
+        "game/ready_talk_gone",
+        "POST",
+        "Cleo",
+        GAME_READY,
+        {"ready": True},
+        status=200,
+        about="Ready to vote while someone has left: the count without them, "
+        "and who left (gone).",
+    )
+    t.call("POST", "Cleo", GAME_READY, {"ready": False})
     t.record(
         "game/end_discussion_not_a_player",
         "POST",
@@ -1218,7 +1238,7 @@ def _plain_choose_table(run: Recording) -> None:
         "Ben",
         "game",
         "progress",
-        about="Counts only: how many have looked, never who.",
+        about="How many have looked, and who has not yet (pending).",
     )
     t.record(
         "game/me_look_ready",
@@ -1469,7 +1489,7 @@ def _plain_choose_table(run: Recording) -> None:
         "Ben",
         "game",
         "progress",
-        about="Counts only, in the talk.",
+        about="How many are ready to vote, and who is not yet (pending).",
     )
     t.record(
         "game/me_talk_ready",
@@ -1588,7 +1608,7 @@ def _plain_choose_table(run: Recording) -> None:
         "Ben",
         "game",
         "progress",
-        about="Counts only, in the vote.",
+        about="How many have locked, and who has not yet (pending); never whom.",
     )
     t.record(
         "game/vote_lock_resent",

@@ -194,8 +194,13 @@ APP: tuple[Break, ...] = (
         edits=(
             Edit(
                 "frontend/lib/design_system/primitives/square_foot.dart",
-                "    alignment: Alignment.topCenter,\n",
-                "",
+                "              Center(\n"
+                "                child: ChangePart(\n"
+                "                  name: ScreenPart.foot,\n",
+                "              Align(\n"
+                "                alignment: Alignment.centerLeft,\n"
+                "                child: ChangePart(\n"
+                "                  name: ScreenPart.foot,\n",
             ),
         ),
         tests=sweep_state("08-talk-3"),

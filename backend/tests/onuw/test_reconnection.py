@@ -14,6 +14,7 @@ from rest_framework import status
 
 from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.pending import seated_at
 from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
@@ -354,7 +355,7 @@ class TestMeEndpointReconnection:
 
     def test_me_endpoint_players_never_show_who_voted(self, api_client, db):
         """During voting, the players list says nothing of who voted: the table
-        sees only the count (``progress``)."""
+        sees the count and who is still pending (``progress``), never whom."""
         game, users, host = seat_game(
             {
                 "mev_host": "Werewolf",
@@ -378,4 +379,10 @@ class TestMeEndpointReconnection:
 
         for player in response.data["players"]:
             assert "has_voted" not in player
-        assert response.data["progress"] == {"stage": "vote", "done": 1, "needed": 3}
+        assert response.data["progress"] == {
+            "stage": "vote",
+            "done": 1,
+            "needed": 3,
+            "pending": seated_at(game, users, "mev_host", "mev_p2"),
+            "gone": [],
+        }

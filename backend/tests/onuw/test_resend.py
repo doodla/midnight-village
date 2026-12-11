@@ -37,6 +37,7 @@ from rest_framework.test import APIClient
 from apps.core.models import LobbyMember
 from apps.onuw import night_flow, night_window, turns, voting
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.pending import all_but
 from tests.onuw.stages import outside, staged
 from tests.onuw.test_night_windows import Night
 
@@ -448,7 +449,13 @@ class TestOtherRequestsResent:
             "status": "submitted",
             "target_player_id": pid(night, "wolf"),
             "locked": True,
-            "progress": {"stage": "vote", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "vote",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "seer"),
+                "gone": [],
+            },
         }
         assert snapshot(night) == before
         assert len(night.recorder.events) == events  # no second progress
@@ -509,7 +516,13 @@ class TestOtherRequestsResent:
         assert json.loads(first.content) == {
             "status": "ok",
             "ready": True,
-            "progress": {"stage": "look", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "look",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "seer"),
+                "gone": [],
+            },
         }
         assert snapshot(night) == before
 

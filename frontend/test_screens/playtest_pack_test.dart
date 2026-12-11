@@ -13,6 +13,7 @@
 // screen by screen, what they would do next. Run it with
 // `just playtest-pack`; it is not part of `just flutter-test`.
 import '../test/helpers/finger.dart';
+import '../test/helpers/shell_setup.dart' show voteRow;
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -169,7 +170,7 @@ Future<void> _pump(
       );
       // A recorded pick or lock is the payload's own; else the phone taps.
       if (body!['my_vote'] == null && step.screen != PackScreen.vote) {
-        await pressLikeAFinger(tester, find.text(journey.vote));
+        await pressLikeAFinger(tester, voteRow(journey.vote));
         await tester.pump();
         if (step.screen == PackScreen.voteLocked) {
           await pressLikeAFinger(tester, find.byType(PrimaryButton));

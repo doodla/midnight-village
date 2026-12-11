@@ -14,6 +14,7 @@ from rest_framework import status
 from apps.core.models import User
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.pending import seated_at
 from tests.onuw.seating import seat_game
 
 pytestmark = pytest.mark.integration
@@ -258,12 +259,12 @@ class TestVoting:
 
         assert response.status_code == status.HTTP_409_CONFLICT  # not the vote
 
-    def test_a_lock_tells_the_table_only_the_count(
+    def test_a_lock_tells_the_table_the_count_and_who_is_pending_never_whom(
         self, api_client, db, django_capture_on_commit_callbacks
     ):
         """
-        A lock sends the table one ``progress`` (counts only): never who voted, never
-        the target.
+        A lock sends the table one ``progress``: the count and who has not locked
+        yet, never the target.
         """
         game, users, _host = seat_game(
             {
@@ -304,6 +305,8 @@ class TestVoting:
                 "stage": "vote",
                 "done": 1,
                 "needed": 3,
+                "pending": seated_at(game, users, "host_br", "p2_br"),
+                "gone": [],
             }
 
     def test_non_player_cannot_vote(self, api_client, db):
@@ -660,6 +663,12 @@ class TestMeEndpointVotingStatus:
 
         # Nothing about the voter's choice, nor that they voted.
         assert response.data["my_vote"] is None
-        assert response.data["progress"] == {"stage": "vote", "done": 1, "needed": 3}
+        assert response.data["progress"] == {
+            "stage": "vote",
+            "done": 1,
+            "needed": 3,
+            "pending": seated_at(game, users, "host_mev3", "p2_mev3"),
+            "gone": [],
+        }
         for player in response.data["players"]:
             assert set(player) == {"player_id", "display_name", "token", "seat"}

@@ -17,27 +17,43 @@ enum ProgressStage {
       (throw FormatException('Unknown progress stage', name));
 }
 
-/// How many of the players still at the table are done with [stage], and how
-/// many are needed: counts only, never who (contract v2, "counts only").
+/// How many of the players still at the table are done with [stage], how
+/// many are needed, who is not done yet ([pending]) and who left ([gone]).
+/// Sent at the look, the talk and the vote only, where everyone does the
+/// same thing, so who is pending tells no role (spec #405); the night sends
+/// none.
 ///
 /// The one parser for both places the server sends it: `/me/`'s `progress`
 /// and the `progress` socket event. The event carries the same absolute
-/// counts, so applying it twice, or after a fetch, changes nothing.
+/// values, so applying it twice, or after a fetch, changes nothing.
 @immutable
 class StageProgress {
-  const StageProgress._(this.stage, this.done, this.needed);
+  const StageProgress._(
+    this.stage,
+    this.done,
+    this.needed,
+    this.pending,
+    this.gone,
+  );
 
-  /// `{"stage", "done", "needed"}` (the event's `type` is ignored).
+  /// `{"stage", "done", "needed", "pending", "gone"}` (the event's `type` is
+  /// ignored). No `pending` is a server from before #406, still up during a
+  /// deploy: who is pending is unknown, not nobody. No `gone` is a server
+  /// from before #409: nobody is drawn as left.
   factory StageProgress.fromJson(Map<String, dynamic> json) {
     final done = json['done'] as int;
     final needed = json['needed'] as int;
     if (done < 0 || needed < 0) {
       throw FormatException('Progress counts are never negative', json);
     }
+    final pending = json['pending'];
+    final gone = json['gone'];
     return StageProgress._(
       ProgressStage.fromServer(json['stage']),
       done,
       needed,
+      pending == null ? null : List.unmodifiable((pending as List).cast<int>()),
+      gone == null ? const [] : List.unmodifiable((gone as List).cast<int>()),
     );
   }
 
@@ -45,21 +61,61 @@ class StageProgress {
   final int done;
   final int needed;
 
-  /// With [by] more done (this phone's own tap, before the server counts
-  /// it), never below 0 or above [needed].
-  StageProgress moved(int by) =>
-      StageProgress._(stage, (done + by).clamp(0, needed), needed);
+  /// The player ids of everyone present who is not done yet, in seat order;
+  /// null when the server did not say. A practice player is counted in
+  /// [needed] but never named, so there can be fewer names than
+  /// `needed - done`, or none.
+  final List<int>? pending;
+
+  /// The player ids of those who left past the grace period, in seat order,
+  /// the same on every phone; out of [needed] and never in [pending].
+  final List<int> gone;
+
+  /// With [player] done or not, as this phone's own tap has it before the
+  /// server counts it: the count moved by one (never below 0 or above
+  /// [needed]), and [player] off [pending], or back on it at its place in
+  /// [seatOrder]. Unknown names stay unknown.
+  StageProgress marked(
+    int player, {
+    required bool done,
+    required List<int> seatOrder,
+  }) {
+    final names = pending;
+    final others = names?.where((id) => id != player).toList();
+    if (others != null && !done) {
+      others
+        ..add(player)
+        ..sort((a, b) => seatOrder.indexOf(a).compareTo(seatOrder.indexOf(b)));
+    }
+    return StageProgress._(
+      stage,
+      (this.done + (done ? 1 : -1)).clamp(0, needed),
+      needed,
+      others == null ? null : List.unmodifiable(others),
+      gone,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
       other is StageProgress &&
       other.stage == stage &&
       other.done == done &&
-      other.needed == needed;
+      other.needed == needed &&
+      listEquals(other.pending, pending) &&
+      listEquals(other.gone, gone);
 
   @override
-  int get hashCode => Object.hash(stage, done, needed);
+  int get hashCode => Object.hash(
+    stage,
+    done,
+    needed,
+    Object.hashAll(pending ?? const []),
+    Object.hashAll(gone),
+  );
 
   @override
-  String toString() => 'StageProgress(${stage.server}, $done of $needed)';
+  String toString() =>
+      'StageProgress(${stage.server}, $done of $needed, pending $pending, '
+      'gone $gone)';
 }

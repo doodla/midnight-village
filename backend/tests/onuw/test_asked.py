@@ -24,6 +24,7 @@ from rest_framework import status
 from apps.onuw import night_flow
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.pending import all_but
 from tests.onuw.stages import staged
 from tests.onuw.test_night_windows import Night
 from tests.onuw.test_resend import LONE, pid, send, to_talk, to_vote
@@ -313,7 +314,13 @@ class TestReady:
         assert first.json() == {
             "status": "ok",
             "ready": True,
-            "progress": {"stage": "talk", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "talk",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "seer"),
+                "gone": [],
+            },
         }
 
     def test_a_new_stage_starts_afresh(self, make_table) -> None:

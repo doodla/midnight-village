@@ -1234,6 +1234,14 @@
       "description": "A player is ready to vote."
     },
     {
+      "name": "http/game/ready_talk_gone",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/ready/",
+      "status": 200,
+      "description": "Ready to vote while someone has left: the count without them, and who left (gone)."
+    },
+    {
       "name": "http/game/ready_talk_off",
       "kind": "http",
       "method": "POST",
@@ -2665,7 +2673,7 @@
         "Dev",
         "Esme"
       ],
-      "description": "Counts only: how many have looked, never who."
+      "description": "How many have looked, and who has not yet (pending)."
     },
     {
       "name": "ws/game/progress_look_open",
@@ -2695,7 +2703,25 @@
         "Dev",
         "Esme"
       ],
-      "description": "Counts only, in the talk."
+      "description": "How many are ready to vote, and who is not yet (pending)."
+    },
+    {
+      "name": "ws/game/progress_talk_gone",
+      "kind": "ws",
+      "socket": "game",
+      "type": "progress",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo",
+        "Dev",
+        "Esme",
+        "Fin",
+        "Gus",
+        "Hana"
+      ],
+      "description": "The owner's grace ran out: the talk's count without them, and who left (gone)."
     },
     {
       "name": "ws/game/progress_talk_open",
@@ -2725,7 +2751,7 @@
         "Dev",
         "Esme"
       ],
-      "description": "Counts only, in the vote."
+      "description": "How many have locked, and who has not yet (pending); never whom."
     },
     {
       "name": "ws/game/progress_vote_open",

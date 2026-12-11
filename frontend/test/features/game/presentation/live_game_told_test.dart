@@ -37,7 +37,13 @@ void main() {
     setup.answerMe(
       withValues(me, {
         'ready': true,
-        'progress': {'stage': 'talk', 'done': 3, 'needed': 5},
+        'progress': {
+          'stage': 'talk',
+          'done': 3,
+          'needed': 5,
+          'pending': [30, 31],
+          'gone': <int>[],
+        },
       }),
     );
     await setup.notifier.refresh();
@@ -181,7 +187,13 @@ void main() {
     expect(setup.meFetches, 1, reason: 'the answer alone: nothing read');
     expect(await setup.notifier.pickVote(30), isA<Declined>());
     // Another locks: the server counts two (this phone's lock among them).
-    const two = {'stage': 'vote', 'done': 2, 'needed': 5};
+    const two = {
+      'stage': 'vote',
+      'done': 2,
+      'needed': 5,
+      'pending': [29, 30, 31],
+      'gone': <int>[],
+    };
     setup.answerMe(
       withValues(recordedMe('me_voting_locked'), {'progress': two}),
     );

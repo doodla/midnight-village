@@ -43,6 +43,8 @@ class PaperPiece extends StatelessWidget {
     this.duration = Motion.press,
     this.fill,
     this.press,
+    this.level = false,
+    this.torn = false,
   });
 
   final PaperPart part;
@@ -53,6 +55,9 @@ class PaperPiece extends StatelessWidget {
   final bool pressed;
   final Animation<double>? press;
   final bool lifted;
+
+  /// How far a [lifted] piece rises off its place.
+  static const lift = Offset(0, -Space.xxs);
   final bool enabled;
 
   /// Dimmed to say "not yet" but still tapped (a gate): it sinks under a
@@ -62,6 +67,14 @@ class PaperPiece extends StatelessWidget {
 
   /// A colour of its own (the danger tag); the part's paper where null.
   final Color? fill;
+
+  /// Set down square whatever its part's tilt (a name tag waited on: a
+  /// row of them reads as a list, not a scatter).
+  final bool level;
+
+  /// Torn, not cut: the wider, rougher edge of a strip torn off (a name tag
+  /// of a player who left).
+  final bool torn;
 
   /// The paper's colour for [part] on the current ground.
   static Color fillOf(BuildContext context, PaperPart part) {
@@ -173,7 +186,7 @@ class PaperPiece extends StatelessWidget {
       sunk
           ? rest.travel(keep)
           : lifted
-          ? const Offset(0, -Space.xxs)
+          ? lift
           : Offset.zero,
     );
     final (shown, sink) = look(pressed && enabled);
@@ -210,12 +223,13 @@ class PaperPiece extends StatelessWidget {
           : step,
       round: style.round,
       blob: style.blob,
+      torn: torn,
       edgeLine: false,
       side: BorderSide.none,
     );
     final down = finger == null ? null : look(true);
     Widget body = TiltedPaper(
-      angle: style.tilted ? skin.tilt.angle(Tilt.seededRow(id)) : 0,
+      angle: style.tilted && !level ? skin.tilt.angle(Tilt.seededRow(id)) : 0,
       duration: duration,
       decoration: paper(shown),
       press: finger,

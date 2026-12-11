@@ -119,7 +119,19 @@
   "progress": {
     "stage": "talk",
     "done": 0,
-    "needed": 7
+    "needed": 7,
+    "pending": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "gone": [
+      7
+    ]
   },
   "stage": "talk.2f4a6b8c0d1e",
   "stage_started_at": null,

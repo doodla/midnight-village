@@ -33,9 +33,7 @@ void main() {
       'You copied Ben, then saw 2 center cards.',
     ],
     ComponentPage.actionFollowUpHeld: ['You copied Ben.', NightCopy.seer],
-    ComponentPage.voteLocked: [
-      VoteCopy.progress.fill({'d': 1, 'n': 5}),
-    ],
+    ComponentPage.voteLocked: [VoteCopy.voted],
   };
   for (final MapEntry(key: page, value: words) in shows.entries) {
     testWidgets('${page.name} shows ${words.join(', ')}', (tester) async {

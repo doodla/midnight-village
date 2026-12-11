@@ -25,9 +25,9 @@ export 'primary_button_kinds.dart';
 /// The one main action of a screen: lantern amber with a hard shadow (and an
 /// ink edge on day grounds), pressed down while held, when [phase] is ready.
 /// Waiting, locked and quiet are an outline with no fill; done is no
-/// button at all, a check and its word in quiet ink: so the only amber on a
-/// screen is a button that acts, and a finished step never looks like a gate
-/// or a thing to tap. A label ending in [checkMark] is drawn with the check
+/// button at all, a check and its word in quiet ink, and so is on (a done
+/// step a tap takes back): so the only amber on a screen is a button that
+/// acts, and a finished step never looks like a gate. A label ending in [checkMark] is drawn with the check
 /// before the words, in every phase. [busy] keeps a ready button filled and
 /// readable, pressed in and lit from inside ([BusyGlow]) while the action is
 /// on its way, and ignores more taps.
@@ -53,10 +53,11 @@ class PrimaryButton extends StatefulWidget {
     this.icon,
     this.rises = false,
     this.detail,
+    this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onLockedTap = null,
        reason = null,
        slot = false,
-       roomForDetail = false,
        _phase = ButtonPhase.ready;
 
   /// A toggle that is on ([ButtonPhase.on]): a tap takes it back.
@@ -66,13 +67,14 @@ class PrimaryButton extends StatefulWidget {
     required VoidCallback this.onPressed,
     this.size = ButtonSize.regular,
     this.detail,
+    this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onLockedTap = null,
        reason = null,
        icon = null,
        busy = false,
        rises = false,
        slot = false,
-       roomForDetail = false,
        _phase = ButtonPhase.on;
 
   /// Nothing to do yet, and its label names what is missing ("Pick a name",
@@ -92,6 +94,7 @@ class PrimaryButton extends StatefulWidget {
        slot = false,
        detail = null,
        roomForDetail = false,
+       roomForMark = false,
        _phase = ButtonPhase.waiting;
 
   /// A gate, locked: a tap calls [onLockedTap] (replay the cue) and does not
@@ -104,11 +107,12 @@ class PrimaryButton extends StatefulWidget {
     this.icon,
     this.slot = false,
     this.detail,
+    this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onPressed = null,
        reason = null,
        busy = false,
        rises = false,
-       roomForDetail = false,
        _phase = ButtonPhase.locked;
 
   /// It acts, outlined: never the screen's amber.
@@ -125,6 +129,7 @@ class PrimaryButton extends StatefulWidget {
        slot = false,
        detail = null,
        roomForDetail = false,
+       roomForMark = false,
        _phase = ButtonPhase.quiet;
 
   /// After the action: [label] says the state, and it stays disabled.
@@ -134,6 +139,7 @@ class PrimaryButton extends StatefulWidget {
     this.size = ButtonSize.regular,
     this.detail,
     this.roomForDetail = false,
+    this.roomForMark = false,
   }) : onPressed = null,
        icon = null,
        onLockedTap = null,
@@ -154,6 +160,34 @@ class PrimaryButton extends StatefulWidget {
   /// no such glyph, so it is drawn as an icon after the words, the same on
   /// every phone (a device's fallback font would draw its own).
   static const checkMark = ' ✓';
+
+  /// The check's size beside a label set in [style] on this phone: dressed
+  /// up the done mark is the paper's own (wax and a brush tick), larger.
+  static double _markOf(BuildContext context, TextStyle style) {
+    final scaled = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    return context.dress.isPaper
+        ? scaled * context.skin.parts.markScale
+        : scaled;
+  }
+
+  /// [text] set on one line in [style] on this phone.
+  static Size _lineOf(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final size = painter.size;
+    painter.dispose();
+    return size;
+  }
+
+  static double _detailLineOf(BuildContext context) => _lineOf(
+    context,
+    SpokenCopy.working,
+    context.skin.typography.caption,
+  ).height;
 
   final Words label;
   final VoidCallback? onPressed;
@@ -178,10 +212,16 @@ class PrimaryButton extends StatefulWidget {
   /// the label's full ink.
   final String? detail;
 
-  /// Done with no [detail], as tall as with one: the label stays centred and
-  /// the screen above does not move when a detail comes and goes (09's vote
-  /// at rest and its change).
+  /// As tall with a [detail] or none, with the check mark or none: the label
+  /// stays centred and the screen above does not move when a detail or the
+  /// mark comes and goes (09's vote at rest and its change, the count giving
+  /// way to the players' seals).
   final bool roomForDetail;
+
+  /// As tall with the check mark or none, a detail's line aside: the screen
+  /// above does not move when the mark comes and goes (08 and 09 while the
+  /// seals say the count).
+  final bool roomForMark;
   final ButtonPhase _phase;
 
   ButtonPhase get phase => _phase;
@@ -244,17 +284,11 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     ButtonPhase.waiting || ButtonPhase.done => null,
   };
 
-  /// The check's size beside a label of [scaled] size: dressed up the done
-  /// mark is the paper's own (wax and a brush tick), larger.
-  double _markSize(double scaled) =>
-      context.dress.isPaper ? scaled * context.skin.parts.markScale : scaled;
-
   Widget _label(TextStyle style) {
     final label = widget.label;
     Widget words(String text) =>
         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
-    final scaled = MediaQuery.textScalerOf(context).scale(style.fontSize!);
-    final markSize = _markSize(scaled);
+    final markSize = PrimaryButton._markOf(context, style);
     final check = context.dress.isPaper
         ? PaperMark(size: markSize)
         : Icon(Icons.check, color: style.color, size: markSize);
@@ -293,14 +327,15 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     final down = widget.busy || _rising;
     final travel = rest.travel(keep);
     final sunk = down ? travel : Offset.zero;
-    // Dressed up every phase but done is a piece of paper (`PaperPiece`): the
+    // Dressed up every phase but done and on is a piece of paper (`PaperPiece`): the
     // amber plaque when ready; when it waits or is locked (a slot too) the
     // quietest piece (dark indigo, barely lifted: one locked form), its label saying why; a
     // quiet button a bone scrap.
-    final onPaper = context.dress.isPaper && widget.phase != ButtonPhase.done;
+    final bare =
+        widget.phase == ButtonPhase.done || widget.phase == ButtonPhase.on;
+    final onPaper = context.dress.isPaper && !bare;
     final part = switch (widget.phase) {
       ButtonPhase.quiet => PaperPart.scrap,
-      ButtonPhase.on => PaperPart.primaryOn,
       _ => PaperPart.primary,
     };
     final dim =
@@ -332,7 +367,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                 ? Border.all(color: edge, width: skin.shape.stroke)
                 : null,
           )
-        : widget.phase == ButtonPhase.done
+        : bare
         ? const BoxDecoration()
         : BoxDecoration(
             // An outline pressed fills with a hairline (as a secondary does).
@@ -412,7 +447,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           return AnimatedContainer(
             // A button that has done its thing is cut in, not blended from
             // the amber it was (a muddy middle for a few frames).
-            key: ValueKey((_rises, widget.phase == ButtonPhase.done)),
+            key: ValueKey((_rises, bare)),
             duration: duration,
             curve: Motion.curve,
             constraints: BoxConstraints(
@@ -481,43 +516,36 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   Widget _withDetail(Widget label, Color ink) {
     final detail = widget.detail;
     final style = context.skin.typography.caption.copyWith(color: ink);
-    if (detail == null && widget.roomForDetail) {
-      final scaler = MediaQuery.textScalerOf(context);
-      double line(TextStyle style) {
-        final painter = TextPainter(
-          text: TextSpan(text: SpokenCopy.working, style: style),
-          textDirection: Directionality.of(context),
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout();
-        final height = painter.height;
-        painter.dispose();
-        return height;
-      }
-
-      // The mark can stand taller than the label's line: it takes that much
-      // of the room.
-      final labelStyle = widget.size.label(context.skin.typography);
-      final labelLine = line(labelStyle);
-      final mark = _markSize(scaler.scale(labelStyle.fontSize!));
-      final room = line(style) - math.max(0, mark - labelLine);
-      return Padding(
-        padding: EdgeInsets.symmetric(vertical: math.max(0, room) / 2),
-        child: label,
-      );
-    }
-    if (detail == null) return label;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        label,
-        FitWords(
-          detail,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          style: style,
-        ),
-      ],
+    final shown = detail == null
+        ? label
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              label,
+              FitWords(
+                detail,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: style,
+              ),
+            ],
+          );
+    if (!widget.roomForDetail && !widget.roomForMark) return shown;
+    // The label's line as tall as with the mark, whether or not it shows,
+    // and a detail's line under it, whether or not there is one, where
+    // that is kept too.
+    final labelStyle = widget.size.label(context.skin.typography);
+    final labelLine = math.max(
+      PrimaryButton._lineOf(context, SpokenCopy.working, labelStyle).height,
+      PrimaryButton._markOf(context, labelStyle),
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight:
+            labelLine +
+            (widget.roomForDetail ? PrimaryButton._detailLineOf(context) : 0),
+      ),
+      child: Align(heightFactor: 1, child: shown),
     );
   }
 

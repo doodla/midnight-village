@@ -29,7 +29,7 @@ here adds a wait):
 Every draw is seeded from the game's seed, the step and the player's seat
 (``engine.practice.practice_rng``) and logged at INFO, like the deal. Nothing a
 practice player picks is sent to anyone: the night has no per-player event, the
-vote announces counts only, and its role shows in the results like anyone's.
+vote never says whom anyone chose, and its role shows in the results like anyone's.
 
 A failure is logged and never raised: the stage's own clock (or the host) still
 moves the game, as for a person who did nothing. A refused choose is sent again

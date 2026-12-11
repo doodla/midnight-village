@@ -48,7 +48,7 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   part; nothing adds a wait to the table's settings.
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
-  no event; a lock sends counts only: nobody is told who locked.
+  no event; a lock sends the count and who is still pending (`progress`), never whom anyone chose.
 - **Every caller does the same work.** A refusal never depends on the role, and
   `choose_night.submit_choose` runs the same steps for every role (the Doppelganger's look
   resolving in her request is the one difference: an accepted tell, contract section 10). The

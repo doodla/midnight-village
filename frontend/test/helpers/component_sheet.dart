@@ -1,4 +1,5 @@
 import 'finger.dart';
+import 'shell_setup.dart' show voteRow;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -177,9 +178,9 @@ enum ComponentPage {
         await pressLikeAFinger(tester, find.byType(PrimaryButton));
         await tester.pump();
       case votePicked:
-        await pressLikeAFinger(tester, find.text(cleo.name));
+        await pressLikeAFinger(tester, voteRow(cleo.name));
       case voteLocked:
-        await pressLikeAFinger(tester, find.text(cleo.name));
+        await pressLikeAFinger(tester, voteRow(cleo.name));
         await tester.pump();
         await pressLikeAFinger(tester, find.byType(PrimaryButton));
       case gates:

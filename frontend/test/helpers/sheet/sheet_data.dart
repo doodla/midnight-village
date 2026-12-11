@@ -89,13 +89,40 @@ Map<String, dynamic> tableOf(
   for (final p in players) {
     p['display_name'] = rename[p['display_name']] ?? p['display_name'];
   }
-  // The counts are of the players at the table.
+  // The counts are of the players at the table; a seat added is pending.
   if (me['progress'] case final Map<String, dynamic> progress) {
+    final added = [for (final p in players.skip(players.length - add)) p];
+    final pending = [
+      ...(progress['pending'] as List).where((id) => !gone.contains(id)),
+      for (final p in added) p['player_id'],
+    ];
+    progress['pending'] = pending;
     progress['needed'] = players.length;
-    progress['done'] = (progress['done'] as int).clamp(0, players.length);
+    progress['done'] = players.length - pending.length;
   }
   return me;
 }
+
+/// [me] with only [names] (display names at its table) still pending, in
+/// seat order, and everyone else done.
+Map<String, dynamic> pendingOnly(Map<String, dynamic> me, Set<String> names) {
+  final players = (me['players'] as List).cast<Map<String, dynamic>>();
+  final progress = me['progress'] as Map<String, dynamic>;
+  final pending = [
+    for (final p in players)
+      if (names.contains(p['display_name'])) p['player_id'],
+  ];
+  progress['pending'] = pending;
+  progress['done'] = (progress['needed'] as int) - pending.length;
+  return me;
+}
+
+/// [me] with everyone at its table pending but [names], in seat order.
+Map<String, dynamic> doneOnly(Map<String, dynamic> me, Set<String> names) =>
+    pendingOnly(me, {
+      for (final p in (me['players'] as List).cast<Map<String, dynamic>>())
+        if (!names.contains(p['display_name'])) p['display_name'] as String,
+    });
 
 /// Long names as a table has them, at most the server's 20 characters: one
 /// name of two words that has to wrap, and short ones beside them.
@@ -110,6 +137,42 @@ const longNames = {
   'Ida': 'Wolfgang',
   'Seat 41': 'Penelope',
 };
+
+/// The ten of [tenLong], in seat order, each with their sigil.
+const tenNames = [
+  ('Christopher', TokenId.moth),
+  ('Maximiliano', TokenId.hare),
+  ('Jo', TokenId.spindle),
+  ('Esmeralda', TokenId.scythe),
+  ('Bartholomew', TokenId.bell),
+  ('Ida', TokenId.crow),
+  ('Rosalind Fairweather', TokenId.key),
+  ('Wolfgang', TokenId.thorn),
+  ('Penelope', TokenId.antler),
+  ('Gus', TokenId.lantern),
+];
+
+/// [me]'s table at ten with long names, the same ten on every screen: as
+/// many seats added as make ten ([tableOf]), the table turned so this
+/// phone's player sits first, then each seat given [tenNames]' name and
+/// sigil in seat order, so this phone's player is Christopher, the moth,
+/// on 04, 08 and 09 alike. Only names, sigils and seats change: every id,
+/// and so every count and pick, is the recording's.
+Map<String, dynamic> tenLong(Map<String, dynamic> me) {
+  final at = (me['players'] as List).length;
+  tableOf(me, add: tenNames.length - at);
+  final players = (me['players'] as List).cast<Map<String, dynamic>>();
+  final you = players.indexWhere((p) => p['player_id'] == me['player_id']);
+  final turned = [...players.skip(you), ...players.take(you)];
+  for (final (seat, player) in turned.indexed) {
+    final (name, token) = tenNames[seat];
+    player['seat'] = seat;
+    player['display_name'] = name;
+    player['token'] = token.name;
+  }
+  me['players'] = turned;
+  return me;
+}
 
 /// Game 7's deck, as the strips and the builder count it.
 final deckCounts = deckOf(recordedMe('me_choose_prompt_seer'));

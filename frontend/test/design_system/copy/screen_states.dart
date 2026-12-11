@@ -494,6 +494,11 @@ final screens = <String, Screen>{
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
       ],
+      'given, the tags as the count': [
+        headline(VoteCopy.headline),
+        text(VoteCopy.voted),
+        text(VoteCopy.noOne),
+      ],
       // Practice players among the rows, each tagged.
       'practice players at the table': [
         headline(VoteCopy.headline),

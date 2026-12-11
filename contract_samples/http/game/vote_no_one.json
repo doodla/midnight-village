@@ -5,6 +5,12 @@
   "progress": {
     "stage": "vote",
     "done": 2,
-    "needed": 5
+    "needed": 5,
+    "pending": [
+      29,
+      30,
+      31
+    ],
+    "gone": []
   }
 }

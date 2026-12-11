@@ -7,11 +7,13 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/screen_frame.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
@@ -23,6 +25,7 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
@@ -73,18 +76,33 @@ void _expectGivenTo(WidgetTester tester, String name) {
   }
 }
 
-/// The foot at rest after a vote is given: a check and [count], no button.
-void _expectAtRest(WidgetTester tester, String count) {
+/// The foot at rest after a vote is given: a check and "Voted", no button
+/// and no count (the seals say who is still to go).
+void _expectAtRest(WidgetTester tester) {
   expect(_phase(tester), ButtonPhase.done);
-  expect(_button(tester), count);
+  expect(_button(tester), VoteCopy.voted);
+  _noCount(tester);
 }
+
+/// How many players the seals say are done (rule 8).
+int _done(WidgetTester tester) => tester
+    .widgetList<PlayerSeal>(find.byType(PlayerSeal))
+    .where((t) => t.state == TagState.done)
+    .length;
+
+/// Where the seals say who is still to go, no count stands beside them.
+void _noCount(WidgetTester tester) => expect(
+  find.textContaining(RegExp(r'\d+ of \d+')),
+  findsNothing,
+  reason: 'the seals or the count, never both',
+);
 
 void main() {
   group('08 Talk', () {
     testWidgets('fed from /me/: the seconds left by the deadline, the title '
-        'spoken by the band, every player as a name tag, the deck, counts '
-        'only (on the button); "Ready to vote" the one amber action and '
-        'never locked', (tester) async {
+        'spoken by the band, every player as a seal, the deck, who is '
+        'ready on the seals (no count); "Ready to vote" the one amber action '
+        'and never locked', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -107,32 +125,24 @@ void main() {
         reason: 'drawn on the banner (the owner\'s option A)',
       );
       final parsed = GameMe.fromJson(me);
-      final tags = tester.widgetList<NameTag>(find.byType(NameTag));
+      final seals = tester.widgetList<PlayerSeal>(find.byType(PlayerSeal));
       expect(
-        tags.map((t) => t.name),
+        seals.map((t) => t.name),
         sheet.fiveSeats.map((s) => s.name),
-        reason: 'every player, in seat order',
+        reason: 'every player, in seat order, you in your own seat',
       );
-      expect(tags.where((t) => t.you).map((t) => t.name), [
-        parsed.seats.singleWhere((s) => s.id == parsed.playerId).name,
-      ]);
       expect(find.byType(DeckPile), findsNWidgets(parsed.deck.length));
 
-      expect(
-        find.descendant(
-          of: find.byType(PrimaryButton),
-          matching: find.text('0 of 5 ready'),
-        ),
-        findsOneWidget,
-        reason: 'the count is on the button; who is slow never shows',
-      );
+      _noCount(tester);
+      expect(_done(tester), 0);
       expect(find.byType(ProgressPips), findsNothing);
       expect(_button(tester), TalkCopy.readyToVote);
       expect(_phase(tester), ButtonPhase.ready, reason: 'the one amber');
 
       s.ws.addServerEvent(ContractSamples.map('ws/game/progress_talk'));
       await s.settle(tester);
-      expect(find.text('1 of 5 ready'), findsOneWidget);
+      expect(_done(tester), 1);
+      _noCount(tester);
       await s.close(tester);
     });
 
@@ -155,14 +165,14 @@ void main() {
       await tester.pump();
       expect(_button(tester), CommonCopy.readyDone, reason: 'before an answer');
       expect(_phase(tester), ButtonPhase.on, reason: 'never locked');
-      expect(find.text('1 of 5 ready'), findsOneWidget, reason: 'counted');
+      expect(_done(tester), 1, reason: 'counted');
 
       s.answerPost('/ready/', 'game/ready_talk_off');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 10));
       expect(_button(tester), TalkCopy.readyToVote);
-      expect(find.text('0 of 5 ready'), findsOneWidget);
+      expect(_done(tester), 0);
       expect(s.posts('/ready/'), 1, reason: 'one in flight at a time');
 
       replies.release();
@@ -191,12 +201,12 @@ void main() {
       final fetched = s.meFetches;
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(find.text('1 of 5 ready'), findsOneWidget);
+      expect(_done(tester), 1);
       // The table hears the same count: this phone's own tap, counted once.
       s.ws.addServerEvent(ContractSamples.map('ws/game/progress_talk'));
       await s.settle(tester);
       expect(s.meFetches, fetched, reason: 'the answer confirmed it');
-      expect(find.text('1 of 5 ready'), findsOneWidget, reason: 'not 2');
+      expect(_done(tester), 1, reason: 'not 2');
       expect(_button(tester), CommonCopy.readyDone);
       await s.close(tester);
     });
@@ -231,7 +241,7 @@ void main() {
         held.releaseAll();
         await s.settle(tester);
         expect(s.meFetches, same ? fetched : fetched + 1);
-        expect(find.text('1 of 5 ready'), findsOneWidget, reason: 'not 2');
+        expect(_done(tester), 1, reason: 'not 2');
         await s.close(tester);
       }
     });
@@ -245,7 +255,7 @@ void main() {
       );
       await s.settle(tester);
       expect(_button(tester), CommonCopy.readyDone);
-      expect(find.text('1 of 5 ready'), findsOneWidget);
+      expect(_done(tester), 1);
       expect(s.posts('/ready/'), 0);
       // Tapped again: taken back.
       s.answerPost('/ready/', 'game/ready_talk_off');
@@ -443,41 +453,57 @@ void main() {
   });
 
   group('09 Vote', () {
-    testWidgets('as the vote opens: every other player, none picked; "Pick a '
-        'name"; counts only; the seconds by the deadline', (tester) async {
-      final me = recordedMe('me_voting_unpicked');
-      final s = await ShellSetup.pump(
-        tester,
-        me,
-        clock: _before(me, 14),
-        learned: _everything,
-      );
-      await s.settle(tester);
-      expect(find.byType(VoteScreen), findsOneWidget);
-      expect(find.text(VoteCopy.headline), findsOneWidget);
-      final sky = tester.widget<ClockBanner>(find.byType(ClockBanner));
-      expect(sky.countdown?.secondsNow, 14);
-      final rows = tester.widgetList<VoteSlip>(find.byType(VoteSlip));
-      // Every other player; this phone's own name is never listed.
-      // No one is always the last row.
-      expect(rows.map((r) => r.name), [
-        'Ben',
-        'Cleo',
-        'Dev',
-        'Esme',
-        VoteCopy.noOne,
-      ]);
-      expect(rows.last.noOne, isTrue);
-      expect(rows.any((r) => r.picked), isFalse, reason: 'nothing chosen');
-      expect(_button(tester), VoteCopy.pickName);
-      expect(_phase(tester), ButtonPhase.locked, reason: 'says what unlocks');
-      expect(find.text('0 of 5 voted'), findsOneWidget);
+    testWidgets(
+      'as the vote opens: every other player, none picked; "Pick a '
+      'name"; who voted on the seals of the rows (no count); the seconds by the deadline',
+      (tester) async {
+        final me = recordedMe('me_voting_unpicked');
+        final s = await ShellSetup.pump(
+          tester,
+          me,
+          clock: _before(me, 14),
+          learned: _everything,
+        );
+        await s.settle(tester);
+        expect(find.byType(VoteScreen), findsOneWidget);
+        expect(find.text(VoteCopy.headline), findsOneWidget);
+        final sky = tester.widget<ClockBanner>(find.byType(ClockBanner));
+        expect(sky.countdown?.secondsNow, 14);
+        final rows = tester.widgetList<VoteSlip>(find.byType(VoteSlip));
+        // Every other player; this phone's own name is never listed.
+        // No one is always the last row.
+        expect(rows.map((r) => r.name), [
+          'Ben',
+          'Cleo',
+          'Dev',
+          'Esme',
+          VoteCopy.noOne,
+        ]);
+        expect(rows.last.noOne, isTrue);
+        expect(rows.any((r) => r.picked), isFalse, reason: 'nothing chosen');
+        expect(_button(tester), VoteCopy.pickName);
+        expect(_phase(tester), ButtonPhase.locked, reason: 'says what unlocks');
+        _noCount(tester);
+        expect(_done(tester), 0);
 
-      s.ws.addServerEvent(ContractSamples.map('ws/game/progress_vote'));
-      await s.settle(tester);
-      expect(find.text('1 of 5 voted'), findsOneWidget);
-      await s.close(tester);
-    });
+        s.ws.addServerEvent(
+          withValues(ContractSamples.map('ws/game/progress_vote'), {
+            'pending': [27, 29, 30, 31],
+          }),
+        );
+        await s.settle(tester);
+        expect(_done(tester), 1);
+        expect(
+          tester
+              .widgetList<PlayerSeal>(find.byType(PlayerSeal))
+              .firstWhere((t) => t.state == TagState.done)
+              .name,
+          'Ben',
+        );
+        _noCount(tester);
+        await s.close(tester);
+      },
+    );
 
     testWidgets('pick, then vote: both show on the tap; the vote goes after '
         'the pick; the row is sealed, the others stay; the cue is learned', (
@@ -496,7 +522,7 @@ void main() {
       );
       // Ana settles on Cleo: the recorded pick that names her.
       s.answerPost('/vote/', 'game/vote_repicked');
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await tester.pump();
       expect(_row(tester, sheet.cleo.name).picked, isTrue);
       expect(_button(tester), 'Vote for Cleo');
@@ -506,7 +532,7 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 10));
-      _expectAtRest(tester, '1 of 5 voted');
+      _expectAtRest(tester);
       _expectGivenTo(tester, sheet.cleo.name);
       expect(s.posts('/vote/'), 1, reason: 'the vote waits for the pick');
 
@@ -522,7 +548,7 @@ void main() {
         },
         {'target_player_id': sheet.cleo.id, 'lock': true, 'stage': me['stage']},
       ]);
-      _expectAtRest(tester, '1 of 5 voted');
+      _expectAtRest(tester);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(VoteScreen)),
       );
@@ -530,7 +556,7 @@ void main() {
 
       // A tap on another row after the vote only lifts it: nothing is sent
       // until "Change to".
-      await pressLikeAFinger(tester, find.text(sheet.ben.name));
+      await pressLikeAFinger(tester, voteRow(sheet.ben.name));
       await s.settle(tester);
       expect(s.posts('/vote/'), 2);
       expect(_button(tester), 'Change to Ben');
@@ -543,25 +569,27 @@ void main() {
       final s = await ShellSetup.pump(tester, me, learned: _everything);
       await s.settle(tester);
       _expectGivenTo(tester, sheet.cleo.name);
-      _expectAtRest(tester, '1 of 5 voted');
+      _expectAtRest(tester);
 
       // Tapping the given row changes nothing.
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
-      _expectAtRest(tester, '1 of 5 voted');
+      _expectAtRest(tester);
 
-      await pressLikeAFinger(tester, find.text(sheet.ben.name));
+      await pressLikeAFinger(tester, voteRow(sheet.ben.name));
       await s.settle(tester);
       expect(_row(tester, sheet.ben.name).picked, isTrue);
       expect(_row(tester, sheet.cleo.name).sealed, isTrue, reason: 'still');
       expect(_button(tester), 'Change to Ben');
       expect(_phase(tester), ButtonPhase.ready);
       // Back on the given row: the change is let go, nothing sent.
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
-      _expectAtRest(tester, '1 of 5 voted');
+      _expectAtRest(tester);
       expect(s.posts('/vote/'), 0);
 
+      await tester.ensureVisible(find.text(VoteCopy.noOne));
+      await tester.pumpAndSettle();
       await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
       await s.settle(tester);
       expect(_button(tester), 'Change to no one');
@@ -569,9 +597,9 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       _expectGivenTo(tester, VoteCopy.noOne);
-      _expectAtRest(tester, '2 of 5 voted');
+      _expectAtRest(tester);
 
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       expect(_button(tester), 'Change to Cleo');
       s.answerPost('/vote/', 'game/vote_moved');
@@ -590,6 +618,8 @@ void main() {
       final s = await ShellSetup.pump(tester, me, learned: _everything);
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_picked_no_one');
+      await tester.ensureVisible(find.text(VoteCopy.noOne));
+      await tester.pumpAndSettle();
       await pressLikeAFinger(tester, find.text(VoteCopy.noOne));
       await s.settle(tester);
       expect(_row(tester, VoteCopy.noOne).picked, isTrue);
@@ -621,10 +651,10 @@ void main() {
       final first = seat('vote_picked');
       final other = seat('vote_repicked');
       s.answerPost('/vote/', 'game/vote_picked');
-      await pressLikeAFinger(tester, find.text(first.name));
+      await pressLikeAFinger(tester, voteRow(first.name));
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_repicked');
-      await pressLikeAFinger(tester, find.text(other.name));
+      await pressLikeAFinger(tester, voteRow(other.name));
       await s.settle(tester);
       expect(_row(tester, other.name).picked, isTrue);
       expect(_row(tester, first.name).picked, isFalse);
@@ -642,7 +672,7 @@ void main() {
 
       s = await ShellSetup.pump(tester, recordedMe('me_voting_locked'));
       await s.settle(tester);
-      _expectAtRest(tester, '1 of 5 voted');
+      _expectAtRest(tester);
       _expectGivenTo(tester, sheet.cleo.name);
       expect(s.posts('/vote/'), 0);
       await s.close(tester);
@@ -650,7 +680,7 @@ void main() {
       s = await ShellSetup.pump(tester, recordedMe('me_voting_no_one'));
       await s.settle(tester);
       _expectGivenTo(tester, VoteCopy.noOne);
-      _expectAtRest(tester, '2 of 5 voted');
+      _expectAtRest(tester);
       await s.close(tester);
 
       s = await ShellSetup.pump(tester, recordedMe('me_voting_no_one_picked'));
@@ -670,7 +700,7 @@ void main() {
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_after_reveal', status: 409);
       final fetched = s.meFetches;
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
       expect(find.text(BannerCopy.tryAgain), findsNothing);
@@ -711,7 +741,7 @@ void main() {
       );
       await s.settle(tester);
       s.answerPost('/vote/', 'game/vote_invalid_target', status: 400);
-      await pressLikeAFinger(tester, find.text(sheet.cleo.name));
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
       await s.settle(tester);
       expect(_button(tester), VoteCopy.pickName);
       expect(find.text(BannerCopy.tryAgain), findsNothing);
@@ -742,6 +772,11 @@ void main() {
       const height = 844.0;
       {
         final size = '${width.toInt()} x ${height.toInt()}, text x$scale';
+        // Ten long names on the narrowest phone are more than the board
+        // holds: it scrolls there, and its end comes into view whole. Held,
+        // My night takes the deck's place, nothing faded; where it is more
+        // than that room, the night scrolls too, nothing cut.
+        final scrolls = width < 360 && label != 'five';
         Future<ShellSetup> pump(WidgetTester tester) async {
           tester.view.physicalSize = Size(width, height);
           tester.view.devicePixelRatio = 1;
@@ -775,7 +810,9 @@ void main() {
         }
 
         testWidgets('$label, $size: held, the card\'s words are all above '
-            'the note, on the board', (tester) async {
+            'the note, on the board (scrolling where the board does)', (
+          tester,
+        ) async {
           final s = await pump(tester);
           final finger = await holdDown(tester, find.byType(SealedNote));
           final count = tester.getRect(find.byType(SealedNote)).top;
@@ -784,45 +821,57 @@ void main() {
             matching: find.byType(RichText),
           );
           expect(words, findsWidgets);
-          for (final element in words.evaluate()) {
-            final rect = tester.getRect(
-              find.byElementPredicate((e) => e == element),
-            );
-            expect(rect.bottom, lessThanOrEqualTo(count));
-          }
-          expect(faded(), isFalse);
-          await finger.up();
-          await s.close(tester);
-        });
-
-        testWidgets('$label, $size: put away, every pile of the deck and '
-            'every name tag is whole above the note, none faded', (
-          tester,
-        ) async {
-          final s = await pump(tester);
-          final count = tester.getRect(find.byType(SealedNote)).top;
-          final chips = find.byWidgetPredicate(
-            (w) => w is DeckPile || w is NameTag,
-          );
-          final parsed = GameMe.fromJson(me());
-          expect(
-            chips,
-            findsNWidgets(parsed.deck.length + parsed.seats.length),
-          );
-          // Ten long names on the narrowest phone are more than the board
-          // holds: it scrolls there, and its end comes into view whole.
-          final scrolls = width < 360 && label != 'five';
-          if (scrolls) {
-            await tester.drag(find.byType(SquareBoard), const Offset(0, -3000));
-            await tester.pumpAndSettle();
-            final last = tester.getRect(find.byType(NameTag).last);
-            expect(last.bottom, lessThanOrEqualTo(count));
+          // The night scrolls only where it is more than its room: then
+          // nothing in it is cut; else every word is above the note.
+          final nightScrolls = find
+              .descendant(
+                of: find.byType(NightStoryView),
+                matching: find.byType(FadingScroll),
+              )
+              .evaluate()
+              .isNotEmpty;
+          if (nightScrolls) {
+            expect(truncatedText(tester), isEmpty);
           } else {
-            for (final element in chips.evaluate()) {
+            for (final element in words.evaluate()) {
               final rect = tester.getRect(
                 find.byElementPredicate((e) => e == element),
               );
               expect(rect.bottom, lessThanOrEqualTo(count));
+            }
+            expect(faded(), isFalse, reason: 'held, the whole night shows');
+          }
+          await finger.up();
+          await s.close(tester);
+        });
+
+        testWidgets('$label, $size: put away, every pile of the deck is '
+            'whole above the note and every seal whole between the note '
+            'and the button, none faded', (tester) async {
+          final s = await pump(tester);
+          final note = tester.getRect(find.byType(SealedNote));
+          final button = tester.getRect(find.byType(PrimaryButton).last);
+          final parsed = GameMe.fromJson(me());
+          expect(find.byType(DeckPile), findsNWidgets(parsed.deck.length));
+          expect(find.byType(PlayerSeal), findsNWidgets(parsed.seats.length));
+          for (final element in find.byType(PlayerSeal).evaluate()) {
+            final rect = tester.getRect(
+              find.byElementPredicate((e) => e == element),
+            );
+            expect(rect.top, greaterThanOrEqualTo(note.bottom));
+            expect(rect.bottom, lessThanOrEqualTo(button.top));
+          }
+          if (scrolls) {
+            await tester.drag(find.byType(SquareBoard), const Offset(0, -3000));
+            await tester.pumpAndSettle();
+            final last = tester.getRect(find.byType(DeckPile).last);
+            expect(last.bottom, lessThanOrEqualTo(note.top));
+          } else {
+            for (final element in find.byType(DeckPile).evaluate()) {
+              final rect = tester.getRect(
+                find.byElementPredicate((e) => e == element),
+              );
+              expect(rect.bottom, lessThanOrEqualTo(note.top));
             }
             expect(faded(), isFalse);
           }

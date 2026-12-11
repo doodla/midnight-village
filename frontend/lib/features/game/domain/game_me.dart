@@ -270,7 +270,7 @@ class GameMe {
   /// This phone's own flag at the look and the talk; null elsewhere.
   final bool? ready;
 
-  /// Counts at the look, talk and vote; null elsewhere.
+  /// Counts and who is pending at the look, talk and vote; null elsewhere.
   final StageProgress? progress;
 
   /// In the vote: the player ids this phone may vote for, in seat order
@@ -355,8 +355,8 @@ class GameMe {
       : _with(report: later.report, nightResultCount: later.nightResultCount);
 
   /// With this phone's [ready] flag as tapped, and the count with it: the
-  /// table's count shows this phone's own tap at once, then the server's
-  /// number (a count is only ever moved against the `ready` of its own
+  /// table's count and who is pending show this phone's own tap at once, then
+  /// the server's (a count is only ever moved against the `ready` of its own
   /// `/me/`, so the server's counting it is never added twice).
   GameMe withReady(bool ready) =>
       _with(ready: ready, progress: _counted(this.ready ?? false, ready));
@@ -371,7 +371,11 @@ class GameMe {
   StageProgress? _counted(bool was, bool now) {
     final counts = progress;
     if (counts == null || was == now) return counts;
-    return counts.moved(now ? 1 : -1);
+    return counts.marked(
+      playerId,
+      done: now,
+      seatOrder: [for (final seat in seats) seat.id],
+    );
   }
 
   /// With what a tap's answer says the server stored: this phone's [ready] or

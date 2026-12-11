@@ -29,6 +29,7 @@ from apps.core.wire import wire_time
 from apps.onuw import night_flow, night_window, recovery
 from apps.onuw.engine.validation import validate_onuw_settings
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.pending import all_but, seated
 from tests.onuw.stages import current_stage, staged
 from tests.onuw.test_night_windows import Night
 from tests.onuw.test_presence import connect, drop, fire_grace
@@ -145,7 +146,14 @@ class TestTheStage:
         assert night.windows_opened() == []
         assert night.prompt("seer") is None
         assert night.broadcasts("progress") == [
-            {"type": "progress", "stage": "look", "done": 0, "needed": 5}
+            {
+                "type": "progress",
+                "stage": "look",
+                "done": 0,
+                "needed": 5,
+                "pending": all_but(night),
+                "gone": [],
+            }
         ]
         delays = [d for d, _ in look_timers(night)]
         assert delays == [30]
@@ -162,7 +170,13 @@ class TestTheStage:
             assert body["phase"] == "night"
             assert body["current_wave"] == 0
             assert body["deadline"] == wire_time(night.game.phase_deadline)
-            assert body["progress"] == {"stage": "look", "done": 1, "needed": 5}
+            assert body["progress"] == {
+                "stage": "look",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "wolf"),
+                "gone": [],
+            }
             assert body["action_prompt"] is None
             assert body["ready"] is (name == "wolf")
             assert body["night_results"] == []
@@ -279,6 +293,8 @@ class TestTheStage:
             "stage": "talk",
             "done": 0,
             "needed": 5,
+            "pending": all_but(night),
+            "gone": [],
         }
 
 
@@ -298,6 +314,8 @@ class TestDroppedPhones:
             "stage": "look",
             "done": 3,
             "needed": 4,
+            "pending": seated(night, "villager"),
+            "gone": seated(night, "robber"),
         }
 
         look(night, "villager")
@@ -345,7 +363,14 @@ class TestDroppedPhones:
         fire_grace(night, "robber")
 
         assert night.broadcasts("progress") == [
-            {"type": "progress", "stage": "look", "done": 1, "needed": 4}
+            {
+                "type": "progress",
+                "stage": "look",
+                "done": 1,
+                "needed": 4,
+                "pending": all_but(night, "robber", "wolf"),
+                "gone": seated(night, "robber"),
+            }
         ]
 
     def test_a_phone_coming_back_is_counted_again(self, looking) -> None:
@@ -358,7 +383,14 @@ class TestDroppedPhones:
         connect(night, "robber")
 
         assert night.broadcasts("progress") == [
-            {"type": "progress", "stage": "look", "done": 3, "needed": 5}
+            {
+                "type": "progress",
+                "stage": "look",
+                "done": 3,
+                "needed": 5,
+                "pending": seated(night, "robber", "villager"),
+                "gone": [],
+            }
         ]
         assert night.refresh().current_wave == 0
 
@@ -670,9 +702,21 @@ class TestTheDealThroughTheApi:
         assert (game.phase, game.current_wave) == (Phase.NIGHT, 0)
         assert (f"{game.id}:look", 30, "card_look") in scheduled
         assert [k for k, _, _ in scheduled if k.startswith(f"{game.id}:wave")] == []
+        everyone = list(
+            PlayerRole.objects.filter(game=game)
+            .order_by("seat", "user_id")
+            .values_list("user_id", flat=True)
+        )
         assert (
             f"game_{game.id}",
-            {"type": "progress", "stage": "look", "done": 0, "needed": 5},
+            {
+                "type": "progress",
+                "stage": "look",
+                "done": 0,
+                "needed": 5,
+                "pending": everyone,
+                "gone": [],
+            },
         ) in sent
         # Every player's /me/ is the same shape, whatever they were dealt.
         bodies = [

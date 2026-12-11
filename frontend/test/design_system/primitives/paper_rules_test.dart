@@ -293,8 +293,9 @@ class PaperPieceFacts {
     this.fill,
     this.shadowed,
     this.shape,
-    this.words,
-  );
+    this.words, {
+    this.ground,
+  });
 
   final PaperPart part;
   final Rect rect;
@@ -302,6 +303,9 @@ class PaperPieceFacts {
   final bool shadowed;
   final ShapeBorder? shape;
   final List<Color> words;
+
+  /// The ground under this piece where it sits, when it is a piece.
+  final Color? ground;
 
   @override
   String toString() => '$part at $rect';
@@ -382,6 +386,7 @@ List<PaperPieceFacts> piecesOf(WidgetTester tester) {
         (decoration.shadows ?? const []).isNotEmpty,
         decoration.shape,
         words,
+        ground: element.ground.ground,
       ),
     );
   }
@@ -394,8 +399,9 @@ double contrast(Color a, Color b) {
   return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
 }
 
-/// The faults of [pieces] lying on [ground]: a piece that does not stand off
-/// what is under it, has no shadow, or whose words are under 4.5:1.
+/// The faults of [pieces] lying on their own ground ([ground] when unknown):
+/// a piece that does not stand off what is under it, has no shadow, or whose
+/// words are under 4.5:1.
 List<String> separationFaults(
   List<PaperPieceFacts> pieces,
   Color ground,
@@ -422,7 +428,7 @@ List<String> separationFaults(
               ? o
               : best,
         );
-    final on = under?.fill ?? ground;
+    final on = under?.fill ?? p.ground ?? ground;
     final ratio = contrast(p.fill, on);
     if (ratio < 1.25) {
       faults.add('$p is ${ratio.toStringAsFixed(2)}:1 on ${under ?? 'ground'}');

@@ -121,6 +121,7 @@ class ScreenFrame extends StatelessWidget {
     this.actionGap = Space.mdPlus,
     this.fitsHeight = false,
     this.minBodyHeight,
+    this.foot,
     this.backdrop,
     this.dress,
     this.mood,
@@ -185,6 +186,11 @@ class ScreenFrame extends StatelessWidget {
   /// slot and the body scroll together, the body at this height, rather
   /// than overflow.
   final double? minBodyHeight;
+
+  /// With [minBodyHeight]: drawn under the body and never scrolled with it,
+  /// so where the slot and the body scroll together the button on it stays
+  /// on the screen (08 and 09's cobbles, `SquareFoot`).
+  final Widget? foot;
 
   /// Drawn on the ground behind everything, never taking a touch (the
   /// scanner's faint village, `FaintArt`).
@@ -356,6 +362,17 @@ class ScreenFrame extends StatelessWidget {
               padding: padded.copyWith(top: layout.bodyTop + safeTop),
               child: body,
             )
+          else if (fitsHeight && minBodyHeight != null)
+            _slotThenLeast(
+              context,
+              colors,
+              slot,
+              Padding(
+                padding: padded.copyWith(top: under),
+                child: body,
+              ),
+              under,
+            )
           else
             _slotThenBody(
               slot,
@@ -371,22 +388,22 @@ class ScreenFrame extends StatelessWidget {
         padding: padded.copyWith(top: under),
         child: body,
       );
+      final least = _slotThenLeast(context, colors, slot, rest, under);
       return _frame(
         context,
         colors,
         Padding(
           padding: EdgeInsets.only(bottom: bottom),
-          child: LayoutBuilder(
-            builder: (context, box) => _ScrollBody(
-              fadeTo: _fade(context, colors),
-              bottom: 0,
-              child: _SlotThenRest(
-                viewport: box.maxHeight,
-                minRest: minBodyHeight! + under,
-                children: [slot, rest],
-              ),
+          child: switch (foot) {
+            null => least,
+            final foot => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: least),
+                Padding(padding: padded, child: foot),
+              ],
             ),
-          ),
+          },
         ),
       );
     } else if (slot != null) {
@@ -424,6 +441,26 @@ class ScreenFrame extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: actionGap,
     children: actions,
+  );
+
+  /// The [slot], and under it [rest] given what is left under the slot but
+  /// at least [minBodyHeight]: where that is more, the two scroll together.
+  Widget _slotThenLeast(
+    BuildContext context,
+    Ground colors,
+    Widget slot,
+    Widget rest,
+    double under,
+  ) => LayoutBuilder(
+    builder: (context, box) => _ScrollBody(
+      fadeTo: _fade(context, colors),
+      bottom: 0,
+      child: _SlotThenRest(
+        viewport: box.maxHeight,
+        minRest: minBodyHeight! + under,
+        children: [slot, rest],
+      ),
+    ),
   );
 
   /// The [slot], and under it [rest]: a body that sizes itself to the

@@ -3,7 +3,9 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
@@ -50,8 +52,36 @@ final List<PartSample> talkPartsCatalogue = [
   ),
   PartSample(
     'NameTag',
+    PartState.locked,
+    (c) => const NameTag(name: 'Rosa Maria', token: TokenId.key, gone: true),
+  ),
+  PartSample(
+    'PlayerSeal',
+    PartState.rest,
+    (c) => PlayerSeal(
+      name: 'Ana',
+      token: TokenId.crow,
+      state: TagState.pending,
+      onTap: () {},
+    ),
+  ),
+  PartSample(
+    'PlayerSeal',
     PartState.picked,
-    (c) => const NameTag(name: 'Rosa Maria', token: TokenId.key, you: true),
+    (c) => const PlayerSeal(
+      name: 'Ben',
+      token: TokenId.hare,
+      state: TagState.done,
+    ),
+  ),
+  PartSample(
+    'PlayerSeal',
+    PartState.locked,
+    (c) => const PlayerSeal(
+      name: 'Rosa Maria',
+      token: TokenId.key,
+      state: TagState.gone,
+    ),
   ),
   // The vote's board (09) shares the square's parts.
   PartSample(

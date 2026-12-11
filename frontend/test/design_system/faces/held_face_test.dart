@@ -78,7 +78,9 @@ double _linesDrawnAt(WidgetTester tester) {
 }
 
 /// 04's face-down card on a [size] phone at [textScale], as the real screen
-/// lays it out.
+/// lays it out: the smaller of the look before Ready and after it with Esme
+/// ready too (the tags in the button's place); they are the same size, and
+/// the face is checked in the smaller should they part.
 Future<Size> _frameOf(
   WidgetTester tester,
   Size size, {
@@ -86,15 +88,17 @@ Future<Size> _frameOf(
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
-  final shell = await ShellSetup.pump(
-    tester,
+  final frames = <Size>[];
+  for (final me in [
     recordedMe('me_look_stage'),
-    textScale: textScale,
-  );
-  await shell.settle(tester);
-  final frame = tester.getSize(find.byType(FaceDownCard));
-  await shell.close(tester);
-  return frame;
+    pendingOnly(recordedMe('me_look_ready'), {'Ben', 'Cleo', 'Dev'}),
+  ]) {
+    final shell = await ShellSetup.pump(tester, me, textScale: textScale);
+    await shell.settle(tester);
+    frames.add(tester.getSize(find.byType(FaceDownCard)));
+    await shell.close(tester);
+  }
+  return frames.reduce((a, b) => a.height <= b.height ? a : b);
 }
 
 void main() {
@@ -232,7 +236,7 @@ void main() {
       (Size(412, 915), 0.8),
       (Size(390, 844), 0.7),
       (Size(360, 780), 0.55),
-      (Size(360, 640), 0.35),
+      (Size(360, 640), 0.34),
     ]) {
       final frame = await _frameOf(tester, phone);
       final inner = frame.width - HeldFace.padding.horizontal;

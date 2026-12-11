@@ -20,6 +20,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.onuw.models import Game, Phase, PlayerRole
+from tests.onuw.pending import all_but
 from tests.onuw.stages import current_stage
 from tests.onuw.test_lock_in_voting import (
     fire_voting_deadline,
@@ -68,11 +69,22 @@ class TestAVoteForNoOne:
             "status": "submitted",
             "target_player_id": None,
             "locked": True,
-            "progress": {"stage": "vote", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "vote",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "wolf"),
+                "gone": [],
+            },
         }
         assert villager.data == {
             **wolf.data,
-            "progress": {**wolf.data["progress"], "done": 2},
+            "progress": {
+                **wolf.data["progress"],
+                "done": 2,
+                "pending": all_but(night, "wolf", "villager"),
+                "gone": [],
+            },
         }
         assert held(night, "wolf") == (None, True, True)
         assert me(night, "wolf")["my_vote"] == {
@@ -196,7 +208,13 @@ class TestAGivenVoteMoves:
             "status": "submitted",
             "target_player_id": wolf,
             "locked": True,
-            "progress": {"stage": "vote", "done": 1, "needed": 5},
+            "progress": {
+                "stage": "vote",
+                "done": 1,
+                "needed": 5,
+                "pending": all_but(night, "robber"),
+                "gone": [],
+            },
         }
         assert held(night, "robber") == (wolf, False, True)
         assert for_no_one(night, "robber", given=True).status_code == 200

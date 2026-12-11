@@ -16,6 +16,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from apps.core.practice import is_practice
 from apps.onuw import presence
 
 from . import basics, turns
@@ -27,6 +28,10 @@ from .protocol import (
 
 logger = logging.getLogger(__name__)
 
+# Where a dropped phone's grace period running out changes what the table sees
+# (the count and who is pending), and may end the stage.
+GRACE_PHASES = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING)
+
 
 def _progress(
     game: Game,
@@ -34,18 +39,27 @@ def _progress(
     is_done: Callable[[PlayerRole], bool],
     prs: list[PlayerRole] | None = None,
 ) -> dict[str, Any]:
-    """``{"stage", "done", "needed"}``: ``needed`` is the players not gone past the
-    grace period, ``done`` how many of them ``is_done``. Counts only: never who.
-    ``prs``: the game's rows as ``_player_roles`` read them, when the caller has."""
+    """``{"stage", "done", "needed", "pending", "gone"}``: ``needed`` is the players not
+    gone past the grace period, ``done`` how many of them ``is_done``, ``pending`` the
+    ids of the others in seat order, practice players left out, ``gone`` the ids of
+    those who left (past the grace) in seat order. Everyone looks, readies and votes,
+    so who is pending tells nothing of a card or a vote, and leaving is seen by the
+    whole table; the night has no progress at all. ``prs``: the game's rows as ``_player_roles`` read them (seat
+    order, ``user`` loaded), when the caller has."""
     if prs is None:
         prs = _player_roles(game)
     grace = _grace_seconds(game)
     now = timezone.now()
-    present = [pr for pr in prs if not _is_gone(pr, grace, now)]
+    gone = {pr.user_id for pr in prs if _is_gone(pr, grace, now)}
+    present = [pr for pr in prs if pr.user_id not in gone]
     return {
         "stage": stage,
         "done": sum(1 for pr in present if is_done(pr)),
         "needed": len(present),
+        "pending": [
+            pr.user_id for pr in present if not is_done(pr) and not is_practice(pr.user)
+        ],
+        "gone": [pr.user_id for pr in prs if pr.user_id in gone],
     }
 
 
@@ -94,8 +108,9 @@ def _pr_connected(pr: PlayerRole) -> bool:
 
 
 def _player_roles(game: Game) -> list[PlayerRole]:
-    """The game's PlayerRoles with ``is_connected`` set (one extra query)."""
-    return presence.annotate(list(game.player_roles.all()), game.id)
+    """The game's PlayerRoles in seat order, ``user`` loaded, with ``is_connected``
+    set (one extra query)."""
+    return presence.annotate(list(game.player_roles.select_related("user")), game.id)
 
 
 def _seconds_disconnected(pr: PlayerRole, now: Any) -> float | None:
@@ -200,7 +215,7 @@ def _grace_timer_plan(
     timer cannot leave the game waiting for someone it has stopped waiting for.
     """
     grace = _grace_seconds(game)
-    if grace <= 0 or game.phase not in (Phase.NIGHT, Phase.VOTING):
+    if grace <= 0 or game.phase not in GRACE_PHASES:
         return []
     now = timezone.now()
     plan: list[tuple[int, float]] = []
@@ -219,7 +234,7 @@ def _grace_timer_plan(
 def _schedule_grace_timers_after_commit(game: Game) -> None:
     """Time the grace period of every player who is already disconnected.
 
-    Used when voting opens: a phone that dropped during the talk had no timer.
+    Used when voting opens, so the vote times every phone still away.
     """
     prs = list(game.player_roles.filter(disconnected_at__isnull=False))
     for user_id, delay in _grace_timer_plan(game, prs, include_expired=False):

@@ -4,13 +4,18 @@
 // hides; the first hold is the ack. Nothing on it at rest tells a role that
 // woke from one that slept: the seal stirs for the unlearned hold alone.
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
+import 'package:midnight_village/design_system/primitives/paper_light.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/you_seal.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
@@ -21,6 +26,8 @@ import 'package:midnight_village/features/game/presentation/shell/talk_square.da
     show MyNightPanel;
 
 import '../../../helpers/component_sheet.dart' show holdDown;
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/same_for_every_role.dart';
 import '../../../helpers/screen_sweep.dart' show sweepSizes;
@@ -33,9 +40,34 @@ final _talks = recordedRoles('me_discussion_');
 /// A role the server gives no night results: it slept.
 const _slept = 'me_discussion_choose_villager';
 
-void _answerAck(ShellSetup s) => s
-  ..answerPost('/night-results/seen/', 'game/night_results_seen')
-  ..answerPost('/ready/', 'game/ready_talk');
+/// The night's ack as recorded, and "Ready to vote" answered as this phone
+/// would hear it: done, with every other seat still to go but those its
+/// `/me/` says left.
+void _answerAck(ShellSetup s) {
+  s.answerPost('/night-results/seen/', 'game/night_results_seen');
+  final me = s.me['player_id'];
+  final gone =
+      (s.me['progress'] as Map<String, dynamic>?)?['gone'] as List? ?? const [];
+  final seats = [
+    for (final p in s.me['players'] as List)
+      if (!gone.contains(p['player_id'])) p['player_id'],
+  ];
+  final ready = ContractSamples.map('http/game/ready_talk');
+  final progress = ready['progress'] as Map<String, dynamic>;
+  s.http.answer('POST', '/onuw/games/${s.gameId}/ready/', {
+    ...ready,
+    'progress': {
+      ...progress,
+      'done': 1,
+      'needed': seats.length,
+      'pending': [
+        for (final id in seats)
+          if (id != me) id,
+      ],
+      'gone': gone,
+    },
+  });
+}
 
 void _expectSealed(String why) {
   expect(find.byType(NightStoryView), findsNothing, reason: why);
@@ -71,14 +103,19 @@ final _sealed = SameForEveryRole(
       drawnFor: (w) => w is ArtPicture ? w.image.path : null,
     ),
     'their seat': Volatile(
-      'the player\'s own name tag carries their seal: whose phone it is, '
-      'where they sit at the table',
+      'the player\'s own seal, stamped to green wax once they are ready, '
+      'sits in their seat: whose phone it is, where they sit at the table',
       read: () {
         final me = _talkAt(_talk)?.me;
         return me?.seats.where((s) => s.id == me.playerId).firstOrNull?.name;
       },
-      drawnFor: (w) => w is NameTag ? w.name : null,
-      shownBy: (w) => w is YouSeal,
+      drawnFor: (w) => w is PlayerSeal ? w.name : null,
+      // Stamped, the whole seal is masked: where it sits differs by seat, not role.
+      shownBy: (w) =>
+          w is YouSeal || w is WaxSeal || (w is SealTurn && w.sealed),
+      cast: (e) => e.widget is SealTurn
+          ? _reach(e.ground.elevation.selected.litBy(e), PaperPiece.lift)
+          : EdgeInsets.zero,
     ),
   },
   noHold: const {
@@ -87,6 +124,22 @@ final _sealed = SameForEveryRole(
         '(held by the tests above)',
   },
 );
+
+/// How far a paper lifted by [lift] and casting [shadows] paints past its
+/// place.
+EdgeInsets _reach(List<BoxShadow> shadows, Offset lift) {
+  var reach = EdgeInsets.only(top: -lift.dy);
+  for (final s in shadows) {
+    final blur = s.blurRadius + s.spreadRadius;
+    reach = EdgeInsets.fromLTRB(
+      math.max(reach.left, blur - s.offset.dx),
+      math.max(reach.top, blur - s.offset.dy),
+      math.max(reach.right, blur + s.offset.dx),
+      math.max(reach.bottom, blur + s.offset.dy),
+    );
+  }
+  return reach;
+}
 
 /// A large phone (412 wide), so the board's plan is a large phone's.
 final _phone = sweepSizes.firstWhere((s) => s.width == 412);

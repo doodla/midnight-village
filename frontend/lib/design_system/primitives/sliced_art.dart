@@ -396,6 +396,9 @@ class BoardFrame extends StatelessWidget {
 
   final Widget child;
 
+  /// The room the frame takes round its child, dressed up (plain: none).
+  static EdgeInsets get ends => SliceArt.frame.ends;
+
   @override
   Widget build(BuildContext context) {
     final ends = SliceArt.frame.ends;

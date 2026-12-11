@@ -37,6 +37,20 @@ Future<Map<String, dynamic>> _staged(
   );
 }
 
+/// The ids of [who] in seat order, as `progress.pending` lists them.
+Future<List<int>> _seated(LiveTable t, List<DebugPlayer> who) async {
+  final ids = {for (final p in who) p.userId};
+  final seats =
+      ((await t.me(who.first))['players'] as List)
+          .cast<Map<String, dynamic>>()
+          .toList()
+        ..sort((a, b) => (a['seat'] as int).compareTo(b['seat'] as int));
+  return [
+    for (final s in seats)
+      if (ids.contains(s['player_id'])) s['player_id'] as int,
+  ];
+}
+
 /// API runner: the look stage, the choose night (a plain table
 /// and a Doppelganger table), lock-in voting, ready to vote and the automatic
 /// deck, through the real server over real HTTP and real WebSockets.
@@ -98,7 +112,13 @@ void main() {
       final stage = await t.me(alice);
       expect(stage['phase'], 'night');
       expect(stage['current_wave'], 0);
-      expect(stage['progress'], {'stage': 'look', 'done': 0, 'needed': 5});
+      expect(stage['progress'], {
+        'stage': 'look',
+        'done': 0,
+        'needed': 5,
+        'pending': await _seated(t, players),
+        'gone': [],
+      });
       expect(stage['action_prompt'], isNull);
       await expectLater(
         _staged(t, alice, 'ready', {'ready': false}),
@@ -224,6 +244,8 @@ void main() {
         'stage': 'talk',
         'done': 0,
         'needed': 5,
+        'pending': await _seated(t, players),
+        'gone': [],
       });
       for (final p in [alice, bob, cara, dan]) {
         await _staged(t, p, 'ready', {'ready': true});
@@ -288,17 +310,26 @@ void main() {
             where: (e) => e['stage'] == 'vote',
             timeout: eventTimeout,
           );
+      final notAlice = await _seated(t, [bob, cara, dan, eve]);
       expect(progress, {
         'type': 'progress',
         'stage': 'vote',
         'done': 1,
         'needed': 5,
+        'pending': notAlice,
+        'gone': [],
       });
       expect(await vote(alice, cara), {
         'status': 'submitted',
         'target_player_id': cara.userId,
         'locked': true,
-        'progress': {'stage': 'vote', 'done': 1, 'needed': 5},
+        'progress': {
+          'stage': 'vote',
+          'done': 1,
+          'needed': 5,
+          'pending': notAlice,
+          'gone': [],
+        },
       });
       final voteStage = (await t.me(alice))['stage'] as String;
       for (final p in [bob, dan, eve, cara]) {

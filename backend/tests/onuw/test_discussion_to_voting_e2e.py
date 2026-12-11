@@ -217,12 +217,13 @@ class TestDiscussionToVotingE2E:
                 format="json",
             )
 
-        # Another player's /me/ shows the count, never who voted or for whom
+        # Another player's /me/ shows the count and who is pending, never for whom
         client.force_authenticate(user=users["p2"])
         response = client.get(me_url)
         assert response.status_code == status.HTTP_200_OK
         assert response.data["my_vote"] is None
         assert response.data["progress"]["done"] == 1
+        assert voter.id not in response.data["progress"]["pending"]
         assert response.data["deadline"] is None
         for player in response.data["players"]:
             assert set(player) == {"player_id", "display_name", "token", "seat"}

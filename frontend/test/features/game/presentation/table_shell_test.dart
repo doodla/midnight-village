@@ -9,7 +9,9 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/player_seal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
@@ -34,6 +36,12 @@ String _button(WidgetTester tester) =>
 
 ButtonPhase _phase(WidgetTester tester) =>
     tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase;
+
+/// How many of the players' seals are stamped done.
+int _done(WidgetTester tester) => tester
+    .widgetList<PlayerSeal>(find.byType(PlayerSeal))
+    .where((seal) => seal.state == TagState.done)
+    .length;
 
 /// The first hold of My night acknowledges the night: that POST is
 /// answered.
@@ -261,14 +269,16 @@ void main() {
 
   group('04 Your card', () {
     testWidgets('"Ready" is locked until the card has been turned, and open '
-        'the moment it is; the hold shows the role text; the pips count who '
-        'has looked, never who', (tester) async {
+        'the moment it is; the hold shows the role text; every seal is still '
+        'to go, and no count beside them', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_stage'));
       await s.settle(tester);
       expect(find.text(CardCopy.headline), findsOneWidget);
       expect(_button(tester), CardCopy.readyLocked);
       expect(_phase(tester), ButtonPhase.locked);
-      expect(find.text('0 of 5 ready'), findsOneWidget);
+      expect(find.byType(PlayerSeal), findsNWidgets(5));
+      expect(_done(tester), 0);
+      expect(find.text('0 of 5 ready'), findsNothing);
       // First game: the plain hold ring.
       expect(find.text(CommonCopy.hold), findsOneWidget);
 
@@ -322,14 +332,14 @@ void main() {
       replies.releaseAll();
       await s.settle(tester);
       expect(_button(tester), CommonCopy.readyDone);
-      // This phone's own Ready is counted at once; then the server's count,
-      // read with this phone's flag from one /me/ (the event, arriving
-      // before that is confirmed, fetches it): still one, never two.
-      expect(find.text('1 of 5 ready'), findsOneWidget);
+      // This phone's own Ready stamps its seal at once; then the server's
+      // pending, read with this phone's flag from one /me/ (the event,
+      // arriving before that is confirmed, fetches it): still one, never two.
+      expect(_done(tester), 1);
       s.answerMe(recordedMe('me_look_ready'));
       s.ws.addServerEvent(ContractSamples.map('ws/game/progress_look'));
       await s.settle(tester);
-      expect(find.text('1 of 5 ready'), findsOneWidget);
+      expect(_done(tester), 1);
       expect(_button(tester), CommonCopy.readyDone);
       await s.close(tester);
     });

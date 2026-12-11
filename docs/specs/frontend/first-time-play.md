@@ -25,8 +25,28 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    sizes, but keep the serif names"); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
    true or is read to follow the game is in full ink (playtest, 21 November 2026: "small and pale"). Counts a step
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
-8. **No naming in progress.** No copy names a player with presence, progress, readiness or a vote before the count.
-   Progress is "{d} of {n}" with plain pips: no tokens, no names.
+8. **Who is pending, never what.** Progress is "{d} of {n}" with plain pips, and at the look, the talk and the vote
+   every player's seal says who is still pending, the same on every phone (owner, 8 December 2026: "where
+   readying is a thing or voting. I need everyone to know who's pending"; spec #405; owner, 10 December 2026: "I
+   think just show the seals and show on tap"). The shelf shows a seal for every player, never a name
+   (`PlayerSeal`, `TagState`): a player still to go is an unpressed seal, a raised disc of bone paper with their
+   sigil in ink; a player who is done is stamped in place to green wax with the sigil (`PaperParts.doneWax`;
+   owner, 10 December 2026, on red wax: "red feels like something is wrong"), in 250 ms (`Motion.stamp`) with a
+   small squash, no slide; a player who left while the table waited (`progress.gone`, on every phone alike) is the
+   disc torn and grey (`PaperParts.gonePaper`), no word on the shelf. Every seal is one size in every state, so nothing reflows as
+   one turns. Yours turns the same, in its own seat (the rows fall alike on every phone, so nothing on them says
+   whose phone it is or what its night was: `talk_opens_sealed_test.dart`), and the button says it was you: a
+   bare check and its word on the cobbles, never in the navy plate, which only means "not yet". Nothing idles or
+   vibrates. A tap on any seal shows that player's name above it, a name tag (`NameTag`, never cut), for about two
+   seconds (`Motion.glance`) or until the next tap, one at a time; for a player who left it says the name and
+   `CommonCopy.left`. The tap sends nothing; the shelf is never shown at night. Each seal takes a finger's room (48)
+   to touch. The seals stand in seat order, the same on every phone, centred on the rows right over the button:
+   one row where it fits, else as many even rows as they need. Their room is set by the number of players and the
+   width alone, from the first frame.
+   Seals or the count, never both: when the server says who is pending the seals say it and
+   `CommonCopy.progress` / `VoteCopy.progress` are not drawn; when it does not, the count says it (08 keeps plain
+   seals). A practice player is done at once. No copy says whom anyone voted for before the end board; the night
+   names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
@@ -198,7 +218,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
-  cards).
+  cards) while the server does not say who is pending; when it does, every player's seal (rule 8) stands in
+  the pips' place instead, on the rows right over the button (`TagShelf`), the button in one place in every state.
+  After Ready the button keeps `CommonCopy.readyDone`. The seals' room is set from the first frame, so the card is
+  one size before Ready and after, and its cream frame hugs it.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: "there's no timer in some stages, even
   though there's one under the hood": a stage the server times is a stage the phone counts down). A table with no
@@ -221,16 +244,21 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **08 Talk**
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: "A. The banner from the other screens"). The night's ground, never the day's.
-- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it. No
-  marks on the tags and no list of who is ready.
+- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count on it only
+  while the server does not say who is ready (rule 8).
+- **Seals:** every player's seal (rule 8) stands on the cobbles, on the rows right over the button, never in
+  the board. Where the board holds more than the phone leaves (large text on a 360 phone), the band and board
+  scroll together and the cobbles stay put.
 - **Opening (owner, 29 November 2026: "Hide it until I hold"):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
   (owner, 23 November 2026: "The 'My night' thing seems like it floats: depending on where I tap it, it shows up in a
-  different spot"). Nothing about it vibrates.
+  different spot"). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
+  order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
-  names outrank the rail: with no room it is not drawn at rest.
+  names outrank the rail: with no room it is not drawn at rest. The board keeps room for it held, its `NightCopy.you`
+  tag whole beside the deck.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.
@@ -240,6 +268,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (the owner, 22 November 2026: "B: red row and seal"): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
+- Who has voted (rule 8) is on the same shelf as 04 and 08, right over the plaque, never whom they chose: the rows
+  are for choosing only (a seal on a row read as a vote), and a voter still to go is never below the ballot's fold.
+  A player who left keeps a plain row, tappable. The plaque at rest says `VoteCopy.voted` while the seals are the
+  count.
 - Pass: "Tap a name, then Vote for it."
 
 **10: the end board**
@@ -303,7 +335,8 @@ overrides anything above that costs a player time, taps or a wasted turn to hide
 of friends notice the protection, or only the friction?
 
 **Kept (free for players):** secrets (your card, what you may do, what you saw, your team) show only while held;
-every player has a card to tap at night; progress is counts, never names; a request names its stage; one look for
+every player has a card to tap at night; progress names who is pending, never what they chose, and the night names
+no one; a request names its stage; one look for
 the Doppelganger; no sound or vibration at night.
 
 **Relaxed:**
