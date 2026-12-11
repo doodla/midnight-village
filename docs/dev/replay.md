@@ -26,7 +26,7 @@ the description rule that must fail it.
 
 A case is caught only when: its run passes on the clean scratch tree first; then, with the
 fault in, it fails and the runner's own failure line names the expected test (pytest
-`FAILED file::test - AssertionError`, flutter `[E]`, the guard tools' own line). Red without that
+`FAILED file::test - assert ...` or `- AssertionError`, flutter `[E]`, the guard tools' own line). Red without that
 line, or a timeout, is broken, never caught; so is a pytest test that crashes (an AttributeError,
 say) or whose reason is cut off: only an assertion is a catch. Flutter's `[E]` is still
 credited for any failure of the named test. Runs use the tests' own throwaway databases and never the

@@ -21,7 +21,7 @@ of the checkout that runs it, by reversing the change that fixed it (its pull re
 commits are fetched from origin when missing) or by one small edit, then runs the named
 checks. Each run is first made on the clean tree and must pass there, or the case is
 broken. It is caught when a run then fails with the runner's own failure line naming the
-expected test (pytest `FAILED file::test - AssertionError`, a crash is not one; flutter
+expected test (pytest `FAILED file::test - assert ...` or `- AssertionError`, a crash is not one; flutter
 `[E]`, a guard tool's own line); missed
 when all pass; broken when one fails any other way, times out, or the fault no longer
 applies. Runs use the tests' own throwaway databases and never the live server; fetching
@@ -61,8 +61,7 @@ YOUNG = 60
 SCRATCH = "replay-"
 PID_FILE = "pid"
 PYTEST_MARK = "FAILED"
-FAILURE = re.compile(r" - (\w+)")
-ASSERTION = "AssertionError"
+FAILURE = re.compile(r" - (assert\b|AssertionError\b)")
 WIDE = "1000"
 CODE = re.compile(r"^(frontend/lib|backend/apps|backend/config)/.*\.(py|dart)$")
 
@@ -222,11 +221,11 @@ def run_one(run: Run, scratch: Path) -> tuple[int, str]:
 
 
 def is_assertion(line: str) -> bool:
-    """A pytest summary line (`FAILED file::test - AssertionError: ...`) is a catch only
-    when the test failed on an assertion; a crash (AttributeError, ...) names the test
-    too, and so does a line whose reason was cut off."""
-    found = FAILURE.search(line)
-    return bool(found) and found[1] == ASSERTION
+    """A pytest summary line is a catch only when the test failed on an assertion: its
+    reason reads `assert 403 == 409` (a plain assert) or `AssertionError: ...` (a raised
+    one, or unittest's). A crash (AttributeError, ...) names the test too, and so does a
+    line whose reason was cut off."""
+    return bool(FAILURE.search(line))
 
 
 def judge(run: Run, code: int, out: str) -> str:

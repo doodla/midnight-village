@@ -68,10 +68,20 @@ class ReplayCases(unittest.TestCase):
         ):
             self.assertEqual(replay.judge(run, 1, crash), "broken", crash)
 
-    def test_a_failed_unittest_style_assertion_is_a_catch(self):
+    def test_every_way_pytest_words_an_assertion_is_a_catch(self):
         run = cases.Run("x", [], ".", "test_a", "FAILED")
-        line = "FAILED tests/t.py::T::test_a - AssertionError: 3 != 4"
-        self.assertEqual(replay.judge(run, 1, line), "fired")
+        for line in (
+            "FAILED tests/t.py::T::test_a - AssertionError: 3 != 4",
+            "FAILED tests/t.py::T::test_a - assert 403 == 409",
+            "FAILED tests/t.py::test_a - assert False",
+            "FAILED tests/t.py::test_a - AssertionError",
+        ):
+            self.assertEqual(replay.judge(run, 1, line), "fired", line)
+
+    def test_a_crash_whose_message_starts_like_an_assertion_is_still_a_crash(self):
+        run = cases.Run("x", [], ".", "test_a", "FAILED")
+        line = "FAILED tests/t.py::test_a - TypeError: assertion helper missing"
+        self.assertEqual(replay.judge(run, 1, line), "broken")
 
     def test_a_guard_tool_line_needs_no_assertion(self):
         run = cases.Run("x", [], ".", "needs its line", "FAIL")
