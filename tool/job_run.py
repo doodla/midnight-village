@@ -402,7 +402,8 @@ def run_steps(
     def one(number: int, stops: list[str]) -> None:
         step, began = steps[number - 1], time.monotonic()
         log, said = Path(step["log"]), {"at": 0.0}
-        print(f"== {number}/{len(steps)} {step['what']}", flush=True)
+        with guard:
+            print(f"== {number}/{len(steps)} {step['what']}", flush=True)
 
         def on_output(lines):
             with guard:

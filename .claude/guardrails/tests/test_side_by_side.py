@@ -98,6 +98,11 @@ class SideBySide(Tip):
         )
         self.assertTrue(all("at" in s for s in done["steps"]))
         self.assertIn("from 0 s", self.target.read_text())
+        heads = (path.parent / "background.log").read_text().splitlines()
+        self.assertFalse(
+            [line for line in heads if line.count("== ") > 1],
+            "job_run.py run_steps: two parts' lines in the log ran into one. Fix: `guard`",
+        )
 
     def test_a_failing_part_says_failed_while_its_sibling_still_runs(self):
         go = Path(self.tmp.name) / "go"

@@ -18,7 +18,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 import by_path  # noqa: E402
+import jobs  # noqa: E402
 import piece_kept  # noqa: E402
+from test_jobs import Job  # noqa: E402
 
 PY = sys.executable
 
@@ -162,6 +164,37 @@ class OnlyItsFolder(unittest.TestCase):
             if body is None:
                 self.fail(f"frontend/justfile has no recipe {recipe}")
             self.assertNotIn("..", body.group(1), f"{recipe} reads outside frontend/")
+
+
+class AsAJob(Job):
+    def test_a_job_records_what_passed_and_the_rerun_keeps_it(self):
+        import piece_check
+
+        (self.root / "f.txt").write_text("x\n")
+        slow = [("slow step", ".", [PY, "-c", "pass"])]
+        here = piece_check.piece_kept.Kept
+
+        def run() -> str:
+            with (
+                unittest.mock.patch.object(
+                    piece_check.piece_kept,
+                    "Kept",
+                    lambda _, again: here(self.root, again),
+                ),
+                unittest.mock.patch.object(
+                    piece_check, "changed_files", lambda _: ["x"]
+                ),
+                unittest.mock.patch.object(piece_check, "plan", lambda *a, **k: slow),
+                unittest.mock.patch.object(piece_check, "for_the_description", str),
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
+                self.assertEqual(piece_check.main([]), 0)
+            return out.getvalue()
+
+        self.assertIn("job piece-check-1 started", run())
+        path = jobs.jobs_dir() / "piece-check-1" / "state.json"
+        self.assertEqual(jobs.verdict(self.ended(path)), "PASSED")
+        self.assertIn("== 1 kept", run(), "jobs.py run: piece_kept.after_job records")
 
 
 if __name__ == "__main__":

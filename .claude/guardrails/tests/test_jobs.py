@@ -722,25 +722,6 @@ class TheRecipes(unittest.TestCase):
         return [line for line in done.stderr.splitlines() if line.strip()]
 
 
-class PieceCheck(Job):
-    def test_piece_check_runs_its_slow_steps_as_a_job(self):
-        import piece_check
-
-        slow = [("slow step", ".", [PY, "-c", "pass"])]
-        with (
-            unittest.mock.patch.object(
-                piece_check, "changed_files", lambda base: ["x"]
-            ),
-            unittest.mock.patch.object(piece_check, "plan", lambda *a, **k: slow),
-            unittest.mock.patch.object(piece_check, "for_the_description", lambda: ""),
-            contextlib.redirect_stdout(io.StringIO()) as out,
-        ):
-            self.assertEqual(piece_check.main([]), 0)
-        self.assertIn("job piece-check-1 started", out.getvalue())
-        path = jobs.jobs_dir() / "piece-check-1" / "state.json"
-        self.assertEqual(jobs.verdict(self.ended(path)), "PASSED")
-
-
 class TheBound(unittest.TestCase):
     def test_the_bound_is_one_number_in_one_place(self):
         hits = []
