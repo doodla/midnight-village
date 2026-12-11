@@ -20,7 +20,8 @@ page, a fixture, a pump or judging helper), read from the code itself:
 
 Never narrower than the code allows: a name is matched wherever it is declared, a state
 with no recorded frames is reached by every such change, and what cannot be read (a file
-with no declaration, one the drawing loads for every state, one that was removed) reaches
+with no declaration or one whose name cannot be read, one the drawing loads for every state,
+one that was removed) reaches
 every state and is named.
 """
 
@@ -41,6 +42,10 @@ CLASSLIKE = re.compile(
 )
 DIRECTIVE = re.compile(r"(?:import|export|part|library)\b")
 OPEN, CLOSE = "([{", ")]}"
+NOT_A_NAME = frozenset(
+    "Function final const var late static external abstract covariant void dynamic"
+    " get set async sync return new this super".split()
+)
 
 
 def is_test_side(path: str) -> bool:
@@ -196,6 +201,14 @@ def unangled(text: str) -> str:
         text = smaller
 
 
+def typeless(text: str) -> str:
+    """The text without the types written with brackets: a function type
+    (`Function(Object)`, shallowed to `Function()`) and a record type (`(int, int)`
+    before a name), so the first bracket left is the declaration's own."""
+    text = re.sub(r"\bFunction\s*\(\)\??", " ", text)
+    return re.sub(r"(?<![\w$])\(\)\??(?=\s*[A-Za-z_])", " ", text)
+
+
 def names_of(piece: str) -> tuple[str | None, set[str]]:
     """(the name a declaration is known by, every name it gives): a class its own name;
     an extension everything in it, since its members are called through other names."""
@@ -210,11 +223,11 @@ def names_of(piece: str) -> tuple[str | None, set[str]]:
         return name, gives
     if top.startswith("extension"):
         return None, set(IDENT.findall(piece))
-    flat = unangled(top)
+    flat = typeless(unangled(top))
     ends = re.search(r"[({=;]", flat)
     head = flat[: ends.start()] if ends else flat
     words = IDENT.findall(head)
-    name = words[-1] if words else None
+    name = words[-1] if words and words[-1] not in NOT_A_NAME else None
     gives = {name} if name else set()
     if ends and ends.group() == "=":
         for segment in flat.split(",")[1:]:
@@ -411,6 +424,12 @@ def reach(
                 f"{name} declares nothing a state's code can name (a file of"
                 " imports or exports), so it can change any state"
             )
+        for decl in parsed[name]:
+            if not decl.gives:
+                return None, (
+                    f"{name}:{decl.first}: cannot read this declaration's name,"
+                    " so it reaches every state"
+                )
         seeds += parsed[name]
     if not seeds:
         return set(), (

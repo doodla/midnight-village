@@ -269,6 +269,51 @@ class Reach(unittest.TestCase):
         self.assertIsNone(found)
         self.assertIn("barrel.dart", why)
 
+    def called_from_talk(self, helper: str):
+        self.put(
+            f"{TS}/talk_pages.dart",
+            FILES[f"{TS}/talk_pages.dart"]
+            .replace(
+                "import 'screen_catalogue.dart';\n",
+                "import 'screen_catalogue.dart';\nimport '../test/helpers/seats.dart';\n",
+            )
+            .replace("build: (t) => pumpTalk(t)),", "build: (t) => talkSeats(t)),"),
+        )
+        self.put(f"{HELPERS}/seats.dart", helper)
+        return self.reach(f"{HELPERS}/seats.dart")
+
+    def test_a_helper_reaches_the_state_that_calls_it_in_every_top_level_form(self):
+        forms = {
+            "plain": "int talkSeats(Object t) => 3;\n",
+            "record return": "(int, int) talkSeats(Object t) => (3, 4);\n",
+            "named record return": "({int a, int b}) talkSeats(Object t) => (a: 1, b: 2);\n",
+            "function return": "Duration Function() talkSeats(Object t) => () => Duration.zero;\n",
+            "function-typed variable": (
+                "final Future<void> Function(Object) talkSeats = (t) async {};\n"
+            ),
+            "nullable function variable": "void Function(Object)? talkSeats;\n",
+            "record variable": "final (int, int) talkSeats = (3, 4);\n",
+            "getter": "int get talkSeats => 3;\n",
+            "generic function": "T talkSeats<T>(T t) => t;\n",
+            "const list": "const List<(int, int)> talkSeats = [(1, 2)];\n",
+            "annotated": "@pragma('vm:never-inline')\nint talkSeats(Object t) => 3;\n",
+            "extension type": "extension type talkSeats(int n) {}\n",
+            "typedef": "typedef talkSeats = void Function(int);\n",
+        }
+        for label, helper in forms.items():
+            with self.subTest(label):
+                found, why = self.called_from_talk(helper)
+                self.assertEqual(found, ["08-talk", "08-talk-late"], why)
+
+    def test_a_declaration_whose_name_cannot_be_read_reaches_every_state(self):
+        found, why = self.called_from_talk("Function;\n")
+        self.assertIsNone(found)
+        self.assertEqual(
+            why,
+            f"{HELPERS}/seats.dart:1: cannot read this declaration's name,"
+            " so it reaches every state",
+        )
+
     def test_a_file_the_drawing_does_not_load_reaches_nothing(self):
         found, why = self.reach("frontend/test/rule_test.dart")
         self.assertEqual(found, [])
