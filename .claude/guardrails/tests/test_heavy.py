@@ -435,7 +435,7 @@ class KeptApart(Heavy):
 
         tree = self.trees["one"]
         self.assertEqual(
-            uses(["flutter", "test"], tree), uses(["true"], tree / "frontend")
+            uses(["flutter", "build", "web"], tree), uses(["true"], tree / "frontend")
         )
         self.assertTrue(uses(["just", "screens"], ROOT))
         self.assertEqual(uses(["uv", "run", "pytest"], tree), [])

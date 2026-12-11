@@ -18,14 +18,16 @@ from facts, not from a summary.
 
 1. Refuses unless everything is committed, the branch is pushed, and it merges with main
    without a conflict (it says the command that fixes each).
-2. Plans every step this change reaches, each once, cheapest first: `just piece-check`'s
+2. Plans every step this change reaches, each once: `just piece-check`'s
    plan at both widths with every test file the change can reach, the end-to-end harness
    when the app or the server changed, the golden tests and every test that scans all of
    `lib/` (tool/lib_scans.py) when the app's code or assets changed, and the reached
    screen states drawn beside main at 412x915 and 360x640 on contact sheets
    (tool/handover_pictures.py: none when the change touched nothing they are drawn from,
    main's side kept on this machine, several drawn at once). Never the deliberate breaks:
-   GitHub runs them, and `just prove-guards` on demand.
+   GitHub runs them, and `just prove-guards` on demand. The fast steps come cheapest
+   first, then the frontend test files in parts side by side, then the rest cheapest
+   first (tool/handover_parts.py): a failing test is heard before the pictures end.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
@@ -54,8 +56,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
+import handover_parts  # noqa: E402
 import handover_pictures  # noqa: E402
 import handover_run  # noqa: E402
+import heavy  # noqa: E402
 import pub_flag  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
 from handover_file import FAILED, RUNNING, SKIPPED, WAITING  # noqa: E402
@@ -190,15 +194,22 @@ def guess(what: str, command: list[str], piece) -> int:
     return GOLDEN_SECONDS if "golden" in what else piece.guess(what, command)
 
 
-def every_step(changed, piece, states, base, head) -> list[tuple[str, str, list[str]]]:
-    """Every step the hand-over runs, each once, cheapest first; the pictures are a step."""
+def every_step(
+    changed, piece, states, base, head, slots: int | None = None
+) -> list[tuple[str, str, list[str]]]:
+    """Every step the hand-over runs, each once; the pictures are a step. The frontend
+    test files come in up to `slots` parts (the heavy queue's), ordered first after the
+    fast steps (tool/handover_parts.py)."""
     steps = steps_for(changed, piece)
     if states:
         shots = handover_run.state_path(head).parent / "pictures.json"
         draw = [sys.executable, "tool/handover_pictures.py", "--json", str(shots)]
         steps.append((handover_file.PICTURES, ".", [*draw, base, head, *states]))
     once = {" ".join(c): (what, folder, c) for what, folder, c in steps}
-    return sorted(once.values(), key=lambda s: guess(s[0], s[2], piece))
+    dealt = handover_parts.in_parts(list(once.values()), slots or heavy.slot_count())
+    return handover_parts.ordered(
+        dealt, piece.is_fast, lambda s: guess(s[0], s[2], piece)
+    )
 
 
 def plan_text(state: dict, steps, piece) -> list[str]:

@@ -344,28 +344,38 @@ class Pictures(unittest.TestCase):
 
 class EveryStep(unittest.TestCase):
     """Nothing the hand-over ran before is dropped: every step of the plan, and the
-    pictures, each once, cheapest first, the fast ones being those that only lint."""
+    pictures, each once; the fast ones (those that only lint) cheapest first, then the
+    frontend test files in parts side by side, then the rest cheapest first."""
 
-    def test_each_planned_step_runs_once_cheapest_first_with_the_pictures(self):
+    def test_each_planned_step_runs_once_the_test_files_first_in_parts(self):
         tool = load(REPO)
         piece = tool.tool("piece_check")
+        parts = tool.tool("handover_parts")
         changed = [
             "frontend/lib/app.dart",
             "backend/apps/core/views.py",
             "contract_samples/http/x.json",
             "tool/heavy.py",
         ]
-        planned = {" ".join(c) for _, _, c in tool.steps_for(changed, piece)}
-        steps = tool.every_step(changed, piece, ["09-vote"], "b" * 40, "a" * 40)
+        planned = tool.steps_for(changed, piece)
+        tests = [s for s in planned if "frontend test files" in s[0]]
+        self.assertEqual(len(tests), 1, planned)
+        steps = tool.every_step(changed, piece, ["09-vote"], "b" * 40, "a" * 40, 3)
         commands = [" ".join(c) for _, _, c in steps]
         self.assertEqual(len(commands), len(set(commands)), "each step once")
+        dealt = [s for s in steps if parts.together(s[0])]
+        self.assertEqual(len(dealt), 3)
         self.assertEqual(
-            set(commands) - planned,
-            {commands[[w for w, _, _ in steps].index(tool.handover_file.PICTURES)]},
+            sorted(w for _, _, c in dealt for w in c if w.endswith("_test.dart")),
+            sorted(w for w in tests[0][2] if w.endswith("_test.dart")),
         )
-        self.assertLessEqual(planned, set(commands))
-        costs = [tool.guess(w, c, piece) for w, _, c in steps]
-        self.assertEqual(costs, sorted(costs))
+        others = {" ".join(c) for s in planned if s not in tests for c in [s[2]]}
+        self.assertLessEqual(others, set(commands))
+        pictures = [w for w, _, _ in steps].index(tool.handover_file.PICTURES)
+        self.assertEqual(
+            set(commands) - others - {" ".join(c) for _, _, c in dealt},
+            {commands[pictures]},
+        )
         fast = [w for w, _, c in steps if piece.is_fast(c)]
         self.assertEqual(
             sorted(fast),
@@ -376,6 +386,10 @@ class EveryStep(unittest.TestCase):
         self.assertEqual(
             [w for w, _, _ in steps[: len(fast)]], fast, "the fast ones first"
         )
+        self.assertEqual(steps[len(fast) : len(fast) + 3], dealt, "then the parts")
+        for part in (steps[: len(fast)], steps[len(fast) + 3 :]):
+            costs = [tool.guess(w, c, piece) for w, _, c in part]
+            self.assertEqual(costs, sorted(costs), "each part cheapest first")
 
 
 if __name__ == "__main__":

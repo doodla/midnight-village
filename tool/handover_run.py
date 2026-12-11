@@ -12,7 +12,9 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
 - The fast part runs cheapest first and stops at the first failure. It never holds the
   builder past tool/foreground.py's bound: a step still running then is stopped and moves,
   with the rest, to the background. There every step runs and says its result, a failure
-  or not: none needs another's (the file says FAILED at the first, and fills in).
+  or not: none needs another's (the file says FAILED at the first, and fills in). The
+  frontend test files go first, in parts side by side (tool/handover_parts.py): the
+  file's Time column says when each began.
 - One background run per worktree: it holds `frontend/build/handover/background.lock` for
   its life, so two runs never share the build folders. A second `just handover` on the same
   tip attaches to it, or returns its result; a new tip stops the old run first.
@@ -40,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
+import handover_parts  # noqa: E402
 import job_run  # noqa: E402
 from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
 from job_run import (  # noqa: E402,F401 (its tests read first_failure here)
@@ -117,14 +120,17 @@ def stretches(path: Path) -> list[dict]:
 
 def steps_state(steps, fast, before: dict | None, again: bool) -> list[dict]:
     """The tip's steps in the order they run: `steps` [(what, folder, command)], each
-    marked fast or slow by `fast`. What already passed on this tip is kept; a slow step
-    that failed is kept too unless `again`, so a second run returns its result."""
+    marked fast or slow by `fast`, and the parts that run side by side by their shared
+    `together` (tool/handover_parts.py). What already passed on this tip is kept; a slow
+    step that failed is kept too unless `again`, so a second run returns its result."""
     was = {" ".join(s["command"]): s for s in (before or {}).get("steps", [])}
     out = []
     for what, folder, command in steps:
         old = was.get(" ".join(command))
         part = "fast" if fast(command) else "slow"
         step = {"what": what, "folder": folder, "command": command, "part": part}
+        if handover_parts.together(what):
+            step["together"] = handover_parts.together(what)
         if old and old["status"] == PASSED:
             step.update(status=PASSED, seconds=old["seconds"], kept=True)
         elif old and old["status"] == FAILED and part == "slow" and not again:

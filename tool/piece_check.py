@@ -15,7 +15,8 @@ files. The ones nearest the changed code, and one import further, are run, with
 every test file you edited (`--far`, and `just handover`: all that can see it).
 So there is no table of "this test covers that file" to keep.
 
-Steps run cheapest first (`GUESSES`) and it stops at the first failure. For a helper
+Steps run cheapest first (`GUESSES`) and it stops at the first failure; a step that passed
+is kept while nothing it can see changes (tool/piece_kept.py). For a helper
 (tool/jobs.py's `foreground_reason` says when) the fast steps run now, and the rest as one
 job that returns at once: `just heavy --ask` answers in pieces.
 
@@ -34,8 +35,11 @@ job that returns at once: `just heavy --ask` answers in pieces.
 - Screens: only the catalogue states that draw what changed, strict at 360 and
   390 (tool/piece_screens.py works out which from each state's widget tree).
 
-usage: tool/piece_check.py [--list] [--far] [--no-screens] [--both-widths] [--base <ref>]
+usage: tool/piece_check.py [--list] [--far] [--no-screens] [--both-widths] [--again]
+                           [--base <ref>]
   --list   print what would run, run nothing
+  --again  run every step, also those kept: a step that passed is skipped while nothing
+           it can see has changed since (tool/piece_kept.py)
   --far    every frontend test that can see the change, however far away
   --no-screens    render no screens (a change to logic only)
   --both-widths   render at 360 and 390 however many states it is (by default more
@@ -57,6 +61,7 @@ import foreground  # noqa: E402
 import heavy  # noqa: E402
 import job_run  # noqa: E402
 import jobs  # noqa: E402
+import piece_kept  # noqa: E402
 import pub_flag  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
 
@@ -219,12 +224,37 @@ def frontend_tests(
     def resolved_imports(path: Path) -> set[Path]:
         return {p.resolve() for p in imports(path)}
 
+    stems = {
+        Path(c).stem
+        for c in changed
+        if c.startswith("contract_samples/") and c.endswith(".json")
+    }
+    names_a_stem = (
+        re.compile(rf"""['"/]({"|".join(map(re.escape, stems))})(\.json)?['"]""")
+        if stems
+        else None
+    )
+    contract = (top / "test" / "helpers" / "contract").resolve()
+
+    def builds_a_payload(test: Path) -> bool:
+        """A test that builds its game from a changed sample, however far its
+        imports sit from the change: it imports a contract helper itself, or it
+        reads samples and names a changed one."""
+        if any(contract in p.parents for p in resolved_imports(test)):
+            return True
+        if names_a_stem is None or not sees_samples(test):
+            return False
+        try:
+            return bool(names_a_stem.search(test.read_text()))
+        except UnicodeDecodeError, OSError:
+            return False
+
     how_far: dict[str, int] = {}
     own: set[str] = set()
     for test in sorted((top / "test").rglob("*_test.dart")):
         test = test.resolve()
         name = str(test.relative_to(top.resolve()))
-        if test in edited:
+        if test in edited or (samples and builds_a_payload(test)):
             own.add(name)
         steps = distance(test, resolved_imports, targets, cache) if targets else None
         if steps is None and samples and sees_samples(test):
@@ -422,13 +452,17 @@ def run_aloud(command: list[str], folder: Path, what: str, started: float) -> in
             )
 
 
-def run_until_failure(steps) -> list[tuple[bool, str, float]]:
-    """Runs the steps in order and stops at the first that fails: (ok, what, seconds)."""
+def run_until_failure(steps, kept) -> list[tuple[bool, str, float]]:
+    """Runs the steps in order and stops at the first that fails: (ok, what, seconds).
+    A step that passed on what it can see is kept (tool/piece_kept.py)."""
     results = []
     for number, (what, folder, command) in enumerate(steps, 1):
+        if (token := kept.now(number, what, folder, command)) is None:
+            continue
         print(f"\n== {number}/{len(steps)} {what}", flush=True)
         started = time.monotonic()
         ok = run_aloud(command, ROOT / folder, what, started) == 0
+        kept.after(token, ok)
         took = time.monotonic() - started
         results.append((ok, what, took))
         print(f"== {'ok' if ok else 'FAILED'} in {took:.0f} s: {what}", flush=True)
@@ -437,7 +471,7 @@ def run_until_failure(steps) -> list[tuple[bool, str, float]]:
     return results
 
 
-def in_pieces(steps) -> int:
+def in_pieces(steps, kept) -> int:
     """For a helper: the fast steps now (they only read and lint: seconds), cheapest first,
     stopping at the first failure and never past tool/foreground.py's bound; the rest as
     one job (tool/jobs.py), and back at once with its name."""
@@ -446,6 +480,8 @@ def in_pieces(steps) -> int:
     slow = [s for s in steps if not is_fast(s[2])]
     logs = jobs.jobs_dir() / "piece-check-now" / ROOT.name
     for number, (what, folder, command) in enumerate(fast, 1):
+        if (token := kept.now(number, what, folder, command)) is None:
+            continue
         print(f"\n== {number}/{len(fast)} now: {what}", flush=True)
         step = {"what": what, "command": command}
         log = job_run.log_of(logs, number, step)
@@ -456,6 +492,7 @@ def in_pieces(steps) -> int:
             slow = fast[number - 1 :] + slow
             print(f"== the bound came first: {what} and the rest go to the job")
             break
+        kept.after(token, bool(ok))
         took = time.monotonic() - started
         print(f"== {'ok' if ok else 'FAILED'} in {took:.0f} s: {what}", flush=True)
         if not ok:
@@ -463,15 +500,19 @@ def in_pieces(steps) -> int:
             print(f"   {job_run.first_failure(text)}\n   (all of it: {log})")
             print(f"not run   {len(steps) - number} steps: fix this first")
             return 1
+    rows = [
+        (what, ROOT / folder, command, {"kept_as": token})
+        for number, (what, folder, command) in enumerate(slow, len(fast) + 1)
+        if (token := kept.now(number, what, folder, command)) is not None
+    ]
     print(for_the_description(), end="")
-    if not slow:
+    if not rows:
         print(
             "\nThis is the fast check: GitHub runs the whole suite on the pull request."
         )
         return 0
-    rows = [(what, ROOT / folder, command) for what, folder, command in slow]
     path, how = jobs.create("piece-check", rows, ROOT, queue=True)
-    print(f"\npiece-check: the {len(slow)} slow steps run as one job, cheapest first.")
+    print(f"\npiece-check: the {len(rows)} slow steps run as one job, cheapest first.")
     print(jobs.started_text(path, how))
     return 0
 
@@ -536,9 +577,10 @@ def main(argv: list[str]) -> int:
                 f"  {what}\n    ({folder}) {shown[:300]}{' ...' if len(shown) > 300 else ''}"
             )
         return 0
+    kept = piece_kept.Kept(ROOT, again="--again" in argv)
     if not jobs.foreground_reason(os.environ, argv):
-        return in_pieces(steps)
-    results = run_until_failure(steps)
+        return in_pieces(steps, kept)
+    results = run_until_failure(steps, kept)
     print()
     for ok, what, took in results:
         print(f"{'ok  ' if ok else 'FAIL'} {took:5.0f} s  {what}")

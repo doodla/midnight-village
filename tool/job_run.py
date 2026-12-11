@@ -350,13 +350,28 @@ def warden(path: Path, lock: Path, publish) -> int:
     return 0
 
 
+def batches(steps: list[dict]) -> list[list[int]]:
+    """The steps' numbers (from 1) in the groups they run in: steps next to each other that
+    share a `together` run side by side (the hand-over's test parts); the rest alone."""
+    out: list[list[int]] = []
+    for number, step in enumerate(steps, 1):
+        key = step.get("together")
+        if key and out and steps[out[-1][-1] - 1].get("together") == key:
+            out[-1].append(number)
+        else:
+            out.append([number])
+    return out
+
+
 def run_steps(
     state: dict, path: Path, lock: Path, entry: Path, publish, progress, go_on=False
 ):
     """The background run: each step not yet passed, in order, until one fails (with
     `go_on` the rest still run, none needing another's, unless the failed one left the
     files changed) or `publish` (which saves the state and says why it must stop, or "")
-    stops it. `progress` saves what a running step printed (its first failing line at once)."""
+    stops it. `progress` saves what a running step printed (its first failing line at once).
+    Steps that share a `together` run side by side, each saying its result as it ends; one
+    whose `publish` says stop stops the others. Each step's `at` is when it began."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
@@ -382,41 +397,71 @@ def run_steps(
     }
     save(state, path)
     watch(entry, path)
-    try:
-        for number, step in enumerate(state["steps"], 1):
-            if step["status"] == PASSED:
-                continue
-            log, began = log_of(path.parent, number, step), time.monotonic()
-            step.update(status=RUNNING, since=time.time(), log=str(log))
-            why = publish(state, path)
-            if why:
-                state["run"]["stopped"] = why
-                break
-            print(f"== {number}/{len(state['steps'])} {step['what']}", flush=True)
-            said = {"at": 0.0}
+    guard, steps = threading.RLock(), state["steps"]
 
-            def on_output(lines, step=step, said=said):
-                fresh = heard(step, lines)
-                if fresh or time.monotonic() - said["at"] >= 5:
+    def one(number: int, stops: list[str]) -> None:
+        step, began = steps[number - 1], time.monotonic()
+        log, said = Path(step["log"]), {"at": 0.0}
+        with guard:
+            print(f"== {number}/{len(steps)} {step['what']}", flush=True)
+
+        def on_output(lines):
+            with guard:
+                if heard(step, lines) or time.monotonic() - said["at"] >= 5:
                     said["at"] = time.monotonic()
                     progress(state, path)
 
-            ok = run_step(
-                step,
-                log,
-                mark=mark,
-                queue=step.get("queue", True),
-                on_output=on_output,
-                cwd=Path(state["root"]) / step["folder"],
-            )
+        ok = run_step(
+            step,
+            log,
+            mark=mark,
+            queue=step.get("queue", True),
+            on_output=on_output,
+            cwd=Path(state["root"]) / step["folder"],
+        )
+        with guard:
+            if step["status"] != RUNNING:
+                return
             ended(step, ok, time.monotonic() - began, log)
             print(
                 f"== {step['status']} in {step['seconds']} s: {step['what']}",
                 flush=True,
             )
-            why = publish(state, path)
-            if step["status"] == FAILED and (why or not go_on):
-                for later in state["steps"][number:]:
+            stops.append(publish(state, path))
+
+    try:
+        for batch in batches(steps):
+            todo = [n for n in batch if steps[n - 1]["status"] != PASSED]
+            if not todo:
+                continue
+            with guard:
+                for n in todo:
+                    at = round(time.time() - state["run"]["started"])
+                    log = str(log_of(path.parent, n, steps[n - 1]))
+                    steps[n - 1].update(
+                        status=RUNNING, since=time.time(), at=at, log=log, pid=None
+                    )
+                why = publish(state, path)
+            if why:
+                state["run"]["stopped"] = why
+                break
+            stops: list[str] = []
+            if len(todo) == 1:
+                one(todo[0], stops)
+            side = [threading.Thread(target=one, args=(n, stops)) for n in todo]
+            side = side if len(todo) > 1 else []
+            for thread in side:
+                thread.start()
+            for thread in side:
+                while thread.is_alive():
+                    thread.join(POLL)
+                    if any(stops):
+                        stop_marked(mark)
+            why = next((w for w in stops if w), "")
+            if any(steps[n - 1]["status"] == FAILED for n in todo) and (
+                why or not go_on
+            ):
+                for later in steps[batch[-1] :]:
                     if later["status"] == WAITING:
                         later["status"] = SKIPPED
                 break
@@ -424,15 +469,17 @@ def run_steps(
                 state["run"]["stopped"] = why
                 break
     except KeyboardInterrupt:
-        for step in state["steps"]:
-            if step["status"] == RUNNING:
-                for key in ("since", "pid", "failing", "last", "pieces"):
-                    step.pop(key, None)
-                step["status"] = WAITING
-        state["run"]["stopped"] = stopped["why"] or "interrupted"
+        with guard:
+            for step in steps:
+                if step["status"] == RUNNING:
+                    for key in ("since", "pid", "failing", "last", "pieces"):
+                        step.pop(key, None)
+                    step["status"] = WAITING
+            state["run"]["stopped"] = stopped["why"] or "interrupted"
     stop_marked(mark)
-    state["run"]["ended"] = time.time()
-    publish(state, path)
+    with guard:
+        state["run"]["ended"] = time.time()
+        publish(state, path)
     os.close(fd)
     return 0
 

@@ -34,7 +34,7 @@ overrides), the rest wait in the order they came.
   (`CI` set) one job has the whole machine, so nothing queues.
 - Each run records its time and its peak memory (the sum over every process it
   started) in `history.jsonl`, and prints them at the end: that is how SLOTS is chosen.
-- Two jobs that write one worktree's Flutter build folders never run at once (`uses`).
+- Two jobs that write one worktree's Flutter build folders never run at once (`clash`).
 
 State lives in `HEAVY_DIR` (default /tmp/midnight-village-heavy), shared by every
 checkout and session on the machine.
@@ -50,7 +50,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from heavy_uses import uses
+from heavy_uses import clash, uses
 
 # Measured on 27 Nov 2026, 15 GB and 4 cores: the largest job peaked at 3.2 GB, and five
 # Flutter builds at once restarted the machine. Re-measure when the machine changes.
@@ -240,14 +240,13 @@ class Queue:
             }
             wants = set(info.get("uses", []))
             for path, waiter in self.line(sweep=True):
-                theirs = set(waiter.get("uses", []))
+                theirs = waiter.get("uses", [])
                 # One ahead holds this one back, unless all that keeps it waiting is a
                 # thing only it needs (its worktree's build folders, held by a job).
-                if path.name < place.name and (
-                    waiter.get("alone") or not theirs & taken or theirs & wants
-                ):
+                kept = clash(theirs, taken) and not clash(theirs, wants)
+                if path.name < place.name and (waiter.get("alone") or not kept):
                     return False
-            if wants & taken:
+            if clash(wants, taken):
                 return False
             needs = self.slots if info.get("alone") else 1
             for number in range(1, self.slots + 1):
