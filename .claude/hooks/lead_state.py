@@ -22,8 +22,11 @@ id is its input's `session_id` and the input has no `agent_id` (a subagent's).
   missing or over a day old and memory.json exists, it tells the lead to refresh it.
 - `lead_state.py remind` (UserPromptSubmit, which adds context without blocking): keeps the
   prompt in `.claude/lead/inbox.jsonl` (`{"at": ISO time, "text"}` a line, verbatim, minus
-  whole harness envelopes: the tags in `ENVELOPES`, such as a task notice or a helper's report;
-  a prompt with nothing else in it is not kept, so it is never counted as unsorted, but the
+  whole harness envelopes: the tags in `ENVELOPES`, such as a task notice or a helper's report.
+  An envelope runs from its opening tag to the first closing tag of that name that stands
+  alone at the start of a line, so a report that quotes its own closing tag goes whole; each
+  cut is shown as `[envelope removed]`, so a pasted log he typed is not silently shortened. A
+  prompt with nothing else in it is not kept, so it is never counted as unsorted, but the
   lines below still come with it); then says, in one
   line each, that earlier prompts are unsorted (`tool/lead_mode.py sorted` marks them: the
   count is kept in `inbox.sorted`) and that state.md is over 30 minutes old after work since
@@ -40,6 +43,7 @@ import re
 import shutil
 import sys
 import time
+from bisect import bisect_left
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -64,9 +68,10 @@ ENVELOPES = (
     "wake",
     "system-reminder",
 )
-ENVELOPE = re.compile(
-    rf"<({'|'.join(map(re.escape, ENVELOPES))})(?:\s[^<>]*)?>.*?</\1>", re.DOTALL
-)
+NAMES = "|".join(map(re.escape, ENVELOPES))
+OPENING = re.compile(rf"<({NAMES})(?:\s[^<>]*)?>")
+CLOSING = re.compile(rf"^</({NAMES})>[ \t]*$", re.MULTILINE)
+REMOVED = "[envelope removed]"
 MARKER = "on"
 REMINDED = ".reminded"
 
@@ -292,8 +297,41 @@ def mark_sorted(folder: Path, at: str | None = None) -> int:
     return len([t for t in inbox_times(folder) if t <= until])
 
 
+def envelope_spans(text: str) -> list[tuple[int, int]]:
+    """Where whole envelopes lie: from an opening tag to the first closing tag of the same
+    name that stands alone at the start of a line (a helper's report is indented, and may
+    quote the tag). Each closing tag is looked up once, so a paste with thousands of
+    unclosed opening tags costs one pass."""
+    closings: dict[str, list[tuple[int, int]]] = {}
+    for found in CLOSING.finditer(text):
+        closings.setdefault(found[1], []).append((found.start(), found.end()))
+    spans: list[tuple[int, int]] = []
+    at = 0
+    while found := OPENING.search(text, at):
+        later = closings.get(found[1], [])
+        i = bisect_left(later, (found.end(),))
+        if i == len(later):
+            at = found.end()
+            continue
+        spans.append((found.start(), later[i][1]))
+        at = later[i][1]
+    return spans
+
+
 def owners_words(text: str) -> str:
-    return ENVELOPE.sub("", text).strip() if ENVELOPE.search(text) else text
+    """His words with whole envelopes cut out, each cut shown by REMOVED; nothing at all
+    when only envelopes were in it; a prompt with no envelope exactly as it came."""
+    spans = envelope_spans(text)
+    if not spans:
+        return text
+    pieces, at = [], 0
+    for start, end in spans:
+        pieces.append(text[at:start])
+        at = end
+    pieces.append(text[at:])
+    if not any(piece.strip() for piece in pieces):
+        return ""
+    return REMOVED.join(pieces).strip()
 
 
 def keep_prompt(hook: dict, folder: Path, now: float) -> None:
