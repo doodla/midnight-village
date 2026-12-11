@@ -61,14 +61,12 @@ def _talk_leak(
 
 
 PENDING = "frontend/lib/features/game/presentation/shell/pending_names.dart"
-OWN_SEAL = (
-    "                  state: PendingNames.stateOf(me, seat.id, gone: widget.gone),\n"
-)
+OWN_SEAL = "                  state: PendingNames.stateOf(me, seat.id),\n"
 SEAL_AT = (
     "                child: PlayerSeal(\n"
     "                  name: seat.name,\n"
     "                  token: seat.token,\n"
-    "                  state: PendingNames.stateOf(me, seat.id, gone: widget.gone),\n"
+    "                  state: PendingNames.stateOf(me, seat.id),\n"
     "                  onTap: () => _tap(seat.id),\n"
     "                ),\n"
 )
@@ -196,7 +194,7 @@ ROLES: tuple[Break, ...] = (
         " excused whole",
         "                  state: seat.id == me.playerId && me.hasUnseenResults\n"
         "                      ? TagState.plain\n"
-        "                      : PendingNames.stateOf(me, seat.id, gone: widget.gone),\n",
+        "                      : PendingNames.stateOf(me, seat.id),\n",
     ),
     _talk_leak(
         "talk_screen_tinted_by_night",
@@ -209,8 +207,8 @@ ROLES: tuple[Break, ...] = (
         "      child: TalkView(",
         Edit(
             TALK,
-            "      gone: PendingNames.goneOf(me, widget.game.presence),\n    );\n",
-            "      gone: PendingNames.goneOf(me, widget.game.presence),\n    ));\n",
+            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    );\n",
+            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    ));\n",
         ),
     ),
     # One per hole the second review found (four of the nine it planted).
@@ -223,7 +221,7 @@ ROLES: tuple[Break, ...] = (
         "                          me.dealt == RoleId.doppelganger &&\n"
         "                          me.nightResultCount == 1\n"
         "                      ? TagState.plain\n"
-        "                      : PendingNames.stateOf(me, seat.id, gone: widget.gone),\n",
+        "                      : PendingNames.stateOf(me, seat.id),\n",
         Edit(
             PENDING,
             "import '../../../../design_system/layout/space.dart';\n",
