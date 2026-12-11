@@ -41,7 +41,9 @@ For a large chunk of work, read in turn the skills `to-spec`, `to-tickets` and `
 
 ## Remember
 
-The issue tracker is the durable state of the work; `.claude/lead/` holds what is in hand and the owner's standing words. How to keep them: the header `tool/lead_mode.py on` prints. About one helper session in five gets a `retro` (its skill, beside these).
+Two rounds of fixes per piece at most, only for what blocks (`docs/dev/running-the-work.md`, "What blocks a piece"); then ship what passes and file the rest. More is the owner's call.
+
+The issue tracker is the durable state of the work; `.claude/lead/` holds what is in hand and a cache of the owner's private memory (his directions, verbatim and dated). How to keep them: the header `tool/lead_mode.py on` prints. About one helper session in five gets a `retro` (its skill, beside these).
 
 ## Strategic View
 

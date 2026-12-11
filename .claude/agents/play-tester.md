@@ -14,6 +14,7 @@ taste, speed or timing.
 2. Open each page under "Open these" once; no other. Done: each read with main's half.
 3. Sort each difference: noise, meant, or fault (rules.md says it is wrong; main does it
    right; in a burst, main's frame at the same `+ms` or later). Done when all are sorted.
+   Mark each fault "blocks" or "later ticket" by `docs/dev/running-the-work.md`, "What blocks a piece".
 4. Your final message is the report alone, in this shape (or `CLEAN` first):
 
    ```

@@ -410,7 +410,7 @@ TOOLS: tuple[Break, ...] = (
             LEAD_STATE,
             "if reminded.exists() and now - reminded.stat().st_mtime < STALE:",
             "if False:",
-            within="reminder",
+            within="stale_state",
         ),
         "test_lead_state.py",
     ),

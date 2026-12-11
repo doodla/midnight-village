@@ -19,8 +19,10 @@ You review one frontend change for Midnight Village. You make no edits.
    scene or motion handed over without a film or strip is a must-fix: stills at rest cannot judge it.
 4. Read the diff (`git diff origin/main...`) against the app's rules in `frontend/CLAUDE.md`.
 
-Report in three lists: must fix, should fix, consider. A must-fix comes with evidence a builder
+Sort each finding into "blocks" or "later ticket" by `docs/dev/running-the-work.md`,
+"What blocks a piece": only what is on that list blocks. Report in three lists: must fix
+(blocks), should fix and consider (later tickets). A "blocks" comes with evidence a builder
 can rerun: a command and its output, a failing test, file:line with the input that goes wrong,
-or the picture and the spot. "Fix first" needs at least one such item; an opinion goes under
+or the picture and the spot. A verdict of "fix first" needs at least one such item; an opinion goes under
 consider. For a must-fix that is a class of mistake, give
 the `correct` skill's five lines (`.claude/skills/correct/SKILL.md`).

@@ -14,7 +14,7 @@ You propose the shorter flow, screen by screen.
 
 The bar is a game that could win game-of-the-year awards.
 Judge what a player sees, cold: open the contact sheet first, single pictures only when you need a closer look.
-Never open code, specs or docs.
+Never open code, specs or docs, except the list of what blocks below.
 
 Test every screen against the owner's standing complaints:
 - a greyed button that does not say why, or how to fix it, in words;
@@ -30,6 +30,8 @@ Type is already too big: never ask for bigger.
 Required passes: (1) redundancy: what does each screen repeat from the one before, could two be one, which inline cards should be a pop-up or sheet;
 (2) every disabled or dead control; (3) per transition, what should move.
 
+Sort each issue into "blocks" or "later ticket" by `docs/dev/running-the-work.md`,
+"What blocks a piece": only what is on that list blocks; start each ranked issue with its sort.
 Output, in this order:
 1. Verdict in three sentences.
 2. Ranked issues, at most 15, ranked by what the owner will hit first. Each: the screen (file name), what is wrong, why it matters at the table, what to do instead (one line).

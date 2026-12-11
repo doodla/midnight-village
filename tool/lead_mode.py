@@ -10,9 +10,12 @@ on      make `.claude/lead/` from the templates where a file is missing, write t
         Bash call), print what the hooks will put back after a compaction, and how to
         install the lead's compaction mod (mods/lead-compact/).
 off     remove the marker: no hook acts for any session.
-status  on (for this session or another) or off, and the age and size of both files.
+status  on (for this session or another) or off, the age and size of both files, and how many
+        of the owner's inbox messages are unsorted.
+sorted  mark every message now in the inbox (.claude/lead/inbox.jsonl) as sorted: run it after
+        moving any lasting direction into the owner's memory.
 
-usage: tool/lead_mode.py on|off|status
+usage: tool/lead_mode.py on|off|status|sorted
 """
 
 import os
@@ -75,11 +78,18 @@ def status(folder: Path) -> int:
         age = lead_state.age_text(now - path.stat().st_mtime)
         over = " OVER, cut it" if size > limit else ""
         print(f"{name}.md: {age} old, {size:,} of {limit:,} characters{over}.")
+    waiting = lead_state.inbox_size(folder) - lead_state.count_sorted(folder)
+    print(f"inbox: {max(waiting, 0)} unsorted.")
+    return 0
+
+
+def mark(folder: Path) -> int:
+    print(f"inbox: {lead_state.mark_sorted(folder)} messages marked sorted.")
     return 0
 
 
 def main(argv: list[str]) -> int:
-    commands = {"on": switch_on, "off": switch_off, "status": status}
+    commands = {"on": switch_on, "off": switch_off, "status": status, "sorted": mark}
     if len(argv) != 2 or argv[1] not in commands:
         print(__doc__.strip().splitlines()[-1])
         return 2

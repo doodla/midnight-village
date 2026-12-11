@@ -9,10 +9,27 @@ GitHub Issues is the tracker; a pull request's description says "Closes #N".
 `docs/dev/status.md` links to the issues and repeats nothing from them.
 
 - Anything visible goes to the owner as before and after pictures before it merges.
-- The builder fixes what its reviewer found; this session checks the fixes against the list.
-  A second review only for a serious finding in the server or the game's rules.
+- The builder fixes what its reviewer found that blocks (below); this session checks the fixes
+  against the list. A second review only for a serious finding in the server or the game's rules.
+- At most two rounds of fixes per piece. At the limit, ship what passes and file the rest as
+  later tickets; going further is the owner's call, not this session's.
 - Nothing unfinished merges; no giant changes. A builder never continues on a branch whose pull
   request was squashed: the next one starts from its base.
+
+## What blocks a piece
+
+Every reviewer sorts each finding into "blocks" or "later ticket". A finding blocks only for:
+
+- a failing test or check;
+- a defect a player would hit: wrong or broken behaviour, a crash, a leak of hidden information;
+- a risk to live data;
+- a break of the owner's written words (`docs/dev/owner-feedback.md`, a spec, his words in the brief),
+  quoted.
+
+Everything else is a "later ticket": filed against the piece, never a reason to send it back. Taste,
+polish, a better way, a test that could be stronger, a name: later tickets. A "blocks" comes with
+its evidence (the command and its output, `file:line` and the input, the picture and the spot, the
+quote).
 
 ## The wall is GitHub
 

@@ -18,7 +18,7 @@ only the timer and your own role name are large.
 
 The bar is a game that could win game-of-the-year awards.
 Judge what a player sees, cold: open the contact sheet first, single pictures only when you need a closer look.
-Never open code, specs or docs.
+Never open code, specs or docs, except the list of what blocks below.
 
 Test every screen against the owner's standing complaints:
 - text sizes huge, names above all, so nothing reads as the important thing;
@@ -34,6 +34,8 @@ Required passes: (1) one list of every text size you see, with your estimate in 
 (2) every disabled or dead control; (3) contrast in a dim room;
 (4) per transition, what should move.
 
+Sort each issue into "blocks" or "later ticket" by `docs/dev/running-the-work.md`,
+"What blocks a piece": only what is on that list blocks; start each ranked issue with its sort.
 Output, in this order:
 1. Verdict in three sentences.
 2. Ranked issues, at most 15, ranked by what the owner will hit first. Each: the screen (file name), what is wrong, why it matters at the table, what to do instead (one line).
