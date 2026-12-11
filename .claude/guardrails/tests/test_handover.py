@@ -23,7 +23,7 @@ def load(root: Path):
     return module
 
 
-class Refusals(unittest.TestCase):
+class Piece(unittest.TestCase):
     """A remote with main, and a clone on the piece's branch."""
 
     def setUp(self):
@@ -69,6 +69,8 @@ class Refusals(unittest.TestCase):
     def push(self) -> None:
         self.git(self.root, "push", "-q", "-u", "origin", "piece")
 
+
+class Refusals(Piece):
     def test_committed_pushed_and_mergeable_is_ready(self):
         self.push()
         self.assertEqual(self.tool.not_ready(), [])
@@ -129,6 +131,81 @@ class Refusals(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Nothing was run", said.getvalue())
         self.assertFalse((Path(self.tmp.name) / "handover.md").exists())
+
+
+class Target(Piece):
+    """Where the hand-over may write: a new file, or an earlier hand-over file; never a
+    file git tracks, never any other that is already there."""
+
+    def run_main(self, name: Path) -> tuple[int, str]:
+        said = io.StringIO()
+        with (
+            contextlib.redirect_stderr(said),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = self.tool.main([str(name), "--plan"])
+        return code, said.getvalue()
+
+    def test_a_file_git_tracks_is_refused_and_left_byte_for_byte(self):
+        source = self.root / "b.txt"
+        before = source.read_bytes()
+        code, said = self.run_main(source)
+        self.assertEqual(code, 2)
+        self.assertEqual(source.read_bytes(), before)
+        self.assertEqual(said.count("\n"), 1, "one line")
+        self.assertIn("tracked by git", said)
+        self.assertIn("new file in your scratchpad", said)
+        self.assertEqual(self.git(self.root, "status", "--porcelain"), "")
+
+    def test_a_tracked_file_deleted_from_the_folder_is_still_refused(self):
+        (self.root / "b.txt").unlink()
+        code, _ = self.run_main(self.root / "b.txt")
+        self.assertEqual(code, 2)
+        self.assertFalse((self.root / "b.txt").exists())
+
+    def test_any_other_file_that_is_there_is_refused_and_left(self):
+        other = Path(self.tmp.name) / "notes.md"
+        other.write_text("my notes\n")
+        code, said = self.run_main(other)
+        self.assertEqual(code, 2)
+        self.assertEqual(other.read_text(), "my notes\n")
+        self.assertIn("not an earlier hand-over", said)
+        folder = Path(self.tmp.name) / "folder"
+        folder.mkdir()
+        self.assertEqual(self.run_main(folder)[0], 2)
+
+    def test_a_new_file_and_an_earlier_hand_over_file_are_places_for_it(self):
+        target = self.tool.handover_target
+        fresh = Path(self.tmp.name) / "scratch" / "handover.md"
+        self.assertIsNone(target.refusal(fresh))
+        earlier = Path(self.tmp.name) / "earlier.md"
+        earlier.write_text(
+            "**READY**: every step passed on abc.\n\n# Hand-over: piece at abc\n"
+        )
+        self.assertIsNone(target.refusal(earlier))
+        code, said = self.run_main(fresh)
+        self.assertEqual(code, 1, "past the target: the branch is not pushed yet")
+        self.assertNotIn("refused", said)
+
+    def test_the_usage_line_says_what_the_file_is(self):
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(self.tool.main([]), 2)
+        self.assertIn("the file the hand-over writes", said.getvalue())
+
+    def test_a_refused_target_is_never_saved_and_a_tracked_one_is_dropped(self):
+        run = self.tool.handover_run
+        run.ROOT = self.root
+        path = Path(self.tmp.name) / "tip" / "state.json"
+        tracked = self.root / "b.txt"
+        fresh = Path(self.tmp.name) / "handover.md"
+        run.add_target(path, tracked)
+        run.add_target(path, fresh)
+        self.assertEqual(run.targets(path), [fresh])
+        saved = (path.parent / "targets.txt").read_text()
+        self.assertNotIn("b.txt", saved)
+        (path.parent / "targets.txt").write_text(f"{tracked}\n{fresh}\n")
+        self.assertEqual(run.targets(path), [fresh], "a saved one git tracks goes")
 
 
 def tip(steps, pictures=None, found=None, states=("09-vote",), stopped=""):

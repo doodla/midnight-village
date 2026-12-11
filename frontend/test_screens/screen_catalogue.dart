@@ -32,7 +32,7 @@ part 'catalogue/pages_12.dart';
 /// One screen, or one state of a screen, in the gallery.
 class ScreenEntry {
   /// A screen the app has: [build] puts the app into that state.
-  const ScreenEntry(
+  ScreenEntry(
     this.id, {
     required this.mock,
     required this.build,
@@ -41,7 +41,8 @@ class ScreenEntry {
     this.sweep = const SweepPlan(),
     this.textScale = 1,
     this.leavesAtTouch = false,
-  }) : notBuilt = null;
+  }) : notBuilt = null,
+       registeredAt = _registeredAt();
 
   /// A screen the mocks have and the app does not yet: listed so the summary
   /// shows the gap.
@@ -52,7 +53,8 @@ class ScreenEntry {
       frames = null,
       sweep = const SweepPlan(),
       textScale = 1,
-      leavesAtTouch = false;
+      leavesAtTouch = false,
+      registeredAt = const [];
 
   /// File name stem of the PNG, e.g. `02-table`; states add a suffix.
   final String id;
@@ -95,6 +97,24 @@ class ScreenEntry {
   /// lifts, so the own card's touch rule (`touchedEntries`) does not run on
   /// it; `night_result_at_dawn_test.dart` holds what that touch does.
   final bool leavesAtTouch;
+
+  /// The `path:line` of each file frame of the call that made this entry, the
+  /// callers outward: where the state is registered. The catalogue's own assembly
+  /// and the test that reads it are among them, shared by every state.
+  /// `tool/state_reach.py` reads it (through `state_widgets_test.dart`) to draw only
+  /// the states a changed gallery file reaches.
+  final List<String> registeredAt;
+}
+
+final _frame = RegExp(r'\((file://[^)]+\.dart):(\d+):\d+\)');
+
+List<String> _registeredAt() {
+  final frames = [
+    for (final m in _frame.allMatches(StackTrace.current.toString()))
+      '${Uri.parse(m.group(1)!).toFilePath()}:${m.group(2)}',
+  ];
+  // the first is this function; then the constructor, then its callers
+  return frames.skip(1).toList();
 }
 
 /// Every screen and state, by screen (each screen's states are its own file,

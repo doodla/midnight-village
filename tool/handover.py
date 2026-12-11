@@ -6,7 +6,10 @@
 """The last thing a builder runs, and the only way to hand a piece over. It answers on the
 fast checks within a minute or so, and runs the slow steps without the builder waiting.
 
-    just handover <file>           the fast steps now, then the slow ones in the background
+    just handover <file>           the fast steps now, then the slow ones in the background;
+                                   <file> is the file the hand-over writes (a new file in
+                                   the scratchpad: never one git tracks, never one that is
+                                   already there and is not an earlier hand-over)
     just handover --wait <file>    the same, then waits for the slow ones, in pieces
     just handover --again <file>   also runs again a slow step that failed on this commit
     just handover --plan <file>    what it would run and what that costs; runs nothing
@@ -59,6 +62,7 @@ import handover_file  # noqa: E402
 import handover_parts  # noqa: E402
 import handover_pictures  # noqa: E402
 import handover_run  # noqa: E402
+import handover_target  # noqa: E402
 import heavy  # noqa: E402
 import pub_flag  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
@@ -335,6 +339,10 @@ def main(argv: list[str]) -> int:
     if len(names) != 1:
         print(USAGE, file=sys.stderr)
         return 2
+    why = handover_target.refusal(Path(names[0]))
+    if why:
+        print(handover_target.refused_line(why), file=sys.stderr)
+        return 2
     problems = not_ready()
     if problems:
         print("handover: not yet. Nothing was run.\n", file=sys.stderr)
@@ -381,6 +389,8 @@ def main(argv: list[str]) -> int:
 
 
 USAGE = f"""usage: just handover <file> [--wait] [--again] [--plan]
+  <file>   the file the hand-over writes: a new one (in your scratchpad), or an earlier
+           hand-over file; never a file git tracks or any other that is already there
   --wait   block until the slow steps end, answering within {foreground.FOREGROUND_SECONDS} s
            (exit 3: still running, run it again)
   --again  run again a slow step that failed on this commit

@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import handover_parts  # noqa: E402
+import handover_target  # noqa: E402
 import job_run  # noqa: E402
 from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
 from job_run import (  # noqa: E402,F401 (its tests read first_failure here)
@@ -82,10 +83,15 @@ def targets(path: Path) -> list[Path]:
         names = (path.parent / "targets.txt").read_text().splitlines()
     except OSError:
         return []
-    return [Path(n) for n in dict.fromkeys(n for n in names if n)]
+    saved = [Path(n) for n in dict.fromkeys(n for n in names if n)]
+    return [p for p in saved if handover_target.refusal(p) is None]
 
 
 def add_target(path: Path, target: Path) -> None:
+    """Saves a place the file is written to on every later step; never one that is no
+    place for it (tool/handover_target.py)."""
+    if handover_target.refusal(target):
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     with (path.parent / "targets.txt").open("a") as out:
         out.write(f"{target}\n")

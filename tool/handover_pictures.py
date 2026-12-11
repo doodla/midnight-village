@@ -42,6 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import drawn_from
+import state_reach
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZES = ((412, 915), (360, 640))
@@ -85,18 +86,36 @@ def reached_states(changed: list[str], screens, base: str) -> tuple[list[str], s
             " pubspec, contract_samples/: tool/drawn_from.py)"
         )
     widgets = screens.state_widgets()
-    every = next((c for c in drawn if not c.startswith("frontend/lib/")), None)
+    every = next(
+        (
+            c
+            for c in drawn
+            if not c.startswith("frontend/lib/") and not state_reach.is_test_side(c)
+        ),
+        None,
+    )
     if every:
         return sorted(widgets), f"{every} can change any state"
-    states, why_all = screens.states_for(
-        drawn, widgets, screens.owners(), screens.importers()
+    states, why = screens.states_for(
+        drawn,
+        widgets,
+        screens.owners(),
+        screens.importers(),
+        lambda names: screens.test_reach(names, widgets),
     )
-    if states is not None and not states:
-        return [], (
-            f"{', '.join(drawn)} reach no catalogue state (tool/piece_screens.py follows"
+    if states is None:
+        return sorted(widgets), why
+    if not states:
+        lib = [c for c in drawn if c.startswith("frontend/lib/")]
+        said = [
+            f"{', '.join(lib)} reach no catalogue state (tool/piece_screens.py follows"
             " their importers to the widgets a state draws)"
-        )
-    return (sorted(widgets) if states is None else sorted(states)), why_all
+            if lib
+            else "",
+            why,
+        ]
+        return [], "; ".join(x for x in said if x)
+    return sorted(states), ""
 
 
 def seen_not_drawn(changed: list[str], screens, base: str) -> list[str]:
