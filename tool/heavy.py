@@ -52,10 +52,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from heavy_uses import clash, uses
 
-# Measured on 27 Nov 2026, 15 GB and 4 cores: the largest job peaked at 3.2 GB, and five
-# Flutter builds at once restarted the machine. Re-measure when the machine changes.
-# The most any one job peaked at, in MB; a slot count is what fits after the headroom.
-JOB_PEAK_MB = 4000
+# One figure for every job: the largest peak in history.jsonl, 6,041 MB (11 Dec 2026, 15 GB:
+# whole-suite Flutter runs 5.0 to 6.0 GB; five builds at once restarted the machine). A figure
+# per kind of job would need slots that hold a size, not a count. Re-measure when a `last:` line
+# of `just heavy --status` passes it. Slots: what fits after the headroom, never below 1.
+JOB_PEAK_MB = 6100
 HEADROOM_MB = 3000
 MAX_SLOTS = 3
 # Waiting says where it is this often (seconds), and a job's memory is sampled this often.
@@ -539,6 +540,9 @@ def main(argv: list[str]) -> int:
         print(status_text(Queue(state_dir(), slot_count())))
         print("\n".join(jobs.listing()))
         return 0
+    if args[:1] in (["--help"], ["-h"]):
+        print(__doc__)
+        return 0
     while args[:1] in (["--name"], ["--alone"]):
         if args[0] == "--alone":
             alone, args = True, args[1:]
@@ -549,11 +553,7 @@ def main(argv: list[str]) -> int:
     if args[:1] == ["--"]:
         args = args[1:]
     if not args:
-        print(
-            "usage: just heavy <command...> | --status [<job>] | --start <command...>"
-            " | --ask [<job>] | --again <job>",
-            file=sys.stderr,
-        )
+        print(__doc__, file=sys.stderr)
         return 2
     if passes_through(os.environ):
         os.execvp(args[0], args)

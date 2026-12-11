@@ -101,6 +101,7 @@ class Kept:
             self.root, "rev-parse", "--path-format=absolute", "--git-path", RECORD
         )
         self.path = Path(found) if found else None
+        self.skipped = 0
 
     def record(self) -> dict:
         try:
@@ -120,8 +121,21 @@ class Kept:
         """What `after` needs once the step ended, or None: it is kept, and says so."""
         held, token = self.before(folder, command)
         if held:
+            self.skipped += 1
             print(f"== {number} kept (passed; nothing it sees changed since): {what}")
         return None if held else token
+
+    def closing(self, total: int) -> str:
+        """The last line of a run that passed: what ran and what was kept, of `total` steps."""
+        later = " GitHub runs the whole suite on the pull request."
+        if not self.skipped:
+            return "\nThis is the fast check:" + later
+        every = "All" if self.skipped == total else f"{self.skipped} of"
+        rest = "" if self.skipped == total else " The rest ran."
+        return (
+            f"\n{every} {total} steps were kept, not run again: each passed earlier and"
+            f" nothing it sees has changed since.{rest}" + later
+        )
 
     def after(self, token: dict, ok: bool) -> None:
         if self.path is None or not token.get("view"):

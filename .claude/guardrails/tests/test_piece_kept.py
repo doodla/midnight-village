@@ -143,6 +143,19 @@ class Kept(unittest.TestCase):
         self.assertTrue(fresh.before("frontend", ["true"])[0])
         self.assertFalse(fresh.before("frontend", ["false"])[0])
 
+    def test_the_closing_message_says_how_many_steps_were_kept(self):
+        kept = piece_kept.Kept(self.root)
+        self.assertIn("This is the fast check", kept.closing(3))
+        for what, folder, command in self.steps()[:3]:
+            token = kept.now(1, what, folder, command)
+            kept.after(token, True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            for what, folder, command in self.steps()[:3]:
+                self.assertIsNone(kept.now(1, what, folder, command))
+        self.assertIn("All 3 steps were kept", kept.closing(3))
+        self.assertIn("3 of 5 steps were kept", kept.closing(5))
+        self.assertNotIn("This is the fast check", kept.closing(5))
+
     def test_outside_a_git_worktree_nothing_is_kept(self):
         kept = piece_kept.Kept(Path(self.tmp.name) / "nowhere")
         _, token = kept.before(".", ["true"])
@@ -194,7 +207,15 @@ class AsAJob(Job):
         self.assertIn("job piece-check-1 started", run())
         path = jobs.jobs_dir() / "piece-check-1" / "state.json"
         self.assertEqual(jobs.verdict(self.ended(path)), "PASSED")
-        self.assertIn("== 1 kept", run(), "jobs.py run: piece_kept.after_job records")
+        again = run()
+        self.assertIn("== 1 kept", again, "jobs.py run: piece_kept.after_job records")
+        self.assertNotIn(
+            "This is the fast check",
+            again,
+            "piece_check.py in_pieces: every slow step was kept and it said none was."
+            " Fix: kept.closing()",
+        )
+        self.assertIn("All 1 steps were kept", again)
 
 
 if __name__ == "__main__":
