@@ -397,6 +397,97 @@ class TheInbox(unittest.TestCase):
         self.co.prompt(prompt="x", agent_id="agent-7")
         self.assertFalse((self.co.lead / lead_state.INBOX).exists())
 
+    def kept(self) -> list[str]:
+        path = self.co.lead / lead_state.INBOX
+        if not path.exists():
+            return []
+        return [json.loads(line)["text"] for line in path.read_text().splitlines()]
+
+    def test_a_prompt_that_is_only_envelopes_is_not_kept(self):
+        notice = (
+            "<task-notification>\n<task-id>t1</task-id>\n"
+            "<status>completed</status>\n</task-notification>"
+        )
+        report = '<agent-message from="a1">\n[Subagent hand-back] a made-up report\n</agent-message>'
+        for said in (notice, report, notice + "\n\n" + report + "\n"):
+            self.co.prompt(prompt=said)
+        self.assertEqual(self.kept(), [])
+
+    def test_every_name_on_the_closed_list_is_an_envelope(self):
+        for name in lead_state.ENVELOPES:
+            self.co.prompt(prompt=f"<{name}>made up</{name}>")
+        self.assertEqual(self.kept(), [])
+        self.assertEqual(
+            set(lead_state.ENVELOPES),
+            {
+                "task-notification",
+                "agent-message",
+                "cross-session-message",
+                "webhook-payload",
+                "wake",
+                "system-reminder",
+            },
+        )
+
+    def test_an_envelope_only_prompt_is_not_kept_but_the_stale_state_line_still_comes(
+        self,
+    ):
+        self.co.write("state.md", "x", age=2 * HOUR)
+        self.co.touch_transcript()
+        line = self.co.prompt(prompt="<wake>tick</wake>")
+        self.assertIn("state.md is", line)
+        self.assertEqual(self.kept(), [])
+
+    def test_an_envelope_only_prompt_still_gets_the_line_for_earlier_unsorted_messages(
+        self,
+    ):
+        self.co.prompt(prompt="one")
+        line = self.co.prompt(prompt="<wake>tick</wake>")
+        self.assertIn("1 of the owner's earlier", line)
+        self.assertEqual(self.kept(), ["one"])
+        self.assertIn("1 of the owner's earlier", self.co.prompt(prompt="two"))
+
+    def test_the_owners_words_around_an_envelope_are_kept_without_it(self):
+        said = (
+            'Please look at this.\n<agent-message from="a9">\nmade-up report\n'
+            "</agent-message>\nThen carry on."
+        )
+        self.co.prompt(prompt=said)
+        self.co.prompt(
+            prompt="<system-reminder>\nmade up\n</system-reminder>  Just this.  "
+        )
+        self.assertEqual(
+            self.kept(),
+            ["Please look at this.\n\nThen carry on.", "Just this."],
+        )
+
+    def test_an_opening_tag_may_carry_attributes_and_many_envelopes_go(self):
+        self.co.prompt(
+            prompt='a <cross-session-message from="x" id="2">m</cross-session-message>'
+            ' b <webhook-payload kind="pr">{"n": 1}</webhook-payload> c'
+        )
+        self.assertEqual(self.kept(), ["a  b  c"])
+
+    def test_only_whole_envelopes_go_and_only_those_on_the_list(self):
+        for said in (
+            "<task-notification>never closed",
+            "closing only </wake>",
+            "<agent-message>mismatched</wake>",
+            "<b>bold</b> and <task-notificationx>no</task-notificationx>",
+            "an <agent-messages>x</agent-messages> look-alike",
+        ):
+            self.co.prompt(prompt=said)
+            self.assertEqual(self.kept()[-1], said)
+
+    def test_pasted_text_inside_the_owners_words_stays(self):
+        said = "A comment he relayed:\n> <b>keep</b> this\nand ```code``` too"
+        self.co.prompt(prompt=said)
+        self.assertEqual(self.kept(), [said])
+
+    def test_a_blank_prompt_is_not_kept(self):
+        self.co.prompt(prompt="  \n\t ")
+        self.assertEqual(self.kept(), [])
+
     def test_the_hook_is_cheap(self):
         self.co.write("state.md", "x")
         self.co.prompt(prompt="warm")
