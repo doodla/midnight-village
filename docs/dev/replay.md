@@ -24,11 +24,14 @@ live server; fetching pull requests and flutter resolving packages use the netwo
 
 Honest limits. Checks that need the live server (Deployed Check) cannot be replayed.
 Machinery failures, wrongly blocked changes and review spirals are listed with a question for
-the new process, not run. Of the 15 bug cases, 3 fired on GitHub when the bug was made (b01,
-b02: Widget Tests on #377; b03: Web page smoke on #294, replayed here by its widget test).
+the new process, not run. Of the 15 bug cases, 2 fired on GitHub when the bug was made (b02:
+Widget Tests on #377; b03: Web page smoke on #294, replayed here by its widget test). b01 is
+not one: its parent commit had no check runs, and the red Widget Tests at 425f8973 were b02's.
 b07 (the Doppelganger, #376) was found by the owner and turned Deployed Check red, which is
-not replayed. The other 11 are a regression test written with the fix: the replay shows the
+not replayed. The other 12 are a regression test written with the fix: the replay shows the
 test still holds, not that it once fired in CI. The three guard cases are made-up edits.
+A prove-guards run that prints FAIL is a catch only for the reason the case names (a break
+that SURVIVED; a description line missing), never for a broken run or a break that moved.
 The description rules ran only on those three; no check but the named test run ever ran on
 a bug case, so nothing is claimed about the description rules on bugs.
 

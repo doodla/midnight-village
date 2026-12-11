@@ -61,7 +61,6 @@ CASES: list[Case] = [
             F + "features/game/presentation/vote_feel_test.dart",
             "leaves the seats mid-vote",
         ),
-        "CI red",
     ),
     bug(
         "b02_end_board_ties",
@@ -110,7 +109,7 @@ CASES: list[Case] = [
         "the Doppelganger's look was not drawn by seat",
         backend(
             T + "onuw/test_doppelganger_always_copies.py",
-            "test_a_copied_drunk_is_swapped_by_the_server_too",
+            "test_the_same_seats_copy_the_same_seat_whatever_the_player_ids",
         ),
         "owner found it; Deployed Check red",
     ),
@@ -210,7 +209,7 @@ CASES: list[Case] = [
                 "prove-guards-b7",
                 ["tool/prove_guards.py", "B7_ready_over_the_socket"],
                 ".",
-                "B7_ready_over_the_socket",
+                "B7_ready_over_the_socket SURVIVED",
                 "FAIL",
             ),
         ],
@@ -256,6 +255,7 @@ CASES: list[Case] = [
                 "prove-guards-description",
                 ["tool/prove_guards.py", "--description"],
                 ".",
+                "the description needs",
                 "FAIL",
                 env={"GITHUB_EVENT_NAME": "pull_request"},
             )
