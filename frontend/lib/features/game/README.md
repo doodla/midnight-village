@@ -37,7 +37,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`
   tries every screen).
 - 04, 08 and 09 show who is still pending as a seal for every player (`PendingNames`,
-  `PlayerSeal`, from `progress.pending`), on the rows right over the button (`TagShelf`,
+  `PlayerSeal`, from `progress.pending` and `progress.gone`), on the rows right over the button (`TagShelf`,
   `SquareFoot`), in seat order, the same on every phone. A player still to go is a raised paper
   disc with their sigil, a done one, you too, stamped in place to green wax, one who left the disc
   torn and grey; every seal one size, its room set by the player count and width alone

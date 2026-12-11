@@ -319,6 +319,7 @@ class TestReady:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "seer"),
+                "gone": [],
             },
         }
 

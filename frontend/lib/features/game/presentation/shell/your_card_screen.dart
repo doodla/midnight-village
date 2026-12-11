@@ -203,11 +203,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
   );
 
   /// The seals over the button ([TagShelf]).
-  Widget _foot(GameMe me) => TagShelf(
-    me,
-    gone: PendingNames.goneOf(me, widget.game.presence),
-    button: _button(me),
-  );
+  Widget _foot(GameMe me) => TagShelf(me, button: _button(me));
 
   /// The card the night board's "You" is carried from (`CardFlight`), face
   /// down whatever is up as it goes.

@@ -87,7 +87,6 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
       accepts: () => _notifier.voteDeclined == null,
       notSent: widget.game.unsent.contains(OutboxLane.vote),
       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.vote)),
-      gone: PendingNames.goneOf(me, widget.game.presence),
     );
   }
 }
@@ -123,13 +122,9 @@ class VoteView extends StatefulWidget {
     this.accepts = VoteRows.defaultAccepts,
     this.notSent = false,
     this.onTryAgain,
-    this.gone = const {},
   });
 
   final GameMe me;
-
-  /// The players who left while the table waited (`PendingNames.goneOf`).
-  final Set<int> gone;
 
   /// What the clock counts down; null: the vote has no deadline (no number).
   final Countdown? clock;
@@ -234,9 +229,7 @@ class _VoteViewState extends State<VoteView> {
                     onAction: widget.onTryAgain,
                   )
                 : null,
-            tags: PendingNames.shows(me)
-                ? PendingNames(me, gone: widget.gone)
-                : null,
+            tags: PendingNames.shows(me) ? PendingNames(me) : null,
             action: _plaque(count, others, pick, given),
           ),
         ),

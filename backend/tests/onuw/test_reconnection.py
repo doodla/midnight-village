@@ -384,4 +384,5 @@ class TestMeEndpointReconnection:
             "done": 1,
             "needed": 3,
             "pending": seated_at(game, users, "mev_host", "mev_p2"),
+            "gone": [],
         }

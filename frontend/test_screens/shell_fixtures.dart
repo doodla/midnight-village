@@ -18,7 +18,6 @@ import '../test/helpers/component_sheet.dart' show holdDown;
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/contract/server_json.dart' show withValues;
-import '../test/helpers/game_events.dart';
 import '../test/helpers/shell_setup.dart';
 
 // The rebuilt screens through the real shell (TableShell), as a phone of a
@@ -442,8 +441,8 @@ Future<void> pumpTalkAllReady(WidgetTester tester) => _shell(
 );
 
 /// 08 after "Ready to vote" while Esme's phone dropped past the grace
-/// period: the server counts her out of `needed` and `pending`, this phone
-/// saw her drop, so her tag is torn and grey, her name kept; Dev still to go.
+/// period: the server counts her out of `needed` and `pending` and names
+/// her in `gone`, so her seal is torn and grey; Dev still to go.
 Future<void> pumpTalkLastGone(WidgetTester tester) =>
     _gone(tester, sheet.recordedMe('me_talk_ready'));
 
@@ -744,9 +743,8 @@ Future<void> pumpVoteLastGone(WidgetTester tester) => _gone(
 );
 
 /// [me] with [pending] still to go (Dev) and [left] gone (Esme), in the
-/// order the server tells it: [left] still to go as the stage opens, their
-/// phone's drop seen on this one, then the count past the grace that takes
-/// them out of it.
+/// order the server tells it: [left] still to go as the stage opens, then
+/// the count past the grace that takes them out of it and names them gone.
 Future<void> _gone(
   WidgetTester tester,
   Map<String, dynamic> me, {
@@ -763,13 +761,6 @@ Future<void> _gone(
   final stage = me['phase'] == 'voting' ? 'vote' : 'talk';
   final setup = await _shell(tester, me, learned: learned);
   setup.ws.addServerEvent(
-    GameEvents.playerPresence(
-      playerId: leaver['player_id'] as int,
-      connected: false,
-    ),
-  );
-  await setup.settle(tester);
-  setup.ws.addServerEvent(
     withValues(ContractSamples.map('ws/game/progress_$stage'), {
       'done': progress['done'],
       'needed': (progress['needed'] as int) - 1,
@@ -777,6 +768,7 @@ Future<void> _gone(
         for (final p in players)
           if (still.contains(p['display_name'])) p['player_id'],
       ],
+      'gone': [leaver['player_id']],
     }),
   );
   await setup.settle(tester);

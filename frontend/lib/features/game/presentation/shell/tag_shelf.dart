@@ -10,16 +10,10 @@ import 'pending_names.dart';
 /// table's seals take, so the card is one size all through the stage and
 /// nothing moves as seals turn.
 class TagShelf extends StatelessWidget {
-  const TagShelf(
-    this.me, {
-    super.key,
-    required this.button,
-    this.gone = const {},
-  });
+  const TagShelf(this.me, {super.key, required this.button});
 
   final GameMe me;
   final Widget button;
-  final Set<int> gone;
 
   /// Between the card and the foot.
   static const underCard = Space.xs;
@@ -32,9 +26,6 @@ class TagShelf extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: overButton,
-    children: [
-      PendingNames(me, gone: gone),
-      button,
-    ],
+    children: [PendingNames(me), button],
   );
 }

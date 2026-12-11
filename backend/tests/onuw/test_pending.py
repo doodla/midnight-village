@@ -166,7 +166,7 @@ class TestTheLook:
         )
         assert pendings(night)[-1] == left
         assert every_view(night) == [
-            {"stage": "look", "done": 2, "needed": 5, "pending": left}
+            {"stage": "look", "done": 2, "needed": 5, "pending": left, "gone": []}
         ] * len(ROLES)
 
 
@@ -198,7 +198,13 @@ class TestTheTalk:
         left = seated(night, "wolf", "robber", "villager")
         assert pendings(night)[-1] == left
         assert every_view(night) == [
-            {"stage": "talk", "done": 1, "needed": 4, "pending": left}
+            {
+                "stage": "talk",
+                "done": 1,
+                "needed": 4,
+                "pending": left,
+                "gone": seated(night, "hunter"),
+            }
         ] * len(ROLES)
 
     def test_the_last_one_ready_gone_past_its_grace_ends_the_talk(
@@ -228,7 +234,7 @@ class TestTheVote:
         assert answer.data["progress"]["pending"] == left
         assert pendings(night) == [left]
         assert every_view(night) == [
-            {"stage": "vote", "done": 1, "needed": 5, "pending": left}
+            {"stage": "vote", "done": 1, "needed": 5, "pending": left, "gone": []}
         ] * len(ROLES)
 
     @pytest.mark.parametrize("target", ["seer", "wolf", "villager"])
@@ -241,7 +247,7 @@ class TestTheVote:
 
         left = seated(night, "wolf", "seer", "hunter", "villager")
         assert every_view(night) == [
-            {"stage": "vote", "done": 1, "needed": 5, "pending": left}
+            {"stage": "vote", "done": 1, "needed": 5, "pending": left, "gone": []}
         ] * len(ROLES)
 
     def test_changing_a_locked_vote_changes_nothing_anyone_sees(self, voting) -> None:
@@ -280,6 +286,7 @@ class TestNeverListed:
             "done": 0,
             "needed": 5,
             "pending": seated(night, "wolf", "seer", "hunter", "robber"),
+            "gone": [],
         }
 
     def test_a_player_gone_past_the_grace_period_is_not_waited_on(self, voting) -> None:
@@ -290,6 +297,27 @@ class TestNeverListed:
 
         assert view["pending"] == seated(night, "wolf", "seer", "robber", "villager")
         assert view["needed"] == 4
+
+
+class TestWhoLeft:
+    def test_every_phone_is_told_who_left_in_seat_order(self, voting) -> None:
+        night = voting
+        drop(night, "villager", seconds_ago=100_000)
+        drop(night, "seer", seconds_ago=100_000)
+        drop(night, "robber", seconds_ago=1)
+
+        views = every_view(night)
+
+        assert {tuple(view["gone"]) for view in views} == {
+            tuple(seated(night, "seer", "villager"))
+        }
+        assert views[0]["needed"] == 3
+
+    def test_a_phone_inside_its_grace_has_not_left(self, voting) -> None:
+        night = voting
+        drop(night, "robber", seconds_ago=1)
+
+        assert me(night, "wolf")["progress"]["gone"] == []
 
 
 class TestTheNight:

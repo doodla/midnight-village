@@ -66,7 +66,6 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
       notSent: widget.game.unsent.contains(OutboxLane.ready),
       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),
-      gone: PendingNames.goneOf(me, widget.game.presence),
     );
   }
 }
@@ -96,13 +95,9 @@ class TalkView extends ConsumerStatefulWidget {
     this.onMyNightSeen,
     this.notSent = false,
     this.onTryAgain,
-    this.gone = const {},
   });
 
   final GameMe me;
-
-  /// The players who left while the table waited (`PendingNames.goneOf`).
-  final Set<int> gone;
 
   /// What the clock counts down; null: the talk has no deadline (no number).
   final Countdown? clock;
@@ -317,7 +312,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
               onAction: widget.onTryAgain,
             )
           : null,
-      tags: PendingNames(me, gone: widget.gone, always: true),
+      tags: PendingNames(me, always: true),
       action: button,
     );
   }

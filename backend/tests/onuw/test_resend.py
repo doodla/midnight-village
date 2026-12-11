@@ -454,6 +454,7 @@ class TestOtherRequestsResent:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "seer"),
+                "gone": [],
             },
         }
         assert snapshot(night) == before
@@ -520,6 +521,7 @@ class TestOtherRequestsResent:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "seer"),
+                "gone": [],
             },
         }
         assert snapshot(night) == before

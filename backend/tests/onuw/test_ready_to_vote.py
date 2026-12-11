@@ -104,6 +104,7 @@ class TestTheTap:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "seer"),
+                "gone": [],
             },
         }
         assert flag(night, "seer") is True
@@ -124,6 +125,7 @@ class TestTheTap:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "wolf"),
+                "gone": [],
             },
         }
         assert progress_events(night) == [(1, 5), (2, 5), (1, 5)]
@@ -132,6 +134,7 @@ class TestTheTap:
             "done": 1,
             "needed": 5,
             "pending": all_but(night, "wolf"),
+            "gone": [],
         }
 
     def test_tapping_twice_is_harmless(self, talk_night) -> None:
@@ -156,6 +159,7 @@ class TestTheTap:
                 "done": 0,
                 "needed": 5,
                 "pending": all_but(night),
+                "gone": [],
             }
         ]
 
@@ -184,6 +188,7 @@ class TestTheTap:
                     "done": 1,
                     "needed": 5,
                     "pending": all_but(night, "seer"),
+                    "gone": [],
                 },
             )
         ]
@@ -200,6 +205,7 @@ class TestTheTap:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "seer"),
+                "gone": [],
             }
 
     def test_the_players_list_carries_no_ready_flag(self, talk_night) -> None:
@@ -329,6 +335,7 @@ class TestEndingTheTalk:
             "done": 0,
             "needed": 5,
             "pending": all_but(night),
+            "gone": [],
         }
         # Tapping again once the vote is on is refused and changes nothing.
         again = ready(night, "villager", False)
@@ -485,6 +492,7 @@ class TestDroppedPhones:
             "done": 3,
             "needed": 4,
             "pending": seated(night, "villager"),
+            "gone": seated(night, "robber"),
         }
 
         ready(night, "villager")
@@ -526,6 +534,7 @@ class TestDroppedPhones:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "wolf"),
+                "gone": [],
             }
         ]
 

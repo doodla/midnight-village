@@ -152,6 +152,7 @@ class TestTheStage:
                 "done": 0,
                 "needed": 5,
                 "pending": all_but(night),
+                "gone": [],
             }
         ]
         delays = [d for d, _ in look_timers(night)]
@@ -174,6 +175,7 @@ class TestTheStage:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "wolf"),
+                "gone": [],
             }
             assert body["action_prompt"] is None
             assert body["ready"] is (name == "wolf")
@@ -292,6 +294,7 @@ class TestTheStage:
             "done": 0,
             "needed": 5,
             "pending": all_but(night),
+            "gone": [],
         }
 
 
@@ -312,6 +315,7 @@ class TestDroppedPhones:
             "done": 3,
             "needed": 4,
             "pending": seated(night, "villager"),
+            "gone": seated(night, "robber"),
         }
 
         look(night, "villager")
@@ -365,6 +369,7 @@ class TestDroppedPhones:
                 "done": 1,
                 "needed": 4,
                 "pending": all_but(night, "robber", "wolf"),
+                "gone": seated(night, "robber"),
             }
         ]
 
@@ -384,6 +389,7 @@ class TestDroppedPhones:
                 "done": 3,
                 "needed": 5,
                 "pending": seated(night, "robber", "villager"),
+                "gone": [],
             }
         ]
         assert night.refresh().current_wave == 0
@@ -709,6 +715,7 @@ class TestTheDealThroughTheApi:
                 "done": 0,
                 "needed": 5,
                 "pending": everyone,
+                "gone": [],
             },
         ) in sent
         # Every player's /me/ is the same shape, whatever they were dealt.

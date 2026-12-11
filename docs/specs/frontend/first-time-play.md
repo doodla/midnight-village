@@ -32,8 +32,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    (`PlayerSeal`, `TagState`): a player still to go is an unpressed seal, a raised disc of bone paper with their
    sigil in ink; a player who is done is stamped in place to green wax with the sigil (`PaperParts.doneWax`;
    owner, 10 December 2026, on red wax: "red feels like something is wrong"), in 250 ms (`Motion.stamp`) with a
-   small squash, no slide; a player who left while the table waited is the disc torn and grey
-   (`PaperParts.gonePaper`), no word on the shelf. Every seal is one size in every state, so nothing reflows as
+   small squash, no slide; a player who left while the table waited (`progress.gone`, on every phone alike) is the
+   disc torn and grey (`PaperParts.gonePaper`), no word on the shelf. Every seal is one size in every state, so nothing reflows as
    one turns. Yours turns the same, in its own seat (the rows fall alike on every phone, so nothing on them says
    whose phone it is or what its night was: `talk_opens_sealed_test.dart`), and the button says it was you: a
    bare check and its word on the cobbles, never in the navy plate, which only means "not yet". Nothing idles or

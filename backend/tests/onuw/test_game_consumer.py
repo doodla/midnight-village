@@ -169,15 +169,21 @@ class TestGameConsumerConnect(TransactionTestCase):
         await communicator.disconnect()
 
     @pytest.mark.asyncio
-    async def test_a_progress_broadcast_carries_who_is_pending(self):
+    async def test_a_progress_broadcast_carries_who_is_pending_and_who_left(self):
         from channels.layers import get_channel_layer
 
-        game, users = await _create_game_with_players()
+        game, users = await _create_game_with_players(player_count=4)
         communicator = _build_communicator(game.id, users[0])
         connected, _ = await communicator.connect()
         assert connected is True
         pending = [users[2].id, users[1].id]
-        count = {"stage": "talk", "done": 1, "needed": 3, "pending": pending}
+        count = {
+            "stage": "talk",
+            "done": 1,
+            "needed": 3,
+            "pending": pending,
+            "gone": [users[3].id],
+        }
 
         await get_channel_layer().group_send(
             f"game_{game.id}", {"type": "progress", **count}

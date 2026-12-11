@@ -128,15 +128,16 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     async def progress(self, event):
         """Broadcast: how many players have locked in / are ready, and who is still
-        pending (absent from an event a previous build sent)."""
+        pending and who left (absent from an event a previous build sent)."""
         message = {
             "type": "progress",
             "stage": event["stage"],
             "done": event["done"],
             "needed": event["needed"],
         }
-        if "pending" in event:
-            message["pending"] = event["pending"]
+        for key in ("pending", "gone"):
+            if key in event:
+                message[key] = event[key]
         await self.send_json(message)
 
     async def vote_reveal(self, event):

@@ -4,6 +4,7 @@ import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/pending_names.dart';
 
+import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 
 GameMe _me(Map<String, dynamic> json) => GameMe.fromJson(json);
@@ -116,39 +117,65 @@ void main() {
   });
 
   group('a player who left', () {
-    Map<String, dynamic> esmeOut() {
+    test('is torn on every phone the server told, whatever it heard', () {
+      final told =
+          [
+            for (final sample in ContractSamples.index)
+              if (sample.path == '/onuw/games/{game_id}/me/' &&
+                  sample.status == 200)
+                (sample.name, _me(ContractSamples.map(sample.name))),
+          ].where((told) {
+            final progress = told.$2.progress;
+            return progress?.pending != null &&
+                told.$2.seats.length > progress!.needed;
+          }).toList();
+      expect(told, isNotEmpty);
+      for (final (name, me) in told) {
+        final torn = [
+          for (final seat in me.seats)
+            if (PendingNames.stateOf(me, seat.id) == TagState.gone) seat.id,
+        ];
+        expect(
+          torn,
+          hasLength(me.seats.length - me.progress!.needed),
+          reason: name,
+        );
+        expect(torn, me.progress!.gone, reason: name);
+      }
+    });
+
+    Map<String, dynamic> esmeOut({bool told = true}) {
       final json = sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {
         sheet.dev.name,
       });
       final progress = json['progress'] as Map<String, dynamic>;
       progress['needed'] = (progress['needed'] as int) - 1;
       progress['done'] = (progress['done'] as int) - 1;
+      if (told) {
+        progress['gone'] = [
+          for (final player in (json['players'] as List).cast<Map>())
+            if (player['display_name'] == sheet.esme.name) player['player_id'],
+        ];
+      } else {
+        progress.remove('gone');
+      }
       return json;
     }
 
-    test('is gone when the count says one left and their phone dropped', () {
+    test('is the one the server names, the rest done or still to go', () {
       final me = _me(esmeOut());
-      final esme = _id(me, sheet.esme.name);
-      final gone = PendingNames.goneOf(me, {esme: false});
-      expect(gone, {esme});
-      expect(PendingNames.stateOf(me, esme, gone: gone), TagState.gone);
-    });
-
-    test('is not told from a phone asleep after its tap', () {
-      final me = _me(esmeOut());
-      final esme = _id(me, sheet.esme.name);
-      final ben = _id(me, sheet.ben.name);
-      expect(PendingNames.goneOf(me, {esme: false, ben: false}), isEmpty);
-    });
-
-    test('is nobody while the count says no one left', () {
-      final me = _me(
-        sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {sheet.dev.name}),
-      );
+      expect(PendingNames.stateOf(me, _id(me, sheet.esme.name)), TagState.gone);
+      expect(PendingNames.stateOf(me, _id(me, sheet.ben.name)), TagState.done);
       expect(
-        PendingNames.goneOf(me, {_id(me, sheet.esme.name): false}),
-        isEmpty,
+        PendingNames.stateOf(me, _id(me, sheet.dev.name)),
+        TagState.pending,
       );
+    });
+
+    test('is nobody from a server that does not say who left', () {
+      final me = _me(esmeOut(told: false));
+      expect(me.progress!.gone, isEmpty);
+      expect(PendingNames.stateOf(me, _id(me, sheet.esme.name)), TagState.done);
     });
   });
 }

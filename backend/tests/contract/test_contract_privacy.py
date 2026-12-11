@@ -156,10 +156,13 @@ def test_the_night_window_and_progress_events_go_to_the_whole_table(
     allowed = {"type", "stage", "done", "needed", "window", "deadline"}
     if sample["type"] == "progress":
         assert payload["stage"] in {"look", "talk", "vote"}
-        allowed |= {"pending"}
+        allowed |= {"pending", "gone"}
         pending = payload["pending"]
         assert all(type(pid) is int for pid in pending)
         assert len(pending) <= payload["needed"] - payload["done"]
+        gone = payload["gone"]
+        assert all(type(pid) is int for pid in gone)
+        assert not set(gone) & set(pending)
     assert set(payload) <= allowed
 
 

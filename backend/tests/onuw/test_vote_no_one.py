@@ -74,6 +74,7 @@ class TestAVoteForNoOne:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "wolf"),
+                "gone": [],
             },
         }
         assert villager.data == {
@@ -82,6 +83,7 @@ class TestAVoteForNoOne:
                 **wolf.data["progress"],
                 "done": 2,
                 "pending": all_but(night, "wolf", "villager"),
+                "gone": [],
             },
         }
         assert held(night, "wolf") == (None, True, True)
@@ -211,6 +213,7 @@ class TestAGivenVoteMoves:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "robber"),
+                "gone": [],
             },
         }
         assert held(night, "robber") == (wolf, False, True)

@@ -25,7 +25,7 @@ from rest_framework.test import APIClient
 
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import WrongStageError
-from tests.onuw.pending import all_but
+from tests.onuw.pending import all_but, seated
 from tests.onuw.stages import current_stage, staged
 from tests.onuw.test_night_windows import Night
 from tests.onuw.test_presence import drop, fire_grace, to_voting
@@ -142,6 +142,7 @@ class TestPickAndLock:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "robber"),
+                "gone": [],
             },
         }
         assert stored(night, "robber") == (night.users["villager"].id, True)
@@ -170,7 +171,13 @@ class TestPickAndLock:
         # A lock never announces whom: the count and who is still pending.
         locked = lock(night, "robber", "seer").data
         assert set(locked) == {"status", "target_player_id", "locked", "progress"}
-        assert set(locked["progress"]) == {"stage", "done", "needed", "pending"}
+        assert set(locked["progress"]) == {
+            "stage",
+            "done",
+            "needed",
+            "pending",
+            "gone",
+        }
         assert night.broadcasts("vote.submitted") == []
         assert me(night, "robber")["my_vote"] == {
             "target_player_id": night.users["seer"].id,
@@ -318,6 +325,7 @@ class TestSocketEvents:
                 "done": 1,
                 "needed": 5,
                 "pending": all_but(night, "robber"),
+                "gone": [],
             }
         ]
         # Nothing at all goes to a single player.
@@ -339,7 +347,7 @@ class TestSocketEvents:
             all_but(night, "robber", "villager"),
         ]
         for event in events:
-            assert set(event) == {"type", "stage", "done", "needed", "pending"}
+            assert set(event) == {"type", "stage", "done", "needed", "pending", "gone"}
             assert event["stage"] == "vote"
         # Everything broadcast is a count or who is pending: no target, anywhere.
         assert sorted(e["type"] for _, e in night.recorder.events) == [
@@ -359,6 +367,7 @@ class TestSocketEvents:
             "done": 0,
             "needed": 5,
             "pending": all_but(night),
+            "gone": [],
         }
 
     def test_a_grace_period_ending_changes_needed(self, vote_night) -> None:
@@ -379,6 +388,7 @@ class TestSocketEvents:
                 "done": 1,
                 "needed": 4,
                 "pending": all_but(night, "robber", "wolf"),
+                "gone": seated(night, "robber"),
             }
         ]
 
@@ -637,6 +647,7 @@ class TestMe:
                 "done": 2,
                 "needed": 5,
                 "pending": all_but(night, "seer", "wolf"),
+                "gone": [],
             }
 
     def test_progress_needed_leaves_out_a_player_gone_past_the_grace_period(
@@ -651,6 +662,7 @@ class TestMe:
             "done": 1,
             "needed": 4,
             "pending": all_but(night, "villager", "seer"),
+            "gone": seated(night, "villager"),
         }
 
     def test_my_vote_and_progress_are_null_outside_the_vote(self, make_night) -> None:

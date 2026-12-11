@@ -39,17 +39,19 @@ def _progress(
     is_done: Callable[[PlayerRole], bool],
     prs: list[PlayerRole] | None = None,
 ) -> dict[str, Any]:
-    """``{"stage", "done", "needed", "pending"}``: ``needed`` is the players not gone
-    past the grace period, ``done`` how many of them ``is_done``, ``pending`` the ids
-    of the others in seat order, practice players left out. Everyone looks, readies
-    and votes, so who is pending tells nothing of a card or a vote; the night has no
-    progress at all. ``prs``: the game's rows as ``_player_roles`` read them (seat
+    """``{"stage", "done", "needed", "pending", "gone"}``: ``needed`` is the players not
+    gone past the grace period, ``done`` how many of them ``is_done``, ``pending`` the
+    ids of the others in seat order, practice players left out, ``gone`` the ids of
+    those who left (past the grace) in seat order. Everyone looks, readies and votes,
+    so who is pending tells nothing of a card or a vote, and leaving is seen by the
+    whole table; the night has no progress at all. ``prs``: the game's rows as ``_player_roles`` read them (seat
     order, ``user`` loaded), when the caller has."""
     if prs is None:
         prs = _player_roles(game)
     grace = _grace_seconds(game)
     now = timezone.now()
-    present = [pr for pr in prs if not _is_gone(pr, grace, now)]
+    gone = {pr.user_id for pr in prs if _is_gone(pr, grace, now)}
+    present = [pr for pr in prs if pr.user_id not in gone]
     return {
         "stage": stage,
         "done": sum(1 for pr in present if is_done(pr)),
@@ -57,6 +59,7 @@ def _progress(
         "pending": [
             pr.user_id for pr in present if not is_done(pr) and not is_practice(pr.user)
         ],
+        "gone": [pr.user_id for pr in prs if pr.user_id in gone],
     }
 
 

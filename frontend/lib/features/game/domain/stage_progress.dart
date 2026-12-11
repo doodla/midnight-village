@@ -18,20 +18,28 @@ enum ProgressStage {
 }
 
 /// How many of the players still at the table are done with [stage], how
-/// many are needed, and who is not done yet ([pending]). Sent at the look,
-/// the talk and the vote only, where everyone does the same thing, so who is
-/// pending tells no role (spec #405); the night sends none.
+/// many are needed, who is not done yet ([pending]) and who left ([gone]).
+/// Sent at the look, the talk and the vote only, where everyone does the
+/// same thing, so who is pending tells no role (spec #405); the night sends
+/// none.
 ///
 /// The one parser for both places the server sends it: `/me/`'s `progress`
 /// and the `progress` socket event. The event carries the same absolute
 /// values, so applying it twice, or after a fetch, changes nothing.
 @immutable
 class StageProgress {
-  const StageProgress._(this.stage, this.done, this.needed, this.pending);
+  const StageProgress._(
+    this.stage,
+    this.done,
+    this.needed,
+    this.pending,
+    this.gone,
+  );
 
-  /// `{"stage", "done", "needed", "pending"}` (the event's `type` is
+  /// `{"stage", "done", "needed", "pending", "gone"}` (the event's `type` is
   /// ignored). No `pending` is a server from before #406, still up during a
-  /// deploy: who is pending is unknown, not nobody.
+  /// deploy: who is pending is unknown, not nobody. No `gone` is a server
+  /// from before #409: nobody is drawn as left.
   factory StageProgress.fromJson(Map<String, dynamic> json) {
     final done = json['done'] as int;
     final needed = json['needed'] as int;
@@ -39,11 +47,13 @@ class StageProgress {
       throw FormatException('Progress counts are never negative', json);
     }
     final pending = json['pending'];
+    final gone = json['gone'];
     return StageProgress._(
       ProgressStage.fromServer(json['stage']),
       done,
       needed,
       pending == null ? null : List.unmodifiable((pending as List).cast<int>()),
+      gone == null ? const [] : List.unmodifiable((gone as List).cast<int>()),
     );
   }
 
@@ -56,6 +66,10 @@ class StageProgress {
   /// [needed] but never named, so there can be fewer names than
   /// `needed - done`, or none.
   final List<int>? pending;
+
+  /// The player ids of those who left past the grace period, in seat order,
+  /// the same on every phone; out of [needed] and never in [pending].
+  final List<int> gone;
 
   /// With [player] done or not, as this phone's own tap has it before the
   /// server counts it: the count moved by one (never below 0 or above
@@ -78,6 +92,7 @@ class StageProgress {
       (this.done + (done ? 1 : -1)).clamp(0, needed),
       needed,
       others == null ? null : List.unmodifiable(others),
+      gone,
     );
   }
 
@@ -87,13 +102,20 @@ class StageProgress {
       other.stage == stage &&
       other.done == done &&
       other.needed == needed &&
-      listEquals(other.pending, pending);
+      listEquals(other.pending, pending) &&
+      listEquals(other.gone, gone);
 
   @override
-  int get hashCode =>
-      Object.hash(stage, done, needed, Object.hashAll(pending ?? const []));
+  int get hashCode => Object.hash(
+    stage,
+    done,
+    needed,
+    Object.hashAll(pending ?? const []),
+    Object.hashAll(gone),
+  );
 
   @override
   String toString() =>
-      'StageProgress(${stage.server}, $done of $needed, pending $pending)';
+      'StageProgress(${stage.server}, $done of $needed, pending $pending, '
+      'gone $gone)';
 }

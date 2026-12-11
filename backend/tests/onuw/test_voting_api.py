@@ -306,6 +306,7 @@ class TestVoting:
                 "done": 1,
                 "needed": 3,
                 "pending": seated_at(game, users, "host_br", "p2_br"),
+                "gone": [],
             }
 
     def test_non_player_cannot_vote(self, api_client, db):
@@ -667,6 +668,7 @@ class TestMeEndpointVotingStatus:
             "done": 1,
             "needed": 3,
             "pending": seated_at(game, users, "host_mev3", "p2_mev3"),
+            "gone": [],
         }
         for player in response.data["players"]:
             assert set(player) == {"player_id", "display_name", "token", "seat"}

@@ -556,6 +556,7 @@ class TestAWholeGameAlone:
             "done": 4,
             "needed": 5,
             "pending": [ana],
+            "gone": [],
         }
         # A Villager has nothing to choose: once the person has looked, the
         # practice players' chooses close the night with nobody waiting.
@@ -566,6 +567,7 @@ class TestAWholeGameAlone:
             "done": 4,
             "needed": 5,
             "pending": [ana],
+            "gone": [],
         }
         assert t.ready("Ana").status_code == status.HTTP_200_OK
         assert t.refresh().phase == Phase.VOTING
@@ -574,6 +576,7 @@ class TestAWholeGameAlone:
             "done": 4,
             "needed": 5,
             "pending": [ana],
+            "gone": [],
         }
         assert t.vote("Ana", bots[0]).status_code == status.HTTP_200_OK
         game = t.refresh()
@@ -778,6 +781,7 @@ def test_at_a_mixed_table_the_game_waits_for_the_people_only(table):
         "done": 3,
         "needed": 4,
         "pending": [ben],
+        "gone": [],
     }
     t.ready("Ben")
     game = t.refresh()
@@ -794,6 +798,7 @@ def test_at_a_mixed_table_the_game_waits_for_the_people_only(table):
         "done": 3,
         "needed": 4,
         "pending": [ben],
+        "gone": [],
     }
     t.ready("Ben")
     assert t.refresh().phase == Phase.VOTING

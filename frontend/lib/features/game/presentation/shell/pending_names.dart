@@ -17,7 +17,7 @@ import '../../domain/game_me.dart';
 /// (`TagShelf`, `SquareFoot`). A player still to go is a raised paper disc
 /// with their sigil; a player who is done, you too, is stamped to green
 /// wax in place; a player who left while the table waited is the disc torn
-/// and grey ([goneOf]). It says nothing of what anyone chose. A practice
+/// and grey (`progress.gone`). It says nothing of what anyone chose. A practice
 /// player is done at once (the server plays them).
 ///
 /// A tap on a seal shows that player's name over it ([NameTag], "left"
@@ -32,17 +32,9 @@ import '../../domain/game_me.dart';
 /// the first frame of the stage to the last and nothing on the screen moves
 /// as seals turn.
 class PendingNames extends StatefulWidget {
-  const PendingNames(
-    this.me, {
-    super.key,
-    this.gone = const {},
-    this.always = false,
-  });
+  const PendingNames(this.me, {super.key, this.always = false});
 
   final GameMe me;
-
-  /// The players who left while the table waited ([goneOf]).
-  final Set<int> gone;
 
   /// Drawn, plain, even when the server did not say who is pending (08's
   /// square, where the seals are the table).
@@ -52,33 +44,12 @@ class PendingNames extends StatefulWidget {
   static bool shows(GameMe me) => me.progress?.pending != null;
 
   /// Where the player in [seat] is: plain while the seals do not say it.
-  static TagState stateOf(GameMe me, int seat, {Set<int> gone = const {}}) {
-    final pending = me.progress?.pending;
-    if (pending == null) return TagState.plain;
-    if (pending.contains(seat)) return TagState.pending;
-    return gone.contains(seat) ? TagState.gone : TagState.done;
-  }
-
-  /// The players who left while the table waited: the server counts a phone
-  /// gone past its grace out of `needed` and off `pending`, without saying
-  /// whose; this phone saw who dropped (`player_presence`). A player off
-  /// `pending` whose phone dropped is gone when no more of them dropped than
-  /// the count says left; otherwise (a phone asleep after its tap) none is.
-  static Set<int> goneOf(GameMe me, Map<int, bool> presence) {
+  static TagState stateOf(GameMe me, int seat) {
     final progress = me.progress;
     final pending = progress?.pending;
-    if (progress == null || pending == null) return const {};
-    final left = me.seats.length - progress.needed;
-    if (left <= 0) return const {};
-    final away = {
-      for (final seat in me.seats)
-        if (presence[seat.id] == false &&
-            seat.id != me.playerId &&
-            !pending.contains(seat.id) &&
-            !me.practiceIds.contains(seat.id))
-          seat.id,
-    };
-    return away.length <= left ? away : const {};
+    if (progress == null || pending == null) return TagState.plain;
+    if (pending.contains(seat)) return TagState.pending;
+    return progress.gone.contains(seat) ? TagState.gone : TagState.done;
   }
 
   /// The lines [count] seals take across [width]: how many on each, as
@@ -159,7 +130,7 @@ class _PendingNamesState extends State<PendingNames> {
                 child: PlayerSeal(
                   name: seat.name,
                   token: seat.token,
-                  state: PendingNames.stateOf(me, seat.id, gone: widget.gone),
+                  state: PendingNames.stateOf(me, seat.id),
                   onTap: () => _tap(seat.id),
                 ),
               ),
@@ -190,9 +161,7 @@ class _PendingNamesState extends State<PendingNames> {
     final seat = widget.me.seats.where((s) => s.id == _shown).firstOrNull;
     final at = places[_shown];
     if (seat == null || at == null) return const SizedBox.shrink();
-    final gone =
-        PendingNames.stateOf(widget.me, seat.id, gone: widget.gone) ==
-        TagState.gone;
+    final gone = PendingNames.stateOf(widget.me, seat.id) == TagState.gone;
     final type = context.skin.typography;
     final scaler = MediaQuery.textScalerOf(context);
     final wide = math.min(
