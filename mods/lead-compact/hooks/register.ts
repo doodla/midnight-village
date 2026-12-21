@@ -159,9 +159,10 @@ async function ensureTool($: Dollar, ctx: Ctx) {
       name: TOOL,
       isDeferred: false,
       description:
-        'Compact this conversation as soon as the current turn ends. Use it after a big piece ' +
-        'lands and both lead notes (.claude/lead/standing.md and state.md) are current: write ' +
-        'them first, then call this as the last thing in the turn. `keep`: one sentence on what ' +
+        'Compact this conversation as soon as the current turn ends. Use it when the context is ' +
+        'large in the middle of a big piece (when one lands, a fresh lead takes over) and ' +
+        '.claude/lead/state.md is current: write it first, then call this as the last thing ' +
+        'in the turn. `keep`: one sentence on what ' +
         'must survive that the notes do not hold. It compacts at most once every ' +
         `${GAP_TURNS} turns.`,
       inputSchema: {

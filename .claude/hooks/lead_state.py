@@ -34,8 +34,9 @@ id is its input's `session_id` and the input has no `agent_id` (a subagent's).
   count is kept in `inbox.sorted`) and that state.md is over 30 minutes old after work since
   (at most once per 30 minutes). A reminder, never a block.
 - The same hook says, in one line, when state.md has changed since the lead last copied it to
-  the owner's private memory page (as the file `lead/state.md`; the page also holds
-  `memory.md` and `owner-feedback.md`), at most once per 30 minutes. The lead records a copy
+  the owner's private memory page (as the file `lead/state.md`, with `inbox.jsonl` and
+  `inbox.sorted` beside it; the page also holds `memory.md` and `owner-feedback.md`), at most
+  once per 30 minutes. The lead records a copy
   by touching `.claude/lead/state.copied`; with no stamp, a state.md that is more than its
   template counts as not copied. On a machine with none of these notes, `tool/lead_mode.py on`
   prints the steps to get them back from that page. Neither the page's slug nor its address is
@@ -106,8 +107,8 @@ HEADER = (
     " the old one marked superseded, not rewritten.\n"
     "- Before a decision and before briefing a helper, look it up: memory, standing, state, the issue.\n"
     "- About one helper session in five gets a retro (.claude/skills/retro/SKILL.md).\n"
-    "- When your context is large or a big piece has landed, hand over to a fresh chief of"
-    " staff on purpose: both files up to date, tell the owner, stop. A fresh lead starts"
+    "- When a big piece has landed, hand over to a fresh chief of staff (the skill's"
+    ' "Finish"). A context that grows large before that is compacted. A fresh lead starts'
     " from these files, the issues and docs/dev/status.md.\n"
     "Part 1 of 2: the owner's lasting directions in his words."
 )
@@ -274,7 +275,8 @@ def uncopied_state(folder: Path, now: float) -> str | None:
     reminded.touch()
     return (
         "state.md has changed since you last copied it to the private memory page: copy it"
-        f" there as lead/state.md, then run `touch .claude/lead/{COPIED}`."
+        f" there as lead/state.md, with {INBOX} and {SORTED} beside it, then run"
+        f" `touch .claude/lead/{COPIED}`."
     )
 
 

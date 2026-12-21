@@ -415,17 +415,6 @@ TOOLS: tuple[Break, ...] = (
         "test_lead_state.py",
     ),
     _tool(
-        "a_chief_of_staff_rule_is_reversed",
-        "the-wall",
-        "a rule of the chief-of-staff skill is turned into its opposite in the skill",
-        Edit(
-            ".claude/skills/chief-of-staff/SKILL.md",
-            "Do all work in subagents",
-            "Do some work in subagents",
-        ),
-        "test_lead_skills.py",
-    ),
-    _tool(
         "an_owner_started_skill_has_no_cap",
         "the-wall",
         "a skill only the owner starts is left out of the per-file cap along with the surface",

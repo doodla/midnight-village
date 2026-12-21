@@ -187,6 +187,9 @@ A check may go only when:
 
 It goes in one change with its breaks re-pointed to the other guard.
 
+A check that only holds the wording of a skill or a page in place goes without these three, its break with it:
+it passes while the work ignores the words.
+
 ## Claude Code hooks (`.claude/settings.json`; timeouts in seconds)
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
@@ -209,10 +212,10 @@ wall (GitHub is), and fails open.
 | Stop | `.claude/hooks/verify-done.sh`: the fast checks uncommitted `.py`/`.dart` work touches |
 
 **Where the lead's notes live.** In `.claude/lead/` (git ignores it; the repo is public). The owner's private
-memory page, titled "Your taste", holds copies as files (memory.md, owner-feedback.md and lead/state.md); the
+memory page, titled "Your taste", holds copies as files (memory.md, owner-feedback.md, lead/state.md and the inbox); the
 lead copies them there by hand. A new machine has none, so `tool/lead_mode.py on` prints the steps first when
 memory.json is missing or state.md is only its template: find the page (`list_artifacts`, query "Your taste"),
-copy the three files into `.claude/lead/`, write memory.json with its slug, touch state.copied. The page's slug
+copy the files into `.claude/lead/`, write memory.json with its slug, touch state.copied. The page's slug
 and address are never written to the repository (`.claude/hooks/lead_state.py`, `test_lead_state.py`).
 
 ## Guardrails (`.claude/guardrails/`)
@@ -267,7 +270,7 @@ doc keeps each rule in plain words, with no quote of his.
 
 `correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
 `.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
-From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`; `test_lead_skills.py`), and the lead's
+From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`), and the lead's
 `to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked
 (the owner, 29 Nov 2026: he does not run them himself), each reached by its description, trigger first.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is

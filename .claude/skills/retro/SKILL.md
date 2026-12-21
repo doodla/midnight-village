@@ -26,6 +26,7 @@ helpers work in.
    - **Information it could not reach**: a log, a database, a picture, a decision.
 3. **Candidates, most severe first.** Each improves something that exists or, if new, passes
    `docs/claude-architecture.md`, "Adding a check"; else it is dropped with its reason.
-4. **File each as an issue.** The owner hears only what changes for them.
+4. **File the ones worth building**: friction likely to come back. Drop the rest with a reason.
+   The owner hears only what changes for them.
 
 Done when all seven are answered and every candidate is an issue or dropped with its reason.

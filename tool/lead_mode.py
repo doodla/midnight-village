@@ -33,7 +33,8 @@ RESTORE = (
     "This machine has no lead notes yet. Get them back first:\n"
     '1. Find the owner\'s private memory page: list_artifacts, query "Your taste".\n'
     "2. Copy its files memory.md, owner-feedback.md and lead/state.md into .claude/lead/"
-    " (lead/state.md becomes .claude/lead/state.md).\n"
+    " (lead/state.md becomes .claude/lead/state.md), and lead/inbox.jsonl and lead/inbox.sorted"
+    " where the page has them.\n"
     '3. Write .claude/lead/memory.json: {"slug": "<the page\'s slug>"}. Never put the slug or'
     " the page's address anywhere in the repository.\n"
     f"4. Run `touch .claude/lead/{lead_state.COPIED}`: the copy and the page now agree."

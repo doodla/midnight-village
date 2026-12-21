@@ -1,6 +1,6 @@
 {
   "name": "lead-compact",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Lead mode only: compacts the lead session between turns when it passes a size, or when the lead asks, steering the summary with its two note files.",
   "author": { "name": "doodla" },
   "userConfig": {

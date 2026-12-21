@@ -5,7 +5,8 @@ piece of work does that piece and reports; the rest of this page is not theirs t
 
 ## The shape of a piece
 
-GitHub Issues is the tracker; a pull request's description says "Closes #N".
+GitHub Issues is the tracker; a pull request's description says "Closes #N" when it finishes the
+issue. Issues, pull requests and commit messages are public: paraphrase the owner in them.
 `docs/dev/status.md` links to the issues and repeats nothing from them.
 
 - Anything visible goes to the owner as before and after pictures before it merges.

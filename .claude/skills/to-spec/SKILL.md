@@ -9,7 +9,7 @@ Write from what was already said and what the repo shows. Publish it as a GitHub
 `Spec: <name>`, shaped like #232. Done when every section below is filled and the issue is up.
 
 **Problem.** What goes wrong today, from the side of the person it happens to (a player, the
-owner), in their words where there are some.
+owner). The repo and its issues are public: put the owner's words in your own.
 
 **Solution.** What changes for them, from the same side.
 
