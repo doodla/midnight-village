@@ -9,8 +9,7 @@ on      first, where memory.json is missing or state.md is only its template (a 
         print the steps that get the notes back from the owner's private memory page; then
         make `.claude/lead/` from the templates where a file is missing, write the marker
         with this session's id (`CLAUDE_CODE_SESSION_ID`, which Claude Code sets in every
-        Bash call), print what the hooks will put back after a compaction, and how to
-        install the lead's compaction mod (mods/lead-compact/).
+        Bash call), and print what the hooks will put back after a compaction.
 off     remove the marker: no hook acts for any session.
 status  on (for this session or another) or off, the age and size of both files, and how many
         of the owner's inbox messages are unsorted.
@@ -33,15 +32,11 @@ RESTORE = (
     "This machine has no lead notes yet. Get them back first:\n"
     '1. Find the owner\'s private memory page: list_artifacts, query "Your taste".\n'
     "2. Copy its files memory.md, owner-feedback.md and lead/state.md into .claude/lead/"
-    " (lead/state.md becomes .claude/lead/state.md).\n"
+    " (lead/state.md becomes .claude/lead/state.md), and lead/inbox.jsonl and lead/inbox.sorted"
+    " where the page has them.\n"
     '3. Write .claude/lead/memory.json: {"slug": "<the page\'s slug>"}. Never put the slug or'
     " the page's address anywhere in the repository.\n"
     f"4. Run `touch .claude/lead/{lead_state.COPIED}`: the copy and the page now agree."
-)
-
-COMPACT_MOD = (
-    "The lead can compact itself (compact_now; mods/lead-compact/). Install once:\n"
-    "  /plugin install lead-compact --marketplace doodla/midnight-village"
 )
 
 
@@ -65,7 +60,6 @@ def switch_on(folder: Path, *_: str) -> int:
     if before and before != me:
         print(f"Lead mode moves from session {before} to this one ({me}).\n")
     print(lead_state.context(folder, time.time()))
-    print(COMPACT_MOD)
     return 0
 
 

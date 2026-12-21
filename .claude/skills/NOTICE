@@ -30,7 +30,9 @@ bbadaa631c37af594e5a05c9cefacd9956136b18 (2026-11-27), files
 skills/in-progress/chief-of-staff/SKILL.md, skills/engineering/{to-spec,to-tickets,
 implement-spec,retro}/SKILL.md and skills/productivity/writing-for-agents/SKILL.md (with
 the invocation part of its SKILL-MECHANICS.md folded in). chief-of-staff carries the owner's own variant of his command, with
-sections added here; the other five are changed for this repo.
+sections added here, and "After friction" and the delegate/remember framing from the same skill
+as of commit 6634aff3416b6cd9cc6ac825ab68349096ff35eb (2026-12-19), where it is named
+skills/in-progress/ea/SKILL.md; the other five are changed for this repo.
 
 MIT License
 

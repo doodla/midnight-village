@@ -724,17 +724,6 @@ class TheSwitch(unittest.TestCase):
         self.assertIn("memory.md (cache): 3 h old.", out)
         self.assertIn("memory.json: present.", out)
 
-    def test_on_prints_the_install_line_of_the_compaction_mod_the_marketplace_lists(
-        self,
-    ):
-        mod = json.loads(
-            (ROOT / "mods/lead-compact/.claude-plugin/plugin.json").read_text()
-        )["name"]
-        listed = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
-        self.assertIn(mod, [p["name"] for p in listed["plugins"]])
-        install = f"/plugin install {mod} --marketplace doodla/midnight-village"
-        self.assertIn(install, self.switch("on").stdout)
-
     def test_off_stops_every_hook(self):
         self.switch("on")
         self.switch("off")

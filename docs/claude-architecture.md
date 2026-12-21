@@ -187,6 +187,9 @@ A check may go only when:
 
 It goes in one change with its breaks re-pointed to the other guard.
 
+A check that only holds the wording of a skill or a page in place goes without these three, its break with it:
+it passes while the work ignores the words.
+
 ## Claude Code hooks (`.claude/settings.json`; timeouts in seconds)
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`, never a relative path:
@@ -204,15 +207,15 @@ wall (GitHub is), and fails open.
 | PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
 | PreToolUse Read; PreCompact | `.claude/hooks/builder_context.py`, builders only: a long file read whole gets 150 lines; compaction keeps the piece |
 | SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base |
-| SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on` (names `mods/lead-compact/`): at start, the owner's memory (a private artifact only the lead reads) from its local cache `.claude/lead/memory.md`, falling back to `standing.md`, with a refresh note when the cache is missing or a day old; the local `state.md`; on every prompt, the prompt kept in `.claude/lead/inbox.jsonl` with whole harness envelopes (task notices, helpers' reports; a closed list of tags, `ENVELOPES`) removed (an envelope opens at a tag that starts its line and ends at the first closing tag of its name alone at the start of a line, or on one line at the tag that ends it, so a report that quotes its own tag goes whole and his words naming a tag are never cut; each cut shows as `[envelope removed]`), nothing kept when only envelopes were in it (the reminder still comes), and a reminder, never a block, while earlier ones are unsorted (`tool/lead_mode.py sorted` marks them). A change to `state.md` since its last copy to the private page is named in one line, at most every 30 minutes, until the lead touches `.claude/lead/state.copied`. All local, outside git |
+| SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: lead mode, only for the session that ran `tool/lead_mode.py on`: at start, the owner's memory (a private artifact only the lead reads) from its local cache `.claude/lead/memory.md`, falling back to `standing.md`, with a refresh note when the cache is missing or a day old; the local `state.md`; on every prompt, the prompt kept in `.claude/lead/inbox.jsonl` with whole harness envelopes (task notices, helpers' reports; a closed list of tags, `ENVELOPES`) removed (an envelope opens at a tag that starts its line and ends at the first closing tag of its name alone at the start of a line, or on one line at the tag that ends it, so a report that quotes its own tag goes whole and his words naming a tag are never cut; each cut shows as `[envelope removed]`), nothing kept when only envelopes were in it (the reminder still comes), and a reminder, never a block, while earlier ones are unsorted (`tool/lead_mode.py sorted` marks them). A change to `state.md` since its last copy to the private page is named in one line, at most every 30 minutes, until the lead touches `.claude/lead/state.copied`. All local, outside git |
 | PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |
 | Stop | `.claude/hooks/verify-done.sh`: the fast checks uncommitted `.py`/`.dart` work touches |
 
 **Where the lead's notes live.** In `.claude/lead/` (git ignores it; the repo is public). The owner's private
-memory page, titled "Your taste", holds copies as files (memory.md, owner-feedback.md and lead/state.md); the
+memory page, titled "Your taste", holds copies as files (memory.md, owner-feedback.md, lead/state.md and the inbox); the
 lead copies them there by hand. A new machine has none, so `tool/lead_mode.py on` prints the steps first when
 memory.json is missing or state.md is only its template: find the page (`list_artifacts`, query "Your taste"),
-copy the three files into `.claude/lead/`, write memory.json with its slug, touch state.copied. The page's slug
+copy the files into `.claude/lead/`, write memory.json with its slug, touch state.copied. The page's slug
 and address are never written to the repository (`.claude/hooks/lead_state.py`, `test_lead_state.py`).
 
 ## Guardrails (`.claude/guardrails/`)
@@ -267,7 +270,7 @@ doc keeps each rule in plain words, with no quote of his.
 
 `correct` and `no-comments` (its deletions only what `tool/empty_comments.py` proves says nothing:
 `.claude/guardrails/tests/test_comment_rows.py`, `test_empty_comments.py`) are adapted from pstack, MIT: `.claude/skills/NOTICE`.
-From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`; `test_lead_skills.py`), and the lead's
+From Matt Pocock's (same file): `chief-of-staff`, owner-started (`disable-model-invocation`), and the lead's
 `to-spec`, `to-tickets`, `implement-spec`, `retro` and `writing-for-agents`, model-invoked
 (the owner, 29 Nov 2026: he does not run them himself), each reached by its description, trigger first.
 Every skill is measured and link-checked like any instruction (`tool/skills.py`); an owner-started one is
