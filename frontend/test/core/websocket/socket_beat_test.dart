@@ -180,6 +180,61 @@ void main() {
     s.ws.dispose();
   });
 
+  testWithTimerControl('the app comes back to a connection still opening from '
+      'before its phone slept: a new one is opened at once, not after the '
+      'dead one gives up', (control) {
+    final ws = ReconnectingWebSocket(
+      url: 'ws://localhost:8000/ws/game/123/',
+      tokenStorage: tokens,
+      now: () => wall,
+      channelFactory: (_) {
+        channels.add(
+          MockWebSocketChannel(
+            opens: channels.isEmpty ? Completer<void>().future : null,
+          ),
+        );
+        return channels.last;
+      },
+    );
+    final states = <_State>[];
+    ws.connectionState.listen(states.add);
+    unawaited(ws.connect());
+    control.flushMicrotasks();
+    ws.pause();
+    wall = wall.add(const Duration(minutes: 5)); // asleep: timers stood still
+
+    expect(ws.verify(), isFalse, reason: 'the screen reads for itself');
+    control.flushMicrotasks();
+    expect(channels, hasLength(2));
+    expect(channels.first.isClosed, isTrue);
+    expect(states.last, _State.connected);
+    control.advanceBy(const Duration(seconds: 11)); // the dead one gives up
+    expect(channels, hasLength(2));
+    expect(states.last, _State.connected);
+    ws.dispose();
+  });
+
+  testWithTimerControl('the app comes back to a connection that has only just '
+      'started opening: it is left to open', (control) {
+    final opens = Completer<void>();
+    final ws = ReconnectingWebSocket(
+      url: 'ws://localhost:8000/ws/game/123/',
+      tokenStorage: tokens,
+      now: () => wall,
+      channelFactory: (_) =>
+          (channels..add(MockWebSocketChannel(opens: opens.future))).last,
+    );
+    unawaited(ws.connect());
+    control.flushMicrotasks();
+    ws.pause();
+    wall = wall.add(const Duration(milliseconds: 300));
+    expect(ws.verify(), isFalse);
+    control.flushMicrotasks();
+    expect(channels, hasLength(1));
+    expect(channels.single.isClosed, isFalse);
+    ws.dispose();
+  });
+
   testWithTimerControl('while the app is hidden nothing watches the silence', (
     control,
   ) {

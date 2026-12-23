@@ -110,6 +110,10 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   DateTime? _lastHeard;
   bool _heardBeat = false;
 
+  /// When the connection now opening was started, on the same clock (null:
+  /// none is opening).
+  DateTime? _openingSince;
+
   /// While the app is hidden ([pause]) nothing watches the silence; [verify]
   /// decides by the clock when it comes back.
   bool _paused = false;
@@ -191,6 +195,11 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   /// reads everything again). True when it reconnects (its "connected" reads
   /// what the screen depends on); false when it is hearing its beats (or this
   /// server sends none), and the watchdog goes on from the clock.
+  ///
+  /// One still opening for longer than [_maxBackoff] was most likely started
+  /// on a network the phone has since left: it is replaced at once, not
+  /// waited for until [_openTimeout]. False then: the new one may not open
+  /// either, so the screen reads for itself.
   bool verify() {
     if (_disposed) return false;
     _paused = false;
@@ -198,6 +207,11 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
       _reconnectTimer?.cancel();
       unawaited(_doConnect(isReconnect: true));
       return true;
+    }
+    final opening = _openingSince;
+    if (opening != null && _now().difference(opening) > _maxBackoff) {
+      unawaited(_doConnect(isReconnect: true));
+      return false;
     }
     final every = _beatEvery;
     final last = _lastHeard;
@@ -333,6 +347,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     final earlier = _currentChannel;
     if (earlier != null && !earlier.isClosed) unawaited(earlier.close());
     _currentChannel = channel;
+    _openingSince = _now();
     _heardBeat = false; // this connection's own (its first beat may come early)
     // Listened to from the start: nothing the server sends once the
     // connection opens can arrive before there is a listener.
@@ -388,6 +403,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
       _openTimers.remove(giveUp);
     }
     if (over || _disposed || attempt != _attempt) return;
+    _openingSince = null;
     _currentBackoff = _initialBackoff; // an open connection resets the backoff
     if (!_firstOpen.isCompleted) _firstOpen.complete();
     _dropCurrent = () {
@@ -422,6 +438,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _dropCurrent = null;
     _reopenCurrent = null;
     _lastHeard = null;
+    _openingSince = null;
   }
 
   void _scheduleReconnect() {
