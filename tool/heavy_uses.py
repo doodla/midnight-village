@@ -19,8 +19,7 @@ from pathlib import Path
 #   the headless browser (each run launches its own Chrome) and the Flutter SDK's
 #   startup lock (seen in 3 of 6 runs at once, held for seconds).
 # - A plain `flutter test` only reads what the others write, so such runs of one worktree
-#   share its folders (the hand-over's test files run in parts side by side, as GitHub's
-#   do); one that writes a report, coverage or goldens holds them.
+#   share its folders; one that writes a report, coverage or goldens holds them.
 FLUTTER = re.compile(
     r"(^|/)(flutter|dart)$|(run_harness|tap_hold/run|phone_timing/run|phone_frames/run"
     r"|web_smoke/run|check_release_has_no_debug|web_build_cached)\.sh$"
