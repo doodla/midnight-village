@@ -124,8 +124,9 @@ of instances: good enough for its job, and no shared store is needed.
   a newer server, which is one more reason every server change is deploy-safe.
 * **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
-  `fill.cjs` (`vercel_build.sh`, the smoke). It differs in one thing: an install downloads the
-  build that phone runs (WebAssembly or JavaScript, noted by the page), not both. An engine change can start one open with the new
+  `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the
+  build that phone runs (WebAssembly or JavaScript, noted by the page; both when nothing is noted), a file
+  the phone holds unchanged is not sent again, and it starts from an empty temporary cache. An engine change can start one open with the new
   bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
   `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`

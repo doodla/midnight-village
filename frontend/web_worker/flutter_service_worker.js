@@ -3,7 +3,8 @@
 // Our service worker: Flutter 3.38.10's (packages/flutter_tools/lib/src/web/file_generators/js/
 // flutter_service_worker.js), kept since Flutter 3.41 ships one that removes itself
 // (flutter/flutter#156910). web_worker/fill.cjs writes it into each build with that build's files.
-// Changed from Flutter's: what an install downloads (`needed`, and `no-cache` for `reload`).
+// Changed from Flutter's: the install (what it downloads, `needed`; `no-cache` for `reload`; TEMP
+// emptied first).
 'use strict';
 const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
@@ -22,8 +23,10 @@ const RAN_BUILD = 'mv-ran-build';
 const WASM_CODE = ['main.dart.wasm', 'main.dart.mjs'];
 const JS_CODE = ['main.dart.js'];
 async function needed() {
-  const noted = await caches.match('/' + RAN_BUILD, {cacheName: RAN_BUILD}).catch(() => undefined);
-  const ran = noted && await noted.text();
+  let ran;
+  try {
+    ran = await (await caches.match('/' + RAN_BUILD, {cacheName: RAN_BUILD})).text();
+  } catch (e) {}
   const other = ran === 'js' ? WASM_CODE
     : ran === 'wasm' && WASM_CODE.every((file) => CORE.includes(file)) ? JS_CODE : [];
   return CORE.filter((file) => !other.includes(file));
@@ -33,7 +36,9 @@ async function needed() {
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   return event.waitUntil(
-    Promise.all([caches.open(TEMP), needed()]).then(([cache, files]) => {
+    // Emptied first: an earlier install that never activated may have left code this one leaves
+    // out, and `activate` keeps whatever is here as this build's.
+    Promise.all([caches.delete(TEMP).then(() => caches.open(TEMP)), needed()]).then(([cache, files]) => {
       // no-cache: the server is always asked, and a file the browser already holds
       // unchanged (a first visit has just loaded the app) is not sent again.
       return cache.addAll(

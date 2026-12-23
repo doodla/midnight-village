@@ -68,14 +68,22 @@ test('a folder that is not a web build, or a template without its places, is ref
 });
 
 // The worker as the browser installs it, over the caches the phone holds: what it downloads.
-async function install(text, { ran, broken = false } = {}) {
+async function install(text, { ran, broken = false, unreadable = false, left = [] } = {}) {
   const handlers = {};
   const asked = [];
+  const kept = { 'flutter-temp-cache': left };
   const caches = {
-    open: async () => ({ addAll: async (requests) => { asked.push(...requests); } }),
+    delete: async (name) => delete kept[name],
+    open: async (name) => ({
+      addAll: async (requests) => {
+        asked.push(...requests);
+        (kept[name] ??= []).push(...requests.map((r) => r.url));
+      },
+    }),
     match: async (key, { cacheName } = {}) => {
       if (broken) throw new Error('SecurityError');
-      return ran && key === '/mv-ran-build' && cacheName === 'mv-ran-build' ? { text: async () => ran } : undefined;
+      if (!ran || key !== '/mv-ran-build' || cacheName !== 'mv-ran-build') return undefined;
+      return { text: async () => { if (unreadable) throw new Error('evicted'); return ran; } };
     },
   };
   const self = { addEventListener: (name, run) => { handlers[name] = run; }, skipWaiting() {} };
@@ -84,6 +92,7 @@ async function install(text, { ran, broken = false } = {}) {
   let done;
   handlers.install({ waitUntil: (work) => { done = work; } });
   await done;
+  asked.kept = kept['flutter-temp-cache'];
   return asked;
 }
 
@@ -101,10 +110,16 @@ test('a phone whose build is not known gets both', async () => {
   assert.deepEqual(await codeOf(both()), all);
   assert.deepEqual(await codeOf(both(), { ran: 'other' }), all);
   assert.deepEqual(await codeOf(both(), { ran: 'wasm', broken: true }), all);
+  assert.deepEqual(await codeOf(both(), { ran: 'wasm', unreadable: true }), all);
 });
 
 test('a deploy with no WebAssembly build still gives its code to a phone that ran one', async () => {
   assert.deepEqual(await codeOf(worker(build()), { ran: 'wasm' }), ['main.dart.js']);
+});
+
+test("an earlier deploy's install that never took over leaves nothing in this one's", async () => {
+  const { kept } = await install(both(), { ran: 'wasm', left: ['main.dart.js'] });
+  assert.ok(!kept.includes('main.dart.js'), "the old deploy's code would be kept as this one's");
 });
 
 test('the rest of the shell is always in, and a file the phone holds unchanged is not sent again', async () => {
