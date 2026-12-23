@@ -15,13 +15,15 @@ import 'story_samples.dart';
 // with nothing to choose); each is checked against the contract's shape. Its
 // `role_acting_as` stays the recorded one: the app does not read it.
 
-/// Each copied role, to the recorded talk of a night she copied it.
+/// Each copied role, to the recorded talk of a night she copied it and made
+/// every choice she had.
 final copiedNights = <RoleId, String>{
   for (final MapEntry(:key, value: me) in allNights.entries)
     if (NightRecord(me()) case NightRecord(
       isDoppelganger: true,
       copiedRole: final copied?,
-    ))
+      :final entries,
+    ) when !entries.any((e) => e.info['nothing_chosen'] == true))
       RoleId.values.firstWhere((r) => r.name == copied.toLowerCase()): key,
 };
 
@@ -60,6 +62,58 @@ const _prompts = {
   RoleId.troublemaker: 'me_choose_prompt_troublemaker',
   RoleId.drunk: 'me_choose_prompt_drunk',
 };
+
+/// How her night went: she took every choice she had, passed on her new
+/// role's, or never made her look (the server made it as window 1 closed).
+enum HerTurn { acted, passed, lookTimedOut }
+
+/// The copies that choose something in window 1.
+final actsAtOnce = _prompts.keys.toSet();
+
+/// What a night she copied [role] and played it as [turn] told her by [until]:
+/// 1 and 2, that window open; 3, the talk. A pass and a time running out are
+/// recorded for a Seer and for her Drunk, a look the server made for a
+/// copied Villager.
+List<Map<String, dynamic>> herEntries(
+  RoleId role,
+  HerTurn turn, {
+  required int until,
+}) {
+  List<Map<String, dynamic>> told(String night) =>
+      (allNights[night]!()['night_results'] as List)
+          .cast<Map<String, dynamic>>();
+  final all = told(copiedNights[role]!);
+  final look = all.first;
+  if (turn == HerTurn.lookTimedOut) {
+    (look['revealed_info'] as Map)['nothing_chosen'] =
+        (told('doppelganger-timed-out').first['revealed_info']
+            as Map)['nothing_chosen'];
+  }
+  final passed = turn != HerTurn.acted && actsAtOnce.contains(role);
+  return [
+    look,
+    if (passed && role == RoleId.drunk)
+      told('doppelganger-drunk-timed-out').last
+    else if (passed)
+      told('seer-skipped').last..['wave'] = 1
+    else
+      for (final entry in all.skip(1))
+        // The Insomniac's card is told as window 2 closes.
+        if (until == 3 || entry['action_type'] != 'insomniac') entry,
+  ];
+}
+
+/// Her `/me/` in window 2 of that night, and her talk after it.
+Map<String, dynamic> herWindowTwo(RoleId role, HerTurn turn) =>
+    _board(role, window: 2, entries: (_) => herEntries(role, turn, until: 2));
+
+Map<String, dynamic> herTalk(RoleId role, HerTurn turn) {
+  // The recorded talk of her board's own game.
+  final me = allNights[copiedNights[RoleId.seer]]!()
+    ..['night_results'] = herEntries(role, turn, until: 3);
+  checkHttpBody('GET', '/onuw/games/g/me/', 200, me);
+  return me;
+}
 
 Map<String, dynamic> _board(
   RoleId role, {

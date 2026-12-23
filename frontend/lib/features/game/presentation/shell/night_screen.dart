@@ -42,7 +42,7 @@ class NightScreen extends ConsumerWidget {
   /// The turn the board is kept on, with the night's latest results.
   final GameMe? kept;
 
-  final ValueChanged<bool>? onKeep;
+  final ValueChanged<BoardKeep>? onKeep;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

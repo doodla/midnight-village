@@ -99,11 +99,11 @@ class NightReport {
     _ => prompt.window == 2 && _tells(saw),
   };
 
-  /// "You" on [prompt]'s turn has something new to read: what the turn
-  /// showed ([toldOn]), or the role the Doppelganger's look gave her
-  /// ([became]). The board stays up for it past the turn's window.
-  bool readsOn(ChoosePrompt prompt) =>
-      toldOn(prompt) || (became && prompt.window == 1);
+  /// "You" on [prompt]'s turn opens by itself on a board that last showed
+  /// [before]: what the turn showed ([toldOn]) or the role the Doppelganger's
+  /// look gave her ([became]) has come since.
+  bool opensAfter(NightReport before, ChoosePrompt prompt) =>
+      (toldOn(prompt) && !before.toldOn(prompt)) || (became && !before.became);
 
   /// 08's My night.
   FaceContent get myNight => FaceContent.myNight(

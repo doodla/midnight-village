@@ -121,12 +121,9 @@ class NightBoard extends ConsumerStatefulWidget {
   /// a look that timed out comes with the next window.
   final bool became;
 
-  /// Told whether the board has a reason to stay up when the table moves
-  /// on: a result is open (or the finger that put it away is still down),
-  /// or this turn's Choose was taken and its result has not come (the view
-  /// of the window's close may bring it). The caller keeps the board on its
-  /// turn while it is true.
-  final ValueChanged<bool>? onKeep;
+  /// Told what the board has to stay up for when the table moves on
+  /// ([BoardKeep]); the caller keeps it on its turn for that.
+  final ValueChanged<BoardKeep>? onKeep;
 
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the
@@ -190,7 +187,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   var _awaiting = false;
 
   /// What [NightBoard.onKeep] was last told.
-  var _kept = false;
+  var _kept = BoardKeep.nothing;
 
   /// The result is up by itself, until a touch.
   @override
@@ -246,7 +243,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   void _tellKeep() {
-    final keep = _opened || _awaiting || _lifting;
+    final keep = _opened || _lifting
+        ? BoardKeep.open
+        : _awaiting
+        ? BoardKeep.coming
+        : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
     _kept = keep;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -496,6 +497,18 @@ class _NightBoardState extends ConsumerState<NightBoard>
       NightBoard.stripMost,
     );
   }
+}
+
+/// What a night board has for its player past its turn's window.
+enum BoardKeep {
+  nothing,
+
+  /// Choose was pressed and its result has not come. The view of the window's
+  /// close brings it, or shows that there is none (a pass).
+  coming,
+
+  /// A card is open, or the finger that put it away is still down.
+  open,
 }
 
 /// What a [BoardLayout] is worked out from.
