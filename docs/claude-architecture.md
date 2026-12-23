@@ -111,7 +111,8 @@ run opens main-red's issue. After editing a break or a test it names, run `just 
 **Replay.** `just replay` (`tool/replay.py`, cases in `tool/replay_cases.py`, `docs/dev/replay.md`) puts past
 incidents back on a scratch worktree and runs only the narrow check that should fire;
 `--without <check>` lists what only that check catches. By hand only, never GitHub; it runs through the heavy
-queue like `prove-guards`, and a stopped run takes its processes, test databases and scratch worktree with it.
+queue like `prove-guards`, and a stopped run, even one stopped while it starts, takes its processes, test
+databases and scratch worktree with it (`test_replay.py`, `WhatAStoppedRunLeavesBehind`).
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule
