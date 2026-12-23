@@ -198,7 +198,7 @@ AREAS: dict[str, dict] = {
 
 COMMANDS = """\
   just piece-check          while building: fast checks + only the tests this change reaches
-  just handover <file>      LAST, the only way to hand over
+  just handover <file>      LAST, the only way to hand over; what piece-check passed is not run again
   just brief                every brief there is (screens and areas)
   just heavy --status [job] the heavy queue, or one job: queued behind how many, running, done
 """

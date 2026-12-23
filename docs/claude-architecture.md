@@ -156,10 +156,10 @@ named in one line. `tool/piece_screens.py`'s strict screens use the same reach. 
 the file the hand-over writes: one git tracks, or any existing file that is not an earlier
 hand-over file, is refused with exit 2, changed nothing and never saved (`tool/handover_target.py`,
 `test_handover.py`, `Target`).
-Its background run starts the frontend test files first, in parts side by side (`tool/handover_parts.py`;
-a plain `flutter test` shares the build folders, `tool/heavy_uses.py`), so a failing test says FAILED before
-the pictures end (`test_side_by_side.py`). `just piece-check` keeps cheapest first and skips a step that
-passed while nothing it can see has changed (`tool/piece_kept.py`, `test_piece_kept.py`; `--again` runs all). Its last line says how many steps were kept.
+It runs what `just piece-check` runs, and the pictures; GitHub runs every test. Both go cheapest first and skip
+a step piece-check passed while nothing it can see has changed (`tool/piece_kept.py`, `test_piece_kept.py`,
+`test_handover.py`'s `EveryStep`; `just piece-check --again` runs all). A plain `flutter test` shares the
+build folders (`tool/heavy_uses.py`, `test_side_by_side.py`).
 The queue (`tool/heavy.py`) sizes its slots from one figure, the largest peak in its own history (6,041 MB: a whole-suite
 Flutter run), so a 16 GB machine runs two jobs at once, never fewer than one (`test_heavy.py`, `Counting`); `just heavy --help` prints its usage.
 

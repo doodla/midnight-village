@@ -61,8 +61,8 @@ class FrontendTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
-    def picked(self, *changed: str, everything: bool = False) -> list[str]:
-        tests, why_all = self.check.frontend_tests(list(changed), everything)
+    def picked(self, *changed: str) -> list[str]:
+        tests, why_all = self.check.frontend_tests(list(changed))
         self.assertEqual(why_all, "")
         return tests
 
@@ -85,8 +85,6 @@ class FrontendTests(unittest.TestCase):
         self.put("frontend/test/app_test.dart", "import 'package:game/app.dart';\n")
         near = self.picked("frontend/lib/kit/band.dart")
         self.assertEqual(near, ["test/band_test.dart", "test/c_test.dart"])
-        far = self.picked("frontend/lib/kit/band.dart", everything=True)
-        self.assertEqual(len(far), 5)
 
     def test_edited_tests_run_but_do_not_pull_the_reach_in_to_themselves(self):
         # band <- band_test (1) <- c <- c_test (2); talk_test and vote_test edited
@@ -389,11 +387,10 @@ class ScreensThatDrawAChange(unittest.TestCase):
         )
         self.assertEqual(found, ["A", "B", "C", "D", "E"])
 
-    def test_many_states_are_rendered_at_one_width_unless_both_are_asked_for(self):
+    def test_many_states_are_rendered_at_one_width(self):
         many = self.screens.MANY
-        self.assertEqual(self.screens.widths_for(many, False), (360, 390))
-        self.assertEqual(self.screens.widths_for(many + 1, False), (390,))
-        self.assertEqual(self.screens.widths_for(many + 1, True), (360, 390))
+        self.assertEqual(self.screens.widths_for(many), (360, 390))
+        self.assertEqual(self.screens.widths_for(many + 1), (390,))
 
     def test_no_screens_drops_the_step_and_nothing_else(self):
         tool = load(REPO)

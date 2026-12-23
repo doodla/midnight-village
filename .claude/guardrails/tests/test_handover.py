@@ -396,54 +396,90 @@ class Pictures(unittest.TestCase):
         self.assertNotIn("**READY", files.render(state))
 
 
-class EveryStep(unittest.TestCase):
-    """Nothing the hand-over ran before is dropped: every step of the plan, and the
-    pictures, each once; the fast ones (those that only lint) cheapest first, then the
-    frontend test files in parts side by side, then the rest cheapest first."""
+class EveryStep(Piece):
+    """The hand-over runs what `just piece-check` runs, and the pictures; what piece-check
+    passed on these files is kept, not run again. GitHub runs the whole suite."""
 
-    def test_each_planned_step_runs_once_the_test_files_first_in_parts(self):
+    CHANGED = (
+        "frontend/lib/app.dart",
+        "backend/apps/core/views.py",
+        "contract_samples/http/x.json",
+        "tool/heavy.py",
+    )
+
+    def test_the_steps_are_piece_checks_own_and_the_pictures(self):
         tool = load(REPO)
         piece = tool.tool("piece_check")
-        parts = tool.tool("handover_parts")
-        changed = [
-            "frontend/lib/app.dart",
-            "backend/apps/core/views.py",
-            "contract_samples/http/x.json",
-            "tool/heavy.py",
-        ]
-        planned = tool.steps_for(changed, piece)
-        tests = [s for s in planned if "frontend test files" in s[0]]
-        self.assertEqual(len(tests), 1, planned)
-        steps = tool.every_step(changed, piece, ["09-vote"], "b" * 40, "a" * 40, 3)
-        commands = [" ".join(c) for _, _, c in steps]
-        self.assertEqual(len(commands), len(set(commands)), "each step once")
-        dealt = [s for s in steps if parts.together(s[0])]
-        self.assertEqual(len(dealt), 3)
-        self.assertEqual(
-            sorted(w for _, _, c in dealt for w in c if w.endswith("_test.dart")),
-            sorted(w for w in tests[0][2] if w.endswith("_test.dart")),
-        )
-        others = {" ".join(c) for s in planned if s not in tests for c in [s[2]]}
-        self.assertLessEqual(others, set(commands))
-        pictures = [w for w, _, _ in steps].index(tool.handover_file.PICTURES)
-        self.assertEqual(
-            set(commands) - others - {" ".join(c) for _, _, c in dealt},
-            {commands[pictures]},
-        )
-        fast = [w for w, _, c in steps if piece.is_fast(c)]
-        self.assertEqual(
-            sorted(fast),
-            sorted(
-                ["analyze", "format", "checks (lint, format, types, links, file sizes)"]
-            ),
-        )
-        self.assertEqual(
-            [w for w, _, _ in steps[: len(fast)]], fast, "the fast ones first"
-        )
-        self.assertEqual(steps[len(fast) : len(fast) + 3], dealt, "then the parts")
-        for part in (steps[: len(fast)], steps[len(fast) + 3 :]):
-            costs = [tool.guess(w, c, piece) for w, _, c in part]
+        planned = piece.plan(list(self.CHANGED))
+        steps = tool.every_step(self.CHANGED, piece, ["09-vote"], "b" * 40, "a" * 40)
+        pictures = [s for s in steps if s[0] == tool.handover_file.PICTURES]
+        self.assertEqual(len(pictures), 1)
+        self.assertCountEqual([s for s in steps if s not in pictures], planned)
+        fast = [piece.is_fast(c) for _, _, c in steps]
+        self.assertEqual(fast, sorted(fast, reverse=True), "the fast ones first")
+        for part in (True, False):
+            costs = [
+                tool.guess(w, c, piece) for w, _, c in steps if piece.is_fast(c) is part
+            ]
             self.assertEqual(costs, sorted(costs), "each part cheapest first")
+
+    def test_no_command_names_the_tool_that_planned_it(self):
+        """piece-check keeps a pass by its command: one that holds the planning script's
+        own interpreter is another command when the hand-over plans it."""
+        tool = load(REPO)
+        for what, _, command in tool.tool("piece_check").plan(list(self.CHANGED)):
+            self.assertNotIn(sys.executable, command, what)
+
+    def state(self) -> list[dict]:
+        """The tip's steps as `just handover` finds them: one check, one test step."""
+        kept = self.tool.piece_kept.Kept(self.root)
+        steps = [("tests", ".", ["just", "tests"]), ("more", ".", ["just", "more"])]
+        return self.tool.handover_run.steps_state(
+            steps, lambda c: False, None, False, kept
+        )
+
+    def passed_in_piece_check(self) -> None:
+        kept = self.tool.piece_kept.Kept(self.root)
+        _, token = kept.before(".", ["just", "tests"])
+        kept.after(token, True)
+
+    def test_what_piece_check_passed_before_the_commit_is_kept(self):
+        (self.root / "b.txt").write_text("the piece, finished\n")
+        self.passed_in_piece_check()
+        self.commit(self.root, "the piece, finished")
+        tests, more = self.state()
+        self.assertEqual(tests["status"], "passed")
+        self.assertEqual(more["status"], "not yet started")
+        text = "\n".join(self.tool.handover_file.step_rows({"steps": [tests, more]}))
+        self.assertIn("passed in `just piece-check`", text)
+
+    def test_a_pass_from_before_an_edit_is_never_kept(self):
+        self.passed_in_piece_check()
+        (self.root / "b.txt").write_text("edited since\n")
+        self.commit(self.root, "an edit")
+        self.assertEqual(self.state()[0]["status"], "not yet started")
+
+    def test_a_pass_from_before_git_tracked_a_new_file_is_never_kept(self):
+        """A check that lists tracked files (tool/doc_lines.py) passed without seeing it."""
+        (self.root / "new.md").write_text("a line of far too many characters\n")
+        self.passed_in_piece_check()
+        self.assertEqual(self.state()[0]["status"], "not yet started", "not committed")
+        self.commit(self.root, "a new file")
+        self.assertEqual(self.state()[0]["status"], "not yet started")
+        self.passed_in_piece_check()
+        self.assertEqual(self.state()[0]["status"], "passed")
+
+    def test_a_pass_from_before_a_changed_file_mode_was_committed_is_never_kept(self):
+        self.passed_in_piece_check()
+        (self.root / "b.txt").chmod(0o755)
+        self.passed_in_piece_check()
+        self.commit(self.root, "run it")
+        self.assertEqual(self.state()[0]["status"], "not yet started")
+
+    def test_a_pass_on_files_that_are_not_the_committed_ones_is_not_kept(self):
+        (self.root / "b.txt").write_text("not committed\n")
+        self.passed_in_piece_check()
+        self.assertEqual(self.state()[0]["status"], "not yet started")
 
 
 if __name__ == "__main__":

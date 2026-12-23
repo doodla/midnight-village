@@ -12,7 +12,7 @@ only when frontend/.dart_tool/package_config.json exists and the last `pub get` 
 than both pubspec.yaml and pubspec.lock; otherwise flutter resolves, as before. (A `pub get`
 that finds nothing new leaves package_config.json as it was but stamps .dart_tool/version,
 so the later of the two is the time of the last `pub get`.) One answer for
-frontend/justfile, tool/piece_check.py and tool/handover.py.
+frontend/justfile and tool/piece_check.py.
 """
 
 from pathlib import Path

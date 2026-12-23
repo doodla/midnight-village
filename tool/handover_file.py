@@ -2,9 +2,9 @@
 each time a step starts or ends, in one fixed shape.
 
 Its first line is one of four, and only one says READY:
-- **READY (...)**: every step passed on exactly the files of the tip the file names (nothing
+- **READY**: every step passed on exactly the files of the tip the file names (nothing
   edited, nothing untracked but what .gitignore names), and every reached state was drawn.
-- **FAILED (...)**: a step failed; its name and first failing line follow.
+- **FAILED**: a step failed; its name and first failing line follow.
 - **STILL RUNNING, NOT READY**: steps are running or have not started; it says which.
 - **STOPPED, NOT READY**: not every step ran on the tip's files (the worktree differed, or
   the run ended first), and why.
@@ -32,6 +32,10 @@ PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
 PICTURES = (
     "the reached states drawn beside main at 412x915 and 360x640 (contact sheets)"
 )
+
+
+# How a step was kept that `just piece-check` passed (tool/handover_run.py's steps_state).
+IN_PIECE_CHECK = "piece-check"
 
 
 def tool(name: str):
@@ -137,28 +141,16 @@ def finished(state: dict) -> bool:
     return verdict(state) != "RUNNING"
 
 
-def results(state: dict) -> list[dict]:
-    """The steps that ended, as tool/github_checks.py's judge reads them."""
-    return [
-        {"ok": s["status"] == PASSED, "folder": s["folder"], "command": s["command"]}
-        for s in state["steps"]
-        if s["status"] in (PASSED, FAILED)
-    ]
-
-
-def first_line(state: dict, rows) -> str:
+def first_line(state: dict) -> str:
     """Starts `**READY` only when every step passed on the tip; every other first line
     starts `**NOT READY` and says why: FAILED, STILL RUNNING or STOPPED."""
     said = verdict(state)
-    if rows:
-        word = tool("github_checks").headline(rows, said == "READY")
-    else:
-        word = "READY" if said == "READY" else "NOT READY"
+    word = "READY" if said == "READY" else "NOT READY"
     head = state["head"][:9]
     if said == "READY":
         return (
             f"**{word}**: every step passed on {head} and every reached state was drawn."
-            " READY does not say GitHub will pass: its other checks are in the table below."
+            " GitHub runs every test on the pull request."
         )
     if said == "FAILED":
         bad = next((s for s in state["steps"] if s["status"] == FAILED), None)
@@ -207,6 +199,8 @@ def step_rows(state: dict) -> list[str]:
             took += f", from {s['at']} s"
         shown = {PASSED: "passed", FAILED: "**FAILED**"}.get(s["status"], s["status"])
         note = " (passed earlier on this same commit)" if s.get("kept") else ""
+        if s.get("kept") == IN_PIECE_CHECK:
+            took, note = "-", " (passed in `just piece-check`; nothing it sees changed)"
         where = " (background)" if s.get("part") == "slow" else ""
         out.append(f"| {shown} | {took} | {cell(s['what'])}{where}{note} |")
     for s in state["steps"]:
@@ -326,11 +320,11 @@ def spec_lines(found: dict) -> list[str]:
     return [said]
 
 
-def render(state: dict, rows=None) -> str:
+def render(state: dict) -> str:
     """The whole file, as text."""
     found = state["found"]
     head = state["head"][:9]
-    out = [first_line(state, rows), "", f"# Hand-over: {state['branch']} at {head}", ""]
+    out = [first_line(state), "", f"# Hand-over: {state['branch']} at {head}", ""]
     sheets = (state.get("pictures") or {}).get("sheets") or []
     if sheets:
         out += [
@@ -338,9 +332,6 @@ def render(state: dict, rows=None) -> str:
             "Look first (main | this change | changed pixels in red, at 412x915 and 360x640):",
         ]
         out += [f"- {sheet}" for sheet in sheets]
-    if rows:
-        out += ["", "## GitHub's required checks, and how many ran here", ""]
-        out += tool("github_checks").table(rows)
     out += [
         "",
         "## Ready",
@@ -377,12 +368,10 @@ def render(state: dict, rows=None) -> str:
     return "\n".join(out) + "\n"
 
 
-def write(state: dict, paths: list[Path], checks=None) -> str:
+def write(state: dict, paths: list[Path]) -> str:
     """Writes the file to each of `paths` (whole, never half: a reader may open it at any
     moment) and returns the verdict."""
-    gh = tool("github_checks")
-    rows = gh.judge(checks, results(state)) if checks else None
-    text = render(state, rows)
+    text = render(state)
     for path in paths:
         whole(path, text)
     return verdict(state)
