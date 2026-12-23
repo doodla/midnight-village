@@ -67,7 +67,6 @@ from change_base import base_ref, change_base, fetch  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
-from breaks_kit import PROMISES  # noqa: E402
 
 DART_DIRECTIVE = re.compile(r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""", re.M)
 GENERATED_PART = re.compile(r"""^\s*part\s+['"][^'"]+\.(?:g|freezed)\.dart['"]""", re.M)
@@ -80,10 +79,13 @@ FRONTEND_ALL = (
     "frontend/analysis_options.yaml",
 )
 # The tiers a plain backend run leaves out (backend/tests/tiers.py) run when a change can
-# weaken hidden information (the promise's paths, by which a change reaches the leak
-# breaks) or is what every backend test runs through.
+# weaken hidden information or is what every backend test runs through.
 PRIVACY_REACH = (
-    *PROMISES["hidden-information"][1],
+    "backend/apps/",
+    "backend/tests/contract/",
+    "backend/tests/privacy/",
+    "backend/config/",
+    "contract_samples/",
     "backend/pyproject.toml",
     "backend/uv.lock",
 )

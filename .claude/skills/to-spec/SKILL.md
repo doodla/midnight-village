@@ -23,7 +23,7 @@ the lead, the owner. Done when everyone on the list has a story or a line saying
 where it carries a decision more precisely (a state table, a data shape), trimmed to it.
 
 **Where it is tested.** The highest place that exists: the play-through, the screen sweep,
-contract samples, recorded breaks; a new kind of test only where none of these sees it. Your
+contract samples; a new kind of test only where none of these sees it. Your
 decision, written here.
 
 **Acceptance.** The faults it must catch, or the pictures the owner will see. Done when every

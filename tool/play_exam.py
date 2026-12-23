@@ -9,7 +9,7 @@ read-me (beside.py), the strip or the rules it is given (play_rules.py) change.
 prepare: eleven play-through folders, `exam-01` to `exam-11`, in `--out`. Five are a
   change with main's own tree played against main's film (CLEAN: the same game played
   twice; its noise is the camera's). Six are three recorded mistakes of
-  tool/breaks_app.py (PLANTED), each played twice: each is put into a commit of its own
+  tool/play_exam_plants.py (PLANTED), each played twice: each is put into a commit of its own
   made from main's tree with breaks_kit.apply_edit, never in a branch or a checkout. Each
   play is `just play-through <commit> --always` through the heavy queue, its main pinned
   for the whole exam (PLAY_THROUGH_MAIN), so main's film is played once per table and
@@ -59,9 +59,9 @@ sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 import base_film  # noqa: E402
 import play_transcripts  # noqa: E402
 import play_verdict  # noqa: E402
-from breaks_app import APP  # noqa: E402
 from breaks_kit import apply_edit  # noqa: E402
 from change_base import MAIN, fetch  # noqa: E402
+from play_exam_plants import PLANTS  # noqa: E402
 
 OUT = ROOT / "frontend" / "build" / "play-exam"
 BUILT = ROOT / "frontend" / "build" / "play-through"
@@ -144,7 +144,7 @@ def planted_commit(main, name):
     """A commit of main's tree with the break `name` put in; main's own tree for None."""
     tree = git("rev-parse", f"{main}^{{tree}}")
     if name:
-        brk = next(b for b in APP if b.name == name)
+        brk = next(b for b in PLANTS if b.name == name)
         with tempfile.TemporaryDirectory() as scratch:
             index = {"GIT_INDEX_FILE": str(Path(scratch) / "index")}
             git("read-tree", main, env=index)

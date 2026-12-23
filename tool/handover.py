@@ -28,7 +28,7 @@ from facts, not from a summary.
    screen states drawn beside main at 412x915 and 360x640 on contact sheets
    (tool/handover_pictures.py: none when the change touched nothing they are drawn from,
    main's side kept on this machine, several drawn at once). Never the deliberate breaks:
-   GitHub runs them, and `just prove-guards` on demand. The fast steps come cheapest
+   GitHub runs them once a week, and `just prove-guards` on demand. The fast steps come cheapest
    first, then the frontend test files in parts side by side, then the rest cheapest
    first (tool/handover_parts.py): a failing test is heard before the pictures end.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's

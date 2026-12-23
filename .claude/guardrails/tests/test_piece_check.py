@@ -210,8 +210,8 @@ class Plan(unittest.TestCase):
 
     def test_a_change_that_can_reach_what_a_seat_is_told_runs_the_privacy_cases(self):
         """The viewers' games leave a plain run (backend/tests/tiers.py); a change that
-        can weaken hidden information (breaks_kit.PROMISES) or that every backend test
-        runs through brings them back."""
+        can weaken hidden information or that every backend test runs through brings
+        them back."""
         for path in (
             "backend/apps/onuw/serializers.py",
             "backend/apps/core/consumers.py",

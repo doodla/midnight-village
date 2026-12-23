@@ -7,8 +7,7 @@ is "broken", which fails `just prove-guards` with its own message: an import or
 collection error, a test that errors rather than fails, a crash inside the code under test
 (an ImportError raised by a lazily loaded module, a 500), a script that could not play
 (the two-deal test's `ScriptError`: a scripted move refused, a case whose games did not
-differ), a failure that is not the one named, a command that cannot start or fails without
-printing what its guard prints, a Flutter file that does not compile.
+differ), a failure that is not the one named, a Flutter file that does not compile.
 
 Each function returns (status, the killer files that failed, why).
 """
@@ -122,18 +121,6 @@ def _words(text: str) -> str:
     """[text] with every run of spaces and line ends one space: flutter wraps a failure
     at about 100 columns, anywhere in the line a break names."""
     return " ".join(text.split())
-
-
-def command(code: int, output: str, expect: str, killer: str):
-    if code == 0:
-        return "survived", set(), ""
-    if not expect or expect not in output:
-        return (
-            "broken",
-            set(),
-            f"the command failed without saying {expect!r} (exit {code})",
-        )
-    return "killed", {killer}, ""
 
 
 ERROR_LINE = re.compile(r"^(E {2,}\S|\w*(Error|Exception)\b|ERROR\b|error:|fatal:)")

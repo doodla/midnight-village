@@ -7,20 +7,7 @@ from breaks_kit import Break, Edit
 
 NIGHT_WINDOW = "backend/apps/onuw/night_window.py"
 TWO_DEALS = "backend/tests/privacy/test_two_deals.py"
-# the helpers the two-deal test imports: the script and comparison, the viewer's sockets
-TWO_DEALS_HELPERS = (
-    "backend/tests/privacy/two_deals.py",
-    "backend/tests/privacy/sockets.py",
-)
 VIEWERS = "backend/tests/privacy/test_two_deals_viewers.py"
-# the helpers the viewers' test imports: the script and comparison, the viewer's
-# sockets, the cases, what a seat may rightly learn
-VIEWERS_HELPERS = (
-    "backend/tests/privacy/two_deals_viewers.py",
-    "backend/tests/privacy/sockets.py",
-    "backend/tests/privacy/cases.py",
-    "backend/tests/privacy/plan.py",
-)
 SERIALIZERS = "backend/apps/onuw/serializers.py"
 ME_ANCHOR = '        data["vote_targets"] = self._vote_targets(instance)\n'
 PLAYERS_LIST = "backend/apps/onuw/views_read.py"
@@ -43,11 +30,9 @@ def _two_deals(name: str, why: str, *edits: Edit, viewers: bool = False) -> Brea
     2026 found each): main's cases, or (``viewers``) the host's and seat 1's."""
     return Break(
         name=name,
-        promise="hidden-information",
         why=why,
         edits=edits,
         tests=(VIEWERS,) if viewers else (TWO_DEALS,),
-        guards=VIEWERS_HELPERS if viewers else TWO_DEALS_HELPERS,
         expect=LEARNS,
     )
 
@@ -290,7 +275,6 @@ LEAKS: tuple[Break, ...] = (
     ),
     Break(
         name="L23_a_robber_past_seat_one_shown_the_hosts_card",
-        promise="hidden-information",
         why="a Robber at seat 2 or later is shown the host's card on the players list",
         edits=(
             Edit(
@@ -310,7 +294,6 @@ LEAKS: tuple[Break, ...] = (
     ),
     Break(
         name="L24_a_malformed_centre_pick_names_a_centre_card",
-        promise="hidden-information",
         why="a choose whose centre pick is malformed is refused naming the first centre"
         " card",
         edits=(
@@ -327,7 +310,6 @@ LEAKS: tuple[Break, ...] = (
             VIEWERS + "::test_a_hidden_card_never_changes_what_a_seat_is_told"
             "[host-Villager-3-cover-small]",
         ),
-        guards=VIEWERS_HELPERS,
         expect=LEARNS,
     ),
 )

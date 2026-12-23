@@ -21,8 +21,8 @@ request's description must hold a line for it:
     - type_guard_test.dart: the discussion clock gets its own role, others keep the floor
 
 On a pull request's run a missing line fails the check; anywhere else it prints
-what the description will need and passes (`description`, which words_added.py and
-breaks_rules.py read it through too).
+what the description will need and passes (`description`, which words_added.py
+reads it through too).
 
 usage: tool/guard_edits.py [--base <ref>]
 """

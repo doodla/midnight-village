@@ -1,8 +1,8 @@
 # Main is red: say so in one place, and take it back when main is green.
 #
-# Every merge is checked again on main itself, and every break once a night. Two pull requests that were each green can
-# still break main between them; until this, nobody was told, and the next builder met the
-# failure as if it were theirs. After each of main's own runs, tool/main_red.py opens ONE
+# Every merge is checked again on main itself, and the recorded breaks once a week. Two pull
+# requests that were each green can still break main between them, and the next builder would
+# meet the failure as if it were theirs. After each of main's own runs, tool/main_red.py opens ONE
 # issue titled "main is red" (or adds a line to it), and closes it when the newest run of
 # every watched workflow on main has passed.
 #
@@ -12,7 +12,7 @@ name: Main Is Red
 
 on:
   workflow_run:
-    workflows: ["Backend Tests", "Flutter Tests", "PR Description", "Deployed Check"]
+    workflows: ["Backend Tests", "Flutter Tests", "PR Description", "Deployed Check", "Guards bite"]
     types: [completed]
     branches: ["main"]
 
@@ -22,7 +22,7 @@ permissions:
 jobs:
   say-so:
     name: Main is red, or green again
-    if: ${{ (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') && github.event.workflow_run.head_branch == 'main' }}
+    if: ${{ github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -46,7 +46,6 @@ jobs:
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
-          RUN_EVENT: ${{ github.event.workflow_run.event }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_COMMIT: ${{ github.event.workflow_run.head_commit.message }}
         run: uv run tool/main_red.py

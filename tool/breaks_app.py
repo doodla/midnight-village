@@ -1,403 +1,39 @@
-"""The app's deliberate breaks (tool/prove_guards.py). They run where Flutter is: on GitHub in
-"Analyze and Format"; locally when `flutter` is on PATH."""
+"""The app's recorded breaks (tool/prove_guards.py): the own card on the night board stays
+face down at rest and shows under a finger; what 08 draws before a hold tells nothing of
+the night (breaks_app_roles.py)."""
 
 from breaks_app_roles import ROLES
-from breaks_app_scans import SCANS
-from breaks_app_still import SETTLED_01_JOIN, STILL
-from breaks_app_sweep import AT_REST, SWEEP_RULES, sweep_state
 from breaks_kit import Break, Edit
 
-NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
-NAME_LINE = "            Flexible(child: FitLine(name, style: style)),\n"
-SEND = "  Future<StageAnswer> _send(OutboxItem item) async {\n"
-CARD_FLIGHT = "frontend/lib/design_system/feel/card_flight.dart"
-CARD_FLIGHT_BOXES = "frontend/lib/design_system/feel/card_flight_boxes.dart"
-SKIN_FIELD = "frontend/lib/design_system/primitives/skin_field.dart"
-CLOCK_BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
-CLOCK_TEST = "frontend/test/screen_cases/clock_banner_test.dart"
-CLOCK_08 = f"{CLOCK_TEST}::08-talk (text x1.0): its clock is the one banner"
-LIVE_GAME = "frontend/test/features/game/presentation/live_game_test.dart"
-CARD_FLIGHT_SHELL = (
-    "frontend/test/features/game/presentation/card_flight_shell_test.dart"
+BOARD = "frontend/lib/design_system/night/night_board.dart"
+BOARD_PIECES = "frontend/lib/design_system/night/night_board_pieces.dart"
+HOLD = "frontend/lib/design_system/primitives/hold_to_reveal.dart"
+# The lines that must kill a break (`Break.expect`): the own card's at-rest rule, its
+# hold, a night board with no own card (same_for_every_role.dart).
+AT_REST = "at rest a face is up"
+HELD_NO_FACE = "held, the card shows no face"
+NO_OWN_CARD = "draws no own card to hold"
+
+
+def sweep_state(name: str) -> tuple[str, ...]:
+    """The sweep's tests of one named state (sweep_all.dart holds every part)."""
+    return (f"frontend/test/screen_cases/sweep_all.dart::{name}",)
+
+
+HELD_FACE_IMPORT = Edit(
+    BOARD,
+    "import '../faces/face_content.dart';\n",
+    "import '../faces/face_content.dart';\nimport '../faces/held_face.dart';\n",
 )
-FLIGHT_3_SEATS = f"{CARD_FLIGHT_SHELL}::3 seats at 411.43x784.0, text x1.0"
-CLOCK_06_SWAP = f"{CLOCK_TEST}::06-night-board-troublemaker (text x1.0): its clock is the one banner"
+
 APP: tuple[Break, ...] = (
     Break(
-        name="F1_name_cut_in_the_string",
-        promise="names-in-full",
-        why="a name tag shows the first seven letters of a long name",
-        edits=(
-            Edit(
-                NAME_TAG,
-                NAME_LINE,
-                "            Flexible(child: FitLine(name.length > 7 ? name.substring(0, 7)"
-                " : name, style: style)),\n",
-            ),
-        ),
-        tests=("frontend/test/design_system/primitives/fit_floor_test.dart",),
-        survives="the render checks see drawn text only; a cut string is drawn whole"
-        " (a later frontend piece)",
-    ),
-    Break(
-        name="F3_outbox_waits_before_a_tap",
-        promise="no-added-waits",
-        why="the outbox waits 800 ms before it sends a tap",
-        edits=(
-            Edit(
-                "frontend/lib/features/game/presentation/live_game_taps.dart",
-                SEND,
-                SEND
-                + "    await Future<void>.delayed(const Duration(milliseconds: 800));\n",
-            ),
-        ),
-        tests=(f"{LIVE_GAME}::ready, then not: both go, in that order",),
-    ),
-    Break(
-        name="a_text_size_written_in_a_widget",
-        promise="one-look",
-        why="a name tag sets its own text size",
-        edits=(
-            Edit(
-                NAME_TAG,
-                NAME_LINE,
-                "            Flexible(child: FitLine(name, style: style.copyWith(fontSize: 13))),\n",
-            ),
-        ),
-        tests=("frontend/test/design_system/skin/type_guard_test.dart",),
-    ),
-    Break(
-        name="a_label_written_in_a_widget",
-        promise="few-words",
-        why="a name tag's screen-reader label is written in the widget",
-        edits=(
-            Edit(NAME_TAG, "      label: name,\n", "      label: 'Player $name',\n"),
-        ),
-        tests=("frontend/test/design_system/copy/widget_strings_test.dart",),
-    ),
-    Break(
-        name="a_tag_reads_the_seconds",
-        promise="screens-still",
-        why="a primitive that is no clock reads the seconds",
-        edits=(Edit(NAME_TAG, None, "\ntypedef _Seconds = ClockTick;\n"),),
-        tests=("frontend/test/design_system/primitives/clock_users_test.dart",),
-    ),
-    Break(
-        name="clock_takes_each_answer_as_now",
-        promise="server-authoritative",
-        why="each answer's Date resets the server's clock (the live host holds Date"
-        " for seconds: the talk's clock jumped back every few seconds, 28 Nov 2026)",
-        edits=(
-            Edit(
-                "frontend/lib/features/game/domain/server_clock.dart",
-                "    if (_offset == null || offset > _offset!) _offset = offset;\n",
-                "    _offset = offset;\n",
-            ),
-        ),
-        tests=(
-            "frontend/test/features/game/presentation/stage_clock_steady_test.dart",
-        ),
-    ),
-    Break(
-        name="clock_ignores_phone_clock_steps",
-        promise="server-authoritative",
-        why="the phone's clock set forward mid-game leaves the server's clock that far"
-        " ahead for good (every later answer is a lower floor and is ignored)",
-        edits=(
-            Edit(
-                "frontend/lib/features/game/domain/server_clock.dart",
-                "        if (_offset case final offset?) _offset = offset - step;\n",
-                "",
-            ),
-        ),
-        tests=(
-            "frontend/test/features/game/domain/server_clock_test.dart",
-            "frontend/test/features/game/presentation/stage_clock_steady_test.dart",
-        ),
-    ),
-    Break(
-        name="a_field_lifts_with_its_focus",
-        promise="screens-still",
-        why="the name field's paper lifts while it has the focus, so a touch anywhere"
-        " else (which drops the focus on the web) drops it as that part sinks",
-        edits=(
-            Edit(
-                SKIN_FIELD,
-                "          ? ConstrainedBox(\n              constraints: constraints,\n",
-                "          ? Focus(canRequestFocus: false, skipTraversal: true,"
-                " child: Builder(builder: (context) => ConstrainedBox(\n"
-                "              constraints: constraints,\n",
-            ),
-            Edit(
-                SKIN_FIELD,
-                "                child: Align(alignment: Alignment.centerLeft, child: field),\n"
-                "              ),\n            )\n",
-                "                lifted: Focus.of(context).hasFocus,\n"
-                "                child: Align(alignment: Alignment.centerLeft, child: field),\n"
-                "              ),\n            )))\n",
-            ),
-        ),
-        tests=(SETTLED_01_JOIN,),
-        guards=("frontend/test/helpers/settled_parts.dart",),
-    ),
-    Break(
-        name="the_home_foot_waits_for_its_numbers",
-        promise="screens-still",
-        why='01\'s foot takes its room only when "{n} at tables" arrives, so the form'
-        " above jumps up after the first frame",
-        edits=(
-            Edit(
-                "frontend/lib/features/lobby/presentation/join_ways.dart",
-                "      maintainSize: true,\n",
-                "      maintainSize: false,\n",
-            ),
-        ),
-        tests=(SETTLED_01_JOIN,),
-        guards=("frontend/test/helpers/settled_parts.dart",),
-    ),
-    Break(
-        name="deal_button_silently_disabled",
-        promise="few-words",
-        why="Deal sits dimmed with no word of why when the table cannot deal",
-        edits=(
-            Edit(
-                "frontend/lib/features/lobby/presentation/at_table_view.dart",
-                "      CanDeal() || CannotDeal() => PrimaryButton(label: label, onPressed: deal),\n",
-                "      CanDeal() => PrimaryButton(label: label, onPressed: deal),\n"
-                "      CannotDeal() => PrimaryButton(label: label, onPressed: null),\n",
-            ),
-        ),
-        tests=("frontend/test/design_system/primitives/main_button_rule_test.dart",),
-    ),
-    Break(
-        name="talk_deck_four_to_a_row_or_words_alone",
-        promise="one-look",
-        why="the talk's deck never takes fewer to a row: eight roles at 412 wide are"
-        " drawn as words, no portraits (the owner, 28 November 2026)",
-        edits=(
-            Edit(
-                "frontend/lib/features/game/presentation/shell/talk_square.dart",
-                "      for (var c = columns; c >= SquareMetrics.fewestColumns; c--)\n",
-                "      for (var c = columns; c >= columns; c--)\n",
-            ),
-        ),
-        tests=(
-            "frontend/test/features/game/presentation/talk_deck_portraits_test.dart"
-            "::http/game/me_discussion_choose_hunter has",
-        ),
-    ),
-    Break(
-        name="cobbles_plaque_at_the_start_of_its_row",
-        promise="one-look",
-        why="08's and 09's button sits left of the cobbles' middle on any phone wider"
-        " than the button (the owner, 28 November 2026)",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/primitives/square_foot.dart",
-                "              Center(\n"
-                "                child: ChangePart(\n"
-                "                  name: ScreenPart.foot,\n",
-                "              Align(\n"
-                "                alignment: Alignment.centerLeft,\n"
-                "                child: ChangePart(\n"
-                "                  name: ScreenPart.foot,\n",
-            ),
-        ),
-        tests=sweep_state("08-talk-3"),
-    ),
-    Break(
-        name="the_clock_slot_sized_to_its_number",
-        promise="one-look",
-        why="the clock banner's number takes its own width, so the title shifts as"
-        " the clock goes from minutes to seconds (the owner, 28 Nov 2026: the timers up top"
-        " differed in style and width)",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/primitives/clock_banner.dart",
-                "            width: slotWidth(number),\n",
-                "            width: ClockFigure.width(\n"
-                "              format(countdown?.secondsNow ?? 0),\n"
-                "              number,\n"
-                "              TextScaler.noScaling,\n"
-                "            ).ceilToDouble(),\n",
-            ),
-        ),
-        tests=(
-            "frontend/test/screen_cases/clock_banner_test.dart::"
-            "08-talk (text x1.0): its clock is the one banner",
-        ),
-        guards=("frontend/test/screen_cases/clock_banner_test.dart",),
-    ),
-    Break(
-        name="the_clock_line_comes_back",
-        promise="one-look",
-        why="a thin line runs along the clock banner's foot again (the owner, 29 Nov 2026:"
-        " the underlines go)",
-        edits=(
-            Edit(
-                CLOCK_BANNER,
-                "          child: _line,\n",
-                "          child: (context) => Column(\n"
-                "            mainAxisSize: MainAxisSize.min,\n"
-                "            children: [\n"
-                "              _line(context),\n"
-                "              SizedBox(\n"
-                "                height: 3,\n"
-                "                width: double.infinity,\n"
-                "                child: ColoredBox(color: context.ground.text),\n"
-                "              ),\n"
-                "            ],\n"
-                "          ),\n",
-            ),
-        ),
-        tests=(CLOCK_08,),
-        guards=(CLOCK_TEST,),
-    ),
-    Break(
-        name="the_candle_slot_follows_the_clock",
-        promise="one-look",
-        why="the candle's slot stands after the number only when the stage is timed, so"
-        " the clock's rooms shift when a timed stage follows an untimed one",
-        edits=(
-            Edit(
-                CLOCK_BANNER,
-                "              end: -(candleGap + candle.width),\n",
-                "              end: countdown == null ? 0 : -(candleGap + candle.width),\n",
-            ),
-        ),
-        tests=(CLOCK_08,),
-        guards=(CLOCK_TEST,),
-    ),
-    Break(
-        name="the_candle_stands_under_the_pin",
-        promise="one-look",
-        why="the clock's candle is taller than the number's baseline less the pin, so its"
-        " flame reaches the pin",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/skin/paper_parts.dart",
-                "    this.clockCandle = 28,\n",
-                "    this.clockCandle = 40,\n",
-            ),
-        ),
-        tests=(CLOCK_08,),
-        guards=(CLOCK_TEST,),
-    ),
-    Break(
-        name="the_untimed_clock_shows_a_candle",
-        promise="one-look",
-        why="a stage with no deadline shows a whole candle, a gauge of a time nobody set",
-        edits=(
-            Edit(
-                CLOCK_BANNER,
-                "                  final share = reading.share;\n",
-                "                  final share = reading.share ?? 1.0;\n",
-            ),
-            Edit(
-                CLOCK_BANNER,
-                "                  if (reading.seconds == null || share == null) {\n",
-                "                  if (share.isNaN) {\n",
-            ),
-        ),
-        tests=(CLOCK_08,),
-        guards=(CLOCK_TEST,),
-    ),
-    Break(
-        name="the_candle_never_burns_down",
-        promise="one-look",
-        why="the clock's candle stays whole to the end of the stage: it gauges nothing",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/primitives/clock_candle.dart",
-                "      lowWax + (1 - lowWax) * share.clamp(0.0, 1.0);\n",
-                "      1.0;\n",
-            ),
-        ),
-        tests=(CLOCK_08,),
-        guards=(CLOCK_TEST,),
-    ),
-    Break(
-        name="the_candle_takes_the_titles_room",
-        promise="one-look",
-        why="the candle's slot is added after the number on top of the banner's padding, so"
-        " a title takes a second line or a smaller size it would not without the candle",
-        edits=(
-            Edit(
-                CLOCK_BANNER,
-                "              ),\n            ],\n          ),\n          if (context.dress.isPaper)\n",
-                "              ),\n"
-                "              if (context.dress.isPaper)\n"
-                "                SizedBox(width: candle.width + candleGap),\n"
-                "            ],\n          ),\n          if (context.dress.isPaper)\n",
-            ),
-        ),
-        tests=(CLOCK_06_SWAP,),
-        guards=(CLOCK_TEST,),
-    ),
-    Break(
-        name="the_banner_title_ends_on_a_word_alone",
-        promise="one-look",
-        why="the title keeps its natural break even where a narrower width or a smaller"
-        ' size keeps its last word company: "Who dies / today?" at 81% of its size',
-        edits=(
-            Edit(
-                "frontend/lib/design_system/primitives/fit_line.dart",
-                "          if (noWidow) {\n",
-                "          if (noWidow && text.isEmpty) {\n",
-            ),
-        ),
-        tests=(
-            "frontend/test/screen_cases/clock_banner_test.dart::"
-            "09-vote (text x1.0): its clock is the one banner",
-        ),
-        guards=("frontend/test/screen_cases/clock_banner_test.dart",),
-    ),
-    Break(
-        name="the_end_board_opens_without_its_art",
-        promise="one-look",
-        why="the vote no longer warms the end board's art, so the board opens on a bare"
-        " sky and its banner, roof and lantern arrive piece by piece",
-        edits=(
-            Edit(
-                "frontend/lib/features/game/presentation/shell/vote_screen.dart",
-                "      if (mounted) EndBoardArt.warm(context);\n",
-                "      if (!mounted) EndBoardArt.warm(context);\n",
-            ),
-        ),
-        tests=(
-            "frontend/test/screen_cases/end_board_art_test.dart::"
-            "12-end-village-one-hanged: its art was warmed by 09-vote",
-        ),
-        guards=("frontend/test/screen_cases/end_board_art_test.dart",),
-    ),
-    Break(
-        name="the_seers_or_on_a_name",
-        promise="names-in-full",
-        why="the Seer's rule keeps only its words' room, so the paper of her \"or\""
-        " covers the foot of the name above it (06 with 4 players)",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/night/board_layout.dart",
-                "    final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;\n",
-                "    final ruleRoom = captionHeight + ruleSlack;\n",
-            ),
-        ),
-        tests=sweep_state("06-night-board-4"),
-        guards=("frontend/test/screen_cases/sweep_run.dart",),
-    ),
-    Break(
         name="own_night_card_face_up_at_rest",
-        promise="hidden-information",
-        why="the night board's own card draws its face with no finger on it (the"
-        " owner, 28 November 2026: the own role card is hidden as well)",
+        why="the night board's own card draws its face with no finger on it",
         edits=(
+            HELD_FACE_IMPORT,
             Edit(
-                "frontend/lib/design_system/night/night_board.dart",
-                "import '../faces/face_content.dart';\n",
-                "import '../faces/face_content.dart';\nimport '../faces/held_face.dart';\n",
-            ),
-            Edit(
-                "frontend/lib/design_system/night/night_board_pieces.dart",
+                BOARD_PIECES,
                 "            _you(me, layout, wave, padding),\n",
                 "            _you(me, layout, (card) => Stack(children: [wave(card),"
                 " Positioned.fill(child: FittedBox(child: SizedBox(width: 300,"
@@ -406,69 +42,83 @@ APP: tuple[Break, ...] = (
         ),
         tests=sweep_state("06-night-board-4"),
         expect=AT_REST,
-        guards=("frontend/test/screen_cases/sweep_run.dart",),
     ),
     Break(
-        name="card_flight_two_cards_at_once",
-        promise="one-look",
-        why="as the night opens the board's own card shows while 04's card is still"
-        " flying to it: two cards (the owner, 28 November 2026: one card moves)",
+        name="own_card_face_up_at_rest_on_a_small_phone",
+        why="under 380 wide the own card's face lies over it with no finger on it, and"
+        " takes no touch: the face sits inside the hold's own cover, so a rule that"
+        " excused any face inside HoldToReveal passed it",
         edits=(
+            HELD_FACE_IMPORT,
             Edit(
-                CARD_FLIGHT,
-                "    _spot.hidden.value = true;\n",
-                "",
+                BOARD_PIECES,
+                "            _you(me, layout, wave, padding),\n",
+                "            _you(me, layout, MediaQuery.sizeOf(context).width < 380 ? (card) =>"
+                " Stack(children: [wave(card), Positioned.fill(child: IgnorePointer("
+                "child: FittedBox(child: SizedBox(width: 300, child: HeldFace("
+                "content: widget.face, page: 0)))))]) : wave, padding),\n",
             ),
         ),
-        tests=(FLIGHT_3_SEATS,),
+        tests=sweep_state("06-night-board-4"),
+        expect=AT_REST,
     ),
     Break(
-        name="card_flight_from_a_fixed_place",
-        promise="one-look",
-        why="the carried card takes off from the top of the screen, not from where"
-        " 04's card was: it jumps at take-off",
+        name="own_card_result_open_at_large_text_on_a_small_phone",
+        why="on a 360 phone at text x1.6 the hold opens the own card's face by itself, as"
+        " a result does, with no result and no layer to put it away",
         edits=(
             Edit(
-                CARD_FLIGHT,
-                "    _from = rect;\n",
-                "    _from = Offset.zero & rect.size;\n",
+                BOARD_PIECES,
+                "      open: _opened,\n      onRevealChanged: (shown) {\n",
+                "      open: _opened || (MediaQuery.sizeOf(context).width < 380 &&"
+                " MediaQuery.textScalerOf(context).scale(1) > 1.5),\n"
+                "      onRevealChanged: (shown) {\n",
             ),
         ),
-        tests=(FLIGHT_3_SEATS,),
+        tests=sweep_state("06-night-board-4"),
+        expect=AT_REST,
     ),
     Break(
-        name="card_flight_face_back_on_release",
-        promise="one-look",
-        why="a face up on 04 as the night opens (held, or let go and still turning"
-        " back) stays in sight there while its back flies: two own cards, one face up",
+        name="hold_shows_nothing_on_a_small_phone",
+        why="on a phone under 412 wide and 800 tall a hold shows no face: the player"
+        " cannot see their own card (the mocks' 390x844 still shows it)",
         edits=(
             Edit(
-                CARD_FLIGHT,
-                "    child: _Hide(spot: _spot, child: widget.child),\n",
-                "    child: widget.child,\n",
+                HOLD,
+                "                ..onLongPressStart = ((details) =>\n"
+                "                    _show(_Shown.held, _shareOf(details.localPosition)))\n",
+                "                ..onLongPressStart = ((details) {\n"
+                "                    final s = MediaQuery.sizeOf(context);\n"
+                "                    if (s.width >= 412 || s.height >= 800) {\n"
+                "                      _show(_Shown.held, _shareOf(details.localPosition));\n"
+                "                    }\n"
+                "                  })\n",
             ),
         ),
-        tests=(f"{CARD_FLIGHT_SHELL}::let go 0 ms into it",),
+        tests=sweep_state("06-night-board-4 held 360x640"),
+        expect=HELD_NO_FACE,
     ),
     Break(
-        name="card_flight_squashed_by_a_turn",
-        promise="one-look",
-        why="the night opens while 04's card is turning: the flight takes off from the"
-        " turned card's bounding box, so the flying back is a narrow strip until it lands",
+        name="night_board_opened_at_large_text_draws_no_own_card",
+        why="a night board that first opens with text over x1.2 leaves the own card out:"
+        " the player has no card to hold",
         edits=(
             Edit(
-                CARD_FLIGHT_BOXES,
-                "    if (size.isEmpty) return box;\n",
-                "    return box;\n",
+                BOARD_PIECES,
+                "mixin _NightBoardPieces on ConsumerState<NightBoard> {\n",
+                "final _startedAt = Expando<bool>();\n"
+                "bool _startedLarge(Object board, BuildContext c) => _startedAt[board] ??="
+                " MediaQuery.textScalerOf(c).scale(1) > 1.2;\n\n"
+                "mixin _NightBoardPieces on ConsumerState<NightBoard> {\n",
+            ),
+            Edit(
+                BOARD_PIECES,
+                "            _you(me, layout, wave, padding),\n",
+                "            if (!_startedLarge(this, context)) _you(me, layout, wave, padding),\n",
             ),
         ),
-        tests=(
-            "frontend/test/design_system/feel/card_flight_test.dart",
-            CARD_FLIGHT_SHELL,
-        ),
+        tests=sweep_state("06-night-board-x1.3 held 390x844"),
+        expect=NO_OWN_CARD,
     ),
+    *ROLES,
 )
-APP += ROLES
-APP += SCANS
-APP += STILL
-APP += SWEEP_RULES

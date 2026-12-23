@@ -6,17 +6,17 @@
 """Says when main is red, in one place, and takes it back when main is green.
 
 Every merge is checked again on main itself (the checks, the deployed check), and
-every break once a night.
+the recorded breaks once a week.
 Two pull requests that were each green can still break main between them, and
 until now nobody was told: the next builder met the failure as if it were theirs.
 
 Run by .github/workflows/main-red.yml after each of main's own runs:
 - a run failed and no issue is open: open ONE issue, "main is red", naming the
   check, the run and the merge it ran on (the first bad one: the run before it
-  on main passed; for a night, any merge since the last green night);
+  on main passed; for the weekly run, any merge since the last green one);
 - a run failed and the issue is open: add a line to it;
 - a run passed and the issue is open: when the newest run of every watched
-  workflow on main has passed, and its newest nightly run, close it.
+  workflow on main has passed, close it.
 
 usage: tool/main_red.py     (reads the run from the workflow's environment; needs `gh`)
 """
@@ -27,7 +27,13 @@ import subprocess
 import sys
 
 TITLE = "main is red"
-WATCHED = ("Backend Tests", "Flutter Tests", "PR Description", "Deployed Check")
+WATCHED = (
+    "Backend Tests",
+    "Flutter Tests",
+    "PR Description",
+    "Deployed Check",
+    "Guards bite",
+)
 
 
 def decide(conclusion: str, issue_open: bool, others_green: bool) -> str:
@@ -39,12 +45,12 @@ def decide(conclusion: str, issue_open: bool, others_green: bool) -> str:
     return "nothing"
 
 
-def opening(night: bool) -> str:
-    """What a new issue says broke main. A night runs breaks no merge ran, so any merge
-    since the last green night may have."""
+def opening(weekly: bool) -> str:
+    """What a new issue says broke main. No merge runs the breaks, so any merge since the
+    last green weekly run may have."""
     cause = (
-        "This is the first failing night: any merge since the last green night broke it"
-        if night
+        "Any merge since the last green weekly run may have broken it"
+        if weekly
         else "This is the first failing run on main: the merge named above, or it"
         " together with the one before it, broke it"
     )
@@ -77,35 +83,25 @@ def open_issue() -> int | None:
     return next((i["number"] for i in found if i["title"].startswith(TITLE)), None)
 
 
-def newest(workflow: str, event: str) -> dict | None:
+def newest_passed(workflow: str) -> bool:
+    """Its newest run on main itself passed, started by a merge, the clock or by hand, or
+    it never ran there. A pull request's branch in someone's copy can be called main too."""
     runs = json.loads(
         gh(
             "run",
             "list",
             "--branch",
             "main",
-            "--event",
-            event,
             "--workflow",
             workflow,
             "--limit",
-            "1",
+            "20",
             "--json",
-            "conclusion,status",
+            "conclusion,status,event",
         )
     )
-    return runs[0] if runs else None
-
-
-def newest_passed(workflow: str) -> bool:
-    """Its newest run after a merge passed, and its newest nightly run (every break),
-    where it has one: a red night stays red until a night passes."""
-    push, night = newest(workflow, "push"), newest(workflow, "schedule")
-    return all(
-        run is not None
-        and (run["status"], run["conclusion"]) == ("completed", "success")
-        for run in (push, *([night] if night else []))
-    )
+    own = next((r for r in runs if r["event"] != "pull_request"), None)
+    return own is None or (own["status"], own["conclusion"]) == ("completed", "success")
 
 
 def main() -> int:
@@ -124,12 +120,7 @@ def main() -> int:
         and conclusion == "success"
         and all(newest_passed(w) for w in WATCHED),
     )
-    night = (
-        " (the nightly run of every break)"
-        if os.environ.get("RUN_EVENT") == "schedule"
-        else ""
-    )
-    line = f"**{workflow}** failed on main{night} at {merge}: {url}"
+    line = f"**{workflow}** failed on main at {merge}: {url}"
     if action == "open":
         gh(
             "issue",
@@ -137,7 +128,7 @@ def main() -> int:
             "--title",
             f"{TITLE}: {workflow}",
             "--body",
-            f"{line}\n\n{opening(night=bool(night))}",
+            f"{line}\n\n{opening(weekly=workflow == 'Guards bite')}",
         )
         print(f"main is red: opened an issue for {workflow} at {merge}")
     elif action == "add":

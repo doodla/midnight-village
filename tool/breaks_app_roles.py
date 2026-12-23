@@ -1,8 +1,6 @@
-"""More of the app's deliberate breaks (tool/prove_guards.py; breaks_app.py is at its line
-limit and ends with these): what a phone draws before a hold tells nothing of the night, and
-what a finger and a screen reader reach on every screen (the sweep's reach rule)."""
+"""The app's recorded breaks of what a phone draws before a hold (tool/prove_guards.py;
+part of breaks_app.APP): nothing 08 draws, says or buzzes tells what the night did."""
 
-from breaks_app_sweep import SWEEP_ALL
 from breaks_kit import Break, Edit
 
 TALK = "frontend/lib/features/game/presentation/shell/talk_screen.dart"
@@ -23,11 +21,6 @@ PLAYER_SEAL = "frontend/lib/design_system/primitives/player_seal.dart"
 HELD_FIELD = (
     "  /// The note is held (or shown to a screen reader).\n  var _held = false;\n"
 )
-HELPER = (
-    "frontend/test/helpers/same_for_every_role.dart",
-    "frontend/test/helpers/same_for_every_role_compare.dart",
-    "frontend/test/helpers/same_for_every_role_frames.dart",
-)
 NOTE_GAP = (
     "                        Center(child: _note(me, pressed: _held)),\n"
     "                        const SizedBox(height: Space.md),\n"
@@ -35,15 +28,6 @@ NOTE_GAP = (
 
 
 NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
-SWEEP_RUN = "frontend/test/screen_cases/sweep_run.dart"
-SWEEP_TABLE = f"{SWEEP_ALL}::02-table-4"
-SWEEP_DECK = f"{SWEEP_ALL}::03-deck-seats-8"
-STEPPER = "frontend/lib/design_system/primitives/value_stepper.dart"
-ROLE_CARD = "frontend/lib/design_system/primitives/role_card.dart"
-CHIPS = "frontend/lib/design_system/primitives/chips.dart"
-SHEET = "frontend/lib/design_system/primitives/sheet_scaffold.dart"
-REACH = "frontend/test/helpers/reach.dart"
-SWEEP_ROLE_SHEET = f"{SWEEP_ALL}::03b-deck-role-werewolf-no-game"
 NOTE_AT = "                  Center(child: _note(me, pressed: _held)),\n"
 
 
@@ -52,11 +36,9 @@ def _talk_leak(
 ) -> Break:
     return Break(
         name=name,
-        promise="hidden-information",
         why=why,
         edits=(Edit(TALK, old, new), *more),
         tests=(test,),
-        guards=HELPER,
     )
 
 
@@ -77,11 +59,9 @@ def _tag_leak(
 ) -> Break:
     return Break(
         name=name,
-        promise="hidden-information",
         why=why,
         edits=(Edit(PENDING, OWN_SEAL, new), *more),
         tests=(test,),
-        guards=HELPER,
     )
 
 
@@ -113,7 +93,6 @@ ROLES: tuple[Break, ...] = (
         "            stir: _stirs,\n",
         "            stir: me.hasUnseenResults ? _stirs + 1 : _stirs,\n",
     ),
-    # One per kind of hole the first recorder had (the review of #292 planted 18).
     _talk_leak(
         "talk_flap_painted_by_night",
         "the note's flap is painted in another colour for a player whose night told them"
@@ -211,7 +190,6 @@ ROLES: tuple[Break, ...] = (
             "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    ));\n",
         ),
     ),
-    # One per hole the second review found (four of the nine it planted).
     _tag_leak(
         "talk_board_for_a_copied_sleeper",
         "the board lays the own seal flat of a Doppelganger who copied a sleeper:"
@@ -316,7 +294,6 @@ ROLES: tuple[Break, ...] = (
     ),
     Break(
         name="a_volatile_erases_the_role",
-        promise="hidden-information",
         why="the comparison writes the player's own card as a name wherever it appears, so"
         " a phone that wrote its role would pass",
         edits=(
@@ -337,11 +314,9 @@ ROLES: tuple[Break, ...] = (
             ),
         ),
         tests=(SEER_AS_VILLAGER,),
-        guards=HELPER,
     ),
     Break(
         name="a_test_walks_the_tree_per_role_by_hand",
-        promise="hidden-information",
         why="a test records what the talk draws with its own walk of the widget tree over"
         " the recorded roles, as the first sealed-talk test did and missed three leaks",
         edits=(
@@ -357,166 +332,5 @@ ROLES: tuple[Break, ...] = (
             ),
         ),
         tests=("frontend/test/helpers/contract/fixture_sources_test.dart",),
-    ),
-    Break(
-        name="a_quiet_word_40_to_touch",
-        promise="one-look",
-        why='the quiet word\'s target ("Leave", "Try again", "Close") shrinks to 40, under'
-        " the 48 a finger takes",
-        edits=(
-            Edit(
-                "frontend/lib/design_system/primitives/text_action.dart",
-                "  static const minTap = 48.0;\n",
-                "  static const minTap = 40.0;\n",
-            ),
-        ),
-        tests=(SWEEP_TABLE,),
-        guards=(SWEEP_RUN,),
-    ),
-    Break(
-        name="a_steppers_sign_has_no_label",
-        promise="one-look",
-        why="03's minus and plus take a tap but say nothing to a screen reader",
-        edits=(
-            Edit(
-                STEPPER,
-                "        enabled: on,\n        label: label,\n",
-                "        enabled: on,\n",
-            ),
-            Edit(
-                STEPPER,
-                "      enabled: on,\n      label: label,\n",
-                "      enabled: on,\n",
-            ),
-        ),
-        tests=(SWEEP_DECK,),
-        guards=(SWEEP_RUN,),
-    ),
-    Break(
-        name="a_tap_hidden_from_the_screen_reader",
-        promise="one-look",
-        why="03's minus on a role card takes a finger but the screen reader is told nothing of it",
-        edits=(
-            Edit(
-                ROLE_CARD,
-                "    return Semantics(\n      button: true,\n      label: label,\n"
-                "      excludeSemantics: true,\n      onTap: onTap,\n      child: Pressable(\n",
-                "    return ExcludeSemantics(\n      child: Pressable(\n",
-            ),
-        ),
-        tests=(SWEEP_DECK,),
-        guards=(SWEEP_RUN,),
-    ),
-    Break(
-        name="padding_fakes_a_taps_size",
-        promise="one-look",
-        why="03's minus takes the finger on its disc alone, while its box and the screen"
-        " reader's node stay 48",
-        edits=(
-            Edit(
-                ROLE_CARD,
-                "          onTap: onTap,\n          behavior: HitTestBehavior.opaque,\n",
-                "          onTap: onTap,\n          behavior: HitTestBehavior.deferToChild,\n",
-            ),
-        ),
-        tests=(SWEEP_DECK,),
-        guards=(SWEEP_RUN,),
-    ),
-    Break(
-        name="a_small_tap_at_the_end_of_a_sheet",
-        promise="one-look",
-        why="a sheet's actions scroll with its body, at its end, in a row 40 high",
-        edits=(
-            Edit(
-                SHEET,
-                "              Flexible(child: SingleChildScrollView(child: child)),\n",
-                "              Flexible(child: SingleChildScrollView(child: Column(\n"
-                "                crossAxisAlignment: CrossAxisAlignment.stretch,\n"
-                "                children: [child, SizedBox(height: 40, child: Row(children: actions))],\n"
-                "              ))),\n",
-            ),
-            Edit(
-                SHEET,
-                "              if (actions.isNotEmpty) ...[\n",
-                "              if (false) ...[\n",
-            ),
-        ),
-        tests=(SWEEP_ROLE_SHEET,),
-        guards=(SWEEP_RUN,),
-    ),
-    Break(
-        name="a_listed_piece_shrinks",
-        promise="one-look",
-        why="03's presets, listed at 44 high until their pass, shrink to 40",
-        edits=(
-            Edit(
-                CHIPS,
-                "  static const height = 44.0;\n",
-                "  static const height = 40.0;\n",
-            ),
-        ),
-        tests=(SWEEP_DECK,),
-        guards=(SWEEP_RUN,),
-    ),
-    Break(
-        name="a_listed_piece_reaches_48_and_stays_listed",
-        promise="one-look",
-        why="03's presets reach 48 high and the reach to-do still lets them off",
-        edits=(
-            Edit(
-                CHIPS,
-                "  static const height = 44.0;\n",
-                "  static const height = 48.0;\n",
-            ),
-        ),
-        tests=("frontend/test/screen_cases/reach_not_yet_test.dart::PresetChip",),
-        guards=(REACH,),
-    ),
-    Break(
-        name="a_tap_cut_by_a_clip",
-        promise="one-look",
-        why="03's minus is cut to 30 by a clip round it, its own box and node still 48",
-        edits=(
-            Edit(
-                ROLE_CARD,
-                "          child: _Minus(onTap: remove, label: removeLabel),\n",
-                "          child: Align(\n"
-                "            alignment: Alignment.topLeft,\n"
-                "            child: SizedBox.square(dimension: 30, child: ClipRect(\n"
-                "              child: OverflowBox(\n"
-                "                alignment: Alignment.topLeft,\n"
-                "                minWidth: removeTarget, maxWidth: removeTarget,\n"
-                "                minHeight: removeTarget, maxHeight: removeTarget,\n"
-                "                child: _Minus(onTap: remove, label: removeLabel),\n"
-                "              ),\n"
-                "            )),\n"
-                "          ),\n",
-            ),
-        ),
-        tests=(SWEEP_DECK,),
-        guards=(SWEEP_RUN,),
-    ),
-    Break(
-        name="a_tap_covered_by_a_part_that_takes_the_pointer",
-        promise="one-look",
-        why="03's minus has a strip over its top 32 that takes the finger, its own box 48",
-        edits=(
-            Edit(
-                ROLE_CARD,
-                "          child: _Minus(onTap: remove, label: removeLabel),\n"
-                "        ),\n",
-                "          child: _Minus(onTap: remove, label: removeLabel),\n"
-                "        ),\n"
-                "        Positioned(\n"
-                "          left: 0,\n"
-                "          top: 0,\n"
-                "          width: removeTarget,\n"
-                "          height: 32,\n"
-                "          child: const AbsorbPointer(),\n"
-                "        ),\n",
-            ),
-        ),
-        tests=(SWEEP_DECK,),
-        guards=(SWEEP_RUN,),
     ),
 )

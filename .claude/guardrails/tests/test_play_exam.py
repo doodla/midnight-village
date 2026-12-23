@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 import play_exam  # noqa: E402
 import play_rules as rules  # noqa: E402
 import play_verdict  # noqa: E402
-from breaks_app import APP  # noqa: E402
+from play_exam_plants import PLANTS  # noqa: E402
 
 REVEAL = "g1 Drunk: 09 -> end board reveal"
 TALK = "g1 Minion: 08 talk"
@@ -119,8 +119,8 @@ class TheExam(unittest.TestCase):
             self.assertEqual(kinds.count(name), 2)
         self.assertNotEqual(kinds[:5], ["clean"] * 5)
 
-    def test_every_mistake_is_a_recorded_break_that_still_applies_to_this_tree(self):
-        known = {b.name: b for b in APP}
+    def test_every_mistake_still_applies_to_this_tree(self):
+        known = {b.name: b for b in PLANTS}
         for name in play_exam.PLANTED:
             for edit in known[name].edits:
                 text = (ROOT / edit.path).read_text()
@@ -176,7 +176,7 @@ class TheExam(unittest.TestCase):
         changed = play_exam.git("diff", "--name-only", head, made).split()
         self.assertEqual(
             changed,
-            [known.path for known in next(b for b in APP if b.name == name).edits],
+            [known.path for known in next(b for b in PLANTS if b.name == name).edits],
         )
         same = play_exam.planted_commit(head, None)
         self.assertEqual(play_exam.git("diff", "--name-only", head, same), "")
@@ -221,7 +221,9 @@ class NothingButThePictures(unittest.TestCase):
         film = cache / "main" / "frontend" / "build" / "play-through" / "main-1"
         (film / "frames").mkdir(parents=True)
         (film / "frames" / "00020.jpg").write_bytes(b"main")
-        planted = {e.path for b in APP if b.name in play_exam.PLANTED for e in b.edits}
+        planted = {
+            e.path for b in PLANTS if b.name in play_exam.PLANTED for e in b.edits
+        }
 
         def fake(sha, entry, main):
             reached = [] if not entry.get("break") else sorted(planted)

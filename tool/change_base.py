@@ -93,12 +93,6 @@ def _built_on(root: Path) -> str | None:
     return _fetched(root, parents[0]) if len(parents) == 2 else None
 
 
-def last_parent(root: Path = ROOT) -> str | None:
-    """What HEAD's own commit was built on: on main, the main its last merge left."""
-    parents = _parents(root)
-    return _fetched(root, parents[0]) if parents else None
-
-
 def _branch(ref: str) -> tuple[str, str]:
     remote, _, branch = ref.partition("/")
     return remote, branch
