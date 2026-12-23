@@ -379,12 +379,12 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
   }
   final (plain, plainRooms) = await _plain(tester, scale);
   if (box.size != plain) {
-    problems.add('the ClockBanner is ${box.size}, $plain on other screens');
+    problems.add('the ClockBanner is ${box.size}, not $plain as the plain one');
   }
   if (timed && '$rooms' != '$plainRooms') {
     problems.add(
-      'the ClockBanner\'s number and candle stand in $rooms, in $plainRooms '
-      'on other screens',
+      'the ClockBanner\'s number and candle stand in $rooms, not in '
+      '$plainRooms as on the plain one',
     );
   }
   return problems;
