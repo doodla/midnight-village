@@ -187,23 +187,34 @@ def stop_group(proc: subprocess.Popen) -> None:
             continue
 
 
+# A stop that comes while a run is starting waits for `release`: the run is alive before
+# Popen returns it, and a stop in between would leave it running with nothing to end it.
+START = {"held": False, "stop": 0}
+
+
 def run_one(run: Run, scratch: Path) -> tuple[int, str]:
     env = {**os.environ, "DB_NAME": f"replay_{os.getpid()}", "GITHUB_EVENT_NAME": ""}
     env.setdefault("COLUMNS", WIDE)
     env.update(run.env)
     env.pop("VIRTUAL_ENV", None)
     started = time.monotonic()
-    proc = subprocess.Popen(
-        run.cmd,
-        cwd=scratch / run.cwd,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        errors="replace",
-        start_new_session=True,
-    )
+    START.update(held=True, stop=0)
     try:
+        proc = subprocess.Popen(
+            run.cmd,
+            cwd=scratch / run.cwd,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            start_new_session=True,
+        )
+    except BaseException:
+        release()
+        raise
+    try:
+        release()
         out, err = proc.communicate(timeout=LIMIT)
         text, code = out + err, proc.returncode
     except subprocess.TimeoutExpired:
@@ -344,7 +355,17 @@ def clear_stale() -> None:
 
 
 def terminate(signum: int, frame) -> None:
+    if START["held"]:
+        START["stop"] = signum
+        return
     raise SystemExit(128 + signum)
+
+
+def release() -> None:
+    """The run is held now: stop here if a stop came while it was starting."""
+    START["held"], stop = False, START["stop"]
+    if stop:
+        raise SystemExit(128 + stop)
 
 
 def show_list(cases: list[Case]) -> None:

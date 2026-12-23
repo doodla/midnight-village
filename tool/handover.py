@@ -50,6 +50,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_tests  # noqa: E402
 import by_path  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
@@ -172,7 +173,7 @@ def plan_text(state: dict, piece) -> list[str]:
         took = piece.minutes(guess(step["what"], step["command"], piece))
         how = f"{where}, about {took}" if step in todo else "passed already"
         out.append(f"  {number}. {step['what']}  ({how})")
-    return out
+    return [*out, *(f"  {line}" for line in state["left_out"])]
 
 
 def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
@@ -192,6 +193,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
         "onto": onto,
         "behind": int(git("rev-list", "--count", f"HEAD..{onto}").stdout or 0),
         "changed": changed,
+        "left_out": app_tests.left_out(ROOT, changed),
         "states": states,
         "why_all": why_all,
         "not_drawable": shots_of.seen_not_drawn(changed, screens, base),

@@ -111,7 +111,8 @@ run opens main-red's issue. After editing a break or a test it names, run `just 
 **Replay.** `just replay` (`tool/replay.py`, cases in `tool/replay_cases.py`, `docs/dev/replay.md`) puts past
 incidents back on a scratch worktree and runs only the narrow check that should fire;
 `--without <check>` lists what only that check catches. By hand only, never GitHub; it runs through the heavy
-queue like `prove-guards`, and a stopped run takes its processes, test databases and scratch worktree with it.
+queue like `prove-guards`, and a stopped run, even one stopped while it starts, takes its processes, test
+databases and scratch worktree with it (`test_replay.py`, `WhatAStoppedRunLeavesBehind`).
 
 Every tool in `tool/` says what it does in its docstring and is held by the test of its name in
 `.claude/guardrails/tests/`. Those tests run without Pillow, so a test of a picture rule
@@ -158,8 +159,11 @@ hand-over file, is refused with exit 2, changed nothing and never saved (`tool/h
 `test_handover.py`, `Target`).
 It runs what `just piece-check` runs, and the pictures; GitHub runs every test. Both go cheapest first and skip
 a step piece-check passed while nothing it can see has changed (`tool/piece_kept.py`, `test_piece_kept.py`,
-`test_handover.py`'s `EveryStep`; `just piece-check --again` runs all). A plain `flutter test` shares the
-build folders (`tool/heavy_uses.py`, `test_side_by_side.py`).
+`test_handover.py`'s `EveryStep`; `just piece-check --again` runs all). Of the app's tests it runs the edited
+ones, each changed file's nearest and the one of its own name (`tool/app_tests.py`, `test_piece_check.py`). The sweeps
+over screens and phones are left to GitHub; the plan and the hand-over file name them, and the changed files
+no app test here sees. A plain `flutter test` shares the build folders (`tool/heavy_uses.py`,
+`test_side_by_side.py`).
 The queue (`tool/heavy.py`) sizes its slots from one figure, the largest peak in its own history (6,041 MB: a whole-suite
 Flutter run), so a 16 GB machine runs two jobs at once, never fewer than one (`test_heavy.py`, `Counting`); `just heavy --help` prints its usage.
 
