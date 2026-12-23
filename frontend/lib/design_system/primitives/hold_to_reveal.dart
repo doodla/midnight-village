@@ -445,7 +445,7 @@ class _HoldToRevealState extends State<HoldToReveal>
         _anchor.dy * info.childSize.height,
       ),
     );
-    final top = padding.top + Space.sm;
+    final top = padding.top + HeldFace.topRoom(context, widget.face);
     final bottom = screen.height - padding.bottom - Space.sm;
     // The face's lower edge above the touch, its upper edge below the thumb,
     // each kept inside the screen.
