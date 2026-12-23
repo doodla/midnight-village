@@ -113,12 +113,18 @@ void main() {
       expect(night, isNotEmpty);
       for (final (name, me) in night) {
         final prompt = ChoosePrompt.fromMe(me);
-        final face = NightReport.fromMe(me).you(prompt);
+        final report = NightReport.fromMe(me);
+        final face = report.you(prompt);
         final first = face.pages.first;
         final every = [for (final page in face.pages) ...page.lines];
         expect(first.name, isNotNull, reason: name);
         for (final team in _teams(me)) {
-          expect(first.told, team.told, reason: name);
+          final drawn = first.told ?? first.mates;
+          expect(drawn, team.told, reason: name);
+          if (report.became) {
+            expect(first.mates, isNotNull, reason: '$name: her role leads');
+            continue;
+          }
           expect(every, isNot(containsAll(team.lines)), reason: name);
           expect(first.told!.spoken, isNot(contains(' were')), reason: name);
           expect(
@@ -187,20 +193,20 @@ void main() {
       }
     });
 
-    test('a Doppelganger who copied the Minion sees the same: the team '
-        'leads, whom she copied in the row under it', () {
+    test('a Doppelganger who copied the Minion sees the same team, under the '
+        'role she is now: that is her news', () {
       final pages = _you('me_choose_doppelganger_minion_followup').pages;
-      final page = pages.first;
-      expect(page.told!.names, ['Cleo', 'Esme']);
-      expect(page.told!.role, RoleId.werewolf);
+      final page = pages.single;
+      expect(page.told, isNull);
+      expect(page.mates!.names, ['Cleo', 'Esme']);
+      expect(page.mates!.role, RoleId.werewolf);
       expect(page.name, 'Minion');
       expect(page.tag, NightCopy.youAreNow);
       expect(page.lines, [
         RoleCopy.winsLabel,
         RoleCopy.minionWins,
       ], reason: 'she never had the Minion\'s card to read');
-      expect(pages, hasLength(2));
-      expect(pages.last.lines, ['You copied Dev.']);
+      expect(page.notes, ['You copied Dev.']);
     });
 
     test('at the talk: My night says it in the past', () {

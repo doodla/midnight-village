@@ -7,7 +7,9 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
 import '../test/helpers/component_sheet.dart' show holdDown;
+import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/finger.dart';
+import '../test/helpers/game_events.dart';
 import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/shell_setup.dart';
@@ -19,6 +21,26 @@ import '../test/helpers/shell_setup.dart';
 /// the board (armed again when the copy acts at once).
 Future<void> pumpBecame(WidgetTester tester, RoleId role) =>
     _looked(tester, _look, lookAnswered(role));
+
+/// The same for a copied Minion on a night of [joinedNights].
+Future<void> pumpBecameMinion(WidgetTester tester, String night) =>
+    _looked(tester, _look, minionAnswered(night));
+
+/// The role the server copied for her as her look ran out, up by itself as
+/// window 2 brings it, with the team it wakes to.
+Future<void> pumpBecameTimedOut(WidgetTester tester, RoleId role) async {
+  final setup = await _shell(tester, _look);
+  final me = herWindowTwo(role, HerTurn.lookTimedOut);
+  setup
+    ..answerMe(me)
+    ..ws.addServerEvent(
+      ContractSamples.map('ws/game/night_window_2_doppelganger'),
+    )
+    ..ws.addServerEvent(GameEvents.ownView(me));
+  await setup.settle(tester);
+  await tester.pump(const Duration(seconds: 3));
+  await setup.settle(tester);
+}
 
 /// The same at ten with long names, hers copied from the longest.
 Future<void> pumpBecameTenLong(WidgetTester tester, RoleId role) =>

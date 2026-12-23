@@ -25,41 +25,50 @@ abstract final class NightStoryCopy {
   static const masons = Template('You and {names} are the Masons.');
   static const onlyMason = Words._('You are the only Mason.');
 
-  /// The Doppelganger's: what she became, or what her copy did at once.
-  static const copied = Template('You copied {copied} and became the {role}.');
+  /// The Doppelganger's: whom she copied and what she became. Two may hold
+  /// the role, so it is never "the".
+  static const copied = Template('You copied {copied} and became {role}.');
 
-  /// Hers when she copied the Insomniac, who looks last: her card is still
-  /// the one that plays as the Insomniac, or another by now.
+  /// Hers when she copied the Insomniac, who looks last: her card still plays
+  /// as the Insomniac, or is another by now.
   static const copiedStill = Template(
-    'You copied {copied}; you are still the {role}.',
+    'You copied {copied} and are still {role}.',
   );
   static const copiedNow = Template(
-    'You copied {copied}; you are now the {role}.',
+    'You copied {copied}; your card now: {role}.',
   );
+
+  /// Hers when the copy went on to its own turn at once: what she became,
+  /// then what it did.
   static const copiedSaw = Template(
-    "You copied {copied}, then saw {name}'s card.",
+    "You became {role}, then saw {name}'s card.",
   );
   static const copiedCenter = Template(
-    'You copied {copied}, then saw 2 center cards.',
+    'You became {role}, then saw 2 center cards.',
   );
   static const copiedTook = Template(
-    "You copied {copied}, then took {name}'s card.",
+    "You became {role}, then took {name}'s card.",
   );
   static const copiedSwapped = Template(
-    'You copied {copied}, then swapped {a} and {b}.',
+    'You became {role}, then swapped {a} and {b}.',
   );
   static const copiedDrunk = Template(
-    'You copied {copied}, then took the {pos} card.',
+    'You became {role}, then took the {pos} card.',
   );
   static const copiedMinion = Template(
-    'You copied {copied}, then saw the Werewolves.',
+    'You became {role}, then saw the Werewolves.',
+  );
+  static const copiedMinionOne = Template(
+    'You became {role}, then saw the Werewolf.',
   );
   static const copiedNone = Template(
-    'You copied {copied}; there were no Werewolves.',
+    'You became {role}; there were no Werewolves.',
   );
-  static const copiedNothing = Template(
-    'You copied {copied}, then did nothing.',
-  );
+  static const copiedNothing = Template('You became {role}, then did nothing.');
+
+  /// One of a role that more than one may hold: "a Seer", "an Insomniac".
+  static const one = Template('a {role}');
+  static const oneVowel = Template('an {role}');
 
   /// A screen reader's picture: each card, by who held it.
   static const cardUp = Template('{who}: {role}.');

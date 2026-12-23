@@ -17,9 +17,24 @@ const _alone = [
 
 /// Copies with nothing to do in window 1: a village role, one that wins
 /// alone, and the longest role text.
-const _becameAsleep = [RoleId.villager, RoleId.tanner, RoleId.minion];
+const _becameAsleep = [
+  RoleId.villager,
+  RoleId.tanner,
+  RoleId.minion,
+  RoleId.werewolf,
+  RoleId.mason,
+];
 
-const _becameTold = [RoleId.robber, RoleId.werewolf];
+/// Copies held once the night has told them all: a card seen, a card moved
+/// (seen or not), a team.
+const _becameTold = [
+  RoleId.seer,
+  RoleId.troublemaker,
+  RoleId.robber,
+  RoleId.drunk,
+  RoleId.werewolf,
+  RoleId.mason,
+];
 const _asleep = 'nothing to do tonight: the board waits for the day';
 
 /// Screen 06's states (one file per screen, so two screens' work never
@@ -59,6 +74,16 @@ final _pages06 = <ScreenEntry>[
         _asleep,
         (tester) => pumpBecame(tester, role),
       ),
+    '-became-drunk': (tester) => pumpBecame(tester, RoleId.drunk),
+    for (final some in ['one', 'none'])
+      '-became-minion-$some': _NoMain(
+        _asleep,
+        (tester) => pumpBecameMinion(tester, 'doppelganger-minion-$some'),
+      ),
+    '-became-werewolf-timed-out': _NoMain(
+      _asleep,
+      (tester) => pumpBecameTimedOut(tester, RoleId.werewolf),
+    ),
     '-became-minion-10-long': _NoMain(
       _asleep,
       (tester) => pumpBecameTenLong(tester, RoleId.minion),

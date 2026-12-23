@@ -84,6 +84,7 @@ class HoldToReveal extends StatefulWidget {
     this.inPlace = false,
     this.away = false,
     this.open = false,
+    this.clearOf,
   });
 
   /// The face is up by itself, on its first page, while this is true (a
@@ -94,6 +95,10 @@ class HoldToReveal extends StatefulWidget {
   /// hides, as any does, when the app leaves the foreground or another route
   /// covers it, and [onRevealChanged] then says so.
   final bool open;
+
+  /// The widget at the screen's top the face stays under (the clock), however
+  /// small that makes it. Null: the face has the screen to its top.
+  final GlobalKey? clearOf;
 
   final Widget cover;
 
@@ -308,6 +313,15 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (_shown == _Shown.activated) _hide();
   }
 
+  /// The lower edge of [HoldToReveal.clearOf] on the overlay, with a gap.
+  double _clearOf(BuildContext context) {
+    final box = widget.clearOf?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return 0;
+    final overlay = Overlay.of(context).context.findRenderObject();
+    return box.localToGlobal(Offset(0, box.size.height), ancestor: overlay).dy +
+        Space.sm;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).extension<Skin>();
@@ -445,13 +459,27 @@ class _HoldToRevealState extends State<HoldToReveal>
         _anchor.dy * info.childSize.height,
       ),
     );
-    final top = padding.top + HeldFace.topRoom(context, widget.face);
+    final top = math.max(
+      padding.top + HeldFace.topRoom(context, widget.face),
+      _clearOf(context),
+    );
     final bottom = screen.height - padding.bottom - Space.sm;
     // The face's lower edge above the touch, its upper edge below the thumb,
     // each kept inside the screen.
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
-    final roomAbove = aboveEnds - top;
+    // No finger is on a card that opened by itself: short of room above the
+    // held card it reaches down over it, as far as its lower edge.
+    final reaches = widget.clearOf == null || _shown == _Shown.held
+        ? aboveEnds
+        : math.min(
+            MatrixUtils.transformPoint(
+              info.childPaintTransform,
+              Offset(0, info.childSize.height),
+            ).dy,
+            math.max(aboveEnds, top + width * HeldFace.openShape),
+          );
+    final roomAbove = reaches - top;
     final roomBelow = bottom - belowStarts;
     final double x = (touch.dx - width / 2).clamp(
       Space.gutter,
@@ -475,7 +503,7 @@ class _HoldToRevealState extends State<HoldToReveal>
           Positioned(
             left: x,
             width: width,
-            bottom: screen.height - aboveEnds,
+            bottom: screen.height - reaches,
             child: face,
           )
         else

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
+import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
 import '../primitives/art_picture.dart';
@@ -97,6 +98,10 @@ class HeldFace extends StatelessWidget {
   /// portrait gives up more, so the pages stay at the reading floor.
   static const minStackedPortraitShare = 0.35;
 
+  /// The same on a face with [FacePage.notes], which never covers the screen's
+  /// clock: its art gives up the most before its words are set smaller.
+  static const minNotedPortraitShare = 0.3;
+
   /// Faces cap their own text scale.
   static const maxTextScale = 1.6;
 
@@ -107,6 +112,10 @@ class HeldFace extends StatelessWidget {
     Space.md,
     Space.lgPlus,
   );
+
+  /// The height, over the width, a face that opened by itself under a clock
+  /// is given where the screen has it: its words at their size and its art.
+  static const openShape = 1.3;
 
   /// Between the portrait, the name and the lines (S04: 12).
   static const gap = Space.md;
@@ -229,7 +238,9 @@ class _ContentState extends State<_Content> {
           child: _PortraitOverWords(
             height: widget.height,
             fill: widget.fill,
-            least: widget.more.isEmpty
+            least: widget.page.notes.isNotEmpty
+                ? HeldFace.minNotedPortraitShare
+                : widget.more.isEmpty
                 ? HeldFace.minPortraitShare
                 : HeldFace.minStackedPortraitShare,
             leastHeight: switch (widget.page.told) {
@@ -299,10 +310,15 @@ class _Words extends StatelessWidget {
                 rules,
                 body: body.copyWith(color: ink),
                 compact: compact,
+                only: page.wins,
+                shared: page.lines.contains(RoleCopy.shared),
               )
             else
               for (final line in page.lines)
                 BalancedText(line, style: body.copyWith(color: ink)),
+            if (page.mates case final team?) _TeamRow(team),
+            for (final line in page.notes)
+              BalancedText(line, style: body.copyWith(color: ink)),
           ],
           for (final other in more) _PageRow(other),
         ],
@@ -360,21 +376,10 @@ class _PageRow extends StatelessWidget {
                     team: page.team,
                     style: type.heading.copyWith(color: ground.text),
                   ),
-                if ((page.rules, page.wins) case (final rules?, final wins?))
-                  RoleRules(
-                    rules,
-                    body: type.body.copyWith(color: ground.text),
-                    compact: true,
-                    only: wins,
-                  )
-                else
-                  // Beside the small portrait: wraps between words, never
-                  // inside one ("Dealt: Doppelganger" at large text).
-                  for (final line in page.lines)
-                    FitWords(
-                      line,
-                      style: type.body.copyWith(color: ground.text),
-                    ),
+                // Beside the small portrait: wraps between words, never
+                // inside one ("Dealt: Doppelganger" at large text).
+                for (final line in page.lines)
+                  FitWords(line, style: type.body.copyWith(color: ground.text)),
               ],
             ),
           ),

@@ -45,7 +45,6 @@ final _saw = <String, List<Object>>{
 /// Every window-1 page a phone that copied nobody carries into window 2.
 final _windowOne = <String, List<Object>>{
   'slept': [NightCopy.slept],
-  'copied nothing': [SawCopy.didNothing],
 };
 
 /// The team a role is told when it wakes, drawn as the end board's cards at
@@ -76,6 +75,8 @@ NightPrompt _followUpOf(RoleId role) => NightPrompt.values.firstWhere(
   orElse: () => _promptOf('villager'),
 );
 
+const _village = [RoleCopy.villageWins, RoleCopy.villageNoWerewolf];
+
 /// "You" on the board, with the board's title (the prompt's): each prompt's
 /// instruction, the role a Doppelganger became (its card, then its result),
 /// and window 2's second page under any prompt's title.
@@ -85,20 +86,51 @@ final _you = <String, (NightPrompt, List<Object>)>{
   for (final (role, lines) in _roleTexts())
     'became ${role.displayName}': (
       _followUpOf(role),
-      [NightCopy.youAreNow, for (final l in lines) l.text, NightCopy.copied],
+      [
+        NightCopy.youAreNow,
+        for (final l in lines)
+          if (l.text != RoleCopy.shared) l.text,
+        NightCopy.copied,
+      ],
     ),
-  for (final MapEntry(:key, :value) in _saw.entries)
-    'became, then $key': (_promptOf('villager'), [...value, NightCopy.copied]),
-  'became Minion, told': (
-    _promptOf('villager'),
-    [
-      NightCopy.werewolves,
-      NightCopy.youAreNow,
-      RoleCopy.winsLabel,
-      RoleCopy.minionWins,
-      NightCopy.copied,
-    ],
-  ),
+  for (final (key, wins, lines) in [
+    ('Seer', _village, [NightCopy.copied, SawCopy.seerPlayer]),
+    ('Seer, center', _village, [NightCopy.copied, SawCopy.seerCenter]),
+    ('Troublemaker', _village, [NightCopy.copied, SawCopy.swapped]),
+    ('nothing', _village, [NightCopy.copied, SawCopy.didNothing]),
+    ('Werewolves', [RoleCopy.werewolfWins], [NightCopy.copied]),
+    (
+      'Lone Werewolf, looked',
+      [RoleCopy.werewolfWins],
+      [
+        NightCopy.werewolves,
+        NightCopy.onlyYou,
+        NightCopy.copied,
+        SawCopy.centerLook,
+      ],
+    ),
+    ('Minion', [RoleCopy.minionWins], [NightCopy.copied]),
+    (
+      'Minion, none',
+      [RoleCopy.minionNoWerewolf],
+      [NightCopy.werewolves, NightCopy.noOne, NightCopy.copied],
+    ),
+    ('Masons', _village, [NightCopy.copied]),
+    (
+      'Mason alone',
+      _village,
+      [NightCopy.masons, NightCopy.onlyYou, NightCopy.copied],
+    ),
+  ])
+    'became, then $key': (
+      _promptOf('villager'),
+      [NightCopy.youAreNow, RoleCopy.winsLabel, ...wins, ...lines],
+    ),
+  for (final line in [SawCopy.robbed, SawCopy.drunk])
+    'became, her card moved: $line': (
+      _promptOf('villager'),
+      [line, NightCopy.copiedCard],
+    ),
   for (final prompt in NightPrompt.values)
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'window 2 page 2, $key, ${prompt.name}': (prompt, value),
@@ -145,8 +177,6 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.onlyWerewolf,
     NightStoryCopy.minionOne,
     NightStoryCopy.onlyMason,
-    NightStoryCopy.copied,
-    NightStoryCopy.copiedStill,
     NightStoryCopy.copiedNow,
     NightStoryCopy.copiedSaw,
     NightStoryCopy.copiedCenter,
@@ -154,6 +184,7 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.copiedSwapped,
     NightStoryCopy.copiedDrunk,
     NightStoryCopy.copiedMinion,
+    NightStoryCopy.copiedMinionOne,
     NightStoryCopy.copiedNone,
     NightStoryCopy.copiedNothing,
   ])
@@ -164,6 +195,11 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.masons,
   ])
     '$list': [list, NightStoryCopy.and],
+  for (final (line, one) in [
+    (NightStoryCopy.copied, NightStoryCopy.one),
+    (NightStoryCopy.copiedStill, NightStoryCopy.oneVowel),
+  ])
+    '$line': [line, one],
 };
 
 List<Line> _face(List<Object> lines) => [for (final l in lines) face(l)];

@@ -170,6 +170,10 @@ class NightBoard extends ConsumerStatefulWidget {
 class _NightBoardState extends ConsumerState<NightBoard>
     with _NightBoardPieces {
   final _replay = CueReplay();
+
+  /// The clock banner, which the card a Doppelganger became never covers.
+  @override
+  final _clock = GlobalKey();
   @override
   var _picks = <NightPick>[];
 
@@ -425,6 +429,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
             topArtExtra: dressed ? 0 : _stripExtra(context),
             topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
             topSlot: ClockBanner(
+              key: _clock,
               title: widget.prompt.kind.title,
               countdown: widget.countdown,
             ),

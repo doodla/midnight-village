@@ -1,7 +1,11 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
@@ -9,6 +13,8 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/mock_http_client.dart' show HeldReplies;
+import '../../../helpers/screen_sweep.dart' show sizeLabel;
+import '../../../helpers/sheet/became_samples.dart';
 import '../../../helpers/shell_setup.dart';
 
 /// The Doppelganger's look comes back: the role she is now opens on the
@@ -136,6 +142,48 @@ void main() {
         await s.close(tester);
       },
     );
+  }
+
+  for (final screen in const [Size(412, 844), Size(360, 640)]) {
+    testWidgets('on a ${sizeLabel(screen)} phone her card never covers the '
+        'clock, whatever she copied: up by itself or held', (tester) async {
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      void clear(String when) {
+        expect(_held, findsOneWidget, reason: when);
+        expect(
+          tester.getRect(_held).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(ClockBanner)).bottom),
+          reason: when,
+        );
+      }
+
+      for (final role in copiedNights.keys) {
+        final (s, answer) = await _looked(tester);
+        s.answerMe(lookAnswered(role));
+        answer.releaseAll();
+        await s.settle(tester);
+        clear('${role.name}, up by itself');
+        await s.close(tester);
+
+        // The Insomniac's result is the talk's: no board ever holds it.
+        if (role == RoleId.insomniac) continue;
+        final held = await _at(tester, nightOver(role));
+        final finger = await tester.startGesture(
+          tester.getCenter(
+            find.ancestor(
+              of: find.text(NightCopy.you),
+              matching: find.byType(FaceDownCard),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        clear('${role.name}, held');
+        await finger.up();
+        await held.close(tester);
+      }
+    });
   }
 
   for (final name in [_followUp, _windowTwo]) {

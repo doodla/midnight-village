@@ -16,9 +16,8 @@ import '../../helpers/sheet/sheet_data.dart';
 FaceContent _you(Map<String, dynamic> me) =>
     NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
 
-/// The page that says which role she is: the one with a role's name.
-FacePage _rolePage(FaceContent face) =>
-    face.pages.singleWhere((p) => p.name != null);
+/// The copies whose own turn moves her card.
+const _moves = {RoleId.robber, RoleId.drunk};
 
 void main() {
   test('the recordings hold a copy of every role but her own', () {
@@ -35,85 +34,103 @@ void main() {
   });
 
   for (final role in copiedNights.keys) {
-    test('${role.displayName} copied: in both windows she reads the role she '
-        'is, by its own card, and whom she copied last', () {
+    test('${role.displayName} copied: in both windows one page says the role '
+        'she is by its own card and text, then whom she copied', () {
       for (final window in [1, 2]) {
-        final me = afterLook(role, window: window);
-        final face = _you(me);
-        final page = _rolePage(face);
+        final page = _you(afterLook(role, window: window)).pages.single;
         expect(page.name, role.displayName, reason: 'window $window');
         expect(page.portrait, RoleFacePortrait(role));
         expect(page.tag, NightCopy.youAreNow);
         expect(page.rules?.role, role);
         expect(page.team, RoleText.of(role).team);
-        expect(face.pages.first, same(page), reason: 'the new fact leads');
-        expect(face.pages.last.lines, ['You copied ${copiedName(role)}.']);
-        expect(
-          face.pages.last.portrait,
-          const RoleFacePortrait(RoleId.doppelganger),
-        );
-        expect(face.pages, hasLength(2));
+        expect(page.told, isNull, reason: 'the role leads, never the team');
+        expect(page.notes, ['You copied ${copiedName(role)}.']);
+        expect(page.lines, isNot(contains(RoleCopy.shared)));
       }
     });
 
     // The Insomniac's result is the talk's: no board ever holds it.
     if (role == RoleId.insomniac) continue;
-    test('${role.displayName} copied, the night over: what her turn showed '
-        'leads, and nothing says "now" of a card that may have moved', () {
-      final face = _you(nightOver(role));
-      final shown = resultOf(role);
-      expect(face.pages.last.lines, ['You copied ${copiedName(role)}.']);
-      if (shown == null) {
-        expect(_rolePage(face).tag, NightCopy.youAreNow);
-        return;
-      }
-      expect(_rolePage(face).name, role.displayName);
-      expect(
-        _rolePage(face).tag,
-        shown.told == null ? isNull : NightCopy.youAreNow,
-      );
-      if (shown.told case final team?) {
-        expect(face.pages.first.told?.names, team.names);
-        expect(face.pages, hasLength(2));
-      } else {
-        expect(face.pages.first.lines, shown.lines);
-        expect(face.pages, hasLength(3));
-      }
-    });
+    test(
+      '${role.displayName} copied, the night over: ${_moves.contains(role) ? 'the card she took leads, whose card '
+                'she copied under it, and nothing says "now"' : 'the role she '
+                'is still leads, with how it wins'}',
+      () {
+        final face = _you(nightOver(role));
+        final shown = resultOf(role);
+        final page = face.pages.first;
+        final name = copiedName(role);
+        if (_moves.contains(role)) {
+          expect(face.pages, hasLength(1));
+          expect(page.name, isNull, reason: 'she may not be this role now');
+          expect(page.tag, isNull);
+          expect(page.portrait, shown!.portrait);
+          expect(page.lines, [
+            ...shown.lines,
+            "You copied $name's ${role.displayName} card.",
+          ]);
+          return;
+        }
+        expect(page.name, role.displayName);
+        expect(page.tag, NightCopy.youAreNow);
+        expect(page.lines, contains(RoleCopy.winsLabel));
+        expect(page.mates?.names, shown?.told?.names);
+        expect(page.notes.first, 'You copied $name.');
+        final all = [
+          for (final p in face.pages) ...[...p.lines, ...p.notes],
+        ];
+        if (shown != null && shown.told == null) {
+          expect(all, containsAll(shown.lines));
+        }
+      },
+    );
   }
 
-  test('a follow-up that did nothing leaves her role leading, its card as it '
-      'was', () {
+  test('a card she saw keeps its picture, on the row under her role', () {
+    final face = _you(nightOver(RoleId.seer));
+    expect(face.pages, hasLength(2));
+    expect(face.pages.last.portrait, resultOf(RoleId.seer)!.portrait);
+  });
+
+  test('a follow-up that did nothing leaves her role as it was and says '
+      'so', () {
     final me = afterLook(RoleId.seer, window: 2);
     final skipped = recordedMe('me_discussion_choose_seer_nothing_chosen');
     final skip =
         (skipped['night_results'] as List).last as Map<String, dynamic>;
     (me['night_results'] as List).add({...skip, 'wave': 1});
-    final face = _you(me);
-    expect(face.pages.first.tag, NightCopy.youAreNow);
-    expect(face.pages[1].lines, [SawCopy.didNothing]);
-    expect(face.pages.last.lines, ['You copied Ben.']);
+    final page = _you(me).pages.single;
+    expect(page.tag, NightCopy.youAreNow);
+    expect(page.notes, ['You copied Ben.', SawCopy.didNothing]);
   });
 
   test('a copied Minion reads the one way to win that is hers: with the '
       'Werewolves shown, or alone when there are none', () {
-    final some = lookAnswered(RoleId.minion);
-    expect(_you(some).pages.first.lines.last, RoleCopy.minionWins);
-    final none = lookAnswered(RoleId.minion);
-    final team = (none['night_results'] as List).last as Map;
-    (team['revealed_info'] as Map)['teammate_names'] = <String>[];
-    final page = _you(none).pages.first;
-    expect(page.told?.alone, NightCopy.noOne);
-    expect(page.lines.last, RoleCopy.minionNoWerewolf);
+    final some = _you(lookAnswered(RoleId.minion)).pages.single;
+    expect(some.lines, [RoleCopy.winsLabel, RoleCopy.minionWins]);
+    final one = _you(minionAnswered('doppelganger-minion-one')).pages.single;
+    expect(one.mates?.names, hasLength(1));
+    expect(one.lines, [RoleCopy.winsLabel, RoleCopy.minionWins]);
+    final none = _you(minionAnswered('doppelganger-minion-none')).pages.single;
+    expect(none.mates?.alone, NightCopy.noOne);
+    expect(none.lines, [RoleCopy.winsLabel, RoleCopy.minionNoWerewolf]);
   });
 
   test('a copied Werewolf who wakes alone is told so, with her look', () {
     final me = afterLook(RoleId.werewolf, window: 2);
     (me['action_prompt'] as Map)['kind'] = 'lone_werewolf';
-    final page = _you(me).pages.first;
-    expect(page.told?.alone, NightCopy.onlyYou);
+    final page = _you(me).pages.single;
+    expect(page.mates?.alone, NightCopy.onlyYou);
     expect(page.name, 'Werewolf');
-    expect(page.lines, [NightCopy.loneWerewolf]);
+    expect(page.lines, [RoleCopy.winsLabel, RoleCopy.werewolfWins]);
+    expect(page.notes, [NightCopy.loneWerewolf, 'You copied Ben.']);
+  });
+
+  test('a screen reader hears all of it, the role first', () {
+    final page = _you(nightOver(RoleId.werewolf)).pages.first;
+    expect(page.spoken, startsWith(NightCopy.youAreNow));
+    expect(page.spoken, contains(page.mates!.spoken));
+    expect(page.spoken, contains(page.notes.first));
   });
 
   test('before her look she is still the Doppelganger', () {

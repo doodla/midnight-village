@@ -50,6 +50,8 @@ class FacePage {
     this.told,
     this.rules,
     this.wins,
+    this.mates,
+    this.notes = const [],
   });
 
   final FacePortrait portrait;
@@ -72,12 +74,25 @@ class FacePage {
   /// (which carry the same words, for a screen reader).
   final RoleText? rules;
 
-  /// The one row of [rules] a small row shows: how the role wins.
+  /// The one row of [rules] shown, when the night has made the others past.
   final RolePart? wins;
+
+  /// The others of the team told for the role [name] says, under its text.
+  final FaceTeam? mates;
+
+  /// Plain lines under everything about the role.
+  final List<String> notes;
 
   /// Everything on the page, in reading order: what is read aloud when the
   /// player asks for it.
-  String get spoken => [?told?.spoken, ?name, ?tag, ...lines].join('. ');
+  String get spoken => [
+    ?told?.spoken,
+    ?tag,
+    ?name,
+    ...lines,
+    ?mates?.spoken,
+    ...notes,
+  ].join('. ');
 }
 
 /// A center card by its index: "Left", "Middle", "Right".
@@ -366,10 +381,6 @@ sealed class WindowOneResult {
   /// everyone else.
   factory WindowOneResult.fromEntries(List<Map<String, dynamic>> entries) {
     if (entries.isEmpty) return const WindowOneSlept._();
-    // Her look held no other player: she copied nothing.
-    if (entries.first['action_type'] == 'skip') {
-      return const WindowOneDidNothing._();
-    }
     final look = entries.first['revealed_info'] as Map<String, dynamic>;
     return CopiedResult._(
       name: look['target_name'] as String,
@@ -407,14 +418,6 @@ final class WindowOneSlept extends WindowOneResult {
 
   @override
   FacePage get page => SleptResult.none.page;
-}
-
-/// The Doppelganger's look held no other player: she copied nothing.
-final class WindowOneDidNothing extends WindowOneResult {
-  const WindowOneDidNothing._();
-
-  @override
-  FacePage get page => const DidNothingResult._().page;
 }
 
 /// A held face's pages, in the order holds show them.
@@ -475,63 +478,72 @@ class FaceContent {
   }
 
   /// "You" for the rest of the night once the Doppelganger's look has come
-  /// back: the role she is now. It leads as the role's own card (04), "You
-  /// are now" its tag, so she reads what it does and how she wins. A team told
-  /// for it leads instead, as for the plain role, over the role's row (with
-  /// how it wins, when the look brought the team too and she never had its
-  /// card). So does what her turn showed ([saw]: window 2's result, else her
-  /// follow-up's); then the role's row says no "now": a Robber's or a Drunk's
-  /// card has moved. Whom she copied is the last row.
+  /// back: the role she is now, one layout for every role: its art, "You are
+  /// now", its name, how she wins (and what it does at night while she has
+  /// still to do it), the others of a team told for it, then whom she copied
+  /// and what her turn showed ([saw]: window 2's result, else her
+  /// follow-up's). A card her turn moved is no longer hers: the face is the
+  /// result's, and names no role as her own.
   factory FaceContent.became(
     CopiedResult look,
     NightPrompt prompt, {
     NightResult? saw,
   }) {
     final result = saw ?? look.followUp;
-    final alone = result == null && prompt == NightPrompt.loneWerewolf;
-    final told = result?.told ?? (alone ? const FaceTeam.werewolves([]) : null);
-    final leads = told == null && result != null && result is! DidNothingResult;
-    final portrait = RoleFacePortrait(look.role);
-    final name = look.role.displayName;
-    final text = RoleText.of(look.role);
-    // Which of the Minion's two lines is hers: Werewolves to win with, or none.
-    final wins = told == null || look.followUp?.told == null
-        ? null
-        : RolePart(text.wins.label, [
-            told.names.isEmpty ? text.wins.lines.last : text.wins.lines.first,
-          ]);
-    return FaceContent([
-      if (leads) result.page,
-      if (told != null || leads)
+    if (result case RobbedResult() || DrunkResult() || NewCardResult()) {
+      return FaceContent([
         FacePage(
-          portrait: portrait,
-          name: name,
-          tag: told == null ? null : NightCopy.youAreNow,
-          team: text.team,
-          told: told,
+          portrait: result!.portrait,
           lines: [
-            if (alone) prompt.instruction,
-            if (wins != null) ...[wins.label, ...wins.lines],
+            ...result.lines,
+            NightCopy.copiedCard.fill({
+              'name': look.name,
+              'role': look.role.displayName,
+            }),
           ],
-          rules: wins == null ? null : text,
-          wins: wins,
-        )
-      else
-        FacePage(
-          portrait: portrait,
-          name: name,
-          tag: NightCopy.youAreNow,
-          team: text.team,
-          lines: text.lines.skip(1).toList(),
-          rules: text,
         ),
-      if (result is DidNothingResult) result.page,
+      ]);
+    }
+    final text = RoleText.of(look.role);
+    final alone = result == null && prompt == NightPrompt.loneWerewolf;
+    final mates = alone || result is LoneWerewolfResult
+        ? const FaceTeam.werewolves([])
+        : result?.told;
+    // Which of the Minion's two lines is hers: Werewolves to win with, or none.
+    final wins = mates == null && result == null
+        ? null
+        : result is MinionResult
+        ? RolePart(text.wins.label, [
+            result.names.isEmpty ? text.wins.lines.last : text.wins.lines.first,
+          ])
+        : text.wins;
+    // A card she saw has its portrait; anything else is a line.
+    final seen = result is SeerPlayerResult || result is SeerCenterResult;
+    return FaceContent([
       FacePage(
-        portrait: const RoleFacePortrait(RoleId.doppelganger),
+        portrait: RoleFacePortrait(look.role),
+        name: look.role.displayName,
+        tag: NightCopy.youAreNow,
+        team: text.team,
         lines: [
+          for (final part in wins == null ? text.parts : [wins]) ...[
+            part.label,
+            ...part.lines,
+          ],
+        ],
+        rules: text,
+        wins: wins,
+        mates: mates,
+        notes: [
+          if (alone) prompt.instruction,
           NightCopy.copied.fill({'name': look.name}),
+          if (result is LoneWerewolfResult)
+            ...result.lines.skip(1)
+          else if (result != null && mates == null && !seen)
+            ...result.lines,
         ],
       ),
+      if (seen) result!.page,
     ]);
   }
 

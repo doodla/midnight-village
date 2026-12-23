@@ -30,6 +30,7 @@ class RoleRules extends StatelessWidget {
     required this.body,
     this.compact = false,
     this.only,
+    this.shared = true,
   });
 
   final RoleText text;
@@ -38,8 +39,11 @@ class RoleRules extends StatelessWidget {
   /// Closer rows, for a card short of room (the held face's compact step).
   final bool compact;
 
-  /// One row alone, for a small row that says which role this is.
+  /// One row alone, the others being past.
   final RolePart? only;
+
+  /// With the shared line, under every row.
+  final bool shared;
 
   /// Every label the column may hold: the column is as wide as the widest,
   /// so it is the same on every role's card.
@@ -102,7 +106,7 @@ class RoleRules extends StatelessWidget {
                   ),
                 ),
               ),
-            if (only == null)
+            if (only == null && shared)
               Padding(
                 padding: EdgeInsets.only(top: compact ? Space.sm : Space.md),
                 child: BalancedText(RoleCopy.shared, style: body),

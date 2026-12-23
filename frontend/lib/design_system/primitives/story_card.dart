@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../models/role.dart';
@@ -44,6 +46,9 @@ class StoryCardFace extends StatelessWidget {
   final double headerHeight;
   final double stripHeight;
 
+  /// A portrait's shape, height over width (the held face's).
+  static const portraitShape = 1.1;
+
   /// The card's paper round the window.
   static const inset = 4.0;
 
@@ -81,7 +86,20 @@ class StoryCardFace extends StatelessWidget {
             context.cardBack,
             inset: CardBackScope.of(context).frameInset,
           )
-        : ArtPicture(context.roleArt(face!));
+        : Center(
+            child: SizedBox(
+              // As wide as its own shape however wide the words make the
+              // card: a wider window cuts the face away.
+              width: math.min(
+                width - 2 * inset,
+                windowHeight / StoryCardFace.portraitShape,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
+                child: ArtPicture(context.roleArt(face!)),
+              ),
+            ),
+          );
     return ExcludeSemantics(
       child: DecoratedBox(
         decoration: ShapeDecoration(

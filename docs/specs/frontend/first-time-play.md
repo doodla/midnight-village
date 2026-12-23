@@ -145,7 +145,8 @@ of the game rather than of the role. Form parts them, not words: no role gained 
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
-On the held face the team leads as the end board's role cards (owner: the end board's role cards are the familiar look), the role small under them. The Minion is never among her Werewolves.
+On the held face the team leads as the end board's role cards (owner: the end board's role cards are the familiar look), the role small under them.
+On a Doppelganger's card her new role is the news: it leads, the same cards small in one row under it. The Minion is never among her Werewolves.
 
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
 1. "You are your last card": for a Doppelganger card, "your card" means the role she copied. Her own line says this.
@@ -254,7 +255,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
   order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
-  A Doppelganger's own card shows the role she copied over her strip, as the end board draws it.
+  A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names
+  that role, with "a", never "the": two may hold it.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
   names outrank the rail: with no room it is not drawn at rest. The board keeps room for it held, its `NightCopy.you`
@@ -320,8 +322,11 @@ nothing: a late tap never lands in the next stage.
 - **A settled result opens by itself, once** (owner, 25 November 2026: the Seer's result shows when the pick
   is made). A role whose result is fixed the moment it chooses gets it in the choose's answer;
   it opens right after Choose on the held face, a touch puts it away, and a reload never reopens it. The Insomniac
-  waits for the close. The Doppelganger's look opens it too, with the role she is now (`NightCopy.youAreNow`), even
-  when the look timed out; a new turn of the same window leaves it open.
+  waits for the close. The Doppelganger's look opens it too, even when the look timed out; a new turn of the same
+  window leaves it open.
+- **The Doppelganger's card is one card for every copy:** the art, `NightCopy.youAreNow`, the role as the biggest
+  word, how she wins, her team, whom she copied. It never covers the clock. Once her own turn has moved her card
+  (Robber, Drunk) it says which card she took and whose she copied, never what she is now.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
   window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.

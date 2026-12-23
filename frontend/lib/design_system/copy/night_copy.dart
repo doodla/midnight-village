@@ -95,5 +95,8 @@ abstract final class NightCopy {
 
   // The window-1 page.
   static const copied = Template('You copied {name}.');
+
+  /// The same once the copy's own turn has moved her card: it is not hers.
+  static const copiedCard = Template("You copied {name}'s {role} card.");
   static const slept = Words._('You slept.');
 }

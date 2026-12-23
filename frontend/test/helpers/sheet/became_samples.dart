@@ -27,6 +27,35 @@ final copiedNights = <RoleId, String>{
       RoleId.values.firstWhere((r) => r.name == copied.toLowerCase()): key,
 };
 
+/// Her nights no table recorded: a recorded copy of the role, with what the
+/// role itself was recorded being told (or the first of the Werewolves her
+/// copied Minion saw, for a table with one).
+final joinedNights = <String, Map<String, dynamic> Function()>{
+  'doppelganger-minion-one': () => _joined(RoleId.minion, (own) {
+    final info = own['revealed_info'] as Map;
+    info['teammate_names'] = [(info['teammate_names'] as List).first];
+    return own;
+  }),
+  'doppelganger-minion-none': () =>
+      _joined(RoleId.minion, (_) => _lastOf('minion-none')..['wave'] = 1),
+  'doppelganger-insomniac-changed': () =>
+      _joined(RoleId.insomniac, (_) => _lastOf('insomniac-changed')),
+};
+
+Map<String, dynamic> _lastOf(String night) =>
+    (allNights[night]!()['night_results'] as List).last as Map<String, dynamic>;
+
+Map<String, dynamic> _joined(
+  RoleId role,
+  Map<String, dynamic> Function(Map<String, dynamic> own) told,
+) {
+  final me = allNights[copiedNights[role]]!();
+  final results = me['night_results'] as List;
+  results.last = told(results.last as Map<String, dynamic>);
+  checkHttpBody('GET', '/onuw/games/g/me/', 200, me);
+  return me;
+}
+
 String copiedName(RoleId role) =>
     NightRecord(allNights[copiedNights[role]]!()).copiedName!;
 
@@ -49,6 +78,13 @@ Map<String, dynamic> afterLook(RoleId role, {int window = 1}) =>
 Map<String, dynamic> lookAnswered(RoleId role) => role == RoleId.minion
     ? _board(role, window: 1, entries: (all) => all)
     : afterLook(role);
+
+/// The same for a copied Minion told of one Werewolf, or of none.
+Map<String, dynamic> minionAnswered(String night) => _board(
+  RoleId.minion,
+  window: 1,
+  entries: (_) => joinedNights[night]!()['night_results'] as List,
+);
 
 /// Her `/me/` in window 2 with everything that night told her.
 Map<String, dynamic> nightOver(RoleId role) =>

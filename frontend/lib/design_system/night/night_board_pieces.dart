@@ -9,6 +9,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
   abstract List<NightPick> _picks;
   bool get _opened;
+  GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
@@ -303,6 +304,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       target: NightCopy.you,
       face: widget.face,
       open: _opened,
+      clearOf: widget.became ? _clock : null,
       onRevealChanged: (shown) {
         if (!shown) _putAway();
       },

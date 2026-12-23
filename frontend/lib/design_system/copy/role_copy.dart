@@ -32,7 +32,7 @@ abstract final class RoleCopy {
   static const minionNoWerewolf = Words._(
     'No Werewolf player: another dies, not the Tanner.',
   );
-  static const masonNight = Words._('See the other Mason.');
+  static const masonNight = Words._('See the other Masons.');
   static const seerNight = Words._("See 1 player's card or 2 center cards.");
   static const robberNight = Words._('Swap with a player. See your new card.');
   static const troublemakerNight = Words._(

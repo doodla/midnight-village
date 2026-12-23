@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
 import '../test/helpers/component_sheet.dart';
 import '../test/helpers/screen_sweep.dart';
+import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/story_samples.dart';
 import '../test/helpers/shell_setup.dart';
 import 'became_fixtures.dart';
