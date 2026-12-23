@@ -158,8 +158,10 @@ hand-over file, is refused with exit 2, changed nothing and never saved (`tool/h
 `test_handover.py`, `Target`).
 It runs what `just piece-check` runs, and the pictures; GitHub runs every test. Both go cheapest first and skip
 a step piece-check passed while nothing it can see has changed (`tool/piece_kept.py`, `test_piece_kept.py`,
-`test_handover.py`'s `EveryStep`; `just piece-check --again` runs all). A plain `flutter test` shares the
-build folders (`tool/heavy_uses.py`, `test_side_by_side.py`).
+`test_handover.py`'s `EveryStep`; `just piece-check --again` runs all). Of the app's tests it runs the edited
+ones and each changed file's nearest (`tool/piece_check.py`, `test_piece_check.py`); the sweeps over screens and
+phones are left to GitHub. A plain `flutter test` shares the build folders (`tool/heavy_uses.py`,
+`test_side_by_side.py`).
 The queue (`tool/heavy.py`) sizes its slots from one figure, the largest peak in its own history (6,041 MB: a whole-suite
 Flutter run), so a 16 GB machine runs two jobs at once, never fewer than one (`test_heavy.py`, `Counting`); `just heavy --help` prints its usage.
 

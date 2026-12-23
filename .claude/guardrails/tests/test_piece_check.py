@@ -62,50 +62,96 @@ class FrontendTests(unittest.TestCase):
         path.write_text(text)
 
     def picked(self, *changed: str) -> list[str]:
-        tests, why_all = self.check.frontend_tests(list(changed))
-        self.assertEqual(why_all, "")
-        return tests
+        return self.check.frontend_tests(list(changed))
 
     def test_a_leaf_reaches_the_tests_above_it_through_imports_and_parts(self):
         self.assertEqual(
             self.picked("frontend/lib/kit/band.dart"), ["test/talk_test.dart"]
         )
 
-    def test_only_the_nearest_tests_and_one_step_further_are_run(self):
-        # app -> a -> b -> c -> band: a test on `c` is 2 away, on `b` 3, on the app 5
+    def chain(self) -> None:
+        """app -> c -> band, each with a test of its own: `c_test` is 2 imports from the
+        band, `app_test` 3."""
         self.put("frontend/lib/c.dart", "import 'kit/band.dart';\n")
-        self.put("frontend/lib/b.dart", "import 'c.dart';\n")
-        self.put("frontend/lib/a.dart", "import 'b.dart';\n")
-        self.put("frontend/lib/app.dart", "import 'a.dart';\n")
+        self.put("frontend/lib/app.dart", "import 'c.dart';\n")
         self.put(
             "frontend/test/band_test.dart", "import 'package:game/kit/band.dart';\n"
         )
         self.put("frontend/test/c_test.dart", "import 'package:game/c.dart';\n")
-        self.put("frontend/test/b_test.dart", "import 'package:game/b.dart';\n")
         self.put("frontend/test/app_test.dart", "import 'package:game/app.dart';\n")
-        near = self.picked("frontend/lib/kit/band.dart")
-        self.assertEqual(near, ["test/band_test.dart", "test/c_test.dart"])
+
+    def test_only_the_nearest_tests_are_run(self):
+        self.chain()
+        self.assertEqual(
+            self.picked("frontend/lib/kit/band.dart"), ["test/band_test.dart"]
+        )
+
+    def test_each_changed_file_runs_its_own_nearest_tests(self):
+        # the band has a test 1 import away; talk_view's nearest is 2 away, and the
+        # band's must not hide it
+        self.chain()
+        self.assertEqual(
+            self.picked(
+                "frontend/lib/kit/band.dart", "frontend/lib/talk/talk_view.dart"
+            ),
+            ["test/band_test.dart", "test/talk_test.dart"],
+        )
 
     def test_edited_tests_run_but_do_not_pull_the_reach_in_to_themselves(self):
-        # band <- band_test (1) <- c <- c_test (2); talk_test and vote_test edited
-        self.put("frontend/lib/c.dart", "import 'kit/band.dart';\n")
-        self.put(
-            "frontend/test/band_test.dart", "import 'package:game/kit/band.dart';\n"
+        self.chain()
+        self.assertEqual(
+            self.picked(
+                "frontend/lib/kit/band.dart",
+                "frontend/test/vote_test.dart",
+                "frontend/test/app_test.dart",
+            ),
+            ["test/app_test.dart", "test/band_test.dart", "test/vote_test.dart"],
         )
-        self.put("frontend/test/c_test.dart", "import 'package:game/c.dart';\n")
-        picked = self.picked(
-            "frontend/lib/kit/band.dart",
-            "frontend/test/vote_test.dart",
-            "frontend/test/talk_test.dart",
+
+    SWEEPS = {
+        "the shared sweep": "import '../helpers/screen_sweep.dart' show sweepSizes;\n",
+        "a part of the sweep": "import 'sweep_run.dart';\n",
+        "every screen": "import '../../test_screens/screen_catalogue.dart';\n",
+        "three phones": "const phones = [Size(320, 568), Size(360, 640.0),\n"
+        "  Size(390, 844)];\n",
+    }
+
+    def test_a_sweep_is_left_to_github_and_the_nearest_other_tests_run(self):
+        self.chain()
+        for what, line in self.SWEEPS.items():
+            with self.subTest(what):
+                self.put(
+                    "frontend/test/band_test.dart",
+                    f"import 'package:game/kit/band.dart';\n{line}",
+                )
+                self.assertEqual(
+                    self.picked("frontend/lib/kit/band.dart"),
+                    ["test/c_test.dart"],
+                )
+
+    def test_one_phone_named_three_times_is_no_sweep(self):
+        self.chain()
+        self.put(
+            "frontend/test/band_test.dart",
+            "import 'package:game/kit/band.dart';\n" + "// Size(360, 640)\n" * 3,
         )
         self.assertEqual(
-            picked,
-            [
-                "test/band_test.dart",
-                "test/c_test.dart",
-                "test/talk_test.dart",
-                "test/vote_test.dart",
-            ],
+            self.picked("frontend/lib/kit/band.dart"), ["test/band_test.dart"]
+        )
+
+    def test_an_edited_sweep_runs(self):
+        self.put("frontend/test/vote_test.dart", self.SWEEPS["every screen"])
+        self.assertEqual(
+            self.picked("frontend/test/vote_test.dart"), ["test/vote_test.dart"]
+        )
+
+    def test_a_change_only_sweeps_can_see_runs_the_nearest_of_them(self):
+        self.put(
+            "frontend/test/vote_test.dart",
+            "import 'package:game/vote/vote.dart';\n" + self.SWEEPS["three phones"],
+        )
+        self.assertEqual(
+            self.picked("frontend/lib/vote/vote.dart"), ["test/vote_test.dart"]
         )
 
     def test_a_part_file_reaches_the_tests_of_its_library(self):
@@ -123,6 +169,16 @@ class FrontendTests(unittest.TestCase):
             self.picked("frontend/test/vote_test.dart"), ["test/vote_test.dart"]
         )
 
+    def test_a_test_outside_the_test_folder_or_deleted_is_not_run_here(self):
+        # the harness's suites need its server: `just test-harness` runs them
+        self.put("frontend/test_e2e/ui_test.dart", "import 'package:game/app.dart';\n")
+        self.assertEqual(
+            self.picked(
+                "frontend/test_e2e/ui_test.dart", "frontend/test/gone_test.dart"
+            ),
+            [],
+        )
+
     def test_a_recorded_sample_reaches_the_tests_that_read_samples(self):
         self.assertEqual(
             self.picked("contract_samples/http/game/me.json"),
@@ -131,7 +187,7 @@ class FrontendTests(unittest.TestCase):
 
     def far_from_the_band(self) -> None:
         """app -> a -> b -> c -> band; three tests see the band only through the app,
-        so a change to the band leaves them past the cutoff."""
+        so a change to the band leaves them to GitHub."""
         self.put("frontend/lib/c.dart", "import 'kit/band.dart';\n")
         self.put("frontend/lib/b.dart", "import 'c.dart';\n")
         self.put("frontend/lib/a.dart", "import 'b.dart';\n")
@@ -173,28 +229,42 @@ class FrontendTests(unittest.TestCase):
             self.picked("frontend/lib/kit/band.dart"), ["test/talk_test.dart"]
         )
 
-    def test_what_cannot_be_mapped_runs_everything_and_says_why(self):
-        tests, why_all = self.check.frontend_tests(["frontend/pubspec.yaml"])
-        self.assertEqual(tests, [])
-        self.assertIn("pubspec.yaml", why_all)
+    def test_a_file_no_import_leads_to_picks_nothing_and_hides_nothing(self):
+        self.assertEqual(self.picked("frontend/pubspec.yaml"), [])
+        self.assertEqual(
+            self.picked("frontend/pubspec.yaml", "frontend/lib/kit/band.dart"),
+            ["test/talk_test.dart"],
+        )
 
 
 class OnTheAppsOwnImports(unittest.TestCase):
     BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
-    SWEEP = "test/design_system/night/board_sweep_test.dart"
+    EDITED = "frontend/test/design_system/skin/skin_contract_test.dart"
 
-    def test_the_banner_and_two_edited_tests_still_run_the_night_boards_sweep(self):
-        # 29 Nov, branch clock-candle: the sweep sees the banner in 2 imports and was
-        # dropped because the two edited tests set the cutoff to 1; it was failing
-        tests, _ = load(REPO).frontend_tests(
-            [
-                self.BANNER,
-                "frontend/test/design_system/primitives/fidelity_test.dart",
-                "frontend/test/design_system/skin/skin_contract_test.dart",
-            ]
+    def test_an_edited_test_does_not_replace_the_tests_of_the_changed_code(self):
+        # 29 Nov, branch clock-candle: two edited tests took the place of a test that
+        # sees the banner, and it was failing
+        picked = load(REPO).frontend_tests
+        alone = set(picked([self.BANNER]))
+        self.assertTrue(alone)
+        self.assertEqual(
+            set(picked([self.BANNER, self.EDITED])),
+            alone | {self.EDITED.removeprefix("frontend/")},
         )
-        self.assertIn(self.SWEEP, tests)
-        self.assertIn("test/design_system/skin/skin_contract_test.dart", tests)
+
+    def test_the_screen_sweeps_are_known_as_sweeps(self):
+        tool = load(REPO)
+        sweeps = {
+            path.name
+            for path in (REPO / "frontend/test").rglob("*_test.dart")
+            if tool.sweeps(path)
+        }
+        parts = {
+            path.name
+            for path in (REPO / "frontend/test/screen_cases").glob("sweep_*_test.dart")
+        }
+        self.assertTrue(parts)
+        self.assertLessEqual(parts | {"settled_test.dart"}, sweeps)
 
 
 class Plan(unittest.TestCase):
@@ -253,6 +323,20 @@ class Plan(unittest.TestCase):
         steps = self.names("contract_samples/http/game/me_x.json")
         self.assertTrue(any("backend" in s for s in steps), steps)
         self.assertTrue(any("frontend test files" in s for s in steps), steps)
+
+    def test_the_app_tests_run_a_file_per_core(self):
+        import os
+
+        plan = load(REPO).plan(["frontend/lib/app.dart"])
+        [command] = [c for what, _, c in plan if "frontend test files" in what]
+        at = command.index("--concurrency")
+        self.assertEqual(command[at + 1], str(os.cpu_count()))
+
+    def test_an_asset_or_package_change_leaves_the_whole_suite_to_github(self):
+        for path in ("frontend/pubspec.yaml", "frontend/assets/x.png"):
+            steps = self.names(path)
+            self.assertFalse(any("frontend test" in s for s in steps), steps)
+            self.assertTrue(any("screen states" in s for s in steps), steps)
 
     def test_a_changed_payload_or_harness_runs_the_end_to_end_harness(self):
         """The real app against the real server compares events exactly, and no

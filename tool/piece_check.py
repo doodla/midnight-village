@@ -11,9 +11,10 @@ files that can see a file you changed.
 
 For the app, which tests is worked out, not listed: a test file can see a change
 when it, or anything it imports (followed all the way down), is one of the changed
-files. The ones nearest the changed code, and one import further, are run, with
-every test file you edited. GitHub runs the far ones, with all the rest.
-So there is no table of "this test covers that file" to keep.
+files. Each changed file runs the tests nearest to it, and every test file you edited
+runs. GitHub runs the far ones, and the sweeps (`sweeps`: a test that goes over the
+screens or several phones, minutes a file). So there is no table of "this test covers
+that file" to keep.
 
 Steps run cheapest first (`GUESSES`) and it stops at the first failure; a step that passed
 is kept while nothing it can see changes (tool/piece_kept.py). For a helper
@@ -29,8 +30,8 @@ job that returns at once: `just heavy --ask` answers in pieces.
 - Guardrails: when .claude/, tool/, a justfile or a workflow changed.
 - The tap/hold check on the real game (`just tap-hold`): when a hold primitive, a
   part's file or the check changed (`tool/tap_hold/parts.py`, `reached_by`).
-- A frontend change this cannot map (pubspec, an asset, test settings) runs all
-  the frontend tests, and says why.
+- A frontend change no import leads to (pubspec, an asset, test settings) runs no test
+  here: the whole suite takes this machine half an hour, and GitHub ten minutes.
 
 - Screens: only the catalogue states that draw what changed, strict at 360 and
   390 (tool/piece_screens.py works out which from each state's widget tree).
@@ -66,14 +67,13 @@ import parts as tap_hold_parts  # noqa: E402
 
 DART_DIRECTIVE = re.compile(r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""", re.M)
 GENERATED_PART = re.compile(r"""^\s*part\s+['"][^'"]+\.(?:g|freezed)\.dart['"]""", re.M)
-# A change to one of these can alter any test of its side: run them all.
-FRONTEND_ALL = (
-    "frontend/pubspec.yaml",
-    "frontend/pubspec.lock",
-    "frontend/assets/",
-    "frontend/dart_test.yaml",
-    "frontend/analysis_options.yaml",
+# What makes a test a sweep (`sweeps`): the shared sweep or the catalogue of every screen
+# among its own imports, or this many different phone sizes in its text.
+SWEEP_IMPORT = re.compile(
+    r"""^import\s+'[^']*(?:screen_sweep|sweep_run|test_screens/[^']*)\.dart'""", re.M
 )
+PHONE = re.compile(r"\bSize\(\s*([\d.]+),\s*([\d.]+),?\s*\)")
+SWEPT_PHONES = 3
 # The tiers a plain backend run leaves out (backend/tests/tiers.py) run when a change can
 # weaken hidden information or is what every backend test runs through.
 PRIVACY_REACH = (
@@ -152,13 +152,12 @@ def dart_imports(path: Path, lib: Path, package: str) -> set[Path]:
     return found
 
 
-def distance(start: Path, imports, targets: set[Path], cache: dict) -> int | None:
-    """How many imports lie between `start` and the nearest of `targets` (0: it is
-    one of them), or None when it cannot see any."""
-    frontier, seen, steps = {start}, {start}, 0
-    while frontier:
-        if frontier & targets:
-            return steps
+def distances(start: Path, imports, targets: set[Path], cache: dict) -> dict[Path, int]:
+    """How many imports lie between `start` and each of `targets` it can see (0: it is
+    that one)."""
+    frontier, seen, steps, found = {start}, {start}, 0, {}
+    while frontier and len(found) < len(targets):
+        found |= dict.fromkeys(frontier & targets, steps)
         following = set()
         for here in frontier:
             if here not in cache:
@@ -166,24 +165,33 @@ def distance(start: Path, imports, targets: set[Path], cache: dict) -> int | Non
             following |= cache[here] - seen
         seen |= following
         frontier, steps = following, steps + 1
-    return None
+    return found
+
+
+def sweeps(test: Path) -> bool:
+    """A test that goes over the screens or several phones: 39 of the app's 246 test files
+    and 70% of their time (23 Dec 2026). GitHub runs them all."""
+    try:
+        text = test.read_text()
+    except UnicodeDecodeError, OSError:
+        return False
+    phones = {(float(w), float(h)) for w, h in PHONE.findall(text)}
+    return len(phones) >= SWEPT_PHONES or bool(SWEEP_IMPORT.search(text))
 
 
 # ---- the plan -------------------------------------------------------------------
 
 
-def frontend_tests(changed: list[str]) -> tuple[list[str], str]:
+def frontend_tests(changed: list[str]) -> list[str]:
+    """The app's test files this change runs here, from frontend/."""
     top = ROOT / "frontend"
     mine = [c for c in changed if c.startswith("frontend/")]
-    for name in mine:
-        if name.startswith(FRONTEND_ALL):
-            return [], f"{name} can change any test"
     package = "midnight_village"
     match = re.search(r"^name:\s*(\S+)", (top / "pubspec.yaml").read_text(), re.M)
     if match:
         package = match.group(1)
-    # The reach is measured from changed code: an edited test runs, but does not
-    # pull the cutoff in to its own distance (0) and drop the tests 2 imports away.
+    # The reach is measured from changed code: an edited test runs, but does not stand
+    # in for the tests of the code.
     targets = {
         (ROOT / c).resolve()
         for c in mine
@@ -245,26 +253,25 @@ def frontend_tests(changed: list[str]) -> tuple[list[str], str]:
         except UnicodeDecodeError, OSError:
             return False
 
-    how_far: dict[str, int] = {}
-    own: set[str] = set()
-    for test in sorted((top / "test").rglob("*_test.dart")):
-        test = test.resolve()
-        name = str(test.relative_to(top.resolve()))
-        if test in edited or (samples and builds_a_payload(test)):
-            own.add(name)
-        steps = distance(test, resolved_imports, targets, cache) if targets else None
-        if steps is None and samples and sees_samples(test):
-            steps = 0
-        if steps is not None:
-            how_far[name] = steps
-    if not how_far:
-        return sorted(own | set(how_far)), ""
-    # The tests nearest the change and one step further: a central file is seen by
-    # half the suite through the app's router, and those far tests say little
-    # about this change. GitHub runs them all.
-    nearest = min(how_far.values())
-    near = {n for n, steps in how_far.items() if steps <= nearest + 1}
-    return sorted(own | near), ""
+    every = {test.resolve() for test in (top / "test").rglob("*_test.dart")}
+    swept = {test for test in every if sweeps(test)}
+    picked = every & edited
+    seen_by: dict[Path, dict[Path, int]] = {}
+    for test in every:
+        found = distances(test, resolved_imports, targets, cache)
+        for target, steps in found.items():
+            seen_by.setdefault(target, {})[test] = steps
+        if samples and test not in swept:
+            if builds_a_payload(test) or (not found and sees_samples(test)):
+                picked.add(test)
+    # Each changed file's nearest tests: a central file is seen by half the suite through
+    # the app's router, and those far tests say little about this change. A sweep stands
+    # in only where nothing else sees the file.
+    for tests in seen_by.values():
+        quick = {t: steps for t, steps in tests.items() if t not in swept} or tests
+        nearest = min(quick.values())
+        picked |= {t for t, steps in quick.items() if steps == nearest}
+    return sorted(str(t.relative_to(top.resolve())) for t in picked)
 
 
 # The harness's own tests and runner: a change to them is proved by running them.
@@ -300,16 +307,8 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
         if frontend:
             steps.append(("analyze", "frontend", ["just", "analyze"]))
             steps.append(("format", "frontend", ["just", "flutter-format-check"]))
-        tests, why_all = frontend_tests(changed)
-        if why_all:
-            steps.append(
-                (
-                    f"all frontend tests ({why_all})",
-                    "frontend",
-                    ["just", "flutter-test"],
-                )
-            )
-        elif tests:
+        tests = frontend_tests(changed)
+        if tests:
             steps.append(
                 (
                     f"{len(tests)} frontend test files nearest the change",
@@ -324,6 +323,10 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
                         # progress line per test
                         "--reporter",
                         "failures-only",
+                        # a file per core, as GitHub runs them: flutter's own default is
+                        # half the cores
+                        "--concurrency",
+                        str(os.cpu_count()),
                         # packages already fetched: no second `pub get` and its
                         # "packages have newer versions" lines
                         *pub_flag.no_pub_flags(),
@@ -385,13 +388,12 @@ GUESSES = (
     ("the privacy cases", 160),
     ("analyze", 10),
     ("format", 5),
-    ("all frontend tests", 500),
     ("the screen states", 210),
     ("generated code", 20),
     ("guardrail tests", 50),
 )
 # A selected frontend run: the build, then each file.
-FRONTEND_START, FRONTEND_FILE = 25, 6
+FRONTEND_START, FRONTEND_FILE = 25, 3
 # A step that prints nothing says it is alive this often.
 HEARTBEAT = 30
 
