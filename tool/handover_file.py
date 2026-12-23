@@ -342,6 +342,7 @@ def render(state: dict) -> str:
         f"## Checks, run on {head}",
         "",
         *step_rows(state),
+        *(f"- {line[0].upper()}{line[1:]}." for line in state.get("left_out", [])),
         "",
         "## Screens",
         "",

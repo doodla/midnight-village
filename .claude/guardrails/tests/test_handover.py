@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -422,6 +423,23 @@ class EveryStep(Piece):
                 tool.guess(w, c, piece) for w, _, c in steps if piece.is_fast(c) is part
             ]
             self.assertEqual(costs, sorted(costs), "each part cheapest first")
+
+    def test_the_plan_and_the_file_say_what_no_test_here_sees(self):
+        (self.root / "frontend").mkdir()
+        (self.root / "frontend/pubspec.yaml").write_text("name: x\n")
+        self.commit(self.root, "a package")
+        piece = load(REPO).tool("piece_check")
+        piece.ROOT = self.root
+        self.tool.tool = lambda name: SimpleNamespace(
+            reached_states=lambda *_: ([], ""), seen_not_drawn=lambda *_: []
+        )
+        state, _ = self.tool.tip_state(["--plan"], piece)
+        line = "o app test here sees (1): pubspec.yaml"
+        self.assertIn(f"  n{line}", self.tool.plan_text(state, piece))
+        text = self.tool.handover_file.render(
+            {**tip([done("harness")]), "left_out": state["left_out"]}
+        )
+        self.assertIn(f"- N{line}.", text)
 
     def test_no_command_names_the_tool_that_planned_it(self):
         """piece-check keeps a pass by its command: one that holds the planning script's

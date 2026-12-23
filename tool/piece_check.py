@@ -9,12 +9,8 @@ While building a piece you do not need the whole suite on every round: GitHub
 runs it all on the pull request. This runs the fast checks, and only the test
 files that can see a file you changed.
 
-For the app, which tests is worked out, not listed: a test file can see a change
-when it, or anything it imports (followed all the way down), is one of the changed
-files. Each changed file runs the tests nearest to it, and every test file you edited
-runs. GitHub runs the far ones, and the sweeps (`sweeps`: a test that goes over the
-screens or several phones, minutes a file). So there is no table of "this test covers
-that file" to keep.
+For the app, which tests is worked out from the imports (tool/app_tests.py); the plan
+names the changed files no app test here sees and the sweeps left to GitHub.
 
 Steps run cheapest first (`GUESSES`) and it stops at the first failure; a step that passed
 is kept while nothing it can see changes (tool/piece_kept.py). For a helper
@@ -46,7 +42,6 @@ usage: tool/piece_check.py [--list] [--no-screens] [--again] [--base <ref>]
 """
 
 import os
-import re
 import subprocess
 import sys
 import time
@@ -54,6 +49,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_tests  # noqa: E402
 import foreground  # noqa: E402
 import heavy  # noqa: E402
 import job_run  # noqa: E402
@@ -65,15 +61,6 @@ from change_base import base_ref, change_base, fetch  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
 
-DART_DIRECTIVE = re.compile(r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""", re.M)
-GENERATED_PART = re.compile(r"""^\s*part\s+['"][^'"]+\.(?:g|freezed)\.dart['"]""", re.M)
-# What makes a test a sweep (`sweeps`): the shared sweep or the catalogue of every screen
-# among its own imports, or this many different phone sizes in its text.
-SWEEP_IMPORT = re.compile(
-    r"""^import\s+'[^']*(?:screen_sweep|sweep_run|test_screens/[^']*)\.dart'""", re.M
-)
-PHONE = re.compile(r"\bSize\(\s*([\d.]+),\s*([\d.]+),?\s*\)")
-SWEPT_PHONES = 3
 # The tiers a plain backend run leaves out (backend/tests/tiers.py) run when a change can
 # weaken hidden information or is what every backend test runs through.
 PRIVACY_REACH = (
@@ -130,152 +117,7 @@ def changed_files(base: str | None) -> list[str]:
     return sorted(n for n in names if n)
 
 
-# ---- which files a file imports ------------------------------------------------
-
-
-def dart_imports(path: Path, lib: Path, package: str) -> set[Path]:
-    """Files this Dart file imports, exports or holds as parts."""
-    try:
-        text = path.read_text()
-    except UnicodeDecodeError, OSError:
-        return set()
-    found = set()
-    for target in DART_DIRECTIVE.findall(text):
-        if target.startswith(f"package:{package}/"):
-            candidate = lib / target.split("/", 1)[1]
-        elif ":" in target:
-            continue  # the SDK or another package
-        else:
-            candidate = (path.parent / target).resolve()
-        if candidate.is_file():
-            found.add(candidate)
-    return found
-
-
-def distances(start: Path, imports, targets: set[Path], cache: dict) -> dict[Path, int]:
-    """How many imports lie between `start` and each of `targets` it can see (0: it is
-    that one)."""
-    frontier, seen, steps, found = {start}, {start}, 0, {}
-    while frontier and len(found) < len(targets):
-        found |= dict.fromkeys(frontier & targets, steps)
-        following = set()
-        for here in frontier:
-            if here not in cache:
-                cache[here] = imports(here)
-            following |= cache[here] - seen
-        seen |= following
-        frontier, steps = following, steps + 1
-    return found
-
-
-def sweeps(test: Path) -> bool:
-    """A test that goes over the screens or several phones: 39 of the app's 246 test files
-    and 70% of their time (23 Dec 2026). GitHub runs them all."""
-    try:
-        text = test.read_text()
-    except UnicodeDecodeError, OSError:
-        return False
-    phones = {(float(w), float(h)) for w, h in PHONE.findall(text)}
-    return len(phones) >= SWEPT_PHONES or bool(SWEEP_IMPORT.search(text))
-
-
 # ---- the plan -------------------------------------------------------------------
-
-
-def frontend_tests(changed: list[str]) -> list[str]:
-    """The app's test files this change runs here, from frontend/."""
-    top = ROOT / "frontend"
-    mine = [c for c in changed if c.startswith("frontend/")]
-    package = "midnight_village"
-    match = re.search(r"^name:\s*(\S+)", (top / "pubspec.yaml").read_text(), re.M)
-    if match:
-        package = match.group(1)
-    # The reach is measured from changed code: an edited test runs, but does not stand
-    # in for the tests of the code.
-    targets = {
-        (ROOT / c).resolve()
-        for c in mine
-        if c.endswith(".dart") and not c.endswith("_test.dart")
-    }
-    edited = {(ROOT / c).resolve() for c in mine if c.endswith("_test.dart")}
-    samples = any(c.startswith("contract_samples/") for c in changed)
-    cache: dict = {}
-    reads_samples: dict[Path, bool] = {}
-
-    def imports(path: Path) -> set[Path]:
-        return dart_imports(path, top / "lib", package)
-
-    def sees_samples(test: Path) -> bool:
-        """A test (or a helper it imports) that reads the recorded samples."""
-        stack, seen = [test], set()
-        while stack:
-            here = stack.pop()
-            if here in seen or (top / "lib") in here.parents:
-                continue
-            seen.add(here)
-            if here not in reads_samples:
-                try:
-                    reads_samples[here] = "contract_samples" in here.read_text()
-                except UnicodeDecodeError, OSError:
-                    reads_samples[here] = False
-            if reads_samples[here]:
-                return True
-            if here not in cache:
-                cache[here] = imports(here)
-            stack.extend(cache[here])
-        return False
-
-    def resolved_imports(path: Path) -> set[Path]:
-        return {p.resolve() for p in imports(path)}
-
-    stems = {
-        Path(c).stem
-        for c in changed
-        if c.startswith("contract_samples/") and c.endswith(".json")
-    }
-    names_a_stem = (
-        re.compile(rf"""['"/]({"|".join(map(re.escape, stems))})(\.json)?['"]""")
-        if stems
-        else None
-    )
-    contract = (top / "test" / "helpers" / "contract").resolve()
-
-    def builds_a_payload(test: Path) -> bool:
-        """A test that builds its game from a changed sample, however far its
-        imports sit from the change: it imports a contract helper itself, or it
-        reads samples and names a changed one."""
-        if any(contract in p.parents for p in resolved_imports(test)):
-            return True
-        if names_a_stem is None or not sees_samples(test):
-            return False
-        try:
-            return bool(names_a_stem.search(test.read_text()))
-        except UnicodeDecodeError, OSError:
-            return False
-
-    every = {test.resolve() for test in (top / "test").rglob("*_test.dart")}
-    swept = {test for test in every if sweeps(test)}
-    picked = every & edited
-    seen_by: dict[Path, dict[Path, int]] = {}
-    for test in every:
-        found = distances(test, resolved_imports, targets, cache)
-        for target, steps in found.items():
-            seen_by.setdefault(target, {})[test] = steps
-        if samples and test not in swept:
-            if builds_a_payload(test) or (not found and sees_samples(test)):
-                picked.add(test)
-    # Each changed file's nearest tests: a central file is seen by half the suite through
-    # the app's router, and those far tests say little about this change. A sweep stands
-    # in only where nothing else sees the file.
-    for tests in seen_by.values():
-        quick = {t: steps for t, steps in tests.items() if t not in swept} or tests
-        nearest = min(quick.values())
-        picked |= {t for t, steps in quick.items() if steps == nearest}
-    return sorted(str(t.relative_to(top.resolve())) for t in picked)
-
-
-# The harness's own tests and runner: a change to them is proved by running them.
-HARNESS_PATHS = ("frontend/test_e2e/", "frontend/tool/run_harness.sh")
 
 
 def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[str]]]:
@@ -307,7 +149,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
         if frontend:
             steps.append(("analyze", "frontend", ["just", "analyze"]))
             steps.append(("format", "frontend", ["just", "flutter-format-check"]))
-        tests = frontend_tests(changed)
+        tests = app_tests.choose(ROOT, changed).tests
         if tests:
             steps.append(
                 (
@@ -356,7 +198,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
             for c in frontend
             if c.endswith(".dart")
             and (ROOT / c).is_file()
-            and GENERATED_PART.search((ROOT / c).read_text(errors="ignore"))
+            and app_tests.GENERATED_PART.search((ROOT / c).read_text(errors="ignore"))
         ]
         if generated:
             steps.append(
@@ -367,7 +209,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
     # What the server sends changed (a recorded sample), or the harness itself: the
     # real app against the real server is the only test that reads both sides at
     # once, and its own exact comparisons are not reached by any import.
-    if samples or any(c.startswith(HARNESS_PATHS) for c in changed):
+    if samples or any(c.startswith(app_tests.HARNESS_PATHS) for c in changed):
         steps.append(("the end-to-end harness", ".", ["just", "test-harness"]))
     if tap_hold_parts.reached_by(changed):
         steps.append(("the tap/hold check on the real game", ".", ["just", "tap-hold"]))
@@ -550,6 +392,8 @@ def main(argv: list[str]) -> int:
         zip(steps, guesses, strict=False), 1
     ):
         print(f"  {number}. {what}  (about {minutes(seconds)})")
+    for line in app_tests.left_out(ROOT, changed):
+        print(f"  {line}")
     if any("screen states" in what for what, _, _ in steps):
         print("  (--no-screens leaves the screens to GitHub.)")
     if "--list" in argv:
