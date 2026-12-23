@@ -9,7 +9,9 @@ runs: `--again` runs every step.
   in a folder, that folder and every top-level folder its files name; analyze and format
   of the app (`ONLY_ITS_FOLDER`), the frontend alone; a step run at the top, everything.
 - The files are the worktree as it is, committed or not, untracked ones counted, what
-  .gitignore names excepted (git's own hash of them: `tree`).
+  .gitignore names excepted (git's own hash of them: `tree`), and which of them git
+  tracks (`tracked`): a check that lists tracked files passes without looking at a new
+  one, so adding or committing it runs the steps that see it again.
 - A pass is recorded only when the files are the same when it ends as when it began, and
   a failure forgets the step. The record is the worktree's own, in its git folder
   (`piece-check-passed.json`), so no commit carries it.
@@ -78,16 +80,28 @@ def sees(root: Path, folder: str, command: list[str]) -> set[str] | None:
     return seen
 
 
+def tracked(root: Path, seen: set[str] | None) -> list[str]:
+    """The mode and name of each file git tracks that a step sees."""
+    out = []
+    for line in git(root, "ls-files", "--stage").splitlines():
+        info, name = line.split("\t", 1)
+        # a quoted name (an accent, say) keeps its quote: not part of the folder's name
+        folder, slash, _ = name.lstrip('"').partition("/")
+        if seen is None or not slash or folder in seen:
+            out.append(f"{info.split(' ', 1)[0]} {name}")
+    return out
+
+
 def view(root: Path, files: str, seen: set[str] | None) -> str:
     """A hash of what a step sees of the files `files` (a `tree`)."""
-    if seen is None:
-        return files
     lines = [
         line
         for line in git(root, "ls-tree", files).splitlines()
-        if line.split(" ", 2)[1] != "tree" or line.split("\t", 1)[1] in seen
+        if seen is None
+        or line.split(" ", 2)[1] != "tree"
+        or line.split("\t", 1)[1] in seen
     ]
-    text = "\n".join(lines).encode()
+    text = "\n".join([*lines, *tracked(root, seen)]).encode()
     return hashlib.sha1(text, usedforsecurity=False).hexdigest()
 
 

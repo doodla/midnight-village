@@ -459,6 +459,28 @@ class EveryStep(Piece):
         self.commit(self.root, "an edit")
         self.assertEqual(self.state()[0]["status"], "not yet started")
 
+    def test_a_pass_from_before_git_tracked_a_new_file_is_never_kept(self):
+        """A check that lists tracked files (tool/doc_lines.py) passed without seeing it."""
+        (self.root / "new.md").write_text("a line of far too many characters\n")
+        self.passed_in_piece_check()
+        self.assertEqual(self.state()[0]["status"], "not yet started", "not committed")
+        self.commit(self.root, "a new file")
+        self.assertEqual(self.state()[0]["status"], "not yet started")
+        self.passed_in_piece_check()
+        self.assertEqual(self.state()[0]["status"], "passed")
+
+    def test_a_pass_from_before_a_changed_file_mode_was_committed_is_never_kept(self):
+        self.passed_in_piece_check()
+        (self.root / "b.txt").chmod(0o755)
+        self.passed_in_piece_check()
+        self.commit(self.root, "run it")
+        self.assertEqual(self.state()[0]["status"], "not yet started")
+
+    def test_a_pass_on_files_that_are_not_the_committed_ones_is_not_kept(self):
+        (self.root / "b.txt").write_text("not committed\n")
+        self.passed_in_piece_check()
+        self.assertEqual(self.state()[0]["status"], "not yet started")
+
 
 if __name__ == "__main__":
     unittest.main()

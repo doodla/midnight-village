@@ -39,6 +39,7 @@ The checks GitHub requires are in its settings, not in `docs/dev/main-ruleset.js
 - Instructions: `docs/claude-architecture.md` (278 lines), `docs/dev/`, agents, skills, both CLAUDE.md files.
 - `just brief <screen>` takes two minutes the first time, then 2 s (#446); `just brief server` takes 2 s.
 - A selected `flutter test` step: about 45 s a file here (13 files, 601 s), against 6 s in `piece_check.py`'s guess.
+- A pass piece-check keeps does not count ignored files (`backend/.env`) or the Flutter and uv versions; the commit gate's does.
 - Widget Tests, still the longest wait: every part loads all 245 test files, about five of its 23 to 30 minutes of
   file time. Whole files per part would save that, but only with `settled_test.dart` (15 minutes) and
   `talk_deck_whole_test.dart` (12) cut up first: on paper 405 s for the longest of five parts, against 456 s now.
