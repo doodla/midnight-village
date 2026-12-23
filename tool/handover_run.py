@@ -12,9 +12,7 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
 - The fast part runs cheapest first and stops at the first failure. It never holds the
   builder past tool/foreground.py's bound: a step still running then is stopped and moves,
   with the rest, to the background. There every step runs and says its result, a failure
-  or not: none needs another's (the file says FAILED at the first, and fills in). The
-  frontend test files go first, in parts side by side (tool/handover_parts.py): the
-  file's Time column says when each began.
+  or not: none needs another's (the file says FAILED at the first, and fills in).
 - One background run per worktree: it holds `frontend/build/handover/background.lock` for
   its life, so two runs never share the build folders. A second `just handover` on the same
   tip attaches to it, or returns its result; a new tip stops the old run first.
@@ -42,9 +40,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
-import handover_parts  # noqa: E402
 import handover_target  # noqa: E402
 import job_run  # noqa: E402
+import piece_kept  # noqa: E402
 from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
 from job_run import (  # noqa: E402,F401 (its tests read first_failure here)
     first_failure,
@@ -97,15 +95,13 @@ def add_target(path: Path, target: Path) -> None:
         out.write(f"{target}\n")
 
 
-def publish(state: dict, path: Path, checks=None) -> str:
+def publish(state: dict, path: Path) -> str:
     """Looks at the worktree, saves the state whole and rewrites every file that asked for
     it; the verdict. The one place a verdict is decided."""
     look(state)
     drawn(state, path)
     job_run.save(state, path)
-    return handover_file.write(
-        {**state, "foreground": stretches(path)}, targets(path), checks
-    )
+    return handover_file.write({**state, "foreground": stretches(path)}, targets(path))
 
 
 def held(path: Path, what: str, started: float) -> None:
@@ -124,29 +120,40 @@ def stretches(path: Path) -> list[dict]:
     return [json.loads(line) for line in lines if line.strip()]
 
 
-def steps_state(steps, fast, before: dict | None, again: bool) -> list[dict]:
+def steps_state(steps, fast, before: dict | None, again: bool, kept=None) -> list[dict]:
     """The tip's steps in the order they run: `steps` [(what, folder, command)], each
-    marked fast or slow by `fast`, and the parts that run side by side by their shared
-    `together` (tool/handover_parts.py). What already passed on this tip is kept; a slow
-    step that failed is kept too unless `again`, so a second run returns its result."""
+    marked fast or slow by `fast`. What already passed on this tip is kept, and what
+    `just piece-check` passed on what it sees of these files (`kept`: tool/piece_kept.py);
+    a slow step that failed is kept too unless `again`, so a second run returns its
+    result."""
     was = {" ".join(s["command"]): s for s in (before or {}).get("steps", [])}
     out = []
     for what, folder, command in steps:
         old = was.get(" ".join(command))
         part = "fast" if fast(command) else "slow"
         step = {"what": what, "folder": folder, "command": command, "part": part}
-        if handover_parts.together(what):
-            step["together"] = handover_parts.together(what)
         if old and old["status"] == PASSED:
-            step.update(status=PASSED, seconds=old["seconds"], kept=True)
+            step.update(
+                status=PASSED, seconds=old["seconds"], kept=old.get("kept", True)
+            )
         elif old and old["status"] == FAILED and part == "slow" and not again:
             step.update(
                 {k: old[k] for k in ("status", "seconds", "log", "first_failure")}
             )
+        elif kept and in_piece_check(kept, folder, command):
+            step.update(status=PASSED, seconds=0, kept=handover_file.IN_PIECE_CHECK)
         else:
             step["status"] = WAITING
         out.append(step)
     return out
+
+
+def in_piece_check(kept, folder: str, command: list[str]) -> bool:
+    """Whether piece-check passed this step on what it sees of the committed files."""
+    held, token = kept.before(folder, command)
+    return held and token["tree"] == piece_kept.git(
+        kept.root, "rev-parse", "HEAD^{tree}"
+    )
 
 
 def at_tip(head: str) -> str:
@@ -207,10 +214,10 @@ def log_of(path: Path, number: int, step: dict) -> Path:
     return job_run.log_of(path.parent, number, step)
 
 
-def progress(state: dict, path: Path, checks=None) -> None:
+def progress(state: dict, path: Path) -> None:
     """What a running step printed so far (its first failing line), saved without a look."""
     job_run.save(state, path)
-    handover_file.write({**state, "foreground": stretches(path)}, targets(path), checks)
+    handover_file.write({**state, "foreground": stretches(path)}, targets(path))
 
 
 # ---- the background run ------------------------------------------------------------
@@ -233,24 +240,15 @@ def stop(info: dict, grace: float = 10.0) -> None:
     job_run.stop(info, lock_path(), grace)
 
 
-def checks_of() -> list | None:
-    gh = handover_file.tool("github_checks")
-    return gh.required_checks(ROOT) if (ROOT / ".github").is_dir() else None
-
-
 def background(path: Path) -> int:
     global ROOT
     state = state_at(path)
     ROOT = Path(state["root"])
-    checks = checks_of()
     state["log"] = str(path.parent / "background.log")
 
     def publish_(state: dict, path: Path) -> str:
-        publish(state, path, checks)
+        publish(state, path)
         return state["tree"]
-
-    def progress_(state: dict, path: Path) -> None:
-        progress(state, path, checks)
 
     job_run.run_steps(
         state,
@@ -258,7 +256,7 @@ def background(path: Path) -> int:
         lock_path(),
         Path(__file__).resolve(),
         publish_,
-        progress_,
+        progress,
         go_on=True,
     )
     said = handover_file.verdict(load(path) or state)
@@ -270,25 +268,22 @@ def warden(path: Path) -> int:
     """Cleans up after a run killed outright (tool/job_run.py's warden)."""
     global ROOT
     ROOT = Path((load(path) or {}).get("root") or ROOT)
-    checks = checks_of()
-    return job_run.warden(
-        path, lock_path(), lambda state, path: publish(state, path, checks)
-    )
+    return job_run.warden(path, lock_path(), publish)
 
 
 # ---- the foreground ----------------------------------------------------------------
 
 
-def fast_part(state: dict, path: Path, started: float, checks=None) -> str:
+def fast_part(state: dict, path: Path, started: float) -> str:
     """Runs the fast steps not yet passed, cheapest first, until the first failure or the
     foreground's bound: "passed", "failed", "moved" (the bound came first) or "stopped"
     (a look after a step did not find the tip's files)."""
-    said = fast_steps(state, path, started, checks)
+    said = fast_steps(state, path, started)
     held(path, "the fast steps", started)
     return said
 
 
-def fast_steps(state: dict, path: Path, started: float, checks) -> str:
+def fast_steps(state: dict, path: Path, started: float) -> str:
     until = foreground.deadline(started)
     for number, step in enumerate(state["steps"], 1):
         if step["part"] != "fast" or step["status"] == PASSED:
@@ -307,7 +302,7 @@ def fast_steps(state: dict, path: Path, started: float, checks) -> str:
             return "moved"
         ended(step, ok, time.monotonic() - began, log)
         print(f"== {step['status']} in {step['seconds']} s: {step['what']}", flush=True)
-        publish(state, path, checks)
+        publish(state, path)
         if step["status"] == FAILED:
             for later in state["steps"][number:]:
                 if later["status"] != PASSED:
@@ -318,21 +313,19 @@ def fast_steps(state: dict, path: Path, started: float, checks) -> str:
     return "passed"
 
 
-def wait(path: Path, started: float, checks=None) -> str:
+def wait(path: Path, started: float) -> str:
     """Waits for the tip's run until it ends or the foreground's bound is near, saying each
     step as it ends: the verdict (RUNNING when the bound came first). It rewrites the file
     only once the run let go: while it lives only the run writes it (tool/jobs.py, `look`)."""
-    said = waiting(path, started, checks)
+    said = waiting(path, started)
     held(path, "`just handover --wait`", started)
     if holder() is None:
         state = state_at(path)
-        handover_file.write(
-            {**state, "foreground": stretches(path)}, targets(path), checks
-        )
+        handover_file.write({**state, "foreground": stretches(path)}, targets(path))
     return said
 
 
-def waiting(path: Path, started: float, checks=None) -> str:
+def waiting(path: Path, started: float) -> str:
     told = job_run.told_of(path)
     said = job_run.follow(
         path,
@@ -350,7 +343,7 @@ def waiting(path: Path, started: float, checks=None) -> str:
     if handover_file.finished(state):
         return handover_file.verdict(state)
     state.setdefault("run", {})["stopped"] = "the background run is gone"
-    publish(state, path, checks)
+    publish(state, path)
     return "STOPPED"
 
 

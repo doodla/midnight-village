@@ -37,7 +37,8 @@ The checks GitHub requires are in its settings, not in `docs/dev/main-ruleset.js
 
 - The pull-request description rules (#418). The live settings do not require that check.
 - Instructions: `docs/claude-architecture.md` (278 lines), `docs/dev/`, agents, skills, both CLAUDE.md files.
-- The hand-over repeats what piece-check just passed (#448); `just brief` takes two minutes (#446).
+- `just brief <screen>` takes two minutes the first time, then 2 s (#446); `just brief server` takes 2 s.
+- A selected `flutter test` step: about 45 s a file here (13 files, 601 s), against 6 s in `piece_check.py`'s guess.
 - Widget Tests, still the longest wait: every part loads all 245 test files, about five of its 23 to 30 minutes of
   file time. Whole files per part would save that, but only with `settled_test.dart` (15 minutes) and
   `talk_deck_whole_test.dart` (12) cut up first: on paper 405 s for the longest of five parts, against 456 s now.
@@ -54,3 +55,4 @@ Main's last green run: Backend tests job 8.8 min, Analyze and Format 9.9, Widget
 |---|---|---|---|---|
 | 1 | Recorded breaks off pull requests, only the 55 of secrets and live data kept, once a week (#419) | A pull request's run spent 149 s (Backend Checks) and 376 s (Analyze and Format) on them, mean of the 60 newest green runs; `tool/` 30,043 lines, `.claude/` 25,997 | 0 s and 0 s; `tool/` 26,490, `.claude/` 25,140; one weekly run of 9.7 minutes on a 16 GB machine, all 55 caught | 18 red "guards bite" steps on record, none a bug in the game. The wait on a pull request does not shrink: Widget Tests is longer than both. |
 | 2 | Widget Tests in five parts, a test file per core; the tests that leaned on an earlier test of their file now stand alone | Longest of three parts: 12.3 minutes a job, mean of the 25 newest green runs; part 1 here 706 s at two files at once | Longest of five parts: 9.4 minutes on its first GitHub run (389 to 566 s); here, 4 cores, 353 to 456 s; 10,107 tests, all green | flutter cuts inside each file. So the check that no phone asks the server for more (`requests_per_game_test.dart`) had never run on GitHub, and two others saw only their part's screens. |
+| 3 | The hand-over keeps what piece-check passed on the same files and runs only that plan and the pictures; far tests, lib scans, golden tests, the harness for every app or server change, and the second width are left to GitHub (#448) | One six-file change to the end board, here (4 cores): piece-check 12.5 minutes, then hand-over 34.7. Planned slow steps of the last 60 merged changes: mean 967 s, 2,102 s for the 23 that touch the app | Hand-over 3.2 minutes, all of it the pictures; the same 60: 0 s but the pictures when nothing changed since piece-check; `tool/` 370 lines fewer, `.claude/` 404 fewer | Every step that went is run whole by a check the live settings require. A far test's failure is now heard on the pull request, not in the hand-over file. |

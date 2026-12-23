@@ -12,7 +12,7 @@ files that can see a file you changed.
 For the app, which tests is worked out, not listed: a test file can see a change
 when it, or anything it imports (followed all the way down), is one of the changed
 files. The ones nearest the changed code, and one import further, are run, with
-every test file you edited (`--far`, and `just handover`: all that can see it).
+every test file you edited. GitHub runs the far ones, with all the rest.
 So there is no table of "this test covers that file" to keep.
 
 Steps run cheapest first (`GUESSES`) and it stops at the first failure; a step that passed
@@ -35,15 +35,11 @@ job that returns at once: `just heavy --ask` answers in pieces.
 - Screens: only the catalogue states that draw what changed, strict at 360 and
   390 (tool/piece_screens.py works out which from each state's widget tree).
 
-usage: tool/piece_check.py [--list] [--far] [--no-screens] [--both-widths] [--again]
-                           [--base <ref>]
+usage: tool/piece_check.py [--list] [--no-screens] [--again] [--base <ref>]
   --list   print what would run, run nothing
   --again  run every step, also those kept: a step that passed is skipped while nothing
            it can see has changed since (tool/piece_kept.py)
-  --far    every frontend test that can see the change, however far away
   --no-screens    render no screens (a change to logic only)
-  --both-widths   render at 360 and 390 however many states it is (by default more
-                  than 60 states are rendered at 390 only)
   --base   what the change is measured against (default: where this branch
            left the branch it is built on, tool/change_base.py)
 """
@@ -176,9 +172,7 @@ def distance(start: Path, imports, targets: set[Path], cache: dict) -> int | Non
 # ---- the plan -------------------------------------------------------------------
 
 
-def frontend_tests(
-    changed: list[str], everything: bool = False
-) -> tuple[list[str], str]:
+def frontend_tests(changed: list[str]) -> tuple[list[str], str]:
     top = ROOT / "frontend"
     mine = [c for c in changed if c.startswith("frontend/")]
     for name in mine:
@@ -263,11 +257,11 @@ def frontend_tests(
             steps = 0
         if steps is not None:
             how_far[name] = steps
-    if not how_far or everything:
+    if not how_far:
         return sorted(own | set(how_far)), ""
     # The tests nearest the change and one step further: a central file is seen by
     # half the suite through the app's router, and those far tests say little
-    # about this change. The hand-over runs them all (`everything`), GitHub too.
+    # about this change. GitHub runs them all.
     nearest = min(how_far.values())
     near = {n for n, steps in how_far.items() if steps <= nearest + 1}
     return sorted(own | near), ""
@@ -277,12 +271,7 @@ def frontend_tests(
 HARNESS_PATHS = ("frontend/test_e2e/", "frontend/tool/run_harness.sh")
 
 
-def plan(
-    changed: list[str],
-    everything: bool = False,
-    screens: bool = True,
-    both_widths: bool = False,
-) -> list[tuple[str, str, list[str]]]:
+def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[str]]]:
     """[(what it is, folder to run in, command)] for this change."""
     steps: list[tuple[str, str, list[str]]] = []
     backend = [c for c in changed if c.startswith("backend/")]
@@ -311,7 +300,7 @@ def plan(
         if frontend:
             steps.append(("analyze", "frontend", ["just", "analyze"]))
             steps.append(("format", "frontend", ["just", "flutter-format-check"]))
-        tests, why_all = frontend_tests(changed, everything)
+        tests, why_all = frontend_tests(changed)
         if why_all:
             steps.append(
                 (
@@ -323,7 +312,7 @@ def plan(
         elif tests:
             steps.append(
                 (
-                    f"{len(tests)} frontend test files {'that can see' if everything else 'nearest'} the change",
+                    f"{len(tests)} frontend test files nearest the change",
                     "frontend",
                     [
                         "flutter",
@@ -351,19 +340,12 @@ def plan(
             # which states is worked out when the step runs (tool/piece_screens.py)
             steps.append(
                 (
-                    "the screen states this change can reach, strict"
-                    + (
-                        " at 360 and 390"
-                        if both_widths
-                        else " (one width when it is many)"
-                    ),
+                    "the screen states this change can reach, strict (one width when it"
+                    " is many)",
                     ".",
-                    [
-                        sys.executable,
-                        "tool/piece_screens.py",
-                        *(["--both-widths"] if both_widths else []),
-                        *drawn,
-                    ],
+                    # run by its own first line, so the command is the same whichever
+                    # tool plans it: a pass is kept by it (tool/piece_kept.py)
+                    ["tool/piece_screens.py", *drawn],
                 )
             )
         generated = [
@@ -542,9 +524,7 @@ def main(argv: list[str]) -> int:
     steps = ordered(
         plan(
             changed,
-            everything="--far" in argv,
             screens="--no-screens" not in argv,
-            both_widths="--both-widths" in argv,
         )
     )
     # The plan first, always: what was seen and what will run, before any of it.

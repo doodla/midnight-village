@@ -23,9 +23,9 @@ the states whose entry calls what it declares, from the code's own names
 Everything is rendered instead when that cannot be trusted: an asset changed, or a file every
 drawing loads, or a state could not be built.
 
-More than 60 states are rendered at 390 only, unless --both-widths.
+More than 60 states are rendered at 390 only.
 
-usage: tool/piece_screens.py [--list] [--both-widths] <changed file>...
+usage: tool/piece_screens.py [--list] <changed file>...
 """
 
 import hashlib
@@ -241,14 +241,14 @@ def render(states: set[str] | None, widths: tuple[int, ...] = WIDTHS) -> int:
     return status
 
 
-def widths_for(count: int, both: bool) -> tuple[int, ...]:
+def widths_for(count: int) -> tuple[int, ...]:
     """Both widths for a handful of states; past MANY only the mocks' width, so a
     central file does not cost ten minutes. GitHub renders both, always."""
-    return WIDTHS if both or count <= MANY else (WIDTHS[-1],)
+    return WIDTHS if count <= MANY else (WIDTHS[-1],)
 
 
 def main(argv: list[str]) -> int:
-    only_list, both = "--list" in argv, "--both-widths" in argv
+    only_list = "--list" in argv
     changed = [a for a in argv if not a.startswith("--")]
     widgets = state_widgets()
     states, why_all = states_for(
@@ -267,7 +267,7 @@ def main(argv: list[str]) -> int:
         )
         return 0
     count = total if states is None else len(states)
-    widths = widths_for(count, both)
+    widths = widths_for(count)
     at = " and ".join(str(w) for w in widths)
     if states is None:
         print(f"screens: all {total} states ({why_all}), at {at}.")
@@ -278,7 +278,7 @@ def main(argv: list[str]) -> int:
     if len(widths) < len(WIDTHS):
         print(
             f"  (more than {MANY} states: at {at} only, to keep this quick. GitHub renders"
-            " both widths; `just piece-check --both-widths` does it here.)"
+            " both widths.)"
         )
     print("  pictures: frontend/build/screens/ (390) and build/screens/w360/")
     return 0 if only_list else render(states, widths)
