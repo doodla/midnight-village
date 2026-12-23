@@ -1247,6 +1247,18 @@ class WorkflowMainIsRed(unittest.TestCase):
                 self.tool.gh = lambda *_a, runs=runs: json.dumps(runs)
                 self.assertEqual(self.tool.newest_passed("Guards bite"), green)
 
+    def test_a_run_by_hand_turns_no_other_workflow_green(self):
+        runs = [
+            {
+                "status": "completed",
+                "conclusion": "success",
+                "event": "workflow_dispatch",
+            },
+            {"status": "completed", "conclusion": "failure", "event": "push"},
+        ]
+        self.tool.gh = lambda *_a: json.dumps(runs)
+        self.assertFalse(self.tool.newest_passed("Flutter Tests"))
+
     def test_a_red_weekly_run_blames_no_one_merge(self):
         weekly, merge = self.tool.opening(weekly=True), self.tool.opening(weekly=False)
         self.assertIn("since the last green weekly run", weekly)
@@ -1277,6 +1289,9 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertEqual(decide("success", True, False), "nothing")
         self.assertEqual(decide("success", False, True), "nothing")
         self.assertEqual(decide("cancelled", False, False), "nothing")
+        # a run cut short proved nothing, and the next weekly one is a week away
+        self.assertEqual(decide("timed_out", False, False), "open")
+        self.assertEqual(decide("cancelled", False, False, weekly=True), "open")
 
 
 def setup_uv_versions(text: str) -> list[str | None]:

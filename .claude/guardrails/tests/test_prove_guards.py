@@ -74,6 +74,18 @@ class AnEditLandsWhereItSays(unittest.TestCase):
 
 
 class TheList(unittest.TestCase):
+    def test_every_break_applies_to_the_tree_as_it_stands(self):
+        """On every change: the breaks themselves run only once a week."""
+        for m in pg.BREAKS:
+            texts = {}
+            for edit in m.edits:
+                text = texts.get(edit.path) or (REPO / edit.path).read_text()
+                with self.subTest(name=m.name):
+                    try:
+                        texts[edit.path] = apply_edit(text, edit)
+                    except NoLongerApplies as problem:
+                        self.fail(f"{m.name} no longer applies: {problem}")
+
     def test_every_break_has_its_own_name(self):
         names = [m.name for m in pg.BREAKS]
         self.assertEqual(sorted(set(names)), sorted(names))

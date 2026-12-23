@@ -47,7 +47,7 @@ Every required check runs on GitHub (`docs/claude-architecture.md`, "GitHub: the
   second red is a cause to find.
 - A change to words or screens runs `just test-harness` before its pull request.
 - Editing a pull request's description reruns no test: only the light check `PR description` runs again.
-  It judges the description (guard lines, words added, breaks removed).
+  It judges the description (guard lines, words added).
 - **A check added to the wall is a settings change only the owner can make** (this repo's agents get a
   403 on rulesets). `docs/dev/main-ruleset.json` and `docs/dev/rulesets/spec-branches.json` say what it
   should be. Either: repo Settings, Rules, Rulesets, "main is the wall", under "Require status checks to
