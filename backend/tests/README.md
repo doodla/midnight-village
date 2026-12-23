@@ -73,7 +73,8 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
   (`main_privacy_tests.txt`, node ids) is still collected and not skipped. A wider test replaces
   one only with proof that it catches what the old one caught (issue #317), and takes its line off.
 - `backend/tests/core/test_channel_layer.py` runs against a real Redis (`REDIS_TEST_URL`, else a
-  `redis-server` from PATH, else skipped; on CI it fails instead).
+  `redis-server` from PATH, else skipped; on CI it fails instead). One test there waits 6 s: a
+  connection quiet for longer than the listener's wait.
 
 ## Migration tests
 
