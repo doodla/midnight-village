@@ -74,7 +74,7 @@ class AuthenticatedClient {
 
   Future<Response<T>> get<T>(String path) {
     final read = RepeatableRead<T>(
-      (cancel) => inThisTask(() => _dio.get<T>(path, cancelToken: cancel)),
+      () => inThisTask(() => _dio.get<T>(path)),
       _now,
     );
     _readsOut.add(read);
