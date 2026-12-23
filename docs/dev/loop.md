@@ -36,11 +36,12 @@ The checks GitHub requires are in its settings, not in `docs/dev/main-ruleset.js
 ## Candidates
 
 - The pull-request description rules (#418). The live settings do not require that check.
-- The recorded breaks on every pull request (#419): 294 s of Backend Checks, 442 s of Analyze and Format.
 - Instructions: `docs/claude-architecture.md` (278 lines), `docs/dev/`, agents, skills, both CLAUDE.md files.
 - The hand-over repeats what piece-check just passed (#448); `just brief` takes two minutes (#446).
-- Widget Tests: 10 to 12 minutes in each of three parts, the longest wait on a pull request.
+- Widget Tests: 10 to 12 minutes in each of three parts, still the longest wait on a pull request.
+- `just prove-guards --list`, which runs nothing, waits for a slot in the heavy queue (minutes when it is busy).
 - Guardrail tests that hold a wording or a tool nobody uses.
+- `just replay`: b01, b10 and b14 are broken, their fixes no longer reverse on today's screens (12 of 15 bugs still replay).
 
 ## Log
 
@@ -49,3 +50,4 @@ Main's last green run: Backend tests job 8.8 min, Analyze and Format 9.9, Widget
 
 | Round | Change | Before | After | Learned |
 |---|---|---|---|---|
+| 1 | Recorded breaks off pull requests, only the 55 of secrets and live data kept, once a week (#419) | A pull request's run spent 149 s (Backend Checks) and 376 s (Analyze and Format) on them, mean of the 60 newest green runs; `tool/` 30,043 lines, `.claude/` 25,997 | 0 s and 0 s; `tool/` 26,490, `.claude/` 25,140; one weekly run of 9.7 minutes on a 16 GB machine, all 55 caught | 18 red "guards bite" steps on record, none a bug in the game. The wait on a pull request does not shrink: Widget Tests is longer than both. |
