@@ -23,6 +23,7 @@ import '../../helpers/mock_http_client.dart';
 // everyone's, a write is never sent twice.
 
 const _path = '/me/table/';
+const _refresh = '/auth/token/refresh/';
 
 void main() {
   late MockHttpClient http;
@@ -147,56 +148,63 @@ void main() {
 
   test('two reads asked again with a sign-in that has run out renew it '
       'once', () async {
-    final renewed = ContractSamples.map('http/auth/token_refreshed');
     FlutterSecureStorage.setMockInitialValues({});
     final tokens = TokenStorage();
     await tokens.saveTokens(accessToken: 'old', refreshToken: 'r');
-    final auth = MockHttpClient()
-      ..answer('POST', '/auth/token/refresh/', renewed);
-    final renewal = auth.hold(method: 'POST', path: '/auth/token/refresh/');
-    final answers = <Completer<int>>[];
-    final dio = Dio(BaseOptions(baseUrl: 'http://test'))
-      ..httpClientAdapter = _Answers(() {
-        answers.add(Completer<int>());
-        return answers.last.future;
-      });
+    http
+      ..dio.options.headers['Authorization'] = 'Bearer old'
+      ..answer(
+        'POST',
+        _refresh,
+        ContractSamples.map('http/auth/token_refreshed'),
+      );
+    final renewals = http.hold(method: 'POST', path: _refresh);
+    final held = http.hold(method: 'GET', path: _path);
     final signedIn = AuthenticatedClient(
-      baseUrl: 'http://test',
-      dio: dio,
+      baseUrl: '',
+      dio: http.dio,
       now: () => wall,
       interceptor: AuthInterceptor(
         tokenStorage: tokens,
-        unauthenticatedClient: ApiClient(dio: auth.dio),
+        unauthenticatedClient: ApiClient(dio: http.dio),
         onAuthFailure: () => fail('signed out'),
         retryFetch: (options) async => Response<dynamic>(
           requestOptions: options,
           statusCode: 200,
-          data: <String, dynamic>{},
+          data: serverMyTable(),
         ),
       ),
     );
     final reads = [
-      signedIn.get<Map<String, dynamic>>('/a/'),
-      signedIn.get<Map<String, dynamic>>('/b/'),
+      for (var i = 0; i < 2; i++) signedIn.get<Map<String, dynamic>>(_path),
     ];
     await pumpEventQueue();
+    http.answer(
+      'GET',
+      _path,
+      ContractSamples.map('http/auth/token_expired'),
+      status: 401,
+    );
     wall = wall.add(const Duration(minutes: 5));
     signedIn.askAgain();
     await pumpEventQueue();
-    expect(answers, hasLength(4));
+    expect(held.length, 4);
 
-    answers[2].complete(401);
+    held.release(2); // the first read's newer asking: it renews the sign-in
     await pumpEventQueue();
-    expect(renewal.length, 1);
-    answers[0].complete(200); // the older asking, while its read renews
-    answers[3].complete(401);
+    expect(renewals.length, 1);
+    held
+      ..release() // its older asking, meanwhile
+      ..release(1); // the second read's newer asking
     await pumpEventQueue();
 
-    expect(auth.requests, hasLength(1));
-    renewal.releaseAll();
-    await Future.wait(reads);
-    expect(auth.requests, hasLength(1));
-    answers[1].complete(200);
+    expect(renewals.length, 1);
+    renewals.releaseAll();
+    for (final read in reads) {
+      expect((await read).data, serverMyTable());
+    }
+    expect(renewals.length, 0);
+    held.releaseAll();
   });
 
   test('the app\'s own client, over a real connection that never answers: '
@@ -256,27 +264,4 @@ class _To extends HttpOverrides {
       super.createHttpClient(context)
         ..connectionFactory = (_, _, _) =>
             Socket.startConnect(InternetAddress.loopbackIPv4, port);
-}
-
-/// Answers each request with the status [_status] gives, an empty body.
-class _Answers implements HttpClientAdapter {
-  _Answers(this._status);
-
-  final Future<int> Function() _status;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<List<int>>? requestStream,
-    Future<void>? cancelFuture,
-  ) async => ResponseBody.fromString(
-    '{}',
-    await _status(),
-    headers: {
-      Headers.contentTypeHeader: [Headers.jsonContentType],
-    },
-  );
-
-  @override
-  void close({bool force = false}) {}
 }
