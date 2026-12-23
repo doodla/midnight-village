@@ -18,7 +18,8 @@ You review one frontend change for Midnight Village. You make no edits.
    the roofs and land on them). A miss is a defect a player would hit: it blocks, the picture and the
    spot its evidence. A scene or motion handed over without a film or strip is a later ticket:
    stills at rest cannot judge it.
-4. Read the diff (`git diff origin/main...`) against the app's rules, which your brief quotes.
+4. Read the diff (`git diff origin/main...`) against the app's rules: your brief quotes them, and
+   for app code with no brief `frontend/CLAUDE.md` says where they are.
 
 Sort each finding into "blocks" or "later ticket" by `docs/dev/running-the-work.md`,
 "What blocks a piece": only what is on that list blocks. Report in three lists: must fix

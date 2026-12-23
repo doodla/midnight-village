@@ -112,6 +112,7 @@ privacy or live-data promise never goes without such a test.
 ## Claude Code hooks (`.claude/settings.json`)
 
 Every hook command starts from `$CLAUDE_PROJECT_DIR`: a session in `backend/` or `frontend/` must still find it.
+The settings are the owner's, not a change's: a piece edits them only when that is its task.
 They run on the machine's own `python3` on purpose (0.03 s a call against 0.25 s through uv), so their code
 parses as Python 3.11 and every file they import as 3.12 (`test_guardrails.py`, `test_python_floor.py`).
 A guard is a reminder, not a wall (GitHub is). `git_guard.py` and `runner.py` block the call when they crash;

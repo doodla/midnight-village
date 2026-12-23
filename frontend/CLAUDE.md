@@ -39,8 +39,12 @@ then fix the fixtures that fail.
 
 ## The app's rules
 
-`frontend/docs/app-rules.md`; `just brief` quotes every one of them. For an edit made without a brief, look
-up the thing you touch there first.
+`frontend/docs/app-rules.md`; a brief for a screen or an app area quotes every one of them. App code with no
+brief (`frontend/lib/core/update`, `frontend/lib/core/storage`, `main.dart`, ...): look up there first what you touch. Three no single test holds:
+
+- **Secrets are held, not tapped**: `HoldToReveal` and `HeldFace`; nothing vibrates on a card.
+- **Every fetch a screen depends on heals**: retried with backoff or polled until its reason ends.
+- **No waits**: nothing adds a wait, a minimum time or an assumed timer length.
 
 ## Screens
 
