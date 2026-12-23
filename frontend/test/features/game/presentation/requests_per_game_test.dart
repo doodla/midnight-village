@@ -30,14 +30,41 @@ void main() {
   );
   final update = Platform.environment['UPDATE_REQUEST_BUDGET'];
   final seats = ContractSamples.stream(stream).keys.toList();
-  final measured = <String, Map<String, Map<String, int>>>{};
+
+  /// The recorded counts, read afresh: an update writes them seat by seat.
+  Map<String, dynamic> recorded() => budgetFile.existsSync()
+      ? (jsonDecode(budgetFile.readAsStringSync()) as Map)
+            .cast<String, dynamic>()
+      : <String, dynamic>{};
 
   for (final seat in seats) {
-    test('$seat asks nothing at a stage change or after its own tap', () async {
+    test('$seat asks nothing at a stage change or after its own tap, and in '
+        'all what request_budget.json says', () async {
       final replay = SeatReplay.of(stream, seat);
       await replay.run();
-      measured[seat] = replay.asked;
-      if (update != null) return;
+      final total = <String, int>{};
+      for (final moment in replay.asked.values) {
+        for (final MapEntry(key: request, value: n) in moment.entries) {
+          total[request] = (total[request] ?? 0) + n;
+        }
+      }
+      final counted = {'moments': replay.asked, 'total': total};
+      final budget = recorded();
+      if (update != null) {
+        budget['about'] =
+            'Requests each phone makes in the six-seat game '
+            '(requests_per_game_test.dart). Do not edit: re-record with '
+            'UPDATE_REQUEST_BUDGET=after and review the diff.';
+        final was = budget[update] as Map? ?? {};
+        budget[update] = {
+          for (final s in seats)
+            if (s == seat) s: counted else if (was[s] != null) s: was[s],
+        };
+        budgetFile.writeAsStringSync(
+          '${const JsonEncoder.withIndent('  ').convert(budget)}\n',
+        );
+        return;
+      }
       final reads = <String>[
         for (final MapEntry(key: moment, value: asked) in replay.asked.entries)
           if (moment != 'open')
@@ -45,6 +72,16 @@ void main() {
               if (request.startsWith('GET')) '$moment: $request x$n',
       ];
       expect(reads, isEmpty, reason: '$seat read after the server told it');
+      final after = budget['after'] as Map;
+      expect(after.keys, seats, reason: 'request_budget.json: its seats');
+      expect(
+        jsonEncode(counted),
+        jsonEncode(after[seat]),
+        reason:
+            'What a phone asks in a game changed: re-record with '
+            'UPDATE_REQUEST_BUDGET=after and review the diff of '
+            'request_budget.json.',
+      );
     });
   }
 
@@ -68,50 +105,5 @@ void main() {
     expect(reads(healthy), 4, reason: 'a healthy game: its opening only');
     expect(lost.asked['beat'], {'GET me': 1});
     expect(reads(lost), reads(healthy) + 1);
-  });
-
-  tearDownAll(() {
-    if (measured.length != seats.length) return;
-    final budget = budgetFile.existsSync()
-        ? (jsonDecode(budgetFile.readAsStringSync()) as Map)
-              .cast<String, dynamic>()
-        : <String, dynamic>{};
-    final counted = {
-      for (final seat in seats)
-        seat: {
-          'moments': measured[seat],
-          'total': {
-            for (final moment in measured[seat]!.values)
-              for (final e in moment.entries) e.key: 0,
-          },
-        },
-    };
-    for (final seat in seats) {
-      final total = counted[seat]!['total']!;
-      for (final moment in measured[seat]!.values) {
-        for (final e in moment.entries) {
-          total[e.key] = (total[e.key] as int) + e.value;
-        }
-      }
-    }
-    if (update != null) {
-      budget['about'] =
-          'Requests each phone makes in the six-seat game '
-          '(requests_per_game_test.dart). Do not edit: re-record with '
-          'UPDATE_REQUEST_BUDGET=after and review the diff.';
-      budget[update] = counted;
-      budgetFile.writeAsStringSync(
-        '${const JsonEncoder.withIndent('  ').convert(budget)}\n',
-      );
-      return;
-    }
-    expect(
-      jsonEncode(counted),
-      jsonEncode(budget['after']),
-      reason:
-          'What a phone asks in a game changed: re-record with '
-          'UPDATE_REQUEST_BUDGET=after and review the diff of '
-          'request_budget.json.',
-    );
   });
 }

@@ -249,7 +249,6 @@ void main() {
       'me_choose_prompt_robber',
       'me_choose_prompt_troublemaker',
     ];
-    final backsByGame = <String, Set<String>>{};
     for (final sample in samples) {
       testWidgets('$sample: the back of its game', (tester) async {
         final me = recordedMe(sample);
@@ -272,17 +271,9 @@ void main() {
         final drawn = _backsDrawn(tester);
         expect(drawn, isNotEmpty);
         expect(drawn, {expected});
-        backsByGame.putIfAbsent(s.gameId, () => {}).addAll(drawn);
         await s.close(tester);
       });
     }
-
-    tearDownAll(() {
-      // Every phone of a game drew one back.
-      for (final backs in backsByGame.values) {
-        expect(backs, hasLength(1));
-      }
-    });
   });
 
   group('the game\'s back is decoded before 04\'s card first shows', () {

@@ -56,7 +56,7 @@ class ReadFromTheWorkflows(unittest.TestCase):
             for name, args in self.checks["Widget Tests"].recipes
             if name == "test-widgets"
         }
-        self.assertEqual(parts, {("1", "3"), ("2", "3"), ("3", "3")})
+        self.assertEqual(parts, {(str(part), "5") for part in range(1, 6)})
 
     def test_setup_and_after_failure_steps_are_not_checks(self):
         everything = {name for c in self.checks.values() for name, _ in c.recipes}

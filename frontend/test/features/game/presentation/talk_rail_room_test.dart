@@ -40,11 +40,6 @@ Map<String, Map<String, dynamic>> get _talks => {
   ),
 };
 
-final _railedAtRest = <bool>{};
-
-/// Each phone and text size the rail was drawn at rest on.
-final _railedOn = <String>{};
-
 /// How far a part's edge may lie past the view by rounding alone.
 const _slack = 0.5;
 
@@ -83,37 +78,44 @@ _View _viewOf(WidgetTester tester) {
   );
 }
 
+/// [me]'s talk at rest on a phone [size] at text [scale]: whether the rail is
+/// drawn.
+Future<bool> _railAtRest(
+  WidgetTester tester,
+  GameMe me,
+  Size size,
+  double scale,
+) async {
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  await pumpSkinned(
+    tester,
+    ProviderScope(
+      overrides: learnedOverrides({...Cue.values}),
+      child: TalkView(me: me, clock: Countdown.held(192), onReady: () {}),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.byType(SealedNote));
+  await tester.pumpAndSettle();
+  final rails = find.byType(NightRail);
+  return rails.evaluate().isNotEmpty && tester.getSize(rails).width > 0;
+}
+
 void main() {
   for (final MapEntry(key: name, value: json) in _talks.entries) {
     testWidgets('$name: the rail at rest only where it costs no portrait '
         'and hides no pile; held, always, in its place', (tester) async {
       final me = GameMe.fromJson(json);
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      tester.view.devicePixelRatio = 1;
       for (final size in sweepSizes) {
         for (final scale in sweepScales) {
           final at = '$name on a phone ${sizeLabel(size)}, text x$scale';
-          tester.view.physicalSize = size;
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          await pumpSkinned(
-            tester,
-            ProviderScope(
-              overrides: learnedOverrides({...Cue.values}),
-              child: TalkView(
-                me: me,
-                clock: Countdown.held(192),
-                onReady: () {},
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(find.byType(SealedNote));
-          await tester.pumpAndSettle();
+          final railed = await _railAtRest(tester, me, size, scale);
           final rails = find.byType(NightRail);
           final board = tester.getRect(find.byType(SquareBoard));
-          final railed =
-              rails.evaluate().isNotEmpty && tester.getSize(rails).width > 0;
           final restRail = railed ? tester.getRect(rails) : null;
           final view = _viewOf(tester);
           final scaler = MediaQuery.textScalerOf(
@@ -161,8 +163,6 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          _railedAtRest.add(railed);
-          if (railed) _railedOn.add('${sizeLabel(size)} x$scale');
           final otherView = _viewOf(tester);
           final (narrow, whole) = railed
               ? (view, otherView)
@@ -198,14 +198,30 @@ void main() {
     });
   }
 
-  test('the recorded talks drew the rail at rest and gave it up', () {
-    expect(_railedAtRest, {true, false});
+  // Whether the rail is drawn follows the phone's room, so the recorded talks
+  // must show both, each found here and not left by the tests above.
+  testWidgets('a tall phone at text x1 draws the rail at rest', (tester) async {
+    for (final json in _talks.values) {
+      final me = GameMe.fromJson(json);
+      if (await _railAtRest(tester, me, sweepInsetSize, sweepScales.first)) {
+        return;
+      }
+    }
+    fail('no recorded talk draws the rail at rest there');
   });
 
-  test('a tall phone at text x1 draws the rail at rest', () {
-    expect(
-      _railedOn,
-      contains('${sizeLabel(sweepInsetSize)} x${sweepScales.first}'),
-    );
+  testWidgets('a phone with no room for the rail at rest gives it up', (
+    tester,
+  ) async {
+    for (final json in _talks.values) {
+      final me = GameMe.fromJson(json);
+      if (NightRail.rolesIn(me.deck).isEmpty) continue;
+      for (final size in sweepSizes) {
+        for (final scale in sweepScales.reversed) {
+          if (!await _railAtRest(tester, me, size, scale)) return;
+        }
+      }
+    }
+    fail('every recorded talk draws the rail at rest on every phone');
   });
 }

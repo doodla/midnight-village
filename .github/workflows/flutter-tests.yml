@@ -192,17 +192,16 @@ jobs:
         run: just android-check
 
   # ─── Widget Tests ──────────────────────────────────────────────────────────
-  # In three parts side by side (`flutter test --total-shards 3`): the suite is
-  # 165 files and about nine minutes in one job, the longest wait of a pull
-  # request by far. "Widget Tests" below is the check the ruleset requires.
+  # The longest wait of a pull request, so in five parts side by side, each using every
+  # core. "Widget Tests" below is the check the ruleset requires.
   widget-tests-part:
-    name: Widget Tests part ${{ matrix.part }} of 3
+    name: Widget Tests part ${{ matrix.part }} of 5
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5]
     defaults:
       run:
         working-directory: frontend
@@ -242,10 +241,10 @@ jobs:
         run: flutter pub get
 
       # Excludes golden-tagged tests: the golden job runs them
-      - name: Widget tests, part ${{ matrix.part }} of 3
-        run: just test-widgets ${{ matrix.part }} 3
+      - name: Widget tests, part ${{ matrix.part }} of 5
+        run: just test-widgets ${{ matrix.part }} 5
 
-  # The one required check for the widget tests. The three parts above are not in
+  # The one required check for the widget tests. The parts above are not in
   # the ruleset: this job needs them all and passes only when every part ran and
   # passed (a part that failed, was cancelled or was skipped fails it; `always()`
   # makes it run and say so, where a job with a failed need would be skipped,
@@ -261,7 +260,7 @@ jobs:
         env:
           PARTS: ${{ needs.widget-tests-part.result }}
         run: |
-          echo "the three parts together: $PARTS"
+          echo "the parts together: $PARTS"
           [ "$PARTS" = "success" ]
 
   # ─── Screens strict ────────────────────────────────────────────────────────
