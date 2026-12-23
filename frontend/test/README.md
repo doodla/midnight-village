@@ -17,6 +17,8 @@ screen gallery, films and the cold-read pack). Server payloads in tests:
   Figtree stand-in and nothing is fetched.
 - A test that asserts words reads them from the app's copy, never a typed copy of them; a
   literal only where the test means to pin that wording.
+- A test reads nothing an earlier test left: GitHub cuts every file's tests into parts
+  (`just test-widgets`), so the earlier one may have run on another machine.
 - No sleeps: a fake clock, or a bounded wait on the condition.
 - Lists of what does not hold yet (`not_yet_swept.dart`, `restNotYet`, `settled_not_yet.dart`,
   `_notYetSwept`) only shrink.

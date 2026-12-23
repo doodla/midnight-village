@@ -38,7 +38,9 @@ The checks GitHub requires are in its settings, not in `docs/dev/main-ruleset.js
 - The pull-request description rules (#418). The live settings do not require that check.
 - Instructions: `docs/claude-architecture.md` (278 lines), `docs/dev/`, agents, skills, both CLAUDE.md files.
 - The hand-over repeats what piece-check just passed (#448); `just brief` takes two minutes (#446).
-- Widget Tests: 10 to 12 minutes in each of three parts, still the longest wait on a pull request.
+- Widget Tests, still the longest wait: every part loads all 245 test files, about five of its 23 to 30 minutes of
+  file time. Whole files per part would save that, but only with `settled_test.dart` (15 minutes) and
+  `talk_deck_whole_test.dart` (12) cut up first: on paper 405 s for the longest of five parts, against 456 s now.
 - `just prove-guards --list`, which runs nothing, waits for a slot in the heavy queue (minutes when it is busy).
 - Guardrail tests that hold a wording or a tool nobody uses.
 - `just replay`: b01, b10 and b14 are broken, their fixes no longer reverse on today's screens (12 of 15 bugs still replay).
@@ -51,3 +53,4 @@ Main's last green run: Backend tests job 8.8 min, Analyze and Format 9.9, Widget
 | Round | Change | Before | After | Learned |
 |---|---|---|---|---|
 | 1 | Recorded breaks off pull requests, only the 55 of secrets and live data kept, once a week (#419) | A pull request's run spent 149 s (Backend Checks) and 376 s (Analyze and Format) on them, mean of the 60 newest green runs; `tool/` 30,043 lines, `.claude/` 25,997 | 0 s and 0 s; `tool/` 26,490, `.claude/` 25,140; one weekly run of 9.7 minutes on a 16 GB machine, all 55 caught | 18 red "guards bite" steps on record, none a bug in the game. The wait on a pull request does not shrink: Widget Tests is longer than both. |
+| 2 | Widget Tests in five parts, a test file per core; the tests that leaned on an earlier test of their file now stand alone | Longest of three parts: 12.3 minutes a job, mean of the 25 newest green runs; part 1 here 706 s at two files at once | Not yet run on GitHub. Here, 4 cores: parts of 353 to 456 s, so about 8 minutes a job; 10,107 tests, all green | flutter cuts inside each file. So the check that no phone asks the server for more (`requests_per_game_test.dart`) had never run on GitHub, and two others saw only their part's screens. |

@@ -41,7 +41,7 @@ side: "Backend Checks" needs its tests' job and the privacy cases' job (the tier
 | `Backend Checks` | `just check`, `just test`, `just previous-build-check`, `just test-privacy-wide` |
 | `Analyze and Format` | `just analyze`, `just flutter-format-check`, `just gen-check` |
 | `Release has no debug toolbar` | `just check-release` |
-| `Widget Tests` | `just test-widgets 1 3`, `just test-widgets 2 3`, `just test-widgets 3 3` |
+| `Widget Tests` | `just test-widgets 1 5`, `just test-widgets 2 5`, `just test-widgets 3 5`, `just test-widgets 4 5`, `just test-widgets 5 5` |
 | `Golden Tests` | `just flutter-test-golden` |
 | `Screens strict at 360` | `just screens 360 strict` |
 | `Screens strict at 390` | `just screens 390 strict` |

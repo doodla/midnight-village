@@ -5,13 +5,13 @@
 // text sizes, and:
 // - a state the server times (its /me/ has a deadline) shows a ClockBanner;
 // - no clock is drawn but the ClockBanner (every ClockTick is inside one);
-// - the banner runs edge to edge from the top of the screen, and is the same
-//   size on every state at a text size;
+// - the banner runs edge to edge from the top of the screen, and is the size
+//   of [_plain], one banner of the test's own, on every state;
 // - its box, its title's box and the rooms of its number and its candle are
 //   the same with the number at its longest ("60:00") and the candle whole,
 //   "9:59" and half, "4 s" and nearly out, and no number (and no candle);
-// - the rooms of the number and the candle are the same on every timed
-//   state at a text size;
+// - the rooms of the number and the candle are [_plain]'s on every timed
+//   state;
 // - no line is drawn in it; dressed up, the candle stands on the number's
 //   baseline inside the paper, clear of the torn edge and the pins, burns
 //   down with the share left, and is not drawn without a number: every sweep
@@ -244,11 +244,32 @@ String _owner(Element e) {
   return name;
 }
 
+/// The size and the rooms of the banner every state's is held to: one short
+/// title at the phone's width and [scale]. Each state is measured against it
+/// in its own test, so no test needs another to have run.
+Future<(Size, List<Rect>)> _plain(WidgetTester tester, double scale) async {
+  await pumpSkinned(
+    tester,
+    MediaQuery(
+      data: MediaQueryData(size: _phone, textScaler: TextScaler.linear(scale)),
+      child: DressScope(
+        dress: Dress.paper,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ClockBanner(
+            title: 'Vote',
+            countdown: Countdown.held(ClockBanner.widest, share: 1),
+          ),
+        ),
+      ),
+    ),
+  );
+  final banner = find.byType(ClockBanner);
+  return (tester.getSize(banner), _rooms(tester, banner));
+}
+
 /// What is wrong with the banner (or its absence) on the state shown.
-Future<List<String>> _problems(
-  WidgetTester tester,
-  void Function(Size, List<Rect>) record,
-) async {
+Future<List<String>> _problems(WidgetTester tester, double scale) async {
   final problems = <String>[];
   final banners = find.byType(ClockBanner);
   for (final tick in find.byType(ClockTick).evaluate()) {
@@ -279,8 +300,8 @@ Future<List<String>> _problems(
   }
   final (box, title) = _boxes(tester, banners);
   final rooms = _rooms(tester, banners);
-  record(box.size, rooms);
-  problems.addAll(_candleFaults(tester, timed: shownDeadline() != null));
+  final timed = shownDeadline() != null;
+  problems.addAll(_candleFaults(tester, timed: timed));
   if (box.top.abs() > 0.5 || (box.width - _phone.width).abs() > 0.5) {
     problems.add(
       'the ClockBanner is not edge to edge from the top: $box on a '
@@ -355,6 +376,16 @@ Future<List<String>> _problems(
       );
       break;
     }
+  }
+  final (plain, plainRooms) = await _plain(tester, scale);
+  if (box.size != plain) {
+    problems.add('the ClockBanner is ${box.size}, $plain on other screens');
+  }
+  if (timed && '$rooms' != '$plainRooms') {
+    problems.add(
+      'the ClockBanner\'s number and candle stand in $rooms, in $plainRooms '
+      'on other screens',
+    );
   }
   return problems;
 }
@@ -561,8 +592,6 @@ Future<List<String>> _widows(WidgetTester tester, String title) async {
 
 void main() {
   for (final scale in _scales) {
-    final sizes = <String, Size>{};
-    final roomsOf = <String, String>{};
     for (final entry in sweptEntries()) {
       testWidgets('${entry.id} (text x$scale): its clock is the one banner', (
         tester,
@@ -576,40 +605,33 @@ void main() {
         for (var i = 0; i < (entry.frames ?? 10); i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
-        final problems = await _problems(tester, (size, rooms) {
-          sizes[entry.id] = size;
-          if (shownDeadline() != null) roomsOf[entry.id] = '$rooms';
-        });
         final banner = find.byType(ClockBanner);
-        if (banner.evaluate().length == 1) {
-          final title = tester.widget<ClockBanner>(banner).title;
-          if (_checked.add(title)) {
-            problems.addAll(await _widows(tester, title));
-          }
+        final title = banner.evaluate().length == 1
+            ? tester.widget<ClockBanner>(banner).title
+            : null;
+        final problems = await _problems(tester, scale);
+        if (title != null && _checked.add(title)) {
+          problems.addAll(await _widows(tester, title));
         }
         expect(problems, isEmpty, reason: '${entry.id}: ClockBanner. $_fix');
       });
     }
-    test('every timed screen\'s ClockBanner is one size (text x$scale)', () {
-      expect(sizes, isNotEmpty, reason: 'no state drew a ClockBanner');
-      final kinds = sizes.values.toSet();
-      expect(
-        kinds,
-        hasLength(1),
-        reason:
-            'ClockBanner sizes differ between screens: '
-            '${[for (final MapEntry(:key, :value) in sizes.entries) '$key $value'].join(', ')}. '
-            '$_fix',
-      );
-      expect(
-        roomsOf.values.toSet(),
-        hasLength(1),
-        reason:
-            'the ClockBanner\'s number and candle stand in different rooms '
-            'on different screens: '
-            '${[for (final MapEntry(:key, :value) in roomsOf.entries) '$key $value'].join(', ')}. '
-            '$_fix',
-      );
-    });
   }
+
+  testWidgets('the catalogue holds a timed state with a ClockBanner', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = _phone;
+    addTearDown(tester.view.reset);
+    for (final entry in sweptEntries()) {
+      if (!entry.id.startsWith('08-talk')) continue;
+      await entry.build!(tester);
+      await tester.pump(const Duration(seconds: 1));
+      if (shownDeadline() == null) continue;
+      expect(find.byType(ClockBanner), findsOneWidget, reason: entry.id);
+      return;
+    }
+    fail('no talk in the catalogue has a deadline');
+  });
 }
