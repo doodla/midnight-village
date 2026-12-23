@@ -127,10 +127,10 @@ piece-check *args:
     @tool/piece_check.py {{args}}
 
 # LAST, and the only way to hand a piece over. It refuses work
-# that is not committed and pushed, runs the fast checks now (cheapest first, stopping at the
-# first failure), then starts the slow steps once per commit in the background (the reachable
-# tests, the screens beside main on contact sheets) and returns; the hand-over file
-# fills in and says READY only when every step passed on the commit it names (tool/handover.py).
+# that is not committed and pushed, then runs what piece-check has not passed on these files:
+# the fast checks now (stopping at the first failure), the slow steps once per commit in the
+# background, with the screens beside main on contact sheets. The hand-over file fills in and
+# says READY only when every step passed on the commit it names (tool/handover.py).
 # `--wait` blocks for the slow steps in pieces under 4.5 minutes; `--plan` says what it would run.
 handover *args:
     @tool/handover.py {{args}}

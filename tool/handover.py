@@ -21,16 +21,12 @@ from facts, not from a summary.
 
 1. Refuses unless everything is committed, the branch is pushed, and it merges with main
    without a conflict (it says the command that fixes each).
-2. Plans every step this change reaches, each once: `just piece-check`'s
-   plan at both widths with every test file the change can reach, the end-to-end harness
-   when the app or the server changed, the golden tests and every test that scans all of
-   `lib/` (tool/lib_scans.py) when the app's code or assets changed, and the reached
+2. Plans what `just piece-check` runs for this change, and one step more: the reached
    screen states drawn beside main at 412x915 and 360x640 on contact sheets
    (tool/handover_pictures.py: none when the change touched nothing they are drawn from,
-   main's side kept on this machine, several drawn at once). Never the deliberate breaks:
-   GitHub runs them once a week, and `just prove-guards` on demand. The fast steps come cheapest
-   first, then the frontend test files in parts side by side, then the rest cheapest
-   first (tool/handover_parts.py): a failing test is heard before the pictures end.
+   main's side kept on this machine, several drawn at once). A step piece-check passed
+   while everything it can see was as it is now is kept, not run again
+   (tool/piece_kept.py). GitHub runs every test on the pull request.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
@@ -39,10 +35,8 @@ from facts, not from a summary.
    is rewritten as each step ends; its first line says READY only when every step passed
    on the commit it names (tool/handover_file.py). A second `just handover` on the same
    commit attaches to the run, or returns its result.
-5. The file also says which of GitHub's required checks ran here (tool/github_checks.py):
-   READY is never "GitHub will pass"; the "Guards changed" and "Words added" lines the pull
-   request needs; the words that changed; whether a spec or the owner's feedback file was
-   touched.
+5. The file also gives the "Guards changed" and "Words added" lines the pull request
+   needs, the words that changed, and whether a spec file was touched.
 
 Exit 0 only when READY, 1 when FAILED or STOPPED, 3 while the slow steps still run in the
 background (hand back; a reviewer starts from the file once it says READY, or from
@@ -59,23 +53,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
-import handover_parts  # noqa: E402
 import handover_pictures  # noqa: E402
 import handover_run  # noqa: E402
 import handover_target  # noqa: E402
-import heavy  # noqa: E402
-import pub_flag  # noqa: E402
+import piece_kept  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
-from handover_file import FAILED, RUNNING, SKIPPED, WAITING  # noqa: E402
-
-# What the harness and the golden tests cost, in seconds (the medians of 37 hand-overs,
-# 22-29 Nov 2026; the pictures: handover_pictures.seconds): said before anything runs,
-# and the order.
-HARNESS_SECONDS = 220
-GOLDEN_SECONDS = 120
-HARNESS_FOR = ("frontend/lib/", "backend/apps/", "backend/config/", "contract_samples/")
-# A change under these can change a golden picture or fail a scan of all of lib/.
-APP_CODE = ("frontend/lib/", "frontend/assets/")
+from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
 
 
 def tool(name: str):
@@ -149,96 +132,52 @@ def not_ready() -> list[str]:
 # ---- 2. the checks ---------------------------------------------------------------
 
 
-def steps_for(changed: list[str], piece) -> list[tuple[str, str, list[str]]]:
-    # every test file the change can reach, however far: READY says they all ran
-    steps = piece.plan(changed, everything=True, screens=True, both_widths=True)
-    if any(name.startswith(HARNESS_FOR) for name in changed):
-        steps.append(("the end-to-end harness", ".", ["just", "test-harness"]))
-    # Imports do not lead to every picture test or to a scan of all of lib/, and
-    # GitHub runs both: a change to the app's code or assets runs them here too.
-    all_tests = ("frontend", ["just", "flutter-test"])
-    everything = any((folder, cmd) == all_tests for _, folder, cmd in steps)
-    if any(name.startswith(APP_CODE) for name in changed) and not everything:
-        steps.append(("the golden tests", "frontend", ["just", "flutter-test-golden"]))
-        scans = tool("lib_scans").whole_lib_tests(ROOT)
-        if scans:
-            steps.append(
-                (
-                    f"{len(scans)} tests that scan all of lib/",
-                    "frontend",
-                    scan_command(scans),
-                )
-            )
-    return steps
-
-
-SCAN_FLAGS = [
-    "--dart-define=ENV=dev",
-    "--exclude-tags",
-    "e2e",
-    "--reporter",
-    "failures-only",
-    # packages already fetched: no second `pub get` and its "newer versions" lines
-    *pub_flag.no_pub_flags(),
-]
-
-
-def scan_command(files: list[str]) -> list[str]:
-    return ["flutter", "test", *SCAN_FLAGS, *files]
-
-
 def guess(what: str, command: list[str], piece) -> int:
-    if "harness" in what:
-        return HARNESS_SECONDS
-    if "tests that scan" in what:
-        files = len(command) - 2 - len(SCAN_FLAGS)
-        return piece.FRONTEND_START + piece.FRONTEND_FILE * files
     if what == handover_file.PICTURES:
         return handover_pictures.seconds(command[6:], command[4])
-    return GOLDEN_SECONDS if "golden" in what else piece.guess(what, command)
+    return piece.guess(what, command)
 
 
-def every_step(
-    changed, piece, states, base, head, slots: int | None = None
-) -> list[tuple[str, str, list[str]]]:
-    """Every step the hand-over runs, each once; the pictures are a step. The frontend
-    test files come in up to `slots` parts (the heavy queue's), ordered first after the
-    fast steps (tool/handover_parts.py)."""
-    steps = steps_for(changed, piece)
+def every_step(changed, piece, states, base, head) -> list[tuple[str, str, list[str]]]:
+    """piece-check's steps and the pictures: the fast ones first, each part cheapest
+    first."""
+    steps = piece.plan(list(changed))
     if states:
         shots = handover_run.state_path(head).parent / "pictures.json"
         draw = [sys.executable, "tool/handover_pictures.py", "--json", str(shots)]
         steps.append((handover_file.PICTURES, ".", [*draw, base, head, *states]))
-    once = {" ".join(c): (what, folder, c) for what, folder, c in steps}
-    dealt = handover_parts.in_parts(list(once.values()), slots or heavy.slot_count())
-    return handover_parts.ordered(
-        dealt, piece.is_fast, lambda s: guess(s[0], s[2], piece)
+    return sorted(
+        steps, key=lambda s: (not piece.is_fast(s[2]), guess(s[0], s[2], piece))
     )
 
 
-def plan_text(state: dict, steps, piece) -> list[str]:
-    fast = [s for s in steps if piece.is_fast(s[2])]
-    slow = [s for s in steps if not piece.is_fast(s[2])]
+def plan_text(state: dict, piece) -> list[str]:
+    todo = [s for s in state["steps"] if s["status"] != PASSED]
 
-    def cost(part) -> str:
-        return piece.minutes(sum(guess(w, c, piece) for w, _, c in part))
+    def cost(part: str) -> str:
+        mine = [s for s in todo if s["part"] == part]
+        took = sum(guess(s["what"], s["command"], piece) for s in mine)
+        return f"{len(mine)} {part} step{'' if len(mine) == 1 else 's'}" + (
+            f" (about {piece.minutes(took)})" if mine else ""
+        )
 
     out = [
         f"handover: {state['branch']} at {state['head'][:9]}, {len(state['changed'])} changed"
         f" files, {state['behind']} commits behind {state['onto']}.",
-        f"handover: {len(fast)} fast steps now (about {cost(fast)}), cheapest first, stopping at"
-        f" the first failure; then {len(slow)} slow steps in the background (about {cost(slow)}).",
+        f"handover: {cost('fast')} now, stopping at the first failure; then {cost('slow')}"
+        f" in the background; {len(state['steps']) - len(todo)} passed already.",
     ]
-    for number, (what, _, command) in enumerate(steps, 1):
-        where = "now" if piece.is_fast(command) else "background"
-        took = piece.minutes(guess(what, command, piece))
-        out.append(f"  {number}. {what}  ({where}, about {took})")
+    for number, step in enumerate(state["steps"], 1):
+        where = "now" if step["part"] == "fast" else "background"
+        took = piece.minutes(guess(step["what"], step["command"], piece))
+        how = f"{where}, about {took}" if step in todo else "passed already"
+        out.append(f"  {number}. {step['what']}  ({how})")
     return out
 
 
-def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
-    """This tip's state: its steps, with what already passed on it kept (and a slow step
-    that failed on it, unless `--again`), and the facts the file says."""
+def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
+    """This tip's state: its steps, with what already passed on its files kept (and a slow
+    step that failed on it, unless `--again`), and the facts the file says."""
     screens, shots_of = tool("piece_screens"), tool("handover_pictures")
     onto, base = base_ref(ROOT), change_base(ROOT) or "HEAD"
     head = git("rev-parse", "HEAD").stdout.strip()
@@ -261,11 +200,12 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path, list]:
         "pictures": None,
     }
     before, again = handover_run.load(path), "--again" in argv
-    state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again)
+    kept = piece_kept.Kept(ROOT)
+    state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again, kept)
     handover_run.drawn(state, path)
     if "--plan" not in argv:
         state["found"] = handover_file.facts(changed, base)
-    return state, path, steps
+    return state, path
 
 
 def report(state: dict, path: Path, target: Path, said: str) -> int:
@@ -297,7 +237,7 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
             " exit 3 means still running: run it again)."
         )
         return 3
-    print(f"handover: {handover_file.first_line(state, None).split('**: ', 1)[-1]}")
+    print(f"handover: {handover_file.first_line(state).split('**: ', 1)[-1]}")
     return 0 if said == "READY" else 1
 
 
@@ -312,7 +252,7 @@ def fast_failure(state: dict) -> None:
     )
 
 
-def run(state: dict, path: Path, checks, started: float) -> str | None:
+def run(state: dict, path: Path, started: float) -> str | None:
     """The fast steps now, then the slow ones in the background: the verdict when it is
     known already, else None (the background run has started)."""
     said = handover_file.verdict(state)
@@ -321,10 +261,10 @@ def run(state: dict, path: Path, checks, started: float) -> str | None:
         for step in state["steps"]:
             if step["status"] == WAITING:
                 step["status"] = SKIPPED
-        return handover_run.publish(state, path, checks)
-    handover_run.publish(state, path, checks)
-    fast = handover_run.fast_part(state, path, started, checks)
-    said = handover_run.publish(state, path, checks)
+        return handover_run.publish(state, path)
+    handover_run.publish(state, path)
+    fast = handover_run.fast_part(state, path, started)
+    said = handover_run.publish(state, path)
     if fast == "failed":
         fast_failure(state)
     if said != "RUNNING":
@@ -350,14 +290,9 @@ def main(argv: list[str]) -> int:
             print(f" {number}. {problem}\n", file=sys.stderr)
         return 1
     piece = tool("piece_check")
-    state, path, steps = tip_state(argv, piece)
-    print("\n".join(plan_text(state, steps, piece)))
-    gh = tool("github_checks")
-    checks = gh.required_checks(ROOT)
+    state, path = tip_state(argv, piece)
+    print("\n".join(plan_text(state, piece)))
     if "--plan" in argv:
-        would = [{"ok": True, "folder": f, "command": c} for _, f, c in steps]
-        print("\nhandover: if every step passes, of GitHub's required checks:")
-        print("\n".join(gh.table(gh.judge(checks, would))))
         return 0
     target = Path(names[0]).resolve()
     handover_run.add_target(path, target)
@@ -367,21 +302,21 @@ def main(argv: list[str]) -> int:
             f"\nhandover: attached to the background run on this commit (pid {running['pid']})."
         )
         state = handover_run.load(path) or state
-        handover_file.write(state, [target], checks)
+        handover_file.write(state, [target])
     else:
         if running:
             print(
                 f"\nhandover: stopping the run of an older commit ({running['head'][:9]})."
             )
             handover_run.stop(running)
-        said = run(state, path, checks, started)
+        said = run(state, path, started)
         if said is not None:
             return report(state, path, target, said)
     if "--wait" in argv:
         print(
             f"\nhandover: waiting, at most {foreground.left(started):.0f} s more in this call:"
         )
-        said = handover_run.wait(path, started, checks)
+        said = handover_run.wait(path, started)
         state = handover_run.load(path) or state
         return report(state, path, target, said)
     state = handover_run.load(path) or state
