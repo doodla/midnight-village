@@ -32,6 +32,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_tests
 import by_path
 import owner_words
 from brief_docs import DOCS, app_rules, capped
@@ -415,7 +416,7 @@ def tail_part() -> list[str]:
 def code_part(numbers: list[str], widgets: dict, states: list[str]) -> list[str]:
     """The part of a screen's brief made from code: states, parts, files, tests.
     Each list is capped (CODE_CAPS)."""
-    screens, piece = tool("piece_screens"), tool("piece_check")
+    screens = tool("piece_screens")
     mine = [s for s in states if screen_of(s) in numbers]
     owner = screens.owners()
     drawn_by: dict[str, set[str]] = defaultdict(set)
@@ -513,7 +514,7 @@ def code_part(numbers: list[str], widgets: dict, states: list[str]) -> list[str]
         for test in sorted((top / "test").rglob("*_test.dart"))
         if {
             p.resolve()
-            for p in piece.dart_imports(test, top / "lib", "midnight_village")
+            for p in app_tests.dart_imports(test, top / "lib", "midnight_village")
         }
         & targets
     ]
