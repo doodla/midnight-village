@@ -25,7 +25,6 @@ final copiedNights = <RoleId, String>{
       RoleId.values.firstWhere((r) => r.name == copied.toLowerCase()): key,
 };
 
-/// Whom she copied that night.
 String copiedName(RoleId role) =>
     NightRecord(allNights[copiedNights[role]]!()).copiedName!;
 

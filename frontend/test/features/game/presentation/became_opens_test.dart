@@ -47,7 +47,6 @@ Future<(ShellSetup, HeldReplies)> _looked(WidgetTester tester) async {
   return (s, held);
 }
 
-/// Window 2 opens for the table, and her phone reads [me].
 void _windowTwoOpens(ShellSetup s, Map<String, dynamic> me) {
   s.answerMe(me);
   s.ws

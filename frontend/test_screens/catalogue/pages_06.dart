@@ -19,7 +19,6 @@ const _alone = [
 /// alone, and the longest role text.
 const _becameAsleep = [RoleId.villager, RoleId.tanner, RoleId.minion];
 
-/// Copies whose night told them something: a new card, a team.
 const _becameTold = [RoleId.robber, RoleId.werewolf];
 const _asleep = 'nothing to do tonight: the board waits for the day';
 
