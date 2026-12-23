@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const test = require('node:test');
+const vm = require('node:vm');
 const { worker } = require('./fill.cjs');
 
 const md5 = (text) => crypto.createHash('md5').update(text).digest('hex');
@@ -64,4 +65,50 @@ test("it is our worker, filled, never Flutter's stub that removes itself", () =>
 test('a folder that is not a web build, or a template without its places, is refused', () => {
   assert.throws(() => worker(fs.mkdtempSync(path.join(os.tmpdir(), 'fill-'))), /not a web build/);
   assert.throws(() => worker(build(), 'const RESOURCES = {};'), /has no \$\$RESOURCES_MAP/);
+});
+
+// The worker as the browser installs it, over the caches the phone holds: what it downloads.
+async function install(text, { ran, broken = false } = {}) {
+  const handlers = {};
+  const asked = [];
+  const caches = {
+    open: async () => ({ addAll: async (requests) => { asked.push(...requests); } }),
+    match: async (key, { cacheName } = {}) => {
+      if (broken) throw new Error('SecurityError');
+      return ran && key === '/mv-ran-build' && cacheName === 'mv-ran-build' ? { text: async () => ran } : undefined;
+    },
+  };
+  const self = { addEventListener: (name, run) => { handlers[name] = run; }, skipWaiting() {} };
+  class Request { constructor(url, init) { this.url = url; this.cache = init.cache; } }
+  vm.runInNewContext(text, { self, caches, Request, console });
+  let done;
+  handlers.install({ waitUntil: (work) => { done = work; } });
+  await done;
+  return asked;
+}
+
+const CODE = /^main\.dart\./;
+const codeOf = async (text, phone) => (await install(text, phone)).map((r) => r.url).filter((url) => CODE.test(url));
+const both = () => worker(build({ 'main.dart.wasm': 'w', 'main.dart.mjs': 'm' }));
+
+test('an install downloads the code of the build this phone runs, never the other', async () => {
+  assert.deepEqual(await codeOf(both(), { ran: 'wasm' }), ['main.dart.wasm', 'main.dart.mjs']);
+  assert.deepEqual(await codeOf(both(), { ran: 'js' }), ['main.dart.js']);
+});
+
+test('a phone whose build is not known gets both', async () => {
+  const all = ['main.dart.js', 'main.dart.wasm', 'main.dart.mjs'];
+  assert.deepEqual(await codeOf(both()), all);
+  assert.deepEqual(await codeOf(both(), { ran: 'other' }), all);
+  assert.deepEqual(await codeOf(both(), { ran: 'wasm', broken: true }), all);
+});
+
+test('a deploy with no WebAssembly build still gives its code to a phone that ran one', async () => {
+  assert.deepEqual(await codeOf(worker(build()), { ran: 'wasm' }), ['main.dart.js']);
+});
+
+test('the rest of the shell is always in, and a file the phone holds unchanged is not sent again', async () => {
+  const asked = await install(both(), { ran: 'wasm' });
+  assert.deepEqual(asked.map((r) => r.url).filter((url) => !CODE.test(url)), ['index.html', 'flutter_bootstrap.js', 'assets/FontManifest.json']);
+  assert.ok(asked.every((r) => r.cache === 'no-cache'), 'asked of the server each time, answered 304 when unchanged');
 });
