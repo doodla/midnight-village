@@ -162,6 +162,24 @@ class FromTheSources(unittest.TestCase):
             self.assertIn(number, sections, f"no per-screen section for {number}")
 
 
+class TheScreensBrief(unittest.TestCase):
+    def test_a_screens_brief_is_printed_whole_down_to_its_files_and_tests(self):
+        tool = load()
+        self.addCleanup(setattr, tool, "others_in", tool.others_in)
+        tool.others_in = lambda files: {"someone": sorted(files)[:1]}
+        owners = tool.tool("piece_screens").owners()
+        widget, path = next(
+            (name, path)
+            for name, paths in sorted(owners.items())
+            for path in paths
+            if "/features/" in path
+        )
+        text = tool.screen_brief("09", ["09"], {"09-vote": [widget]})
+        self.assertIn(path, text)
+        for part in ("## Catalogue states (1)", "## Tests", "someone:", "## Handing"):
+            self.assertIn(part, text)
+
+
 class EverydayNames(unittest.TestCase):
     """`just brief lobby` once found nothing: a builder says what the owner says."""
 

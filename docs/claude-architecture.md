@@ -260,7 +260,7 @@ passes (`.claude/guardrails/tests/test_review_limit.py`).
 
 **The owner's words are not in the repository (it is public).** His play reports are a private page; the lead keeps a
 git-ignored copy, `.claude/lead/owner-feedback.md`, in the main checkout. A worktree under `.claude/worktrees/` finds it
-through `git rev-parse --git-common-dir` (`tool/owner_words.py`), and `just brief <screen>` prints that screen's lines from it,
+through `git rev-parse --git-common-dir` (`tool/owner_words.py`), and `just brief <screen>` (`test_brief.py` prints one whole) prints that screen's lines from it,
 or says in one line that there is no copy and carries on (`.claude/guardrails/tests/test_owner_words.py`). A spec, skill, agent or
 doc keeps each rule in plain words, with no quote of his.
 
