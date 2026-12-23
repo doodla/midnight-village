@@ -39,7 +39,7 @@ are not buttons). The room the smaller type freed is **not** used yet: a design 
 ## The rules that changed with it
 
 - Reading floor: body and names 14, labels 12: `ReadingFloor.act` and
-  `.caption` in `frontend/lib/design_system/layout/space.dart`, `frontend/CLAUDE.md`, `first-time-play.md` copy rule 7, and the
+  `.caption` in `frontend/lib/design_system/layout/space.dart`, `frontend/docs/app-rules.md`, `first-time-play.md` copy rule 7, and the
   gallery's check (`frontend/test_screens/reading_floor.dart`, `just screens strict`). Nothing else was weakened:
   contrast (7:1), full ink for true words, no uppercase micro-labels, one amber fill and every name whole
   stay.

@@ -24,11 +24,8 @@ from brief_docs import DOCS, app_rules, capped
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 600
 
-APP = "frontend/CLAUDE.md"
 APP_RULES = "frontend/docs/app-rules.md"
-GAME = "frontend/lib/features/game/README.md"
 KIT = "frontend/lib/design_system/README.md"
-SERVER = "backend/CLAUDE.md"
 MODELS = "docs/dev/models/README.md"
 LOBBY_MODEL = "docs/dev/models/phone/lobby/README.md"
 ARCH = "docs/claude-architecture.md"
@@ -64,6 +61,7 @@ AREAS: dict[str, dict] = {
             (LOBBY_MODEL, "section", "The rules the host can rely on"),
             (LOBBY_MODEL, "see", "How the gaps closed"),
         ],
+        "app_rules": True,
     },
     "outbox": {
         "what": "The game on the phone: every tap through the one Outbox, the "
@@ -90,6 +88,7 @@ AREAS: dict[str, dict] = {
             (APP_RULES, "section", "Requests"),
             (MODELS, "section", "When"),
         ],
+        "app_rules": True,
     },
     "design-system": {
         "what": "The kit every screen is built from: the primitives, the skin, "

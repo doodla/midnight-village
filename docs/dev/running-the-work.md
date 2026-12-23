@@ -45,8 +45,6 @@ Every required check runs on GitHub (`docs/claude-architecture.md`, "GitHub: the
 - A red check is read, not re-run: find the cause (the job's log, the uploaded pictures) and
   fix it. A job is re-run at most once, and only after saying why it is believed flaky; a
   second red is a cause to find.
-- Editing a pull request's description reruns no test: only the light check `PR description` runs again.
-  It judges the description (guard lines, words added).
 - **A check added to the wall is a settings change only the owner can make** (this repo's agents get a
   403 on rulesets). `docs/dev/main-ruleset.json` and `docs/dev/rulesets/spec-branches.json` say what it
   should be. Either: repo Settings, Rules, Rulesets, "main is the wall", under "Require status checks to
@@ -100,6 +98,4 @@ When they run: their descriptions. Their top issues are fixed or answered in one
 ## The owner
 
 What needs the owner's eyes or a decision goes on the owner's board (`docs/dev/owner-board.md`).
-Their reports from the live app live on the private page; the lead keeps a local copy at
-`.claude/lead/owner-feedback.md` in the main checkout (git-ignored, never in the public repository).
-`just brief <screen>` prints a screen's lines from it, and says so when it is not there.
+Their reports from the live app: `docs/claude-architecture.md`, "The owner's words and the lead's notes".

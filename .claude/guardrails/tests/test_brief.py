@@ -288,9 +288,7 @@ class Areas(unittest.TestCase):
                 self.assertTrue((REPO / area["model"]).is_dir(), name)
 
     def test_a_bullet_is_printed_whole_and_a_section_stops_at_the_next(self):
-        _line, bullet = self.areas.rule_text(
-            "frontend/CLAUDE.md", "bullet", "No waits."
-        )
+        _line, bullet = self.areas.rule_text("backend/CLAUDE.md", "bullet", "No waits")
         self.assertIn("never", bullet)
         self.assertEqual(bullet.count("- **"), 1)
         _, section = self.areas.rule_text(
@@ -347,11 +345,17 @@ class TheAppsRules(unittest.TestCase):
         for where in ("just look", "just copy-page", "contract_samples/"):
             self.assertIn(where, text)
 
-    def test_the_design_system_and_copy_briefs_quote_every_rule_once(self):
-        for name in ("design-system", "copy"):
+    def test_every_brief_for_the_apps_code_quotes_every_rule_once(self):
+        app = [
+            name
+            for name, area in self.areas.AREAS.items()
+            if any(f.startswith("frontend/lib/") for f in area["files"])
+        ]
+        self.assertIn("lobby-queue", app)
+        for name in app:
             text = self.areas.brief(name, None, code=False)
             self.carries_every_rule(text, f"brief {name}")
-        self.assertEqual(text.count("A change that adds words says why"), 1)
+            self.assertEqual(text.count("A change that adds words says why"), 1, name)
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - `backend/apps/core/`: lobby settings accept unknown keys (unchecked).
 - `backend/apps/onuw/`: no transition table for the phases (unchecked).
 - `docs/dev/models/README.md`: the models are not run in CI.
-- `tool/brief_areas.py`: the models brief prints the whole models README; `GAME` is unused.
+- `tool/brief_areas.py`: the models brief prints the whole models README.
 - `tool/handover.py`: it does not refuse a wrong branch name (unchecked).
 - Local tests are not shuffled (unchecked).
 - `.claude/hooks/git/pre-commit`: the commit gate's timeout counts time waiting in the queue (unchecked).

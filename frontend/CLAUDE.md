@@ -1,8 +1,7 @@
 # Frontend: Midnight Village
 
 Flutter (web, iOS, Android), Riverpod with code generation, GoRouter. Start with
-`just brief <screen>` or `just brief <area>`: it prints the spec, the owner's words, the rules
-of the parts you touch, the files and the tests.
+`just brief <screen or area>`.
 
 ## Commands
 
@@ -15,11 +14,6 @@ just gen                            # Run code generation
 just gen-check                      # Fail when the committed generated code is not what `just gen` makes now (about 50 s: GitHub runs ...
 just look <state> [width] [height]  # ONE screen state at a real phone's size and full resolution, main beside this change, with the ...
 just screens [width] [mode]         # Renders the catalogue in test_screens/ at 390x844 (2x) to build/screens/, each next to its mock in ...
-just contact-sheet [folder] [out]   # One image of every screen `just screens` rendered (about 240 px wide each, name under it): view ...
-just test-harness                   # Boot the real backend harness, replay the reference games through it (API runner: all of them; UI ...
-just record-assets                  # Record the bundled files as the last release's (tool/release_assets.json): run it deliberately when ...
-just check-release                  # A web build with no --dart-define must not contain the /debug toolbar
-just skin-art                       # Regenerate Shadow paper's art in assets/skins/ from docs/design/art/ (resized).
 just flutter-golden-update          # Update the golden baselines in test/design_system/goldens/ (Linux only)
 ```
 <!-- end generated -->
@@ -31,10 +25,7 @@ just flutter-golden-update          # Update the golden baselines in test/design
 - **Goldens are Linux only** (`frontend/dart_test.yaml` skips them elsewhere); CI is the source of truth.
 - **`MockHttpClient`** lives in `frontend/integration_test/helpers/` (the web integration build cannot
   import out of its root); `frontend/test/helpers/mock_http_client.dart` re-exports it.
-- **A native release build needs `PUBLIC_ORIGIN`** (the web app's https origin): without it
-  there is no QR code and no Share, so `frontend/tool/build_android.sh` stops and says what to pass
-  (`just build-android`). The release keystore in `frontend/android/release-key/` is PUBLIC by the
-  owner's decision (its README says why and how to replace it).
+- **The release keystore in `frontend/android/release-key/` is public** by the owner's decision (its README says why).
 - **The scanner is behind `CodeScanner`**: a test or a gallery picture brings its own
   (`frontend/test/helpers/fake_code_scanner.dart`, `TableSetup.pump(scanner:)`), never the plugin.
 - **An app left open renews itself, assets are held to the last release, a tool reuses the web
@@ -46,31 +37,10 @@ Built from `contract_samples/` and checked (`frontend/test/helpers/contract/READ
 `fixture_sources_test.dart` fails a way around it). After a payload change: `just samples`,
 then fix the fixtures that fail.
 
-## The app's rules (one line each; the long form: `frontend/docs/app-rules.md`)
+## The app's rules
 
-- **The server decides.** Screens show what `/me/` says; `screenFor` is the one server-state to
-  screen table; the only local inputs are `LocalSteps`.
-- **Taps change what others can see at once, never on the response**, through the one `Outbox`;
-  a choose is never sent twice for a turn.
-- **Every request a player's tap makes goes through `playerRequest`**, and the tapped control
-  shows it (`Pending`); a write outside it does not build. ("Requests")
-- **Every place the app waits is `Waiting`**, in the frame of the screen it waits for; lost is
-  the lantern out (`LostSign`), a refusal one quiet line (`Notice`). ("Waits")
-- **A screen's main action never sits silently disabled**: `.locked(onLockedTap:)`,
-  `.waiting(reason:)`, or a label that says what to do (`main_button_rule_test.dart`). ("Main buttons")
-- **Every fetch a screen depends on heals**: retried with backoff or polled until its reason ends
-  (`frontend/lib/core/healing/`).
-- **No waits.** Nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote"
-  is never locked.
-- **Words**: every player-facing string is in `frontend/lib/design_system/copy/`, none in widgets;
-  a spec names a copy key, never the words; a change that adds words says why in its pull request.
-- **Names are never cut**: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.
-- **Reading floor** (`docs/design/type-audit.md`): body and names 14, labels 12, 7:1 contrast,
-  one amber fill per screen, a selection is lift plus outline.
-- **One look, two dresses; values from the skin**: build from `frontend/lib/design_system/primitives/`,
-  read `context.skin`, `Space`, `Motion`; no literals (`type_guard_test.dart`, `raw_values_test.dart`). ("The dress")
-- **Secrets are held, not tapped**: `HoldToReveal` and `HeldFace`; nothing vibrates on a card.
-- **Information a player asks for opens as a sheet from the bottom edge** (`showSkinSheet`).
+`frontend/docs/app-rules.md`; `just brief` quotes every one of them. For an edit made without a brief, look
+up the thing you touch there first.
 
 ## Screens
 

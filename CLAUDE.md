@@ -31,11 +31,9 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
   would friends notice the protection, or only the friction?
 - Few words on screen; elements do the job; teach a gesture once by doing it, then never again. A player's name is never truncated.
 - A look ("skin") is a complete design with its own layouts and original art, never a recolour or filter. One look today: Shadow paper.
-- A screen is judged by eye: `just handover` draws every state you changed beside main on contact sheets; hand them over.
-- The owner plays the live app; `just brief <screen>` quotes what they said about yours.
+- A screen is judged by eye, on the contact sheets `just handover` draws beside main.
 - Fix the cause as a mechanism, not the instance.
-- Test fixtures come only from `contract_samples/`; after a payload change run `just samples` and review the diff.
-- The server is LIVE: every push migrates the shared database (rules: `backend/CLAUDE.md`, "Deploy-safe changes").
+- The server is LIVE: every push migrates the shared database (rules: `docs/dev/deploy-vercel.md`, "Deploy-safe changes").
   Do not touch the owner's Vercel, Neon or Redis accounts;
   ask before generating large batches of art.
 
@@ -48,8 +46,6 @@ just piece-check [args]  # While building: the fast checks and only the tests th
 just handover [args]     # LAST, and the only way to hand a piece over.
 just check               # Every fast check GitHub's Backend Checks runs first. Steps: check-backend, lint-tools, copy_page --check-spec, check_instruction_links, check_file_sizes, astral_only, doc_lines, root_recipes, context_budget, gen_docs.
 just test [args]         # Run backend tests, then the .claude/ guardrail tests.
-just flutter-test        # Run Flutter tests
-just samples             # Re-record contract_samples/ from the real server (see backend/tests/README.md)
 just gate-full [blocks]  # Every required GitHub check that can run here, on demand (minutes); it ends by naming the ones only ...
 just heavy [args]        # The queue every heavy command goes through.
 ```
