@@ -79,6 +79,7 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.prompt,
     required this.face,
     this.told = false,
+    this.became = false,
     required this.countdown,
     required this.onChoose,
     this.onKeep,
@@ -106,13 +107,19 @@ class NightBoard extends ConsumerStatefulWidget {
   /// What "You" shows while held.
   final FaceContent face;
 
-  /// [face] holds a result to read (`NightReport.readsOn`). When it
+  /// [face] holds a result to read (`NightReport.toldOn`). When it
   /// turns true on the same turn (the answer to Choose brought it, or the
   /// view the board is kept on at the window's close), the face opens by
   /// itself, once, as a held one shows; the first touch anywhere (or Back)
   /// puts it away. Held again, "You" shows it as before. A board built with
   /// the result already there never opens it.
   final bool told;
+
+  /// [face] is the role the Doppelganger copied (`NightReport.became`). When
+  /// it turns true on a board already up, the face opens by itself as for
+  /// [told], whatever the turn: her look's answer arms her follow-up too, and
+  /// a look that timed out comes with the next window.
+  final bool became;
 
   /// Told whether the board has a reason to stay up when the table moves
   /// on: a result is open (or the finger that put it away is still down),
@@ -221,7 +228,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
       _sent = _usedUp(widget.prompt);
       _failed = false;
       _awaiting = false;
-      _opened = false;
+      // Her look's answer and her follow-up's turn come one after the other:
+      // the new turn arms the board under the face she is reading.
+      if (old.prompt.stage != widget.prompt.stage) _opened = false;
     } else {
       // The server counted a choose this board did not send.
       _sent ??= _usedUp(widget.prompt);
@@ -229,6 +238,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
         _opened = true;
         _awaiting = false;
       }
+    }
+    if (widget.became && !old.became) {
+      _opened = true;
+      _awaiting = false;
     }
   }
 

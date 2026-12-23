@@ -177,6 +177,75 @@ void main() {
       });
     }
 
+    for (final night in _nights((r) => r.isDoppelganger && r.copy != null)) {
+      test('$night: her own card is the role she copied over her strip, as '
+          'the end board draws it', () {
+        final you = _story(night).cardAt(NightStory.youRef);
+        expect(you.role, RoleId.doppelganger);
+        expect(you.face?.canonical, _record(night).copiedRole);
+      });
+    }
+
+    test('one whose copy did nothing else reads that she became the role', () {
+      final quiet = _nights(
+        (r) => r.isDoppelganger && r.copy != null && r.acts.isEmpty,
+      );
+      for (final night in quiet) {
+        final record = _record(night);
+        expect(
+          _story(night).line.text,
+          'You copied ${record.copiedName} and became the '
+          '${record.copiedRole}.',
+          reason: night,
+        );
+      }
+    });
+
+    test('one who copied the Insomniac: still her card plays as the '
+        'Insomniac, or the card she has now by its own name', () {
+      final night = _nights(
+        (r) => r.isDoppelganger && _acts(r, 'insomniac'),
+      ).first;
+      Map<String, dynamic> endingAs(String role) {
+        final me = allNights[night]!();
+        for (final e in (me['night_results'] as List).cast<Map>()) {
+          if (e['action_type'] == 'insomniac') {
+            (e['revealed_info'] as Map)['current_role'] = role;
+          }
+        }
+        return me;
+      }
+
+      final name = _record(night).copiedName;
+      NightStory story(String role) =>
+          NightStory.of(NightReport.fromMe(endingAs(role)));
+      StoryCard now(NightStory s) =>
+          _othersOf(s).singleWhere((c) => c.who == StoryWho.now);
+
+      final kept = story('Doppelganger');
+      expect(kept.line.text, 'You copied $name; you are still the Insomniac.');
+      expect(now(kept).face, RoleId.insomniac);
+      expect(now(kept).role, RoleId.doppelganger);
+
+      final moved = story('Seer');
+      expect(moved.line.text, 'You copied $name; you are now the Seer.');
+      expect(now(moved).face, RoleId.seer);
+      expect(now(moved).role, RoleId.seer);
+    });
+
+    test('no other card in any night has a face that is not its role', () {
+      for (final night in allNights.keys) {
+        final story = _story(night);
+        for (final c in _othersOf(story)) {
+          if (c.who == StoryWho.now) continue;
+          expect(c.face, c.role, reason: '$night: $c');
+        }
+        if (_record(night).isDoppelganger) continue;
+        final you = story.cardAt(NightStory.youRef);
+        expect(you.face, you.role, reason: night);
+      }
+    });
+
     test(
       'one whose look timed out has the story of the copy the server made',
       () {

@@ -25,8 +25,17 @@ abstract final class NightStoryCopy {
   static const masons = Template('You and {names} are the Masons.');
   static const onlyMason = Words._('You are the only Mason.');
 
-  /// The Doppelganger's: what she copied, then what her copy did at once.
-  static const copied = Template('You copied {copied}, the {role}.');
+  /// The Doppelganger's: what she became, or what her copy did at once.
+  static const copied = Template('You copied {copied} and became the {role}.');
+
+  /// Hers when she copied the Insomniac, who looks last: her card is still
+  /// the one that plays as the Insomniac, or another by now.
+  static const copiedStill = Template(
+    'You copied {copied}; you are still the {role}.',
+  );
+  static const copiedNow = Template(
+    'You copied {copied}; you are now the {role}.',
+  );
   static const copiedSaw = Template(
     "You copied {copied}, then saw {name}'s card.",
   );

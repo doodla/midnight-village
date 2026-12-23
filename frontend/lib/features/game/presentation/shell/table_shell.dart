@@ -121,14 +121,12 @@ class _TableShellState extends ConsumerState<TableShell>
     if (me.gameId != board.gameId || me.playerId != board.playerId) {
       return null;
     }
-    final sameTurn =
-        me.inWindow &&
-        me.prompt?.stage == turn.stage &&
-        me.prompt?.turn == turn.turn;
+    // Her follow-up is a new turn of the same window: the live board's own.
+    final sameWindow = me.inWindow && me.prompt?.stage == turn.stage;
     final kept = board.withNightOf(me);
     return switch (shown.screen) {
-      AppScreen.yourCard || AppScreen.nightBoard when sameTurn => null,
-      AppScreen.talk when sameTurn => kept,
+      AppScreen.yourCard || AppScreen.nightBoard when sameWindow => null,
+      AppScreen.talk when sameWindow => kept,
       AppScreen.yourCard ||
       AppScreen.nightBoard ||
       AppScreen.talk when kept.report.readsOn(turn) => kept,

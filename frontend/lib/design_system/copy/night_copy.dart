@@ -34,7 +34,8 @@ abstract final class NightCopy {
 
   // Picking "You" alone is passing, and the button says what passing is for
   // this role. The Robber alone keeps a card; the Drunk who passes is still
-  // swapped (the server's seeded swap), so he asks the server to choose.
+  // swapped and the Doppelganger still copies (the server's seeded pick), so
+  // they ask the server to choose.
   static const skip = Words._('Skip');
 
   /// The fallback button words, for a prompt with nothing to say better
@@ -88,6 +89,9 @@ abstract final class NightCopy {
   static const drunkTitle = Words._('Swap with a center card');
   static const loneWerewolfTitle = Words._('See 1 center card');
   static const doppelgangerTitle = Words._("Copy a player's role");
+
+  /// The tag over the role a Doppelganger copied, on the card it is now.
+  static const youAreNow = Words._('You are now');
 
   // The window-1 page.
   static const copied = Template('You copied {name}.');

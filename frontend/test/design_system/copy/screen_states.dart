@@ -42,14 +42,10 @@ final _saw = <String, List<Object>>{
   'Chose, nothing happened': [SawCopy.didNothing],
 };
 
-/// Every window-1 page a phone carries into window 2 and the talk: slept,
-/// copied, or copied and then a one-line result.
+/// Every window-1 page a phone that copied nobody carries into window 2.
 final _windowOne = <String, List<Object>>{
   'slept': [NightCopy.slept],
   'copied nothing': [SawCopy.didNothing],
-  'copied': [NightCopy.copied],
-  for (final MapEntry(:key, :value) in _saw.entries)
-    if (value.length == 1) 'copied, then $key': [NightCopy.copied, ...value],
 };
 
 /// The team a role is told when it wakes, drawn as the end board's cards at
@@ -74,17 +70,35 @@ List<Object> _teamInstruction(String role) => [
     _promptOf(role).instruction,
 ];
 
+/// The prompt a copy of [role] brings: the role's own, or nothing to choose.
+NightPrompt _followUpOf(RoleId role) => NightPrompt.values.firstWhere(
+  (prompt) => prompt.kind == role.name,
+  orElse: () => _promptOf('villager'),
+);
+
 /// "You" on the board, with the board's title (the prompt's): each prompt's
-/// instruction, the Doppelganger's page once her copy is back, and window
-/// 2's second page under any prompt's title.
+/// instruction, the role a Doppelganger became (its card, then its result),
+/// and window 2's second page under any prompt's title.
 final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     prompt.name: (prompt, [prompt.instruction]),
-  for (final followUp in NightPrompt.values)
-    'copied, then ${followUp.name}': (
-      followUp,
-      [NightCopy.copied, followUp.instruction],
+  for (final (role, lines) in _roleTexts())
+    'became ${role.displayName}': (
+      _followUpOf(role),
+      [NightCopy.youAreNow, for (final l in lines) l.text, NightCopy.copied],
     ),
+  for (final MapEntry(:key, :value) in _saw.entries)
+    'became, then $key': (_promptOf('villager'), [...value, NightCopy.copied]),
+  'became Minion, told': (
+    _promptOf('villager'),
+    [
+      NightCopy.werewolves,
+      NightCopy.youAreNow,
+      RoleCopy.winsLabel,
+      RoleCopy.minionWins,
+      NightCopy.copied,
+    ],
+  ),
   for (final prompt in NightPrompt.values)
     for (final MapEntry(:key, :value) in _windowOne.entries)
       'window 2 page 2, $key, ${prompt.name}': (prompt, value),
@@ -132,6 +146,8 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.minionOne,
     NightStoryCopy.onlyMason,
     NightStoryCopy.copied,
+    NightStoryCopy.copiedStill,
+    NightStoryCopy.copiedNow,
     NightStoryCopy.copiedSaw,
     NightStoryCopy.copiedCenter,
     NightStoryCopy.copiedTook,

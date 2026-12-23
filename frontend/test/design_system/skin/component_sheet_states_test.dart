@@ -32,7 +32,7 @@ void main() {
     ComponentPage.talkDoppelganger: [
       'You copied Ben, then saw 2 center cards.',
     ],
-    ComponentPage.actionFollowUpHeld: ['You copied Ben.', NightCopy.seer],
+    ComponentPage.actionFollowUpHeld: [NightCopy.youAreNow, 'You copied Ben.'],
     ComponentPage.voteLocked: [VoteCopy.voted],
   };
   for (final MapEntry(key: page, value: words) in shows.entries) {

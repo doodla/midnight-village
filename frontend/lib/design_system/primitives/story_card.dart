@@ -22,16 +22,21 @@ class StoryCardFace extends StatelessWidget {
     super.key,
     required this.label,
     required this.role,
+    RoleId? face,
     required this.width,
     required this.windowHeight,
     required this.headerHeight,
     required this.stripHeight,
-  });
+  }) : face = face ?? role;
 
   final String label;
 
-  /// The role shown; null: face down.
+  /// The role on the strip; null: face down.
   final RoleId? role;
+
+  /// The role in the portrait, and the team its paper is for: [role]'s, but
+  /// for a Doppelganger's card, which shows the role she copied.
+  final RoleId? face;
 
   /// The card's width; the window is [inset] in from each side.
   final double width;
@@ -49,7 +54,7 @@ class StoryCardFace extends StatelessWidget {
   static double heightOf(double window, double header, double strip) =>
       header + window + strip;
 
-  bool get _red => role?.team == TeamId.werewolf;
+  bool get _red => face?.team == TeamId.werewolf;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +81,7 @@ class StoryCardFace extends StatelessWidget {
             context.cardBack,
             inset: CardBackScope.of(context).frameInset,
           )
-        : ArtPicture(context.roleArt(up));
+        : ArtPicture(context.roleArt(face!));
     return ExcludeSemantics(
       child: DecoratedBox(
         decoration: ShapeDecoration(

@@ -1,0 +1,153 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/finger.dart';
+import '../../../helpers/game_events.dart';
+import '../../../helpers/mock_http_client.dart' show HeldReplies;
+import '../../../helpers/shell_setup.dart';
+
+/// The Doppelganger's look comes back: the role she is now opens on the
+/// board by itself, once, whichever way the news reaches her phone.
+
+const _look = 'me_choose_prompt_doppelganger_look';
+const _followUp = 'me_choose_doppelganger_followup';
+const _windowTwo = 'me_window_2_doppelganger_acted';
+
+Finder get _held => find.byType(HeldFace);
+
+Finder get _youAreNow =>
+    find.descendant(of: _held, matching: find.text(NightCopy.youAreNow));
+
+NightBoard _board(WidgetTester tester) =>
+    tester.widget<NightBoard>(find.byType(NightBoard));
+
+Future<ShellSetup> _at(WidgetTester tester, Map<String, dynamic> me) async {
+  final s = await ShellSetup.pump(tester, me, learned: Cue.values.toSet());
+  await s.settle(tester);
+  return s;
+}
+
+/// Her board with the look sent, its answer held.
+Future<(ShellSetup, HeldReplies)> _looked(WidgetTester tester) async {
+  final s = await _at(tester, recordedMe(_look));
+  s.answerPost('/action/', 'game/choose_submitted_doppelganger_look');
+  final held = s.http.hold(
+    method: 'POST',
+    path: '/onuw/games/${s.gameId}/action/',
+  );
+  await pressLikeAFinger(tester, find.text('Ben').last);
+  await tester.pump();
+  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await tester.pump();
+  return (s, held);
+}
+
+/// Window 2 opens for the table, and her phone reads [me].
+void _windowTwoOpens(ShellSetup s, Map<String, dynamic> me) {
+  s.answerMe(me);
+  s.ws
+    ..addServerEvent(ContractSamples.map('ws/game/night_window_2_doppelganger'))
+    ..addServerEvent(GameEvents.ownView(me));
+}
+
+/// Window 2 with her look back and no follow-up result: a look that closed
+/// window 1, or one the server made for her when the time ran out.
+Map<String, dynamic> _windowTwoAfterLook() {
+  final me = recordedMe(_windowTwo);
+  me['night_results'] = [(me['night_results'] as List).first];
+  return me;
+}
+
+Future<void> _touch(WidgetTester tester, ShellSetup s) async {
+  await pressAtLikeAFinger(tester, const Offset(10, 300));
+  await s.settle(tester);
+}
+
+void main() {
+  testWidgets('the look answered: "You are now" is up over her live '
+      'follow-up, whose clock still runs; a touch puts it away for good', (
+    tester,
+  ) async {
+    final (s, held) = await _looked(tester);
+    expect(_held, findsNothing);
+    s.answerMe(recordedMe(_followUp));
+    held.releaseAll();
+    await s.settle(tester);
+    expect(_youAreNow, findsOneWidget);
+    expect(_board(tester).prompt.turn, 1, reason: 'her follow-up is armed');
+    expect(_board(tester).countdown?.secondsNow, isNot(0));
+
+    await _touch(tester, s);
+    expect(_held, findsNothing);
+    expect(s.posts('/action/'), 1, reason: 'the touch chose nothing');
+    await tester.pump(const Duration(seconds: 3));
+    await s.settle(tester);
+    expect(_held, findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('a reconnect reads her view before the answer comes: it opens '
+      'once and stays', (tester) async {
+    final (s, held) = await _looked(tester);
+    s
+      ..answerMe(recordedMe(_followUp))
+      ..socket(connected: false)
+      ..socket(connected: true);
+    await s.settle(tester);
+    expect(_youAreNow, findsOneWidget);
+    held.releaseAll();
+    await s.settle(tester);
+    expect(_youAreNow, findsOneWidget);
+    await _touch(tester, s);
+    expect(_held, findsNothing);
+    await s.close(tester);
+  });
+
+  for (final chose in [true, false]) {
+    testWidgets(
+      '${chose ? 'a look that closes the window' : 'the time ran '
+                'out and the server looked for her'}: it opens and window 2 waits '
+      'for her touch, then does not open it again',
+      (tester) async {
+        final ShellSetup s;
+        if (chose) {
+          final (looked, held) = await _looked(tester);
+          s = looked;
+          _windowTwoOpens(s, _windowTwoAfterLook());
+          held.releaseAll();
+        } else {
+          s = await _at(tester, recordedMe(_look));
+          _windowTwoOpens(s, _windowTwoAfterLook());
+        }
+        await s.settle(tester);
+        await tester.pump(const Duration(seconds: 3));
+        await s.settle(tester);
+        expect(_youAreNow, findsOneWidget);
+        await _touch(tester, s);
+        expect(_board(tester).prompt.window, 2);
+        expect(_held, findsNothing);
+        await tester.pump(const Duration(seconds: 3));
+        await s.settle(tester);
+        expect(_held, findsNothing);
+        await s.close(tester);
+      },
+    );
+  }
+
+  for (final name in [_followUp, _windowTwo]) {
+    testWidgets('a phone that comes back at $name does not open it', (
+      tester,
+    ) async {
+      final s = await _at(tester, recordedMe(name));
+      await tester.pump(const Duration(seconds: 3));
+      await s.settle(tester);
+      expect(_held, findsNothing);
+      await s.close(tester);
+    });
+  }
+}

@@ -29,6 +29,7 @@ class RoleRules extends StatelessWidget {
     super.key,
     required this.body,
     this.compact = false,
+    this.only,
   });
 
   final RoleText text;
@@ -36,6 +37,9 @@ class RoleRules extends StatelessWidget {
 
   /// Closer rows, for a card short of room (the held face's compact step).
   final bool compact;
+
+  /// One row alone, for a small row that says which role this is.
+  final RolePart? only;
 
   /// Every label the column may hold: the column is as wide as the widest,
   /// so it is the same on every role's card.
@@ -65,8 +69,9 @@ class RoleRules extends StatelessWidget {
               scaler.scale(label.fontSize!) * (label.height ?? 1)) /
           2,
     );
+    final parts = [?only, if (only == null) ...text.parts];
     final widest = {
-      for (final part in text.parts)
+      for (final part in parts)
         for (final line in part.lines) ...line.split(' '),
     }.map((word) => _width(context, word, body, scaler)).reduce(math.max);
     return LayoutBuilder(
@@ -76,7 +81,7 @@ class RoleRules extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final (i, part) in text.parts.indexed)
+            for (final (i, part) in parts.indexed)
               Padding(
                 padding: EdgeInsets.only(
                   top: i == 0 ? 0 : (compact ? Space.xs : Space.sm),
@@ -97,10 +102,11 @@ class RoleRules extends StatelessWidget {
                   ),
                 ),
               ),
-            Padding(
-              padding: EdgeInsets.only(top: compact ? Space.sm : Space.md),
-              child: BalancedText(RoleCopy.shared, style: body),
-            ),
+            if (only == null)
+              Padding(
+                padding: EdgeInsets.only(top: compact ? Space.sm : Space.md),
+                child: BalancedText(RoleCopy.shared, style: body),
+              ),
           ],
         );
       },

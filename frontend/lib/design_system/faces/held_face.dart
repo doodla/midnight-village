@@ -337,15 +337,28 @@ class _PageRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: Space.xxs,
               children: [
-                if (page.name case final name?)
-                  FitLine(
-                    name,
+                if (page.name != null)
+                  RoleHead(
+                    name: page.name,
+                    tag: page.tag,
+                    team: page.team,
                     style: type.heading.copyWith(color: ground.text),
                   ),
-                // Beside the small portrait: wraps between words, never
-                // inside one ("Dealt: Doppelganger" at large text).
-                for (final line in page.lines)
-                  FitWords(line, style: type.body.copyWith(color: ground.text)),
+                if ((page.rules, page.wins) case (final rules?, final wins?))
+                  RoleRules(
+                    rules,
+                    body: type.body.copyWith(color: ground.text),
+                    compact: true,
+                    only: wins,
+                  )
+                else
+                  // Beside the small portrait: wraps between words, never
+                  // inside one ("Dealt: Doppelganger" at large text).
+                  for (final line in page.lines)
+                    FitWords(
+                      line,
+                      style: type.body.copyWith(color: ground.text),
+                    ),
               ],
             ),
           ),

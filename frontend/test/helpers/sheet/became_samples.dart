@@ -1,0 +1,92 @@
+import 'package:midnight_village/design_system/faces/face_content.dart';
+import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/models/role.dart';
+
+import '../contract/contract_shape.dart';
+import 'night_record.dart';
+import 'sheet_data.dart';
+import 'story_samples.dart';
+
+// The Doppelganger's nights by the role she copied, for "You" on the night
+// board. What the night told her is always a recorded talk's own entries
+// (story_samples.dart). Her board after a look is recorded for a copied Seer
+// and Minion only, so the rest are a recorded board of hers with those
+// entries and the prompt recorded for the copied role (or the recorded one
+// with nothing to choose); each is checked against the contract's shape. Its
+// `role_acting_as` stays the recorded one: the app does not read it.
+
+/// Each copied role, to the recorded talk of a night she copied it.
+final copiedNights = <RoleId, String>{
+  for (final MapEntry(:key, value: me) in allNights.entries)
+    if (NightRecord(me()) case NightRecord(
+      isDoppelganger: true,
+      copiedRole: final copied?,
+    ))
+      RoleId.values.firstWhere((r) => r.name == copied.toLowerCase()): key,
+};
+
+/// Whom she copied that night.
+String copiedName(RoleId role) =>
+    NightRecord(allNights[copiedNights[role]]!()).copiedName!;
+
+/// What her turn as [role] showed her, null when nothing did.
+NightResult? resultOf(RoleId role) {
+  final report = NightReport.fromMe(allNights[copiedNights[role]]!());
+  final followed = (report.windowOne! as CopiedResult).followUp;
+  return switch (report.saw ?? followed) {
+    SleptResult() || DidNothingResult() => null,
+    final result => result,
+  };
+}
+
+/// Her `/me/` with her look back and nothing after it yet, in [window].
+Map<String, dynamic> afterLook(RoleId role, {int window = 1}) =>
+    _board(role, window: window, entries: (all) => [all.first]);
+
+/// Her `/me/` as her look's answer brings it: a copied Minion is told the
+/// Werewolves with it; any other copy's result comes later.
+Map<String, dynamic> lookAnswered(RoleId role) => role == RoleId.minion
+    ? _board(role, window: 1, entries: (all) => all)
+    : afterLook(role);
+
+/// Her `/me/` in window 2 with everything that night told her.
+Map<String, dynamic> nightOver(RoleId role) =>
+    _board(role, window: 2, entries: (all) => all);
+
+/// Where the prompt of a copy that acts at once is recorded, by its role;
+/// every other copy's is the Minion's: nothing to choose in window 1.
+const _prompts = {
+  RoleId.seer: 'me_choose_doppelganger_followup',
+  RoleId.robber: 'me_choose_prompt_robber',
+  RoleId.troublemaker: 'me_choose_prompt_troublemaker',
+  RoleId.drunk: 'me_choose_prompt_drunk',
+};
+
+Map<String, dynamic> _board(
+  RoleId role, {
+  required int window,
+  required List<Object?> Function(List<Object?> all) entries,
+}) {
+  final talk = allNights[copiedNights[role]]!();
+  final me = recordedMe(
+    window == 1
+        ? 'me_choose_doppelganger_followup'
+        : 'me_window_2_doppelganger_acted',
+  );
+  me['night_results'] = entries(talk['night_results'] as List);
+  final prompt = me['action_prompt'] as Map<String, dynamic>;
+  if (window == 1) {
+    final own =
+        recordedMe(
+              _prompts[role] ?? 'me_choose_doppelganger_minion_followup',
+            )['action_prompt']
+            as Map<String, dynamic>;
+    prompt
+      ..['kind'] = own['kind']
+      ..['shapes'] = own['shapes']
+      ..['role_acting_as'] = own['role_acting_as']
+      ..['chooses_left'] = _prompts.containsKey(role) ? 1 : 0;
+  }
+  checkHttpBody('GET', '/onuw/games/g/me/', 200, me);
+  return me;
+}

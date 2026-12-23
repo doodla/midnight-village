@@ -58,8 +58,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
     on the board carries (a name, "You", "Center", "Left", "Middle", "Right", the Seer's three labels, "card",
     "role")? A title fails on a word no card shows ("table", "deck", "pile"), or when the role may pick two kinds of
     card and neither title nor labels name both. The screen carries what it can before a word does (the dimming).
-    A pass button is true for its role: "Keep my card" is the Robber's alone; a Drunk who passes is still swapped,
-    so his says "Choose for me"; every other actor's says "Skip".
+    A pass button is true for its role: "Keep my card" is the Robber's alone; a Drunk who passes is still swapped
+    and a Doppelganger still copies, so theirs says "Choose for me"; every other actor's says "Skip".
 
 ## 2. The teach-once cues
 
@@ -96,7 +96,8 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **Look stage** (04): Ready sends `ready`; when everyone present is ready, or the backstop fires, every phone goes
   to 06 in the same broadcast, a phone still unrevealed too (its role text is on its `NightCopy.you` face).
 - **Window 1** runs only when the Doppelganger card is in the deck, dealt or in the center, at a fixed length, and
-  every phone sees a board in it. Her board re-arms when her result arrives; no 07 appears in window 1.
+  every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
+  by itself (section 7).
 - **Window 2** always runs; it closes when every present phone with a choice has chosen once (never before the
   table's minimum), else at the deadline; a timeout's Drunk gets the seeded swap. Then every phone goes to 08.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; nothing changes on any other phone and
@@ -253,6 +254,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
   order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
+  A Doppelganger's own card shows the role she copied over her strip, as the end board draws it.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
   names outrank the rail: with no room it is not drawn at rest. The board keeps room for it held, its `NightCopy.you`
@@ -318,7 +320,8 @@ nothing: a late tap never lands in the next stage.
 - **A settled result opens by itself, once** (owner, 25 November 2026: the Seer's result shows when the pick
   is made). A role whose result is fixed the moment it chooses gets it in the choose's answer;
   it opens right after Choose on the held face, a touch puts it away, and a reload never reopens it. The Insomniac
-  waits for the close.
+  waits for the close. The Doppelganger's look opens it too, with the role she is now (`NightCopy.youAreNow`), even
+  when the look timed out; a new turn of the same window leaves it open.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
   window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.

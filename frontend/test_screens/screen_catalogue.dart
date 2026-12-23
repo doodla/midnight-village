@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
@@ -7,6 +8,7 @@ import '../test/helpers/component_sheet.dart';
 import '../test/helpers/screen_sweep.dart';
 import '../test/helpers/sheet/story_samples.dart';
 import '../test/helpers/shell_setup.dart';
+import 'became_fixtures.dart';
 import 'dawn_fixtures.dart';
 import 'end_board_pages.dart';
 import 'end_night_pages.dart';

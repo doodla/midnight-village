@@ -13,7 +13,7 @@ void main() {
   final rules = <(String, RegExp, String)>[
     (
       'a night face put together by hand (read it with NightReport)',
-      RegExp(r'FaceContent\.(nightYou|copied|myNight)\(|FacePage\('),
+      RegExp(r'FaceContent\.(nightYou|became|myNight)\(|FacePage\('),
       'FaceContent.nightYou(dealt: RoleId.seer, prompt: p)',
     ),
     (

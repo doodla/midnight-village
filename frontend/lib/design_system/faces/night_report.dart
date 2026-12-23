@@ -62,35 +62,48 @@ class NightReport {
   FaceContent get card => FaceContent.roleText(dealt);
 
   /// "You" on the board for [prompt]: once the Doppelganger's look is back,
-  /// for the rest of window 1, whom she copied and what her copy may do
-  /// (nothing, for a role that acts later or not at all); else the prompt,
-  /// and window 1's page in window 2.
-  FaceContent you(ChoosePrompt prompt) => switch (windowOne) {
-    final CopiedResult look when prompt.window == 1 => FaceContent.copied(
-      look,
-      prompt.kind,
-    ),
-    _ => FaceContent.nightYou(
-      dealt: dealt,
-      prompt: prompt.kind,
-      windowOne: prompt.window == 2 ? windowOne : null,
-      saw: prompt.window == 2 ? saw : null,
-    ),
-  };
+  /// for the rest of the night, the role she is now; else the prompt, and
+  /// window 1's page in window 2.
+  FaceContent you(ChoosePrompt prompt) {
+    final told = prompt.window == 2 ? saw : null;
+    return switch (windowOne) {
+      final CopiedResult look => FaceContent.became(
+        look,
+        prompt.kind,
+        saw: told,
+      ),
+      _ => FaceContent.nightYou(
+        dealt: dealt,
+        prompt: prompt.kind,
+        windowOne: prompt.window == 2 ? windowOne : null,
+        saw: told,
+      ),
+    };
+  }
+
+  /// The Doppelganger's look is back: she has another role now. The board
+  /// opens "You" by itself when this comes, in whichever window it does.
+  bool get became => windowOne is CopiedResult;
 
   static bool _tells(NightResult? result) => switch (result) {
     null || SleptResult() || DidNothingResult() => false,
     _ => true,
   };
 
-  /// "You" on the board for [prompt] holds a result to read: the one window
-  /// 2 told (first, or a team under the role's name), or what the
-  /// Doppelganger's follow-up showed in window 1.
+  /// "You" on the board for [prompt] holds what this phone's turn showed: the
+  /// result window 2 told (first, or a team under the role's name), or the
+  /// Doppelganger's follow-up's in window 1.
   /// The board opens it by itself when a choose's answer brings it.
-  bool readsOn(ChoosePrompt prompt) => switch (windowOne) {
+  bool toldOn(ChoosePrompt prompt) => switch (windowOne) {
     final CopiedResult look when prompt.window == 1 => _tells(look.followUp),
     _ => prompt.window == 2 && _tells(saw),
   };
+
+  /// "You" on [prompt]'s turn has something new to read: what the turn
+  /// showed ([toldOn]), or the role the Doppelganger's look gave her
+  /// ([became]). The board stays up for it past the turn's window.
+  bool readsOn(ChoosePrompt prompt) =>
+      toldOn(prompt) || (became && prompt.window == 1);
 
   /// 08's My night.
   FaceContent get myNight => FaceContent.myNight(

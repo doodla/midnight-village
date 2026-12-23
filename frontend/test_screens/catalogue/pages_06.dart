@@ -14,6 +14,13 @@ const _alone = [
   ('lone-mason', 'me_choose_prompt_mason'),
   ('minion-none', 'me_choose_prompt_minion'),
 ];
+
+/// Copies with nothing to do in window 1: a village role, one that wins
+/// alone, and the longest role text.
+const _becameAsleep = [RoleId.villager, RoleId.tanner, RoleId.minion];
+
+/// Copies whose night told them something: a new card, a team.
+const _becameTold = [RoleId.robber, RoleId.werewolf];
 const _asleep = 'nothing to do tonight: the board waits for the day';
 
 /// Screen 06's states (one file per screen, so two screens' work never
@@ -47,7 +54,25 @@ final _pages06 = <ScreenEntry>[
         pumpNightAs(tester, 'me_choose_prompt_doppelganger_look'),
     '-chosen': const _NoMain(_done, pumpNightChosen),
     '-robber-chosen': const _NoMain(_done, pumpNightRobberChosen),
-    '-follow-up': pumpNightFollowUp,
+    '-follow-up': (tester) => pumpBecame(tester, RoleId.seer),
+    for (final role in _becameAsleep)
+      '-became-${role.name}': _NoMain(
+        _asleep,
+        (tester) => pumpBecame(tester, role),
+      ),
+    '-became-minion-10-long': _NoMain(
+      _asleep,
+      (tester) => pumpBecameTenLong(tester, RoleId.minion),
+    ),
+    for (final role in _becameTold)
+      '-became-${role.name}-held': _NoMain(
+        _asleep,
+        (tester) => pumpBecameHeld(tester, role),
+      ),
+    '-became-minion-held-10-long': _NoMain(
+      _asleep,
+      (tester) => pumpBecameHeld(tester, RoleId.minion, long: true),
+    ),
     '-chosen-seen': const _NoMain(_done, pumpNightChosenSeen),
     '-robber-chosen-seen': const _NoMain(_done, pumpNightRobberChosenSeen),
     '-robber-kept-at-dawn': const _KeptAtDawn(pumpNightRobberKeptAtDawn),
