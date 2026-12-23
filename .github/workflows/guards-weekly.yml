@@ -1,0 +1,77 @@
+# Do the tests that hold the secrets and the live data still see what they are there to see?
+#
+# Once a week (and by hand: "Run workflow") every recorded break is put into a throwaway copy
+# of the tree, and the test named for it must fail (tool/prove_guards.py). A red run opens the
+# "main is red" issue (main-red.yml); a break that no longer applies is red too.
+#
+# Not a check of the merge wall: never on a pull request, never required, no write, no secret.
+# Held by guardrails/tests/test_workflows.py.
+
+name: Guards bite
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guards-weekly
+  cancel-in-progress: false
+
+jobs:
+  breaks:
+    name: Every recorded break is caught
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: localhost
+      DB_PORT: "5432"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: frontend/pubspec.yaml
+          cache: true
+          cache-key: "flutter-:version:-:os:"
+
+      - name: Install the server's dependencies
+        run: just install
+
+      - name: Install the app's dependencies
+        working-directory: frontend
+        run: flutter pub get
+
+      - name: Every recorded break is caught
+        run: just prove-guards

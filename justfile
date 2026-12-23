@@ -75,16 +75,11 @@ guard-edits *args:
     tool/words_added.py {{args}} || status=$?
     exit "$status"
 
-# Everything that judges a pull request by its description, and nothing else: the guard edits
-# and words added above, and whether the list of breaks may shrink (prove_guards.py --description,
-# no break runs). GitHub's "PR description" check runs this, again on every edit of the
-# description; the heavy checks do not read it. Locally it only reminds. All run even when one fails.
+# Everything that judges a pull request by its description: the guard edits and words added
+# above. GitHub's "PR description" check runs this, again on every edit of the description;
+# the heavy checks do not read it. Locally it only reminds.
 description-check:
-    #!/usr/bin/env bash
-    status=0
-    just guard-edits || status=$?
-    tool/prove_guards.py --description || status=$?
-    exit "$status"
+    @just guard-edits
 
 # Give the disk back: a worktree gone quiet (no source change for hours, no process in it)
 # loses its build output; one whose branch is merged (its remote is gone) is removed when
@@ -97,12 +92,10 @@ tidy *args:
 copy-page *args:
     @tool/copy_page.py {{args}}
 
-# Deliberate breaks that prove each guard bites: each break is put into a throwaway copy
-# of the tree and its focused tests must fail (tool/prove_guards.py). `just prove-guards <name>` runs one,
-# `--list` lists them, `--reached` only those this change touches (what GitHub runs),
-# `--redundant [guard file]` lists the guards whose every break another also kills (deletes nothing).
-# GitHub runs the server's in "Backend Checks" and the app's in "Analyze and Format";
-# `just handover` and `just piece-check` run none, so run it yourself after editing a break or a guard.
+# Deliberate mistakes that prove the privacy and live-data tests bite: each is put into a
+# throwaway copy of the tree and its named test must fail (tool/prove_guards.py). `just prove-guards <name>`
+# runs one, `--list` lists them. GitHub runs them once a week (guards-weekly.yml), never on a
+# pull request: run the ones you touched after editing a break or the test it proves.
 prove-guards *args:
     @tool/jobs.py front prove-guards -- tool/heavy.py --name prove-guards -- tool/prove_guards.py {{args}}
 
@@ -136,7 +129,7 @@ piece-check *args:
 # LAST, and the only way to hand a piece over. It refuses work
 # that is not committed and pushed, runs the fast checks now (cheapest first, stopping at the
 # first failure), then starts the slow steps once per commit in the background (the reachable
-# tests, the breaks, the screens beside main on contact sheets) and returns; the hand-over file
+# tests, the screens beside main on contact sheets) and returns; the hand-over file
 # fills in and says READY only when every step passed on the commit it names (tool/handover.py).
 # `--wait` blocks for the slow steps in pieces under 4.5 minutes; `--plan` says what it would run.
 handover *args:

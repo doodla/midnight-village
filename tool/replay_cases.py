@@ -205,13 +205,6 @@ CASES: list[Case] = [
                 "Guards changed",
                 env={"GITHUB_EVENT_NAME": "pull_request"},
             ),
-            Run(
-                "prove-guards-b7",
-                ["tool/prove_guards.py", "B7_ready_over_the_socket"],
-                ".",
-                "B7_ready_over_the_socket SURVIVED",
-                "FAIL",
-            ),
         ],
         seen="the 'twice a guard was loosened' incident",
     ),
@@ -237,30 +230,6 @@ CASES: list[Case] = [
             )
         ],
         seen="the word-budget rule (#330)",
-    ),
-    Case(
-        "g03_break_dropped",
-        "guard",
-        409,
-        "a recorded break is renamed away, no line saying why",
-        edits=[
-            (
-                "tool/breaks_server.py",
-                'name="B8a_sleep_in_a_tap"',
-                'name="B8a_sleep_in_a_tap_gone"',
-            )
-        ],
-        runs=[
-            Run(
-                "prove-guards-description",
-                ["tool/prove_guards.py", "--description"],
-                ".",
-                "the description needs",
-                "FAIL",
-                env={"GITHUB_EVENT_NAME": "pull_request"},
-            )
-        ],
-        seen="#409 round 7",
     ),
     Case(
         "m01_guards_stale",

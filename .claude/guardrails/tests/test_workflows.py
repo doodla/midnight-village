@@ -49,6 +49,8 @@ PUBLISHING = ["android-download.yml"]
 ALL_WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 # The merge wall's workflows: every pull request runs them, their jobs are the required checks.
 AFTER_MERGE = ["deployed-check.yml"]
+# The recorded breaks, once a week: a red run opens the "main is red" issue.
+WEEKLY = ["guards-weekly.yml"]
 # Watches main's own runs and keeps the one "main is red" issue: not a check on anything.
 WATCHING = ["main-red.yml"]
 # The release's own: the rule's rehearsal and the watch on live (test_release_workflows.py).
@@ -56,7 +58,7 @@ RELEASE = ["live-rehearsal.yml", "live-watch.yml"]
 WORKFLOWS = [
     w
     for w in ALL_WORKFLOWS
-    if w.name not in PUBLISHING + AFTER_MERGE + WATCHING + RELEASE
+    if w.name not in PUBLISHING + AFTER_MERGE + WEEKLY + WATCHING + RELEASE
 ]
 JUSTFILES = ["justfile", "backend/justfile", "frontend/justfile"]
 
@@ -624,10 +626,9 @@ def reads_the_description(tool, seen=None):
 
 
 def description_readers():
-    """(the recipes that run a tool reading the pull request's description (`PR_BODY`),
-    those of them that read it only when told `--description`), from the justfiles and the
-    tools: no list here."""
-    readers, flagged = set(), set()
+    """The recipes that run a tool reading the pull request's description (`PR_BODY`), or a
+    recipe above them that does, from the justfiles and the tools: no list here."""
+    readers = set()
     for j in JUSTFILES:
         recipe = None
         for line in (ROOT / j).read_text().splitlines():
@@ -638,24 +639,20 @@ def description_readers():
                 for tool in re.findall(r"\btool/(\w+\.py)\b", line):
                     if reads_the_description(tool):
                         readers.add(recipe)
-                        source = (ROOT / "tool" / tool).read_text()
-                        if "--description" in source and "--description" not in line:
-                            flagged.add(recipe)
+                if readers & set(re.findall(r"\bjust ([a-z][a-z0-9-]*)", line)):
+                    readers.add(recipe)
             elif line.strip() and not line.startswith("#"):
                 recipe = None
-    return readers, flagged
+    return readers
 
 
-def reader_steps(text, readers, flagged=frozenset()):
-    """(line, recipe, code without comments) for each step that runs a reader recipe; one
-    that reads only under `--description` counts when the step passes it."""
+def reader_steps(text, readers):
+    """(line, recipe, code without comments) for each step that runs a reader recipe."""
     for job in jobs_of(text).values():
         for step in re.split(r"(?m)^(?=      - )", job):
             code = "\n".join(line.split("#", 1)[0] for line in step.splitlines())
             ran = re.findall(r"(?:^|[\s\"'`(])just\s+([a-z][a-z0-9_-]*)", code)
             for recipe in sorted(set(ran) & readers):
-                if recipe in flagged and "--description" not in code:
-                    continue
                 yield text[: text.index(step)].count("\n") + 1, recipe, code
 
 
@@ -699,12 +696,12 @@ def types_of(text):
     return []
 
 
-def description_problems(name, text, readers, flagged=frozenset()):
+def description_problems(name, text, readers):
     """Every step that runs a recipe reading the description is given it, and the workflow
     runs again when the description is edited (fixing it is how such a step goes green).
     A step that does not read it is not given it, and its workflow does not run on an edit."""
     problems = []
-    steps = list(reader_steps(text, readers, flagged))
+    steps = list(reader_steps(text, readers))
     for n, recipe, code in steps:
         if DESCRIPTION_ENV not in code:
             problems.append(
@@ -736,27 +733,21 @@ def description_problems(name, text, readers, flagged=frozenset()):
 
 
 class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
-    """A step that judges a pull request by its description is given it: pull request #332
-    removed a break, named it, and failed twice, because "The guards bite" (Backend Checks)
-    and "The app's guards bite" (Analyze and Format) were never given `PR_BODY`. Since
-    10 Dec 2026 only the "PR description" check reads it, and a heavy check is given none."""
+    """A step that judges a pull request by its description is given it (#332). Only the
+    "PR description" check reads it, and a heavy check is given none."""
 
     def test_the_readers_are_found_in_the_code(self):
-        readers, flagged = description_readers()
         self.assertLessEqual(
-            {"prove-guards", "guard-edits", "description-check"}, readers
+            {"guard-edits", "description-check"}, description_readers()
         )
-        self.assertEqual(flagged, {"prove-guards"})
 
     def test_every_step_that_reads_the_description_is_given_it(self):
-        (readers, flagged), seen = description_readers(), 0
+        readers, seen = description_readers(), 0
         for wf in ALL_WORKFLOWS:
             text = wf.read_text()
-            seen += len(list(reader_steps(text, readers, flagged)))
+            seen += len(list(reader_steps(text, readers)))
             with self.subTest(workflow=wf.name):
-                self.assertEqual(
-                    description_problems(wf.name, text, readers, flagged), []
-                )
+                self.assertEqual(description_problems(wf.name, text, readers), [])
         self.assertGreaterEqual(seen, 1)
 
     def test_a_deliberate_break_is_caught_and_says_the_fix(self):
@@ -771,9 +762,7 @@ class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
             "      - name: Lint\n"
             "        run: just check\n"
         )
-        problems = description_problems(
-            "x.yml", broken, {"description-check"}, {"prove-guards"}
-        )
+        problems = description_problems("x.yml", broken, {"description-check"})
         self.assertEqual(len(problems), 2, problems)
         self.assertTrue(problems[0].startswith("x.yml:8: "), problems[0])
         self.assertIn(DESCRIPTION_ENV, problems[0])
@@ -787,14 +776,12 @@ class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
             "  tests:\n"
             "    name: Tests\n"
             "    steps:\n"
-            "      - name: The guards bite\n"
+            "      - name: Tests\n"
             "        env:\n"
             f"          {DESCRIPTION_ENV}\n"
-            "        run: just prove-guards --reached\n"
+            "        run: just test\n"
         )
-        problems = description_problems(
-            "x.yml", heavy, {"prove-guards"}, {"prove-guards"}
-        )
+        problems = description_problems("x.yml", heavy, {"description-check"})
         self.assertEqual(len(problems), 2, problems)
         self.assertIn("rerun checks that cannot change", problems[0])
         self.assertIn("would fail on text a description edit cannot rerun", problems[1])
@@ -817,15 +804,6 @@ class TheDescriptionReachesWhatReadsIt(unittest.TestCase):
         for broken in ("    types: opened\n", "    types:\n    branches: [main]\n"):
             with self.subTest(broken=broken), self.assertRaises(AssertionError):
                 types_of(head + broken)
-
-    def test_prove_guards_reads_the_description_only_when_told_to(self):
-        readers, flagged = {"prove-guards"}, {"prove-guards"}
-        heavy = "jobs:\n  a:\n    steps:\n      - run: just prove-guards --reached\n"
-        light = (
-            "jobs:\n  a:\n    steps:\n      - run: just prove-guards --description\n"
-        )
-        self.assertEqual(list(reader_steps(heavy, readers, flagged)), [])
-        self.assertEqual(len(list(reader_steps(light, readers, flagged))), 1)
 
 
 DESCRIPTION_WORKFLOW = "pr-description.yml"
@@ -878,14 +856,12 @@ class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
             self.assertNotIn(heavy, self.code())
 
     def test_that_recipe_runs_every_reader_of_the_description(self):
-        readers, flagged = description_readers()
         recipe = grab(
             r"(?m)^description-check\b[^\n]*\n((?:[ \t]+.*\n?|\n(?=[ \t]))*)",
             (ROOT / "justfile").read_text(),
         )
-        for name in sorted(readers - flagged - {"description-check"}):
+        for name in sorted(description_readers() - {"description-check"}):
             self.assertRegex(recipe, rf"\bjust {name}\b", f"does not run `just {name}`")
-        self.assertIn("tool/prove_guards.py --description", recipe)
 
     def test_it_is_given_the_description_and_never_cancels_a_heavy_run(self):
         self.assertIn(DESCRIPTION_ENV, self.code())
@@ -910,14 +886,12 @@ class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
         )
 
     def test_the_heavy_workflows_hold_nothing_that_reads_the_description(self):
-        readers, flagged = description_readers()
+        readers = description_readers()
         for wf in WORKFLOWS:
             if wf.name == DESCRIPTION_WORKFLOW:
                 continue
             with self.subTest(workflow=wf.name):
-                self.assertEqual(
-                    list(reader_steps(wf.read_text(), readers, flagged)), []
-                )
+                self.assertEqual(list(reader_steps(wf.read_text(), readers)), [])
                 self.assertNotIn("PR_BODY", self.code(wf.name))
                 self.assertNotIn("guard-edits", self.code(wf.name))
 
@@ -1195,6 +1169,33 @@ class WriteTokens(unittest.TestCase):
         self.assertIn("persist-credentials: false", problems[2])
 
 
+class TheBreaksRunOnceAWeek(unittest.TestCase):
+    """The recorded breaks cost every pull request minutes and caught no bug there (#419)."""
+
+    def setUp(self):
+        self.path = ROOT / ".github" / "workflows" / WEEKLY[0]
+        self.code = "\n".join(
+            line.split("#", 1)[0] for line in self.path.read_text().splitlines()
+        )
+
+    def test_every_break_runs_by_the_clock_or_by_hand_only(self):
+        self.assertRegex(
+            self.code, r'(?m)^  schedule:\n    - cron: "\d+ \d+ \* \* \d"$'
+        )
+        self.assertRegex(self.code, r"(?m)^  workflow_dispatch:$")
+        self.assertNotRegex(self.code, r"(?m)^  (push|pull_request(_target)?):")
+        self.assertRegex(self.code, r"(?m)^ +run: just prove-guards$")
+
+    def test_no_other_workflow_runs_a_break(self):
+        for wf in ALL_WORKFLOWS:
+            if wf != self.path:
+                self.assertNotIn("just prove-guards", wf.read_text(), wf.name)
+
+    def test_it_writes_nothing_and_holds_no_secret(self):
+        self.assertNotIn("write", self.code)
+        self.assertNotIn("secrets.", self.code)
+
+
 class WorkflowMainIsRed(unittest.TestCase):
     """Main's own runs are watched, and one issue says when main is red."""
 
@@ -1219,7 +1220,7 @@ class WorkflowMainIsRed(unittest.TestCase):
                 continue
             if re.search(
                 r'(?m)^  push:\s*\n    branches: \["main"(, "spec/\*\*")?\]', text
-            ):
+            ) or (wf.name in WEEKLY):
                 name = re.search(r"(?m)^name:\s*(.+?)\s*$", text)
                 assert name, f"{wf}: no name"
                 runs_on_main.append(name.group(1))
@@ -1230,26 +1231,39 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertNotRegex(self.code, r"(?m)^  pull_request(_target)?:")
         self.assertNotRegex(self.code, r"(?m)^  push:")
         self.assertRegex(self.code, r'(?m)^    branches: \["main"\]')
-        self.assertIn("github.event.workflow_run.event == 'push'", self.code)
+        self.assertIn("github.event.workflow_run.event != 'pull_request'", self.code)
 
-    def test_a_red_night_stays_red_until_a_night_passes(self):
-        """#364: the tools' and the app's breaks run in full only at night."""
-        self.assertIn("github.event.workflow_run.event == 'schedule'", self.code)
-        green = [{"status": "completed", "conclusion": "success"}]
-        runs = {"push": green, "schedule": [{**green[0], "conclusion": "failure"}]}
-        self.tool.gh = lambda *a: json.dumps(runs[a[a.index("--event") + 1]])
-        self.assertFalse(self.tool.newest_passed("Backend Tests"))
-        runs["schedule"] = green
-        self.assertTrue(self.tool.newest_passed("Backend Tests"))
-        runs["schedule"] = []
-        self.assertTrue(self.tool.newest_passed("Deployed Check"))
+    def test_a_workflow_is_green_by_its_newest_run_on_main_whatever_started_it(self):
+        passed = {"status": "completed", "conclusion": "success"}
+        failed = {**passed, "conclusion": "failure"}
+        for runs, green in (
+            ([{**passed, "event": "push"}, {**failed, "event": "push"}], True),
+            ([{**failed, "event": "schedule"}], False),
+            ([{**passed, "event": "workflow_dispatch"}], True),
+            ([{**passed, "event": "pull_request"}, {**failed, "event": "push"}], False),
+            ([], True),
+        ):
+            with self.subTest(runs=runs):
+                self.tool.gh = lambda *_a, runs=runs: json.dumps(runs)
+                self.assertEqual(self.tool.newest_passed("Guards bite"), green)
 
-    def test_a_red_night_blames_every_merge_since_the_last_green_night(self):
-        """A night proves breaks no merge ran, so no one merge is named as the cause."""
-        night, push = self.tool.opening(night=True), self.tool.opening(night=False)
-        self.assertIn("since the last green night", night)
-        self.assertNotIn("the merge named above", night)
-        self.assertIn("the merge named above", push)
+    def test_a_run_by_hand_turns_no_other_workflow_green(self):
+        runs = [
+            {
+                "status": "completed",
+                "conclusion": "success",
+                "event": "workflow_dispatch",
+            },
+            {"status": "completed", "conclusion": "failure", "event": "push"},
+        ]
+        self.tool.gh = lambda *_a: json.dumps(runs)
+        self.assertFalse(self.tool.newest_passed("Flutter Tests"))
+
+    def test_a_red_weekly_run_blames_no_one_merge(self):
+        weekly, merge = self.tool.opening(weekly=True), self.tool.opening(weekly=False)
+        self.assertIn("since the last green weekly run", weekly)
+        self.assertNotIn("the merge named above", weekly)
+        self.assertIn("the merge named above", merge)
 
     def test_its_one_write_is_the_issue_and_it_holds_no_secret(self):
         writes = re.findall(r"(?m)^\s+([a-z-]+): write", self.code)
@@ -1275,6 +1289,9 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertEqual(decide("success", True, False), "nothing")
         self.assertEqual(decide("success", False, True), "nothing")
         self.assertEqual(decide("cancelled", False, False), "nothing")
+        # a run cut short proved nothing, and the next weekly one is a week away
+        self.assertEqual(decide("timed_out", False, False), "open")
+        self.assertEqual(decide("cancelled", False, False, weekly=True), "open")
 
 
 def setup_uv_versions(text: str) -> list[str | None]:

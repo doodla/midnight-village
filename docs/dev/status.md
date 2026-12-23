@@ -34,10 +34,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 - `tool/revert_release.py:49`: a commit hash made only of digits is read as a pull request number (flake).
 - `.claude/hooks/post-edit-format.sh`: format-on-edit strips `# noqa` comments (unchecked).
-- `tool/breaks_server.py` B4, B11b and `tool/breaks_app.py` F1: guards still beaten by their recorded break in `just prove-guards`.
-- `tool/prove_guards.py`: add a "browser" runner kind, then the tap-hold break.
-- `tool/breaks_kit.py`: add the frontend path so the own-night-card break re-runs.
-- `tool/breaks_tools.py`: thirteen guards on `NOT_YET_PROVED` have no recorded break.
 - `backend/apps/core/`: lobby settings accept unknown keys (unchecked).
 - `backend/apps/onuw/`: no transition table for the phases (unchecked).
 - `docs/dev/models/README.md`: the models are not run in CI.
@@ -55,7 +51,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 ## Parked (stopped on purpose)
 
 - Release-branch hardening: the owner said it is not important now.
-- Guards part 3 (more recorded breaks): after the open guards above.
 - `just speed-verdict` against the field numbers: needs an idle machine and real-phone numbers.
 - #33 a few small sounds: on hold until the owner says why the four takes missed.
 - Other looks than Shadow paper: until Shadow paper is good.

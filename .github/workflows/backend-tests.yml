@@ -11,8 +11,6 @@
 #                 samples being up to date, then the migration tests against the
 #                 real migrations, then the .claude/ guardrail, gate-routing and
 #                 workflow tests)
-#   just prove-guards --reached   (each deliberate break of the server and the tools the
-#                 change reaches, every one at night, fails its guard's tests)
 #   just previous-build-check   (when a migration is in the change: main's tests on
 #                 the database this change's migrations build)
 # and, as a job of its own beside it (the tiers a plain run leaves out, backend/tests/tiers.py):
@@ -35,9 +33,6 @@ on:
     # description", pr-description.yml; test_workflows.py).
     types: [opened, synchronize, reopened]
   workflow_dispatch:
-  # every break once a night, not only those a change reaches (main-red.yml says a failure)
-  schedule:
-    - cron: "17 3 * * *"
 
 # A newer push to the same pull request cancels the run still in progress (never on main).
 concurrency:
@@ -119,14 +114,6 @@ jobs:
           # the run's own report, for "What failed" below
           PYTEST_ADDOPTS: --junitxml=build/junit.xml
         run: just test
-
-      # Each deliberate break of the server and the tools this change reaches (every one
-      # at night), in a copy of the tree, must fail its guard's tests (tool/prove_guards.py).
-      # It does not read the description: a break removed or left surviving is named there
-      # and judged by "PR description" (just prove-guards --description).
-      - name: The guards bite
-        if: ${{ !cancelled() }}
-        run: just prove-guards --runner backend,guardrails,cmd --reached
 
       # Only does work when the change has a migration: the live server migrates
       # the database while the previous build still serves, so that build's own

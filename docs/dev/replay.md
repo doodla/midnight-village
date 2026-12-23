@@ -7,8 +7,7 @@ the yardstick for cutting machinery: take a check or guard away and see which ca
 - `just replay --list`: every case, with the yes/no question of the ones that cannot be run.
 - `just replay --without <check>[,<check>]`: the ablation. Every run still runs; a case is lost
   without those checks when they caught it and no other check did. Check ids have no spaces
-  (`backend-tests`, `widget-tests`, `guard-edits`, `words-added`, `prove-guards-b7`,
-  `prove-guards-description`). `--kind bug|guard` and case ids narrow it. A flag with no
+  (`backend-tests`, `widget-tests`, `guard-edits`, `words-added`). `--kind bug|guard` and case ids narrow it. A flag with no
   value, an unknown kind, case, check or flag is refused (exit 2), never a crash or an empty run.
 
 `just replay` goes through the heavy queue and, in a helper's shell, is a job (`just heavy --ask
@@ -21,7 +20,7 @@ removes those of a replay that is gone.
 A case lives in `tool/replay_cases.py`. The scratch worktree is made from the HEAD of the
 checkout that runs it. A bug case names the commit that fixed it; the replay reverses that
 change there (fetching the pull request's commits from origin if they are missing). A guard
-case is one small edit (a guard test skipped, words added with no line, a break dropped) and
+case is one small edit (a guard test skipped, words added with no line) and
 the description rule that must fail it.
 
 A case is caught only when: its run passes on the clean scratch tree first; then, with the
@@ -39,10 +38,8 @@ Widget Tests on #377; b03: Web page smoke on #294, replayed here by its widget t
 not one: its parent commit had no check runs, and the red Widget Tests at 425f8973 were b02's.
 b07 (the Doppelganger, #376) was found by the owner and turned Deployed Check red, which is
 not replayed. The other 12 are a regression test written with the fix: the replay shows the
-test still holds, not that it once fired in CI. The three guard cases are made-up edits.
-A prove-guards run that prints FAIL is a catch only for the reason the case names (a break
-that SURVIVED; a description line missing), never for a broken run or a break that moved.
-The description rules ran only on those three; no check but the named test run ever ran on
+test still holds, not that it once fired in CI. The guard cases are made-up edits.
+The description rules ran only on those; no check but the named test run ever ran on
 a bug case, so nothing is claimed about the description rules on bugs.
 
 First run, after the fix round (11 Dec 2026), on a loaded machine: 15 bug cases, 3 guard

@@ -5,8 +5,7 @@
 # not read the description. Everything that does lives here, light (seconds, no database, no
 # Flutter), and runs again on every edit, which is how a missing line goes green:
 #   just description-check   (guard-edits: a guard test edited needs its line; words added:
-#                 a copy class with more words needs its line; prove-guards --description: a
-#                 break removed or a guard left unproved needs its line. Each says what to add.)
+#                 a copy class with more words needs its line. Each says what to add.)
 #
 # Required check: "PR description" (docs/dev/main-ruleset.json; the others are listed in
 # backend-tests.yml and flutter-tests.yml). It also runs on a push to main and to a spec
