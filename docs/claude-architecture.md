@@ -85,8 +85,8 @@ or shrink but not grow: move something out first, then add. Tests and generated 
 **Guards.** A test of a game or app rule (privacy, votes, roles, sizes, words), never a tool's,
 carries `Guard file` at its top. `just guard-edits` (GitHub: "PR description") fails a pull request that edits one
 unless its description has a line `- <file name>: <why>`; locally it only reminds. `just lint` (ruff)
-fails a tool that swallows an error; `just lint-tools`, one that imports a name another lacks
-(`tool/tool_imports.py`).
+fails a tool that swallows an error; `just lint-tools`, one that takes a name another lacks,
+imported or read off a tool loaded by its path (`tool/tool_imports.py`).
 
 **Python tools are Astral's.** uv runs every Python command; ruff lints and formats, ty checks
 types, each as `uv run --group lint <tool>` at `backend/uv.lock`'s version
