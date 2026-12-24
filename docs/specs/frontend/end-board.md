@@ -116,7 +116,7 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   the pool comes on and the tags drop in; last, your own card's line (3a).
 - From the vote the board stands up in the dusk (`TableChanges.voteEnds`) face down; the reveal starts as it ends. A
   touch in the dusk ends both.
-- Results late: the board's own picture with the lantern below it, never an empty board (`TableChanges.boardLands`).
+- Results late: the board empty, the lantern under its roof; what is on it fades in (`TableChanges.endLands`).
 - **Skip:** one touch anywhere settles it, and the control under it still takes the touch.
 - **Reduce motion,** or a screen reader: the settled board at once.
 

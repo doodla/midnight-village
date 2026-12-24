@@ -258,8 +258,8 @@ abstract final class TableChanges {
   /// to the band over it; then the
   /// board's header (its roof and furled banner); its ground comes in last,
   /// as the village comes to rest. The board's reveal starts once the board
-  /// is up. The results late, the board's waiting frame stands instead and
-  /// the board stands on it when they come ([boardLands]).
+  /// is up. The results late, the board stands empty instead and what is on
+  /// it comes in when they do ([endLands]).
   static const voteEnds = PhaseChange(
     'vote_ends',
     lasts: Motion.voteEnds,
@@ -288,7 +288,7 @@ abstract final class TableChanges {
     ],
   );
 
-  /// 09's or 10's data landing on its waiting frame once the frame is up:
+  /// 09's data landing on its waiting frame once the frame is up:
   /// the wait folds flat, and from the frame the data lands on the board
   /// stands as one piece, as at the scene into it, then its other parts
   /// from the bottom up, the header after; its ground comes in last, over
@@ -330,6 +330,11 @@ abstract final class TableChanges {
       ),
     ],
   );
+
+  /// 10's results landing on the empty board once it is up: its sky, roof and
+  /// frame are the board's own, so nothing folds; what is on the board fades
+  /// in over them, and the reveal goes on from there.
+  static const endLands = PhaseChange('end_lands');
 
   /// The arriving screen's ground at the dawn and the nightfalls: in at the
   /// end, once its parts are up.
@@ -498,13 +503,14 @@ abstract final class TableChanges {
   /// the change [played]: the night board has no village, so the moon goes
   /// on to its own moon; 04 draws the wait's village, so its moon stays the
   /// one to become. On a frame that is up ([played] null): on 04's the card
-  /// lands ([cardLands]), on 09's and 10's the board ([boardLands]); any
-  /// other frame takes its data in place.
+  /// lands ([cardLands]), on 09's the board ([boardLands]), on 10's what is
+  /// on the board ([endLands]); any other frame takes its data in place.
   static PhaseChange? landed(PhaseChange? played, AppScreen? to) =>
       switch (played) {
         null => switch (to) {
           AppScreen.yourCard => cardLands,
-          AppScreen.vote || AppScreen.end => boardLands,
+          AppScreen.vote => boardLands,
+          AppScreen.end => endLands,
           _ => null,
         },
         _ when played == nightfallOnWait && to == AppScreen.nightBoard =>

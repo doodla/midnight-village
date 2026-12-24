@@ -2,21 +2,25 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/mood.dart';
+import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
 import '../../../helpers/contract/server_json.dart' show serverMyTable;
+import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 
-// 04's and 05's waits are their screens' own place, empty: the banner and the
-// village stand in the same place on both, so what arrives lands on a place
-// already there.
+// A wait is its screen's own place, empty: what the two share stands in the
+// same place on both, so what arrives lands on a place already there.
 
 const _phones = [Size(412, 915), Size(360, 640)];
 
@@ -114,6 +118,57 @@ void main() {
       await tester.pump();
       expect(find.byType(CardWait), findsNothing);
       expect(_nightPlace(tester, YourCardScreen), wait);
+      await s.close(tester);
+    });
+
+    testWidgets('the end board\'s wait is its own sky, roof and frame at $at', (
+      tester,
+    ) async {
+      _phone(tester, size);
+      final results = recordedResults('results');
+      late HeldReplies held;
+      final s = await ShellSetup.pump(
+        tester,
+        resultsMeFor(results, viewer: 'Ben', host: 'Ana'),
+        learned: Cue.values.toSet(),
+        before: (s) {
+          s.answerResults(results);
+          held = s.http.hold(
+            method: 'GET',
+            path: '/onuw/games/${s.gameId}/results/',
+          );
+        },
+      );
+      await s.settle(tester);
+      (Rect, Rect) roof(Type screen) =>
+          (_place(tester, screen, EndSky), _place(tester, screen, BoardRoof));
+      final wait = roof(EndWaiting);
+      final waitBoard = _place(tester, EndWaiting, BoardFrame);
+      final waitFoot = _place(tester, EndWaiting, BoardFoot);
+      held.releaseAll();
+      await s.settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.byType(EndWaiting), findsNothing);
+      expect(roof(EndBoardView), wait);
+      final scrollers = tester.stateList<ScrollableState>(
+        find.descendant(
+          of: find.byType(EndBoardView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final scroll = scrollers.isEmpty ? 0.0 : scrollers.first.position.pixels;
+      final board = _place(
+        tester,
+        EndBoardView,
+        BoardFrame,
+      ).translate(0, scroll);
+      expect(board.topLeft, waitBoard.topLeft);
+      expect(board.right, waitBoard.right);
+      expect(
+        _place(tester, EndBoardView, BoardFoot).top,
+        closeTo(waitFoot.top, 40),
+      );
       await s.close(tester);
     });
   }

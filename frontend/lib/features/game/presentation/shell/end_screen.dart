@@ -63,9 +63,9 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, or stepped back from, the phone goes to 02. A
 ///   deal first takes it into the new game, as on any board.
-/// - Until the results arrive: the board's own picture over it and the
-///   wait hung below it, its lantern out while their fetch is failing
-///   ([EndWaiting]); the board stands up there when they come.
+/// - Until the results arrive: the board in its place, empty, the wait hung
+///   under its roof, its lantern out while their fetch is failing
+///   ([EndWaiting]); what is on the board comes in there when they come.
 class EndScreen extends ConsumerStatefulWidget {
   const EndScreen({super.key, required this.gameId, required this.game});
 

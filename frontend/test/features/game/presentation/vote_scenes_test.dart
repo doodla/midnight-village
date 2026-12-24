@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -17,8 +18,8 @@ import '../../../helpers/shell_setup.dart';
 // real shell, each a scene over its own stage ([Motion.voteOpens],
 // [Motion.voteEnds]): something moves in every frame, the arriving screen
 // is all that is left at the end, a touch finishes it, reduce motion is a
-// cut, late data lands on the arriving screen's own waiting frame and stands
-// up there, and a phase change in the middle ends it.
+// cut, late data lands on the arriving screen's own waiting frame and comes
+// in there, and a phase change in the middle ends it.
 
 const _ms = Duration(milliseconds: 1);
 
@@ -133,13 +134,18 @@ Future<void> _movesEveryFrame(WidgetTester tester, Duration length) async {
   }
 }
 
-/// The held data released: [screen] stands up over [wait] from the frame it
-/// comes (`TableChanges.boardLands`), moving in every frame, and is all
-/// that is left once it is up.
-Future<void> _lands(WidgetTester tester, Finder screen, Finder wait) async {
+/// The held data released: [screen] lands on [wait] by [change] from the
+/// frame it comes, moving in every frame, and is all that is left once it
+/// is up.
+Future<void> _lands(
+  WidgetTester tester,
+  Finder screen,
+  Finder wait,
+  PhaseChange change,
+) async {
   await _begun(tester, screen);
   expect(wait, findsOneWidget, reason: 'the waiting frame, under it');
-  final length = TableChanges.boardLands.length;
+  final length = change.length;
   await _movesEveryFrame(tester, length);
   await tester.pump(length);
   await tester.pump();
@@ -211,7 +217,12 @@ void main() {
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(VoteWait), findsOneWidget);
       held.releaseAll();
-      await _lands(tester, find.byType(VoteScreen), find.byType(VoteWait));
+      await _lands(
+        tester,
+        find.byType(VoteScreen),
+        find.byType(VoteWait),
+        TableChanges.boardLands,
+      );
       expect(find.byType(SkyStage), findsNothing);
       await s.close(tester);
     });
@@ -413,7 +424,7 @@ void main() {
     });
 
     testWidgets('the results late: the scene lands on the end board\'s '
-        'waiting frame, and the board stands up on it', (tester) async {
+        'empty board, and what is on it comes in there', (tester) async {
       final (s, results) = await _atVote(tester);
       final held = s.http.hold(
         method: 'GET',
@@ -427,7 +438,12 @@ void main() {
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(EndWaiting), findsOneWidget);
       held.releaseAll();
-      await _lands(tester, find.byType(EndBoardView), find.byType(EndWaiting));
+      await _lands(
+        tester,
+        find.byType(EndBoardView),
+        find.byType(EndWaiting),
+        TableChanges.endLands,
+      );
       expect(find.byType(SkyStage), findsNothing);
       await s.close(tester);
     });

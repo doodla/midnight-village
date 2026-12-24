@@ -202,7 +202,7 @@ abstract final class Motion {
   static const nightHeader = Duration(milliseconds: _nightHeader);
   static const _nightHeader = 1900;
 
-  /// A held screen's data landing on its waiting frame (04, 09, 10): its
+  /// A held screen's data landing on its waiting frame (04, 09): its
   /// card or board stands from the frame it lands on, as the wait folds
   /// away; then the nightfall's own stand from its start: the other parts
   /// from [landParts], the header from [landHeader], the ground last from
