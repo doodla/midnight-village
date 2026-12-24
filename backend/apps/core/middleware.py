@@ -1,5 +1,6 @@
 """WebSocket authentication middleware for Django Channels."""
 
+from typing import Any
 from urllib.parse import parse_qs
 
 from django.contrib.auth import get_user_model
@@ -10,6 +11,13 @@ from channels.middleware import BaseMiddleware
 from rest_framework_simplejwt.tokens import AccessToken
 
 User = get_user_model()
+
+
+def query_values(scope: dict[str, Any], name: str) -> list[str]:
+    """Every value of ``name`` in the address a socket was opened with. Any bytes can
+    be read: one that is not UTF-8 stands as U+FFFD."""
+    query = scope.get("query_string", b"").decode("utf-8", errors="replace")
+    return parse_qs(query, keep_blank_values=True).get(name, [])
 
 
 @database_sync_to_async
@@ -27,7 +35,8 @@ class JWTAuthMiddleware(BaseMiddleware):
     """
     Channels middleware that authenticates WebSocket connections via JWT.
 
-    Expects the token in the query string: ws://host/path/?token=<jwt>
+    Expects the token in the query string: ws://host/path/?token=<jwt>. The phone may
+    add where it was (``at``), which the consumer reads (``query_values``).
     """
 
     async def __call__(self, scope, receive, send):
@@ -36,9 +45,7 @@ class JWTAuthMiddleware(BaseMiddleware):
         if existing_user is not None and not existing_user.is_anonymous:
             return await super().__call__(scope, receive, send)
 
-        query_string = scope.get("query_string", b"").decode("utf-8")
-        query_params = parse_qs(query_string)
-        token_list = query_params.get("token", [])
+        token_list = [token for token in query_values(scope, "token") if token]
 
         if token_list:
             scope["user"] = await get_user_from_token(token_list[0])

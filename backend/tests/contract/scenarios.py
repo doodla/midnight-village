@@ -304,7 +304,12 @@ def classic_table(run: Recording) -> None:
     t.clock.advance(60)
     t.start(dealt, ["Villager", "Insomniac", "Villager"], sample="game/started")
     t.record_event(
-        "lobby/game_started", "Ben", "lobby", "game_started", about="The deal."
+        "lobby/game_started",
+        "Ben",
+        "lobby",
+        "game_started",
+        about="The deal. A lobby socket opened with at=waiting while the game runs is "
+        "sent the same message first.",
     )
     t.record(
         "lobby/detail_in_game",

@@ -23,13 +23,15 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `night_results.py` | what a player is shown of the night afterwards |
 | `recovery.py` | rebuilding timers that were lost |
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
+| `me.py` | one player's own read, every step of `GET /me/` (who may, the repair, the body): for the endpoint, and for a socket that opens behind the table |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
 | `choose_night.py`, `settled.py` | the night's requests (a choice, the prompt); early results |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
 | `view_helpers.py` | what the views share: the common refusals, reading the stage a request names |
-| `consumers.py`, `serializers.py` | sockets, payloads |
+| `consumers.py`, `serializers.py` | sockets (one whose phone says it is behind, `at`, is sent its own view as it opens), payloads |
+| `protocol.py` | which stage a tap is aimed at (the token it echoes); which of two stages is later |
 
 The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/choose.py` reads a `choose`,
 `backend/apps/onuw/engine/timeline.py` builds the end board's night, `backend/apps/onuw/engine/decks.py` the automatic decks,

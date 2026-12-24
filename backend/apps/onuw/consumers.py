@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from functools import partial
+from typing import Any
 
 from channels.db import database_sync_to_async
 
@@ -32,6 +33,10 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
       counts, windows, phases, the reveal, the results, presence, host, play again)
     - game_{game_id}_player_{user_id}: this player's own channel: their own view
       as each stage opens (``own_view``), and nothing else
+
+    A phone may say in the address which stage it holds (``at``): when the table is
+    at a later one, its own view is the first thing this socket sends it
+    (``_view_at_opening``).
 
     An event type with no handler here (one an older deployment still sends while
     a new one goes live) is dropped by ``TolerantJsonWebsocketConsumer``.
@@ -76,7 +81,11 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # accept, so the group already includes this client and it hears its
         # own "connected" event.
         self._presence_counted = True
-        await self._register_presence()
+        view = await self._register_presence()
+        # Before the first beat: its token would send a phone that is behind to
+        # read ``/me/`` over HTTP, which may hang on the line that just died.
+        if view is not None:
+            await self.own_view({"me": view})
         # The first beat at once: the phone learns the pace (and the table's
         # token) from the start, so the first interval is watched too.
         await self._send_beat()
@@ -221,7 +230,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     # ── Helpers ─────────────────────────────────────────────────────────────
 
     @database_sync_to_async
-    def _register_presence(self):
+    def _register_presence(self) -> dict[str, Any] | None:
+        """Count this socket. Returns the player's own view when the phone is behind
+        the table (``_view_at_opening``)."""
         from . import beat, game_presence
 
         # The token is read first: a read that fails leaves nothing counted.
@@ -230,6 +241,33 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             self.game_id, self.user_id, self.channel_name
         ):
             _host_presence(self.game_id, self.user_id, True)
+        return self._view_at_opening()
+
+    def _view_at_opening(self) -> dict[str, Any] | None:
+        """The body of ``GET /me/`` when the table is at a later stage than the one
+        the phone says it holds (``at``), else None, with no query. Never fatal: the
+        phone then reads, as one that says nothing does.
+
+        The socket is in its groups already, so a stage that opens after the token was
+        read is heard there; the view is read later still, so it is of the token's
+        stage or a newer one, and a phone keeps the latest stage it was given."""
+        from . import me, own_view, protocol
+
+        token = self._beat_token
+        if token is None or not protocol.is_later(
+            token["phase"], token["window"], than=self._at()
+        ):
+            return None
+        # The HTTP door refuses an account that was switched off; this one is asked.
+        if not self.scope["user"].is_active:
+            return None
+        try:
+            return own_view.as_http(me.read_me(self.game_id, self.scope["user"]))
+        except me.NoSuchGameError, me.NotAPlayerError:
+            return None
+        except Exception:
+            logger.exception("No own view as a socket of game %s opened", self.game_id)
+            return None
 
     @database_sync_to_async
     def _unregister_presence(self):
