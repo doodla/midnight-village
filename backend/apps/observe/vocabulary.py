@@ -88,6 +88,8 @@ SOCKET_EVENTS = frozenset(
         "message",
     }
 )
+# The taps whose loss a phone counts (``PlayerTap``, frontend/lib/core/perf/perf.dart).
+LOST_TAPS = frozenset({"ack", "choose", "ready", "vote"})
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 # What the server counts of itself (``counts.add``): a game's lazy repair failed.
 SERVER_COUNTS = frozenset({"repair_failed"})
@@ -163,6 +165,10 @@ def screen_change(label: str) -> bool:
 
 def screen(label: str) -> bool:
     return label in SCREENS
+
+
+def lost_tap(label: str) -> bool:
+    return label in LOST_TAPS
 
 
 def request(label: str) -> bool:

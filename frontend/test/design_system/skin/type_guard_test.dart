@@ -111,6 +111,11 @@ const _sites = [
     '.copyWith(fontSize: size);',
     'the two-up rows measuring a name at a candidate size',
   ),
+  _Site(
+    'features/game/presentation/end/end_own_line.dart',
+    ').copyWith(textScaler: TextScaler.linear(scaler.scale(1) * line.share)),',
+    'the end board\'s own line set smaller until it fits one line, floor kept',
+  ),
 ];
 
 /// Every hand-set style, scaling or text wrapper in lib/, as `path: line`.

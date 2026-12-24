@@ -36,7 +36,9 @@ its screens and taps, so a change shipped in one build, or one renderer against 
 other, can be read apart. A build from before the renderer was recorded is "unknown".
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
-reloaded or was dropped by the browser mid-game.
+reloaded or was dropped by the browser mid-game; then the requests that failed and the
+taps that were lost, by kind. Under it: whether anything got clearly slower with the
+newest release (tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -57,7 +59,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import field_since_release
 
 LIVE_API = "https://midnight-village-anthelion.vercel.app"
 LEGS = ("screen", "left", "answer", "applied", "shown", "total")
@@ -150,9 +156,29 @@ def _many(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+TAPS = {
+    "choose": "night actions",
+    "vote": "votes",
+    "ready": "Readys",
+    "ack": "results seen",
+}
+
+
 def trouble(part: dict[str, Any]) -> list[str]:
-    """Phones that froze for a second or more, and pages that came back mid-game."""
+    """Taps lost, requests that failed, phones that froze for a second or more, and
+    pages that came back mid-game."""
     out = []
+    for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
+        never = max(n["lost"] - n["landed"], 0)
+        out.append(
+            f"  {TAPS.get(kind, kind)} lost: {n['lost']}, landed later {n['landed']}, "
+            f"never seen to land {never}"
+        )
+    for path, n in ((part.get("failed") or {}).get("by") or {}).items():
+        out.append(
+            f"  failed, {path}: no answer {n['no_answer']}, "
+            f"server error {n['server_error']}"
+        )
     stalls = part.get("stalls") or {}
     if stalls.get("measured"):
         line = (
@@ -238,6 +264,7 @@ def text(report: dict[str, Any]) -> str:
     out.append(f"  builds: {_counts(report['commits'])}")
     out.append(f"  phones: {_counts(report['devices'])}")
     out.extend(trouble(report))
+    out.extend(field_since_release.lines(report))
     out.append("")
     out.append("Taps, ms median/90th: " + " ".join(LEGS))
     for tap in report["taps"]:

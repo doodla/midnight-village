@@ -16,7 +16,7 @@ started nothing, which have no times.
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
 ``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
 each group holds the blocks of ``taps``, ``screens``, ``changes``,
-``uncaused``, ``requests``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
+``uncaused``, ``requests``, ``failed``, ``lost_taps``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
 The totals above it are unchanged.
 
 ``stalls``: of the summaries that sent stalls (``measured``), how many had a task or a
@@ -36,7 +36,9 @@ from apps.core.wire import wire_time
 
 from .summary import (
     CHANGE_LEGS,
+    FAILED_COUNTS,
     FALLBACKS,
+    LOST_COUNTS,
     REQUEST_LEGS,
     RESTARTS,
     STALL_COUNTS,
@@ -117,6 +119,22 @@ def _restarts(rows: list[Any]) -> dict[str, int]:
         if row.body.get("restart") in out:
             out[row.body["restart"]] += 1
     return out
+
+
+def _tallies(rows: list[Any], part: str, names: Iterable[str]) -> dict[str, Any]:
+    """``part``'s counts added up per label, the largest first, and how many
+    summaries had any (a phone sends several, so not a number of phones)."""
+    totals: dict[str, dict[str, int]] = {}
+    with_any = 0
+    for row in rows:
+        entries = row.body.get(part) or {}
+        with_any += 1 if entries else 0
+        for label, counts in entries.items():
+            into = totals.setdefault(label, dict.fromkeys(names, 0))
+            for name in into:
+                into[name] += counts.get(name, 0)
+    ordered = sorted(totals.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
+    return {"summaries_with_any": with_any, "by": dict(ordered)}
 
 
 def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
@@ -218,6 +236,8 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "uncaused": uncaused_rows[:most],
         "requests": request_rows[:most],
         "cold": {**cold_counts, "latest": cold_latest},
+        "failed": _tallies(rows, "failed", FAILED_COUNTS),
+        "lost_taps": _tallies(rows, "lost_taps", LOST_COUNTS),
         "stalls": _stalls(rows),
         "restarts": _restarts(rows),
     }
