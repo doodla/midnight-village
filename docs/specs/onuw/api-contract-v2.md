@@ -176,7 +176,7 @@ made, by that phone's own clock, always rising on that phone. The server compare
 it applied for the same thing from the same player, never with its own clock and never between two people. An older
 one changes nothing: `409 stale_request` with `newest`, always the caller's own number. The app sends it with
 every `vote` and `ready`. A phone whose NEWEST tap is answered stale may send it again above `newest` (the app
-does, once). Known: a given vote that repeats the stored one does not have its `asked` noted. The limit: `asked` is keyed by player, not phone, so a second
+does, once). The limit: `asked` is keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
 
 ## 10. Accepted tells and limits

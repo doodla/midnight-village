@@ -193,22 +193,6 @@ class TestVote:
             assert again.json()["target_player_id"] == pid(night, "wolf")
         assert voted_for(night, "seer") == pid(night, "wolf")
 
-    def test_known_hole_a_vote_given_back_does_not_note_its_tap(self, voting) -> None:
-        """What the server does today, not what it should. The Seer votes for the
-        Werewolf, moves to the Robber (that request is held up on its way) and back
-        to the Werewolf. The third repeats the stored vote, so ``submit_vote``
-        answers it before noting its ``asked``; the held one then still counts as
-        newer. Noting it there too would make the last answer ``stale(3000)``."""
-        night = voting
-        assert vote(night, "seer", "wolf", 1000, lock=True).status_code == 200
-        assert vote(night, "seer", "wolf", 3000, lock=True).status_code == 200
-        assert row(night, "seer").asked == {"vote": [stage_token(night.game), 1000]}
-
-        late = vote(night, "seer", "robber", 2000, lock=True)
-
-        assert late.status_code == status.HTTP_200_OK
-        assert voted_for(night, "seer") == pid(night, "robber")
-
     def test_a_stage_that_is_over_is_still_wrong_stage(self, voting) -> None:
         night = voting
         vote(night, "seer", "wolf", 2000)

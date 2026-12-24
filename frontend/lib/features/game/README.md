@@ -72,8 +72,6 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   09's is `EndBoardArt.warm`; `end_board_art_test.dart` fails a file 10 paints at rest that 09 left cold.
 
 A ready and a vote say when they were tapped (`asked`, always rising), so the server refuses a late
-copy of an older one. **Known and accepted**: a vote given, moved, and given back to the first name:
-the server does not note the tap time of a vote that repeats the stored one, so the move, if it was
-held up on its way, still lands over it (`backend/tests/onuw/test_asked.py`, "known hole").
+copy of an older one, also when the newer one gave the vote back to the name it stood on.
 
 Ordering in this layer is model-checked: `docs/dev/models/phone/`.

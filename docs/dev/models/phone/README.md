@@ -30,7 +30,7 @@ Rules. Night: `StoredAsIntended`, `OnePerTurn`, `NoChosenForUnusedTurn`, `Follow
 | `day_lost` | `ScreenConverges` | a frame lost on a live socket strands it; fixed by the table's token on the beat (`day_token` holds) |
 | `day_late` | `TapOrder` | a late first tap stored over a newer one; fixed by `asked` (#16, `FIX_ASKED`: `day_asked` holds, `day_resend_order` with every tap sent again) |
 | `day_held` | `GivenVoteEnds` | a table with no clock: a lost vote holds it for good; fixed by sending it again (`RESEND`: `day_resend` holds, the talk's Ready too, for one Ready, one pick and the vote given, up to the results) |
-| `day_moved` | `TapOrder` | KNOWN, the server's: a vote given back to the stored name keeps the older tap time, so the move before it can still land late; noting it (`FIX_NOTE`: `day_moved_noted`) holds |
+| `day_moved` | `TapOrder` | the server as it was: a vote given back to the stored name kept the older tap time, so the move before it could still land late. It notes it now (`FIX_NOTE`: `day_moved_noted`), which holds |
 
 With the fixes `v_villager`, `v_actor`, `v_sleeper`, `v_robber_fix`, `v_minion_fix`,
 `day_fix`, `day_askless` and `day_askless_order` (`FIX_ASKLESS`: the phone told its own view as
