@@ -689,6 +689,11 @@ final screens = <String, Screen>{
       ],
     },
   ),
+  'Held sideways': (
+    states: {
+      'over any screen': [headline(CommonCopy.upright)],
+    },
+  ),
 };
 
 const _storyLines = [
@@ -780,6 +785,8 @@ final spoken = [
   ScanCopy.light,
   // 02's Share glyph.
   TableCopy.share,
+  // 02's sound switch.
+  SpokenCopy.sound,
   // 03's steppers and the grid card's minus.
   SpokenCopy.lower,
   SpokenCopy.higher,

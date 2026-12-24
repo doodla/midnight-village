@@ -3,9 +3,9 @@ One window of the night.
 
 Who acts in a window and what they are asked, what a timeout does for a player who
 did not act, collecting and resolving what happened (the Doppelganger's look
-first), storing the results, the look stage before the night, and the move to the
-discussion when the last window has closed. Nothing here decides WHEN a window
-opens or closes: that is ``night_flow``.
+first), storing the results, and the move to the discussion when the last window
+has closed. Nothing here decides WHEN a window opens or closes: that is
+``night_flow``.
 """
 
 from __future__ import annotations
@@ -46,31 +46,6 @@ def _doppelganger_in_deck(game: Game) -> bool:
     """True if the Doppelganger card is in the deck: dealt to a player or in the center."""
     dealt = game.player_roles.filter(original_role="Doppelganger").exists()
     return dealt or "Doppelganger" in game.center_cards
-
-
-def _look_timer_key(game: Game) -> str:
-    return f"{game.id}:look"
-
-
-def _start_look_stage(game: Game, seconds: int) -> None:
-    """Hold the night at window 0 until everyone has looked at their card, or the
-    backstop fires, or the host moves on. Shows nothing about roles."""
-    with transaction.atomic():
-        opened_at = timezone.now()
-        # ``night_window_opened_at`` is the open time of whichever stage is open
-        # (look, a night window, talk, vote): ``/me/`` ``stage_started_at``.
-        game.night_window_opened_at = opened_at
-        game.phase_deadline = opened_at + timedelta(seconds=seconds)
-        game.save(
-            update_fields=["phase_deadline", "night_window_opened_at", "updated_at"]
-        )
-    basics._schedule_after_commit(
-        _look_timer_key(game), seconds, "card_look", {"game_id": str(game.id)}
-    )
-    basics._send_after_commit(
-        [(f"game_{game.id}", {"type": "progress", **readiness.look_progress(game)})]
-    )
-    basics._practice_after_commit(game)
 
 
 def _min_close_delay(game: Game) -> float:

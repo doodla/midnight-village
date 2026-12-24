@@ -67,6 +67,11 @@ class FakeAudioBackend implements AudioBackend {
   /// True only inside a gesture the test sends as a user activation.
   bool activation = false;
 
+  /// The page has had one since it was opened (null: a browser that does
+  /// not say).
+  @override
+  bool? activated;
+
   @override
   double baseLatency = 0;
 
@@ -135,6 +140,7 @@ class FakeAudioBackend implements AudioBackend {
   /// One gesture, sent as the page would (an activation or not).
   void send({required bool activates}) {
     activation = activates;
+    if (activated == false) activated = activates;
     try {
       gesture!(activates);
     } finally {

@@ -43,7 +43,9 @@ The Doppelganger acts first, before any other role. She peeks at one other playe
 **If the copied role has an immediate action (Seer, Robber, Troublemaker, Drunk):** The Doppelganger performs that action **immediately** during the
 Doppelganger phase, still in Wave 1. This happens before any other role wakes.
 
-**If the copied role acts in Wave 2 (Werewolf, Mason, Minion):** The Doppelganger closes her eyes and wakes again when that role is called in Wave 2.
+**If the copied role acts in Wave 2 (Werewolf, Mason):** The Doppelganger closes her eyes and wakes again when that role is called in Wave 2.
+
+**If the copied role is Minion:** she sees the Werewolves at once, in Wave 1.
 
 **If the copied role is Insomniac:** The Doppelganger wakes after the real Insomniac in Wave 4.
 
@@ -61,7 +63,6 @@ Since no state changes occur, the ordering within Wave 2 is mechanically irrelev
 
 If the Doppelganger copied a Wave 2 role, she participates in the relevant call:
 - Doppelganger-as-Werewolf wakes with Werewolves, is visible to other Werewolves
-- Doppelganger-as-Minion wakes during Minion phase, sees Werewolf thumbs
 - Doppelganger-as-Mason wakes with Masons, is visible to the other Mason
 
 ### Wave 3 — State-Changing Actions (Strict Sequential Order)
@@ -123,13 +124,10 @@ The official rulebook uses specific language to indicate whether each role's act
 | Drunk | **Mandatory** | "Exchange your card..." (no "may") | Must swap with center |
 | Werewolf (lone) | **Optional** | "You **may** view one center card" | Can decline center peek |
 | Doppelganger initial peek | **Mandatory** | "Wake up and look at..." | Must look at a card |
-| Doppelganger follow-up | **Mandatory** | "Do it now" (imperative) | Must perform copied action |
+| Doppelganger follow-up | **As the copied role** | "Do it now" (imperative) | Only the Drunk's is mandatory |
 
-**Note on Doppelganger follow-up optionality:** The base game narrator script uses imperative language ("do it now"), and community consensus treats the
-follow-up as mandatory. However, the Daybreak expansion rulebook uses "may" for analogous Doppelganger follow-ups
-(e.g., "Doppelganger-Apprentice Seer **may** immediately view one center card"), suggesting the designer's intent may be to inherit the copied role's
-optionality. No official errata or designer ruling resolves this ambiguity.
-This spec treats the follow-up as mandatory per the base game text.
+**Note on Doppelganger follow-up optionality:** the rulebook is unclear (the base game says "do it now", Daybreak "may").
+The server gives her the copied role's: a Robber's, Seer's or Troublemaker's may be left undone, the Drunk must swap.
 
 In the digital implementation, optional actions can be submitted as a "skip" (or allowed to time out).
 Mandatory actions should be enforced — the client must submit a valid action before the timer expires.

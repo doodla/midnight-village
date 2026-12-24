@@ -12,6 +12,7 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../core/storage/tab_storage_provider.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/sounds.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/lobby_state.dart';
@@ -165,6 +166,7 @@ class JoinFlow extends _$JoinFlow {
   Future<bool> start(String name) => _run(JoinWay.start, name, (door) async {
     final lobby = await ref.read(lobbyServiceProvider).createTable(door);
     ref.read(lobbySeedProvider).put(lobby, settled: true);
+    Sounds.opened(lobby.code);
     return lobby;
   });
 

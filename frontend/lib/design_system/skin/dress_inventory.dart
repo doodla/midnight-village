@@ -66,6 +66,14 @@ const inventory = <PartEntry>[
         'plain serif words in full ink, no underline, no paper; dims when pressed',
   ),
   PartEntry(
+    'SoundSwitch',
+    'primitives/sound_switch.dart',
+    part: PaperPart.scrap,
+    plain: 'the loudspeaker in the ground\'s ink, no paper',
+    paper:
+        'a small torn scrap with a loudspeaker cut in it: on = bone paper, navy speaker, two arcs; off = navy paper, bone speaker, no arcs, a strip of paper laid slantwise across it',
+  ),
+  PartEntry(
     'IconAction',
     'primitives/icon_action.dart',
     plain: 'Material icon button (the table\'s Share)',
@@ -499,6 +507,13 @@ const inventory = <PartEntry>[
     plain: 'the lantern\'s picture alone, no glow',
     paper:
         'the paper lantern, lit with a warm glow laid on with the screen blend; unlit, the same lantern with no glow',
+  ),
+  PartEntry(
+    'FriendHouse',
+    'village/friend_house.dart',
+    plain: 'the same house: pictures of the art set',
+    paper:
+        'a crooked cut-paper front with one window: lit glass with the friend\'s sign, an ember, or dark; lighting up throws two flat steps of warm light on its wall',
   ),
 ];
 
