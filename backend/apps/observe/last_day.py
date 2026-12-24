@@ -5,8 +5,7 @@ The answer is public, so words only: ``game_ended`` is ``yes`` or ``no``; the ot
 action would say what somebody did), no build, no hour. It sets off nothing by itself,
 and what phones send is open to anyone, so it is a hint, never a proof.
 
-Anybody may ask, as often as they like: the database adds up and hands over one row,
-whatever strangers have sent.
+Anybody may ask, as often as they like: the database adds up and hands over one row.
 """
 
 from __future__ import annotations

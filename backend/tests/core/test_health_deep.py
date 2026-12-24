@@ -120,6 +120,18 @@ class TestDeepHealth:
         assert response.json()["last_day"] == "not known"
         assert asked == []
 
+    def test_a_database_that_is_down_is_not_asked_for_the_last_day(
+        self, api_client, monkeypatch
+    ):
+        def down():
+            raise RuntimeError(SECRET)
+
+        asked = []
+        monkeypatch.setattr(health, "database_answers", down)
+        monkeypatch.setattr(health, "_last_day", lambda: asked.append(1) or {})
+        assert deep(api_client).json()["last_day"] == "not known"
+        assert asked == []
+
     def test_a_slow_database_leaves_the_last_day_only_the_time_that_is_left(
         self, api_client, monkeypatch
     ):
