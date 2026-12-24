@@ -25,7 +25,14 @@ function asPlain(dir) {
   edit('flutter_service_worker.js', /"main\.dart\.wasm\.br"(?=,\n)/, '"main.dart.wasm"');
 }
 
+// The WebAssembly files the phone keeps: one of each, compressed or plain.
+async function wasmKept(kept, seen, build, main) {
+  const files = [...await kept(seen.page, main, build)].filter(([name]) => /\.wasm/.test(name));
+  return { names: files.map(([name]) => name).sort().join(), whole: files.every(([, same]) => same) };
+}
+
 async function rows({ browser, url, open, check, kept, codeSent, deployed, asked, network }) {
+  const mains = { P: '/main.dart.wasm', B: '/main.dart.wasm.br' };
   const engines = { P: '/canvaskit/skwasm.wasm', B: '/canvaskit/skwasm.wasm.br' };
   for (const [old, next, what] of [['P', 'B', 'the release that compresses'], ['B', 'P', 'that release undone']]) {
     const runs = (seen, build, when) => check(
@@ -37,6 +44,8 @@ async function rows({ browser, url, open, check, kept, codeSent, deployed, asked
     const first = await visit('the phone before it');
     runs(first, old, 'before it');
     check((await kept(first.page, engines[old], old)).has(engines[old]), `...and the phone holds build ${old}`);
+    const before = await wasmKept(kept, first, old, mains[old]);
+    check(before.whole && before.names === `${engines[old]},${mains[old]}`, `...one copy of each WebAssembly file (${before.names})`);
     await first.page.close();
 
     deployed(next);
@@ -58,23 +67,26 @@ async function rows({ browser, url, open, check, kept, codeSent, deployed, asked
     runs(well, next, 'once its worker comes');
     const engine = asked().filter((file) => file.startsWith(engines.P));
     if (next === 'B') check(engine.length === 0, `...and the drawing engine, unchanged, is not downloaded again (${engine.join(', ')})`);
+    const after = await wasmKept(kept, well, next, mains[next]);
+    check(after.whole && after.names === `${engines.P},${mains[next]}`, `...and still one copy of each WebAssembly file (${after.names})`);
     await phone.close();
   }
 
   const what = 'a host that spoils the compressed files';
   const phone = await browser.newContext();
   network.spoil(true);
-  for (const [build, when] of [['A', 'a first visit'], ['A', 'a return'], ['B', 'after a deploy']]) {
+  const visits = [['A', 'a first visit'], ['A', 'a return'], ['P', 'after a deploy that compresses nothing'],
+    ['A', 'after a deploy that left the app as it was'], ['B', 'after a deploy that changed it']];
+  for (const [build, when] of visits) {
     deployed(build);
-    codeSent();
+    asked();
     const seen = await open(phone, url, `${what}, ${when}`);
-    const sent = codeSent();
     check(seen.painted && seen.build === build && !seen.startFailed && seen.drawing === 'skwasm on its own thread',
       `${what}, ${when}: runs the plain WebAssembly of build ${build} (${seen.build}, ${seen.drawing}, failed start ${seen.startFailed})`);
-    const names = [...await kept(seen.page, '/main.dart.wasm', build)].filter(([name]) => /\.wasm/.test(name));
-    check(names.map(([name]) => name).sort().join() === '/canvaskit/skwasm.wasm,/main.dart.wasm' && names.every(([, same]) => same),
-      `...and the phone keeps the plain files, no refused one (${names.join(' ')})`);
-    if (when === 'a return') check(sent.length === 0, `...which are not downloaded again (${sent.join(', ')})`);
+    const { names, whole } = await wasmKept(kept, seen, build, '/main.dart.wasm');
+    check(whole && names === '/canvaskit/skwasm.wasm,/main.dart.wasm', `...and the phone keeps the plain files, no refused one (${names})`);
+    const again = asked().filter((file) => /\.(wasm|mjs)/.test(file) && (when === 'a return' || file.includes('.wasm')));
+    if (when === 'a return' || when.endsWith('as it was')) check(again.length === 0, `...and asks for none of them again (${again.join(', ')})`);
     await seen.page.close();
   }
   network.spoil(false);
