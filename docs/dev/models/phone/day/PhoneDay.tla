@@ -25,6 +25,8 @@ CONSTANTS MaxFaults, MaxTaps, FIX_HEAL,
                    \* for 2.5 beats is dropped by the phone (and opened again, as any drop)
           LOSE, \* a frame lost on a socket that stays alive (a full or expired channel queue):
                 \* the beat proves the link, not delivery
+          FIX_TOLD, \* a socket's opening says the stage its phone is at (`at=`): one behind is sent
+                   \* its own view on it, before the first beat; at the results without them
           FIX_TOKEN \* the beat carries the table's token (the game's stage, whether its table
                     \* moved on): a phone holding less reads once (/me/, the results, the table)
 
@@ -219,13 +221,16 @@ SAdvanceA == SAdvance /\ evView' = MeView' /\ UNCHANGED sock
 \* results come in the same batch (on game_results); the event itself then reads
 \* nothing (the view is as new)
 AfterView(c, v) == IF c.req # NoReq /\ c.req.st # v.st THEN [req |-> NoReq, leg |-> "none"] ELSE c
+\* (FIX_TOLD's view, `bare`, has no results with it: a read or the beat brings them)
+Bare(v) == "bare" \in DOMAIN v
+Plain(v) == [st |-> v.st, ready |-> v.ready, vote |-> v.vote, locked |-> v.locked]
 EvDeliverA ==
   /\ ev /\ sock = "up" /\ ev' = FALSE
   /\ IF evView.st > snap.st
-     THEN /\ snap' = evView
+     THEN /\ snap' = Plain(evView)
           /\ cur' = [l \in Lanes |-> AfterView(cur[l], evView)]
           /\ que' = [l \in Lanes |-> IF que[l] # NoReq /\ que[l].st # evView.st THEN NoReq ELSE que[l]]
-          /\ outcome' = IF evView.st = 2 THEN "loaded" ELSE outcome
+          /\ outcome' = IF evView.st = 2 /\ ~Bare(evView) THEN "loaded" ELSE outcome
      ELSE UNCHANGED <<snap, cur, que, outcome>>
   /\ UNCHANGED <<srvVars, reqs, reps, conts, fq, fv, again, tq, tv, tab, oq, tev, taps, faults, evView, sock>>
 TevDeliverA == sock = "up" /\ TevDeliver /\ UNCHANGED <<evView, sock>>
@@ -258,8 +263,10 @@ TokenBeat ==
                  faults, evView, sock>>
 \* back: everything is read again (_healEverything: /me/table/ and /me/)
 Reconnect ==
-  /\ sock = "down" /\ sock' = "up" /\ ev' = FALSE /\ tev' = FALSE /\ InvalidateTable /\ Refresh
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tv, tab, oq, outcome, taps, faults, evView>>
+  /\ sock = "down" /\ sock' = "up" /\ tev' = FALSE /\ InvalidateTable /\ Refresh
+  /\ IF FIX_TOLD /\ sv > snap.st THEN ev' = TRUE /\ evView' = MeView @@ [bare |-> TRUE]
+     ELSE ev' = FALSE /\ UNCHANGED evView
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tv, tab, oq, outcome, taps, faults>>
 \* the slow table poll heals a socket that is down, never a healthy one
 PollTableA == sock = "down" /\ PollTable /\ UNCHANGED <<evView, sock>>
 \* a taken ready or lock's answer says what was stored: put on the held /me/
