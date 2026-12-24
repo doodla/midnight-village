@@ -14,7 +14,8 @@ import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 //   checked here on its own, not by the app's own check;
 // - six or fewer give up nothing: a board of six or fewer that scrolls stands
 //   at the tightest fit step whose pieces cover nothing ([expectGaveUpNothing]);
-// - the opening rule ([expectOpensByTheRule]).
+// - the opening rule ([expectOpensByTheRule]), and the votes on the hanged
+//   whole or cut by the foot, never out of sight ([votesOutOfSight]).
 
 /// Every way a piece of [plan] breaks the hard rule, in words; empty when it
 /// keeps it.
@@ -155,11 +156,13 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 /// The opening rule. A board that does not scroll opens at its top. One that
 /// scrolls shows whole, above the foot's lip, the most of this list that some
 /// opening can: the hanged with what hangs on them and your card; the hanged
-/// with what hangs on them; the hanged's cards; the vote's dead with their
-/// tags; the vote's dead's cards. Opened down the board at all it has a card
-/// cut by the eave, at least [EndMetrics.cutLeast] of it showing (more above).
-/// Only the hanged with their tags are shown without one, and only where no
-/// opening that shows them cuts a card: who voted for whom comes first.
+/// with what hangs on them; the hanged's cards with the top of each one's
+/// first tag ([_firstTagCut]); the hanged's cards; the same three of the
+/// vote's dead alone. Opened down the board at all it has a card cut by the
+/// eave, at least [EndMetrics.cutLeast] of it showing (more above). Only the
+/// hanged with their tags, or the top of them, are shown without one, and only
+/// where no opening that shows them cuts a card: who voted for whom comes
+/// first.
 void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final top = plan.initialScroll;
   final most = plan.boardHeight - plan.viewHeight;
@@ -205,8 +208,18 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   for (final (what, boxes, votes) in [
     ('the hanged and your card', [...hanged.map((c) => c.reach), yours], false),
     ('the hanged and their tags', [...hanged.map((c) => c.reach)], true),
+    (
+      'the hanged and the top of their first tags',
+      [...hanged.map((c) => c.leaned), ...voted.expand(_firstTagCut)],
+      true,
+    ),
     ('the hanged', [...hanged.map((c) => c.leaned)], false),
     ('the vote\'s dead and their tags', [...voted.map((c) => c.reach)], true),
+    (
+      'the vote\'s dead and the top of their first tags',
+      [...voted.map((c) => c.leaned), ...voted.expand(_firstTagCut)],
+      true,
+    ),
     ('the vote\'s dead', [...voted.map((c) => c.leaned)], false),
   ]) {
     final withCut = canShow(boxes);
@@ -224,4 +237,35 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     return;
   }
   expect(cut, isTrue, reason: '$name: opened with no card cut by the eave');
+}
+
+/// The tag on [c] that hangs highest; null when no one voted for them.
+EndTag? _firstTag(EndCard c) => c.tags.isEmpty
+    ? null
+    : c.tags.reduce((a, b) => b.rect.top < a.rect.top ? b : a);
+
+/// The least of [_firstTag] that must show when the votes do not fit
+/// ([EndMetrics.tagShows]).
+Iterable<Rect> _firstTagCut(EndCard c) => [
+  if (_firstTag(c)?.rect case final r?)
+    Rect.fromLTWH(r.left, r.top, r.width, r.height * EndMetrics.tagShows),
+];
+
+/// The vote's dead with no vote to be seen as [plan] opens: no tag of theirs
+/// whole, nor one cut by the foot with [EndMetrics.tagShows] of it over the
+/// foot's lip and shadow. Then the foot looks like the end of the board. Each
+/// with how much of the first tag shows.
+List<String> votesOutOfSight(EndBoardPlan plan) {
+  if (!plan.scrolls) return const [];
+  final top = plan.initialScroll;
+  final foot = top + plan.viewHeight - EndMetrics.lip - EndMetrics.clear;
+  return [
+    for (final c in plan.cards)
+      if (c.hanged && !c.pickedByHunter)
+        if (_firstTag(c)?.rect case final r?)
+          if (r.top < top ||
+              foot - r.top < r.height * EndMetrics.tagShows - 0.01)
+            '${c.name}, ${(foot - r.top).toStringAsFixed(1)} px of '
+                '${r.height.round()}',
+  ];
 }

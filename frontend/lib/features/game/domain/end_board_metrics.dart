@@ -212,6 +212,11 @@ abstract final class EndMetrics {
   /// scrolled down: enough to read as a card cut, so there is more above.
   static const cutLeast = 14.0;
 
+  /// The least of a hanged player's first vote tag that shows over the foot,
+  /// clear of its lip and shadow, when the votes do not fit: this share of it,
+  /// enough to read as a name tag cut, so there is more below.
+  static const tagShows = 1 / 3;
+
   /// How tall a screen is, from short (0) to the mocks' (1).
   static double tallness(double screenHeight) =>
       ((screenHeight - shortScreen) / (tallScreen - shortScreen)).clamp(0, 1);

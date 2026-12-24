@@ -19,6 +19,15 @@ void main() {
     }
   });
 
+  test('where the votes on the hanged do not fit, the foot cuts the first '
+      'tag: some of it shows', () {
+    expect({
+      for (final (name, plan) in everyEndPlan())
+        if (votesOutOfSight(plan) case final gone when gone.isNotEmpty)
+          name: gone,
+    }, isEmpty);
+  });
+
   // Six or fewer fit one screen as far as the hard rule lets them: a board
   // that scrolls stands at the tightest fit step that covers nothing, and
   // opens by the rule. The hardest six-player boards (a Hunter hanged by five,

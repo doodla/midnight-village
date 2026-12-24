@@ -116,6 +116,11 @@ class EndCard {
   final double header;
   final double stripHeight;
 
+  /// The vote tag that hangs highest; null when no one voted for them.
+  Rect? get firstTag => tags.isEmpty
+      ? null
+      : tags.map((t) => t.rect).reduce((a, b) => b.top < a.top ? b : a);
+
   Rect get nameRect => Rect.fromLTWH(rect.left, rect.top, rect.width, header);
 
   /// Where the name's letters lie: the header less its room each side. A

@@ -79,8 +79,11 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
    (more below, without words), unless the air that adds would push the hanged down the board: opened down the
    board, that air would only stand open between two rows. Where the hanged,
-   their votes and your card do not all fit, the votes win over your card and over an uncut card at the edge. The line
-   over the foot (3a) takes its height from the window: with it, a few boards of five and six scroll a little.
+   their votes and your card do not all fit, the votes win over your card and over an uncut card at the edge. Where
+   the votes themselves do not fit under a whole hanged card, the board opens a little further down: the foot cuts the
+   first vote tag on each hanged player, at least a third of it in view (`EndMetrics.tagShows`), clear of the foot's lip
+   and shadow. A clean edge there would look like the end of the board. The line over the foot (3a) takes its height
+   from the window: with it, a few boards of five and six scroll a little.
 10. **The same places on every phone:** the line over the foot (3a) is as tall on all of them, but for one set smaller to fit, which is as much shorter.
 
 ## 3a. Your own card's line
@@ -114,7 +117,8 @@ foot a strip of paper is a button.
   place. A board that scrolls shows down into its room, so a step's cards have the most room there is; the board, the
   middle cards and the buttons stay where they are.
 - **What it may cost:** in no recorded game does it hide a hanged card; ten players, two hanged and text 1.6 can. On the
-  shortest phones and at text 1.6 it can push votes under the edge; the games are listed in `end_own_line_test.dart`.
+  shortest phones and with large text it can push votes under the edge, the first tag cut (section 3, rule 9); the
+  games are listed in `end_own_line_test.dart`.
 
 ## 4. Copy
 

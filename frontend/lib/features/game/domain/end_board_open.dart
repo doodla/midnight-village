@@ -11,11 +11,12 @@ import 'end_board_metrics.dart';
 /// the eave cuts a card, at least [EndMetrics.cutLeast] of it showing, as the
 /// lip cuts one below: more above. Within that, the most it can show whole
 /// above the foot's lip: the hanged and the viewer's own card; else the
-/// hanged with what hangs on them; else the hanged's cards (their tags going
-/// under the lip); else the vote's dead (the Hunter's pick further down). The
-/// hanged with every vote show even where no card can be cut for it. 0 when
-/// they are in view at the top. A null [viewerId]: the hanged alone,
-/// the same on every phone.
+/// hanged with what hangs on them; else the hanged's cards, the foot cutting
+/// the first vote tag on each with [EndMetrics.tagShows] of it in view; else
+/// the hanged's cards alone; else the same of the vote's dead (the Hunter's
+/// pick further down). The votes, whole or cut, show even where no card can be
+/// cut at the eave for them. 0 when they are in view at the top. A null
+/// [viewerId]: the hanged alone, the same on every phone.
 double openingOf(
   List<EndCard> cards,
   int? viewerId,
@@ -58,15 +59,21 @@ double openingOf(
     return best;
   }
 
-  // What to show, most first: the hanged with all that hangs on them and you;
-  // the hanged with all that hangs on them; the hanged's cards; the vote's
-  // dead with their tags; the vote's dead's cards.
   final voted = hanged.where((c) => !c.pickedByHunter);
+  // The least that shows of the first tag on each of the vote's dead.
+  final tagTops = [
+    for (final c in voted)
+      if (c.firstTag case final t?)
+        t.topLeft & Size(t.width, t.height * EndMetrics.tagShows),
+  ];
+  // What to show, most first.
   final ranges = [
     (range([...hanged.map((c) => c.reach), ...you]), votes: false),
     (range(hanged.map((c) => c.reach)), votes: true),
+    (range([...hanged.map((c) => c.leaned), ...tagTops]), votes: true),
     (range(hanged.map((c) => c.leaned)), votes: false),
     (range(voted.map((c) => c.reach)), votes: true),
+    (range([...voted.map((c) => c.leaned), ...tagTops]), votes: true),
     (range(voted.map((c) => c.leaned)), votes: false),
   ];
   for (final ((:lo, :hi), :votes) in ranges) {

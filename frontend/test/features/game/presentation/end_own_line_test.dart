@@ -20,6 +20,7 @@ import 'package:midnight_village/features/game/presentation/end/end_words.dart';
 
 import '../../../helpers/end_board_plans.dart';
 import '../../../helpers/end_board_pump.dart';
+import '../../../helpers/end_board_rules.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/said.dart';
@@ -170,14 +171,13 @@ void main() {
   setUpAll(loadAppFonts);
   final told = toldResults();
 
-  for (final scale in [1.0, 1.6]) {
+  for (final scale in [1.0, 1.3, 1.6]) {
     for (final size in endScreens) {
       testWidgets('$size at text $scale: the line is whole and in view on '
-          'every recorded game, and hides nothing of the hanged', (
-        tester,
-      ) async {
+          'every recorded game, and hides nothing of the hanged; votes that do '
+          'not fit are cut by the foot, never out of sight', (tester) async {
         _phone(tester, size);
-        final lost = <String>{};
+        final lost = <String>{}, outOfSight = <String>{};
         for (final MapEntry(key: name, value: results) in told.entries) {
           for (final (i, seat) in outcomeOf(results).seats.indexed) {
             final why = '$name, ${seat.name}';
@@ -202,8 +202,12 @@ void main() {
               _withoutLine(tester, results, viewer: i, screen: size),
             ).difference(_hangedSeen(_plan(tester)));
             lost.addAll(gone.map((what) => '$name: $what'));
+            outOfSight.addAll(
+              votesOutOfSight(_plan(tester)).map((what) => '$name: $what'),
+            );
           }
         }
+        expect(outOfSight, isEmpty);
         expect(lost, _lost[(size, scale)] ?? isEmpty);
       });
     }
@@ -518,9 +522,22 @@ void main() {
 
 /// What the line does hide of the hanged as the board first rests, phone by
 /// phone: the votes of these games only just fitted under their card without
-/// it. A scroll shows them; the hanged card itself is never hidden.
+/// it. The foot cuts the first of them, and a scroll shows the rest; the
+/// hanged card itself is never hidden.
 final _lost = <(Size, double), Set<String>>{
   (const Size(360, 640), 1): {'results_ten_moved: the votes on Jo'},
+  (const Size(360, 640), 1.3): {
+    'results: the votes on Fin',
+    'results_doppelganger_drunk: the votes on Cleo',
+    'results_doppelganger_insomniac: the votes on Cleo',
+    'results_doppelganger_robber: the votes on Ana',
+    'results_hunter_chain: the votes on Fin',
+    'results_left: the votes on Fin',
+    'results_marked: the votes on Fin',
+    'results_practice: the votes on Scarecrow',
+    'results_tanner: the votes on Dev',
+    'results_tie: the votes on Dev',
+  },
   (const Size(360, 640), 1.6): {
     'results_doppelganger: the votes on Cleo',
     'results_five: the votes on Cleo',
@@ -530,6 +547,7 @@ final _lost = <(Size, double), Set<String>>{
   },
   (const Size(360, 780), 1.6): {
     'results: the votes on Fin',
+    'results_hunter_chain: the votes on Fin',
     'results_left: the votes on Fin',
     'results_marked: the votes on Fin',
     'results_tanner: the votes on Dev',
