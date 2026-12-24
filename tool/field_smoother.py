@@ -8,7 +8,8 @@ before it, as git's main orders them, per kind of phone.
 "smoother" and "worse" need ENOUGH summaries on both sides, the shares' middles at least
 APART apart, and both the share and the count moved that way by more than chance alone
 gives (SURE: the rank test's standard errors). The share alone would call a screen smoother
-for drawing more quick frames; the count alone, for a shorter game.
+for drawing more quick frames; the count alone, for a shorter game. A phone as a whole gets
+no word: it would read as smoother when a heavy screen is only opened less often.
 
 A hint, not a proof: one phone sends several summaries, some many more than others, and an
 evening can be bad for all. And it is slow to say anything: with 20 summaries on each side
@@ -28,7 +29,7 @@ import field_since_release
 ENOUGH = 10
 APART = 5
 SURE = 3.0
-WHOLE = "whole"
+CHANGED = ("smoother", "worse")
 Late = list[int]  # one summary: its share in every 1,000, its count
 
 
@@ -62,22 +63,26 @@ def _middles(before: list[Late], since: list[Late]) -> str:
 
 
 def _phone(device: str, before: dict[str, list[Late]], since: dict[str, Any]) -> list:
-    whole = before.get(WHOLE, []), since.get(WHOLE, [])
-    sent = f"({len(whole[0])} reports before, {len(whole[1])} since)"
-    said = verdict(*whole)
-    if said == "too few":
-        return [f"  {device}: too few to say {sent}, {ENOUGH} of each are needed"]
-    out = [f"  {device}: {said}, {_middles(*whole)} {sent}"]
-    screens: dict[str, list[str]] = defaultdict(list)
-    for name in sorted({*before, *since} - {WHOLE}):
+    said: dict[str, list[str]] = defaultdict(list)
+    for name in sorted({*before, *since}):
         pair = before.get(name, []), since.get(name, [])
         what = verdict(*pair)
-        shown = f"{name} {_middles(*pair)}" if what in ("smoother", "worse") else name
-        screens[what].append(shown)
-    for what in ("smoother", "worse", "no clear change", "too few"):
-        if screens[what]:
-            out.append(f"    {what}: {'; '.join(screens[what])}")
-    return out
+        sent = f" ({len(pair[0])} reports before, {len(pair[1])} since)"
+        said[what].append(
+            f"{name} {_middles(*pair)}{sent}" if what in CHANGED else name
+        )
+    if set(said) <= {"too few"}:
+        return [
+            f"  {device}: too few reports, {ENOUGH} before and {ENOUGH} since needed"
+        ]
+    return [
+        f"  {device}:",
+        *(
+            f"    {what}: {'; '.join(said[what])}"
+            for what in (*CHANGED, "no clear change", "too few")
+            if said[what]
+        ),
+    ]
 
 
 def lines(
@@ -106,7 +111,7 @@ def lines(
         out.extend(_phone(device or "?", before[device], since[device]))
     if len(out) == 1:
         out.append("  no reports yet")
-    elif any(": smoother" in line or ": worse" in line for line in out):
+    elif any(f"    {what}: " in line for line in out for what in CHANGED):
         out.append(
             "  A hint: other friends' phones, another evening, or one phone that sent "
             "many reports can do this too."

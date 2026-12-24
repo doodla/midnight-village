@@ -45,7 +45,7 @@ def test_each_report_gives_one_number_per_screen_and_a_glimpse_none() -> None:
     sent("a", "android chrome", talk=(1000, 80), vote=(99, 99))
     sent("a", "android chrome", talk=(100, 1))
     sent("b", "android chrome", talk=(200, 1))
-    sent("a", "iphone safari", vote=(60, 6), end=(60, 0))
+    sent("a", "iphone safari", vote=(100, 6), end=(60, 0))
     old = summary()
     del old["frames"]
     FieldSummary.objects.create(
@@ -56,16 +56,13 @@ def test_each_report_gives_one_number_per_screen_and_a_glimpse_none() -> None:
         {
             "commit": "aaaaaaa",
             "device": "android chrome",
-            "late": {
-                "talk": [[10, 1], [80, 80]],
-                "whole": [[10, 1], [163, 179]],
-            },
+            "late": {"talk": [[10, 1], [80, 80]]},
         },
-        {"commit": "aaaaaaa", "device": "iphone safari", "late": {"whole": [[50, 6]]}},
+        {"commit": "aaaaaaa", "device": "iphone safari", "late": {"vote": [[60, 6]]}},
         {
             "commit": "bbbbbbb",
             "device": "android chrome",
-            "late": {"talk": [[5, 1]], "whole": [[5, 1]]},
+            "late": {"talk": [[5, 1]]},
         },
     ]
 
@@ -85,11 +82,10 @@ def test_it_reads_a_server_and_says_which_phone_and_screen_got_smoother() -> Non
 
     assert list(answer) == ["late_frames"]
     assert lines(answer["late_frames"])[1:] == [
-        "  android chrome: smoother, 60, now 30 (12 reports before, 12 since)",
-        "    smoother: talk 96, now 36",
+        "  android chrome:",
+        "    smoother: talk 96, now 36 (12 reports before, 12 since)",
         "    no clear change: vote",
-        "  iphone safari: too few to say (0 reports before, 12 since), "
-        "10 of each are needed",
+        "  iphone safari: too few reports, 10 before and 10 since needed",
         "  A hint: other friends' phones, another evening, or one phone that sent many "
         "reports can do this too.",
         "  No clear change does not mean that nothing got better.",
@@ -101,8 +97,8 @@ def pairs(shares: list[int]) -> list[list[int]]:
     return [[n, n] for n in shares]
 
 
-def late(build: str, whole: list[int]) -> dict[str, Any]:
-    by = {"whole": pairs(whole)}
+def late(build: str, talk: list[int]) -> dict[str, Any]:
+    by = {"talk": pairs(talk)}
     return {"commit": build * 7, "device": "android chrome", "late": by}
 
 
@@ -117,10 +113,22 @@ def test_more_or_fewer_quick_frames_alone_change_nothing(
         for i in range(20):
             sent(build, "android chrome", talk=(frames, 16 + i % 8), vote=(300, 9))
 
+    assert lines(smooth.late_frames())[1:3] == [
+        "  android chrome:",
+        "    no clear change: talk; vote",
+    ]
+
+
+@pytest.mark.django_db
+def test_a_heavy_screen_opened_less_often_makes_no_phone_smoother() -> None:
+    for i in range(20):
+        sent("a", "android chrome", deck=(300, 90 + i), talk=(400, 16 + i % 8))
+        sent("c", "android chrome", talk=(400, 16 + i % 8))
+
     said = lines(smooth.late_frames())
 
-    assert "no clear change" in said[1]
-    assert said[2] == "    no clear change: talk; vote"
+    assert not any("smoother" in line for line in said[1:])
+    assert said[2:4] == ["    no clear change: talk", "    too few: deck"]
 
 
 @pytest.mark.parametrize("times", [2, 0.5])
@@ -132,9 +140,8 @@ def test_a_shorter_or_longer_game_alone_changes_nothing(times: float) -> None:
 
 def test_the_version_itself_is_since_and_the_worse_is_said() -> None:
     said = lines([late("b", [90] * 10), late("c", [80] * 5), late("a", [10] * 10)])
-    assert said[1] == (
-        "  android chrome: worse, 10, now 90 (10 reports before, 15 since)"
-    )
+    assert said[2] == "    worse: talk 10, now 90 (10 reports before, 15 since)"
+    assert said[3].startswith("  A hint: "), "also when only a screen changed"
 
 
 @pytest.mark.parametrize(
@@ -158,8 +165,8 @@ def test_what_is_called_smoother(
 def test_a_version_or_build_git_does_not_know_is_said_not_guessed() -> None:
     assert "does not hold it" in lines([], version="fffffff")[0]
     assert lines([])[1:] == ["  no reports yet"]
-    said = lines([late("f", [1] * 20), late("a", [1] * 10), late("b", [1] * 10)])
-    assert "(10 reports before, 10 since)" in said[1]
+    said = lines([late("f", [90] * 20), late("a", [90] * 10), late("b", [1] * 10)])
+    assert "(10 reports before, 10 since)" in said[2]
     assert said[-1] == "  Left out, not in git's main here: fffffff"
 
 

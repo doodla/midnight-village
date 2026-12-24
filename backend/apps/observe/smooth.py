@@ -16,7 +16,6 @@ from typing import Any
 from .models import FieldSummary
 
 ENOUGH_FRAMES = 100
-WHOLE = "whole"  # all the summary's screens together; no screen has this name
 
 
 def late_frames() -> list[dict[str, Any]]:
@@ -25,15 +24,8 @@ def late_frames() -> list[dict[str, Any]]:
     )
     sent = FieldSummary.objects.filter(body__has_key="frames").order_by()
     for commit, device, screens in sent.values_list("commit", "device", "body__frames"):
-        counted = {
-            name: (f.get("frames", 0), f.get("over_50", 0))
-            for name, f in screens.items()
-        }
-        counted[WHOLE] = (
-            sum(frames for frames, _ in counted.values()),
-            sum(late for _, late in counted.values()),
-        )
-        for name, (frames, late) in counted.items():
+        for name, counted in screens.items():
+            frames, late = counted.get("frames", 0), counted.get("over_50", 0)
             if frames >= ENOUGH_FRAMES:
                 found[(commit[:7], device)][name].append(
                     [round(1000 * late / frames), late]
