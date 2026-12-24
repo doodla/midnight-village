@@ -21,11 +21,11 @@ import 'you_seal.dart';
 /// [pressed]: while what it holds is shown (held) it lies sunk into its
 /// shadow; a hold takes over from the finger's press with no seam, and the
 /// note springs back as it is let go.
-/// [stir]: the seal lifts off the flap and settles,
-/// once each time the number goes up (and once as it is first built, when
-/// it is above 0): the gesture taught by doing it,
-/// never in words (none under reduce motion). The flap is a fold of the same
-/// paper (filled shapes, no line). Plain, it is its words.
+/// [stir]: the flap swings open with its seal, shows the letter inside, and
+/// falls shut, once each time the number goes up (and once as it is first
+/// built, when it is above 0): the gesture taught by doing it, never in words
+/// (reduce motion: open, then shut, with nothing in between). The flap is a
+/// fold of the same paper (filled shapes, no line). Plain, it is its words.
 /// [low]: the same note where height is short: the flap folds in from its
 /// side, the seal on the flap's point and the words beside it.
 class SealedNote extends StatefulWidget {
@@ -59,11 +59,11 @@ class SealedNote extends StatefulWidget {
   /// The wax seal across.
   static const seal = 28.0;
 
-  /// How far, and how much turned, the seal lifts as it stirs.
-  static const lift = Space.sm;
-  static const turn = -9 * math.pi / 180;
+  /// How far round its fold the flap swings as it stirs (past upright, so its
+  /// inside shows and the seal is behind it).
+  static const swing = 125 * math.pi / 180;
 
-  /// The stir: up and back.
+  /// The stir: open and shut.
   static const stirTime = Duration(milliseconds: 900);
 
   /// The note's height for its words at the phone's text size.
@@ -95,7 +95,23 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
   late final _stir = AnimationController(
     vsync: this,
     duration: SealedNote.stirTime,
+    // A cut open and a cut shut still take the time to be seen.
+    animationBehavior: AnimationBehavior.preserve,
   );
+
+  /// How far round the flap is now, in radians.
+  double get _swung {
+    if (!_stir.isAnimating) return 0;
+    if (MediaQuery.disableAnimationsOf(context)) return SealedNote.swing;
+    final t = _stir.value;
+    // Open in the first third, a breath open, then shut faster and faster.
+    final open = t < 0.35
+        ? Motion.land.transform(t / 0.35)
+        : t < 0.6
+        ? 1.0
+        : 1 - Curves.easeInCubic.transform((t - 0.6) / 0.4);
+    return SealedNote.swing * open;
+  }
 
   // Unbounded: the spring back dips just under rest.
   late final _shown = AnimationController.unbounded(
@@ -134,8 +150,7 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
   }
 
   void _play() {
-    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
-    _stir.forward(from: 0);
+    if (mounted) _stir.forward(from: 0);
   }
 
   @override
@@ -175,6 +190,7 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
     final fill = PaperPiece.fillOf(context, PaperPart.scrap);
     final fold = Color.lerp(fill, skin.paper.text, skin.parts.foldShade)!;
     final face = Color.lerp(fill, context.ground.text, skin.parts.flapLight)!;
+    final inside = skin.night.ground;
     return SizedBox(
       width: (low ? SealedNote.lowSize : SealedNote.size).width,
       height: height,
@@ -186,20 +202,6 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: 0,
-              right: low ? null : 0,
-              top: 0,
-              bottom: low ? 0 : null,
-              width: low ? flap : null,
-              height: low ? null : flap,
-              child: RotatedBox(
-                quarterTurns: low ? 3 : 0,
-                child: CustomPaint(
-                  painter: _FlapPainter(fold: fold, face: face),
-                ),
-              ),
-            ),
-            Positioned(
               left: low ? flap + half + Space.sm : Space.sm,
               right: Space.sm,
               top: low ? 0 : null,
@@ -207,26 +209,50 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
               child: Center(child: words),
             ),
             Positioned(
-              left: low ? flap - half : 0,
+              left: 0,
               right: low ? null : 0,
-              top: low ? 0 : flap - half,
+              top: 0,
               bottom: low ? 0 : null,
-              child: Center(
-                child: AnimatedBuilder(
-                  animation: _stir,
-                  builder: (context, child) {
-                    // Up, a little turned, and back: a sine over the stir.
-                    final t = math.sin(_stir.value * math.pi);
-                    return Transform.translate(
-                      offset: Offset(0, -SealedNote.lift * t),
-                      child: Transform.rotate(
-                        angle: SealedNote.turn * t,
-                        child: child,
+              width: low ? flap : null,
+              height: low ? null : flap,
+              child: AnimatedBuilder(
+                animation: _stir,
+                builder: (context, seal) {
+                  // Seen from the front, the flap's depth is its cosine.
+                  final depth = math.cos(_swung);
+                  return Stack(
+                    fit: StackFit.expand,
+                    clipBehavior: Clip.none,
+                    children: [
+                      RotatedBox(
+                        quarterTurns: low ? 3 : 0,
+                        child: CustomPaint(
+                          painter: _FlapPainter(
+                            fold: fold,
+                            face: face,
+                            inside: inside,
+                            depth: depth,
+                          ),
+                        ),
                       ),
-                    );
-                  },
-                  child: YouSeal(token: widget.token, size: SealedNote.seal),
-                ),
+                      if (depth > 0)
+                        Positioned(
+                          left: low ? flap * depth - half : 0,
+                          right: low ? null : 0,
+                          top: low ? 0 : flap * depth - half,
+                          bottom: low ? 0 : null,
+                          child: Center(
+                            child: Transform.scale(
+                              scaleX: low ? depth : 1,
+                              scaleY: low ? 1 : depth,
+                              child: seal,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+                child: YouSeal(token: widget.token, size: SealedNote.seal),
               ),
             ),
           ],
@@ -248,25 +274,58 @@ class _Deeper extends CompoundAnimation<double> {
 }
 
 /// The flap: a fold of the note's own paper from its top corners to its
-/// middle, a hair lighter, with the fold's shade under it. Filled shapes only.
+/// middle, a hair lighter, with the fold's shade under it. [depth]: how far
+/// down its point is, of its height: 1 shut, less as it swings open over the
+/// dark [inside] and the letter in it, below 0 past upright (its other side, in the fold's shade).
+/// Filled shapes only.
 class _FlapPainter extends CustomPainter {
-  const _FlapPainter({required this.fold, required this.face});
+  const _FlapPainter({
+    required this.fold,
+    required this.face,
+    required this.inside,
+    required this.depth,
+  });
 
   final Color fold;
   final Color face;
+  final Color inside;
+  final double depth;
+
+  /// How far down inside the letter's top edge lies.
+  static const _letter = 0.3;
 
   @override
   void paint(Canvas canvas, Size size) {
-    Path flap(double drop) => Path()
+    Path flap(double point) => Path()
       ..moveTo(Space.xxs, 0)
       ..lineTo(size.width - Space.xxs, 0)
-      ..lineTo(size.width / 2, size.height + drop)
+      ..lineTo(size.width / 2, point)
       ..close();
-    canvas
-      ..drawPath(flap(Space.hairline), Paint()..color = fold)
-      ..drawPath(flap(0), Paint()..color = face);
+    if (depth < 1) {
+      canvas
+        ..drawPath(flap(size.height), Paint()..color = inside)
+        ..save()
+        ..clipPath(flap(size.height))
+        ..drawRect(
+          Rect.fromLTRB(0, size.height * _letter, size.width, size.height),
+          Paint()..color = fold,
+        )
+        ..restore();
+    }
+    final point = size.height * depth;
+    if (depth > 0) {
+      canvas
+        ..drawPath(flap(point + Space.hairline), Paint()..color = fold)
+        ..drawPath(flap(point), Paint()..color = face);
+    } else {
+      canvas.drawPath(flap(point), Paint()..color = fold);
+    }
   }
 
   @override
-  bool shouldRepaint(_FlapPainter old) => old.fold != fold || old.face != face;
+  bool shouldRepaint(_FlapPainter old) =>
+      old.fold != fold ||
+      old.face != face ||
+      old.inside != inside ||
+      old.depth != depth;
 }

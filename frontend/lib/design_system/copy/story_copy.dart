@@ -12,11 +12,13 @@ abstract final class NightStoryCopy {
   static const seerPlayer = Template("{name}'s card was the {role}.");
   static const seerCenter = Words._('You saw 2 center cards.');
   static const robbed = Template("You took {name}'s card, the {role}.");
-  static const drunk = Template('You took the {pos} card, unseen.');
+
+  /// The same where the card they gave lies face down, so no card on the
+  /// picture says who they are.
+  static const robberTook = Template("You, the Robber, took {name}'s card.");
+  static const drunk = Template('You, the Drunk, took the {pos} card.');
   static const now = Template('Your card is now the {role}.');
 
-  /// The caption over the card a step gave you: it is yours now.
-  static const nowCard = Words._('Now');
   static const still = Template('Your card is still the {role}.');
   static const werewolves = Template('You and {names} are the Werewolves.');
   static const onlyWerewolf = Words._('You are the only Werewolf.');
@@ -69,6 +71,11 @@ abstract final class NightStoryCopy {
   /// One of a role that more than one may hold: "a Seer", "an Insomniac".
   static const one = Template('a {role}');
   static const oneVowel = Template('an {role}');
+
+  /// Under the roles in the deck that may have moved your card since you last
+  /// knew it (their cards say who), and the whole of it for a screen reader.
+  static const moved = Words._('may have moved your card');
+  static const movedBy = Template('{roles} may have moved your card.');
 
   /// A screen reader's picture: each card, by who held it.
   static const cardUp = Template('{who}: {role}.');

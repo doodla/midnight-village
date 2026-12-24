@@ -269,17 +269,18 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
-  every role alike; the seal stirs until the first hold (taught once by doing it; no words).
+  every role alike; until the first hold its flap swings open and shut, as 08 opens and at a tap (no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
-  by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
-  order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
-  A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names
+  by where the finger fell). Nothing about it vibrates. One torn sheet, as tall as what is on it: the cards as this
+  phone's own night LEFT them (a Robber holds the card they took), the sentence, then small the roles that may have
+  moved your card since you last knew it: from your own night and the public deck alone (`cardMovers`), never from
+  what happened; nobody can, nothing is said. Too tall, it scrolls under the finger.
+  A Doppelganger's dealt card shows the role she copied over her strip, as the end board draws it. Her sentence names
   that role, with "a", never "the": two may hold it.
-- **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
-  role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
-  names outrank the rail: with no room over the names' tags it is not drawn at rest. Held, it stands where it stood
-  at rest, and the board keeps room for it, its `NightCopy.you` tag whole.
+- **Night order** (#340): a rail of the roles that wake, in order; no words. The order is the app's (`nightOrder`):
+  the server sends none before the end board. Portraits and names outrank the rail: with no room over the names'
+  tags it is not drawn. My night, held, takes its place.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.

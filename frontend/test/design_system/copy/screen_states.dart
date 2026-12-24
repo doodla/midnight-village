@@ -169,6 +169,7 @@ final _myNight = <String, List<Object>>{
     NightCopy.slept, SawCopy.didNothing, SawCopy.swapped, //
     SawCopy.noWerewolves, NightStoryCopy.seerPlayer, NightStoryCopy.seerCenter,
     NightStoryCopy.robbed,
+    NightStoryCopy.robberTook,
     NightStoryCopy.drunk,
     NightStoryCopy.now,
     NightStoryCopy.still,
@@ -186,18 +187,18 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.copiedNone,
     NightStoryCopy.copiedNothing,
   ])
-    '$line': [line],
+    '$line': [line, NightStoryCopy.moved],
   for (final list in [
     NightStoryCopy.werewolves,
     NightStoryCopy.minion,
     NightStoryCopy.masons,
   ])
-    '$list': [list, NightStoryCopy.and],
+    '$list': [list, NightStoryCopy.and, NightStoryCopy.moved],
   for (final (line, one) in [
     (NightStoryCopy.copied, NightStoryCopy.one),
     (NightStoryCopy.copiedStill, NightStoryCopy.oneVowel),
   ])
-    '$line': [line, one],
+    '$line': [line, one, NightStoryCopy.moved],
 };
 
 List<Line> _face(List<Object> lines) => [for (final l in lines) face(l)];
@@ -733,9 +734,9 @@ final banners = <(String, String?)>[
 
 /// Everything a screen reader says that no screen shows.
 final spoken = [
-  // Words on a card that no state above lists: the caption of the card a
-  // step gave you (My night, held), and the Werewolf team's tag.
-  NightStoryCopy.nowCard,
+  // Who may have moved your card (My night, held), and words on a card that
+  // no state above lists: the Werewolf team's tag.
+  NightStoryCopy.movedBy,
   RoleCopy.werewolfTeam,
   // The end board's cards and middle, said by the screen reader.
   EndCopy.cardYou,

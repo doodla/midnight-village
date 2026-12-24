@@ -28,7 +28,7 @@ void main() {
     ComponentPage.talkHeld: ["Cleo's card was the Werewolf."],
     ComponentPage.talkRobber: ["You took Ana's card, the Seer."],
     ComponentPage.talkLoneWerewolf: ['You are the only Werewolf.'],
-    ComponentPage.talkDrunk: ['You took the middle card, unseen.'],
+    ComponentPage.talkDrunk: ['You, the Drunk, took the middle card.'],
     ComponentPage.talkDoppelganger: [
       'You became a Seer, then saw 2 center cards.',
     ],
