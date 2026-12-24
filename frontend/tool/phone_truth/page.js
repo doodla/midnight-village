@@ -57,8 +57,9 @@
   function score() {
     const run = meter.result();
     const { onTime, worst } = run.whole;
-    const rate = run.rate.hz ? `screen: ${run.rate.hz} times a second` : 'screen: not measured yet';
-    if (onTime === null) return `nothing has moved yet | ${rate}`;
+    const rate = run.rate.sound ? `screen: ${run.rate.hz} times a second` : "could not tell the screen's own rate";
+    if (worst === null) return `nothing has moved yet | ${rate}`;
+    if (onTime === null) return `longest wait: ${Math.round(worst)} ms | ${rate}`;
     return `${Math.floor(onTime)} of 100 frames on time | longest wait: ${Math.round(worst)} ms | ${rate}`;
   }
 
@@ -67,7 +68,10 @@
     document.getElementById('score').textContent = score();
     document.getElementById('facts').textContent = `${facts()}\n\n${meter.text()}`;
   }
-  moving.onStill = write;
+  moving.onStill = () => {
+    write();
+    if (steps.at(-1)?.startsWith('over') && !meter.result().rate.sound) meter.finish().then(write);
+  };
 
   // The engine puts each finished picture on the visible canvas here, whichever thread drew it
   // (compositing/render_canvas.dart, `RenderCanvas.render`).
@@ -136,6 +140,7 @@
     moving.step(step);
     document.getElementById('line').textContent = SAYS[step];
     write();
+    if (step === 'over' && moving.still()) moving.onStill();
   };
   self.truthFailed = (error) => failed(told(error));
   self.truthFacts = facts;

@@ -218,7 +218,7 @@ test('the words: never rounded up to 100, and a table a person can paste', async
   p.meter.start('vote-end');
   p.pictures(...Array(999).fill(10), 20);
   p.meter.end('vote-end');
-  assert.equal(p.meter.line(), 'Smooth: 99 of 100 frames on time');
+  assert.equal(p.meter.line(), 'Smooth: 99 of 100 frames on time, screen 100 times a second');
   const lines = p.meter.text().split('\n');
   assert.match(lines[1], /^Screen at rest: 100 a second \(10\.00 ms\); the run's median gap: 10\.00 ms$/);
   assert.match(lines[3], /^vote-end +99 +1 +0 +20/);
@@ -259,4 +259,118 @@ test('at rest it asks the page for no frame', async () => {
   p.meter.end('deal');
   p.touch();
   assert.equal(p.waiting.length, 0);
+});
+
+// A page that draws in every tick while the rate is measured, each tick [beat] long.
+function drawnThrough(p, beat) {
+  p.fake.requestAnimationFrame(function draw() {
+    p.meter.picture();
+    p.fake.requestAnimationFrame(draw);
+  });
+  return (async () => {
+    let done = false;
+    const rest = p.meter.rest().then(() => { done = true; });
+    for (let i = 0; i < 4000 && !done; i++) {
+      p.frame(beat);
+      await null;
+    }
+    await rest;
+  })();
+}
+
+const NO_RATE = "Could not tell the screen's own rate";
+
+test('a slideshow drawn through the rest gets no share', async () => {
+  const p = page();
+  await drawnThrough(p, 183);
+  p.meter.start('deal');
+  p.pictures(...Array(99).fill(183), 400);
+  p.meter.end('deal');
+  const { rate, whole } = p.meter.result();
+  assert.deepEqual([rate.sound, whole.onTime, whole.missed, whole.worst], [false, null, null, 400]);
+  assert.equal(p.meter.line(), `${NO_RATE}; longest wait 400 ms`);
+  assert.doesNotMatch(p.meter.text(), /of 100/);
+  assert.match(p.meter.text(), /^deal +- +- /m);
+});
+
+test('a quiet rest at a rate no phone has gets no share, 50 a second is the least', async () => {
+  for (const [beat, sound] of [[25, false], [20.6, false], [20.001, true], [8.33, true]]) {
+    const p = page();
+    const rest = p.meter.rest();
+    while (p.waiting.length) p.frame(beat);
+    await rest;
+    p.meter.start('deal');
+    p.pictures(beat, beat);
+    p.meter.end('deal');
+    assert.equal(p.meter.result().rate.sound, sound, `${beat} ms`);
+    assert.equal(p.meter.line().startsWith(sound ? 'Smooth: 100 of 100' : NO_RATE), true, `${beat} ms`);
+  }
+});
+
+test('a rate never measured gives no share', () => {
+  const p = page();
+  p.meter.start('deal');
+  p.pictures(10, 10);
+  p.meter.end('deal');
+  assert.equal(p.meter.line(), `${NO_RATE}; longest wait 10 ms`);
+});
+
+test('finish() measures an unsound rate again, and judges the run by the new one', async () => {
+  const p = page();
+  const first = p.meter.rest();
+  while (p.waiting.length) p.frame(40);
+  await first;
+  p.meter.start('deal');
+  p.pictures(10, 30, 10);
+  p.meter.end('deal');
+  const finish = p.meter.finish();
+  while (p.waiting.length) p.frame();
+  const { rate, whole } = await finish;
+  assert.deepEqual([rate.sound, rate.period, whole.shown, whole.missed], [true, 10, 3, 2]);
+});
+
+test('finish() leaves a sound rate alone, and asks for no frame', async () => {
+  const p = page();
+  await p.rested();
+  p.meter.start('deal');
+  p.pictures(10);
+  p.meter.end('deal');
+  const finish = p.meter.finish();
+  assert.equal(p.waiting.length, 0);
+  assert.equal((await finish).rate.period, BEAT);
+});
+
+// What the meter of the first runs on real phones counted for this run (commit 9f9f5ca9): a change
+// here means earlier figures no longer compare.
+const FIRST_RUNS = {
+  rate: [10, 12],
+  moments: [
+    ['deal', 9, 26, 2, 180, 70, 33], ['hold', 6, 10, 1, 95, 0, null],
+    ['night-pick', 5, 5, 0, 49, 0, null], ['whole', 17, 40, 3, 180, 70, 33],
+  ],
+  onTime: (100 * 17) / 57,
+};
+test('on a sound rate the counting is the one of the first runs', async () => {
+  const p = page();
+  await p.rested();
+  p.meter.start('deal');
+  p.pictures(12, 10, 4, 9, 14, 15, 26, 51, 180);
+  p.touch();
+  p.pictures(33);
+  p.pass(70);
+  p.meter.end('deal');
+  p.pass(5000);
+  p.meter.start('hold');
+  p.pictures(95, 10, 10);
+  p.meter.start('night-pick');
+  p.pictures(10, 24, 10);
+  p.meter.end('hold');
+  p.pictures(10, 49);
+  p.meter.end('night-pick');
+  const { rate, moments, whole } = p.meter.result();
+  assert.deepEqual([rate.period, rate.running], FIRST_RUNS.rate);
+  assert.deepEqual(
+    [...moments, whole].map((m) => [m.name, m.shown, m.missed, m.over50, m.worst, m.tail, m.touch.median]),
+    FIRST_RUNS.moments);
+  assert.equal(whole.onTime, FIRST_RUNS.onTime);
 });

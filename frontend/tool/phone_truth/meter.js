@@ -6,8 +6,14 @@
 //   meter.picture()          a new picture was handed to the screen (its time, if known)
 //   meter.end('deal')        it stands still again
 //   meter.work(ms)           script time spent on a picture outside requestAnimationFrame
-//   meter.result()           the numbers; meter.line(), meter.text() say them
+//   await meter.finish()     the numbers at the end; a rate that was not sound is measured again first
+//   meter.result()           the numbers now; meter.line(), meter.text() say them
 //   meter.reset()            a new run (the rate is kept)
+//
+// The rate is the median gap between the page's own frames, taken from quiet ones (no picture
+// since the frame before) if there are enough. It is sound only if there were, and if it is at least
+// 50 a second: a page that draws through its rest would else pass its own slowness off as the
+// screen's. Without a sound rate there is no share and no missed count, only waits in ms.
 //
 // Each moment, in periods of the screen: a gap runs from one picture to the next, the first
 // from start(). missed = max(0, round(gap / period) - 1); on time = shown / (shown + missed).
@@ -33,6 +39,7 @@
   const LONG = 50;
   const NO_ANSWER = 1000;
   const RATE_CHANGED = 0.2;
+  const SLOWEST_SCREEN = 50;
   const WHOLE = 'whole';
 
   const now = () => page.performance.now();
@@ -66,14 +73,19 @@
     return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
   }
 
-  // The screen's own rate, nothing drawn. A picture or a hidden page starts the count again.
+  // The screen's own rate, nothing drawn. A picture or a hidden page starts the count again; if it
+  // never stays quiet, every frame's gap serves, and the rate is not sound.
   function rest() {
     return new Promise((done) => {
       const began = now();
+      const all = [];
       let gaps = [];
+      let before = null;
       let last = null;
       let seen = pictures;
       frame(function tick(at) {
+        if (before !== null && !hidden()) all.push(at - before);
+        before = hidden() ? null : at;
         const late = now() - began > REST_LIMIT;
         if ((seen !== pictures || hidden()) && !late) {
           seen = pictures;
@@ -83,12 +95,20 @@
           gaps.push(at - last);
         }
         last = at;
-        if (gaps.length < REST_GAPS && !(late && gaps.length)) return frame(tick);
+        if (gaps.length < REST_GAPS && !(late && all.length)) return frame(tick);
         restDisturbed = gaps.length < REST_GAPS;
-        period = median(gaps);
+        period = median(restDisturbed ? all : gaps);
         done(period);
       });
     });
+  }
+
+  const hz = () => period && Math.round(1000 / period);
+  const sound = () => period !== null && !restDisturbed && hz() >= SLOWEST_SCREEN;
+
+  async function finish() {
+    if (!sound()) await rest();
+    return result();
   }
 
   function start(name) {
@@ -201,8 +221,8 @@
       name,
       runs: moment.runs,
       shown,
-      missed,
-      onTime: shown ? (100 * shown) / (shown + missed) : null,
+      missed: sound() ? missed : null,
+      onTime: shown && sound() ? (100 * shown) / (shown + missed) : null,
       over50: moment.gaps.filter((gap) => gap > LONG).length,
       worst: moment.gaps.length ? Math.max(...moment.gaps) : null,
       touch: summed(moment.touch, { unanswered: moment.unanswered }),
@@ -228,7 +248,8 @@
     return {
       rate: {
         period,
-        hz: period && Math.round(1000 / period),
+        hz: hz(),
+        sound: sound(),
         measured: period !== null,
         disturbed: restDisturbed,
         running,
@@ -243,22 +264,25 @@
   const share = (moment) => (moment.onTime === null ? '-' : String(Math.floor(moment.onTime)));
   const ms = (value) => (value === null ? '-' : String(Math.round(value)));
 
-  const line = (r = result()) => (r.whole.onTime === null
-    ? 'Nothing moved.' : `Smooth: ${share(r.whole)} of 100 frames on time`);
+  function line(r = result()) {
+    if (r.whole.worst === null) return 'Nothing moved.';
+    if (!r.rate.sound) return `Could not tell the screen's own rate; longest wait ${ms(r.whole.worst)} ms`;
+    return `Smooth: ${share(r.whole)} of 100 frames on time, screen ${r.rate.hz} times a second`;
+  }
 
   function text(r = result()) {
     const rows = [['moment', 'on time %', 'missed', 'over 50 ms', 'worst gap ms', 'touch ms (worst)', 'script ms (worst)', '']];
     for (const m of [...r.moments, r.whole]) {
       rows.push([
         m.name + (m.hidden ? ' (page was hidden)' : ''),
-        share(m), String(m.missed), String(m.over50), ms(m.worst),
+        share(m), m.missed === null ? '-' : String(m.missed), String(m.over50), ms(m.worst),
         `${ms(m.touch.median)} (${ms(m.touch.worst)})`, `${ms(m.script.median)} (${ms(m.script.worst)})`,
         m.tail > LONG ? `${ms(m.tail)} ms from the last picture to the end` : '',
       ]);
     }
     const wide = rows[0].map((_, i) => Math.max(...rows.map((row) => row[i].length)));
     const rate = r.rate.measured
-      ? `Screen at rest: ${r.rate.hz} a second (${r.rate.period.toFixed(2)} ms)${r.rate.disturbed ? ', measured while something moved' : ''}`
+      ? `Screen at rest: ${r.rate.hz} a second (${r.rate.period.toFixed(2)} ms)${r.rate.disturbed ? ', measured while something moved' : ''}${r.rate.sound ? '' : ', not to be trusted'}`
       : 'Screen at rest: not measured';
     const changed = r.rate.changed
       ? [`Pictures came every ${ms(r.rate.running)} ms, but the screen at rest runs at ${ms(r.rate.period)} ms:`
@@ -272,5 +296,5 @@
     ].join('\n');
   }
 
-  return { rest, start, end, picture, work: (spent) => { if (open.size) work.ms += spent; }, reset, result, line, text };
+  return { rest, finish, start, end, picture, work: (spent) => { if (open.size) work.ms += spent; }, reset, result, line, text };
 });
