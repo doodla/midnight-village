@@ -29,7 +29,6 @@ class PaperParts {
     this.plaqueStep = 7,
     this.markScale = 1.4,
     this.backingBleed = const Offset(8, 7),
-    this.backingAlpha = 0.9,
     this.fanAngle = 0.12,
     this.fanScale = 1.1,
     this.tokenInset = 0.055,
@@ -118,8 +117,6 @@ class PaperParts {
     this.nightPaper = const Color(0xFFCFD2E2),
     this.werewolfWonPaper = const Color(0xFF9A2C25),
     this.werewolfLostPaper = const Color(0xFF7B231E),
-    this.boardFelt = const Color(0xFF20234A),
-    this.boardFeltNight = const Color(0xFF191B3A),
     this.poolColor = const Color(0xFFFFB860),
     this.poolAlpha = 0.25,
     this.poolPull = 0.25,
@@ -178,9 +175,8 @@ class PaperParts {
   final double markScale;
 
   /// A backing behind words over the village (`TextBacking`): how far it
-  /// reaches past them (sideways, up and down) and how solid it is.
+  /// reaches past them (sideways, up and down).
   final Offset backingBleed;
-  final double backingAlpha;
 
   /// A fan of cards: how far the outermost is turned (radians) and how much
   /// larger each card is drawn.
@@ -371,10 +367,6 @@ class PaperParts {
   final Color nightPaper;
   final Color werewolfWonPaper;
   final Color werewolfLostPaper;
-
-  /// The felt the cards are pinned to, by day and by the replayed night.
-  final Color boardFelt;
-  final Color boardFeltNight;
 
   /// The lantern's warm pool on the living winners: its colour, its strength,
   /// and how far it is pulled toward the lantern; the two darkenings (round
