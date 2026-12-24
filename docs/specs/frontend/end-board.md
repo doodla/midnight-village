@@ -109,11 +109,13 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 - It plays once, when the results arrive while this phone is in the game (`revealOf`). A phone that opens in the
   results shows the settled board at once.
-- The board shows every card face down in the seat it keeps; no back says who won or who hangs.
+- The board shows every card face down in the seat it keeps; no back says who won or who hangs. The banner lies
+  furled on the roof (`FurledScroll`).
 - The held beat is `reveal` (the owner's no-added-waits rule). Each death lifts and turns face up; HANGED slams on
-  with a knock, the banner unrolls once, then the stamp gives way to the ribbon. Each further death gets its own beat.
-- As the last death drops, every other card turns, row by row. Then the dealt cards and seals, the pool
-  and the tags; last, your own card's line (3a).
+  with a knock. The banner is taken up off the roof and unrolls down, once. It holds, then drops back to its seat;
+  the stamp lifts off and the ribbon is pinned on. Each further death gets its own beat.
+- As the last death drops, every other card turns, row by row. Then the dealt cards and seals come out,
+  the pool comes on and the tags drop in; last, your own card's line (3a).
 - From the vote the board stands up in the dusk (`TableChanges.voteEnds`) face down; the reveal starts as it ends. A
   touch in the dusk ends both.
 - Results late: the board's own picture with the lantern below it, never an empty board (`TableChanges.boardLands`).
