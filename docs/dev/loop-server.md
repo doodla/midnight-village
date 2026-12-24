@@ -52,6 +52,9 @@ happen; "read" is from the code only. Ranked again after round 6.
     the database's (`register_connection`, `opened_by_reading`). Read; small.
 12. **A server that is stopping has little time to tidy up after many connected phones.** What is left is noticed after
     40 s. Read.
+13. **"Try again" still makes a second guest or table when the first one's commit was slow or its answer was lost.** Run
+    (a commit held for 12 s); rare. Idea: the app sends an id with the tap, the same on "Try again", and the server
+    answers with what the first one made: one rule with `asked` (the contract, section 9), not a second one.
 
 Not a fault a player sees: the night2 model (`docs/dev/models/night2`) starts with every phone connected, so it has no
 player who never opens the game. `docs/dev/models/README.md` asks for a model change when a presence path changes.

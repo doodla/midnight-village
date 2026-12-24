@@ -178,6 +178,12 @@ one changes nothing: `409 stale_request` with `newest`, always the caller's own 
 answered stale may send it again above `newest`. The limit: `asked` is keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
 
+**A request the phone has given up on.** The app names the limit: it waits 10 s (`frontend/lib/core/api/api_client.dart`).
+The server's number stays below it (8.5 s since the request arrived; `backend/tests/core/test_too_late.py` ties the two)
+and nothing waits for it. Only `POST /auth/guest/` and `POST /lobbies/` have it, as a second one makes a second guest or
+table: past it they change nothing, tell nobody and answer 503, the app's "Not sent." with "Try again". An app that
+waits longer gets that same answer; one that waits less can make a second one, as before the rule.
+
 ## 10. Accepted tells and limits
 
 - Who taps at night: only a phone with a choice sends a `choose` (product owner, 20 November 2026: a friendly game;

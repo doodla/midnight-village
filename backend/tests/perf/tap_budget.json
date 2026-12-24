@@ -290,7 +290,7 @@
       "own_views": 0
     },
     "POST /auth/guest/ [none]": {
-      "queries": 2,
+      "queries": 4,
       "lock_span": 0,
       "sends": 0,
       "redis_trips": 0,
@@ -299,7 +299,7 @@
     },
     "POST /lobbies/ [none] closes": {
       "queries": 15,
-      "lock_span": 8,
+      "lock_span": 13,
       "sends": 0,
       "redis_trips": 0,
       "publishes": 0,

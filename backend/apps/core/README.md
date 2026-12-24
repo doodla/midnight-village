@@ -20,8 +20,8 @@ durable timers: the parts any game uses. What each request and event carries:
 | `loop_calls.py` | the only `async_to_sync` our code uses: it never waits for an event loop that has ended |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
-| `parsers.py`, `frames.py`, `server_timing.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the deep health check (a failed database adds one word: `slow`, `refused` or `error`) |
-| `connect_limit.py` | a database connection has 7 s, less than the 10 s the app waits: a request the phone gave up on made nothing, so "Try again" makes no second guest or table. The server only (`backend/config/asgi.py`): commands and the timer worker wait as before. It limits the connection, not a query that is slow after it |
+| `parsers.py`, `frames.py`, `server_timing.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
+| `too_late.py` | a request the phone has given up on makes nothing: signing in as a guest and opening a table check the time before their commit |
 
 ## Rules that bite here
 

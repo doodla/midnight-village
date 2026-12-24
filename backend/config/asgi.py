@@ -17,7 +17,6 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 # is populated before importing code that may import ORM models.
 django_asgi_app = get_asgi_application()
 
-from apps.core import connect_limit  # noqa: E402
 from apps.core.middleware import JWTAuthMiddleware  # noqa: E402
 from apps.core.routing import websocket_urlpatterns as core_ws  # noqa: E402
 
@@ -27,7 +26,6 @@ from apps.core.routing import websocket_urlpatterns as core_ws  # noqa: E402
 from apps.onuw.recovery import run_startup_recovery  # noqa: E402
 from apps.onuw.routing import websocket_urlpatterns as onuw_ws  # noqa: E402
 
-connect_limit.install()
 run_startup_recovery()
 
 application = ProtocolTypeRouter(
