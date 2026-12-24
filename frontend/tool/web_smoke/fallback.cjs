@@ -171,9 +171,11 @@ async function rows({ browser, url, open, check, onItsThread, codeSent, deployed
   await lost.close();
   const never = await browser.newContext({ serviceWorkers: 'block' });
   await never.route(door, () => {});
+  await never.addInitScript(() => window.addEventListener('flutter-first-frame', () => { window.mvFirstFrame = true; }));
   const waiting = await never.newPage();
   await waiting.goto(url);
-  await waiting.waitForSelector('flt-semantics-placeholder', { state: 'attached', timeout: 30000 });
+  // Looked at after Flutter's first frame, which is empty: before it any mark is still up.
+  await waiting.waitForFunction(() => window.mvFirstFrame === true, null, { timeout: 30000 });
   const up = () => waiting.evaluate(() => !!document.getElementById('launch'));
   check(await up(), 'the launch mark waits for a picture on its way');
   const middle = waiting.viewportSize();
