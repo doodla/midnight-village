@@ -491,6 +491,18 @@ async def test_an_address_no_socket_has_is_refused(path: str, table: Asked) -> N
 
 
 @pytest.mark.parametrize("route", SOCKETS)
+async def test_a_server_under_a_root_path_finds_its_sockets(
+    route: str, table: Asked
+) -> None:
+    for path, opens in (("/api" + table.path(route), True), (table.path(route), False)):
+        socket = dialled(path, signed(table.users["host"]))
+        socket.scope["root_path"] = "/api"
+        connected, _code = await socket.connect(timeout=10)
+        await socket.disconnect()
+        assert connected is opens, path
+
+
+@pytest.mark.parametrize("route", SOCKETS)
 async def test_any_frame_gets_the_one_refusal_and_the_socket_stays(
     route: str, table: Asked
 ) -> None:

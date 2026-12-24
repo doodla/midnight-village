@@ -16,7 +16,9 @@ class SocketRouter(URLRouter):
     is an exception, a 500 to the phone)."""
 
     async def __call__(self, scope, receive, send):
-        path = scope["path"].lstrip("/")
-        if any(route.pattern.match(path) for route in self.routes):
+        root = scope.get("root_path", "")
+        path = scope["path"].removeprefix(root).lstrip("/")
+        under_root = scope["path"].startswith(root)
+        if under_root and any(route.pattern.match(path) for route in self.routes):
             return await super().__call__(scope, receive, send)
         await send({"type": "websocket.close", "code": 4004})
