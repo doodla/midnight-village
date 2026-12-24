@@ -431,7 +431,7 @@ class KeptApart(Heavy):
             go.write_text("x")
 
     def test_what_a_job_uses_is_read_from_its_command_and_its_folder(self):
-        from heavy_uses import uses, whole_machine
+        from heavy_uses import uses
 
         tree = self.trees["one"]
         self.assertEqual(
@@ -440,16 +440,14 @@ class KeptApart(Heavy):
         self.assertTrue(uses(["just", "screens"], ROOT))
         self.assertEqual(uses(["uv", "run", "pytest"], tree), [])
         for line in (
-            "TAP_HOLD_BREAK=1 just tap-hold",
-            "cd frontend && timeout 900 just tap-hold",
-            "(just tap-hold)",
+            "cd frontend && flutter test",
+            "true; just screens",
+            "timeout 900 flutter test",
+            "(A=1 just screens)",
         ):
-            self.assertTrue(whole_machine(["bash", "-c", line]), line)
-        for line in ("just look 09", "echo just tap-hold"):
-            self.assertFalse(whole_machine(["bash", "-c", line]), line)
-        for line in ("cd frontend && flutter test", "true; just screens"):
             self.assertTrue(uses(["bash", "-c", line], ROOT), line)
-        self.assertEqual(uses(["bash", "-c", "echo hi && uv run pytest"], tree), [])
+        for line in ("echo hi && uv run pytest", "echo just screens"):
+            self.assertEqual(uses(["bash", "-c", line], tree), [], line)
 
 
 class Looking(unittest.TestCase):

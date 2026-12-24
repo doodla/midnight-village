@@ -7,8 +7,10 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import contextlib
 import io
 import re
+import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -131,6 +133,16 @@ class FrontendTests(unittest.TestCase):
                     self.picked("frontend/lib/kit/band.dart"),
                     ["test/c_test.dart"],
                 )
+
+    def test_a_part_of_a_cut_file_is_a_sweep_by_its_name(self):
+        self.chain()
+        for name, picked in {"deck_2of5_test": False, "deck_2of5s_test": True}.items():
+            with self.subTest(name):
+                test = f"frontend/test/{name}.dart"
+                self.put(test, "import 'package:game/kit/band.dart';\n")
+                chosen = app_tests.choose(self.root, ["frontend/lib/kit/band.dart"])
+                (chosen.left if not picked else chosen.tests).index(f"test/{name}.dart")
+                (self.root / test).unlink()
 
     def test_what_only_looks_like_a_sweep_runs(self):
         self.chain()
@@ -341,6 +353,70 @@ class OnTheAppsOwnImports(unittest.TestCase):
                         choice.nearest[f"frontend/lib/{name}"],
                     )
         self.assertGreater(held, 20)
+
+
+class AnOpenJoin(unittest.TestCase):
+    """Main edits the server, the branch the app, and both one shared file; the join is
+    left open. Main's own files are not the piece's."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.git("init", "-q", "-b", "piece")
+        self.git("remote", "add", "origin", str(self.root))
+        self.commit("shared.md", "one\n")
+        self.git("checkout", "-q", "-b", "news")
+        self.commit("shared.md", "main\n")
+        self.commit("backend/server.py", "x = 1\n")
+        self.git("checkout", "-q", "piece")
+        self.commit("shared.md", "piece\n")
+        self.commit("frontend/app.dart", "// app\n")
+        self.piece = load(self.root)
+        self.piece.fetch = lambda *_a, **_k: None
+
+    def git(self, *args: str, ok: bool = True) -> None:
+        who = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        done = subprocess.run(
+            ["git", "-C", str(self.root), *who, *args], capture_output=True, text=True
+        )
+        self.assertTrue(done.returncode == 0 or not ok, done.stderr)
+
+    def commit(self, name: str, text: str) -> None:
+        (self.root / name).parent.mkdir(exist_ok=True)
+        (self.root / name).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", name)
+
+    def joined(self, main: str, settled: str) -> list[str]:
+        """What counts as the piece's, `news` joined with `main` as origin/main and the
+        shared file settled by hand."""
+        self.git("update-ref", "refs/remotes/origin/main", main)
+        self.git("merge", "--no-commit", "news", ok=False)
+        (self.root / "shared.md").write_text(settled)
+        self.git("add", "-A")
+        return self.piece.changed_files(None)
+
+    def test_what_main_gained_is_not_the_pieces_and_a_file_settled_by_hand_is(self):
+        found = self.joined("news", "both\n")
+        self.assertEqual(found, ["frontend/app.dart", "shared.md"])
+
+    def test_the_plan_says_what_it_compares_with(self):
+        self.joined("news", "both\n")
+        self.piece.plan = lambda *_a, **_k: []
+        self.piece.app_tests = types.SimpleNamespace(left_out=lambda *_a: [])
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.piece.main(["--list"])
+        self.assertIn("a join with main is open: compared with", said.getvalue())
+
+    def test_a_join_of_a_branch_that_is_not_on_main_counts_in_full(self):
+        found = self.joined("news~2", "both\n")
+        self.assertIn("backend/server.py", found)
+
+    def test_a_branch_that_holds_main_and_more_counts_in_full(self):
+        found = self.joined("news~1", "both\n")
+        self.assertIn("backend/server.py", found)
 
 
 class Plan(unittest.TestCase):

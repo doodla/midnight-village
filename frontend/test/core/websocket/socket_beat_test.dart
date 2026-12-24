@@ -36,21 +36,24 @@ void main() {
     when(() => tokens.accessToken).thenAnswer((_) async => 'jwt');
   });
 
-  ReconnectingWebSocket socket() => ReconnectingWebSocket(
-    url: 'ws://localhost:8000/ws/game/123/',
-    tokenStorage: tokens,
-    now: () => wall,
-    channelFactory: (_) {
-      final channel = MockWebSocketChannel();
-      channels.add(channel);
-      return channel;
-    },
-  );
+  ReconnectingWebSocket socket({bool expectsBeat = false}) =>
+      ReconnectingWebSocket(
+        url: 'ws://localhost:8000/ws/game/123/',
+        tokenStorage: tokens,
+        expectsBeat: expectsBeat,
+        now: () => wall,
+        channelFactory: (_) {
+          final channel = MockWebSocketChannel();
+          channels.add(channel);
+          return channel;
+        },
+      );
 
   ({ReconnectingWebSocket ws, List<_State> states, List<dynamic> heard}) open(
-    TimerControl control,
-  ) {
-    final ws = socket();
+    TimerControl control, {
+    bool expectsBeat = false,
+  }) {
+    final ws = socket(expectsBeat: expectsBeat);
     final states = <_State>[];
     final heard = <dynamic>[];
     ws.connectionState.listen(states.add);
@@ -233,6 +236,38 @@ void main() {
     expect(channels, hasLength(1));
     expect(channels.single.isClosed, isFalse);
     ws.dispose();
+  });
+
+  for (final (away, dead) in [(9, false), (11, true), (300, true)]) {
+    testWithTimerControl('the app comes back after $away s to a socket that '
+        'never heard a beat: ${dead ? 'reopened, and said so' : 'left'}', (
+      control,
+    ) {
+      final s = open(control, expectsBeat: true);
+      s.ws.pause();
+      wall = wall.add(Duration(seconds: away));
+      expect(s.ws.verify(), dead);
+      control.advanceBy(const Duration(milliseconds: 1));
+      expect(channels, hasLength(dead ? 2 : 1));
+      expect(s.states, isNot(contains(_State.reconnecting)));
+      s.ws.dispose();
+    });
+  }
+
+  testWithTimerControl('a server believed to send no beats, and the app comes '
+      'back: a beat is expected again, for two silences at most', (control) {
+    final s = open(control, expectsBeat: true);
+    for (var second = 0; second < 300; second++) {
+      awake(control, const Duration(seconds: 1));
+    }
+    expect(channels, hasLength(3), reason: 'believed');
+    s.ws.pause();
+    expect(s.ws.verify(), isTrue);
+    awake(control, const Duration(seconds: 13));
+    expect(channels, hasLength(5));
+    awake(control, const Duration(minutes: 5));
+    expect(channels, hasLength(6), reason: 'believed again');
+    s.ws.dispose();
   });
 
   testWithTimerControl('while the app is hidden nothing watches the silence', (

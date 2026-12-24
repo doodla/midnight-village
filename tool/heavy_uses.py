@@ -1,6 +1,5 @@
 """What two heavy jobs at once contend for, and so what the queue keeps apart
-(tool/heavy.py asks `uses` for each job as it joins the line, and `clash` for two), and
-which jobs have the machine alone whoever starts them (`whole_machine`)."""
+(tool/heavy.py asks `uses` for each job as it joins the line, and `clash` for two)."""
 
 import itertools
 import re
@@ -27,10 +26,6 @@ FLUTTER = re.compile(
     r"|web_smoke/run|check_release_has_no_debug|web_build_cached)\.sh$"
     r"|(piece_screens|play_through|handover_pictures)\.py$"
 )
-
-# Whole runs of tap-hold on 24 Dec 2026: beside other heavy jobs 2 of 5 missed a hold on
-# 06, alone 0 of 3. Alone to keep one thing still; why a hold is missed is not known.
-ALONE = {"tap-hold"}
 
 
 def command_of(args: list[str]) -> tuple[list[str], str]:
@@ -61,12 +56,6 @@ def commands_in(command: list[str]) -> list[list[str]]:
     parts = re.split(r"[;&|(){}\n]+", " ".join(command[2:3]))
     words = [list(itertools.dropwhile(BEFORE.fullmatch, p.split())) for p in parts]
     return [w for w in words if w]
-
-
-def whole_machine(command: list[str]) -> bool:
-    return any(
-        c[:1] == ["just"] and not ALONE.isdisjoint(c[1:2]) for c in commands_in(command)
-    )
 
 
 def toplevel(cwd: Path) -> Path:

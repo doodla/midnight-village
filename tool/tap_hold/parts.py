@@ -77,7 +77,7 @@ PARTS = [
         None,
         ("shows", "Your card"),
         while_held=True,
-        most=2,  # a speed's rows within one look (looks.py)
+        most=2,  # every row within the look's 120 s, the most a table may set
     ),
     Part(
         "06 own night card",

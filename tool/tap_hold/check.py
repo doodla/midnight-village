@@ -3,9 +3,9 @@ never its hold thing, and a held one does the hold thing, at each CPU speed.
 
 One phone (headless Chrome, the release web build) hosts a table with three bots
 (`tool/phone_frames/`'s): 03 (a role card, the players label), the deal, 04 (the
-card; a deal for each speed, `looks.py`), the night (the phone's own card), the talk
-(My night). Each part is touched `--touches` times for each quick length under its
-hold time (by the touch's own pointer times, read in the page) and LONG times for a long one, at each speed
+card), the night (the phone's own card), the talk (My night). Each part is touched
+`--touches` times for each quick length under its hold time (by the touch's own
+pointer times, read in the page) and LONG times for a long one, at each speed
 (`Emulation.setCPUThrottlingRate`) and in each `--busy` row: the page idle, and the
 page's main thread kept busy from the landing to past the hold (a phone's long
 frame), where Chrome hands the app the lift frames late.
@@ -18,8 +18,7 @@ phone's frame of it takes a quarter of that, so a timed screen is never silent f
 long and the look stage's 120 s ran out in the waiting.
 Semantics off is not covered. The parts and their hold times come from the code
 (`parts.py`). Exits 1 when a part did the wrong thing, 2 when the game could not be
-played or nothing was touched; what a failed run tells and keeps: `misses.py`. Run
-through `just tap-hold`.
+played. Run through `just tap-hold`.
 """
 
 import argparse
@@ -32,10 +31,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "phone_frames"))
 from playwright.async_api import async_playwright
 
-from looks import LOOK_S, again, deals, looking, played, ran_out
-from misses import Kept, end, lift, wrong
 from moments import Run
-from page_probe import FIND, NODES, RECORDER, Page
+from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
 from seeded import Seeded
@@ -47,7 +44,7 @@ LONG = 3  # long touches per part, speed and row: a hold either works or it does
 # The table's own lengths: long enough for every touch (the night is closed by
 # the debug backend's timer once its part is done).
 LENGTHS = {
-    "card_look_seconds": LOOK_S,
+    "card_look_seconds": 120,
     "night_wave_seconds": 3600,
     "night_min_window_seconds": 6,
     "night_doppelganger_window_seconds": 0,
@@ -61,8 +58,8 @@ LENGTHS = {
 # frames the app began, and every value the semantics' labels and texts took.
 TH = r"""
 (() => {
-  const T = window.__th = {on: false, downs: [], ups: [], cancels: [], muts: []};
-  for (const [k, l] of [['pointerdown', 'downs'], ['pointerup', 'ups'], ['pointercancel', 'cancels']])
+  const T = window.__th = {on: false, downs: [], ups: [], muts: []};
+  for (const [k, l] of [['pointerdown', 'downs'], ['pointerup', 'ups']])
     addEventListener(k, e => T.on && T[l].push([e.timeStamp, performance.now()]), true);
   new MutationObserver(rs => { if (T.on) T.muts.push(...rs); }).observe(document, {
     subtree: true, childList: true, attributes: true, attributeFilter: ['aria-label'],
@@ -75,7 +72,7 @@ NAME = "const name = e => (e.getAttribute('aria-label') || '') || (e.childElemen
 START = (
     "() => { "
     + NAME
-    + " const T = window.__th; T.downs = []; T.ups = []; T.cancels = []; T.muts = []; T.on = true;"
+    + " const T = window.__th; T.downs = []; T.ups = []; T.muts = []; T.on = true;"
     " for (const e of document.querySelectorAll('flt-semantics')) e.__th = name(e);"
     " return window.__pf.frames.length; }"
 )
@@ -83,7 +80,7 @@ START = (
 # added since had none): its label's or its text's old values, the text taken
 # out of it, and what it says now.
 SETTLED = (
-    r"""([from, part]) => {
+    r"""(from) => {
   const T = window.__th; T.on = false;
   """
     + NAME
@@ -99,14 +96,9 @@ SETTLED = (
   }
   const shown = [];
   for (const [e, vs] of took) for (const v of vs) if (v && v !== (e.__th || '')) shown.push(v);
-  return {downs: T.downs, ups: T.ups, cancels: T.cancels, shown,
-    frames: window.__pf.frames.slice(from).map(f => f[0]), after: ("""
-    + FIND
-    + r""")([part, 0])};
+  return {downs: T.downs, ups: T.ups, shown, frames: window.__pf.frames.slice(from).map(f => f[0])};
 }"""
 )
-# When the screen the last step waited for came (page time), or null.
-CAME = "() => { const s = Object.values(window.__pf.seen || {}); return s.length ? Math.min(...s) : null; }"
 # Since `mark` (page time; null: the lift's arrival): the frames the app began, and
 # how long since the later of its last frame and the mark. No lift yet: nothing.
 DRAWN = """(mark) => { const now = performance.now(), u = window.__th.ups[0];
@@ -118,6 +110,24 @@ DRAWN = """(mark) => { const now = performance.now(), u = window.__th.ups[0];
 BUSY = """(until) => { const t0 = performance.now(); const d = window.__th.downs[0];
   const end = (d ? d[0] : t0) + until; while (performance.now() < end) {}
   return [t0, performance.now()]; }"""
+
+
+def lift(timing):
+    """When the lift reached the page: ms after it was made (its own time, set
+    right by the landing, which reached a free page at once), and after the busy
+    spell ended, and the frames the app began between the spell's end (or the
+    lift's own time) and it."""
+    if not timing["up"] or not timing["down"]:
+        return {}
+    (dstamp, dcame), (stamp, came) = timing["down"][0], timing["up"][0]
+    made = stamp + (dcame - dstamp)
+    out = {"late": round(came - made)}
+    since = made
+    if timing["spell"]:
+        since = timing["spell"][1]
+        out["after_spell"] = round(came - since)
+    out["frames"] = sum(1 for f in timing["frames"] if since <= f < came)
+    return out
 
 
 FIX = "see frontend/lib/design_system/primitives/finger_hold.dart: a touch shorter than the hold time by its own timestamps is a tap"
@@ -145,8 +155,8 @@ def long_ms(part, hold, timings):
 class Toucher:
     def __init__(self, run, args):
         self.run, self.P, self.args = run, run.P, args
-        self.results = args.kept.results
-        self.came = None
+        self.results = []  # (part, cpu, kind, nominal ms, measured ms, hold ms, tapped, held)
+        self.started = time.monotonic()
 
     async def finger(self, x, y, ms, busy=None):
         """Down, and up `ms` later, each stamped with its own time as a phone
@@ -203,17 +213,14 @@ class Toucher:
         await self.settle()
         # Read only now, the touch settled: what the semantics said meanwhile
         # was recorded as it changed (`TH`), not read while the finger was down.
-        got = await P.page.evaluate(SETTLED, [frames, part.find])
+        got = await P.page.evaluate(SETTLED, frames)
         downs, ups = got["downs"], got["ups"]
         length = round(ups[0][0] - downs[0][0]) if downs and ups else None
         timing = {
             "down": downs[:1],
             "up": ups[:1],
             "spell": spell,
-            "came": self.came,
-            "sent": [x, y],
-            "box": box,
-            **got,
+            "frames": got["frames"],
         }
 
         def flipped(words):
@@ -234,9 +241,6 @@ class Toucher:
     async def part(self, part, cpu):
         hold = hold_ms(part)
         box = await self.P.find(part.find)
-        if self.came is None or not part.name.startswith("03"):
-            # 03's own taps wait for words of theirs: its first answer is the screen's
-            self.came = await self.P.page.evaluate(CAME)
         if self.args.dump:
             print(f"--- {part.name} at {cpu}x, hold {hold} ms, box {box}", flush=True)
         for busy in (int(b) for b in self.args.busy.split(",")):
@@ -269,8 +273,6 @@ class Toucher:
                 self.results.append(
                     (part.name, cpu, busy, kind, ms, length, hold, tapped, held, timing)
                 )
-                if wrong(self.results[-1]):
-                    timing["picture"] = await self.args.kept.picture(self.P.page)
                 if self.args.dump:
                     print(
                         f"   busy {busy} {kind} {ms} ms: measured {length}, tap {tapped},"
@@ -424,30 +426,26 @@ async def play(args):
             },
         }
         forced["center"] = ["Werewolf", "Troublemaker", "Insomniac"]
-        card = by.get("04 your card")
-        looks = deals(cpus, card is not None)
-        for n, at in enumerate(looks):
-            if n:
-                await again(run, bots, seen.pop("game"))
-            dealt = time.monotonic()
-            await run.tap("deal", "^Start the game", ["Look first"])
-            game = seen["game"]
-            await bots_open(bots, game, names)
-            await run.quiet()
-            if card:
-                await played(speeds(t, card, at), bots, game, at, dealt, args.kept)
+        await run.tap("deal", "^Start the game", ["Look first"])
+        game = seen["game"]
+        await bots_open(bots, game, names)
+        await run.quiet()
         try:
+            if "04 your card" in by:
+                await speeds(t, by["04 your card"], cpus)
             box = await P.find("^Your card, hidden")
-            await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
-            await run.tap(
-                "ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True
-            )
-            for n in names:
-                await bots.staged(game, n, "ready", {"ready": True}, look=True)
-        except (LookupError, RuntimeError) as e:
-            if await looking(bots, game):
+        except LookupError as e:
+            if ((await bots.me(game, "Bea")).get("stage") or "").startswith("look"):
                 raise
-            raise LookupError(f"{ran_out(looks[-1], dealt)}. {e}") from e
+            raise LookupError(
+                f"04's touches outlasted the look stage ({LENGTHS['card_look_seconds']} s,"
+                " the longest a table may set): each must settle sooner"
+                f" (Toucher.settle). {e}"
+            ) from e
+        await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
+        await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
+        for n in names:
+            await bots.staged(game, n, "ready", {"ready": True}, look=True)
         await P.want(["Choose a card", "Choose"])
         if await P.seen(60) is None:
             raise LookupError("the night never opened")
@@ -475,6 +473,7 @@ async def play(args):
         if "08 My night" in by:
             await speeds(t, by["08 My night"], cpus)
         await browser.close()
+    return t.results
 
 
 def verdicts(results):
@@ -544,23 +543,22 @@ def main():
     )
     a.add_argument("--out", default="", help="every touch here (JSON)")
     args = a.parse_args()
-    strange = [w for w in args.parts.split(",") if not any(w in p.name for p in PARTS)]
-    if strange:
-        names = ", ".join(p.name for p in PARTS)
-        a.error(f"--parts: no part's name holds {strange}; the parts: {names}")
-    if args.touches < 1:
-        a.error("--touches: at least 1")
     args.perf = ""
     args.build, args.thread = "", "any"
-    args.kept = Kept()
-    started, stopped = time.monotonic(), None
+    started = time.monotonic()
     try:
-        asyncio.run(play(args))
-    except Exception as e:  # noqa: BLE001 (told, and never the exit code of a miss)
-        stopped = e
+        results = asyncio.run(play(args))
+    except (LookupError, RuntimeError) as e:
+        print(f"[tap-hold] the game could not be played: {e}", file=sys.stderr)
+        sys.exit(2)
     if args.out:
-        Path(args.out).write_text(json.dumps(args.kept.results))
-    sys.exit(end(args.kept, verdicts, time.monotonic() - started, stopped))
+        Path(args.out).write_text(json.dumps(results))
+    lines, bad = verdicts(results)
+    print("\n".join(lines))
+    print(f"[tap-hold] {len(results)} touches in {time.monotonic() - started:.0f} s")
+    for b in bad:
+        print(f"[tap-hold] FAIL {b}")
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":
