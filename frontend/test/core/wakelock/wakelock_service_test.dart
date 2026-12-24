@@ -119,6 +119,23 @@ void main() {
       await service.disable('table');
     });
 
+    testWidgets('refused again on coming back, the next touch asks again', (
+      tester,
+    ) async {
+      final safari = _Safari();
+      final service = PluginWakelockService(toggle: safari.toggle);
+      await service.enable('table');
+      await safari.tap(tester);
+      expect(safari.held, isTrue);
+
+      safari.drop();
+      await service.enable('table');
+      expect(safari.held, isFalse);
+      await safari.tap(tester);
+      expect(safari.held, isTrue);
+      await service.disable('table');
+    });
+
     testWidgets("a screen reader's tap asks again too", (tester) async {
       final safari = _Safari();
       final service = PluginWakelockService(toggle: safari.toggle);
@@ -242,6 +259,12 @@ class _Safari {
   Completer<void>? answer;
 
   var _grantedBefore = false;
+
+  /// The page was put away and its earlier grant forgotten.
+  void drop() {
+    held = false;
+    _grantedBefore = false;
+  }
 
   /// A touch, which [counts] only once its last event is over.
   Future<void> tap(WidgetTester tester, {bool counts = true}) async {
