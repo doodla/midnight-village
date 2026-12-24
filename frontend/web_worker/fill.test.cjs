@@ -137,13 +137,14 @@ test('the rest of the shell is always in, and a file the phone holds unchanged i
 // The worker on a phone: its caches, and the browser's own copies of what a first visit loaded
 // (`held`: name to text). A copy's ETag is its MD5, as on our host.
 const ORIGIN = 'https://x.test';
-function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false } = {}) {
+function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false, writing = null } = {}) {
   const asked = [];
   const at = (key) => new URL(typeof key === 'string' ? key : key.url, `${ORIGIN}/`).href;
   const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
   const cacheOf = (kept) => ({
     match: async (key) => kept.get(at(key)),
     put: async (key, response) => {
+      await writing;
       if (full.includes(new URL(at(key)).pathname.slice(1))) throw new Error('QuotaExceededError');
       kept.set(at(key), response);
     },
@@ -210,6 +211,41 @@ test("another build's page asks for a plain file held compressed: it gets the he
   assert.equal((await w.open('canvaskit/a.wasm')).text, 'a');
   assert.deepEqual(p.asked, ['main.dart.wasm.br', 'canvaskit/a.wasm']);
   assert.equal((await w.open('main.dart.wasm', 'no-cache')).text, 'plain');
+});
+
+const PACKED = { 'main.dart.wasm': 'plain', 'main.dart.wasm.br': 'small', 'main.dart.mjs': 'm' };
+
+test('a compressed file that arrived is kept by the name the page gives it, the plain one not asked for', async () => {
+  const p = phone({ held: { 'main.dart.wasm.br': 'small' } });
+  const w = p.run(built(PACKED));
+  await w.activate();
+  await w.say({ keep: ['main.dart.wasm.br'] });
+  assert.deepEqual(p.kept(), { 'main.dart.wasm.br': 'small' });
+  assert.deepEqual(p.asked, []);
+});
+
+test('one the page refused on a first visit gives its place to the plain one, though the install brought it', async () => {
+  const p = phone({ held: PACKED });
+  const w = p.run(built(PACKED));
+  await w.activate();
+  p.stores.set('flutter-app-cache', new Map([[`${ORIGIN}/main.dart.wasm.br`, { text: 'small' }]]));
+  await w.say({ keep: ['main.dart.mjs', 'main.dart.wasm'] });
+  assert.deepEqual(p.kept(), { 'main.dart.mjs': 'm', 'main.dart.wasm': 'plain' });
+});
+
+test('one the page refuses on a later visit is dropped, even while its copy is still being written', async () => {
+  for (const slow of [false, true]) {
+    let written = () => {};
+    const writing = slow ? new Promise((done) => { written = done; }) : null;
+    const p = phone({ server: PACKED, writing });
+    const w = p.run(built(PACKED));
+    await w.open('main.dart.wasm.br');
+    await w.open('main.dart.wasm', 'no-cache');
+    assert.equal(Object.keys(p.kept()).length, slow ? 0 : 1);
+    written();
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(p.kept(), { 'main.dart.wasm': 'plain' });
+  }
 });
 
 test("a release between the page and its worker: the old build's copy is never kept as the new one's", async () => {

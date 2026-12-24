@@ -230,6 +230,13 @@ test('a first visit names what it loaded once the worker holds the page, up to t
     [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp', 'assets/late.webp'] }]);
 });
 
+test('a compressed file is named as it came; one the page refused is not, the plain one is', async () => {
+  const site = 'https://x.test/';
+  const { held } = await open({ tells: true, loaded: [`${site}main.dart.wasm.br`, `${site}canvaskit/skwasm.wasm.br`] });
+  assert.deepStrictEqual(held([`${site}canvaskit/skwasm.wasm`]),
+    [{ keep: ['/', 'main.dart.mjs', 'main.dart.wasm.br', 'canvaskit/skwasm.wasm'] }]);
+});
+
 test("a table's link is named as it was opened, which no worker keeps", async () => {
   const { held } = await open({ tells: true, opened: 'https://x.test/join/ABCD' });
   assert.deepStrictEqual(held(), [{ keep: ['join/ABCD', 'main.dart.mjs'] }]);

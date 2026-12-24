@@ -131,13 +131,18 @@ self.addEventListener("fetch", (event) => {
     return onlineFirst(event);
   }
   event.respondWith(caches.open(CACHE_NAME)
-    .then((cache) =>  {
+    .then(async (cache) =>  {
+      if (askedPast(event.request, key)) {
+        refused.add(key + '.br');
+        await cache.delete(key + '.br');
+      }
       return cache.match(event.request).then((response) => response || heldSmall(cache, event.request, key)).then((response) => {
         // Either respond with the cached resource, or perform a fetch and
         // lazily populate the cache only if the resource was successfully fetched.
         return response || fetch(event.request).then((response) => {
           if (response && Boolean(response.ok)) {
-            cache.put(event.request, response.clone());
+            cache.put(event.request, response.clone())
+              .then(() => refused.has(key) && cache.delete(event.request));
           }
           return response;
         });
@@ -147,10 +152,15 @@ self.addEventListener("fetch", (event) => {
 });
 // A page of another build than this worker's (a release undone while the new worker is slow to
 // come) may ask for a WebAssembly file by its plain name when this phone holds it compressed: it
-// gets that one, which goes with the main.dart.mjs held here. Not when the page asks past it
-// (`no-cache`, web/flutter_bootstrap.js): the compressed one has just failed it.
+// gets that one, which goes with the main.dart.mjs held here.
 async function heldSmall(cache, request, key) {
-  if (RESOURCES[key + '.br'] && request.cache !== 'no-cache') return cache.match(key + '.br');
+  if (RESOURCES[key + '.br'] && !askedPast(request, key)) return cache.match(key + '.br');
+}
+// The page asks past a compressed file (`no-cache`, web/flutter_bootstrap.js) that has just failed
+// it. That file is not kept, nor when its copy is still being written.
+const refused = new Set();
+function askedPast(request, key) {
+  return Boolean(RESOURCES[key + '.br']) && request.cache === 'no-cache';
 }
 self.addEventListener('message', (event) => {
   // SkipWaiting can be used to immediately activate a waiting service worker.
@@ -172,7 +182,8 @@ self.addEventListener('message', (event) => {
 // names the files it loaded (web/flutter_bootstrap.js, `mvLoaded`), and they are kept for the next
 // visit out of the browser's own copies: the network is never asked. The page may be of another
 // build than this worker (a release in between), and `activate` trusts what is in the cache, so
-// only a copy whose ETag, which on our host is the file's MD5, is this build's is kept.
+// only a copy whose ETag, which on our host is the file's MD5, is this build's is kept. A plain
+// file whose compressed copy the page refused takes the place of the one the install brought.
 async function keep(names) {
   const cache = await caches.open(CACHE_NAME);
   for (const name of names) {
@@ -181,6 +192,7 @@ async function keep(names) {
       const held = await fetch(name, {cache: 'only-if-cached', mode: 'same-origin'});
       if (held.ok && (held.headers.get('ETag') || '').includes(RESOURCES[name])) {
         await cache.put(name, held);
+        if (RESOURCES[name + '.br']) await cache.delete(name + '.br');
       }
     } catch (e) {}
   }

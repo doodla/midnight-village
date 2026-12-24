@@ -161,7 +161,8 @@ of instances: good enough for its job, and no shared store is needed.
   and for the plain file when it does not arrive as WebAssembly. A new big `.wasm` a first visit loads goes on that list.
   While a release or its undoing lands, a new page can run beside the old worker: the page uses a plain file the
   phone holds, and the worker answers a plain name with the compressed copy it holds, so the code is always of one
-  build (`frontend/tool/web_smoke/releases.cjs`).
+  build (`frontend/tool/web_smoke/releases.cjs`). A compressed file the page refused is neither named to the worker nor
+  kept: the plain one is.
 * **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the

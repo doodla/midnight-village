@@ -91,12 +91,14 @@ async function mvNoteBuild() {
 }
 
 // The files of this site this visit has loaded, the page itself too, by the names the
-// service worker knows them by.
+// service worker knows them by. The browser also lists a compressed file the page refused: with
+// the plain one beside it, it is left out.
 function mvLoaded() {
   var site = location.origin + '/';
   return performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'))
     .filter(function (entry) { return entry.name.startsWith(site); })
-    .map(function (entry) { return entry.name.slice(site.length) || '/'; });
+    .map(function (entry) { return entry.name.slice(site.length) || '/'; })
+    .filter(function (name, _, all) { return !name.endsWith('.br') || !all.includes(name.slice(0, -3)); });
 }
 
 function mvLoad(settings, version) {
