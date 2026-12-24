@@ -493,9 +493,9 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the talk\'s button takes a touch from the dawn\'s first '
-        'frame, and is there where it rests, whole, by main\'s act time, '
-        'while the talk\'s other parts still stand', (tester) async {
+    testWidgets('the talk\'s button is there where it rests, whole, by main\'s '
+        'act time, and takes a touch from half a second on, while the talk\'s '
+        'other parts still stand', (tester) async {
       _phone(tester);
       final s = await _atNight(tester);
       s.answerMe(recordedMe('me_discussion_choose_seer'));
@@ -509,7 +509,11 @@ void main() {
       final box = tester.renderObject<RenderBox>(ready);
       final hit = HitTestResult();
       tester.binding.hitTestInView(hit, rest.center, tester.view.viewId);
-      expect(hit.path.any((entry) => entry.target == box), isTrue);
+      expect(
+        hit.path.any((entry) => entry.target == box),
+        isFalse,
+        reason: 'a press now was for the night\'s button',
+      );
       const stood = Motion.reshape;
       expect(stood.inMilliseconds, lessThanOrEqualTo(ActTime.main()['dawn']!));
       await tester.pump(stood);
@@ -522,6 +526,7 @@ void main() {
         lessThan(1),
         reason: 'the rest of the talk still to stand',
       );
+      await tester.pump(Motion.footWakes - stood);
       s.answerPost('/ready/', 'game/ready_talk');
       await pressAtLikeAFinger(tester, rest.center);
       await tester.pump(_ms * 20);
@@ -529,33 +534,36 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('a tap on the talk\'s button before it has stood settles the '
-        'dawn and is its press', (tester) async {
-      final s = await _atNight(tester);
-      s.answerMe(recordedMe('me_discussion_choose_villager'));
-      s.resume();
-      await _begun(tester, find.byType(TalkScreen));
-      await tester.pump(Motion.reshape ~/ 5);
-      expect(find.byType(NightBoard), findsOneWidget, reason: 'mid-dawn');
-      s.answerPost('/ready/', 'game/ready_talk');
-      final ready = find.descendant(
-        of: find.byType(TalkScreen),
-        matching: find.byType(PrimaryButton),
-      );
-      final at = tester.getCenter(ready);
-      await pressAtLikeAFinger(tester, at);
-      expect(
-        find.byType(NightBoard),
-        findsNothing,
-        reason: 'the touch settled the dawn',
-      );
-      expect(find.byType(SkyStage), findsNothing);
-      expect(tester.widget<PrimaryButton>(ready).tap, ButtonTap.sending);
-      await tester.pump(_ms * 20);
-      expect(s.posts('/ready/'), 1, reason: 'no tap is lost');
-      expect(tester.widget<PrimaryButton>(ready).phase, ButtonPhase.on);
-      await s.close(tester);
-    });
+    testWidgets(
+      'a tap on the talk\'s button before the dawn is over settles it '
+      'and is its press',
+      (tester) async {
+        final s = await _atNight(tester);
+        s.answerMe(recordedMe('me_discussion_choose_villager'));
+        s.resume();
+        await _begun(tester, find.byType(TalkScreen));
+        await tester.pump(Motion.footWakes);
+        expect(find.byType(SkyStage), findsOneWidget, reason: 'mid-dawn');
+        s.answerPost('/ready/', 'game/ready_talk');
+        final ready = find.descendant(
+          of: find.byType(TalkScreen),
+          matching: find.byType(PrimaryButton),
+        );
+        final at = tester.getCenter(ready);
+        await pressAtLikeAFinger(tester, at);
+        expect(
+          find.byType(NightBoard),
+          findsNothing,
+          reason: 'the touch settled the dawn',
+        );
+        expect(find.byType(SkyStage), findsNothing);
+        expect(tester.widget<PrimaryButton>(ready).tap, ButtonTap.sending);
+        await tester.pump(_ms * 20);
+        expect(s.posts('/ready/'), 1, reason: 'no tap is lost');
+        expect(tester.widget<PrimaryButton>(ready).phase, ButtonPhase.on);
+        await s.close(tester);
+      },
+    );
 
     testWidgets('the table answering before /me/: the dawn plays through '
         'onto the talk\'s own waiting frame, whole, and the talk comes in '
