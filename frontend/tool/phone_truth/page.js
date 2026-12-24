@@ -123,7 +123,6 @@
 
   const numbers = ({ line: short, facts: long }) => `${short}\n${long}`;
 
-  /** The two versions side by side, the last play on top; the numbers behind them after. */
   function show() {
     const columns = Object.entries(VERSIONS).map(([version, name]) => part('div', version, [
       part('h2', '', name),
