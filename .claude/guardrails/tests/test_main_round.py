@@ -79,6 +79,19 @@ class TheRoundIsSkipped(ARound):
         self.github.check(merge, "push", "release/1-2")
         self.assertEqual(len(self.ask(merge)), 2)
 
+    def test_old_joined_branches_that_are_here_already_are_not_fetched_again(self):
+        old = self.main()
+        self.one({"frontend/lib/b.dart": "1\n"}, 1)
+        merge = self.squash(self.pull(2, {"backend/apps/a.py": "2\n"}, on=old))
+        for name in ("release/1", "release/2"):
+            self.sh("push", "-q", "origin", f"{old}:refs/heads/{name}")
+        proof, asked = self.proof(merge), []
+        git = proof.git
+        proof.git = lambda *args, **more: asked.append(args) or git(*args, **more)
+        with self.assertRaises(live_proof.Doubt):
+            proof.by_a_joined_branch(merge)
+        self.assertFalse([args for args in asked if args[0] == "fetch"])
+
     def test_after_other_skipped_rounds_back_to_the_last_one_that_ran(self):
         for number in range(1, 4):
             _, merge = self.one(number=number)

@@ -130,11 +130,12 @@ class Proof:
         )
 
     def fetched(self, ref: str, commit: str) -> bool:
+        """Whether `commit` is here; `ref` is asked for only when it is not."""
+        here = ("cat-file", "-e", f"{commit}^{{commit}}")
+        if self.git(*here, check=False).returncode == 0:
+            return True
         self.git("fetch", "-q", "--no-tags", "origin", ref, check=False)
-        return (
-            self.git("cat-file", "-e", f"{commit}^{{commit}}", check=False).returncode
-            == 0
-        )
+        return self.git(*here, check=False).returncode == 0
 
     def changed(self, older: str, newer: str) -> list[str]:
         return self.out(
