@@ -65,7 +65,7 @@
       #mv-name {
         position: fixed; inset: 0; z-index: 10; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0;
         display: block; overflow: hidden auto; box-sizing: border-box;
-        padding: max(20px, 34svh - 110px) 24px 24px; background: #14172F; color: #E9E2D0;
+        padding: max(20px, 34svh - 130px) 24px 24px; background: #14172F; color: #E9E2D0;
         touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: opacity .2s linear;
       }
       #mv-name * { box-sizing: border-box; margin: 0; position: relative; }
@@ -112,6 +112,7 @@
   </template>
   <script>
     (function () {
+      if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
       if (!/^\/join\/[A-HJ-KM-NP-Z2-9]{6}\/?$/i.test(location.pathname)) return;
       // A phone with a sign-in, or a draft of this tab, is the app's: it knows the name.
       try {
@@ -127,7 +128,7 @@
       art.onload = function () { art.className = 'in'; };
       // The names the server takes: letters, digits and single spaces, 20 at most.
       function clean(text) {
-        text = text.replace(/[^\p{L}\p{N} ]/gu, '').replace(/ {2,}/g, ' ').replace(/^ /, '');
+        text = text.normalize('NFC').replace(/[^\p{L}\p{N} ]/gu, '').replace(/ {2,}/g, ' ').replace(/^ /, '');
         return Array.from(text).slice(0, 20).join('');
       }
       function typed(event) {
