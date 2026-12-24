@@ -32,10 +32,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "phone_frames"))
 from playwright.async_api import async_playwright
 
+import build_ran
 from looks import LOOK_S, again, deals, looking, played, ran_out
 from misses import Kept, end, lift, wrong
 from moments import Run
-from page_probe import FIND, NODES, RECORDER, Page
+from page_probe import FIND, NODES, OWING, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
 from seeded import Seeded
@@ -58,7 +59,8 @@ LENGTHS = {
 }
 # Each touch, recorded by the page as it happens and read once it settled: the
 # landing and the lift (their own times and when they reached the page), the
-# frames the app began, and every value the semantics' labels and texts took.
+# frames the app began, the page's long tasks (`blocked`: start and length), and every
+# value the semantics' labels and texts took.
 TH = r"""
 (() => {
   const T = window.__th = {on: false, downs: [], ups: [], cancels: [], muts: []};
@@ -100,7 +102,8 @@ SETTLED = (
   const shown = [];
   for (const [e, vs] of took) for (const v of vs) if (v && v !== (e.__th || '')) shown.push(v);
   return {downs: T.downs, ups: T.ups, cancels: T.cancels, shown,
-    frames: window.__pf.frames.slice(from).map(f => f[0]), after: ("""
+    frames: window.__pf.frames.slice(from).map(f => f[0]),
+    blocked: window.__pf.lt.filter(t => T.downs[0] && t[0] + t[1] > T.downs[0][1]), after: ("""
     + FIND
     + r""")([part, 0])};
 }"""
@@ -108,12 +111,14 @@ SETTLED = (
 # When the screen the last step waited for came (page time), or null.
 CAME = "() => { const s = Object.values(window.__pf.seen || {}); return s.length ? Math.min(...s) : null; }"
 # Since `mark` (page time; null: the lift's arrival): the frames the app began, and
-# how long since the later of its last frame and the mark. No lift yet: nothing.
+# how long since the later of its last frame and the mark, and the pictures its drawing
+# thread owes (page_probe.OWING). No lift yet: nothing.
 DRAWN = """(mark) => { const now = performance.now(), u = window.__th.ups[0];
   const from = mark === null ? (u ? u[1] : null) : mark;
-  if (from === null) return [now, 0, 0];
+  if (from === null) return [now, 0, 0, 0];
   const F = window.__pf.frames, l = F.length ? F[F.length - 1][0] : -1e9;
-  return [now, now - Math.max(l, from), F.filter(f => f[0] > from).length]; }"""
+  return [now, now - Math.max(l, from), F.filter(f => f[0] > from).length,
+    window.__pfOwed.asked - window.__pfOwed.drawn]; }"""
 # The page busy, from the landing (its own time) until `until` ms after it.
 BUSY = """(until) => { const t0 = performance.now(); const d = window.__th.downs[0];
   const end = (d ? d[0] : t0) + until; while (performance.now() < end) {}
@@ -123,14 +128,17 @@ BUSY = """(until) => { const t0 = performance.now(); const d = window.__th.downs
 FIX = "see frontend/lib/design_system/primitives/finger_hold.dart: a touch shorter than the hold time by its own timestamps is a tap"
 
 
-def long_ms(part, hold, timings):
-    """A long touch: 500 ms, or twice the hold where 500 is not past it. A face
-    that shows only while held is held past the hold by `liftFrames` + 3 of the
+def long_ms(part, hold, timings, build="js", asked=0):
+    """A long touch: `asked`, else 500 ms, or twice the hold where 500 is not past it.
+    On the JavaScript build, which draws on the page's thread, a face that shows only
+    while held is held past the hold by `liftFrames` + 3 of the
     page's long frames (the 90th of every 100 gaps between the frames the app drew
     in the quick touches so far at this speed): on a page blocked across the hold the face shows
     up to `liftFrames` frames late (finger_hold.dart), after the frame that blocked
     the timer, and must be drawn once; one more for headroom."""
-    ms = 500 if hold < 400 else 2 * hold
+    ms = asked or (500 if hold < 400 else 2 * hold)
+    if asked or build == "wasm" or not part.while_held:
+        return ms
     gaps = sorted(
         b - a
         for t in timings
@@ -139,7 +147,7 @@ def long_ms(part, hold, timings):
     )
     # none drawn yet at this speed (a part checked alone): a long frame of a slow phone
     frame = gaps[9 * len(gaps) // 10] if gaps else 1000
-    return max(ms, round(hold + (lift_frames() + 3) * frame)) if part.while_held else ms
+    return max(ms, round(hold + (lift_frames() + 3) * frame))
 
 
 class Toucher:
@@ -175,17 +183,18 @@ class Toucher:
         """Until the touch's answer is drawn: no request of the app's in flight, and
         since the lift (or since the last request came back) the app has begun
         `liftFrames` + 2 frames (a hold's face shows at most `liftFrames` late,
-        finger_hold.dart) or begun none for half a second (or `most` seconds)."""
+        finger_hold.dart) or begun none for half a second, and its drawing thread owes
+        no picture (or `most` seconds)."""
         end = time.monotonic() + most
         mark, answered = None, False
         while time.monotonic() < end:
             if self.P.inflight:
                 answered = True
             else:
-                now, still, drawn = await self.P.page.evaluate(DRAWN, mark)
+                now, still, drawn, owed = await self.P.page.evaluate(DRAWN, mark)
                 if answered:
                     mark, answered = now, False
-                elif drawn >= lift_frames() + 2 or still > 500:
+                elif not owed and (drawn >= lift_frames() + 2 or still > 500):
                     return
             await asyncio.sleep(0.1)
 
@@ -255,6 +264,8 @@ class Toucher:
                         part,
                         hold,
                         [r[9] for r in self.results if r[1] == cpu and r[3] == "quick"],
+                        self.args.build,
+                        self.args.long,
                     )
                     ms = long
                 if part.tap and part.tap[0] == "flips" and part.name.startswith("03"):
@@ -323,9 +334,11 @@ async def play(args):
             is_mobile=True,
             has_touch=True,
             user_agent=UA,
+            service_workers="block",
         )
         page = await ctx.new_page()
         await page.add_init_script(RECORDER)
+        await page.add_init_script(OWING)
         await page.add_init_script(TH)
         if args.dump:
             page.on(
@@ -369,7 +382,8 @@ async def play(args):
             await route.continue_(post_data=json.dumps(body))
 
         await page.route("**/onuw/lobbies/*/start/", start_route)
-        await run.cold("01", "/", ["Start a table"])
+        await run.cold("01", "/", ["Start a table"])  # another build ends it here
+        print(f"[tap-hold] {build_ran.said(run.ran)}", flush=True)
         await run.type_name("Host")
         await run.tap("start", "^Start a table$", ["Scan to join"])
         code = seen["code"]
@@ -524,6 +538,18 @@ def main():
     a.add_argument("--api", required=True)
     a.add_argument("--app", required=True)
     a.add_argument("--chrome", default="")
+    a.add_argument(
+        "--build",
+        default="wasm",
+        choices=build_ran.NAMES,
+        help="the build the phone must run (run.sh gives it): another is no verdict",
+    )
+    a.add_argument(
+        "--thread",
+        default="own",
+        choices=["own", "any"],
+        help="where the WebAssembly build must draw (run.sh gives it, as --build)",
+    )
     a.add_argument("--speeds", default="1,4", help="CPU slowdowns")
     a.add_argument(
         "--touches",
@@ -542,6 +568,7 @@ def main():
         default="0,100",
         help="rows: 0 unloaded, n the page busy from the landing to n ms past the hold",
     )
+    a.add_argument("--long", type=int, default=0, help="ms of every long touch")
     a.add_argument("--out", default="", help="every touch here (JSON)")
     args = a.parse_args()
     strange = [w for w in args.parts.split(",") if not any(w in p.name for p in PARTS)]
@@ -551,7 +578,6 @@ def main():
     if args.touches < 1:
         a.error("--touches: at least 1")
     args.perf = ""
-    args.build, args.thread = "", "any"
     args.kept = Kept()
     started, stopped = time.monotonic(), None
     try:

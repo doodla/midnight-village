@@ -225,7 +225,7 @@ class Phone:
             said = timing(shown=["You"] if next(self.holds) else [])
             read = ("downs", "ups", "cancels", "shown", "frames", "after")
             return {k: said[k] for k in read}
-        return {check.START: 0, check.DRAWN: [60_000, 600, 9], check.CAME: 20_000}[
+        return {check.START: 0, check.DRAWN: [60_000, 600, 9, 0], check.CAME: 20_000}[
             script
         ]
 
@@ -240,7 +240,9 @@ class APictureAfterAMiss(unittest.TestCase):
     def touched(self, holds, picture: bytes | Exception = b"png"):
         phone = Phone(holds, picture)
         kept = misses.Kept()
-        args = argparse.Namespace(dump="", busy="0", touches=0, kept=kept)
+        args = argparse.Namespace(
+            dump="", busy="0", touches=0, kept=kept, build="js", long=0
+        )
         toucher = check.Toucher(mock.AsyncMock(P=phone), args)
         part = next(p for p in check.PARTS if p.name == CARD)
         pretend = mock.MagicMock(sleep=mock.AsyncMock())

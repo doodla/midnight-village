@@ -57,7 +57,7 @@ def check_args(*argv):
 
 class PlayedWithPhoneFramesRun(unittest.TestCase):
     def test_an_opening_goes_through_with_this_tools_arguments(self):
-        args = check_args("--api", "http://a", "--app", "http://b")
+        args = check_args("--api", "http://a", "--app", "http://b", "--build", "js")
         phone = mock.AsyncMock(film=None, width=412)
         ran = {"build": "js", "own_thread": False, "isolated": False, "files": {}}
         phone.page.evaluate.return_value = ran

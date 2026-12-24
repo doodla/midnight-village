@@ -3,12 +3,18 @@
 # real game (check.py). Starts its own backend (`just harness-serve`), builds the
 # release web app (cached: frontend/tool/web_build_cached.sh), serves it, plays with a
 # headless Chrome phone and three bots, and stops what it started.
+# The build is the one players in Chrome get; PHONE_FRAMES_BUILD=js: the JavaScript one,
+# what an iPhone and Firefox get. Its flags and headers, and more settings:
+# tool/phone_frames/build_kind.sh.
 # The backend's port: port.sh.
 # TAP_HOLD_BREAK=1: the recorded break. The build under test takes a hold in its timer
 # itself, as Flutter's own recognizer does (finger_hold.dart, `_inTheTimer`), and the
 # check must fail.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+app_server=$root/tool/phone_frames/app_server.py
+. "$root/tool/phone_frames/build_kind.sh"
+uv run --quiet --no-project python -I "$app_server" check "$headers" || exit 2
 . "$root/tool/tap_hold/port.sh"
 app_port=$(free)
 work=$(mktemp -d)
@@ -43,21 +49,13 @@ if [ "${TAP_HOLD_BREAK:-}" = 1 ]; then
   echo "[tap-hold] TAP_HOLD_BREAK=1: the recorded break, a hold taken in its timer itself"
   defines+=(--dart-define=tap_hold_break=true)
 fi
-echo "[tap-hold] the release web app (built once per change: web_build_cached.sh)"
-web=$(cd "$root/frontend" && tool/web_build_cached.sh --release "${defines[@]}" 2> "$work/build.log") ||
+echo "[tap-hold] the release web app, the $build build (built once per change: web_build_cached.sh)"
+web=$(cd "$root/frontend" && tool/web_build_cached.sh "${flags[@]}" --release "${defines[@]}" 2> "$work/build.log") ||
   { tail -30 "$work/build.log"; exit 2; }
 
-uv run --quiet --no-project python -I -c '
-import http.server, os, sys
-root, port = sys.argv[1], int(sys.argv[2])
-class H(http.server.SimpleHTTPRequestHandler):
-    def __init__(s, *a, **k): super().__init__(*a, directory=root, **k)
-    def send_head(s):
-        if not os.path.exists(s.translate_path(s.path)): s.path = "/index.html"
-        return super().send_head()
-    def log_message(s, *a): pass
-http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
-' "$web" "$app_port" 8>&- &
+# As the live host answers (tool/phone_frames/pack.cjs).
+node "$root/tool/phone_frames/pack.cjs" "$web" "$root/frontend/vercel.json" "$work/packed" || exit 2
+uv run --quiet --no-project python -I "$app_server" serve "$work/packed" "$app_port" "$headers" 8>&- &
 server=$!
 
 for _ in $(seq 1 120); do
@@ -71,5 +69,6 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
 done
 cd "$root"
 uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/tap_hold/check.py \
+  --build "$build" --thread "$thread" \
   --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} ${parts[@]+"${parts[@]}"} "$@"
