@@ -19,7 +19,7 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "body": {
-        "game_id": "23626ea8-fe9b-4f93-9c69-8f95a114cb0c",
+        "game_id": "7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f",
         "lobby_code": "K7QX4M",
         "phase": "night",
         "current_wave": 0,
@@ -161,7 +161,7 @@
           ],
           "gone": []
         },
-        "stage": "look.23626ea8fe9b",
+        "stage": "look.1e0b3c4d5e6f",
         "stage_started_at": "2024-03-07T20:53:30Z",
         "vote_targets": null
       }
@@ -249,7 +249,7 @@
       "path": "/onuw/games/{game_id}/ready/",
       "sent": {
         "ready": true,
-        "stage": "look.23626ea8fe9b"
+        "stage": "look.1e0b3c4d5e6f"
       }
     }
   },
@@ -418,7 +418,7 @@
     "event": {
       "type": "me",
       "me": {
-        "game_id": "23626ea8-fe9b-4f93-9c69-8f95a114cb0c",
+        "game_id": "7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f",
         "lobby_code": "K7QX4M",
         "phase": "night",
         "current_wave": 2,
@@ -577,7 +577,7 @@
         "my_vote": null,
         "ready": null,
         "progress": null,
-        "stage": "w2.23626ea8fe9b",
+        "stage": "w2.1e0b3c4d5e6f",
         "stage_started_at": "2024-03-07T20:54:10Z",
         "vote_targets": null
       }
@@ -601,7 +601,7 @@
             "player_id": 3
           }
         ],
-        "stage": "w2.23626ea8fe9b",
+        "stage": "w2.1e0b3c4d5e6f",
         "chosen": 0
       }
     }
@@ -631,7 +631,7 @@
     "event": {
       "type": "me",
       "me": {
-        "game_id": "23626ea8-fe9b-4f93-9c69-8f95a114cb0c",
+        "game_id": "7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f",
         "lobby_code": "K7QX4M",
         "phase": "discussion",
         "current_wave": 0,
@@ -782,7 +782,7 @@
           ],
           "gone": []
         },
-        "stage": "talk.23626ea8fe9b",
+        "stage": "talk.1e0b3c4d5e6f",
         "stage_started_at": "2024-03-07T20:54:20Z",
         "vote_targets": null
       }
@@ -861,7 +861,7 @@
       "path": "/onuw/games/{game_id}/ready/",
       "sent": {
         "ready": true,
-        "stage": "talk.23626ea8fe9b"
+        "stage": "talk.1e0b3c4d5e6f"
       }
     }
   },
@@ -1030,7 +1030,7 @@
     "event": {
       "type": "me",
       "me": {
-        "game_id": "23626ea8-fe9b-4f93-9c69-8f95a114cb0c",
+        "game_id": "7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f",
         "lobby_code": "K7QX4M",
         "phase": "voting",
         "current_wave": 0,
@@ -1181,7 +1181,7 @@
           ],
           "gone": []
         },
-        "stage": "vote.23626ea8fe9b",
+        "stage": "vote.1e0b3c4d5e6f",
         "stage_started_at": "2024-03-07T20:56:00Z",
         "vote_targets": [
           1,
@@ -1232,7 +1232,7 @@
       "sent": {
         "target_player_id": 3,
         "lock": false,
-        "stage": "vote.23626ea8fe9b"
+        "stage": "vote.1e0b3c4d5e6f"
       }
     }
   },
@@ -1274,7 +1274,7 @@
       "sent": {
         "target_player_id": 3,
         "lock": true,
-        "stage": "vote.23626ea8fe9b"
+        "stage": "vote.1e0b3c4d5e6f"
       }
     }
   },
@@ -1444,7 +1444,7 @@
     "event": {
       "type": "me",
       "me": {
-        "game_id": "23626ea8-fe9b-4f93-9c69-8f95a114cb0c",
+        "game_id": "7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f",
         "lobby_code": "K7QX4M",
         "phase": "results",
         "current_wave": 0,

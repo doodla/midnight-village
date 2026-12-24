@@ -123,7 +123,8 @@ def test_the_phone_pages_ten_seat_game_is_what_the_server_sends(
     centre = ["Villager", "Drunk", "Tanner"]
     with recording(django_capture_on_commit_callbacks) as run:
         *_, (_, table) = whole_game(run, TEN_DEALT, centre, picks)
-    expected = _text(table.stream["Ben"])
+        run.recorder.add("ten_seats", {"kind": "ws_stream"}, table.stream["Ben"])
+    expected = _text(run.recorder.rendered()["ten_seats.json"])
 
     if os.environ.get("UPDATE_CONTRACT_SAMPLES"):
         PHONE_TRUTH.write_text(expected, encoding="utf-8")
