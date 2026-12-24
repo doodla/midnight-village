@@ -113,7 +113,7 @@ The Seer does **not** move any cards — peek only.
 - Option B: the current roles of two chosen center cards
 
 **Special rules:**
-- The Seer's action is **optional** — they may choose not to peek (timer expires with no action = skip)
+- The Seer's action is **optional** — they may choose not to peek (no action by the close = skip)
 - The Seer acts at the **start** of Wave 3, before Robber, Troublemaker, and Drunk. This means the Seer sees the pre-swap state (before any Wave 3 swaps)
 - The Seer cannot peek their own card
 - Peeking center cards reveals what is NOT in play (or what might be swapped in later by the Drunk)
@@ -142,7 +142,7 @@ The targeted player does not know they were robbed.
 - The role of the card they just took (their new role)
 
 **Special rules:**
-- The Robber's action is **optional** — they may choose not to swap (timer expires with no action = skip)
+- The Robber's action is **optional** — they may choose not to swap (no action by the close = skip)
 - After swapping, the Robber's team changes to match their new card. If they rob a Werewolf, they are now on the Werewolf team
 - The Robber does **not** perform the night action of their new role
 - The robbed player now holds the Robber card but doesn't know it

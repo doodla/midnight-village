@@ -104,15 +104,16 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   and answer is the same for every role.
 - **Look stage** (04): Ready sends `ready`; when everyone present is ready, or the backstop fires, every phone goes
   to 06 in the same broadcast, a phone still unrevealed too (its role text is on its `NightCopy.you` face).
-- **Window 1** runs only when the Doppelganger card is in the deck, dealt or in the center, at a fixed length, and
+- **Window 1** runs, at a fixed length, only with the Doppelganger card in the deck, dealt or in the center;
   every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
   by itself (section 7).
 - **Window 2** always runs; it closes when every present phone with a choice has chosen once (never before the
-  table's minimum), else at the deadline; a timeout's Drunk gets the seeded swap. Then every phone goes to 08.
-- **Drops and missed closes.** A lost socket puts out that phone's lantern; nothing changes on any other phone and
-  no name is shown; the server waits the grace period whatever the role. Back in the same window: the same screen,
-  picks kept. Back after a close: the current phase (08 sealed; the end board settled). A phone that missed a close
-  fetches 2 s after its local deadline.
+  table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero); a
+  timeout's Drunk gets the seeded swap. Then every phone goes to 08.
+- **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
+  names it; the server waits the grace period whatever the role. Back in the same window: the same screen,
+  picks kept. Back after a close: the current phase (08 sealed; the end board settled). A phone
+  fetches 2 s after its local deadline, then every 5 s until the stage changes.
 
 **How the server reads a `choose`.** It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
 
@@ -374,8 +375,8 @@ the Doppelganger; no sound or vibration at night.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.
 - **The night board's LAYOUT and motion are the same for every role**; button text follows the player's own picks.
 
-**Pace.** Each stage ends the moment everyone present has done their part; the timers are backstops. No animation
-blocks input.
+**Pace.** Each stage ends the moment everyone present is done; the timers (window 2's plus the extra night time)
+are backstops. No animation blocks input.
 
 **Accepted tells** (the card game has them too): an actor may take a little longer than a sleeper; a neighbour who
 reads your button sees how many cards you pick; the Doppelganger taps twice; who taps at night (only a phone with a
