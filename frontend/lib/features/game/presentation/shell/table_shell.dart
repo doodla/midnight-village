@@ -158,7 +158,7 @@ class _TableShellState extends ConsumerState<TableShell>
   void initState() {
     super.initState();
     _wakelock = ref.read(wakelockServiceProvider);
-    _keepAwake(_wakelock.enable);
+    _keepAwake(_wakelock.enable(this));
     WidgetsBinding.instance.addObserver(this);
     _warmVillage();
   }
@@ -234,7 +234,7 @@ class _TableShellState extends ConsumerState<TableShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _keepAwake(_wakelock.disable);
+    _keepAwake(_wakelock.disable(this));
     super.dispose();
   }
 
@@ -242,11 +242,11 @@ class _TableShellState extends ConsumerState<TableShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The platform drops the lock in the background. (The game fetches
     // again on resume by itself: `appResumesProvider`.)
-    if (state == AppLifecycleState.resumed) _keepAwake(_wakelock.enable);
+    if (state == AppLifecycleState.resumed) _keepAwake(_wakelock.enable(this));
   }
 
-  void _keepAwake(Future<void> Function() call) => unawaited(
-    call().catchError((Object e) => logger.d('Wakelock call failed: $e')),
+  void _keepAwake(Future<void> call) => unawaited(
+    call.catchError((Object e) => logger.d('Wakelock call failed: $e')),
   );
 
   @override

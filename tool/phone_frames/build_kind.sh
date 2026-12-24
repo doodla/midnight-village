@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # Which build `just phone-frames` measures, read by run.sh (sourced): the one players get
 # unless asked. Sets `flags` (for `flutter build web`), `headers` (app_server.py sends
-# them), `folder` (the build's, under frontend/build/) and `kind` (in its stamp).
+# them), `thread` (where the phone must draw: build_ran.py), `folder` (the build's, under
+# frontend/build/) and `kind` (in its stamp).
 #
 # PHONE_FRAMES_BUILD=wasm (the default): the WebAssembly build, drawing on its own thread.
 # PHONE_FRAMES_BUILD=js: the JavaScript build alone, what a browser that cannot run the
@@ -10,8 +11,11 @@
 # draws on the page's own thread).
 # PHONE_FRAMES_FLAGS="..." adds flags, split at spaces, no quotes (e.g. --no-strip-wasm).
 # PHONE_FRAMES_HEADERS="Name: value; Name: value" replaces the headers; empty sends none.
+# The WebAssembly build may then draw on the page's thread; with its own headers it must not.
 isolated="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"
 headers=${PHONE_FRAMES_HEADERS-$isolated}
+thread=own
+if [ "$headers" != "$isolated" ]; then thread=any; fi
 build=${PHONE_FRAMES_BUILD:-wasm}
 case "$build" in
   wasm) flags=(--wasm --no-web-resources-cdn) ;;

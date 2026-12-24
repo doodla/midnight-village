@@ -28,7 +28,8 @@ class TornPaper extends ShapeDecoration {
   });
 
   /// Off, every piece is drawn call by call each time, as a plain
-  /// [ShapeDecoration] is: what a test compares the kept drawings with.
+  /// [ShapeDecoration] is: for tests that compare, or that read its calls
+  /// (`drawnStraight`).
   @visibleForTesting
   static bool keeps = true;
 
@@ -36,7 +37,8 @@ class TornPaper extends ShapeDecoration {
   @visibleForTesting
   static int drawnCount = 0;
 
-  /// The drawings held now.
+  /// The drawings held now, listed only where asserts run: a release build
+  /// has no such list.
   @visibleForTesting
   static final kept = <ui.Picture>{};
 
@@ -80,14 +82,14 @@ class _TornPaperPainter extends BoxPainter {
     final recorder = ui.PictureRecorder();
     _draw(Canvas(recorder), offset, configuration);
     final picture = recorder.endRecording();
-    TornPaper.kept.add(picture);
+    assert(TornPaper.kept.add(picture));
     return picture;
   }
 
   void _letGo() {
     final picture = _picture;
     if (picture == null) return;
-    TornPaper.kept.remove(picture);
+    assert(TornPaper.kept.remove(picture));
     picture.dispose();
     _picture = null;
   }

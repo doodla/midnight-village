@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
+import '../../helpers/amber_rule.dart';
 import '../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../helpers/frame_pixels.dart';
 import '../../helpers/shell_setup.dart';
@@ -32,6 +33,38 @@ const _down = TornPaper(
   color: Color(0xFFE9DFC8),
   shape: DeckleBorder(seed: 5, grain: true, side: _edge),
 );
+
+const _piece = ValueKey('piece');
+
+Widget _box(TornPaper paper) => Center(
+  child: DecoratedBox(
+    key: _piece,
+    decoration: paper,
+    child: const SizedBox(width: 120, height: 44),
+  ),
+);
+
+Widget _pressBox(TornPaper paper) => Center(
+  child: PressDecoration(
+    key: _piece,
+    press: const AlwaysStoppedAnimation(0),
+    rest: paper,
+    down: _down,
+    child: const SizedBox(width: 120, height: 44),
+  ),
+);
+
+extension on TornPaper {
+  TornPaper but({
+    Color? color,
+    DeckleBorder? shape,
+    List<BoxShadow>? shadows,
+  }) => TornPaper(
+    color: color ?? this.color,
+    shape: shape ?? this.shape as DeckleBorder,
+    shadows: shadows ?? this.shadows,
+  );
+}
 
 void _paintAllAgain(WidgetTester tester) {
   void visit(RenderObject o) {
@@ -196,6 +229,61 @@ void main() {
         expect(TornPaper.kept, hasLength(1));
       }
     });
+  });
+
+  testWidgets('the amber rule sees an amber piece already kept', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      Center(
+        child: DecoratedBox(
+          decoration: TornPaper(
+            color: skinAmbers.first,
+            shape: const DeckleBorder(seed: 5),
+          ),
+          child: const SizedBox(width: 90, height: 40),
+        ),
+      ),
+    );
+    expect(TornPaper.kept, isNotEmpty);
+    expect(amberPainted(skinAmbers), isNotEmpty);
+  });
+
+  group('a piece that changes where it lies shows the change', () {
+    for (final (what, next) in [
+      ('its colour', _rest.but(color: const Color(0xFF9FB4C8))),
+      ('its shape', _rest.but(shape: const DeckleBorder(seed: 9, side: _edge))),
+      ('its shadow', _rest.but(shadows: [_shadows.last])),
+    ]) {
+      for (final (where, box) in [
+        ('a box', _box),
+        ('a pressed box', _pressBox),
+      ]) {
+        testWidgets('$what, $where', (tester) async {
+          await tester.pumpWidget(box(_rest));
+          await _again(tester, kept: true);
+          final before = await _again(tester, kept: true);
+          final render = tester.renderObject(find.byKey(_piece));
+
+          await tester.pumpWidget(box(next));
+          // A pressed box moves to its new paper over a few frames.
+          for (var frame = 0; frame < 12; frame++) {
+            final now = await FramePixels.of(tester);
+            final drawn = await _again(tester, kept: false);
+            expect(now.differFrom(drawn), 0, reason: 'frame $frame');
+            TornPaper.keeps = true;
+            _paintAllAgain(tester);
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          await tester.pumpAndSettle();
+          final shown = await _again(tester, kept: true);
+          final drawn = await _again(tester, kept: false);
+          expect(tester.renderObject(find.byKey(_piece)), same(render));
+          expect(shown.differFrom(drawn), 0, reason: 'at rest');
+          expect(before.differFrom(drawn), greaterThan(0));
+        });
+      }
+    }
   });
 
   testWidgets('a press keeps its two ends and nothing between', (tester) async {

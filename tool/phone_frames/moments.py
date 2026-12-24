@@ -23,7 +23,9 @@ import base64
 import re
 import time
 
+import build_ran
 import checks
+import stillness
 from app_words import starts
 from clock_box import clock_box
 from page_probe import (
@@ -38,8 +40,8 @@ from page_probe import (
     TYPING,
     changes,
 )
+from tap_numbers import STEP, tapped
 
-STEP = 0.03  # share that counts as a visible step of a screen filling in
 # A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
 # go still, so the film holds the motion through.
 SLOWED_MOST = 20.0
@@ -87,6 +89,9 @@ class Run:
         self.moments = []
         # The share of each step's answer that differed from the map pass's picture.
         self.checked = {}
+        # Each wait for a still screen that ended by its clock (stillness.gave_up).
+        self.gave_up = []
+        self.ran = None  # the build that ran (build_ran.py), once an opening is over
         self.rec = None
         self.slowed = False
 
@@ -99,10 +104,10 @@ class Run:
             nodes = await self.P.page.evaluate(NODES)
             print(f"--- {what}\n{nodes}", flush=True)
 
-    async def quiet(self, gap=0.4, most=6.0):
+    async def quiet(self, gap=0.4, most=6.0, name="a wait"):
         """Until the app asks for no frame for `gap` seconds, its last picture is on the
-        screen (page_probe.STILL) and no request of the app's is in flight (or `most`
-        seconds)."""
+        screen (page_probe.STILL) and no request of the app's is in flight. After `most`
+        seconds it gives up, says so and keeps it (stillness.py)."""
         if self.slowed:
             most = max(most, SLOWED_MOST)
         end = time.monotonic() + most
@@ -110,6 +115,12 @@ class Run:
             if await self.P.page.evaluate(STILL) > gap * 1000 and not self.P.inflight:
                 return
             await asyncio.sleep(0.1)
+        state = await self.P.page.evaluate(stillness.STATE)
+        self._gave_up(stillness.gave_up(name, most, state, self.P.inflight))
+
+    def _gave_up(self, one):
+        self.gave_up.append(one)
+        print(f"[phone-frames] {one['name']}: {stillness.said(one)}", flush=True)
 
     async def films(self, name):
         """Measured pass: the film's next moment begins, slowed if `--slow-at` names it."""
@@ -121,12 +132,12 @@ class Run:
         if self.slowed:
             await self.P.page.evaluate("n => { window.__slow = n; }", SLOWER)
 
-    async def filmed(self):
+    async def filmed(self, name):
         """The clock at its own speed again, and still, before the step is checked."""
         if self.slowed:
             await self.P.page.evaluate("() => { window.__slow = 1; }")
             self.slowed = False
-            await self.quiet()
+            await self.quiet(name=name)
 
     async def rest(self, name, seconds=3.0):
         t0 = await self.P.now()
@@ -176,7 +187,7 @@ class Run:
             await P.touch(P.width * at[0], HEIGHT * at[1])
         await asyncio.sleep(1.5)
         await P.touch(*middle)
-        await self.quiet(gap=0.6)
+        await self.quiet(gap=0.6, name=name)
         await P.screencast(False)
 
     def _steps(self, since_s, box=None):
@@ -298,7 +309,7 @@ class Run:
             await trigger()
             if await P.seen() is None:
                 raise LookupError(f"{name}: none of {markers} showed: {await P.text()}")
-            await self.quiet()
+            await self.quiet(name=name)
             await self.record(name, wall, markers, before)
             return
         await self.films(name)
@@ -308,9 +319,9 @@ class Run:
         wall = time.time()
         await trigger()
         came = await self._arrives(name, wall, most)
-        await self.quiet()
+        await self.quiet(name=name)
         await P.screencast(False)
-        await self.filmed()
+        await self.filmed(name)
         if not came:
             raise Lost(name, f"none of {markers} showed within {most:.0f} s")
         await self.check(name, wall)
@@ -329,7 +340,7 @@ class Run:
             await trigger()
             if await P.seen() is None:
                 raise LookupError(f"{name}: none of {markers} showed: {await P.text()}")
-            await self.quiet(most=most)
+            await self.quiet(most=most, name=name)
             await self.record(name, wall, markers, before)
             await self.note(name)
             self._done(name)
@@ -359,10 +370,10 @@ class Run:
         came = await self._arrives(name, since, 30, share)
         if box:
             await P.lift()
-        await self.quiet(most=most)
+        await self.quiet(most=most, name=name)
         t1 = await P.now()
         await P.screencast(False)
-        await self.filmed()
+        await self.filmed(name)
         steps = [(round(t * 1000), s) for t, s in self._steps(since) if s > share]
         if not came or not steps:
             raise Lost(name, f"none of {markers} showed within 30 s of it")
@@ -407,7 +418,7 @@ class Run:
                 raise LookupError(
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
                 )
-            await self.quiet(most=most)
+            await self.quiet(most=most, name=name)
             await self.record(name, wall, final, before)
             await self.note(name)
             self._done(name)
@@ -427,10 +438,10 @@ class Run:
         if screen:
             # A tap that opens another screen: until it has arrived (its answer shows).
             came = await self._arrives(name, wall, 20)
-        await self.quiet(gap=0.6, most=most)
+        await self.quiet(gap=0.6, most=most, name=name)
         t1 = await P.now()
         await P.screencast(False)
-        await self.filmed()
+        await self.filmed(name)
         origin = await P.origin()
         downs = await P.page.evaluate(
             "t => window.__pf.touches.filter(e => e[0] == 'pointerdown' && e[1] >= t)",
@@ -458,7 +469,7 @@ class Run:
                     "t0": down,
                     "t1": t1,
                     "tap": {
-                        **_tap(P, box, hold, down_s, near, anywhere),
+                        **tapped(P, box, hold, down_s, near, anywhere),
                         "base": based,
                     },
                 }
@@ -515,7 +526,8 @@ class Run:
             await P.touch(P.width / 2, HEIGHT / 2)
             if await P.seen(90) is None:
                 raise LookupError(f"{name}: none of {markers} showed")
-            await self.quiet()
+            await self.quiet(name=name)
+            await self._built()
             await self.record(name, wall, markers)
             await self.note(name)
             self._done(name)
@@ -525,8 +537,12 @@ class Run:
         await P.screencast(True)
         origin = await P.origin()
         await P.page.wait_for_function("window.__pf.first !== null", timeout=90000)
-        await self.quiet(gap=0.8, most=20)
-        t1 = await P.now()
+        first = await P.page.evaluate("window.__pf.first")
+        picture = stillness.Picture(P, origin)
+        t1, gave_up = await stillness.opened(P, name, picture, first, most=20)
+        if gave_up:
+            self._gave_up(gave_up)
+        ran = await self._built()
         await P.screencast(False)
         steps = [
             (round(t * 1000), s) for t, s in changes(P.shots, origin / 1000) if s > STEP
@@ -537,12 +553,8 @@ class Run:
         if not self.plan.wants(name):
             self._done(name)
             return
-        nav = await P.page.evaluate(
-            """() => { const r = n => { const e = performance.getEntriesByType('resource')
-                 .find(x => x.name.includes(n)); return e ? Math.round(e.responseEnd) : null; };
-               return {first_frame: Math.round(window.__pf.first), main_js: r('main.dart.js'),
-                       canvaskit_wasm: r('canvaskit.wasm'), loaf: window.__pf.noLoaf || 'on'}; }"""
-        )
+        loaf = await P.page.evaluate("window.__pf.noLoaf || 'on'")
+        note = {"first_frame": round(first), "files": ran["files"], "loaf": loaf}
         self.moments.append(
             {
                 "name": name,
@@ -552,44 +564,25 @@ class Run:
                 "content_ms": steps[-1][0],
                 "first_change_ms": steps[0][0],
                 "steps": steps[:12],
-                "note": nav,
+                "note": note,
             }
         )
         self._done(name)
 
+    async def _built(self):
+        """What build the phone ran; RuntimeError when the run is to measure another."""
+        self.ran = ran = await self.P.page.evaluate(build_ran.RAN)
+        why = build_ran.other(ran, self.args.build, self.args.thread)
+        if why:
+            raise RuntimeError(why)
+        return ran
+
     async def collect(self):
+        for m in self.moments:
+            ends = [g for g in self.gave_up if g["name"] == m["name"]]
+            if ends:
+                m["gave_up"] = ends
         self.rec = await self.P.page.evaluate(
             "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt,"
             " mark: R.mark, markAt: R.markAt, mem: R.mem, owed: window.__pfOwed}; }"
         )
-
-
-def _ms(seconds):
-    return None if seconds is None else round(seconds * 1000)
-
-
-def _tap(P, box, hold, down_s, near, anywhere):
-    calls = [r for r in P.requests if r[2] >= down_s - 0.005 and "/api/" in r[0]]
-    answered = min((r[3] for r in calls), default=None)
-    first = near[0][0] if near else None
-    big = [t for t, s in anywhere if s > STEP] + [t for t, s in near if s > 0.05]
-    last = max(big, default=None)
-    tap = {
-        "control": box["label"][:40],
-        "held_ms": round(hold * 1000),
-        "first_ms": _ms(first),
-        "first_anywhere_ms": _ms(anywhere[0][0] if anywhere else None),
-        "final_ms": _ms(last),
-        "server_ms": None if answered is None else _ms(answered - down_s),
-        "requests": [
-            f"{r[1]} {r[0].split('/api', 1)[-1]} {_ms(r[2] - down_s)}+{_ms(r[3] - r[2])} ms"
-            for r in calls
-        ][:5],
-        # The screen's steps: (ms after the finger, share of the screen changed).
-        "steps": [(_ms(t), s) for t, s in anywhere if s > STEP][:12],
-    }
-    if answered is None:
-        tap["before_server"] = "no request"
-    elif first is not None:
-        tap["before_server"] = first < answered - down_s
-    return tap

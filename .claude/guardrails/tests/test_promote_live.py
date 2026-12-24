@@ -52,12 +52,37 @@ class FakeGitHubAndServer:
         self.serving = None  # None: the server serves what live-server holds
         self.health_calls = 0
         self.checks_status = 200
+        self.elsewhere: dict[str, list[tuple[int, str, str | None, str]]] = {}
 
     def __call__(self, url, headers):
+        if "/actions/runs?" in url:  # main's own run, one from main into a spec branch,
+            sha = url.split("head_sha=")[1].split("&")[0]  # and one by hand
+            events = {1: ("push", "main"), 2: ("pull_request", "main")}
+            events[3] = ("workflow_dispatch", "main")
+            events[4] = ("push", "release/1-2-on-x")
+            return 200, {
+                "workflow_runs": [
+                    {"check_suite_id": i, "head_sha": sha, "event": e, "head_branch": b}
+                    for i, (e, b) in events.items()
+                ]
+            }
         if "/check-runs" in url:
             runs = [
-                {"id": i, "name": n, "status": s, "conclusion": c, "app": {"slug": app}}
-                for n, rows in self.runs.items()
+                {
+                    "id": i,
+                    "name": n,
+                    "status": s,
+                    "conclusion": c,
+                    "app": {"slug": app},
+                    "check_suite": {"id": suite},
+                }
+                for suite, found in (
+                    (1, self.runs),
+                    (2, self.elsewhere),
+                    (3, self.elsewhere),
+                    (4, self.elsewhere),
+                )
+                for n, rows in found.items()
                 for i, s, c, app in rows
             ]
             return self.checks_status, {"check_runs": runs}
@@ -69,7 +94,9 @@ class FakeGitHubAndServer:
                 else self.test.promote.remote_head("live-server")
             )
             return 200, {"status": "ok", "commit": commit}
-        raise AssertionError(f"unexpected request {url}")
+        # the short way's questions (test_short_way.py): unanswered, so main is waited for
+        assert "/repos/o/r/" in url, f"unexpected request {url}"
+        return 404, None
 
 
 class PromoteLive(unittest.TestCase):
@@ -283,6 +310,44 @@ class PromoteLive(unittest.TestCase):
         code, _ = self.attempt("--checks-wait", "60")
         self.assertEqual(code, 1)
         self.assertEqual(self.live(), first)
+
+    def test_a_green_run_of_other_code_on_the_same_commit_does_not_count(self):
+        """A pull request from main into a spec branch, or a run by hand, puts newer checks
+        on main's commit: they did not test what goes live."""
+        first = self.run_it()
+        self.merge({"backend/apps/a.py": "2"})
+        name = REQUIRED[0]
+        self.fake.elsewhere[name] = [(9, "completed", "success", "github-actions")]
+        self.fake.runs[name] = [(2, "completed", "failure", "github-actions")]
+        code, said = self.attempt()
+        self.assertEqual(code, 1)
+        self.assertIn(f"{name} (failure)", said)
+        self.fake.runs[name] = []
+        code, _ = self.attempt("--checks-wait", "60")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.live(), first)
+
+    def test_one_lost_answer_refuses_nothing(self):
+        self.run_it()
+        head = self.merge({"backend/apps/a.py": "2"})
+        real, lost = self.fake, []
+
+        def flaky(url, headers):
+            if "/check-runs" in url and len(lost) < 2:
+                lost.append(url)
+                return (0, None) if len(lost) == 1 else (502, None)
+            return real(url, headers)
+
+        self.promote.fetch_json = flaky
+        self.assertEqual(self.run_it()["server"], head)
+
+    def test_by_hand_without_a_token_the_note_stops_nothing(self):
+        self.run_it()
+        head = self.merge({"backend/apps/a.py": "2"})
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "", "GITHUB_TOKEN": ""}):
+            code, said = self.attempt("--skip-waits")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.promote.remote_head("live-server"), head)
 
     def test_a_re_run_that_passed_replaces_the_failure(self):
         self.run_it()

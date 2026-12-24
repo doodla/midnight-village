@@ -51,7 +51,8 @@ import script  # noqa: E402
 import verdict  # noqa: E402
 
 # Same code on both sides (13 runs of main, every split): at 3 a side a verdict called
-# something in 33% of them, at 4 in 5.2%, at 5 in 0.8% (verdict.py's docstring). A
+# something in 33% of them, at 4 in 5.2%, at 5 in 0.8% (verdict.py's docstring; all of
+# the JavaScript build, not measured again on the WebAssembly one, the default now). A
 # default verdict is about 34 min of the whole heavy queue (8 runs of 4 min, a build and
 # a map pass); `--moments` of a few, the cheapest that holds, ends each run early.
 DEFAULT_RUNS = 4

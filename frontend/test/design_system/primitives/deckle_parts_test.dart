@@ -8,9 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/primitives/paper_grain.dart';
-import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 import 'package:midnight_village/design_system/skin/elevation.dart';
 
+import '../../helpers/drawn_straight.dart';
 import 'paper_rules_test.dart' show paperScreens;
 
 // Speed: on the web every frame rasterises again every path it draws, in
@@ -27,11 +27,6 @@ const _edge = Color(0xFF6E5F4A);
 const _ratios = [1.0, 2.0, 2.625, 3.0];
 
 void main() {
-  // What is drawn, call by call: a kept drawing (`TornPaper`) would hide its
-  // paths from these checks.
-  setUp(() => TornPaper.keeps = false);
-  tearDown(() => TornPaper.keeps = true);
-
   group('a torn piece painted in parts is the whole piece', () {
     for (final (name, angle, scale, most) in [
       ('flat', 0.0, 1.0, _resting),
@@ -157,7 +152,7 @@ List<String> _overMiddles(List<_Torn> torn) {
       }
     }
     final canvas = TestRecordingCanvas();
-    paint(canvas);
+    drawnStraight(() => paint(canvas));
     var at = Matrix4.identity();
     var clips = <(Matrix4, Rect, bool)>[];
     final saved = <(Matrix4, List<(Matrix4, Rect, bool)>)>[];
