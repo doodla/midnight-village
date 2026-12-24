@@ -1,50 +1,44 @@
 # Status: what is decided, and what waits
 
-Only what the code and GitHub cannot tell you, as of 24 December 2026. A line goes when it is on main or answered.
+Printed by `just status` from the open issues labelled `decided` and `ask-owner`: change the issue, never this page.
+Close the issue when it is on main or answered.
 
 - Built lately: `git log origin/main`. Being built now, by many sessions side by side:
-  `gh api "repos/doodla/midnight-village/pulls?state=open"` and the `claude/loop-*` branches. Known faults: the open issues.
+  `gh api "repos/doodla/midnight-village/pulls?state=open"` and the `claude/loop-*` branches. Known faults: the other open issues.
 - The server is LIVE: a merge that changes it deploys and migrates the shared database
   (`docs/dev/deploy-vercel.md`). Never roll back below `FLOOR` in `tool/promote_live.py`.
+- Never delete a branch without a yes for its name; `sound-archive` is the ONLY copy of the owner's other tunes and sounds.
 
 ## Decided, not on main yet
 
-- **Extra time**: when the second night window's clock ends and somebody still owes a choice, the night waits for them,
-  and ends the moment the last choice is in, or after 10 seconds at the latest (the table can set 0 to 60).
+- **Rename yourself while at a table** (#34).
+- **The first screens as a place: the village** (#41).
+- **Play again: the end board goes to the lobby as one deliberate move** (#531).
+- **Extra time: at the end of the second night window, the night waits for a choice still owed** (#577).
+  It ends the moment the last choice is in, for everybody alike;
+  the table sets the longest wait, 0 to 60 seconds, 10 by default.
   Not an added wait: it runs only when somebody is late.
-- Then: **a card tapped at night but not confirmed counts** when the time ends, as a tapped name does in the vote. Today it is lost.
-- Then: **the host moves the game on by hand**, a table setting, off by default: a clock at zero ends nothing;
-  when everyone is done the game still goes on by itself.
-- **A late friend waits at the door** while a game runs and sits down when the table opens (#567). Then Play again seats them itself,
-  so a quick Start cannot leave them out.
-- **The host takes a friend off the table**, in the waiting list and on the end board, never during a game; they can sit down again.
-  The app never offers it by itself.
-- **A new name at the table** (#34): the server's half is on main. **Play again as one deliberate move** (#531).
-- **One settings page**, reached from every screen, with the sound switch. Then "Show the code" as a full page, also during a game.
-- **One place**: the whole evening is on one board, and the light tells the time. The clock stays a number until played games show
-  that the light is enough. The board gets a middle amount of character, no table and no people; a vote is a rope.
-- **One buzz for everyone halfway through the night**, with a switch: the only exception to "no vibration at night".
-- **A knock and sheep while waiting** (#33). **All eight short sounds in the talk**: anyone taps, only that phone plays;
-  how they are used decides which stay.
-- **"Who's with you?"** is every sleeper's button at night, the same whoever sleeps; it answers with their partners or "No one."
-- **An evening diary**: what happened in an evening, kept 30 days for an AI to read. People are letters; never cards, night actions or votes.
-- **A new card for each of the twelve roles**, and no "how to play" page. **The vote slips fall at the reveal.** **The village on the table screen** (#41).
-- The plain look (`Dress.plain`) goes.
-
-For every screen: what tells a role or a team shows only while held, except a result right after your own night action;
-a tap shows as done only once the server has it; new art only if clearly better than what is drawn now.
-
-## Decided against
-
-- Checks that play against the live server, a schedule for the live watch, or a watch of the server's log.
-- Paid sounds without asking the price first.
-- Another app engine, while the speed trial is being compared.
+- **A card tapped at night but not confirmed counts when the time ends** (#578). As a tapped name does in the vote. Today it is lost. After the extra time.
+- **The host can move the game on by hand** (#579). A table setting, off by default. When on, a clock at zero ends nothing; when everyone is done the game still goes on by itself.
+- **A friend who comes late waits at the door and sits down when the table opens** (#580). Pull request #567. Then Play again seats them itself, so a quick Start cannot leave them out.
+- **The host can take a friend off the table, between games** (#581). In the waiting list and on the end board, never during a game. They can sit down again. The app never offers it by itself.
+- **One settings page, reached from every screen** (#582). With the sound switch on it. Then "Show the code": the code and its picture as a full page, also during a game.
+- **One place: the whole evening on one board, and the light tells the time** (#583).
+  The clock stays a number until played games show that the light is enough.
+  The board gets a middle amount of character, no table and no people;
+  a vote is a rope.
+- **One buzz for everyone halfway through the night** (#584). With a switch. Alike on every phone, never by role: the only exception to "no vibration at night".
+- **A knock and sheep while waiting, and eight short sounds in the talk** (#585). Anyone taps a sound in the talk, only that phone plays. Part of #33.
+- **"Who's with you?" is every sleeper's button at night** (#586). The same whoever sleeps. It answers with their partners or "No one."
+- **An evening diary, kept 30 days for an AI to read** (#587). What happened in an evening. People are letters; never cards, night actions or votes.
+- **A new card for each of the twelve roles** (#588). More picture, more to understand. No "how to play" page.
+- **The vote slips fall at the reveal** (#589).
+- **The plain look goes** (#590). `Dress.plain`: every waiting screen is dressed.
+- **The app keeps its engine while the speed trial is compared** (#591).
 
 ## Waits for the owner
 
-- The changes since 29 November on real phones: scanning a code, opening a table link, three tries of the tune.
-- On GitHub: main's ruleset lacks the checks "Android build" and "PR description" (`docs/dev/main-ruleset.json`),
-  and `live-server` and `live-app` have no ruleset (`docs/dev/rulesets/`).
-- Real-phone numbers, before the branches `perf-server-2` and `cheap-frames` are used or dropped.
-
-Never delete a branch without a yes for its name; `sound-archive` is the ONLY copy of the owner's other tunes and sounds.
+- **On real phones: a scanned code, a table link, the three tries of the tune** (#592). And numbers from a real phone, before the branches `perf-server-2` and `cheap-frames` are used or dropped.
+- **On GitHub: two required checks and the rules for the live branches** (#593).
+  Main's ruleset lacks "Android build" and "PR description" (`docs/dev/main-ruleset.json`);
+  `live-server` and `live-app` have no ruleset (`docs/dev/rulesets/`).

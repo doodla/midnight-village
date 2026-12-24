@@ -35,7 +35,8 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 - Fix the cause as a mechanism, not the instance.
 - The server is LIVE: every push migrates the shared database (rules: `docs/dev/deploy-vercel.md`, "Deploy-safe changes").
   Do not touch the owner's Vercel, Neon or Redis accounts;
-  ask before generating large batches of art.
+  ask before generating large batches of art or any paid sound.
+  No check plays against the live server, and no watch of it runs on a clock.
 
 ## Commands (repo root; every recipe also runs from `backend/` and `frontend/`)
 
