@@ -78,7 +78,7 @@ that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a 
 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8), once drawn. A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
-up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
+up). A tap shows 08's My night too, for its reading time. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
 under the thumb. Every phone has a face at the same moment, so a held
 thumb only means "looking".
 
@@ -271,7 +271,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   the night has open stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
   its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
   keeps it. News the night's end brings (the Insomniac's look) comes out of My night and goes back. Ready answers
-  all the while.
+  all the while. A phone that slept or was offline as 08 opened plays no card.
 - **My night** is one picture, the same shape on every phone. It shows on the board only while held or tapped open, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night

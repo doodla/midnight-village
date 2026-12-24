@@ -580,6 +580,7 @@ void main() {
         }
         _dawn(s, recordedMe('me_discussion_choose_insomniac'));
         if (!early) {
+          s.slept = const Duration(seconds: 40);
           app(back);
           s.resume();
         }
@@ -717,6 +718,7 @@ void main() {
       }
       tester.binding.handleAppLifecycleStateChanged(x);
     }
+    s.slept = const Duration(seconds: 40);
     s.ws.addServerEvent(
       GameEvents.ownView(recordedMe('me_discussion_choose_insomniac')),
     );
@@ -743,6 +745,7 @@ void main() {
     s.http.answer('GET', '/me/table/', 'Server Error', status: 503);
     s.socket(connected: false);
     for (var i = 0; i < 40; i++) {
+      s.waited += const Duration(seconds: 1);
       await tester.pump(const Duration(seconds: 1));
     }
     s.answerMe(recordedMe('me_discussion_choose_insomniac'));
@@ -750,5 +753,62 @@ void main() {
     await _wait(tester, s);
     final n = _letter.evaluate().length;
     await end(tester, s, () => expect(n, 0, reason: 'a card played'));
+  });
+
+  for (final slow in [true, false]) {
+    testWidgets('at the table, one ${slow ? 'slow' : 'failed'} read just '
+        'before the dawn: the card still comes', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_insomniac'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      final held = slow
+          ? s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/')
+          : null;
+      if (!slow) s.failMe();
+      s.resume();
+      s.waited = Duration(seconds: slow ? 3 : 0);
+      await tester.pump(Duration(milliseconds: slow ? 3000 : 20));
+      _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+      await tester.pump(const Duration(milliseconds: 50));
+      held?.releaseAll();
+      await _wait(tester, s);
+      await end(tester, s, () => expect(_letter, findsOneWidget));
+    });
+  }
+
+  testWidgets('a tap on the envelope puts the card in, and opens nothing '
+      'under it; the vote takes a card away', (tester) async {
+    for (final vote in [false, true]) {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_insomniac'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+      await _wait(tester, s);
+      expect(_letter, findsOneWidget);
+      if (vote) {
+        final me = recordedMe('me_voting_untimed')
+          ..['game_id'] = s.me['game_id']
+          ..['player_id'] = s.me['player_id'];
+        s.answerMe(me);
+        s.ws.addServerEvent(GameEvents.ownView(me));
+      } else {
+        await pressLikeAFinger(tester, find.byType(SealedNote));
+      }
+      await tester.pump();
+      await tester.pump(NightCardOver.goesIn);
+      await _wait(tester, s);
+      await end(tester, s, () {
+        expect(_letter, findsNothing);
+        expect(find.byType(MyNightPanel), findsNothing);
+      });
+    }
   });
 }

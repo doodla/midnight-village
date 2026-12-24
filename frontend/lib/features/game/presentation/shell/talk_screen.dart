@@ -155,6 +155,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The night's card is out of the envelope.
   late var _out = widget.card?.place != null;
 
+  /// How often a tap on the envelope called the card in.
+  var _calls = 0;
+
   final _noteKey = GlobalKey();
   final _boardKey = GlobalKey();
 
@@ -168,6 +171,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
 
   void _tap() {
     if (_tapped || _putAway) return;
+    // The card is still out: the tap on its envelope puts it in.
+    if (_out) return setState(() => _calls++);
     setState(() => _tapped = true);
     unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.myNight));
     if (MediaQuery.accessibleNavigationOf(context)) return;
@@ -283,6 +288,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
     );
     return NightCardOver(
       card: widget.card,
+      calls: _calls,
       now: ref.read(clockProvider),
       note: _noteKey,
       room: _boardKey,

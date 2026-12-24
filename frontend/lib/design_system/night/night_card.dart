@@ -64,6 +64,7 @@ class NightCardOver extends StatefulWidget {
   const NightCardOver({
     super.key,
     required this.card,
+    this.calls = 0,
     required this.now,
     required this.note,
     required this.room,
@@ -75,6 +76,9 @@ class NightCardOver extends StatefulWidget {
   /// Null: none, [child] alone.
   final NightCard? card;
   final DateTime Function() now;
+
+  /// One more: the card is called in, as by a touch on it.
+  final int calls;
 
   /// The envelope ([SealedNote]).
   final GlobalKey note;
@@ -160,6 +164,12 @@ class _NightCardOverState extends State<NightCardOver>
     _change = scope?.change == null ? null : scope!.clock;
     _change?.addStatusListener(_changed);
     if (_change?.isCompleted ?? true) _stand();
+  }
+
+  @override
+  void didUpdateWidget(NightCardOver old) {
+    super.didUpdateWidget(old);
+    if (widget.calls != old.calls) _tuck();
   }
 
   void _changed(AnimationStatus status) {
