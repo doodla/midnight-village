@@ -10,6 +10,7 @@ import '../../game/domain/screen_table.dart' show AppScreen, backRuleFor;
 import '../../game/presentation/shell/table_shell.dart';
 import '../../game/presentation/new_build_provider.dart';
 import '../../game/presentation/table_screen.dart' show tableScreenProvider;
+import 'door_screen.dart';
 import 'join_flow.dart';
 import 'join_screen.dart';
 import 'where_am_i_provider.dart';
@@ -55,15 +56,18 @@ class HomeGate extends ConsumerWidget {
       // The table's shell and the gate's own screens (01, the opening)
       // crossfade, as the shell's screens do among themselves; the gate's
       // own change in place (the opening's village is 01's).
-      child: SceneSwitcher<bool>(
-        stage: screen is TableShell,
+      child: SceneSwitcher<Type>(
+        stage: switch (screen) {
+          TableShell() || DoorScreen() => screen.runtimeType,
+          _ => HomeGate,
+        },
         changeBetween: _crossfade,
         child: screen,
       ),
     );
   }
 
-  static PhaseChange _crossfade(bool from, bool to) => PhaseChange.crossfade;
+  static PhaseChange _crossfade(Type from, Type to) => PhaseChange.crossfade;
 
   /// The screen for where this phone is, which screen it is, and what Back
   /// does on it.
@@ -90,6 +94,15 @@ class HomeGate extends ConsumerWidget {
     final link = code;
     if (busy) {
       return (BackRule.leavesApp, 'join', JoinScreen(code: link));
+    }
+    // The table asked for plays now: waiting for its next game, until this
+    // phone sits at a table.
+    final door = ref.watch(joinFlowProvider.select((f) => f.door));
+    if (door != null &&
+        auth is AuthAuthenticated &&
+        (link == null || link == door) &&
+        ref.watch(myTableProvider.select((t) => t.value)) == null) {
+      return (BackRule.leavesApp, 'door', DoorScreen(code: door));
     }
     // A way in worked and the seat cannot be read yet: the opening says so
     // (never 01 again, whose buttons ask for a second seat).

@@ -33,6 +33,7 @@ class JoinFlowState {
     this.retry = false,
     this.goThere = false,
     this.seatUnread = false,
+    this.door,
   });
 
   /// The way in on its way ([JoinWay.start] or [JoinWay.join]).
@@ -52,6 +53,10 @@ class JoinFlowState {
   /// read after it: the opening waits, its lantern out, until it is,
   /// never 01 again, whose buttons would ask for a second seat.
   final bool seatUnread;
+
+  /// The code of the table this player waits at: it plays now, and seats
+  /// them at its next game ([JoinFlow.knock]).
+  final String? door;
 }
 
 enum JoinWay { start, join }
@@ -95,6 +100,9 @@ class JoinDraft {
 /// renewing itself for a newer build): the same key for write and read.
 const joinDraftKey = 'mv.joinDraft.v1';
 
+/// Where this tab keeps the table it waits at (a phone drops a hidden page).
+const joinDoorKey = 'mv.joinDoor.v1';
+
 class JoinDraftNotifier extends Notifier<JoinDraft> {
   /// What the tab kept before this page was reloaded (`TabStorage`), so the
   /// reload shows 01 as it was.
@@ -136,7 +144,17 @@ final joinDraftProvider = NotifierProvider<JoinDraftNotifier, JoinDraft>(
 @Riverpod(keepAlive: true)
 class JoinFlow extends _$JoinFlow {
   @override
-  JoinFlowState build() => const JoinFlowState();
+  JoinFlowState build() {
+    final storage = ref.read(tabStorageProvider);
+    listenSelf((before, now) {
+      final door = now.door;
+      if (door == before?.door) return;
+      door == null
+          ? storage.remove(joinDoorKey)
+          : storage.write(joinDoorKey, door);
+    });
+    return JoinFlowState(door: storage.read(joinDoorKey));
+  }
 
   Future<bool> Function()? _again;
 
@@ -152,9 +170,10 @@ class JoinFlow extends _$JoinFlow {
   /// Joins table [code] as [name]. True when the player is at it. The answer
   /// is the table's lobby: 02 shows it at once (and reads it again once its
   /// socket listens, for a join said meanwhile).
-  Future<bool> join(String name, String code) => _run(JoinWay.join, name, (
-    door,
-  ) async {
+  Future<bool> join(String name, String code) =>
+      _run(JoinWay.join, name, (door) => _join(door, code), code: code);
+
+  Future<LobbyState?> _join(Door door, String code) async {
     try {
       final lobby = await ref.read(lobbyServiceProvider).joinLobby(door, code);
       ref.read(lobbySeedProvider).put(lobby, settled: false);
@@ -165,7 +184,56 @@ class JoinFlow extends _$JoinFlow {
       if (e.code != 'already_in_lobby') rethrow;
       return null;
     }
-  });
+  }
+
+  /// Asks the table waited at ([JoinFlowState.door]) for a seat again: the
+  /// player's own Join, sent again by itself. The page stands still until
+  /// the table is there. True: no more to ask (seated, or 01 says why not);
+  /// false: the table still plays. Throws when no answer came.
+  Future<bool> knock() async {
+    final code = state.door;
+    final auth = ref.read(authProvider);
+    if (code == null || state.busy != null || auth is! AuthAuthenticated) {
+      return true;
+    }
+    bool waiting() => ref.mounted && state.door == code;
+    try {
+      final lobby = await playerRequest(
+        (door) => _join(door, code),
+        wanted: waiting,
+      );
+      if (!waiting()) {
+        // They tapped Leave while it was on its way: the seat is given back.
+        await playerRequest(
+          (door) => ref.read(lobbyServiceProvider).leaveLobby(door, code),
+        );
+        return true;
+      }
+      await _seated(auth.user.id, lobby);
+      return true;
+    } on NoLongerWanted {
+      return true;
+    } catch (e) {
+      if (!waiting()) return true;
+      if (_codeOf(e) == 'lobby_closed') return false;
+      final said = _bannerFor(e);
+      if (said.retry) rethrow;
+      state = said;
+      return true;
+    }
+  }
+
+  /// The table waited at is gone: 01 says so.
+  void doorGone() {
+    if (state.door != null) {
+      state = const JoinFlowState(banner: BannerCopy.tableClosed);
+    }
+  }
+
+  /// "Leave" while waiting: 01, clean.
+  void leaveDoor() {
+    if (state.door != null) state = const JoinFlowState();
+  }
 
   /// Until `/me/table/` is read after a way in whose read failed: then the
   /// app goes on to the table.
@@ -207,10 +275,11 @@ class JoinFlow extends _$JoinFlow {
   Future<bool> _run(
     JoinWay way,
     String name,
-    Future<LobbyState?> Function(Door door) sit,
-  ) async {
+    Future<LobbyState?> Function(Door door) sit, {
+    String? code,
+  }) async {
     if (state.busy != null) return false;
-    _again = () => _run(way, name, sit);
+    _again = () => _run(way, name, sit, code: code);
     state = JoinFlowState(busy: way);
     ref.read(tableSendingsProvider.notifier).dropAll();
     ref.read(lobbySeedProvider).clear();
@@ -220,32 +289,7 @@ class JoinFlow extends _$JoinFlow {
         final user = await _account(door, name.trim());
         return (user, await sit(door));
       });
-      // The answer is where the player sits now: /me/table/ takes it
-      // without asking (with no answer naming it, it is asked). Held from
-      // here: nothing else may be listening yet (01 shows while this runs).
-      final seat = lobby == null
-          ? null
-          : MyTable.seatedAt(lobby, viewerId: user);
-      final held = holdSeatFromAnswer(ref, user, seat);
-      // The table's screen follows /me/table/; wait for it so the app does
-      // not show 01 again in between. A read that is failing frees 01's
-      // button all the same: the seat is taken, and the app's opening says
-      // its lantern out with "Try again" until it is read (`OpeningWait`),
-      // instead of 01 spinning for as long as the phone is out of reach.
-      final bool read;
-      try {
-        read = await readAnswered(ref, myTableProvider);
-      } catch (_) {
-        held.close();
-        rethrow;
-      }
-      _again = null;
-      ref.read(joinDraftProvider.notifier).clear();
-      state = JoinFlowState(seatUnread: !read);
-      if (!read) unawaited(_untilRead());
-      // Held until the table's screen holds it (the frame that shows it):
-      // let go now, it would be disposed before that frame and read again.
-      _releaseAfterFrame(held);
+      await _seated(user, lobby);
       return true;
     } on _NotAsked {
       _again = null;
@@ -253,9 +297,44 @@ class JoinFlow extends _$JoinFlow {
       return false;
     } catch (e) {
       logger.d('Could not sit down ($e)');
-      if (ref.mounted) state = _bannerFor(e);
+      if (!ref.mounted) return false;
+      if (code != null && _codeOf(e) == 'lobby_closed') {
+        // Not a refusal: the table plays, and seats them at its next game.
+        ref.read(joinDraftProvider.notifier).clear();
+        state = JoinFlowState(door: code);
+      } else {
+        state = _bannerFor(e);
+      }
       return false;
     }
+  }
+
+  /// [user] has a seat at [lobby] (null: at a table they already sat at).
+  Future<void> _seated(int user, LobbyState? lobby) async {
+    // The answer is where the player sits now: /me/table/ takes it
+    // without asking (with no answer naming it, it is asked). Held from
+    // here: nothing else may be listening yet (01 shows while this runs).
+    final seat = lobby == null ? null : MyTable.seatedAt(lobby, viewerId: user);
+    final held = holdSeatFromAnswer(ref, user, seat);
+    // The table's screen follows /me/table/; wait for it so the app does
+    // not show 01 again in between. A read that is failing frees 01's
+    // button all the same: the seat is taken, and the app's opening says
+    // its lantern out with "Try again" until it is read (`OpeningWait`),
+    // instead of 01 spinning for as long as the phone is out of reach.
+    final bool read;
+    try {
+      read = await readAnswered(ref, myTableProvider);
+    } catch (_) {
+      held.close();
+      rethrow;
+    }
+    _again = null;
+    ref.read(joinDraftProvider.notifier).clear();
+    state = JoinFlowState(seatUnread: !read);
+    if (!read) unawaited(_untilRead());
+    // Held until the table's screen holds it (the frame that shows it):
+    // let go now, it would be disposed before that frame and read again.
+    _releaseAfterFrame(held);
   }
 
   /// The account to sit down with (its id): this device's own when it has
@@ -284,14 +363,15 @@ class JoinFlow extends _$JoinFlow {
       ..ensureVisualUpdate();
   }
 
+  static String? _codeOf(Object error) => switch (error) {
+    ValidationException(:final code) => code,
+    UnhandledHttpException(:final code) => code,
+    NotFoundException() => 'lobby_not_found',
+    _ => null,
+  };
+
   static JoinFlowState _bannerFor(Object error) {
-    final code = switch (error) {
-      ValidationException(:final code) => code,
-      UnhandledHttpException(:final code) => code,
-      NotFoundException() => 'lobby_not_found',
-      _ => null,
-    };
-    return switch (code) {
+    return switch (_codeOf(error)) {
       'lobby_not_found' => const JoinFlowState(
         banner: BannerCopy.lobbyNotFound,
       ),
