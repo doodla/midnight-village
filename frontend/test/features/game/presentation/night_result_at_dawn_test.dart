@@ -6,6 +6,8 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_card.dart';
+import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
+import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -505,9 +507,33 @@ void main() {
       s.answerPost('/ready/', 'game/ready_talk');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(tester.widget<TalkView>(find.byType(TalkView)).me.ready, isTrue);
+      expect(s.posts('/ready/'), 1);
       expect(_letter, findsOneWidget, reason: 'the card is still read');
       await s.settle(tester);
+      await s.close(tester);
+    });
+
+    testWidgets('with reduce motion it stands over the talk at once; a touch '
+        'puts it in, and the deck under it answers the next', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_seer'),
+        learned: Cue.values.toSet(),
+        disableAnimations: true,
+      );
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      _dawn(s, recordedMe('me_discussion_choose_seer'));
+      await s.settle(tester);
+      expect(find.byType(NightBoard), findsNothing);
+      expect(_letter, findsOneWidget);
+      await tester.pump(NightCardOver.firstMoment);
+      await pressLikeAFinger(tester, _letter);
+      await s.settle(tester);
+      expect(_held, findsNothing);
+      await pressLikeAFinger(tester, find.byType(DeckPile).first);
+      await s.settle(tester);
+      expect(find.byType(RoleSheetBody), findsOneWidget);
       await s.close(tester);
     });
 

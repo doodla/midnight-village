@@ -97,6 +97,7 @@ class SameForEveryRole {
     this.under,
     this.volatile = const {},
     this.noHold = const {},
+    this.noTap = const {},
   });
 
   /// The state, as the failure names it ("08 before a hold").
@@ -118,6 +119,10 @@ class SameForEveryRole {
   /// each with why.
   final Map<Type, String> noHold;
 
+  /// The same for a tap: a part whose tap is the reveal itself. The test that
+  /// takes one off here holds what that tap shows, and that it covers again.
+  final Map<Type, String> noTap;
+
   SameForEveryRole narrowed(Narrowed to) => SameForEveryRole(
     what: what,
     slept: slept,
@@ -125,6 +130,7 @@ class SameForEveryRole {
     under: to,
     volatile: volatile,
     noHold: noHold,
+    noTap: noTap,
   );
 
   /// Each Volatile, narrowing or kept hold without a reason.
@@ -135,6 +141,8 @@ class SameForEveryRole {
       'the narrowing to ${n.part} has no reason',
     for (final MapEntry(:key, :value) in noHold.entries)
       if (value.trim().isEmpty) 'the kept hold on $key has no reason',
+    for (final MapEntry(:key, :value) in noTap.entries)
+      if (value.trim().isEmpty) 'the kept tap on $key has no reason',
   ];
 }
 
@@ -233,11 +241,11 @@ void sameForEveryRole(
           final mine = openings[role] = await of(role);
           same._expectSame(mine, opening, role, base);
           final targets = opening.targets;
-          same._expectHoldsKept(targets);
+          same._expectKept(targets);
           final kinds = <String>{};
           for (final (i, t) in targets.indexed) {
             if (!kinds.add(t.kind) && !everyPart) continue;
-            for (final hold in [false, if (t.holds) true]) {
+            for (final hold in [if (t.taps) false, if (t.holds) true]) {
               final g = _Gesture(i, t.name, hold: hold);
               final b = await of(base, g);
               same._expectSame(await of(role, g), b, role, base, after: g.said);
