@@ -13,6 +13,8 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 | The rows | `settingRows` in `frontend/lib/features/settings/presentation/settings_sheet.dart` |
 
 - **A new setting is one more row in `settingRows`**, there only where it does something on this phone.
+- **"Vibration" turned on gives one light sample**, turned off nothing; on a night screen it stays still, by `Haptics`' own rule
+  (`HomeGate` tells the layer which screens are the night's).
 - **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`
   do not know of it. While it is open the screen's foot is away (`FootTaken`) and its answers to Back are muted (`BackMute`).
 - **The sheet and the dimming stay under the screen's title and clock**: a screen's title stands in a `ScreenHead`

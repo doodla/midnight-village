@@ -45,6 +45,8 @@ neighbour who acted or what role someone holds.
   after a reveal was disliked and went.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a
   player coming or going; for anything only one phone gets.
+- One sample by the player's own hand: this phone's "Vibration" turned on gives one `light`, on 01 to 03 too, never on
+  a night screen; turned off, nothing.
 - A vibration goes with a visible change on its frame, never alone, and only through `Haptics`
   (`haptics_only_here_test.dart`). With no motor the screen is complete without it; the system's setting rules.
 

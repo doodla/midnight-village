@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/host/app_download.dart';
 import '../../../core/host/vibration.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/haptics.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/paper_card.dart';
 import '../../../design_system/primitives/setting_row.dart';
@@ -21,7 +22,10 @@ List<Widget> settingRows(BuildContext context, WidgetRef ref) {
       SettingRow(
         label: SettingsCopy.vibration,
         on: set.vibration,
-        onTap: () => store.setVibration(on: !set.vibration),
+        onTap: () {
+          store.setVibration(on: !set.vibration);
+          if (!set.vibration) Haptics.light(context);
+        },
         control: (press) => PaperSwitch(on: set.vibration, press: press),
       ),
     SettingRow(

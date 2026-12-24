@@ -26,7 +26,7 @@ abstract final class Haptics {
       _day(context, HapticFeedback.selectionClick);
 
   /// "Ready to vote" tapped; "Vote for {name}" tapped, on the tap and not on
-  /// the answer; the result landing.
+  /// the answer; the result landing; "Vibration" turned on, its own sample.
   static void light(BuildContext context) =>
       _day(context, HapticFeedback.lightImpact);
 
@@ -55,14 +55,17 @@ abstract final class Haptics {
 /// Below it the night's ground is the day's dress, not the night: the vote
 /// (09) is drawn under the square's night sky, but what is done on it is done
 /// openly at the table, so its pick ticks and its lock knocks. Only the
-/// vote's screen declares it; the night's screens never do, and nothing but
-/// [Haptics] reads it.
+/// vote's screen declares it, and this phone's settings while the screen under
+/// them is not the night's ([open]); the night's screens never do, and nothing
+/// but [Haptics] reads it.
 class OpenDay extends InheritedWidget {
-  const OpenDay({super.key, required super.child});
+  const OpenDay({super.key, this.open = true, required super.child});
+
+  final bool open;
 
   /// Whether [context] is under an [OpenDay].
   static bool under(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<OpenDay>() != null;
+      context.getInheritedWidgetOfExactType<OpenDay>()?.open ?? false;
 
   @override
   bool updateShouldNotify(OpenDay old) => false;

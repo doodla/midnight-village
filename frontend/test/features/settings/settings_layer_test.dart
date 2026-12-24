@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/core/router/back_policy.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/haptics.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/foot_row.dart';
@@ -13,6 +14,7 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_head.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
+import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
@@ -36,6 +38,10 @@ import '../../helpers/table_setup.dart';
 // and every way out of it doing only that.
 
 const _phones = [Size(360, 560), Size(411, 915)];
+
+/// The tallest status bar there is, and the tag 02 keeps under it.
+const _statusBar = 48.0;
+const _tag = 32.0;
 
 final _cog = find.byType(SettingsOpener);
 final _sheet = find.byType(SettingsSheet);
@@ -186,8 +192,10 @@ void main() {
           expect(_buttons(tester), [close], reason: 'one button, Close');
           expect(close.left - cog.right, greaterThanOrEqualTo(15.9));
           // The end board's foot ends lower on a low phone: its cards need it.
+          // The others end at one of the kit's two edges, 4 px apart.
           if (screen != AppScreen.end) {
-            expect(close.bottom, closeTo(own.bottom, 0.1), reason: 'one line');
+            const apart = Space.screenBottom - SquareFoot.edge;
+            expect(close.bottom - own.bottom, inInclusiveRange(-0.1, apart));
           }
           expect(
             find.text(CommonCopy.leave).hitTestable(),
@@ -245,6 +253,72 @@ void main() {
     expect(rows, findsOneWidget);
     await s.close(tester);
   });
+
+  // 02 keeps a small tag at its top middle, right under the status bar.
+  for (final phone in _phones) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('02: the sheet with every row leaves the strip at the top '
+          'free, ${phone.width.toInt()} at x$scale', (tester) async {
+        _phone(tester, phone);
+        for (final who in ['Ana', 'Ben']) {
+          final s = await TableSetup.pump(
+            tester,
+            lobby: v2Lobby('detail_auto_deck_5'),
+            viewer: who,
+            textScale: scale,
+            androidWeb: true,
+          );
+          await _press(tester, _cog);
+          expect(find.byType(SettingRow), findsNWidgets(3));
+          expect(
+            tester.getRect(_sheet).top,
+            greaterThanOrEqualTo(_statusBar + _tag + Space.sm),
+            reason: who,
+          );
+          await s.close(tester);
+        }
+      });
+    }
+  }
+
+  for (final (screen, sample, felt) in [
+    ('08', 'me_talk_results_seen', ['HapticFeedbackType.lightImpact']),
+    ('04', 'me_look_stage', <String>[]),
+    ('06', 'me_choose_prompt_seer', <String>[]),
+  ]) {
+    testWidgets(
+      '$screen: "Vibration" turned off is still, turned on '
+      '${felt.isEmpty ? 'is still too, at night' : 'gives one light sample'}',
+      (tester) async {
+        _phone(tester, _phones.first);
+        final buzzes = <Object?>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            buzzes.add(call.arguments);
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        final s = await _game(tester, sample);
+        await _press(tester, _cog);
+        buzzes.clear();
+        final row = find.text(SettingsCopy.vibration);
+        await _press(tester, row);
+        expect(Haptics.on, isFalse);
+        expect(buzzes, isEmpty);
+        await _press(tester, row);
+        expect(Haptics.on, isTrue);
+        expect(buzzes, felt);
+        await s.close(tester);
+      },
+    );
+  }
 
   final ways = <String, Future<void> Function(WidgetTester)>{
     'Close': (tester) => _press(tester, _close),

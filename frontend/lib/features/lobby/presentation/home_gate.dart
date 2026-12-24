@@ -59,6 +59,10 @@ class HomeGate extends ConsumerWidget {
       // own change in place (the opening's village is 01's).
       child: SettingsLayer(
         offered: place != 'opening',
+        openDay: switch (place) {
+          'opening' || AppScreen.yourCard || AppScreen.nightBoard => false,
+          _ => true,
+        },
         child: SceneSwitcher<bool>(
           stage: screen is TableShell,
           changeBetween: _crossfade,

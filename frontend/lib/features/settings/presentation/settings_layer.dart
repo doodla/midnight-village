@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/haptics.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/primary_button.dart';
@@ -30,11 +31,20 @@ import 'settings_sheet.dart';
 /// "Close" stands there; Close, the cog, a touch anywhere beside the sheet,
 /// Back and a screen reader's dismiss all close it and do nothing else.
 class SettingsLayer extends ConsumerStatefulWidget {
-  const SettingsLayer({super.key, this.offered = true, required this.child});
+  const SettingsLayer({
+    super.key,
+    this.offered = true,
+    this.openDay = false,
+    required this.child,
+  });
 
   /// Whether the cog is there (not while the app is still opening); a sheet
   /// already open stays, with its cog.
   final bool offered;
+
+  /// Whether the screen under it is not the night's, so "Vibration" turned on
+  /// may give its sample (`Haptics`).
+  final bool openDay;
   final Widget child;
 
   @override
@@ -113,7 +123,10 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
           child: GroundScope(
             ground: GroundKind.night,
             fill: false,
-            child: Builder(builder: _over),
+            child: OpenDay(
+              open: widget.openDay,
+              child: Builder(builder: _over),
+            ),
           ),
         ),
       ],
