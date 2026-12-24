@@ -6,9 +6,8 @@ and ``/me/table/`` as it does, the live server's queue timer backend) at a table
 ``players`` seats, and returns a ``Cost`` for every request, timer firing and game
 socket opening: the database round trips it made (``queries``, with the SQL; each
 atomic block's SAVEPOINT / RELEASE stand for the BEGIN / COMMIT the live server
-sends), the rows it locked
-(``SELECT ... FOR UPDATE``) and how many round trips the lock was then held for
-(``lock_span``), the socket messages it handed to the channel layer (``sends``) and
+sends), the rows it locked (``SELECT ... FOR UPDATE``, ``NO KEY`` or not) and how
+many round trips the lock was then held for (``lock_span``), the socket messages it handed to the channel layer (``sends``) and
 the Redis round trips they cost on the live server before the answer leaves
 (``redis_trips``: two per batch of messages sent together,
 ``apps/core/channel_layer.py``), the timer
@@ -28,6 +27,7 @@ clock, ids and channel layer, real timer rows with no thread.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -95,7 +95,7 @@ class Cost:
 
     @property
     def locks(self) -> int:
-        return sum(1 for q in self.sql if "FOR UPDATE" in q)
+        return sum(1 for q in self.sql if ROW_LOCK.search(q))
 
     @property
     def writes(self) -> int:
@@ -114,12 +114,13 @@ class Cost:
                 depth -= 1
                 if depth == 0 and start is not None:
                     return index - start + 1
-            elif start is None and "FOR UPDATE" in query:
+            elif start is None and ROW_LOCK.search(query):
                 start = index
         return 0 if start is None else len(self.sql) - start
 
 
 WRITES = ("INSERT", "UPDATE", "DELETE")
+ROW_LOCK = re.compile(r"\bFOR (?:NO KEY )?UPDATE\b")
 
 
 def _stage(table: Table) -> str:
