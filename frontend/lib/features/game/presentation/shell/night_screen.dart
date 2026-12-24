@@ -77,6 +77,7 @@ class NightScreen extends ConsumerWidget {
         TapState.sending => ChooseState.sending,
         TapState.lost => ChooseState.lost,
         TapState.landed => ChooseState.landed,
+        TapState.notStored => ChooseState.notStored,
       },
       onKeep: onKeep,
     );

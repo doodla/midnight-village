@@ -687,6 +687,7 @@ void main() {
         TapState.none || TapState.landed => ButtonTap.rest,
         TapState.lost => ButtonTap.lost,
         TapState.sending => tried ? ButtonTap.sendingAgain : ButtonTap.lost,
+        TapState.notStored => ButtonTap.sending,
       });
     }
 

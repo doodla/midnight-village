@@ -65,9 +65,10 @@ part 'night_board_pieces.dart';
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
-/// - What the board shows of its choose is [choose] alone: on its way the
-///   button is down; lost it says "Try again"; landed, "Chosen"; refused, the
-///   board is armed again, the picks still lifted. What the server sends back
+/// - What the board shows of its choose is [choose] alone: on its way, or
+///   answered and not stored, the button is down; lost it says "Try again";
+///   landed, "Chosen"; refused, the board is armed again, the picks still
+///   lifted. What the server sends back
 ///   belongs on a held face.
 ///
 /// Hidden information: the role reaches the board only as [face], while held,
@@ -191,11 +192,14 @@ class _NightBoardState extends ConsumerState<NightBoard>
   bool get _chosen => switch (widget.choose) {
     ChooseState.landed => true,
     ChooseState.none => widget.prompt.used,
-    ChooseState.sending || ChooseState.lost => false,
+    ChooseState.sending || ChooseState.lost || ChooseState.notStored => false,
   };
 
-  bool get _onItsWay =>
-      widget.choose == ChooseState.sending || widget.choose == ChooseState.lost;
+  /// Pressed, and not settled yet: the picks stand.
+  bool get _onItsWay => switch (widget.choose) {
+    ChooseState.sending || ChooseState.lost || ChooseState.notStored => true,
+    ChooseState.none || ChooseState.landed => false,
+  };
 
   /// What [NightBoard.onKeep] was last told.
   var _kept = BoardKeep.nothing;
@@ -245,7 +249,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
   void _tellKeep() {
     final keep = _opened || _lifting
         ? BoardKeep.open
-        : _awaiting && (_chosen || widget.choose == ChooseState.sending)
+        : _awaiting &&
+              widget.choose != ChooseState.lost &&
+              (_chosen || _onItsWay)
         ? BoardKeep.coming
         : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
@@ -340,6 +346,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
       (widget.prompt.stage, widget.prompt.turn),
       sending: widget.choose == ChooseState.sending,
       lost: widget.choose == ChooseState.lost,
+      notStored: widget.choose == ChooseState.notStored,
     );
     if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
       return PrimaryButton.locked(

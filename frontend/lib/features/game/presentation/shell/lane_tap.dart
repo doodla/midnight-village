@@ -14,6 +14,7 @@ mixin LaneTap<W extends StatefulWidget> on SentTap<W> {
       game.outbox.shown(lane)?.id,
       sending: state == TapState.sending,
       lost: state == TapState.lost,
+      notStored: state == TapState.notStored,
     );
   }
 }

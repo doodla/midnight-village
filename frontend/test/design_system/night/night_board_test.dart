@@ -37,6 +37,7 @@ ChooseAnswer _answered(String sample) => ChooseAnswer.fromStatus(
   ContractSamples.index
       .firstWhere((s) => s.name == 'http/game/$sample')
       .status!,
+  code: ContractSamples.map('http/game/$sample')['code'],
 );
 
 void main() {
@@ -656,8 +657,20 @@ void main() {
       );
     });
 
-    for (final refusal in ['choose_wrong_stage', 'choose_already_chosen']) {
-      testWidgets('$refusal: done, never "Try again"', (tester) async {
+    for (final (refusal, shown, tap) in [
+      (
+        'choose_wrong_stage',
+        ('See ${cleo.name}', ButtonPhase.ready),
+        ButtonTap.sending,
+      ),
+      (
+        'choose_already_chosen',
+        (NightCopy.chosen, ButtonPhase.done),
+        ButtonTap.rest,
+      ),
+    ]) {
+      testWidgets('$refusal: ${tap.held ? 'still held' : 'done'}, never "Try '
+          'again"', (tester) async {
         final board = BoardHarness.of(
           Viewer.seer,
           answer: () async => _answered(refusal),
@@ -666,7 +679,11 @@ void main() {
         await tapCard(tester, cleo.name);
         await _choose(tester);
         expect(find.text(BannerCopy.tryAgain), findsNothing);
-        expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
+        expect(button(tester), shown);
+        expect(
+          tester.widget<PrimaryButton>(find.byType(PrimaryButton)).tap,
+          tap,
+        );
       });
     }
 
