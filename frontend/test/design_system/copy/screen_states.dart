@@ -73,8 +73,7 @@ NightPrompt _followUpOf(RoleId role) => NightPrompt.values.firstWhere(
 const _village = [RoleCopy.villageWins, RoleCopy.villageNoWerewolf];
 
 /// "You" on the board, with the board's title (the prompt's): each prompt's
-/// instruction, the role a Doppelganger became (its card, then its result),
-/// and window 2's second page under any prompt's title.
+/// instruction, and the role a Doppelganger became (its card, then its result).
 final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     prompt.name: (prompt, [prompt.instruction]),

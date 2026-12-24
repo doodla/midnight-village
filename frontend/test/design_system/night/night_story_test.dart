@@ -224,6 +224,23 @@ void main() {
       }
     });
 
+    test('two friends of one name on her team: only the one she copied is '
+        'left out of the team', () {
+      final me = _told['doppelganger-werewolf']!();
+      final team = [
+        for (final e in me['night_results'] as List)
+          if ((e as Map)['revealed_info'] case {
+            'teammate_names': final List<dynamic> names,
+          })
+            names,
+      ].single;
+      final copied = NightRecord(me).copiedName!;
+      expect(team, [copied], reason: 'the recording has her one mate');
+      team.add(copied);
+      final story = NightStory.of(NightReport.fromMe(me));
+      expect([for (final c in _othersOf(story)) c.label], [copied, copied]);
+    });
+
     test('one who copied the Insomniac: still her card plays as the '
         'Insomniac, or the card she has now by its own name', () {
       final night = _nights(

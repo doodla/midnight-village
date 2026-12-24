@@ -367,12 +367,13 @@ class _Piece {
       List<String> names,
       RoleId role,
     ) {
-      final others = [
-        for (final n in names)
-          if (n != shown) _player(n, role),
-      ];
+      // One card fewer, never every card of that name: two friends may share
+      // one.
+      final others = [...names]..remove(shown);
       return (
-        [if (others.isNotEmpty) others],
+        [
+          if (others.isNotEmpty) [for (final n in others) _player(n, role)],
+        ],
         each(StoryLinkKind.see, others.length),
       );
     }
@@ -447,11 +448,13 @@ class _Piece {
           'pos': centerName(center).toLowerCase(),
         }),
       ),
-      WerewolvesResult(:final names) => _Piece(
-        team(names, RoleId.werewolf).$1,
-        team(names, RoleId.werewolf).$2,
-        StoryLine._(NightStoryCopy.werewolves, {'names': names}),
-      ),
+      WerewolvesResult(:final names) => switch (team(names, RoleId.werewolf)) {
+        (final rows, final links) => _Piece(
+          rows,
+          links,
+          StoryLine._(NightStoryCopy.werewolves, {'names': names}),
+        ),
+      },
       LoneWerewolfResult(:final look) => _Piece(
         [
           if (look case (final i, final role)) _center({i: role}),
@@ -479,11 +482,13 @@ class _Piece {
         const [],
         StoryLine._(NightStoryCopy.onlyMason),
       ),
-      MasonsResult(:final names) => _Piece(
-        team(names, RoleId.mason).$1,
-        team(names, RoleId.mason).$2,
-        StoryLine._(NightStoryCopy.masons, {'names': names}),
-      ),
+      MasonsResult(:final names) => switch (team(names, RoleId.mason)) {
+        (final rows, final links) => _Piece(
+          rows,
+          links,
+          StoryLine._(NightStoryCopy.masons, {'names': names}),
+        ),
+      },
       DidNothingResult() => didNothing,
       SleptResult() => _Piece(
         const [],
