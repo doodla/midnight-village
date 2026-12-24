@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../feel/step_clock.dart';
 import '../layout/space.dart';
 import '../primitives/art_picture.dart';
 import '../skin/art_set.dart';
@@ -116,9 +117,8 @@ class FriendHouse extends StatefulWidget {
   State<FriendHouse> createState() => _FriendHouseState();
 }
 
-class _FriendHouseState extends State<FriendHouse>
-    with SingleTickerProviderStateMixin {
-  late final _clock = AnimationController(vsync: this, value: 1);
+class _FriendHouseState extends State<FriendHouse> {
+  final _clock = StepClock(1);
   late Animation<double> _glass = AlwaysStoppedAnimation(widget.light.glass);
   late Animation<double> _ember = AlwaysStoppedAnimation(widget.light.ember);
   Animation<double> _flare = kAlwaysDismissedAnimation;
@@ -142,7 +142,7 @@ class _FriendHouseState extends State<FriendHouse>
     super.didUpdateWidget(old);
     if (widget.sign != null) _sign = widget.sign;
     if (old.light != widget.light) _change(from: old.light);
-    if (widget.sign == null && !_clock.isAnimating) _sign = null;
+    if (widget.sign == null && !_clock.running) _sign = null;
   }
 
   void _change({required HouseLight from}) {
@@ -155,7 +155,7 @@ class _FriendHouseState extends State<FriendHouse>
     }
     final arrives = from == HouseLight.out && widget.light == HouseLight.lit;
     Animation<double> to(double from, double end, Curve arrival) =>
-        _clock.drive(
+        _clock.view.drive(
           Tween(
             begin: from,
             end: end,
@@ -167,11 +167,17 @@ class _FriendHouseState extends State<FriendHouse>
     // never cuts it off.
     final wall = _flare.value;
     _flare = arrives || wall > 0
-        ? _clock.drive(arrives ? _flares(wall) : Tween(begin: wall, end: 0.0))
+        ? _clock.view.drive(
+            arrives ? _flares(wall) : Tween(begin: wall, end: 0.0),
+          )
         : kAlwaysDismissedAnimation;
     _clock
-      ..duration = arrives ? Motion.breath : Motion.settle
-      ..forward(from: 0).whenComplete(_settled);
+      ..value = 0
+      ..moveTo(
+        1,
+        over: arrives ? Motion.breath : Motion.settle,
+        onEnd: _settled,
+      );
   }
 
   void _settled() {

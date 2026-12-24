@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/healing/healing.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/step_clock.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/art_precache.dart';
 import '../../../design_system/primitives/fit_line.dart';
@@ -457,10 +458,10 @@ class _Place extends StatefulWidget {
   State<_Place> createState() => _PlaceState();
 }
 
-class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
+class _PlaceState extends State<_Place> {
   /// How much of the name shows. The light and the name come on by paint
   /// alone: a rebuild in here would lay the whole page out again.
-  late final _shown = AnimationController(vsync: this);
+  final _shown = StepClock();
   bool _placed = false;
 
   /// A sixth of the way to switched off when away: still read.
@@ -470,12 +471,10 @@ class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
     HouseLight.out => 0,
   };
 
-  void _show() => unawaited(
-    _shown.animateTo(
-      _share,
-      duration: Motion.within(context, Motion.quick),
-      curve: Motion.curve,
-    ),
+  void _show() => _shown.moveTo(
+    _share,
+    over: Motion.within(context, Motion.quick),
+    curve: Motion.curve,
   );
 
   @override
@@ -583,7 +582,10 @@ class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
                   : Twine(route: _thread),
             ),
             if (friend != null)
-              FadeTransition(opacity: _shown, child: _slip ??= _slipOf(friend)),
+              FadeTransition(
+                opacity: _shown.view,
+                child: _slip ??= _slipOf(friend),
+              ),
           ],
         ),
       ),

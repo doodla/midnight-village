@@ -60,6 +60,13 @@ List<HouseLight> _lights(WidgetTester tester) => [
     house.light,
 ];
 
+/// Past a whole arrival: the light asks for no frame between two steps, so
+/// `pumpAndSettle` would not wait for it.
+Future<void> _rest(WidgetTester tester) async {
+  await tester.pump(Motion.breath);
+  await tester.pumpAndSettle();
+}
+
 /// How much of each window's lit glass shows now.
 List<double> _glass(WidgetTester tester) => [
   for (final glass in tester.widgetList<ArtPicture>(
@@ -254,7 +261,7 @@ void main() {
     expect(_glass(tester), [1, 1, 1, 0]);
     expect(_name(tester, 'Dev'), 0);
     expect(_name(tester, 'Cleo'), 1);
-    await tester.pumpAndSettle();
+    await _rest(tester);
     expect(_glass(tester), [1, 1, 1, 1]);
     expect(_name(tester, 'Dev'), 1);
 
@@ -269,11 +276,11 @@ void main() {
     final four = [for (var i = 0; i < 4; i++) _friend(i)];
     await _pump(tester, four);
     await _pump(tester, [...four, _friend(4)]);
-    await tester.pumpAndSettle();
+    await _rest(tester);
     await _pump(tester, [...four, _friend(4), _friend(5)]);
     expect(_glass(tester), [1, 1, 1, 1, 1, 0]);
     expect(_name(tester, 'Esme'), 1);
-    await tester.pumpAndSettle();
+    await _rest(tester);
     expect(_glass(tester), everyElement(1));
   });
 
@@ -297,7 +304,7 @@ void main() {
     expect(_lights(tester).last, HouseLight.lit);
     await tester.pump(const Duration(seconds: 6));
     expect(_lights(tester).last, HouseLight.dimmed);
-    await tester.pumpAndSettle();
+    await _rest(tester);
   });
 
   testWidgets('a friend who leaves: the light goes out where it was, then the '
@@ -310,7 +317,7 @@ void main() {
     await tester.pump();
     expect(find.byType(FriendHouse), findsNWidgets(3));
     expect(_lights(tester), everyElement(HouseLight.lit));
-    await tester.pumpAndSettle();
+    await _rest(tester);
   });
 
   testWidgets('comes, goes and comes again: each time its whole while', (
@@ -352,7 +359,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await _pump(tester, [...three, _friend(3, away: true)]);
     expect(_lights(tester).last, HouseLight.dimmed);
-    await tester.pumpAndSettle();
+    await _rest(tester);
   });
 
   testWidgets('with reduced motion both are simply so', (tester) async {

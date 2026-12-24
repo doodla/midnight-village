@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/step_clock.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
@@ -29,6 +30,13 @@ final _wall = find.descendant(
   of: find.byType(FriendHouse),
   matching: find.byType(CustomPaint),
 );
+
+/// Past the longest change: the light asks for no frame between two steps, so
+/// `pumpAndSettle` would not wait for it.
+Future<void> _rest(WidgetTester tester) async {
+  await tester.pump(Motion.breath);
+  await tester.pump();
+}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -75,7 +83,7 @@ void main() {
     await _pump(tester, HouseLight.lit);
     await _pump(tester, HouseLight.out, sign: null);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(StepClock.step);
     expect(_light(tester), inExclusiveRange(0, 1));
     expect(_sign(TokenId.hare), findsOneWidget);
     await tester.pump(Motion.settle);
@@ -88,7 +96,7 @@ void main() {
       'nor out', (tester) async {
     await _pump(tester, HouseLight.lit);
     await _pump(tester, HouseLight.dimmed);
-    await tester.pumpAndSettle();
+    await _rest(tester);
     expect(_light(tester), 0);
     expect(_shown(tester, 'ember.'), 1);
     expect(_shown(tester, 'sign_hare.'), 1);
@@ -103,7 +111,7 @@ void main() {
     final before = _light(tester);
     await _pump(tester, HouseLight.out);
     expect(_light(tester), closeTo(before, 0.001));
-    await tester.pumpAndSettle();
+    await _rest(tester);
     expect(_light(tester), 0);
   });
 
@@ -120,7 +128,7 @@ void main() {
         ..path()
         ..path(),
     );
-    await tester.pumpAndSettle();
+    await _rest(tester);
     expect(_wall, paintsNothing);
   });
 
@@ -145,7 +153,7 @@ void main() {
         ..path()
         ..path(),
     );
-    await tester.pumpAndSettle();
+    await _rest(tester);
     expect(_wall, paintsNothing);
     expect(_light(tester), 0);
     expect(_shown(tester, 'ember.'), 1);
@@ -157,9 +165,9 @@ void main() {
     await _pump(tester, HouseLight.lit);
     await _pump(tester, HouseLight.out, sign: null);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(StepClock.step);
     await _pump(tester, HouseLight.lit);
-    await tester.pumpAndSettle();
+    await _rest(tester);
     expect(_light(tester), 1);
     expect(_sign(TokenId.hare), findsOneWidget);
   });
