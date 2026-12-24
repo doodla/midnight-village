@@ -186,11 +186,22 @@ class RoleSteps {
       label: NightCopy.you,
       dead: true,
     ),
+    RoleId.robber || RoleId.drunk when text.taken => _villageWins,
+    RoleId.doppelganger when text.taken => const CardPiece(
+      null,
+      label: NightCopy.you,
+    ),
     RoleId.robber => const CardPiece(RoleId.troublemaker, label: NightCopy.you),
     RoleId.drunk => const CardPiece(null, label: NightCopy.you),
     RoleId.doppelganger => const CardPiece(RoleId.seer, label: NightCopy.you),
-    _ => const CardPiece(RoleId.werewolf, label: RoleCopy.player, dead: true),
+    _ => _villageWins,
   };
+
+  static const _villageWins = CardPiece(
+    RoleId.werewolf,
+    label: RoleCopy.player,
+    dead: true,
+  );
 
   /// Every word on the card, in reading order, for a screen reader.
   List<String> get spoken => [

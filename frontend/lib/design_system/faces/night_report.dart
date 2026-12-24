@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../copy/win_text.dart';
 import '../models/role.dart';
 import '../night/choose_prompt.dart';
 import '../night/night_pick.dart';
@@ -143,6 +144,45 @@ class NightReport {
             ? named([look.name])
             : cards(look.followUp),
       _ => prompt.window == 2 ? cards(saw) : const {},
+    };
+  }
+
+  /// The roles that move other players' cards.
+  static const _movers = {
+    RoleId.robber,
+    RoleId.troublemaker,
+    RoleId.doppelganger,
+  };
+
+  /// How this player wins, by the last card they know they have.
+  WinText get wins {
+    final copy = switch (windowOne) {
+      final CopiedResult copied => copied,
+      _ => null,
+    };
+    final played = copy?.role ?? dealt;
+    // The Insomniac looks last; nobody moves the Drunk's card after his own
+    // turn, but a Doppelganger who copied him took hers before the others.
+    final settled = played == RoleId.insomniac || dealt == RoleId.drunk;
+    final mayHaveMoved =
+        !settled && inGame.any((r) => r != dealt && _movers.contains(r));
+    final act = [
+      ?saw,
+      ?copy?.followUp,
+    ].where((r) => r is RobbedResult || r is DrunkResult || r is NewCardResult);
+    WinText holding(RoleId role) =>
+        WinText.holding(role, inGame: inGame, mayHaveMoved: mayHaveMoved);
+    return switch (act.firstOrNull) {
+      DrunkResult() => WinText.unseen(
+        inGame: inGame,
+        mayHaveMoved: mayHaveMoved,
+      ),
+      RobbedResult(:final role) => holding(role),
+      // Her own card, back or never moved: it still plays as her copy.
+      NewCardResult(:final role) when copy == null || role != dealt => holding(
+        role,
+      ),
+      _ => holding(played),
     };
   }
 

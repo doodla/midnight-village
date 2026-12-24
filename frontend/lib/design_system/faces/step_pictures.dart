@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
 
+import '../layout/space.dart';
 import '../models/role.dart';
 import '../primitives/art_picture.dart';
 import '../primitives/death_mark.dart';
 import '../primitives/face_down_card.dart';
+import '../primitives/fit_line.dart';
 import '../primitives/night_rail.dart';
 import '../primitives/paper_light.dart';
 import '../primitives/swap_arrows.dart';
@@ -58,8 +60,18 @@ class StepCard extends StatelessWidget {
         ? parts.werewolfLostPaper
         : parts.winnerPaper;
     final radius = BorderRadius.circular(skin.shape.radiusTiny);
+    final ink = up == null || red ? parts.onTeamTag : skin.paper.text;
     final name = label == null
         ? null
+        : aside
+        ? Center(
+            child: FitWords(
+              label!,
+              textAlign: TextAlign.center,
+              floor: ReadingFloor.act,
+              style: style!.copyWith(color: ink),
+            ),
+          )
         : Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -67,9 +79,7 @@ class StepCard extends StatelessWidget {
                 label!,
                 maxLines: 1,
                 softWrap: false,
-                style: style!.copyWith(
-                  color: up == null || red ? parts.onTeamTag : skin.paper.text,
-                ),
+                style: style!.copyWith(color: ink),
               ),
             ),
           );

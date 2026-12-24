@@ -8,6 +8,7 @@ import 'role_steps.dart';
 import 'spoken_pieces.dart';
 
 part 'face_night_prompt.dart';
+part 'face_report.dart';
 part 'face_team.dart';
 
 // What a held face says (first-time play spec, sections 3, 7 and 8): pages
@@ -415,127 +416,53 @@ class FaceContent {
 
   /// "You" on the night board: the dealt role's card, the same as on 04; the
   /// board says what to do. Another window is never told here: "You slept."
-  /// under the result of a turn just taken reads as wrong. A role told its
-  /// team when it woke ([saw]'s; a lone Werewolf, by its prompt, is alone) has
-  /// it in the card's picture ([FaceTeam.steps]). Once the choose's answer has
-  /// brought a result already settled ([saw]: the Seer's look, the Robber's
-  /// new card, the Troublemaker's swap, the Drunk's slot, a lone Werewolf's
-  /// look), it is the first page, as on My night, over the role's name and
-  /// what was asked.
+  /// under the result of a turn just taken reads as wrong. Once the server has
+  /// told this phone something ([saw]: its team when it woke, or what its turn
+  /// showed or did), the card says that and no longer what to do
+  /// ([FaceReport]); a lone Werewolf, by its prompt, is alone.
   factory FaceContent.nightYou({
     required RoleId dealt,
     required NightPrompt prompt,
     NightResult? saw,
     Set<RoleId>? inGame,
-  }) {
-    final told =
-        saw?.told ??
-        (saw == null && prompt == NightPrompt.loneWerewolf
-            ? const FaceTeam.werewolves([])
-            : null);
-    if (told != null) {
-      return FaceContent([
-        FacePage.role(told.steps(RoleText.of(dealt, inGame: inGame))),
-      ]);
-    }
-    if (saw == null) {
-      return FaceContent([
-        FacePage.role(RoleSteps.of(dealt, inGame: inGame, live: true)),
-      ]);
-    }
-    return FaceContent([
-      saw.page,
-      FacePage(
-        portrait: RoleFacePortrait(dealt),
-        name: dealt.displayName,
-        lines: [prompt.instruction],
-      ),
-    ]);
-  }
+  }) => FaceContent([
+    FacePage.role(switch (saw ?? _alone(prompt)) {
+      final result? => FaceReport.steps(dealt, result, inGame: inGame),
+      null => RoleSteps.of(dealt, inGame: inGame, live: true),
+    }),
+  ]);
 
   /// "You" for the rest of the night once the Doppelganger's look has come
-  /// back: the card of the role she is now, "You are now" over its name. What
-  /// her turn showed or did ([saw]: window 2's result, else her follow-up's)
-  /// takes the place of the words under "Tonight", its cards in the picture; a
-  /// team told for the role stands there too. Whom she copied is said only
-  /// when she did not pick them; My night always says it. A card her turn
-  /// moved is no longer hers: the face is the result's, and names no role as
-  /// her own.
+  /// back: the card of the role she is now, "You are now" over its name. Once
+  /// her turn has shown or done something ([saw]: window 2's result, else her
+  /// follow-up's) it says that, and whom she copied ([FaceReport]); until then
+  /// whom is said only when she did not pick them.
   factory FaceContent.became(
     CopiedResult look,
     NightPrompt prompt, {
     NightResult? saw,
     Set<RoleId>? inGame,
   }) {
-    final result = switch (saw ?? look.followUp) {
-      // A copied Insomniac's own card, still hers: nothing has changed.
-      NewCardResult(role: RoleId.doppelganger) => null,
-      final shown => shown,
-    };
-    if (result case RobbedResult() || DrunkResult() || NewCardResult()) {
-      return FaceContent([
-        FacePage(
-          portrait: result!.portrait,
-          lines: [
-            ...result.lines,
-            NightCopy.copiedCard.fill({
-              'name': look.name,
-              'role': look.role.displayName,
-            }),
-          ],
-        ),
-      ]);
-    }
-    final steps = _becameSteps(
-      RoleText.copied(look.role, inGame: inGame),
-      result ??
-          (prompt == NightPrompt.loneWerewolf
-              ? const LoneWerewolfResult._(null)
-              : null),
-    );
+    final result = saw ?? look.followUp ?? _alone(prompt);
+    final steps = result == null
+        ? RoleSteps(
+            RoleText.copied(look.role, inGame: inGame),
+            act: RoleSteps.actOf(look.role, live: true),
+            over: NightCopy.youAreNow,
+          )
+        : FaceReport.steps(look.role, result, copy: look, inGame: inGame);
+    final copied = NightCopy.copied.fill({'name': look.name});
+    // A team told, or nothing yet: the card does not name whom she copied.
+    final said = result != null && result.told == null;
     return FaceContent([
-      FacePage.role(
-        look.chose
-            ? steps
-            : steps.also(NightCopy.copied.fill({'name': look.name})),
-      ),
+      FacePage.role(look.chose || said ? steps : steps.also(copied)),
     ]);
   }
 
-  /// The card of [text]'s role, become tonight, with what [result] told.
-  static RoleSteps _becameSteps(RoleText text, NightResult? result) {
-    const over = NightCopy.youAreNow;
-    RoleSteps shown(List<StepPiece> act, [List<String>? lines]) =>
-        RoleSteps(text.tonight(lines ?? result!.lines), act: act, over: over);
-    if (result?.told case final team?) return team.steps(text, over: over);
-    return switch (result) {
-      null => RoleSteps(
-        text,
-        act: RoleSteps.actOf(text.role, live: true),
-        over: over,
-      ),
-      LoneWerewolfResult(:final look) => const FaceTeam.werewolves([]).steps(
-        text,
-        over: over,
-        saw: look == null ? null : result.lines.skip(1).toList(),
-        center: CenterPiece.seen([?look]),
-      ),
-      SeerPlayerResult(:final name, :final role) => shown([
-        const LookPiece(),
-        CardPiece(role, label: name),
-      ]),
-      SeerCenterResult(:final cards) => shown([
-        const LookPiece(),
-        CenterPiece.seen(cards),
-      ]),
-      SwappedResult(:final a, :final b) => shown([
-        CardPiece(null, label: a),
-        const SwapPiece(),
-        CardPiece(null, label: b),
-      ]),
-      _ => shown(RoleSteps.actOf(text.role, live: true)),
-    };
-  }
+  static NightResult? _alone(NightPrompt prompt) =>
+      prompt == NightPrompt.loneWerewolf
+      ? const LoneWerewolfResult._(null)
+      : null;
 
   /// 08's My night: what window 2 told this phone first (the page most
   /// wanted), window 1's page when it ran, then the dealt card; the same

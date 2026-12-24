@@ -289,7 +289,7 @@ void main() {
       expect(page.steps!.over, NightCopy.youAreNow);
       expect(page.steps!.text.wins.lines, [
         RoleCopy.minionWins.among(inGame),
-        RoleCopy.minionNoWerewolf.among(inGame),
+        RoleCopy.minionNoWerewolfOrCopy.among(inGame),
       ]);
     });
 

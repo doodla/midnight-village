@@ -300,7 +300,7 @@ class _Planner {
     );
   }
 
-  Size _sizeOf(StepPiece piece, double room) {
+  Size _sizeOf(StepPiece piece, double room, {required bool squeeze}) {
     switch (piece) {
       case LookPiece():
         return RoleStepsPlan.look;
@@ -312,7 +312,9 @@ class _Planner {
         final size = _words(word, StepWords.word).sizeIn(room);
         return Size(size.width.ceilToDouble() + 1, size.height.ceilToDouble());
       case CardPiece(:final label, :final dead):
-        return _aside(piece) ? _asideSize(label) : _cardSize(label, dead: dead);
+        return _aside(piece)
+            ? _asideSize(label, squeeze ? room : double.infinity)
+            : _cardSize(label, dead: dead);
       case CenterPiece():
         const rims = 2 * RoleStepsPlan.centerRim;
         return Size(
@@ -330,18 +332,29 @@ class _Planner {
       RoleStepsPlan.labelHow(piece.label) == StepWords.card &&
       _labelWide(piece.label) > _wideCard * _cardSize(RoleCopy.player).width;
 
-  Size _asideSize(String label) => Size(
-    type.aside +
-        _wide(label, StepWords.card) +
-        2 * type.rim +
-        2 * RoleStepsPlan.stripPad,
-    type.aside / artShape + 2 * type.rim,
-  );
+  /// A card with its name beside its art; in a [room] too narrow for that
+  /// after the arrow before it, the name on two lines: a name is never set
+  /// under the reading floor.
+  Size _asideSize(String label, double room) {
+    final beside = type.aside + 2 * type.rim + 2 * RoleStepsPlan.stripPad;
+    final art = type.aside / artShape + 2 * type.rim;
+    final one = beside + _wide(label, StepWords.card);
+    final most = room - RoleStepsPlan.look.width - Space.xs + Space.sm;
+    if (one <= most) return Size(one, art);
+    final words = _words(label, StepWords.card).sizeIn(most - beside);
+    return Size(
+      math.min(most, beside + words.width.ceilToDouble() + 1),
+      math.max(art, words.height.ceilToDouble() + 2 * type.rim),
+    );
+  }
 
   /// The picture in [room], and its height ([StepRows]).
   (List<PlacedPiece>, double)? _picture(double room, {required bool squeeze}) =>
       StepRows.place(
-        [for (final piece in steps.act) (piece, _sizeOf(piece, room))],
+        [
+          for (final piece in steps.act)
+            (piece, _sizeOf(piece, room, squeeze: squeeze)),
+        ],
         room: room,
         most: width - math.max(_smallest * width, _face) - Space.md,
         back: Space.sm,

@@ -18,9 +18,6 @@ import '../../helpers/sheet/story_samples.dart';
 FaceContent _you(Map<String, dynamic> me) =>
     NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
 
-/// The copies whose own turn moves her card.
-const _moves = {RoleId.robber, RoleId.drunk};
-
 void main() {
   test('the recordings hold a copy of every role but her own', () {
     expect(copiedNights.keys.toSet(), {
@@ -49,73 +46,100 @@ void main() {
       }
     });
 
-    // The Insomniac's look has its own test below.
-    if (role == RoleId.insomniac) continue;
-    test(
-      '${role.displayName} copied, the night over: ${_moves.contains(role) ? 'the card she took leads, whose card '
-                'she copied under it, and nothing says "now"' : 'the role she '
-                'is still leads, with how it wins'}',
-      () {
-        final face = _you(nightOver(role));
-        final shown = resultOf(role);
-        final page = face.pages.first;
-        final name = copiedName(role);
-        if (_moves.contains(role)) {
-          expect(face.pages, hasLength(1));
-          expect(page.name, isNull, reason: 'she may not be this role now');
-          expect(page.steps, isNull);
-          expect(page.portrait, shown!.portrait);
-          expect(page.lines, [
-            ...shown.lines,
-            "You copied $name's ${role.displayName} card.",
-          ]);
-          return;
-        }
-        expect(page.name, role.displayName);
-        final steps = page.steps!;
-        final usual = RoleText.copied(role);
-        expect(steps.over, NightCopy.youAreNow);
-        expect(steps.text.wins.lines, usual.wins.lines);
-        expect(steps.text.morning.lines, usual.morning.lines);
-        if (shown?.told case final team?) {
-          expect(steps.act, team.steps(usual).act);
-          expect(steps.told, team.spoken);
-        } else {
-          expect(
-            steps.text.night.lines,
-            shown?.lines ?? usual.night.lines,
-            reason: 'what her turn told her stands where the words did',
-          );
-        }
-      },
-    );
+    // Those whose own turn moves or shows her card have their tests below.
+    if ({RoleId.robber, RoleId.drunk, RoleId.insomniac}.contains(role)) {
+      continue;
+    }
+    test('${role.displayName} copied, the night over: the role she is still '
+        'leads, with how it wins', () {
+      final face = _you(nightOver(role));
+      final shown = resultOf(role);
+      final page = face.pages.first;
+      expect(page.name, role.displayName);
+      final steps = page.steps!;
+      final usual = RoleText.copied(role);
+      expect(steps.over, NightCopy.youAreNow);
+      expect(steps.text.wins.lines, usual.wins.lines);
+      expect(steps.text.morning.lines, usual.morning.lines);
+      if (shown?.told case final team?) {
+        expect(steps.act, team.steps(usual).act);
+        expect(steps.told, team.spoken);
+      } else if (shown != null) {
+        expect(steps.text.night.lines, [
+          ...shown.lines,
+          'You copied ${copiedName(role)}.',
+        ], reason: 'what her turn told her stands where the words did');
+      } else {
+        expect(steps.text.night.lines, usual.night.lines);
+      }
+    });
   }
 
-  test(
-    'a copied Insomniac still reading at dawn: her card stays as it is while '
-    'it is still hers, and says what it became when it is not',
-    () {
-      FaceContent atDawn(String night) {
-        final me = afterLook(RoleId.insomniac, window: 2);
-        (me['night_results'] as List).add(
-          ({...allNights, ...joinedNights}[night]!()['night_results'] as List)
-              .last,
-        );
-        return _you(me);
-      }
+  test('a copied Robber who took a card is that card now, and hers is with '
+      'the player it came from', () {
+    final page = _you(nightOver(RoleId.robber)).pages.single;
+    final took = resultOf(RoleId.robber)! as RobbedResult;
+    final steps = page.steps!;
+    expect(page.name, took.role.displayName);
+    expect(steps.over, NightCopy.youAreNow);
+    expect(steps.act, [
+      const LookPiece(),
+      CardPiece(RoleId.robber, label: copiedName(RoleId.robber)),
+      const SwapPiece(),
+      CardPiece(RoleId.doppelganger, label: took.name),
+    ]);
+    expect(steps.text.night.lines, [
+      "You copied ${copiedName(RoleId.robber)}'s Robber card.",
+      ...took.lines,
+    ]);
+    expect(steps.text.morning.lines, [RoleCopy.maySwap]);
+  });
 
-      final still = atDawn(copiedNights[RoleId.insomniac]!).pages.single;
-      final reading = _you(afterLook(RoleId.insomniac, window: 2)).pages.single;
-      expect(still.steps!.over, NightCopy.youAreNow);
-      expect(still.spoken, reading.spoken);
-      final other = atDawn('doppelganger-insomniac-changed').pages.single;
-      expect(other.steps, isNull);
-      expect(other.lines, [
-        'Your card now: Werewolf.',
-        "You copied Ben's Insomniac card.",
-      ]);
-    },
-  );
+  test('a copied Drunk reads whom she copied and which card she took, face '
+      'down, and that someone may still swap it', () {
+    final page = _you(nightOver(RoleId.drunk)).pages.single;
+    final took = resultOf(RoleId.drunk)! as DrunkResult;
+    final steps = page.steps!;
+    expect(steps.act, [
+      const LookPiece(),
+      CardPiece(RoleId.drunk, label: copiedName(RoleId.drunk)),
+      const SwapPiece(),
+      CardPiece(null, label: centerName(took.center)),
+    ]);
+    expect(steps.text.night.lines, [
+      'You copied ${copiedName(RoleId.drunk)}.',
+      ...took.lines,
+    ]);
+    expect(steps.text.morning.lines, [RoleCopy.copiedDrunkMorning]);
+  });
+
+  test('a copied Insomniac at dawn: still the Insomniac while her card is '
+      'hers, and the card it became when it is not', () {
+    RoleSteps atDawn(String night) {
+      final me = afterLook(RoleId.insomniac, window: 2);
+      (me['night_results'] as List).add(
+        ({...allNights, ...joinedNights}[night]!()['night_results'] as List)
+            .last,
+      );
+      return _you(me).pages.single.steps!;
+    }
+
+    final still = atDawn(copiedNights[RoleId.insomniac]!);
+    expect(still.role, RoleId.insomniac);
+    expect(still.over, NightCopy.youAreNow);
+    expect(still.text.night.lines, [
+      'You copied Ben.',
+      'Your card is still the Insomniac.',
+    ]);
+    final other = atDawn('doppelganger-insomniac-changed');
+    expect(other.role, RoleId.werewolf);
+    expect(other.over, NightCopy.youAreNow);
+    expect(other.text.night.lines, [
+      "You copied Ben's Insomniac card.",
+      'Your card is now the Werewolf.',
+    ]);
+    expect(other.text.morning.lines, [RoleCopy.insomniacMorning]);
+  });
 
   test('the cards she saw or swapped are in the picture, each named as the '
       'server names it', () {
@@ -142,7 +166,8 @@ void main() {
     (me['night_results'] as List).add({...skip, 'wave': 1});
     final steps = _you(me).pages.single.steps!;
     expect(steps.over, NightCopy.youAreNow);
-    expect(steps.text.night.lines, [SawCopy.didNothing]);
+    expect(steps.text.night.lines, ['You copied Ben.', SawCopy.didNothing]);
+    expect(steps.act, isEmpty, reason: 'an example would read as cards seen');
   });
 
   test('a copied Minion reads both ways to win, with the Werewolves shown, or '
@@ -157,7 +182,7 @@ void main() {
       expect(steps.text.night.lines, [tonight]);
       expect(steps.text.wins.lines, [
         RoleCopy.minionWins.among(null),
-        RoleCopy.minionNoWerewolf.among(null),
+        RoleCopy.minionNoWerewolfOrCopy.among(null),
       ]);
     }
   });
