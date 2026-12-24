@@ -69,8 +69,9 @@ class VoteRows extends StatefulWidget {
   /// Whether a tap would be taken now; a declined tap ticks nothing.
   final bool Function() accepts;
 
-  /// Told after each new measurement whether every row is in view with no
-  /// scroll.
+  /// Told after each layout whether every row is in view with no scroll: who
+  /// asks may have forgotten the answer while the room stayed the same (a very
+  /// short phone's board keeps its least height).
   final ValueChanged<bool>? onFits;
 
   /// Every size, tallest first, with the gap it is set at.
@@ -160,6 +161,10 @@ typedef _Layout = ({
 });
 
 class _VoteRowsState extends State<VoteRows> {
+  /// The board's edge, kept inside the scroll: a picked slip's mark hangs into
+  /// it, and a scroll cuts what hangs past its own box.
+  static const _inset = EdgeInsets.all(Space.md);
+
   /// What [_layout] was measured for: the names (and who is practice), the
   /// room and the text scale. The screen rebuilds every second for its
   /// timer; the names are measured again only when one of these changes.
@@ -222,9 +227,6 @@ class _VoteRowsState extends State<VoteRows> {
     final rest = math.max(0.0, room.height - height(size, gap, stretch));
     final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
     _measured = key;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onFits?.call(_layout.fits);
-    });
     return _layout = (
       size: size,
       gap: gap,
@@ -239,31 +241,37 @@ class _VoteRowsState extends State<VoteRows> {
     builder: (context, room) {
       final (:size, :gap, :fits, :stretch, :spread) = _layoutFor(
         context,
-        room.biggest,
+        _inset.deflateSize(room.biggest),
       );
-      final column = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: gap - VoteRows._lift + spread,
-        children: [
-          for (final (i, seat) in widget.seats.indexed)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onFits?.call(_layout.fits);
+      });
+      final rows = Padding(
+        padding: _inset,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap - VoteRows._lift + spread,
+          children: [
+            for (final (i, seat) in widget.seats.indexed)
+              CueWave(
+                play: widget.nudge,
+                index: i,
+                distance: CueWave.rowNudge,
+                child: _row(context, i, seat, size, stretch),
+              ),
             CueWave(
               play: widget.nudge,
-              index: i,
+              index: widget.seats.length,
               distance: CueWave.rowNudge,
-              child: _row(context, i, seat, size, stretch),
+              child: _row(context, widget.seats.length, null, size, stretch),
             ),
-          CueWave(
-            play: widget.nudge,
-            index: widget.seats.length,
-            distance: CueWave.rowNudge,
-            child: _row(context, widget.seats.length, null, size, stretch),
-          ),
-        ],
+          ],
+        ),
       );
       return Align(
         alignment: fits ? Alignment.center : Alignment.topCenter,
-        child: fits ? column : FadingScroll(child: column),
+        child: fits ? rows : FadingScroll(child: rows),
       );
     },
   );

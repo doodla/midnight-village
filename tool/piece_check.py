@@ -17,6 +17,8 @@ is kept while nothing it can see changes (tool/piece_kept.py). For a helper
 (tool/jobs.py's `foreground_reason` says when) the fast steps run now, and the rest as one
 job that returns at once: `just heavy --ask` answers in pieces.
 
+- A test of one side that reads a file of the other by its path runs when that file
+  changed (tool/app_tests.py).
 - Backend: `just check`, then every backend test in parallel (a few minutes;
   choosing among them does not pay, see `plan`); the migration tests when a
   migration changed; the viewers' privacy games (`just test-privacy-wide`, which a plain
@@ -38,7 +40,8 @@ usage: tool/piece_check.py [--list] [--no-screens] [--again] [--base <ref>]
            it can see has changed since (tool/piece_kept.py)
   --no-screens    render no screens (a change to logic only)
   --base   what the change is measured against (default: where this branch
-           left the branch it is built on, tool/change_base.py)
+           left the branch it is built on, tool/change_base.py; while a join with
+           main is open, main's commit being joined)
 """
 
 import os
@@ -56,7 +59,7 @@ import job_run  # noqa: E402
 import jobs  # noqa: E402
 import piece_kept  # noqa: E402
 import pub_flag  # noqa: E402
-from change_base import base_ref, change_base, fetch  # noqa: E402
+from change_base import MAIN, base_ref, change_base, fetch  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
@@ -107,11 +110,26 @@ def git(*args: str) -> str:
     ).stdout
 
 
+def open_join() -> str | None:
+    """The commit of main an open join (not committed yet) brings in: what main gained is
+    in the files already but not in HEAD, so against HEAD's base it would count as the
+    piece's own. None for anything else: a join of another branch counts in full."""
+    held = ROOT / git("rev-parse", "--git-path", "MERGE_HEAD").strip()
+    heads = held.read_text().split() if held.is_file() else []
+    if len(heads) != 1 or base_ref(ROOT) != MAIN:
+        return None
+    on_main = subprocess.run(
+        ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", heads[0], MAIN],
+        capture_output=True,
+    )
+    return heads[0] if on_main.returncode == 0 else None
+
+
 def changed_files(base: str | None) -> list[str]:
     """Paths that differ from the base (committed, staged or not, and new files)."""
     if base is None:
         fetch(ROOT, base_ref(ROOT), fresh=True)
-        base = change_base(ROOT) or "HEAD"
+        base = open_join() or change_base(ROOT) or "HEAD"
     names = set(git("diff", "--name-only", "--no-renames", base).splitlines())
     names |= set(git("ls-files", "--others", "--exclude-standard").splitlines())
     return sorted(n for n in names if n)
@@ -145,11 +163,19 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
             steps.append(
                 ("the migration tests", "backend", ["just", "test-migrations"])
             )
-    if frontend or samples:
-        if frontend:
-            steps.append(("analyze", "frontend", ["just", "analyze"]))
-            steps.append(("format", "frontend", ["just", "flutter-format-check"]))
-        tests = app_tests.choose(ROOT, changed).tests
+    elif reading := app_tests.server_tests(ROOT, changed):
+        steps.append(
+            (
+                f"{len(reading)} server test files that read a changed file",
+                "backend",
+                ["just", "test-backend", "-n", "auto", *reading],
+            )
+        )
+    if frontend:
+        steps.append(("analyze", "frontend", ["just", "analyze"]))
+        steps.append(("format", "frontend", ["just", "flutter-format-check"]))
+    tests = app_tests.choose(ROOT, changed).tests
+    if frontend or samples or tests:
         if tests:
             steps.append(
                 (
@@ -241,6 +267,8 @@ HEARTBEAT = 30
 
 
 def guess(what: str, command: list[str]) -> int:
+    if "server test files" in what:
+        return 20
     if "frontend test files" in what:
         files = sum(1 for part in command if part.endswith("_test.dart"))
         return FRONTEND_START + FRONTEND_FILE * files
@@ -375,6 +403,8 @@ def main(argv: list[str]) -> int:
     print(
         f"piece-check: {len(changed)} changed files against {base or base_ref(ROOT)}:"
     )
+    if not base and (joining := open_join()):
+        print(f"  (a join with main is open: compared with {joining[:9]}, main's side)")
     for name in changed[:SHOWN_CHANGES]:
         print(f"    {name}")
     if len(changed) > SHOWN_CHANGES:

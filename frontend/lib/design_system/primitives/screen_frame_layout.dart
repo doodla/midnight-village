@@ -211,31 +211,65 @@ class _FillArt extends StatelessWidget {
     required this.width,
     required this.foot,
     required this.fadeTo,
+    required this.above,
+    this.on,
   });
 
   final ArtImage art;
   final double width;
   final double foot;
   final Color fadeTo;
+  final double above;
+  final (Offset, Widget)? on;
 
   @override
   Widget build(BuildContext context) {
     const layout = TopArtLayout.fill;
     final shape = width * art.pixels.height / art.pixels.width;
     return Positioned(
-      top: math.min(0, foot - layout.artFoot - shape),
+      top: math.min(0, foot - above - shape),
       left: 0,
       width: width,
       height: shape,
       child: IgnorePointer(
-        child: _TopArt(
-          picture: ArtPicture(art),
-          fadeTo: fadeTo,
-          fadeFrom: 1 - (layout.height - layout.fadeFrom) / shape,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _TopArt(
+              picture: ArtPicture(art),
+              fadeTo: fadeTo,
+              fadeFrom: 1 - (layout.height - layout.fadeFrom) / shape,
+            ),
+            if (on case (final spot, final child))
+              CustomSingleChildLayout(delegate: _AtSpot(spot), child: child),
+          ],
         ),
       ),
     );
   }
+}
+
+/// A child under a spot of the picture, inside the page's gutters.
+class _AtSpot extends SingleChildLayoutDelegate {
+  const _AtSpot(this.spot);
+
+  final Offset spot;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints box) =>
+      BoxConstraints(maxWidth: box.maxWidth - 2 * Space.gutter);
+
+  @override
+  Offset getPositionForChild(Size size, Size child) => Offset(
+    (spot.dx * size.width - child.width / 2).clamp(
+      Space.gutter,
+      size.width - Space.gutter - child.width,
+    ),
+    spot.dy * size.height,
+  );
+
+  @override
+  bool shouldRelayout(_AtSpot old) => old.spot != spot;
 }
 
 /// [children] in a column at the foot of a box at least [minHeight] tall,

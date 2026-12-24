@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -47,12 +48,38 @@ class WebAudioBackend implements AudioBackend {
   @override
   void open(double gain) {
     if (_context != null) return;
-    final context = _create?.call() ?? web.AudioContext();
+    final context = _create?.call() ?? _live24k();
     final master = context.createGain();
     master.gain.value = gain;
     master.connect(context.destination);
     _context = context;
     _master = master;
+  }
+
+  /// 24 kHz: a decoded tune takes half the memory, and nothing in the game's
+  /// sound lies above 12 kHz. A browser that refuses the rate gets its own.
+  static web.AudioContext _live24k() {
+    _mixWithOthers();
+    try {
+      return web.AudioContext(web.AudioContextOptions(sampleRate: 24000));
+    } on Object {
+      return web.AudioContext();
+    }
+  }
+
+  /// Safari: the table's own music goes on under the game's
+  /// (`navigator.audioSession`, which no other browser has: they mix).
+  static void _mixWithOthers() {
+    final navigator = web.window.navigator as JSObject;
+    if (!navigator.has('audioSession')) return;
+    (navigator['audioSession'] as JSObject?)?['type'] = 'ambient'.toJS;
+  }
+
+  @override
+  bool? get activated {
+    final navigator = web.window.navigator as JSObject;
+    if (!navigator.has('userActivation')) return null;
+    return web.window.navigator.userActivation.hasBeenActive;
   }
 
   @override
@@ -115,11 +142,20 @@ class WebAudioBackend implements AudioBackend {
   @override
   Future<void> fetch(String path) => _bytes(path);
 
+  /// Behind whatever the game itself is asking for. A fetch that failed is
+  /// forgotten, so the next ask sends it again.
   Future<JSArrayBuffer> _bytes(String path) =>
       _fetched.putIfAbsent(path, () async {
-        final response = await web.window.fetch(_urlOf(path).toJS).toDart;
-        if (!response.ok) throw StateError('$path: HTTP ${response.status}');
-        return response.arrayBuffer().toDart;
+        try {
+          final response = await web.window
+              .fetch(_urlOf(path).toJS, web.RequestInit(priority: 'low'))
+              .toDart;
+          if (!response.ok) throw StateError('$path: HTTP ${response.status}');
+          return await response.arrayBuffer().toDart;
+        } on Object {
+          unawaited(_fetched.remove(path));
+          rethrow;
+        }
       });
 
   @override

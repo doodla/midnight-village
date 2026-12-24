@@ -11,7 +11,9 @@ from django.conf import settings
 
 from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
-from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from channels.generic.websocket import (
+    AsyncJsonWebsocketConsumer,
+)
 
 from . import frames
 from .channel_layer import hurry
@@ -103,6 +105,11 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             self._heartbeat_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._heartbeat_task
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        """Any frame from a phone gets the one answer ``receive_json`` gives: it is not
+        read, so one that is not JSON, or not text, is no error and closes nothing."""
+        await self.receive_json(None)
 
     async def dispatch(self, message):
         if getattr(self, get_handler_name(message), None) is None:
