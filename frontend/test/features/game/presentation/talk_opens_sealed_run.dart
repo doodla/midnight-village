@@ -203,7 +203,10 @@ void _sealedNow(Duration t) {
   if (find.byType(TalkView).evaluate().isNotEmpty) _expectSealed('at $t');
 }
 
-/// The `main` of part [part] (1 to 4), or of every part (null).
+/// How many parts the comparisons are dealt over.
+const talkOpensSealedParts = 4;
+
+/// The `main` of part [part] (1 to [talkOpensSealedParts]), or of every part (null).
 void runTalkOpensSealed(int? part) {
   test('every role has a recorded talk', () {
     expect(_talks.length, greaterThan(20));
@@ -214,7 +217,8 @@ void runTalkOpensSealed(int? part) {
     _everyRoleSealed();
     _fromTheNightBoard();
   }
-  var comparison = 0;
+  var dealt = 0;
+  bool mine() => dealt++ % talkOpensSealedParts == part! - 1;
   for (final (cues, learned) in [
     ('learned', Cue.values.toSet()),
     ('not learned', <Cue>{}),
@@ -223,8 +227,7 @@ void runTalkOpensSealed(int? part) {
       ('', _large),
       (', the smallest phone and largest text', _small),
     ]) {
-      comparison++;
-      if (part != null && part != comparison) continue;
+      if (part != null && !mine()) continue;
       sameForEveryRole(
         _sealed,
         label: ', the hold $cues$at',

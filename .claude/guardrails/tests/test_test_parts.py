@@ -121,6 +121,74 @@ class EveryFileIsInOnePart(unittest.TestCase):
         self.assertLess(len(longest), 20)
 
 
+class ACutFileLosesNothing(unittest.TestCase):
+    """`X_run.dart` deals its cases over its count of parts, and each part is run by the
+    file `X_<part>of<count>_test.dart`: a count with no file for a part would leave a
+    share of the cases to nobody, with every check green."""
+
+    NAME = re.compile(r"(.+)_(\d+)of(\d+)_test\.dart")
+    COUNT = re.compile(r"^const (?:int )?\w+(?:Parts|Shards) = (\d+);$", re.M)
+    MAIN = re.compile(r"^void main\(\) => run\w+\((\d+)\);$", re.M)
+
+    def wrong(self, files: dict[str, str]) -> list[str]:
+        """What is wrong with these cut files ({path: text}, each `_run.dart` too)."""
+        parts: dict[str, dict[int, tuple[int, str]]] = {}
+        found = []
+        for path, text in files.items():
+            if name := self.NAME.fullmatch(path):
+                cut, part, of = name[1], int(name[2]), int(name[3])
+                if part in parts.setdefault(cut, {}):
+                    found.append(f"{path}: part {part} has two files")
+                parts[cut][part] = of, text
+        for cut, mine in parts.items():
+            counts = self.COUNT.findall(files.get(f"{cut}_run.dart", ""))
+            if len(counts) != 1:
+                found.append(f"{cut}_run.dart: no one `const ...Parts = <n>;`")
+                continue
+            count = int(counts[0])
+            if sorted(mine) != list(range(1, count + 1)):
+                found.append(f"{cut}: {count} parts, files for {sorted(mine)}")
+            for part, (of, text) in sorted(mine.items()):
+                if of != count or self.MAIN.findall(text) != [str(part)]:
+                    found.append(
+                        f"{cut}_{part}of{of}: does not run part {part}/{count}"
+                    )
+        return found
+
+    def test_every_part_of_every_cut_file_is_run_by_its_own_file(self):
+        out = subprocess.run(
+            ["git", "-C", str(REPO), "ls-files", "--", "frontend/*.dart"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        files = {
+            f: (REPO / f).read_text()
+            for f in out
+            if self.NAME.fullmatch(f) or f.endswith("_run.dart")
+        }
+        self.assertGreater(len(files), 20)
+        self.assertEqual(self.wrong(files), [])
+
+    def test_a_part_with_no_file_two_files_or_another_parts_is_named(self):
+        good = {
+            "t/a_run.dart": "const aParts = 2;\n",
+            "t/a_1of2_test.dart": "void main() => runA(1);\n",
+            "t/a_2of2_test.dart": "void main() => runA(2);\n",
+        }
+        self.assertEqual(self.wrong(good), [])
+        for what, change in {
+            "one more part": {"t/a_run.dart": "const aParts = 3;\n"},
+            "another part": {"t/a_2of2_test.dart": "void main() => runA(1);\n"},
+            "no count": {"t/a_run.dart": ""},
+            "a part of three": {"t/a_2of3_test.dart": "void main() => runA(2);\n"},
+        }.items():
+            with self.subTest(what):
+                self.assertNotEqual(self.wrong(good | change), [])
+        del good["t/a_2of2_test.dart"]
+        self.assertNotEqual(self.wrong(good), [])
+
+
 class APartIsRedWhenAFileDidNotRun(unittest.TestCase):
     A, B = "test/widget_test.dart", "test/font_licences_test.dart"
 

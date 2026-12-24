@@ -87,14 +87,16 @@ Set<String> _hangedSeen(EndBoardPlan plan) {
   };
 }
 
-/// The `main` of part [part] (1 to 3).
+/// How many parts the text sizes are dealt over.
+const endOwnLineSweepParts = 3;
+
+/// The `main` of part [part] (1 to [endOwnLineSweepParts]).
 void runEndOwnLineSweep(int part) {
   setUpAll(loadAppFonts);
   final told = toldResults();
 
-  for (final scale in [
-    [1.0, 1.3, 1.6][part - 1],
-  ]) {
+  for (final (i, scale) in [1.0, 1.3, 1.6].indexed) {
+    if (i % endOwnLineSweepParts != part - 1) continue;
     for (final size in endScreens) {
       for (final host in [true, false]) {
         final who = host ? 'the host' : 'a guest';
