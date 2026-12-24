@@ -122,7 +122,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   behind it (`TableChanges.voteEnds`). ~~The reveal starts as the dusk ends.~~ Superseded.
 - **2026-12-24: a death is one shout** (three small news items made none). The card comes up big and face down with
   its name; HANGED, as wide as the card, lands across its back with a knock; it turns, is held, and goes home; the
-  stamp lifts off and the ribbon is pinned on. Under the face HANGED hangs from the card's foot: over no name, no role, no other card.
+  stamp lifts off and the ribbon is pinned on. Under the face HANGED hangs from the card's foot: over no name, no
+  role, no other card.
   ~~It turns first and is stamped after; each further death gets its own beat.~~ Superseded.
 - **Two hanged** are up together, the second a short stagger behind, in the time of one. **The Hunter:** the Hunter's
   card first; then it moves over and the friend taken comes up beside it, without HANGED.
@@ -130,8 +131,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   banner is taken up off the roof and unrolls down, once, when every death is face up (it says who won); size, pool
   and tags wait for every card.
 - As the last death goes home every other card turns, row by row. **Nobody hanged:** the banner first, then the cards,
-  the Werewolves last. Then the dealt cards and seals come out, the pool comes on and the tags
-  drop in; last, your own card's line (3a).
+  the Werewolves last. Then the dealt cards and seals come out, the pool comes on and the tags drop in; last,
+  your own card's line (3a).
 - Results late: the board's own picture with the lantern below it, never an empty board (`TableChanges.boardLands`).
 - **Skip:** one touch anywhere settles it, and the control under it still takes the touch.
 - **2026-12-24: reduce motion** gets the same news at the same moments in still pictures, hard cuts, the knock on its

@@ -87,7 +87,6 @@ Rect upOf(EndCard c) => Rect.fromCenter(
 /// whether what was asked for under it has room there.
 typedef RevealPlace = ({Rect card, Rect room, bool under});
 
-/// Where HANGED goes on the big card of [c] at [place].
 RevealStampPlace stampOn(EndCard c, RevealPlace place, List<Rect> names) {
   final Size(:width, :height) = place.card.size;
   Rect at(double middle, [double share = 1]) => Rect.fromCenter(
@@ -110,7 +109,6 @@ RevealStampPlace stampOn(EndCard c, RevealPlace place, List<Rect> names) {
   );
 }
 
-/// The name's strip on [back], the back of [c].
 Rect nameOn(EndCard c, Rect back) => EndMetrics.turnedAbout(
   Rect.fromLTWH(back.left, back.top, back.width, c.header),
   back.center,
