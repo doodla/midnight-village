@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_card.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
@@ -170,7 +171,8 @@ void main() {
             expect(_told(late.pick), findsNothing, reason: 'not the tap');
           }
 
-          // It listens once it has lain there a moment.
+          // It listens once the talk has stood a moment.
+          await tester.pump(Motion.dawn);
           await tester.pump(NightCardOver.firstMoment);
           await tester.pump(const Duration(milliseconds: 16));
           await pressLikeAFinger(tester, find.byType(HeldFace));

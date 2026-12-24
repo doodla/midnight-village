@@ -233,6 +233,47 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('morning, last to choose: her card opens as the day begins to '
+      'come', (tester) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold, Cue.nightChoose},
+    );
+    await s.settle(tester);
+    s
+      ..answerPost('/action/', 'game/choose_submitted_seer')
+      ..answerPost('/night-results/seen/', 'game/night_results_seen');
+    await pressLikeAFinger(tester, find.text('Cleo').last);
+    await tester.pump();
+    await _loadPictures(tester);
+    final film = _Film('morning-last');
+    await film.run(tester, const Duration(milliseconds: 170), 'picked');
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    final talk = recordedMe('me_discussion_choose_seer');
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await film.run(tester, const Duration(milliseconds: 68), 'dawn');
+    await _loadPictures(tester);
+    await film.run(tester, Motion.dawn, 'dawn');
+    await tester.pump(const Duration(milliseconds: 5000));
+    await film.frame(tester, 'reads');
+    for (
+      var t = 0;
+      t < 200 && find.byType(HeldFace).evaluate().isNotEmpty;
+      t++
+    ) {
+      await film.run(tester, _step, 'in');
+    }
+    await film.run(tester, const Duration(milliseconds: 500), 'after');
+    debugDisableShadows = true;
+    await s.close(tester);
+  });
+
   for (final role in [
     'werewolf_pack',
     'mason',

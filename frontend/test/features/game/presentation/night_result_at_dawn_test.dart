@@ -151,6 +151,7 @@ Future<void> _readOnTheTalk(WidgetTester tester, ShellSetup s) async {
   }
   expect(find.byType(SkyStage), findsOneWidget, reason: 'the dawn plays');
   await tester.pump(fingerFrame);
+  expect(_letter, findsOneWidget, reason: 'it opens as the dawn begins');
   await pressAtLikeAFinger(tester, tester.getCenter(find.byType(TalkScreen)));
   await s.settle(tester);
   await tester.pump(const Duration(seconds: 3));

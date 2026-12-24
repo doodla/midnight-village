@@ -46,14 +46,17 @@ class NightCardLink {
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
 /// It stays where the board had it, with no cut, while the day comes up round
-/// it; one still to come rises out of the envelope as the talk stands. Once
+/// it; one still to come opens as the day begins to, over the middle of the
+/// board (24 December 2026: who chose last took the sunrise for having missed
+/// it). Once
 /// the talk stands and it has been up for its reading time
 /// ([FaceContent.readingTime], from when it opened), it goes into the
 /// envelope by itself; the lift of a finger on it, or Back, does it at once.
 /// A finger resting on it keeps it, and so does a screen reader. A touch that
 /// comes down before the talk has stood for [firstMoment] was meant for the
 /// screen before and does nothing to it. Everything beside it takes its own
-/// touches all the while: nothing waits for it.
+/// touches all the while: nothing waits for it. While it goes ([goesIn]) the
+/// place it lay on takes the touch still meant for it: nothing under it opens.
 ///
 /// It shrinks to a little less than the envelope and slides behind its front
 /// paper, in front of the open flap; [onIn] then lets the flap fall. Reduce
@@ -118,6 +121,10 @@ class _NightCardOverState extends State<NightCardOver>
   );
   Timer? _read;
   Timer? _first;
+  Timer? _went;
+
+  /// Where it lay as it began to go.
+  Rect? _lay;
   Animation<double>? _change;
 
   /// The talk stands: the change to it has ended.
@@ -146,7 +153,10 @@ class _NightCardOverState extends State<NightCardOver>
     if (card == null) return;
     _opened = card.opened ?? widget.now();
     _portal.show();
-    if (card.place == null) _in.value = 1;
+    if (card.place != null) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _card != null) widget.onOut();
+    });
   }
 
   @override
@@ -182,12 +192,6 @@ class _NightCardOverState extends State<NightCardOver>
     // The envelope is laid out where it stays from the next frame.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _card == null) return;
-      final still = MediaQuery.disableAnimationsOf(context);
-      if (_card!.place == null) {
-        _opened = widget.now();
-        widget.onOut();
-        still ? _in.value = 0 : _in.reverse(from: 1);
-      }
       setState(() {});
       _first = Timer(NightCardOver.firstMoment, () => _answers = true);
       if (MediaQuery.accessibleNavigationOf(context)) return;
@@ -206,23 +210,30 @@ class _NightCardOverState extends State<NightCardOver>
     if (_card == null || !_stands || _in.status == AnimationStatus.forward) {
       return;
     }
+    _lay = _rectOf(_face);
     if (MediaQuery.disableAnimationsOf(context)) {
-      _gone();
+      setState(() {});
+      _gone(guards: true);
     } else {
       setState(() {});
       unawaited(_in.forward().then((_) => _gone()));
     }
   }
 
-  /// Gone, in this frame or the next when the tree is being built.
-  void _gone() {
+  /// Gone, in this frame or the next when the tree is being built. [guards]:
+  /// its place takes touches a moment longer.
+  void _gone({bool guards = false}) {
     if (_done) return;
     _done = true;
     _read?.cancel();
     _first?.cancel();
+    void hide() {
+      if (mounted && _portal.isShowing) _portal.hide();
+    }
+
     void close() {
       if (!mounted) return;
-      if (_portal.isShowing) _portal.hide();
+      guards ? _went = Timer(NightCardOver.goesIn, hide) : hide();
       widget.onIn();
     }
 
@@ -243,6 +254,7 @@ class _NightCardOverState extends State<NightCardOver>
     _change?.removeStatusListener(_changed);
     _read?.cancel();
     _first?.cancel();
+    _went?.cancel();
     _in.dispose();
     super.dispose();
   }
@@ -265,7 +277,18 @@ class _NightCardOverState extends State<NightCardOver>
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  Widget _over(BuildContext context, OverlayChildLayoutInfo info) {
+  Widget _over(BuildContext context, OverlayChildLayoutInfo info) => Stack(
+    children: [
+      Positioned.fill(child: _open(context, info)),
+      if (_lay case final lay?)
+        Positioned.fromRect(
+          rect: lay,
+          child: const AbsorbPointer(child: SizedBox.expand()),
+        ),
+    ],
+  );
+
+  Widget _open(BuildContext context, OverlayChildLayoutInfo info) {
     final card = _card;
     if (card == null) return const SizedBox.shrink();
     final note = _rectOf(widget.note);
@@ -280,10 +303,6 @@ class _NightCardOverState extends State<NightCardOver>
             was.bottom <= screen.height
         ? was
         : null;
-    // One still to come waits for the envelope to stand.
-    if (was == null && (!_stands || note == null)) {
-      return const SizedBox.shrink();
-    }
     final width = place?.width ?? HeldFace.widthFor(screen.width);
     final room = _rectOf(widget.room);
     final top = (room?.top ?? 0) + Space.lg;
@@ -343,7 +362,10 @@ class _NightCardOverState extends State<NightCardOver>
             ),
             child: child,
           ),
-          child: KeyedSubtree(key: _face, child: face),
+          child: KeyedSubtree(
+            key: _face,
+            child: was == null ? _Opens(child: face) : face,
+          ),
         ),
       ),
     );
@@ -405,6 +427,25 @@ class _NightCardOverState extends State<NightCardOver>
             ],
           ),
         );
+}
+
+/// One still to come: it grows to its size as it opens. Reduce motion: there.
+class _Opens extends StatelessWidget {
+  const _Opens({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    tween: Tween(begin: 0.0, end: 1.0),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Motion.reveal,
+    curve: Motion.curve,
+    builder: (context, open, child) =>
+        Transform.scale(scale: open, child: child),
+    child: child,
+  );
 }
 
 /// The card where the board had it, or in the middle of the talk's board

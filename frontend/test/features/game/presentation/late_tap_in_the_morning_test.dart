@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
@@ -67,6 +68,20 @@ void _nothingOpened(ShellSetup s) {
   expect(s.posts('/ready/'), 0);
 }
 
+/// Over the whole of where the card lay.
+final _spots = [
+  for (final dy in [0.05, 0.3, 0.5, 0.7, 0.95])
+    for (final dx in [0.1, 0.5, 0.9]) (dx, dy),
+];
+
+/// The card is up, and lies where it [lay].
+bool _lies(Rect lay) =>
+    _card.evaluate().isNotEmpty &&
+    (_card.evaluate().last.renderObject! as RenderBox).localToGlobal(
+          Offset.zero,
+        ) ==
+        lay.topLeft;
+
 void main() {
   for (final still in [false, true]) {
     for (final read in [_ms * 700, _ms * 5000]) {
@@ -118,6 +133,28 @@ void main() {
         await tester.pump(_ms * 400);
         _nothingOpened(s);
         await s.close(tester);
+      });
+    }
+
+    for (final late in [0, 100, 200, 300]) {
+      testWidgets('nothing under the card takes a tap $late ms after it began '
+          'to go$how', (tester) async {
+        for (final (dx, dy) in _spots) {
+          final (s, _) = await _morning(tester, read: _ms * 700, still: still);
+          final lay = tester.getRect(_card.last);
+          for (var i = 0; i < 3000 && _lies(lay); i++) {
+            await tester.pump(_ms * 10);
+          }
+          await tester.pump(_ms * late);
+          await pressAtLikeAFinger(
+            tester,
+            lay.topLeft + Offset(lay.width * dx, lay.height * dy),
+          );
+          await tester.pump(_ms * 600);
+          expect(_card, findsNothing, reason: 'at $dx, $dy');
+          _nothingOpened(s);
+          await s.close(tester);
+        }
       });
     }
 
