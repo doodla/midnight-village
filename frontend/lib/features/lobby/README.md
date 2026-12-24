@@ -22,10 +22,11 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 - **The settings lane** (every host change, one at a time, in tap order, and the deal behind
   them) keeps the rules in `docs/dev/models/phone/lobby/README.md`, "The rules the host can rely
   on": nothing older is shown, "Not sent." is derived, the screen shows what will be dealt.
-- **Who is host follows the lobby**, however it learnt it (`host_changed`, a `lobby_update`, a read,
-  the read after a 403) and whichever screen shows: `_followHost` in `lobby_seat.dart`, never a
-  listener of a screen's own. Another player is host: 03 closes at once and 02 names them. Only a
-  phone whose own part changed reads `/me/table/`.
+- **Who is host follows the lobby**, by `host_changed`, a `lobby_update`, a read or the read after a
+  403, whichever screen shows: `_followHost` in `lobby_seat.dart`, never a listener of a screen's own
+  (the start's or join's answer opens 02 with its own seat and does not go through it). Another
+  player is host: 03 closes at once and 02 names them. Only a phone whose own part changed reads
+  `/me/table/`, in place of a read asked before the change.
 - **01 can never cost a seat**: `AuthRepository.createGuest` refuses while a saved account is
   kept (unless the player, signed in with it and at no table, asks for another name; that name may
   be tried again as often as it fails). What the server says of a sign-in another has replaced

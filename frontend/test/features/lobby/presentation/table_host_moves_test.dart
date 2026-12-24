@@ -5,6 +5,8 @@ import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart'
+    show myTableProvider;
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -229,14 +231,80 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('the table was told before the host moved, the lobby after: '
-      'asked again, and he can open 03', (tester) async {
+  testWidgets('a guest who becomes the host with an older question still out: '
+      'he can open 03 at once, and the old answer changes nothing', (
+    tester,
+  ) async {
+    final s = await _table(tester, viewer: 'Ben', host: 'Ana');
+    final old = s.http.hold(method: 'GET', path: '/me/table/');
+    s.container(tester).invalidate(myTableProvider);
+    await tester.pump();
+    expect(old.length, 1);
+    s.http.stopHolding(method: 'GET', path: '/me/table/');
+    final asked = _asked(s);
+    _hosts(s, 'Ben');
+    s.event(_update(s.lobby!));
+    await tester.pump();
+    await tester.pump();
+    await _press(tester, s, TableCopy.editDeck);
+    expect(find.byType(DeckScreen), findsOneWidget);
+    expect(_asked(s) - asked, 1);
+    old.releaseAll();
+    await s.settle(tester);
+    expect(find.byType(DeckScreen), findsOneWidget);
+    expect(_asked(s) - asked, 1);
+    await s.close(tester);
+  });
+
+  testWidgets('newer news of the same host does not start the question again', (
+    tester,
+  ) async {
+    final s = await _table(tester, viewer: 'Ben', host: 'Ana');
+    final asked = _asked(s);
+    final out = s.http.hold(method: 'GET', path: '/me/table/');
+    _hosts(s, 'Ben');
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      s.event(_update(s.lobby!));
+      await tester.pump();
+    }
+    expect(_asked(s) - asked, 1);
+    out.releaseAll();
+    await s.settle(tester);
+    expect(_asked(s) - asked, 1);
+    await _press(tester, s, TableCopy.editDeck);
+    expect(find.byType(DeckScreen), findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('a guest who stays one, with a question out, asks no other', (
+    tester,
+  ) async {
+    final s = await _table(tester, viewer: 'Cleo', host: 'Ben');
+    final out = s.http.hold(method: 'GET', path: '/me/table/');
+    s.container(tester).invalidate(myTableProvider);
+    await tester.pump();
+    final asked = _asked(s);
+    _hosts(s, 'Ana');
+    await tester.pump();
+    out.releaseAll();
+    await s.settle(tester);
+    _guestOf02(tester);
+    expect(_asked(s), asked);
+    await s.close(tester);
+  });
+
+  testWidgets('the table was told before the host moved, the first lobby read '
+      'after, its line never open: asked again, and he can open 03', (
+    tester,
+  ) async {
     var asked = 0;
     final s = await TableSetup.pump(
       tester,
       lobby: _hostedBy('Ben'),
       viewer: 'Ben',
       healTiming: _noPoll,
+      slowLobbySocket: true,
       before: (s) => s.http.answerEach(
         method: 'GET',
         path: '/me/table/',

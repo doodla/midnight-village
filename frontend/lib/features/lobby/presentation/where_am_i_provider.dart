@@ -152,13 +152,22 @@ void seatFromServer(Ref ref, int userId, MyTable seat) {
 ///   held, or the read out when it lands (it is no slower than a new one),
 ///   is judged; asked again only when it does not settle it (a read that
 ///   names the game is enough, an older poll that says "waiting" is not).
+///   With [justMoved] (the host changed this moment) the read out was asked
+///   before it and cannot know: unless the answer held settles it, a new one
+///   replaces it, so a slow one never keeps the new host from the deck.
 /// Otherwise (the end board, a game: nothing else covers a missed event)
 /// the read out is replaced by a new one (Riverpod keeps only the newest).
 /// Nothing holds `/me/table/`: nothing is asked.
-void askWhere(Ref ref, {bool Function(MyTable? table)? settledBy}) {
+void askWhere(
+  Ref ref, {
+  bool Function(MyTable? table)? settledBy,
+  bool justMoved = false,
+}) {
   if (!ref.read(myTableProvider.exists)) return;
   final now = ref.read(myTableProvider);
-  if (now.isLoading && settledBy != null) {
+  final tooOld =
+      justMoved && settledBy != null && now.hasValue && !settledBy(now.value);
+  if (now.isLoading && settledBy != null && !tooOld) {
     late final ProviderSubscription<AsyncValue<MyTable?>> out;
     out = ref.listen(myTableProvider, (_, next) {
       if (next.isLoading) return;

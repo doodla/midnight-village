@@ -43,12 +43,13 @@ mixin _LobbySeat on _$LobbyNotifier, _LobbyOffTable {
   /// The host, and the lobby's `rev`, [_followHost] last looked at.
   (int, int?)? _hostSeen;
 
-  /// THE rule for who is host, however the lobby learnt it (`host_changed`, a
-  /// `lobby_update`, a read, an answer) and whichever screen shows. Another
-  /// player: 03 closes at once and for good, asking nobody. This phone's own
-  /// part is not what `/me/table/` told it: that is asked again, once per
-  /// `rev`, so a table of ten hears one change and only the phones whose part
-  /// changed ask.
+  /// THE rule for who is host, whichever way the lobby hears it
+  /// (`host_changed`, a `lobby_update`, a read, the answer to a change) and
+  /// whichever screen shows; only the start's or the join's answer, which
+  /// opens 02 with its own seat, does not come through here. Another player:
+  /// 03 closes at once and for good, asking nobody. This phone's own part is
+  /// not what `/me/table/` told it: that is asked again, once per `rev`, so a
+  /// table of ten hears one change and only the phones whose part changed ask.
   void _followHost(LobbyState lobby) {
     final me = _me;
     if (me == null) return;
@@ -59,9 +60,11 @@ mixin _LobbySeat on _$LobbyNotifier, _LobbyOffTable {
       _lane.heldRev(table: LobbyNotifier._tableOf(lobby)),
     );
     if (_hostSeen == seen) return;
+    final moved = _hostSeen?.$1 != lobby.hostId;
     _hostSeen = seen;
     askWhere(
       ref,
+      justMoved: moved,
       settledBy: (table) =>
           table == null ||
           table.lobbyCode != lobby.code ||
