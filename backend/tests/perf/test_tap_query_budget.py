@@ -28,7 +28,7 @@ import pytest
 
 from tests.contract.recorder import recording
 
-from .tap_costs import SIZES, Cost, play, worst
+from .tap_costs import ME, ONE_GONE, SIZES, Cost, play, worst
 
 pytestmark = [pytest.mark.django_db, pytest.mark.uses_timers]
 
@@ -80,6 +80,29 @@ def test_no_request_costs_more_at_ten_seats_than_at_three(
         if cost.own_views not in (0, n)
     ]
     assert not wrong, "A stage opening must tell each person once:\n" + "\n".join(wrong)
+
+
+def test_a_player_who_is_gone_costs_the_others_nothing(
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    """Once a dropped player's grace period is over and the table knows, a read or a
+    beat costs what it costs with everyone here, in every stage: the same round
+    trips, no lock, no timer planned again, nothing said again."""
+    for players, costs in _played(django_capture_on_commit_callbacks).items():
+        with_one_gone = {
+            label: cost
+            for label, cost in costs.items()
+            if label.endswith(ONE_GONE) and label.startswith(("GET ", "socket beats"))
+        }
+        reads = [label for label in with_one_gone if label.startswith(f"GET {ME}")]
+        beats = [label for label in with_one_gone if label.startswith("socket beats")]
+        assert len(reads) == len(beats) == 4, "the look, the night, the talk, the vote"
+        dearer = []
+        for label, cost in with_one_gone.items():
+            here = _measures(costs[label.removesuffix(ONE_GONE)])
+            if _measures(cost) != here:
+                dearer.append(f"{label}: {here} -> {_measures(cost)}")
+        assert not dearer, f"At {players} seats:\n" + "\n".join(dearer)
 
 
 def test_every_request_costs_what_its_budget_says(

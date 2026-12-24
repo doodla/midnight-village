@@ -88,7 +88,7 @@ async function workerActive(page) {
   return false;
 }
 
-async function rows({ browser, url, open, check, onItsThread, deployed }) {
+async function rows({ browser, url, open, check, onItsThread, codeSent, deployed }) {
   const onJavaScript = (seen, what) => {
     check(seen.painted && seen.errors.length === 0, `${what} paints, no page errors ${seen.errors.join(' | ')}`);
     check(seen.drawing === 'canvaskit', `${what} draws with CanvasKit (${seen.drawing})`);
@@ -97,15 +97,26 @@ async function rows({ browser, url, open, check, onItsThread, deployed }) {
       `${what} runs the JavaScript build, the WebAssembly one never fetched (${seen.code.join(', ')})`);
   };
 
-  // 8. A browser that cannot run the WebAssembly build: the JavaScript one, by Flutter's loader.
+  // 8. A browser that cannot run the WebAssembly build: the JavaScript one, by Flutter's
+  // loader, and the only one its worker downloads after a deploy.
   for (const [what, script] of [['no WasmGC', noWasmGC], ['a Safari engine', safariEngine]]) {
     const context = await browser.newContext();
     await context.addInitScript(script);
     for (const p of ['', 'join/ABCD']) {
       const seen = await open(context, `${url}${p}`, `/${p} in a browser with ${what}`);
       onJavaScript(seen, `/${p} in a browser with ${what}`);
+      if (p) check(await workerActive(seen.page), `a browser with ${what} registers the service worker`);
       await seen.page.close();
     }
+    codeSent();
+    deployed('A');
+    const next = await open(context, url, `the first open after a deploy with ${what}`);
+    const code = codeSent();
+    onJavaScript(next, `the first open after a deploy with ${what}`);
+    check(next.build === 'A' && code.join() === 'main.dart.js',
+      `it downloads the new JavaScript code once, the WebAssembly never (build ${next.build}, ${code.join(', ')})`);
+    await next.page.close();
+    deployed('B');
     await context.close();
   }
 

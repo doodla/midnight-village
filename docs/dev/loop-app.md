@@ -6,6 +6,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 | Round | Change | Before | After | Learned |
 |---|---|---|---|---|
 | 1 | A read left unanswered while the phone was put away is asked again as it comes back (`AuthenticatedClient.askAgain`); a socket still opening from before is replaced too (`ReconnectingWebSocket.verify`) | A deal during the sleep, with such a read unanswered: in the game 10.2 s after coming back (a widget test with the app's own 10 s wait, timed once by hand; the kept test asks for under 0.3 s) | 0.1 s, the same as with no read out | Most reads are single-flight, so what is asked on coming back joined the dead one; at 02 the lobby's events, the deal too, are held back until it ends. Asking every read again sent a healthy one twice (`where_asked_test.dart` caught it), so only one out for over 2 s is. Not tried on a real phone: how often one wakes to a dead read is not known. |
+| 2 | The service worker downloads only the build the phone runs, WebAssembly or JavaScript (the page notes which: `mvNoteBuild`), and asks for it with `no-cache`, so what a first visit just loaded is not sent again | First open after a deploy, time to the new build's first picture: 5.0 s at 9 Mbit/s; at 3 Mbit/s the old build at 5.0 s, then a reload into the new one at 8.8 s; at 1.6 Mbit/s the same, at 14.2 s. 2.25 MB sent. First visit: 5.97 MB | 3.4 s; 5.8 s with no second load; at 1.6 Mbit/s still both, the new one at 8.7 s. 1.19 MB sent. First visit: 3.75 MB | Every deploy changes both builds (the commit is compiled in), and the first open after one waits for the worker's install, at most 4 s, before it loads anything. Measured with Chromium on a release build, its line slowed in the server (150 ms delay, brotli), median of 5 opens (3 at 1.6 Mbit/s), lowest to highest under 0.4 s apart after a deploy; at 9 Mbit/s about 0.3 s of the gain is the machine, quieter the second time (a plain return went from 1.7 to 1.4 s). `just web-smoke` now counts the code sent. A phone's first open after this change still gets both: nothing is noted yet. |
 
 ## Candidates
 
@@ -14,5 +15,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 - A network that changes while the phone stays awake leaves the same dead reads for 10 s. The socket opening
   again says the network is back and could call `askAgain`; a first opening must not (it would read twice).
 - The phone does not yet send `asked`, which the server already takes (#16).
+- At 1.6 Mbit/s (not at 3) one build alone still takes the worker over 4 s: after a deploy the old build opens,
+  then reloads.
 - Start-up and dropped frames (#11, #271): they need numbers from real phones first.
 - #370 looks fixed by #388 and is still open.

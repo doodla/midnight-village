@@ -53,7 +53,8 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - `backend/tests/perf/test_tap_query_budget.py`: nothing costs more at ten seats than at three,
   and at ten each kind of request costs exactly what `tap_budget.json` says (never over 40 round
   trips). A change that adds or removes a query fails until `just tap-budget` re-records it:
-  review its diff as you would a sample's. `just server-timing` prints the table.
+  review its diff as you would a sample's. With a player gone past the grace period (the hand
+  tagged `(one gone)`) a read or a beat costs exactly what it costs with everyone here. `just server-timing` prints the table.
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
   with what the caller cannot see.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what

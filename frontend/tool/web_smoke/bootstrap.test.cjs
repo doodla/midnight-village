@@ -15,6 +15,7 @@ const vm = require('node:vm');
 const BOOTSTRAP = fs.readFileSync(path.join(__dirname, '../../web/flutter_bootstrap.js'), 'utf8')
   .replace('{{flutter_js}}', '')
   .replace('{{flutter_build_config}}', '');
+const RAN = 'mv-ran-build';
 const surfaced = [];
 const built = (version) => BOOTSTRAP.replace('{{flutter_service_worker_version}}', JSON.stringify(version));
 
@@ -32,6 +33,7 @@ function storage(blocked) {
 
 async function open({
   worker = false, launch = true, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
+  phone = {},
 } = {}) {
   const asked = [];
   const started = [];
@@ -64,7 +66,23 @@ async function open({
     },
     URL,
     document: { getElementById: (id) => (id === 'launch' && page.launch ? {} : null) },
-    navigator: { serviceWorker: { controller: worker ? {} : null, register: () => Promise.resolve() } },
+    navigator: {
+      serviceWorker: {
+        controller: worker ? {} : null,
+        register: async (url) => { phone.registered = { url, ran: phone.ran }; },
+      },
+    },
+    Response: class { constructor(text) { this.text = text; } },
+    caches: {
+      open: async (name) => {
+        if (phone.cachesBlocked) throw new Error('SecurityError');
+        assert.strictEqual(name, RAN);
+        return {
+          put: async (key, response) => { assert.strictEqual(key, `/${RAN}`); phone.ran = response.text; },
+          delete: async (key) => { assert.strictEqual(key, `/${RAN}`); delete phone.ran; },
+        };
+      },
+    },
     console: { warn() {}, error: (e) => surfaced.push(e.message) },
   };
   Object.defineProperty(page, 'localStorage', { get: () => store.localStorage });
@@ -73,7 +91,10 @@ async function open({
   vm.createContext(page);
   surfaced.length = 0;
   vm.runInContext(built(version), page);
-  for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done));
+  const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((done) => setImmediate(done)); };
+  await settle();
+  page.mvStarted?.();
+  await settle();
   const plain = (x) => JSON.parse(JSON.stringify(x));
   return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true };
 }
@@ -152,6 +173,37 @@ test('storage that cannot be read or written never stops the start', async () =>
   const failed = await open({ engine: 'engine throws', store });
   assert.deepStrictEqual(failed.asked, [{}, JS]);
   assert.strictEqual(failed.flagged, true);
+});
+
+const URL_1234 = 'flutter_service_worker.js?v=1234';
+
+test('the build that ran is noted, then a first visit registers the worker', async () => {
+  for (const [wasm, ran] of [[true, 'wasm'], [false, 'js']]) {
+    const phone = {};
+    await open({ wasm, phone });
+    assert.deepStrictEqual(phone.registered, { url: URL_1234, ran });
+  }
+});
+
+test('a return notes it too, for the next deploy', async () => {
+  const phone = { ran: 'js' };
+  await open({ worker: true, phone });
+  assert.deepStrictEqual(phone, { ran: 'wasm' });
+});
+
+test('a failed WebAssembly start leaves it unknown, so that phone keeps both builds', async () => {
+  const phone = { ran: 'wasm' };
+  const store = storage();
+  await open({ worker: true, fails: 1, phone, store });
+  assert.deepStrictEqual(phone, {});
+  await open({ worker: true, wasm: false, phone, store });
+  assert.deepStrictEqual(phone, {}, 'nor do its next opens of that build, straight to JavaScript');
+});
+
+test('a phone that keeps no caches still registers the worker', async () => {
+  const phone = { cachesBlocked: true };
+  await open({ phone });
+  assert.deepStrictEqual(phone.registered, { url: URL_1234, ran: undefined });
 });
 
 test('nothing waits: no timer is set', () => {
