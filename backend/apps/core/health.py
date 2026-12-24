@@ -54,7 +54,7 @@ def database_answers(connected: threading.Event) -> bool:
     connect = conn.get_new_connection
 
     def noted(params: dict[str, Any]) -> Any:
-        made = connect(params)
+        made = connect({**params, "connect_timeout": int(TIMEOUT)})
         connected.set()
         return made
 

@@ -6,6 +6,7 @@ hangs, and never say more than "ok", "failed" or "not used" per part, and one wo
 a fixed list for why the database failed.
 """
 
+import http.client
 import socket
 import time
 
@@ -126,12 +127,17 @@ class TestDeepHealth:
     def test_a_connection_given_up_on_is_slow_and_a_failed_query_an_error(
         self, api_client, monkeypatch
     ):
-        def given_up(_self, _params):
+        waits = []
+
+        def given_up(_self, params):
+            waits.append(params["connect_timeout"])
             raise psycopg.errors.ConnectionTimeout("connection timeout expired")
 
         with monkeypatch.context() as patched:
             patched.setattr(DatabaseWrapper, "get_new_connection", given_up)
             assert deep(api_client).json()["database_why"] == "slow"
+
+        assert waits == [health.TIMEOUT]
 
         def broken(_self):
             raise psycopg.OperationalError(f"terminated {SECRET}")
@@ -170,6 +176,10 @@ OLD_FAILED = (
     b'{"status": "failed", "commit": "", "database": "failed", "redis": "ok"}',
 )
 SLOW = (503, OLD_FAILED[1].replace(b"}", b', "database_why": "slow"}'))
+REDIS_FAILED = (
+    503,
+    b'{"status": "failed", "commit": "", "database": "ok", "redis": "failed"}',
+)
 IGNORES_DEEP = (200, b'{"status": "ok", "commit": "abc"}')
 deep_step = deployed_check.beside("deployed_deep")
 
@@ -209,7 +219,16 @@ class TestTheWatchReadsIt:
         assert seen == [{}]
 
     @pytest.mark.parametrize(
-        "first", [SLOW, OLD_FAILED, deployed_check.Failed("no answer")]
+        "first",
+        [
+            SLOW,
+            OLD_FAILED,
+            deployed_check.Failed("no answer"),
+            http.client.IncompleteRead(b"{"),
+            TimeoutError("the read operation timed out"),
+            (200, b"[]"),
+            (503, b"null"),
+        ],
     )
     def test_one_failure_is_asked_again_and_is_no_red(self, server, first, capsys):
         seen = server(first, OK)
@@ -220,6 +239,31 @@ class TestTheWatchReadsIt:
     def test_two_failures_in_a_row_are_red_and_say_the_word(self, server):
         text = said(server(SLOW, SLOW))
         assert "database failed (slow), redis ok" in text
+
+    @pytest.mark.parametrize(
+        "second",
+        [
+            deployed_check.Failed("GET /: no answer (timed out)"),
+            TimeoutError("timed out"),
+            (502, b"<html>timed out</html>"),
+        ],
+    )
+    def test_no_answer_after_a_failed_database_still_names_the_database(
+        self, server, second
+    ):
+        text = said(server(SLOW, second))
+        assert "database failed (slow), redis ok" in text
+        assert "timed out" in text or "502" in text
+
+    def test_a_second_answer_is_not_mixed_with_the_first(self, server):
+        text = said(server(SLOW, REDIS_FAILED))
+        assert "database ok, redis failed" in text
+        assert "database failed" not in text
+
+    def test_a_fault_in_both_is_red(self, server):
+        server(TimeoutError("first"), TimeoutError("second"))
+        with pytest.raises(TimeoutError, match="second"):
+            deployed_check.check_deep("https://server.test")
 
     def test_a_server_from_before_the_word_is_read_as_it_was(self, server):
         text = said(server(OLD_FAILED, OLD_FAILED))

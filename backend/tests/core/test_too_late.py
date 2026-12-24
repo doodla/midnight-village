@@ -1,4 +1,4 @@
-"""A request the phone has given up on makes nothing, wherever the time went
+"""A request every phone has given up on makes nothing, wherever the time went
 (``apps/core/too_late.py``): one person tapping "Try again" has one account and one
 table."""
 
@@ -15,7 +15,8 @@ from apps.core.models import Lobby
 
 from .door import Door
 
-API = Path(__file__).resolve().parents[3] / "frontend" / "lib" / "core" / "api"
+APP = Path(__file__).resolve().parents[3] / "frontend"
+API = APP / "lib" / "core" / "api"
 TABLE = {"game_type": "onuw", "defaults": "v2"}
 
 
@@ -142,7 +143,10 @@ def test_work_outside_a_request_is_never_too_late():
 
 
 @pytest.mark.unit
-def test_the_limit_leaves_the_phone_time_to_hear_the_answer():
+def test_the_limit_is_under_the_longest_wait_of_the_app_and_over_the_shortest():
+    """Android waits for the longer of its two timeouts, a browser for their sum when the
+    request has a body. Under the sum, with time for the answer to be heard; well over the
+    longer one: a sign-in answered after 14 s works in a browser."""
     guest_client = re.findall(
         r"(?:connect|receive)Timeout: const Duration\(seconds: (\d+)\)",
         (API / "api_client.dart").read_text(),
@@ -153,5 +157,18 @@ def test_the_limit_leaves_the_phone_time_to_hear_the_answer():
     )
     assert guest_client, "api_client.dart no longer writes its timeouts this way"
     assert table_client, "authenticated_client.dart no longer writes its timeout so"
-    phone = min(map(int, guest_client + table_client))
-    assert phone - 2 <= too_late.LIMIT <= phone - 1.5
+    guest_waits, table_waits = map(int, guest_client), int(table_client[0])
+    connect, receive = guest_waits
+    assert (connect, receive) == (table_waits, table_waits)
+    assert connect + receive - 2 <= too_late.LIMIT <= connect + receive - 1.5
+    assert too_late.LIMIT > max(connect, receive) + 5
+
+
+@pytest.mark.unit
+def test_the_browsers_wait_was_measured_with_this_version_of_its_adapter():
+    """That a browser waits for the sum is dio_web_adapter's doing. Another version: time
+    a POST with a body that is never answered in Chrome, then set LIMIT and this."""
+    lock = (APP / "pubspec.lock").read_text()
+    found = re.search(r'\n  dio_web_adapter:\n(?:    .*\n)*?    version: "(.+)"', lock)
+    assert found
+    assert found[1] == "2.2.2"

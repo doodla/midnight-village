@@ -52,8 +52,10 @@ happen; "read" is from the code only. Ranked again after round 6.
     the database's (`register_connection`, `opened_by_reading`). Read; small.
 12. **A server that is stopping has little time to tidy up after many connected phones.** What is left is noticed after
     40 s. Read.
-13. **"Try again" still makes a second guest or table when the first one's commit was slow or its answer was lost.** Run
-    (a commit held for 12 s); rare. Idea: the app sends an id with the tap, the same on "Try again", and the server
+13. **"Try again" still makes a second guest or table in four cases.** The server refuses after 18.5 s, as a browser waits
+    20 s (`backend/apps/core/too_late.py`). Run: Android, which gives up at 10 s, when the server took 12; a commit held
+    for 25 s. Read: an answer lost on its way back; time before Django runs, which no clock counts (a slow upload, a
+    server process still starting). Idea: the app sends an id with the tap, the same on "Try again", and the server
     answers with what the first one made: one rule with `asked` (the contract, section 9), not a second one.
 
 Not a fault a player sees: the night2 model (`docs/dev/models/night2`) starts with every phone connected, so it has no
