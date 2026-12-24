@@ -9,7 +9,7 @@ payload is `contract_samples/` (`GET .../results/`, plus `/me/` for who you are 
 
 A notice board in the village square at dawn, lit by one lantern. A banner says who was hanged and whether you won;
 every player's card is pinned on it, the winners bigger and in the light. The owner: small scraps,
-with air between the scraps, the middle cards and the plaque. Its foot: your own card's line (3a), then "Leave" and
+with air between the scraps, the center cards and the plaque. Its foot: your own card's line (3a), then "Leave" and
 "Play again" on every phone, no "Edit deck" (that is the table's, 02). The host's Play again takes the table back at
 once; a guest's marks them as wanting another game.
 
@@ -134,7 +134,7 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **A mover that moved nothing has its step:** `StoryCopy.passes`, or `StoryCopy.inMiddle`, one step for those whose
   cards lay in the middle. Passing and sending nothing read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
-- **A middle card a player touches is lifted onto the board for its step** (the owner: a thread to the foot swept a
+- **A center card a player touches is lifted onto the board for its step** (the owner: a thread to the foot swept a
   long way); never a bare "Left", "Right" or "Middle"; lifting covers no name, card, seal or tag.
 - **Links** are one part, `CardLink`, clear of every other card; a take and a swap solid, a look and a team gapped
   (red for the Werewolves and the Minion, bone for the Masons).
@@ -159,6 +159,6 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 ## 10. Accessibility
 
 The banner first; then your own card's line as one plain sentence, though it lies under the board (`EndRead`); then
-the board row by row, each card one node of 8 words or fewer; then the middle cards and the controls. A card also
+the board row by row, each card one node of 8 words or fewer; then the center cards and the controls. A card also
 says when its player wants to play again or has left; a guest's Play again is a toggle. The decoration is out of
 semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.
