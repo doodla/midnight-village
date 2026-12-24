@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -84,32 +85,57 @@ void main() {
     }
   });
 
-  testWidgets('three long middle cards at large text stay on the screen: the '
-      'last goes to a second line', (tester) async {
+  testWidgets('three long middle cards at large text stay on one line, whole '
+      'on the screen and still large, and the button stays with them', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    for (final width in [320.0, 360.0, 393.0]) {
-      tester.view.physicalSize = Size(width, 852);
+    for (final size in const [
+      Size(320, 568),
+      Size(320, 852),
+      Size(360, 640),
+      Size(393, 852),
+    ]) {
+      tester.view.physicalSize = size;
       await tester.pumpWidget(const SizedBox());
       await pumpEndBoardOn(
         tester,
         recordedResults('results_werewolves_win'),
         scale: 2,
       );
-      expect(tester.takeException(), isNull, reason: '$width');
+      expect(tester.takeException(), isNull, reason: '$size');
       final cards = find.descendant(
         of: find.byType(EndFootBand),
         matching: find.byType(BoardCard),
       );
-      final middle = [
+      final all = [
         for (final card in cards.evaluate())
           tester.getRect(find.byWidget(card.widget)),
       ];
-      expect(middle.length, greaterThanOrEqualTo(3));
+      // The player's own line comes first, the middle last.
+      final middle = all.sublist(all.length - 3);
       for (final card in middle) {
-        expect(card.left, greaterThanOrEqualTo(0), reason: '$width');
-        expect(card.right, lessThanOrEqualTo(width), reason: '$width');
+        expect(card.left, greaterThanOrEqualTo(0), reason: '$size');
+        expect(card.right, lessThanOrEqualTo(size.width), reason: '$size');
+        expect(card.top, closeTo(middle.first.top, 3), reason: '$size');
       }
+      final word = find.descendant(
+        of: cards.last,
+        matching: find.byType(RichText),
+      );
+      final box = tester.renderObject<RenderParagraph>(word.last);
+      final drawn = tester.getRect(word.last).height / box.size.height;
+      expect(
+        box.textScaler.scale(box.text.style!.fontSize!) * drawn,
+        greaterThan(ReadingFloor.act),
+        reason: '$size',
+      );
+      expect(
+        tester.getRect(find.byType(PrimaryButton)).bottom,
+        lessThanOrEqualTo(size.height),
+        reason: '$size',
+      );
     }
   });
 }
