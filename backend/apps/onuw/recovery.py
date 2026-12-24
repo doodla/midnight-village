@@ -189,18 +189,20 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
 
     A drop already evaluated and told (``readiness.drop_is_told``) has none: while
     nothing changes it is not timed again. The exception is a stage that should
-    have ended and has not: the timer's firing ends it. Asks the database nothing
-    unless a timer is due: a player with a stamp has no socket.
+    have ended and has not: the firing ends it, whoever else has just dropped.
+    Asks the database nothing unless a timer is due: a player with a stamp has no
+    socket.
     """
     dropped = [pr for pr in prs if pr.disconnected_at is not None]
     if not dropped or readiness._grace_seconds(game) <= 0:
         return []
     due = [pr for pr in dropped if not readiness.drop_is_told(pr)]
-    if not due:
+    if len(due) < len(dropped):
         for pr in prs:
             # The attribute presence.annotate sets on a row.
             pr.is_connected = pr.disconnected_at is None  # ty: ignore[missing-attribute]
-        due = dropped if _stage_can_end(game, prs) else []
+        if _stage_can_end(game, prs):
+            due = dropped
     return presence.annotate(due, game.id) if due else []
 
 

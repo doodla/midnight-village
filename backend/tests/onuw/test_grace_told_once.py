@@ -183,6 +183,148 @@ def test_a_stage_that_waits_only_for_the_gone_ends_on_a_read_or_a_beat(
     assert _moved_on(night, stage)
 
 
+def _plans(night: Night) -> dict[str, float]:
+    """Whose grace timer the last read planned, and for when."""
+    names = {str(user.id): name for name, user in night.users.items()}
+    return {
+        names[key.rsplit(":", 1)[1]]: delay
+        for key, delay, _ in night.scheduled
+        if ":grace:" in key
+    }
+
+
+@pytest.mark.parametrize("done", [False, True])
+@pytest.mark.parametrize("stage", STAGES)
+def test_a_new_drop_does_not_delay_the_end_of_a_stage_that_should_have_ended(
+    make_night, stage: str, done: bool
+) -> None:
+    """One is gone and told, another has just dropped. Only when the stage waits
+    for nobody any more does a read plan the first one's timer, for now."""
+    night = _at(make_night, stage)
+    _leave(night)
+    fire_grace(night, GONE)
+    if done:
+        _do_their_part(night, stage)
+    drop(night, "seer")
+    _forget(night)
+
+    with (
+        patch(
+            "apps.core.timers.is_scheduled",
+            side_effect=lambda key: ":grace:" not in key,
+        ),
+        night.committed(),
+    ):
+        night.me("villager")
+
+    plans = _plans(night)
+    assert GRACE - 5 < plans.pop("seer") <= GRACE
+    assert plans == ({GONE: 0} if done else {})
+    if done:
+        fire_grace(night, GONE)
+        assert _moved_on(night, stage)
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_with_two_gone_the_one_not_told_yet_is_still_planned_and_told(
+    make_night, stage: str
+) -> None:
+    night = _at(make_night, stage)
+    _leave(night)
+    fire_grace(night, GONE)
+    drop(night, "seer", seconds_ago=GRACE + 1)
+    _forget(night)
+
+    with night.committed():
+        night.me("villager")
+    assert _plans(night) == {"seer": 0}
+
+    fire_grace(night, "seer")
+    if stage != "night":
+        gone = night.broadcasts("progress")[-1]["gone"]
+        assert set(gone) == {night.users[GONE].id, night.users["seer"].id}
+    _forget(night)
+    with night.committed():
+        night.me("villager")
+    assert _plans(night) == {}
+
+
+@pytest.mark.parametrize("stage", ["look", "vote"])
+def test_a_second_firing_for_the_same_drop_does_not_repeat_the_count(
+    make_night, stage: str
+) -> None:
+    night = _at(make_night, stage)
+    _leave(night)
+    fire_grace(night, GONE)
+    night.recorder.events.clear()
+
+    fire_grace(night, GONE)
+
+    assert night.recorder.events == []
+
+
+def test_a_read_in_the_fixed_first_window_does_not_show_that_its_player_has_chosen(
+    make_night,
+) -> None:
+    """The window keeps its length, so nothing is planned for the gone player after
+    the Doppelganger's choice that was not planned before it."""
+    night = make_night(
+        {**ROLES, "dop": "Doppelganger"},
+        card_look_seconds=0,
+        night_wave_seconds=0,
+        night_doppelganger_window_seconds=60,
+        disconnect_grace_seconds=GRACE,
+    )
+    for name in night.users:
+        connect(night, name)
+    night.start()
+    assert night.refresh().current_wave == 1
+    _leave(night)
+    fire_grace(night, GONE)
+
+    _forget(night)
+    _read(night)
+    assert _plans(night) == {}
+
+    chosen = night.choose("dop", [{"player_id": night.users["villager"].id}])
+    assert chosen.status_code == 200, chosen.data
+    assert not night.turn_open("dop")
+    _forget(night)
+    _read(night)
+    assert _plans(night) == {}
+    assert night.refresh().current_wave == 1
+
+
+def test_a_read_before_the_windows_minimum_length_does_not_show_that_all_have_chosen(
+    make_night,
+) -> None:
+    """Everyone here has chosen but the window may not close yet: nothing is planned
+    for the gone player until it may."""
+    night = make_night(
+        ROLES,
+        card_look_seconds=0,
+        night_wave_seconds=0,
+        night_min_window_seconds=20,
+        disconnect_grace_seconds=GRACE,
+    )
+    for name in night.users:
+        connect(night, name)
+    night.start()
+    _leave(night)
+    fire_grace(night, GONE)
+    _do_their_part(night, "night")
+
+    _forget(night)
+    _read(night)
+    assert _plans(night) == {}
+
+    Game.objects.filter(id=night.game.id).update(
+        night_window_opened_at=timezone.now() - timedelta(seconds=20)
+    )
+    _read(night)
+    assert _plans(night) == {GONE: 0}
+
+
 @pytest.mark.parametrize("stage", STAGES)
 def test_a_second_drop_gets_a_full_grace_period_and_is_told_again(
     make_night, stage: str
