@@ -270,6 +270,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
   every role alike; until the first hold its flap swings open and shut, as 08 opens and at a tap (no words).
+  But a phone whose result was still up, or coming, opens it with My night lying open over its open envelope; a touch
+  on the board folds it in. Nothing waits for it, and a touch in the change's first moment leaves it (24 December 2026).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. One torn sheet, as tall as what is on it: the cards as this
@@ -349,7 +351,8 @@ nothing: a late tap never lands in the next stage.
   night always says it. It never covers the clock. Once her own turn has moved her card (Robber, Drunk) it says which
   card she took and whose she copied, never what she is now.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
-  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
+  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch; the
+  night's end keeps nobody (24 December 2026: 14 of 14 such boards at 0 s looked stuck). Its result lies open on 08.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.
 
 **"What you saw" is not a separate screen.** The last window's close takes every phone to 08 at once; My night shows

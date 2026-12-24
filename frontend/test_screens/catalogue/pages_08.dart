@@ -36,6 +36,8 @@ final _pages08 = <ScreenEntry>[
     '-10-all-ready': pumpTalkTenAllReady,
     '-last-gone': pumpTalkLastGone,
     '-x1.3': const _AtText(1.3, pumpTalkSeer),
+    '-letter': pumpTalkLetter,
+    '-letter-x1.6': const _AtText(1.6, pumpTalkLetter),
   }),
   // The night order's rail for decks of 0, 1, 5 and 9 roles that wake, at
   // rest and with My night held.

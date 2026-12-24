@@ -17,6 +17,7 @@ import '../test/helpers/component_sheet.dart' show holdDown;
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/contract/server_json.dart' show withValues;
+import '../test/helpers/game_events.dart';
 import '../test/helpers/shell_setup.dart';
 
 // The rebuilt screens through the real shell (TableShell), as a phone of a
@@ -392,6 +393,30 @@ Future<void> pumpTalkHeldNight(
 Future<void> pumpTalkHeld(WidgetTester tester) async {
   await pumpTalkSeer(tester);
   await holdDown(tester, find.byType(SealedNote));
+}
+
+/// 08 as the night ends while a Seer still reads her result: it lies open on
+/// the board, its envelope open under it.
+Future<void> pumpTalkLetter(WidgetTester tester) async {
+  final s = await _shell(
+    tester,
+    sheet.recordedMe('me_choose_prompt_seer'),
+    learned: Cue.values.toSet(),
+  );
+  s.answerPost('/action/', 'game/choose_submitted_seer');
+  _answerSeen(s);
+  await pressLikeAFinger(tester, find.text(sheet.cleo.name).last);
+  await tester.pump();
+  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await s.settle(tester);
+  final talk = sheet.recordedMe('me_discussion_choose_seer');
+  s.answerMe(talk);
+  s.ws
+    ..addServerEvent(GameEvents.ownView(talk))
+    ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+  await s.settle(tester);
+  await tester.pump(const Duration(seconds: 3));
+  await s.settle(tester);
 }
 
 /// The talk's ack of the night's results.

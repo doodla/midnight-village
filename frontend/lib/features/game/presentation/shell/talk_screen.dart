@@ -144,7 +144,7 @@ class TalkView extends ConsumerStatefulWidget {
 typedef _Layout = ({bool low, TagPlan tags, double deck});
 
 class _TalkViewState extends ConsumerState<TalkView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// The note is held (or shown to a screen reader).
   var _held = false;
 
@@ -155,6 +155,9 @@ class _TalkViewState extends ConsumerState<TalkView>
   /// not fold the letter unseen: it folds once this has run.
   late final AnimationController _seen;
 
+  /// The letter on its way into its envelope, over the board it lay on.
+  late final AnimationController _folds;
+
   @override
   void initState() {
     super.initState();
@@ -163,6 +166,8 @@ class _TalkViewState extends ConsumerState<TalkView>
       duration: Motion.reveal,
       animationBehavior: AnimationBehavior.preserve,
     );
+    _folds = AnimationController(vsync: this, duration: SealedNote.shuts)
+      ..addStatusListener((_) => setState(() {}));
     if (_letter) {
       _seen.forward();
       WidgetsBinding.instance.addPostFrameCallback(
@@ -174,11 +179,14 @@ class _TalkViewState extends ConsumerState<TalkView>
   @override
   void dispose() {
     _seen.dispose();
+    _folds.dispose();
     super.dispose();
   }
 
   void _fold() {
-    if (_letter && _seen.isCompleted) setState(() => _letter = false);
+    if (!_letter || !_seen.isCompleted) return;
+    setState(() => _letter = false);
+    if (!MediaQuery.disableAnimationsOf(context)) _folds.forward(from: 0);
   }
 
   /// How many times the flap has stirred: once as the talk opens while the
@@ -403,7 +411,7 @@ class _TalkViewState extends ConsumerState<TalkView>
         );
       }
       final square = SquareBoard(deck: me.deck);
-      return Column(
+      final board = Column(
         children: [
           SizedBox.fromSize(
             size: deck,
@@ -423,8 +431,38 @@ class _TalkViewState extends ConsumerState<TalkView>
           SizedBox(height: under),
         ],
       );
+      if (!_folds.isAnimating) return board;
+      return Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          board,
+          IgnorePointer(
+            child: ExcludeSemantics(
+              child: MatrixTransition(
+                animation: _folds,
+                alignment: Alignment.bottomCenter,
+                onTransform: (t) =>
+                    _intoEnvelope(Motion.curve.transform(t), box.maxWidth),
+                child: _panelOf(me),
+              ),
+            ),
+          ),
+        ],
+      );
     },
   );
+
+  /// The letter [t] of the way from where it lay into the envelope under it,
+  /// which is drawn over it: as narrow as its mouth, and low.
+  static Matrix4 _intoEnvelope(double t, double width) =>
+      Matrix4.translationValues(0, SealedNote.size.height * t, 0)
+        ..scaleByDouble(
+          1 - (1 - SealedNote.size.width / width) * t,
+          1 - t * 0.8,
+          1,
+          1,
+        );
 
   /// Whether the night order is drawn beside the deck in [room]: where it is
   /// whole over the tags, held too, and costs the deck nothing.
@@ -485,7 +523,7 @@ class _TalkViewState extends ConsumerState<TalkView>
             token: mine?.token,
             pressed: pressed,
             stir: _stirs,
-            open: _letter,
+            open: _letter || _held || _folds.isAnimating,
             low: low,
           ),
         ),
