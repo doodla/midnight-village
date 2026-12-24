@@ -25,7 +25,7 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 ## How we work
 
 - Write plainly and briefly: the owner is not an engineer. Decide and carry on.
-- Fun first: a friendly game at a table. Do not over-index on secrecy or peeking.
+- The game is for strangers who come back. Fun first: a friendly game at a table. Do not over-index on secrecy or peeking.
   No added waits, minimum response times or assumed timer lengths:
   every length is the table's setting. Test:
   would friends notice the protection, or only the friction?
@@ -35,7 +35,8 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 - Fix the cause as a mechanism, not the instance.
 - The server is LIVE: every push migrates the shared database (rules: `docs/dev/deploy-vercel.md`, "Deploy-safe changes").
   Do not touch the owner's Vercel, Neon or Redis accounts;
-  ask before generating large batches of art.
+  ask before generating large batches of art or any paid sound.
+  Add no check that runs against the live server: it has its one try (#594).
 
 ## Commands (repo root; every recipe also runs from `backend/` and `frontend/`)
 
