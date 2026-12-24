@@ -34,7 +34,7 @@ class Night:
 
 
 def read_pick(role, me, picks):
-    """The spots a choose means ; () is nothing."""
+    """The spots a choose means; () is nothing."""
     others = [p for p in picks if p[0] == "p" and p[1] != me]
     centers = [p for p in picks if p[0] == "c"]
     two = tuple(picks[:2])
