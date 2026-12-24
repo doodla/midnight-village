@@ -6,8 +6,6 @@ from typing import cast
 
 from django.db import transaction
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from rest_framework import status
 from rest_framework.generics import CreateAPIView, RetrieveAPIView
 from rest_framework.permissions import IsAuthenticated
@@ -17,6 +15,7 @@ from rest_framework.views import APIView
 
 from . import again, practice
 from . import asked as ask
+from .effects import send_after_commit
 from .games import hooks_for, hooks_for_type
 from .lobbies import (
     LobbyFullError,
@@ -214,12 +213,8 @@ class LobbyDetailView(RetrieveAPIView):
             lobby.asked = ask.noted(lobby.asked, list(given), request.user.id, asked)
             lobby.save(update_fields=["settings", "asked", "updated_at"])
             data = told_body(lobby)  # one bump: the answer and lobby_update
-
-        channel_layer = get_channel_layer()
-        if channel_layer is not None:
-            async_to_sync(channel_layer.group_send)(
-                f"lobby_{lobby.code}",
-                {"type": "lobby.update", "data": data},
+            send_after_commit(
+                [(f"lobby_{lobby.code}", {"type": "lobby.update", "data": data})]
             )
 
         return Response(data, status=status.HTTP_200_OK)
@@ -295,16 +290,10 @@ class LobbyJoinView(APIView):
                 )
 
             data = announce_lobby(lobby)  # one bump: the answer and lobby_update
-
-        # Broadcast player joined event (the join has committed)
-        channel_layer = get_channel_layer()
-        if channel_layer is not None:
-            async_to_sync(channel_layer.group_send)(
-                f"lobby_{lobby.code}",
-                # `username` stays in this internal message: a server instance of the
-                # build before this one reads it. No phone is sent it.
-                {"type": "player.joined", "username": request.user.username},
-            )
+            # `username` stays in this internal message: a server instance of the
+            # build before this one reads it. No phone is sent it.
+            joined = {"type": "player.joined", "username": request.user.username}
+            send_after_commit([(f"lobby_{lobby.code}", joined)])
 
         return Response(data, status=status.HTTP_200_OK)
 
@@ -353,27 +342,18 @@ class LobbyLeaveView(APIView):
                         {"detail": "Cannot leave while a game is in progress."},
                         status=status.HTTP_409_CONFLICT,
                     )
-                username = request.user.username
                 if transfer_ownership(locked, request.user.id) is None:
                     # Nobody else, or only practice players: the table closes.
                     practice.close_table(locked)
                     return Response(
                         {"detail": "Lobby deleted."}, status=status.HTTP_200_OK
                     )
-                announce_lobby(locked)
-                again.tell_left(locked, request.user.id)
-            channel_layer = get_channel_layer()
-            if channel_layer is not None:
-                async_to_sync(channel_layer.group_send)(
-                    f"lobby_{lobby.code}",
-                    {"type": "player.left", "username": username},
-                )
+                self._tell_left(locked, request.user)
             return Response({"detail": "Left lobby."}, status=status.HTTP_200_OK)
 
         # Otherwise just remove the player. If they hold the acting-host role
         # it passes to the next connected member (or back to the owner). Lock
         # order: Lobby, then the member (see apps.core.host).
-        username = request.user.username
         with transaction.atomic():
             locked = Lobby.objects.select_for_update().get(pk=lobby.pk)
             membership.delete()
@@ -382,17 +362,17 @@ class LobbyLeaveView(APIView):
                 from apps.core.host import member_leaving
 
                 member_leaving(locked, request.user.id)
-            announce_lobby(locked)
-            again.tell_left(locked, request.user.id)
-
-        # Broadcast player left event (only for non-host)
-        channel_layer = get_channel_layer()
-        if channel_layer is not None:
-            async_to_sync(channel_layer.group_send)(
-                f"lobby_{lobby.code}", {"type": "player.left", "username": username}
-            )
+            self._tell_left(locked, request.user)
 
         return Response({"detail": "Left lobby."}, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def _tell_left(lobby: Lobby, user: User) -> None:
+        """After the commit, tell everyone at the table that ``user`` left it."""
+        announce_lobby(lobby)
+        again.tell_left(lobby, user.pk)
+        left = {"type": "player.left", "username": user.username}
+        send_after_commit([(f"lobby_{lobby.code}", left)])
 
 
 class LobbyPlayAgainView(APIView):

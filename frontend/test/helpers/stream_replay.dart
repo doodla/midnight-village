@@ -33,17 +33,26 @@ const replayTiming = HealTiming(
 /// `play again`, from the view or the event that brings it) and each tap
 /// (`tap ...`: its own request and whatever it led the phone to ask).
 class SeatReplay {
-  SeatReplay(this.seat, this.items, {this.lose});
+  SeatReplay(this.seat, this.items, {this.lose, this.browserAsksFirst = false});
 
   /// [seat] of the stream sample [name]; [lose]: see the field.
   factory SeatReplay.of(
     String name,
     String seat, {
     bool Function(Map<String, dynamic> event)? lose,
-  }) => SeatReplay(seat, ContractSamples.stream(name)[seat]!, lose: lose);
+    bool browserAsksFirst = false,
+  }) => SeatReplay(
+    seat,
+    ContractSamples.stream(name)[seat]!,
+    lose: lose,
+    browserAsksFirst: browserAsksFirst,
+  );
 
   final String seat;
   final List<Map<String, dynamic>> items;
+
+  /// As [LiveGameSetup.create]'s.
+  final bool browserAsksFirst;
 
   /// The events lost on a socket that stays alive: never delivered (the
   /// server's `/me/` moves on all the same). After them comes the socket's
@@ -70,7 +79,12 @@ class SeatReplay {
   Future<void> run() async {
     final me = _firstMe;
     final start = DateTime.parse(me['stage_started_at'] as String);
-    setup = LiveGameSetup.create(me, clock: () => start, timing: replayTiming);
+    setup = LiveGameSetup.create(
+      me,
+      clock: () => start,
+      timing: replayTiming,
+      browserAsksFirst: browserAsksFirst,
+    );
     final code = me['lobby_code'] as String;
     final gameId = me['game_id'] as String;
     String real(String path) =>

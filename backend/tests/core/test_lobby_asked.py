@@ -12,6 +12,7 @@ before. All through the real API, a host and three players at the table.
 from __future__ import annotations
 
 import random
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from django.urls import reverse
@@ -40,7 +41,8 @@ class Table:
     """A waiting ONUW table: the host and three players; every lobby_update the
     PATCH sends is counted."""
 
-    def __init__(self) -> None:
+    def __init__(self, capture: Any) -> None:
+        self._capture = capture
         self.users = [
             User.objects.create_user(username=f"asked-{i}", password=None)
             for i in range(4)
@@ -68,7 +70,10 @@ class Table:
             body["asked"] = asked
         layer = MagicMock()
         layer.group_send = AsyncMock(side_effect=lambda g, m: self.sent.append(m))
-        with patch("apps.core.views.get_channel_layer", return_value=layer):
+        with (
+            patch("apps.core.effects.get_channel_layer", return_value=layer),
+            self._capture(execute=True),
+        ):
             return self.client(user).patch(
                 reverse("core:lobby-detail", kwargs={"code": self.lobby.code}),
                 body,
@@ -95,8 +100,8 @@ class Table:
 
 
 @pytest.fixture
-def table(db) -> Table:
-    return Table()
+def table(db, django_capture_on_commit_callbacks) -> Table:
+    return Table(django_capture_on_commit_callbacks)
 
 
 class TestSettingsPatch:
