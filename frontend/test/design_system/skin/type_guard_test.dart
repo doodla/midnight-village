@@ -102,8 +102,8 @@ const _sites = [
     'the cue word fitted into the hold ring',
   ),
   _Site(
-    'design_system/night/board_layout.dart',
-    'final oneLine = _lineHeight(nameStyle.copyWith(fontSize: size), scaler);',
+    'design_system/night/board_layout_table.dart',
+    'nameStyle.copyWith(fontSize: size),',
     'the board measuring a name at a candidate size',
   ),
   _Site(

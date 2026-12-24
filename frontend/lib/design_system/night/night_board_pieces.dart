@@ -71,47 +71,60 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       for (final count in layout.rows)
         [for (var i = 0; i < count; i++) others[at++]],
     ];
-    Widget seat(NightSeat seat, int row) => ChangePart(
+    Widget seat(NightSeat seat, int row, int place) => ChangePart(
       name: ScreenPart.row(row),
-      child: SizedBox(width: layout.column, child: wave(_player(seat, layout))),
+      child: SizedBox(
+        width: layout.columns[row][place],
+        child: wave(_player(seat, layout, row)),
+      ),
     );
     // Below the board's own DressScope: `context` here is the dressed one (the
     // State's own context is above it and always reads the plain dress).
-    return Builder(
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(height: first),
-          // Room for the Seer's "1 player", empty on every other board.
-          SizedBox(
-            height: layout.seatLabelRoom,
-            child: widget.prompt.kind.seats == null
-                ? null
-                : Align(
-                    alignment: Alignment.topCenter,
-                    child: _label(widget.prompt.kind.seats!),
-                  ),
-          ),
-          for (final (i, row) in rows.indexed) ...[
-            if (i > 0) SizedBox(height: BoardLayout.rowGap + share),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: BoardLayout.columnGap,
-              children: [for (final s in row) seat(s, i)],
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: layout.wordScale,
+      child: Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: first),
+            // Room for the Seer's "1 player", empty on every other board.
+            SizedBox(
+              height: layout.seatLabelRoom,
+              child: widget.prompt.kind.seats == null
+                  ? null
+                  : Align(
+                      alignment: Alignment.topCenter,
+                      child: _label(widget.prompt.kind.seats!),
+                    ),
             ),
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) SizedBox(height: layout.betweenRows + share),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: BoardLayout.columnGap,
+                children: [for (final (at, s) in row.indexed) seat(s, i, at)],
+              ),
+            ],
+            SizedBox(height: share / 2),
+            // The gap above the band: her rule with "or" on it, empty on every
+            // other board, in the middle of it.
+            SizedBox(
+              height: layout.ruleRoom,
+              child: widget.prompt.kind.seats == null
+                  ? null
+                  : Padding(
+                      // The last row's cells reach above this: the middle of
+                      // the whole gap.
+                      padding: EdgeInsets.only(bottom: layout.seatTapExtra),
+                      child: _rule(context),
+                    ),
+            ),
+            SizedBox(height: share / 2),
+            _band(context, me, layout, wave),
+            SizedBox(height: share),
           ],
-          SizedBox(height: share / 2),
-          // The gap above the band: her rule with "or" on it, empty on every
-          // other board, in the middle of it.
-          SizedBox(
-            height: layout.ruleRoom,
-            child: widget.prompt.kind.seats == null ? null : _rule(context),
-          ),
-          SizedBox(height: share / 2),
-          _band(context, me, layout, wave),
-          SizedBox(height: share),
-        ],
+        ),
       ),
     );
   }
@@ -163,9 +176,13 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     Widget Function(Widget card) wave,
   ) {
     final skin = context.skin;
-    const padding = EdgeInsets.symmetric(
-      horizontal: BoardLayout.bandPaddingSide,
-      vertical: BoardLayout.bandPadding,
+    // No padding under the cards: their cells reach into it (`tapExtra`), so
+    // a tap is a thumb's height on a small card.
+    final padding = EdgeInsets.fromLTRB(
+      BoardLayout.bandPaddingSide,
+      layout.bandInset,
+      BoardLayout.bandPaddingSide,
+      0,
     );
     return Center(
       child: SizedBox(
@@ -179,9 +196,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             _strip(
               context,
               part: _bandPart(layout),
-              // No padding under the cards: their cells reach into it
-              // (`tapExtra`), so a tap is a thumb's height on a small card.
-              padding: padding.copyWith(bottom: 0),
+              padding: padding,
               plain: BoxDecoration(
                 color: context.ground.panel,
                 borderRadius: BorderRadius.circular(skin.shape.radius),
@@ -251,7 +266,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   /// pick: dimmed here is not switched off.
   String? _hint(NightPick pick) => _dims(pick) ? NightCopy.switchesPick : null;
 
-  Widget _player(NightSeat seat, BoardLayout layout) {
+  Widget _player(NightSeat seat, BoardLayout layout, int row) {
     final pick = PlayerPick(seat.id);
     return _fidget(
       pick,
@@ -259,7 +274,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         size: FaceDownSize.board,
         cardWidth: layout.cardWidth,
         nameSize: layout.nameSize,
-        nameHeight: layout.nameHeight,
+        nameHeight: layout.nameHeights[row],
+        tapExtra: layout.seatTapExtra,
         owner: seat.token,
         ownerName: seat.name,
         selected: _picks.contains(pick),
@@ -282,7 +298,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         tilt: Tilt.scatter(index),
         selected: _picks.contains(pick),
         dimmed: _dims(pick),
-        tapExtra: BoardLayout.bandPadding,
+        tapExtra: layout.bandTapExtra,
         semanticLabel: centerName(index),
         semanticHint: _hint(pick),
         onTap: () => _tap(pick),
@@ -318,10 +334,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           excludeFromSemantics: true,
           child: PaperCard(
             // Level with the strip's cards, which sit under its label.
-            padding: padding.copyWith(
-              top: padding.top + layout.labelRoom,
-              bottom: 0,
-            ),
+            padding: padding.copyWith(top: padding.top + layout.labelRoom),
             press: press,
             child: child!,
           ),
@@ -335,7 +348,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 cardWidth: layout.bandCard,
                 nameSize: layout.nameSize,
                 nameHeight: layout.youNameHeight,
-                tapExtra: BoardLayout.bandPadding,
+                tapExtra: layout.bandTapExtra,
                 owner: seat.token,
                 selected: _picks.contains(const SelfPick()),
                 teaching: teaching,

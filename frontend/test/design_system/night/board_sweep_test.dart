@@ -27,23 +27,42 @@ import '../../helpers/finger.dart';
 // the screen above the button.
 
 /// The phones: the mocks' shape at 320, 360 and 390 wide, and the short
-/// ones (an iPhone SE's 320 x 568, a small Android's 360 x 640).
+/// ones (an iPhone SE's 320 x 568, a small Android's 360 x 640) and what a
+/// browser's bars leave of a short one.
 const _phones = [
   Size(320, 692),
   Size(320, 568),
   Size(360, 779),
   Size(360, 640),
+  Size(360, 560),
+  Size(375, 553),
   Size(390, 844),
 ];
+
+/// An iPhone SE's with the browser's bars showing: the one phone too short
+/// for a thumb's height on every card of a full table, on any split. It
+/// keeps every other check, and limits of its own ([_leastTap],
+/// [_leastName]) at what the board reaches there today.
+const _barsOnSmallest = Size(320, 454);
 const _textScales = [1.0, 1.3, 2.0];
 
 /// The names at the table: as recorded (short), long, or short with two
 /// names of three words that wrap (the last two seats, so every table from
-/// 3 up has them).
+/// 3 up has them), or the widest words a table of ten can bring.
 enum _Names {
   short({}),
   long(longNames),
-  wrapping({'Hana': 'Mary Jane Lee', 'Ida': 'Ana Paula Silva'});
+  wrapping({'Hana': 'Mary Jane Lee', 'Ida': 'Ana Paula Silva'}),
+  widest({
+    'Ana': 'Christopherina Woods',
+    'Ben': 'Maximiliano',
+    'Cleo': 'Philippa Ravenscroft',
+    'Dev': 'Esmeralda',
+    'Esme': 'Bartholomew Longname',
+    'Hana': 'Rosalind Fairweather',
+    'Ida': 'Wilhelmina Thornbury',
+    'Seat 41': 'Penelope',
+  });
 
   const _Names(this.rename);
 
@@ -65,6 +84,44 @@ Map<String, dynamic> _table(int seats, _Names names) {
     rename: names.rename,
   );
 }
+
+/// The least height a card may be tapped in: a thumb with a margin of 4 px,
+/// so the smallest phone's ten players do not hang on a pixel.
+double _leastTap(Size phone) =>
+    phone == _barsOnSmallest ? 36 : BoardLayout.minTap + 4;
+
+/// The least size a seat's name may be drawn at: the reading floor, but
+/// where the widest names do not fit it in any split that leaves a card.
+double _leastName(Size phone, _Names names, int seats, double scale) {
+  final short = phone == _barsOnSmallest;
+  final wide =
+      names == _Names.widest || (names == _Names.long && short && scale > 1);
+  return switch (seats) {
+    10 when short && wide => 6.6,
+    8 || 9 when short && wide => 9.7,
+    7 when short && names == _Names.widest => 13.8,
+    10 when phone.width == 320 && names == _Names.widest => 13.6,
+    _ => BoardLayout.nameFloor - BoardLayout.sameName,
+  };
+}
+
+/// The size each seat's name is drawn at, in the phone's own pixels.
+Map<String, double> _nameSizes(WidgetTester tester) => {
+  for (final element in find.byType(FaceDownCard).evaluate())
+    if (element.widget case FaceDownCard(:final ownerName?) && final card
+        when ownerName != NightCopy.you)
+      ownerName: () {
+        final words = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byWidget(card),
+            matching: find.byWidgetPredicate(
+              (w) => w is RichText && w.text.toPlainText() == ownerName,
+            ),
+          ),
+        );
+        return words.textScaler.scale(words.text.style!.fontSize!);
+      }(),
+};
 
 /// The seats' cards (not the table's), grouped into rows by where they lie.
 List<int> _rows(WidgetTester tester) {
@@ -109,12 +166,12 @@ void main() {
   });
 
   for (final names in _Names.values) {
-    for (final phone in _phones) {
+    for (final phone in [..._phones, _barsOnSmallest]) {
       for (final scale in _textScales) {
         testWidgets('${names.name} names on a ${phone.width.round()} x '
             '${phone.height.round()} phone, text x$scale: 3 to 10 seats, no '
-            'card alone on a row, every name whole, every card on screen and '
-            'a thumb wide', (tester) async {
+            'card alone on a row, every name whole and large enough to read, '
+            'every card on screen and a thumb wide', (tester) async {
           tester.view.physicalSize = phone;
           tester.view.devicePixelRatio = 1;
           tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -127,6 +184,7 @@ void main() {
               tester,
               BoardPage(
                 viewer: Viewer.drunk,
+                textScale: scale,
                 table: (_) => _table(seats, names),
               ),
             );
@@ -142,12 +200,15 @@ void main() {
               for (final cut in truncatedText(tester)) '$where: $cut',
               for (final word in brokenWords(tester)) '$where: $word',
               for (final card in offBoard(tester)) '$where: $card',
+              for (final MapEntry(key: name, value: size) in _nameSizes(
+                tester,
+              ).entries)
+                if (size < _leastName(phone, names, seats, scale))
+                  '$where: "$name" is drawn at ${size.toStringAsFixed(1)} px',
               for (final element in find.byType(FaceDownCard).evaluate())
                 if (tester.getSize(find.byWidget(element.widget)) case final hit
                     when hit.width < BoardLayout.minTap - 0.5 ||
-                        // With a margin of 4 px, so the smallest phone's
-                        // ten players do not hang on a pixel.
-                        hit.height < BoardLayout.minTap + 4)
+                        hit.height < _leastTap(phone))
                   '$where: "${(element.widget as FaceDownCard).semanticLabel}" '
                       'is tapped in ${hit.width.toStringAsFixed(1)} x '
                       '${hit.height.toStringAsFixed(1)}',

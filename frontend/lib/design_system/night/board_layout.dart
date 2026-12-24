@@ -7,6 +7,8 @@ import 'package:flutter/painting.dart';
 import '../layout/space.dart';
 import '../primitives/face_down_card.dart';
 
+part 'board_layout_table.dart';
+
 /// Where the night board's cards go on a phone. Two parts: the other
 /// players' seats, in rows, and under them the band in front of the player:
 /// their own card on its paper place, beside the table's three cards on
@@ -21,13 +23,20 @@ import '../primitives/face_down_card.dart';
 /// - A name is never cut: every name is set at one size, the largest at
 ///   which each fits its column on one line, or on two lines broken between
 ///   words.
+/// - Names come first: a split whose names are nearer [nameFloor] wins, at
+///   it or not, however small its cards, down to [least].
+/// - Where the best split still has a name under [nameFloor], a card under
+///   [small] or a tap lower than [minTap], the board gives more ([_Give]),
+///   a step at a time, and only while a step gains one of those: the wider
+///   names take width from the narrower (also where that alone makes cards
+///   under [modest] larger), larger text goes back to its own size, the gaps
+///   close up, then (for a name's size alone) a tap in the band is lower
+///   than a [thumb]. A board that needs none of it is never moved by it.
 /// - The seats' rows are balanced and never leave one card alone on a row
 ///   (4 is 4 or 2 + 2, 7 is 4 + 3, 8 is 4 + 4, 9 is 5 + 4 or 3 + 3 + 3).
-/// - Where no split keeps both every card at [smallest] or larger and every
-///   name at [nameFloor] (ten long names on a 320 phone), the split that
-///   falls least short of the two, each as a share of its minimum, the
-///   name's counted twice: a name too small to read is worse than a small
-///   card.
+/// - Of splits whose names are as good, where none keeps every card at
+///   [smallest] or larger, the one that falls least short of it; names that
+///   are at the floor only by sharing columns ([near]) fall short too.
 /// - Of the rest, the one with the largest cards; of two within [sameSize]
 ///   of each other, the one with fewer rows.
 /// - A column is as wide as its card and a gap, or its widest name, and no
@@ -41,7 +50,7 @@ import '../primitives/face_down_card.dart';
 class BoardLayout {
   const BoardLayout._({
     required this.rows,
-    required this.column,
+    required this.columns,
     required this.cardWidth,
     required this.bandCard,
     required this.bandCell,
@@ -50,16 +59,22 @@ class BoardLayout {
     required this.seatLabelRoom,
     required this.ruleRoom,
     required this.nameSize,
-    required this.nameHeight,
+    required this.nameHeights,
     required this.youNameHeight,
+    required this.betweenRows,
+    required this.seatTapExtra,
+    required this.bandInset,
+    required this.bandTapExtra,
+    required this.wordScale,
     required this.used,
   });
 
   /// Cards per row of the other players, top to bottom.
   final List<int> rows;
 
-  /// A player's column: the width a name has under its card.
-  final double column;
+  /// The players' columns, row by row: the width a name has under its card.
+  /// Alike, unless a name needs more to be read ([nameFloor]).
+  final List<List<double>> columns;
 
   /// A player's card.
   final double cardWidth;
@@ -90,14 +105,34 @@ class BoardLayout {
   /// The font size (before the text scale) every name is set at.
   final double nameSize;
 
-  /// The room under every token for its name: [nameSize]'s lines (two when
-  /// any name wraps).
-  final double nameHeight;
+  /// The room under a token for its name, row by row: [nameSize]'s lines
+  /// (two in every row when any name wraps; where the gaps have closed up,
+  /// only in a row with a name that does).
+  final List<double> nameHeights;
 
   /// The room under the player's own card for "You": one line, whatever
   /// the table's names need (it never wraps), so a table of long names does
   /// not make the band taller than its cards need.
   final double youNameHeight;
+
+  /// Between two rows of players, beyond what their cells reach
+  /// ([seatTapExtra]).
+  final double betweenRows;
+
+  /// A tap reaches this much below a player's name: the gap under it, where
+  /// the gaps have closed up and a small card alone is not a thumb high.
+  final double seatTapExtra;
+
+  /// Inside the place and the strip, above their cards.
+  final double bandInset;
+
+  /// Under the band's cards and their words, and as far as a tap on one
+  /// reaches: [bandInset], or more where a small card needs it to be a
+  /// [thumb] high.
+  final double bandTapExtra;
+
+  /// The most the board's words grow with the phone's text size.
+  final double wordScale;
 
   /// The height the board takes: the rest of the room is to spare.
   final double used;
@@ -145,6 +180,21 @@ class BoardLayout {
   /// player card, still a thumb's width.
   static final smallest = FaceDownSize.player.mock.width * 0.6;
 
+  /// A card narrower than this is hard to see: the gaps close up before a
+  /// board draws one.
+  static const small = Space.md;
+
+  /// Under this a card is worth larger ones in columns shared by need, which
+  /// cost the board nothing but their evenness.
+  static const modest = Space.xl;
+
+  /// A card is never drawn narrower than this to keep a name its size: there
+  /// would be nothing left to see.
+  static const least = Space.xs;
+
+  /// Two name sizes this near each other are the same.
+  static const sameName = 0.05;
+
   /// Two splits whose cards are within this share of each other's width are
   /// as good: the one with fewer rows is calmer.
   static const sameSize = 0.08;
@@ -162,6 +212,10 @@ class BoardLayout {
   /// The smallest width a tap on a card reaches: its column, or its cell in
   /// the band (the platforms' 44 px target).
   static const minTap = kMinInteractiveDimension;
+
+  /// The height a tap in the band reaches: [minTap] and a little over, so no
+  /// board hangs on a pixel.
+  static const thumb = minTap + Space.xxs;
 
   /// Text measured is laid out a hair narrower than it fits.
   static const _safety = 0.98;
@@ -202,6 +256,10 @@ class BoardLayout {
   /// The one table whose seats may stand as a pair and a centred third.
   static const triangle = 3;
 
+  /// Names this near [nameFloor] in columns alike reach it by sharing the
+  /// columns on any board: more rows would only cost the cards.
+  static const near = 13.0;
+
   /// The board for [others] other players in [room]. [names] are every
   /// seat's name, this phone's own included (so every phone measures the
   /// same names), in [nameStyle]; [you] is the name under the player's own
@@ -225,125 +283,36 @@ class BoardLayout {
     double plate = 0,
     double labelBleed = 0,
   }) {
-    final base = nameStyle.fontSize!;
-    // The seats' names (a player may be called "You" too), and "You".
-    final needs = [
-      for (final name in names.toSet()) _Need.of(name, nameStyle, scaler),
-    ];
-    final youNeed = _Need.of(you, nameStyle, scaler);
-    final captionHeight = _lineHeight(captionStyle, scaler);
-    // The strip's "Center" label is a caption line and its gap.
-    // Clear of a picked card's lift (Space.sm) and the table's tilt.
-    final labelRoom = captionHeight + Space.sm + Space.xxs;
-    // The Seer's "1 player" above the seats, and her rule between them and
-    // the band, its paper both sides: room on every board, so none moves a
-    // card.
-    final seatLabelRoom = captionHeight + Space.md;
-    final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;
-    // A tilted card's height: its turned box.
-    final turn = math.cos(tilt) + math.sin(tilt.abs()) / heightOf(1);
-    // The band's four cells share what its paddings leave of the width.
-    final bandMost = (room.width - bandWidth(0)) / 4;
-
     _Candidate? best;
-    for (final rows in splits(others)) {
-      final widest = rows.first;
-      final column = (room.width - (widest - 1) * columnGap) / widest;
-
-      // The one name size: the largest at which every name fits its column
-      // (and "You" its card in the band).
-      double fitIn(_Need n, double width) =>
-          base * width * _safety / n.narrowest;
-      final size = [
-        base,
-        for (final n in needs) fitIn(n, column),
-        fitIn(youNeed, column),
-      ].reduce(math.min);
-      final lines = needs.any((n) => n.oneLine * size / base > column) ? 2 : 1;
-      final oneLine = _lineHeight(nameStyle.copyWith(fontSize: size), scaler);
-      final nameHeight = lines * oneLine;
-
-      double band(double card) => math.min(card, bandMost);
-      double bandHeightFor(double card) {
-        final b = band(card);
-        final place =
-            heightOf(b) +
-            FaceDownCard.ownerTokenFor(b) / 2 +
-            FaceDownCard.nameGap +
-            oneLine;
-        final strip =
-            heightOf(b) * turn + FaceDownCard.captionGap + captionHeight;
-        return 2 * bandPadding + labelRoom + math.max(place, strip);
+    for (final give in _Give.values) {
+      final words = give.wordScale == null
+          ? scaler
+          : scaler.clamp(maxScaleFactor: give.wordScale!);
+      final captionHeight = _lineHeight(captionStyle, words);
+      final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;
+      _Candidate? here;
+      final table = _Table(
+        names: [for (final n in names) _Need.of(n, nameStyle, words)],
+        you: _Need.of(you, nameStyle, words),
+        nameStyle: nameStyle,
+        captionHeight: captionHeight,
+        ruleRoom: ruleRoom,
+        words: words,
+        room: room,
+        // A tilted card's height: its turned box.
+        turn: math.cos(tilt) + math.sin(tilt.abs()) / heightOf(1),
+        plate: plate,
+        give: give,
+      );
+      for (final rows in splits(others)) {
+        final candidate = table.lay(rows);
+        if (here == null || candidate.beats(here)) here = candidate;
       }
-
-      double heightFor(double card) =>
-          rows.length *
-              (heightOf(card) +
-                  FaceDownCard.ownerTokenFor(card) / 2 +
-                  FaceDownCard.nameGap +
-                  nameHeight) +
-          (rows.length - 1) * rowGap +
-          seatLabelRoom +
-          ruleRoom +
-          bandHeightFor(card);
-
-      // The widest card that fits its column, [largest] and the height with
-      // [extra] to spare.
-      double cardFor(double extra) {
-        var card = math.min(column, largest);
-        if (heightFor(card) + extra > room.height) {
-          var low = 0.0;
-          var high = card;
-          for (var i = 0; i < 30; i++) {
-            final mid = (low + high) / 2;
-            (heightFor(mid) + extra <= room.height) ? low = mid : high = mid;
-          }
-          card = low;
-        }
-        return card;
+      final shares = give == _Give.columns;
+      if (best == null || here!.gains(best, under: shares ? modest : small)) {
+        best = here;
       }
-
-      // Up to the mocks' board card as tight as the room needs; beyond it
-      // only where each gap keeps its breath.
-      final card = math.max(
-        cardFor(breath * (rows.length + 1)),
-        math.min(cardFor(0), FaceDownSize.board.mock.width),
-      );
-      // A column is no narrower than its names as they are laid out: on one
-      // line when every name fits one, else on their narrowest two.
-      final widestName = needs
-          .map((n) => (lines == 1 ? n.oneLine : n.narrowest) * size / base)
-          .fold(0.0, math.max);
-      final seatColumn = math.min(
-        column,
-        [card + seatGap, widestName / _safety + plate, minTap].reduce(math.max),
-      );
-      final candidate = _Candidate(
-        BoardLayout._(
-          rows: rows,
-          column: seatColumn,
-          cardWidth: card,
-          bandCard: band(card),
-          bandCell: math.min(bandMost, math.max(band(card), minTap)),
-          bandHeight: bandHeightFor(card),
-          labelRoom: labelRoom,
-          seatLabelRoom: seatLabelRoom,
-          ruleRoom: ruleRoom,
-          nameSize: size,
-          nameHeight: nameHeight,
-          youNameHeight: oneLine,
-          used: heightFor(card),
-        ),
-        short:
-            math.min(1.0, card / smallest) *
-            math.min(
-              1.0,
-              math.min(seatColumn, math.max(band(card), minTap)) / minTap,
-            ) *
-            math.pow(math.min(1.0, scaler.scale(size) / nameFloor), 2),
-        spare: math.max(0.0, room.height - heightFor(card)),
-      );
-      if (best == null || candidate.beats(best)) best = candidate;
+      if (best!.whole && (shares || best.layout.cardWidth >= modest)) break;
     }
     return best!.layout;
   }
@@ -369,60 +338,5 @@ class BoardLayout {
     final width = painter.width;
     painter.dispose();
     return width;
-  }
-}
-
-/// How wide a name is at the base size.
-class _Need {
-  const _Need(this.oneLine, this.narrowest);
-
-  factory _Need.of(String name, TextStyle style, TextScaler scaler) {
-    final oneLine = BoardLayout._widthOf(name, style, scaler);
-    var narrowest = oneLine;
-    final words = name.split(' ');
-    for (var at = 1; at < words.length; at++) {
-      final top = BoardLayout._widthOf(words.take(at).join(' '), style, scaler);
-      final rest = BoardLayout._widthOf(
-        words.skip(at).join(' '),
-        style,
-        scaler,
-      );
-      narrowest = math.min(narrowest, math.max(top, rest));
-    }
-    return _Need(oneLine, narrowest);
-  }
-
-  /// On one line.
-  final double oneLine;
-
-  /// On its narrowest one or two lines (broken between words).
-  final double narrowest;
-}
-
-class _Candidate {
-  const _Candidate(this.layout, {required this.short, required this.spare});
-
-  final BoardLayout layout;
-
-  /// The height of the room this split leaves unused.
-  final double spare;
-
-  /// How near the cards are to [BoardLayout.smallest] and the names to
-  /// their floor, multiplied: 1 when both are there.
-  final num short;
-
-  /// Whether this split is better than [other] (BoardLayout's rules).
-  bool beats(_Candidate other) {
-    final (mine, theirs) = (layout, other.layout);
-    final fewer = mine.rows.length < theirs.rows.length;
-    if ((short - other.short).abs() > 0.01) return short > other.short;
-    // A split that leaves the phone's height unused in every gap (a dead
-    // band) is worse than one that does not, whatever its cards' size.
-    final dead = spare / (mine.rows.length + 1) > BoardLayout.deadBand;
-    final theirDead =
-        other.spare / (theirs.rows.length + 1) > BoardLayout.deadBand;
-    if (dead != theirDead) return !dead;
-    final gain = mine.cardWidth / theirs.cardWidth - 1;
-    return gain.abs() <= BoardLayout.sameSize ? fewer : gain > 0;
   }
 }
