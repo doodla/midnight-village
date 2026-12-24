@@ -13,6 +13,10 @@ table reopen (`lobby_update`, status `waiting`). Then all leave, and the last
 one out deletes the table and its game. On a failure the lengths are short so
 the game ends by its own timers, and leaving is tried until the server lets go.
 
+With `timers` (the watch between merges) nobody touches the game instead: one guest
+listens on the game's socket, and every stage must end by itself within LATE seconds of
+its length, which nothing but the server's timers does so soon.
+
 Only the standard library: a WebSocket client is a handshake and a frame
 reader, and the check must run anywhere with no install.
 """
@@ -25,8 +29,10 @@ import ssl
 import struct
 import time
 import urllib.parse
+from datetime import datetime
 
 HEAR = 5.0  # seconds a listener may take to hear an event sent because of another's request
+LATE = 4.0  # seconds a stage may outlast its length (a rescued one: about 15)
 PLAYED = 150.0  # seconds a game of these lengths may take to reach its results
 GUEST_NAMES = ("Deploy check A", "Deploy check B", "Deploy check C")
 # Six cards for three players; nobody has to act at night for the game to go on.
@@ -246,14 +252,55 @@ def play_to_results(call, game: str, tokens: list[str]) -> None:
     raise SocketFailed(f"the game did not reach its results in {PLAYED:.0f} s")
 
 
+def ends_by_itself(
+    call, api: str, origin: str | None, game: str, token: str, say=print
+) -> None:
+    """Nobody taps: each stage must give way to the next by its timer, until the
+    results. A stage's length is the server's own two times, and what passed is counted
+    here from when the stage was heard, so a clock that is wrong here changes nothing."""
+    listener = Listener(socket_url(api, f"/ws/game/{game}/", token), origin or api)
+    try:
+        path = f"/api/onuw/games/{game}/me/"
+        me = call("read the game", "GET", path, (200,), token)[1]
+        while me["phase"] != "results":
+            stage = me["stage"]
+            ends, began = (
+                datetime.fromisoformat(me[at])
+                for at in ("deadline", "stage_started_at")
+            )
+            length = (ends - began).total_seconds()
+            try:
+                event, waited = listener.hear(
+                    lambda e, now=stage: (
+                        e.get("type") == "me" and e["me"]["stage"] != now
+                    ),
+                    length + LATE,
+                )
+            except SocketFailed as e:
+                raise SocketFailed(
+                    f"a stage of {length:.0f} s did not end by itself: {e}"
+                ) from None
+            say(f"  a stage of {length:.0f} s ended by itself after {waited:.1f} s")
+            me = event["me"]
+    finally:
+        listener.close()
+
+
 def deal_is_heard(
-    call, api: str, origin: str | None, guest, say=print, heard=None, repeats=0
+    call,
+    api: str,
+    origin: str | None,
+    guest,
+    say=print,
+    heard=None,
+    repeats=0,
+    timers=False,
 ) -> None:
     """The whole leg. `guest(name)` makes a guest and returns its token (the check's
     own, so its clean-up knows them). For the latency leg: `repeats` more of each
     read and three settings changes (so each kind of request has several times),
     and `heard(event, seconds)` is told how long after its request was SENT each
-    listener had the event."""
+    listener had the event. `timers`: the game ends by itself, nobody plays it."""
     tokens = [guest(name) for name in GUEST_NAMES]
     host, listeners = tokens[0], []
     table = call(
@@ -281,13 +328,17 @@ def deal_is_heard(
         call("where am I", "GET", "/api/me/table/", (200,), tokens[1])
     for _ in range(min(repeats, 3)):
         call("set a short game", "PATCH", f"/api/lobbies/{code}/", (200,), host, short)
-    try:
+
+    def listen():
         for token in tokens[1:]:
             # a socket is accepted only from an origin the server knows: the app's,
             # or with no app (a local server) the server's own
             listeners.append(
                 Listener(socket_url(api, f"/ws/lobby/{code}/", token), origin or api)
             )
+
+    try:
+        listen()
         sent = time.monotonic()
         game = call(
             "deal", "POST", f"/api/onuw/lobbies/{code}/start/", (201,), host, {}
@@ -311,7 +362,14 @@ def deal_is_heard(
             call(
                 "read the game", "GET", f"/api/onuw/games/{game}/me/", (200,), tokens[1]
             )
-        play_to_results(call, game, tokens)
+        if timers:
+            # nobody reads (so answers the pings of) these two meanwhile: opened anew
+            while listeners:
+                listeners.pop().close()
+            ends_by_itself(call, api, origin, game, tokens[1], say)
+            listen()
+        else:
+            play_to_results(call, game, tokens)
         sent = time.monotonic()
         call("play again", "POST", f"/api/lobbies/{code}/play-again/", (200,), host, {})
         took = time.monotonic() - sent

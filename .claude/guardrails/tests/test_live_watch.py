@@ -5,9 +5,11 @@ Run with: uv run --no-project python .claude/guardrails/tests/test_live_watch.py
 
 import http.client
 import io
+import json
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 import urllib.error
 from contextlib import redirect_stdout
@@ -103,6 +105,14 @@ class TheAlarm(unittest.TestCase):
         self.assertEqual(self.slept, [120])
         self.assertEqual(
             self.look([SOCKET], []), ("hiccup", ["a deal heard on the socket"])
+        )
+
+    def test_a_stage_that_outlasts_its_timer_is_the_timers_not_the_socket(self):
+        step = "a deal and a restart are heard on the socket: "
+        late = step + "a stage of 5 s did not end by itself: not heard within 9 s"
+        self.assertEqual(self.tool.parts_of([late]), ["the timers"])
+        self.assertEqual(
+            self.tool.heard("failure", "down", "the timers"), ("down", ["the timers"])
         )
 
     def test_two_failures_are_down_even_of_different_parts(self):
@@ -273,9 +283,13 @@ class GitHubItself(unittest.TestCase):
         tool = by_path.load(ROOT / "tool" / "live_watch.py")
         asked = []
 
-        def gh(command, **_):
+        def gh(command, **how):
             asked.append(" ".join(command))
-            return subprocess.CompletedProcess(command, *answer(asked[-1]))
+            self.assertLessEqual(how.get("timeout", 999), 30, "a call with no limit")
+            said = answer(asked[-1])
+            if said is None:
+                raise subprocess.TimeoutExpired(command, 30)
+            return subprocess.CompletedProcess(command, *said)
 
         with (
             mock.patch.dict("os.environ", self.ENV),
@@ -317,6 +331,79 @@ class GitHubItself(unittest.TestCase):
         asked, _ = self.run_say(answer)
         self.assertEqual(sum(x.endswith("/issues --input -") for x in asked), 2)
 
+    def test_an_issue_opened_whose_answer_was_lost_is_not_opened_twice(self):
+        made = []
+
+        def answer(what):
+            if what.endswith("/issues --input -"):
+                made.append(what)
+                return None
+            if "creator=" in what:
+                title = "the live game may be down"
+                return (
+                    0,
+                    json.dumps([{"number": 7, "title": title}] if made else []),
+                    "",
+                )
+            return 0, '{"workflow_runs": []}', ""
+
+        asked, said = self.run_say(answer)
+        self.assertEqual(len(made), 1, asked)
+        self.assertIn("no answer in 30 s", said)
+
+    def test_the_owner_is_put_on_it_though_the_comment_fails(self):
+        found = [{"number": 7, "title": "the live game may be down", "assignees": []}]
+
+        def answer(what):
+            if "/comments" in what:
+                return 1, "", "HTTP 502"
+            return 0, json.dumps(found) if "creator=" in what else "{}", ""
+
+        asked, _ = self.run_say(answer)
+        self.assertTrue([x for x in asked if "/assignees" in x], asked)
+
+    def test_the_watch_before_is_a_scheduled_one_on_main_that_was_not_stopped(self):
+        tool = by_path.load(ROOT / "tool" / "live_watch.py")
+        github = tool.GitHub("o/r")
+        runs = [
+            {"id": 1, "created_at": "2026-12-24T09:17:00Z", "conclusion": None},
+            {"id": 2, "created_at": "2026-12-24T06:17:00Z", "conclusion": "cancelled"},
+            {"id": 3, "created_at": "2026-12-24T03:17:00Z", "conclusion": "failure"},
+        ]
+        with mock.patch.object(
+            github, "call", return_value={"workflow_runs": runs}
+        ) as c:
+            self.assertEqual(
+                github.last_watch("1"), datetime(2026, 12, 24, 3, 17, tzinfo=UTC)
+            )
+        self.assertIn("branch=main&event=schedule", c.call_args[0][0])
+
+    def test_a_look_hands_on_its_first_parts_and_then_its_verdict(self):
+        tool = by_path.load(ROOT / "tool" / "live_watch.py")
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "out"
+            with (
+                mock.patch.dict("os.environ", {"GITHUB_OUTPUT": str(out)}),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(tool.main(["look", "--rehearse", "down"]), 1)
+            self.assertEqual(
+                out.read_text(),
+                "verdict=\nparts=Start and Join\nverdict=down\nparts=Start and Join\n",
+            )
+
+    def test_no_verdict_is_told_as_a_watch_that_could_not_finish(self):
+        tool = by_path.load(ROOT / "tool" / "live_watch.py")
+        with (
+            mock.patch.dict("os.environ", self.ENV | {"VERDICT": ""}),
+            mock.patch.object(tool, "GitHub"),
+            mock.patch.object(tool, "say") as say,
+            mock.patch.object(tool, "say_if_late"),
+            redirect_stdout(io.StringIO()),
+        ):
+            tool.main(["say"])
+        self.assertIs(say.call_args.kwargs["cut"], True)
+
 
 class TheWorkflow(unittest.TestCase):
     def setUp(self):
@@ -346,6 +433,11 @@ class TheWorkflow(unittest.TestCase):
     def test_a_look_past_its_limit_is_a_failed_step_not_a_cancelled_job(self):
         job, step = map(int, re.findall(r"timeout-minutes: (\d+)", self.code)[:2])
         self.assertLess(step, job)
+
+    def test_a_rehearsal_never_waits_for_or_stops_a_real_watch(self):
+        self.assertIn(
+            "group: live-watch${{ inputs.rehearse && '-rehearsal' }}", self.code
+        )
 
 
 if __name__ == "__main__":

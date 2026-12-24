@@ -3,7 +3,7 @@
 # Every 3 hours (GitHub starts about half of them; and by hand: "Run workflow") it runs the
 # same live-game check as the release job, without moving anything: the server reaches its
 # database and Redis (`/api/health/?deep=1`), the app and its server, a real Start and Join,
-# and a deal and a restart heard on the socket. When it fails it looks once more two minutes
+# a deal and a restart heard on the socket, and a game whose stages end by their timers. When it fails it looks once more two minutes
 # later. Failed twice: a red run, and the second job opens the one issue "the live game may
 # be down" (tool/live_watch.py says who is told when, and closes it).
 #
@@ -62,8 +62,8 @@ jobs:
       - name: Its database and Redis, Start, Join and a deal heard on the live game
         id: look
         # Below the job's: a step past its limit is a failure and is told, a job past its
-        # own is not. Two looks at a crawling server take up to 34 minutes.
-        timeout-minutes: 36
+        # own is not. Two looks at a crawling server take up to 36 minutes.
+        timeout-minutes: 38
         env:
           PYTHONUNBUFFERED: "1"
           REHEARSE: ${{ inputs.rehearse }}

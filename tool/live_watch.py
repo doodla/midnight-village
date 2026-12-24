@@ -45,6 +45,7 @@ import by_path
 PAUSE = 120  # seconds between the two looks: a sleeping database is awake by then
 LATE = 12  # hours without a watch worth a line
 TRIES = 3  # of each call to GitHub, ten seconds apart
+ANSWER = 30  # seconds one such call may take
 KEPT = 100  # lines the hiccups' issue keeps
 DOWN = "the live game may be down"
 HICCUPS = "live watch: hiccups"
@@ -53,6 +54,7 @@ HICCUPS_TEXT = (
     " Nothing to do here; the same part again and again is a real fault."
 )
 WATCH = "the watch itself"
+TIMERS = "the timers"
 VERCEL = "Vercel (paused)"
 # the check's steps -> the word an issue may say
 PARTS = {
@@ -67,7 +69,7 @@ OWNERS = {
     "Redis": "Upstash's console: are the month's commands used up?",
     VERCEL: "Vercel's dashboard: is a project paused?",
 }
-WORDS = {*PARTS.values(), *OWNERS, "the server's deep check", WATCH}
+WORDS = {*PARTS.values(), *OWNERS, TIMERS, "the server's deep check", WATCH}
 
 
 def parts_of(failures: list[str]) -> list[str]:
@@ -87,6 +89,8 @@ def parts_of(failures: list[str]) -> list[str]:
                 if mark in said
             ]
             words += broken or ["the server's deep check"]
+        elif step in PARTS and "did not end by itself" in said:
+            words.append(TIMERS)
         else:
             words.append(PARTS.get(step, WATCH))
     return list(dict.fromkeys(words))
@@ -115,20 +119,25 @@ class GitHub:
     def __init__(self, repo: str):
         self.repo = repo
 
-    def call(self, *args: str, body: dict | None = None):
-        """GitHub's answer; asked up to TRIES times. (An issue opened twice that way
-        is closed by the next two passes, one each.)"""
+    def call(self, *args: str, body: dict | None = None, tries: int = TRIES):
+        """GitHub's answer; asked up to `tries` times, ANSWER seconds each."""
         sent = ["--input", "-"] if body is not None else []
-        for left in reversed(range(TRIES)):
-            done = subprocess.run(
-                ["gh", "api", *args, *sent],
-                input=json.dumps(body) if body is not None else None,
-                capture_output=True,
-                text=True,
-            )
-            if done.returncode == 0:
-                return json.loads(done.stdout) if done.stdout.strip() else None
-            print(f"gh api {args[-1]}: {done.stderr.strip()}", flush=True)
+        for left in reversed(range(tries)):
+            try:
+                done = subprocess.run(
+                    ["gh", "api", *args, *sent],
+                    input=json.dumps(body) if body is not None else None,
+                    capture_output=True,
+                    text=True,
+                    timeout=ANSWER,
+                )
+            except subprocess.TimeoutExpired:
+                said = f"no answer in {ANSWER} s"
+            else:
+                if done.returncode == 0:
+                    return json.loads(done.stdout) if done.stdout.strip() else None
+                said = done.stderr.strip()
+            print(f"gh api {args[-1]}: {said}", flush=True)
             if left:
                 time.sleep(10)
         raise NoAnswer(args[-1])
@@ -142,10 +151,23 @@ class GitHub:
         return next((i for i in found if i["title"] == title), None)
 
     def open(self, title: str, text: str) -> int:
-        made = self.call(
-            f"repos/{self.repo}/issues", body={"title": title, "body": text}
-        )
-        return made["number"]
+        """The new issue's number. One whose answer was lost is looked for first, so
+        a second try does not open a second issue."""
+        for left in reversed(range(TRIES)):
+            try:
+                made = self.call(
+                    f"repos/{self.repo}/issues",
+                    body={"title": title, "body": text},
+                    tries=1,
+                )
+            except NoAnswer:
+                if not left:
+                    raise
+                time.sleep(10)
+                made = self.find(title, "open")
+            if made:
+                return made["number"]
+        raise NoAnswer(title)
 
     def change(self, number: int, **fields) -> None:
         self.call("-X", "PATCH", f"repos/{self.repo}/issues/{number}", body=fields)
@@ -204,12 +226,13 @@ def say(github, verdict, parts, *, url, owner, now, rehearsal=False, cut=False):
             )
         else:
             number = issue["number"]
-            github.comment(number, line)
         if issue is not None or theirs:
             if rehearsal:
                 print("rehearsal: the owner would be put on it now")
             elif not (issue or {}).get("assignees"):
                 github.assign(number, owner)
+        if issue is not None:  # last: a comment lost must not cost the owner's name
+            github.comment(number, line)
     elif issue is not None:
         github.comment(issue["number"], f"{at}: the live game works again. {url}")
         github.change(issue["number"], state="closed")
@@ -264,7 +287,9 @@ def main(argv=None) -> int:
             check = by_path.load(Path(__file__).resolve().parent / "deployed_check.py")
             signal.signal(signal.SIGTERM, check.stop_like_ctrl_c)
             verdict, parts = look(
-                lambda: check.run(args.api, args.app, sockets=True, deep=True),
+                lambda: check.run(
+                    args.api, args.app, sockets=True, deep=True, timers=True
+                ),
                 hand_on=hand_on,
             )
         print(f"\nverdict: {verdict}{': ' if parts else ''}{', '.join(parts)}")

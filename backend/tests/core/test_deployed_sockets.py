@@ -112,6 +112,35 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
         assert "| deal |" in timings.table()
         assert Lobby.objects.count() == 0
 
+    def test_with_nobody_playing_every_stage_ends_by_its_timer(self):
+        said = []
+
+        deployed_check.deal_is_heard(self.live_server_url, say=said.append, timers=True)
+
+        stages = [line for line in said if "ended by itself" in line]
+        assert len(stages) >= 4, said  # the look, the night, the talk, the vote
+        assert len([line for line in said if "heard" in line]) == 4, said
+        assert Lobby.objects.count() == 0
+
+    def test_a_timer_that_never_fires_is_told_apart_from_a_deaf_socket(self):
+        original = deployed_sockets.Listener.hear
+
+        def no_next_stage(listener, wanted, within):
+            if wanted({"type": "game_started"}):
+                return original(listener, wanted, within)
+            raise deployed_sockets.SocketFailed("not heard within 9 s")
+
+        deployed_sockets.Listener.hear = no_next_stage
+        try:
+            with pytest.raises(deployed_check.Failed, match="did not end by itself"):
+                deployed_check.deal_is_heard(
+                    self.live_server_url, say=lambda _: None, timers=True
+                )
+        finally:
+            deployed_sockets.Listener.hear = original
+
+        assert Lobby.objects.count() == 0
+
     def test_a_listener_that_hears_nothing_fails_and_everyone_still_leaves(self):
         original = deployed_sockets.Listener.hear
 

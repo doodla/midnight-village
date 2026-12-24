@@ -24,11 +24,9 @@ hand. It uses only public addresses (no Vercel, database or Redis account):
 5. with `--sockets` (GitHub passes it): three guests sit at a table, two listen on
    its socket, the host deals, plays the game through and plays again, and both
    must hear the deal and the restart within seconds (tool/deployed_sockets.py).
-   Nothing else opens a socket against the live server, and the deal and a restart
-   reach the other phones no other way;
-   With `--timings <file>` every request of this step is timed and a few reads and
-   changes are repeated (tool/deployed_timing.py): a table of how long the live
-   server took, per kind of request. A report; it never fails the check;
+   The deal and a restart reach the other phones no other way;
+   With `--timings <file>` this step's requests are timed (tool/deployed_timing.py):
+   a report, it never fails the check;
 6. everyone leaves, always, even when a step failed or its answer was lost: each
    guest asks the server where it sits and leaves that table (the last one out
    deletes it). What stays behind: two guest accounts named `Deploy check A` and
@@ -371,13 +369,13 @@ def socket_leg():
     return beside("deployed_sockets")
 
 
-def deal_is_heard(api, origin=None, patience=90, say=print, timings=None):
+def deal_is_heard(api, origin=None, patience=90, say=print, timings=None, timers=False):
     """The socket leg (tool/deployed_sockets.py): three guests, two listening on the
     lobby's socket; the host deals and plays again, and both must hear each within
     seconds. Everyone always leaves: a table in a game cannot be left, so leaving is
     tried until the game (its lengths are short) has ended, for `patience` seconds.
     With `timings` (tool/deployed_timing.py) every request is timed into it, over
-    connections kept open, and a few reads and changes are repeated for it."""
+    connections kept open. With `timers` the game must end by the server's own."""
     sockets = socket_leg()
     guests = []
     kept = beside("deployed_timing").KeptOpen(api) if timings is not None else None
@@ -439,6 +437,7 @@ def deal_is_heard(api, origin=None, patience=90, say=print, timings=None):
             say,
             heard=timings.add_heard if timings is not None else None,
             repeats=REPEATS if timings is not None else 0,
+            timers=timers,
         )
     except sockets.SocketFailed as e:
         raise Failed(str(e)) from e
@@ -484,6 +483,7 @@ def run(
     sockets=False,
     timings_to=None,
     deep=False,
+    timers=False,
 ):
     """Every step in order; returns the list of failures (empty when all hold)."""
     api, app = api.rstrip("/"), (app or "").rstrip("/") or None
@@ -521,7 +521,7 @@ def run(
         steps.append(
             (
                 "a deal and a restart are heard on the socket",
-                lambda: deal_is_heard(api, origin=app, timings=timings),
+                lambda: deal_is_heard(api, origin=app, timings=timings, timers=timers),
             )
         )
     failures = []

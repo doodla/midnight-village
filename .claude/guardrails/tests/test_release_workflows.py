@@ -152,7 +152,10 @@ class TheWatch(unittest.TestCase):
     def test_it_plays_the_live_game_with_the_deep_check_and_moves_nothing(self):
         self.assertIn("tool/live_watch.py look", self.code)
         tool = (ROOT / "tool" / "live_watch.py").read_text()
-        self.assertIn("check.run(args.api, args.app, sockets=True, deep=True)", tool)
+        self.assertRegex(
+            tool,
+            r"check\.run\(\s*args\.api, args\.app, sockets=True, deep=True, timers=True",
+        )
         self.assertNotIn("promote_live", self.code + tool)
         self.assertNotIn(
             "--commit", self.code
