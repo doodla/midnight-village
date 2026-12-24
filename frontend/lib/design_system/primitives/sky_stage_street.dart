@@ -133,24 +133,29 @@ class _FarStreetState extends State<_FarStreet> {
       );
     }
 
+    // Gone, they are not drawn at all, rather than seen through.
+    final goes = _homesGo || widget.turn == SkyTurn.evening;
+    final here = Watched(widget.clock, (t) => _there(t) > 0 ? 1.0 : 0.0);
     Widget layer(Widget pieces) =>
         Positioned.fill(child: RepaintBoundary(child: pieces));
+    Widget street(Widget pieces) =>
+        layer(goes ? FadeTransition(opacity: here, child: pieces) : pieces);
     // Cut to the stage inside a picture drawn once: no clip in any frame.
     Widget still(List<Widget> pieces) =>
-        layer(ClipRect(child: Stack(children: pieces)));
+        ClipRect(child: Stack(children: pieces));
     return Stack(
       children: [
-        still([
-          for (var seat = 0; seat < count; seat++)
-            piece(
-              art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
-              box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
-              opacity: _homesGo || widget.turn == SkyTurn.evening
-                  ? _Watch(widget.clock, _there)
-                  : null,
-            ),
-        ]),
-        layer(
+        street(
+          still([
+            for (var seat = 0; seat < count; seat++)
+              piece(
+                art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
+                box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
+                opacity: goes ? Watched(widget.clock, _there) : null,
+              ),
+          ]),
+        ),
+        street(
           Stack(
             children: [
               for (var seat = 0; seat < count; seat++)
@@ -158,7 +163,7 @@ class _FarStreetState extends State<_FarStreet> {
                   piece(
                     art.house(_light(seat)),
                     box(seat, _light(seat)),
-                    opacity: _Watch(
+                    opacity: Watched(
                       widget.clock,
                       (t) => _shown(seat, t) * _there(t),
                     ),
@@ -166,10 +171,12 @@ class _FarStreetState extends State<_FarStreet> {
             ],
           ),
         ),
-        still([
-          piece(art.far(FarPiece.hill), _FarStreet._hillAt),
-          piece(art.far(FarPiece.roofs), _FarStreet._roofsAt),
-        ]),
+        layer(
+          still([
+            piece(art.far(FarPiece.hill), _FarStreet._hillAt),
+            piece(art.far(FarPiece.roofs), _FarStreet._roofsAt),
+          ]),
+        ),
       ],
     );
   }

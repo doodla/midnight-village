@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 import 'foot_guard.dart';
 import 'part_mark.dart';
+import 'watched.dart';
 
 export 'part_mark.dart' show PartRoll;
 export 'parted_screen.dart'
@@ -379,12 +380,14 @@ class ChangeScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<ChangeScope>();
 
   /// How much of the screen's ground ([ScreenPart.ground]) is drawn now;
-  /// null: all of it.
+  /// null: all of it. It tells its listeners only when that changes.
   Animation<double>? get ground {
     final change = this.change;
     if (change == null || !change.parted) return null;
     final run = change.groundRun(leaving: leaving);
-    return run == null ? null : clock.drive(_GroundInk(run, leaving));
+    return run == null
+        ? null
+        : Watched(clock, _GroundInk(run, leaving).transform);
   }
 
   @override

@@ -22,7 +22,8 @@ part 'parted_screen_parts.dart';
 /// [Beat.reshape]s and its twin on the other screen ([pair]) are drawn in
 /// one outline, from the leaving one's to the arriving one's, the arriving
 /// one fading in over the leaving one, which is gone once it is there. A
-/// touch lands where things rest.
+/// touch lands where things rest. A part can be new as it paints: its data
+/// landed since the clock's last tick, in a box laid out on its own.
 class PartedScreen extends StatefulWidget {
   const PartedScreen({
     super.key,
@@ -159,8 +160,20 @@ class RenderPartedScreen extends RenderProxyBox {
   /// The marks drawn apart at the last review.
   var _marksApart = <RenderPartMark>{};
 
-  bool _apart(RenderPartMark mark) =>
-      _marksApart.contains(mark) && _placed(mark);
+  /// Asked as [mark] paints. One new since the last review is looked up now:
+  /// moving or gone, it is left out of this frame, and the next review draws
+  /// it.
+  bool _apart(RenderPartMark mark) {
+    if (!_placed(mark)) return false;
+    if (_marksApart.contains(mark)) return true;
+    if (!_active || (_drawn?.parts.any((part) => part.mark == mark) ?? false)) {
+      return false;
+    }
+    final now = _parts().parts.where((part) => part.mark == mark).firstOrNull;
+    if (now == null || _rests(now)) return false;
+    _marksApart = {..._marksApart, mark};
+    return true;
+  }
 
   static bool _placed(RenderPartMark mark) =>
       mark.attached && mark.hasSize && mark.child != null;
