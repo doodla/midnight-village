@@ -46,7 +46,8 @@ class HoldPress extends InheritedWidget {
 /// less room).
 ///
 /// - The face shows [holdDelay] after the press and hides on release, however
-///   long it is held (no cap: spec section 8).
+///   long it is held (no cap: spec section 8); let go of before it was ever
+///   drawn (a busy phone), it is drawn once and goes.
 /// - [onRevealed] fires the moment the face shows: a reveal counts then (it
 ///   learns the `hold` cue and opens gates), with no minimum time up (owner,
 ///   8 December 2026: once they see it, allow them to ready up). The face is
@@ -164,6 +165,11 @@ class _HoldToRevealState extends State<HoldToReveal>
   /// end the hold.
   int? _finger;
 
+  /// The frames still to draw before a held face has been seen at all, and
+  /// whether the finger has already let go of it.
+  var _undrawn = 0;
+  var _letGo = false;
+
   bool get _visible => _shown != null;
 
   @override
@@ -229,6 +235,8 @@ class _HoldToRevealState extends State<HoldToReveal>
       _anchor = anchor;
       _showings++;
     });
+    _letGo = false;
+    if (how == _Shown.held) _countDrawn();
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
@@ -285,7 +293,30 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   void _release() {
-    if (_shown == _Shown.held) _hide();
+    if (_shown != _Shown.held) return;
+    _undrawn > 0 ? _letGo = true : _hide();
+  }
+
+  /// A hold taken by the lift itself (a phone too busy to open the card under
+  /// the finger) would show and hide its face in one event, never drawn: a
+  /// face let go of goes once it has been drawn. Turned in place its first
+  /// frame is still the back, so two. Frames, never a time.
+  void _countDrawn() {
+    final waiting = _undrawn > 0;
+    _undrawn = widget.inPlace ? 2 : 1;
+    if (!waiting) _afterFrame();
+  }
+
+  void _afterFrame() {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (--_undrawn > 0) {
+        SchedulerBinding.instance.scheduleFrame();
+        _afterFrame();
+      } else if (_letGo && _shown == _Shown.held) {
+        _hide();
+      }
+    });
   }
 
   /// Whether the hold gave up on the finger on the card in place (it slid
