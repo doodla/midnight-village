@@ -559,6 +559,71 @@ void main() {
     }
   });
 
+  testWidgets('as its card moves on HANGED goes with it, in its place on the '
+      'card and off its name and its role, and the rays are gone', (
+    tester,
+  ) async {
+    for (final screen in const [
+      Size(320, 454),
+      Size(360, 560),
+      Size(375, 553),
+      Size(411, 915),
+    ]) {
+      for (final MapEntry(key: name, value: results) in _endings.entries) {
+        final r = (await _pump(
+          tester,
+          '',
+          results: results(),
+          screen: screen,
+        ))!.reveal!;
+        for (final RevealSpan(card: id!) in r.all(RevealBeat.stamp)) {
+          final off = r.of(RevealBeat.unstamp, card: id)!;
+          await _to(tester, off.start);
+          Rect lies() => _within(
+            _boxOf(tester, _plateOf(id)),
+            _boxOf(tester, _turning(tester, id)),
+          );
+          final held = lies();
+          const step = Duration(milliseconds: 10);
+          for (var t = off.start + step; t < off.end; t += step) {
+            await _to(tester, t);
+            final at = '$name at $screen, ${t.inMilliseconds} ms';
+            final now = lies();
+            expect(
+              (now.topLeft - held.topLeft).distance,
+              lessThan(1),
+              reason: at,
+            );
+            expect(
+              (now.bottomRight - held.bottomRight).distance,
+              lessThan(1),
+              reason: at,
+            );
+            final words = find.descendant(
+              of: _turning(tester, id),
+              matching: find.byType(RichText),
+            );
+            for (final e in words.evaluate().where(_painted)) {
+              expect(
+                _touch(
+                  _boxOf(tester, _plateOf(id)),
+                  e.renderObject! as RenderBox,
+                ),
+                isFalse,
+                reason: at,
+              );
+            }
+            final rays = find.byWidgetPredicate(
+              (w) => w is CustomPaint && w.painter is StampBurst,
+            );
+            expect(rays.evaluate().where(_painted), isEmpty, reason: at);
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
   testWidgets('HANGED\'s rays cross no word, on the big cards or behind them', (
     tester,
   ) async {

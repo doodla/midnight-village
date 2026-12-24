@@ -49,6 +49,39 @@ double liftedOf(EndRevealDriver driver, int card) =>
     Motion.curve.transform(driver.at(RevealBeat.lift, card: card)) *
     (1 - Motion.curve.transform(driver.at(RevealBeat.drop, card: card)));
 
+/// Where a dead card is at this moment while it is up: its middle on the
+/// board, its width and how far it is turned.
+({Offset middle, double width, double turn}) _upAt(
+  EndRevealDriver driver,
+  EndCard card,
+) {
+  final reveal = driver.reveal!;
+  final box = reveal.up[card.id]!;
+  final big = reveal.bigAt(card.id, driver.now);
+  final up = liftedOf(driver, card.id);
+  // It leaves at its back's tilt and lands at its own.
+  final from = driver.at(RevealBeat.drop, card: card.id) > 0
+      ? card.angle
+      : backAngleOf(card);
+  return (
+    middle: Offset.lerp(box.center, big.center, up)!,
+    width: lerpDouble(box.width, big.width, up)!,
+    turn: lerpDouble(from, reveal.bigTurn[card.id]!, up)!,
+  );
+}
+
+/// What takes a card drawn at [from] to where it is now.
+Matrix4 _follow(EndRevealDriver driver, EndCard card, Rect from) {
+  final (:middle, :width, :turn) = _upAt(driver, card);
+  final by = middle - from.center;
+  return Matrix4.translationValues(by.dx, by.dy, 0)..multiply(
+    about(
+      from.size.center(Offset.zero),
+      scaled(width / from.width)..rotateZ(turn),
+    ),
+  );
+}
+
 /// A dead card's twin, drawn over the board while it is up, in a box of
 /// [EndReveal.up] (the card with its art filling it): it leaves its slot face
 /// down, grows to its place in the window ([EndReveal.bigAt]) and to a tilt of
@@ -79,23 +112,7 @@ class RevealHanged extends StatelessWidget {
       child: revealPaint(
         driver,
         opacity: () => driver.isUp(c.id) ? 1 - handOver(driver, c.id) : 0,
-        transform: (size) {
-          final up = liftedOf(driver, c.id);
-          final big = reveal.bigAt(c.id, driver.now);
-          // It leaves at its back's tilt and lands at its own.
-          final from = driver.at(RevealBeat.drop, card: c.id) > 0
-              ? c.angle
-              : backAngleOf(c);
-          final turn = lerpDouble(from, reveal.bigTurn[c.id]!, up)!;
-          final scale = lerpDouble(1, big.width / box.width, up)!;
-          return Matrix4.translationValues(
-            (big.center.dx - box.center.dx) * up,
-            (big.center.dy - box.center.dy) * up,
-            0,
-          )..multiply(
-            about(size.center(Offset.zero), scaled(scale)..rotateZ(turn)),
-          );
-        },
+        transform: (_) => _follow(driver, c, box),
         child: RevealTurn(
           driver: driver,
           value: () => driver.at(RevealBeat.turn, card: c.id),
@@ -177,8 +194,8 @@ class RevealHanged extends StatelessWidget {
 /// down across the lower part of the back, its force in rays out past the
 /// card's edge ([StampBurst]). It goes round with the card; by the time the
 /// card is on its edge it has slid down to hang under the card's foot, clear
-/// of the face and the role's name ([EndReveal.stamps]). It lifts off as the
-/// card is about to move.
+/// of the face and the role's name ([EndReveal.stamps]). As the card moves on,
+/// HANGED goes with it and fades; the rays are gone at once.
 class RevealStamp extends StatelessWidget {
   const RevealStamp({super.key, required this.driver, required this.card});
 
@@ -186,10 +203,8 @@ class RevealStamp extends StatelessWidget {
   final EndCard card;
 
   /// How large the stamp comes down from, a share of its size (less where the
-  /// card's part of the window is narrower), and how much larger it grows as
-  /// it lifts off.
+  /// card's part of the window is narrower).
   static const slamFrom = 1.5;
-  static const liftGrowth = 0.3;
 
   double _beat(RevealBeat kind) => driver.at(kind, card: card.id);
 
@@ -229,16 +244,15 @@ class RevealStamp extends StatelessWidget {
 
     // It lands hard: the landing's overshoot stops at its own size (its word
     // is never drawn smaller).
-    double larger() =>
-        math.max(
-          1.0,
-          lerpDouble(most, 1, Motion.land.transform(_beat(RevealBeat.stamp)))!,
-        ) *
-        (1 + _beat(RevealBeat.unstamp) * math.min(liftGrowth, most - 1));
+    double larger() => math.max(
+      1.0,
+      lerpDouble(most, 1, Motion.land.transform(_beat(RevealBeat.stamp)))!,
+    );
 
     return IgnorePointer(
-      child: Transform.rotate(
-        angle: tilt,
+      child: revealPaint(
+        driver,
+        transform: (_) => _follow(driver, card, big),
         child: revealPaint(
           driver,
           transform: _round,
@@ -248,7 +262,7 @@ class RevealStamp extends StatelessWidget {
               Positioned.fill(
                 child: revealPaint(
                   driver,
-                  opacity: _shown,
+                  opacity: () => _beat(RevealBeat.unstamp) > 0 ? 0 : _shown(),
                   child: Drawn(
                     DrawnKind.inkStamp,
                     child: CustomPaint(

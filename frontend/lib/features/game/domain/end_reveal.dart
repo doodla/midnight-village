@@ -48,7 +48,7 @@ enum RevealBeat {
   /// The cards already up move over for the friend the Hunter took.
   aside,
 
-  /// HANGED lifts off its card, which is about to move.
+  /// HANGED fades on its card, which is moving on.
   unstamp,
 
   /// The furled banner unrolls, once, its sentence whole.
