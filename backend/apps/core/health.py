@@ -18,7 +18,7 @@ a part that does not answer in time is ``"failed"`` and the answer does not wait
 The database part opens a fresh connection (never the request's), runs ``SELECT 1`` and
 closes it; the Redis part sends one ``PING`` on a fresh client. So a call costs one
 connection each and one Redis command, and writes nothing. It wakes a sleeping Neon
-compute, which is what the scheduled watch wants to know about (docs/dev/deploy-vercel.md,
+compute, which is what the watch wants to know about (docs/dev/deploy-vercel.md,
 "The watch between merges").
 """
 
