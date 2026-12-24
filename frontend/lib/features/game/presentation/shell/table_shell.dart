@@ -19,6 +19,7 @@ import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
+import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
@@ -64,6 +65,10 @@ import 'your_card_screen.dart';
 ///   data stands up on its frame from when it comes (04, 09 and the end
 ///   board once the frame is up, as [TableChanges.landed] says; before
 ///   that, and on the others, it comes in in place).
+/// - Night falls at once only for a deal this phone was there for
+///   ([DealHeard]). Told of a game late, it stays where it is (the opening,
+///   02, 03, the end board) until the game's `/me/` says its stage, and goes
+///   straight to that screen.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`), its
 ///   lantern out with "Try again" when that fetch fails (it is retried until
@@ -255,8 +260,7 @@ class _TableShellState extends ConsumerState<TableShell>
 
   @override
   Widget build(BuildContext context) {
-    final at = ref.watch(tableScreenProvider);
-    final shown = at.value;
+    final shown = _arrived(ref.watch(tableScreenProvider).value);
     switch (shown?.screen) {
       case AppScreen.table || AppScreen.deck || AppScreen.end:
         _dealt = true;
@@ -329,8 +333,13 @@ class _TableShellState extends ConsumerState<TableShell>
     // cannot reach). The waits above say it in their own frame.
     final offline =
         shown != null && ((game?.fetchFailing ?? false) || tableFailing);
+    // A night well on as this phone comes back to it does not fall again.
     PhaseChange changeBetween(_Stage from, _Stage to) =>
-        TableChanges.between(from.screen, to.screen, held: held);
+        to.screen == AppScreen.nightBoard &&
+            _fromTable(from.screen) &&
+            _missedDeal(gameId)
+        ? PhaseChange.crossfade
+        : TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
       children: [
         Positioned.fill(
@@ -389,6 +398,36 @@ class _TableShellState extends ConsumerState<TableShell>
     return _phone;
   }
 
+  /// The screen shown, as the last build had it.
+  TableScreen? _last;
+
+  bool _missedDeal(String? gameId) =>
+      gameId != null && !ref.read(dealHeardProvider).of(gameId);
+
+  /// The screen to show for the one the table names: that one, but for a game
+  /// it does not know the stage of ([TableScreen.stageKnown]), or a night from
+  /// 02, 03 or the end board whose deal this phone missed ([DealHeard]: the
+  /// look or a turn). The screen up then stays (the opening, with none yet)
+  /// until the game's `/me/` says where it is, or cannot be read.
+  TableScreen? _arrived(TableScreen? named) {
+    final gameId = named?.gameId;
+    if (gameId != null &&
+        _last?.gameId != gameId &&
+        (!named!.stageKnown ||
+            named.screen == AppScreen.nightBoard &&
+                _fromTable(_last?.screen) &&
+                _missedDeal(gameId))) {
+      final game = ref.watch(liveGameProvider(gameId));
+      if (!game.hasValue && !game.hasError) return _last;
+    }
+    return _last = named;
+  }
+
+  static bool _fromTable(AppScreen? screen) => switch (screen) {
+    AppScreen.table || AppScreen.deck || AppScreen.end => true,
+    _ => false,
+  };
+
   /// The screen for [shown], the key that says when it is another one, and
   /// whether it is held (its `/me/` loading: its own frame, waiting).
   (String, Widget, bool) _screen(
@@ -401,6 +440,7 @@ class _TableShellState extends ConsumerState<TableShell>
     // The player too: a `/debug` perspective switch is another phone, and
     // nothing of one player's screen (a reveal, picks) carries to the next.
     final key = '${shown.screen.name}|$gameId|${_phoneOf(game?.me.playerId)}';
+    final waitKey = '$key|wait';
     // A game screen is built only from a `/me/` of its own phase: when the
     // table names a later phase than the `/me/` held (it is being fetched),
     // the screen waits on its ground with nothing on it, never showing the
@@ -430,12 +470,17 @@ class _TableShellState extends ConsumerState<TableShell>
       AppScreen.yourCard || AppScreen.nightBoard
           when night == null &&
               gameId != null &&
-              (shown.screen == AppScreen.yourCard || _dealt) =>
+              (shown.screen == AppScreen.yourCard ||
+                  _dealt && !_missedDeal(gameId)) =>
         (
-          shown.screen == AppScreen.yourCard ? key : '$key|wait',
+          shown.screen == AppScreen.yourCard ? key : waitKey,
           CardWait(failing: failing, onRetry: onRetry),
           true,
         ),
+      // A game this phone missed the deal of, that cannot be read either.
+      AppScreen.nightBoard
+          when night == null && failing && (_dealt || !shown.stageKnown) =>
+        (waitKey, GameWait(failing: failing, onRetry: onRetry), false),
       AppScreen.yourCard || AppScreen.nightBoard when gameId != null => (
         // 05 and the board fade into each other too.
         '$key|${_boardOpen(night) ? 'board' : 'wait'}',

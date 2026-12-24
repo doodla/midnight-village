@@ -36,7 +36,7 @@ import asyncio
 import re
 from types import SimpleNamespace
 
-from app_words import keys_only, say, starts, whole
+from app_words import keys_only, ready_shows, say, starts, whole
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -110,11 +110,6 @@ FIRST_WINDOW = {"Doppelganger"}
 RESULT = "RoleSheetCopy.close"
 # The phone's touch that puts it away, timed: the talk comes as the finger lifts.
 AWAY = "night touch the result away -> talk"
-
-
-def ready_shows(table):
-    """04 and 08 once this phone alone is ready: a check and the count."""
-    return [say("CommonCopy.readyDone"), say("CommonCopy.progress", d=1, n=table.seats)]
 
 
 def night_shows():
@@ -281,6 +276,7 @@ async def game(run, t, tag, mine, table, guest=False):
             [look_first],
             screen=True,
         )
+    await t.all_open()
     await run.rest(f"{tag}: 04 your card")
     if film:
         await run.watch(f"{tag}: 04 its clock", 3)

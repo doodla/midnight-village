@@ -109,17 +109,24 @@ class LocalStepsNotifier extends _$LocalStepsNotifier {
 /// The screen to show, and the game it is of (null: no game).
 @immutable
 class TableScreen {
-  const TableScreen(this.screen, {this.gameId});
+  const TableScreen(this.screen, {this.gameId, this.stageKnown = true});
 
   final AppScreen screen;
   final String? gameId;
 
-  @override
-  bool operator ==(Object other) =>
-      other is TableScreen && other.screen == screen && other.gameId == gameId;
+  /// False: nothing has said yet which stage the game is at
+  /// ([MyTable.gamePhase]), so [screen] is no answer.
+  final bool stageKnown;
 
   @override
-  int get hashCode => Object.hash(screen, gameId);
+  bool operator ==(Object other) =>
+      other is TableScreen &&
+      other.screen == screen &&
+      other.gameId == gameId &&
+      other.stageKnown == stageKnown;
+
+  @override
+  int get hashCode => Object.hash(screen, gameId, stageKnown);
 
   @override
   String toString() => 'TableScreen(${screen.number}, $gameId)';
@@ -165,6 +172,8 @@ AsyncValue<TableScreen> tableScreen(Ref ref) {
     TableScreen(
       screenFor(TableView.fromMyTable(table), me: me, local: local),
       gameId: atGame ? gameId : null,
+      stageKnown:
+          !atGame || gameId == null || table.gamePhase != null || me != null,
     ),
   );
 }

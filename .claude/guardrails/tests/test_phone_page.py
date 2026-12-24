@@ -21,6 +21,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_server  # noqa: E402
 import page_probe  # noqa: E402
 from waits import BOUND  # noqa: E402
 
@@ -123,7 +124,8 @@ class Memory(unittest.TestCase):
 
 
 class Pages(unittest.TestCase):
-    def scripts(self, measuring):
+    def opened(self, measuring):
+        """(the page's scripts, what its context was asked for, what its session was)"""
         page = mock.AsyncMock()
         page.on = mock.Mock()
         ctx = mock.AsyncMock()
@@ -137,12 +139,28 @@ class Pages(unittest.TestCase):
             width=412, dpr=2.625, trace="", slow_at="", cpu=4, seeded=mock.AsyncMock()
         )
         asyncio.run(phone_frames.phone(browser, args, measuring))
-        return [c.args[0] for c in page.add_init_script.call_args_list]
+        scripts = [c.args[0] for c in page.add_init_script.call_args_list]
+        sent = dict(c.args for c in cdp.send.call_args_list if len(c.args) == 2)
+        return scripts, browser.new_context.call_args.kwargs, sent
 
     def test_both_passes_count_the_pictures_owed(self):
         for measuring in (False, True):
             with self.subTest(measuring=measuring):
-                self.assertTrue(page_probe.OWING in self.scripts(measuring))
+                self.assertTrue(page_probe.OWING in self.opened(measuring)[0])
+
+    def test_a_game_keeps_the_apps_worker_out_in_both_passes(self):
+        for measuring in (False, True):
+            with self.subTest(measuring=measuring):
+                asked = self.opened(measuring)[1]
+                self.assertEqual(asked.get("service_workers"), "block")
+
+    def test_the_games_network_is_the_file_servers(self):
+        net = app_server.PHONE
+        self.assertEqual((net["latency"], net["down"]), (150, 9e6 / 8))
+        self.assertIs(phone_frames.NET, net)
+        self.assertIs(app_server.NETS["phone"], net)
+        sent = self.opened(True)[2]["Network.emulateNetworkConditions"]
+        self.assertEqual(sent["uploadThroughput"], net["up"])
 
 
 if __name__ == "__main__":
