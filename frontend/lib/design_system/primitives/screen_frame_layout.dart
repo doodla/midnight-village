@@ -327,7 +327,7 @@ class _RenderAtFoot extends RenderBox
 }
 
 /// The top picture, its lower part fading into the ground.
-class _TopArt extends StatelessWidget {
+class _TopArt extends StatefulWidget {
   const _TopArt({
     required this.picture,
     required this.fadeTo,
@@ -345,7 +345,18 @@ class _TopArt extends StatelessWidget {
   final double fadeFrom;
 
   @override
+  State<_TopArt> createState() => _TopArtState();
+}
+
+class _TopArtState extends State<_TopArt> {
+  /// The picture is one in both its ways of thinning away: a plain wait's
+  /// stays when the paper screen lands in its frame.
+  final _picture = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
+    final _TopArt(:fadeTo, :fadeFrom, :veil) = widget;
+    final picture = KeyedSubtree(key: _picture, child: widget.picture);
     // Dressed up, the ground under the picture is the mood (a lit pool, a
     // vignette), never one flat colour: the picture's own paper thins away
     // into it, so no seam shows where the picture ends and the form lies on
@@ -364,26 +375,24 @@ class _TopArt extends StatelessWidget {
         ),
       );
     }
-    return _plain();
-  }
-
-  Widget _plain() => Stack(
-    fit: StackFit.expand,
-    children: [
-      picture,
-      if (veil > 0) ColoredBox(color: fadeTo.withValues(alpha: veil)),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [fadeFrom.clamp(0, 1), 1],
-            colors: [fadeTo.withValues(alpha: 0), fadeTo],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        picture,
+        if (veil > 0) ColoredBox(color: fadeTo.withValues(alpha: veil)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [fadeFrom.clamp(0, 1), 1],
+              colors: [fadeTo.withValues(alpha: 0), fadeTo],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// The screen's ground colour, [ink] of it, in its own paint.

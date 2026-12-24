@@ -562,12 +562,14 @@ class ScreenFrame extends StatelessWidget {
       backgroundColor: ink == null ? colors.ground : Colors.transparent,
       body: GroundScope(
         ground: ground,
-        child: light == null
-            ? stack
-            : PaperLight(
-                lean: Mood.leanOf(light, context.skin.mood),
-                child: stack,
-              ),
+        // Declared for a plain screen too (as it is above it): a wait whose
+        // paper screen lands in its frame keeps what is under here.
+        child: PaperLight(
+          lean: light == null
+              ? PaperLight.of(context)
+              : Mood.leanOf(light, context.skin.mood),
+          child: stack,
+        ),
       ),
     );
   }

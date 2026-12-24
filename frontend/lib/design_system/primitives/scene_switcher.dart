@@ -151,7 +151,7 @@ class _Run<T> {
   final T from;
   T to;
   final GlobalKey fromKey;
-  GlobalKey toKey;
+  final GlobalKey toKey;
   bool back;
 
   /// Its two screens, each told the other (a part that reshapes).
@@ -269,7 +269,6 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       run
         ..change = widget.landed?.call(run.change, widget.stage) ?? run.change
         ..to = widget.stage
-        ..toKey = GlobalKey()
         .._ticks.arrives();
       return;
     }

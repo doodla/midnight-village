@@ -460,7 +460,12 @@ class _TableShellState extends ConsumerState<TableShell>
       AppScreen.deck => (key, const DeckScreen(), false),
       AppScreen.yourCard when night != null && night.me.window == 0 => (
         key,
-        YourCardScreen(game: night, gameId: gameId!),
+        LookStage(
+          game: night,
+          gameId: gameId!,
+          failing: failing,
+          onRetry: onRetry,
+        ),
         false,
       ),
       // 04 while its `/me/` loads: its own frame, village and headline, so
@@ -474,7 +479,12 @@ class _TableShellState extends ConsumerState<TableShell>
                   _dealt && !_missedDeal(gameId)) =>
         (
           shown.screen == AppScreen.yourCard ? key : waitKey,
-          CardWait(failing: failing, onRetry: onRetry),
+          LookStage(
+            game: null,
+            gameId: gameId,
+            failing: failing,
+            onRetry: onRetry,
+          ),
           true,
         ),
       // A game this phone missed the deal of, that cannot be read either.
