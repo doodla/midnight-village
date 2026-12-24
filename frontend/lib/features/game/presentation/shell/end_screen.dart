@@ -63,8 +63,9 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, stepped back from, or on a tap on "Play again",
 ///   the phone goes to 02. That tap sends no mark (there is none to set any
-///   more); it only reads where the phone sits. A deal first takes the phone
-///   into the new game, as on any board.
+///   more); it only reads where the phone sits. A guest marked since it was
+///   opened does not stay: they go to 02 with the host. A deal first takes
+///   the phone into the new game, as on any board.
 /// - Until the results arrive: the board's own picture over it and the
 ///   wait hung below it, its lantern out while their fetch is failing
 ///   ([EndWaiting]); the board stands up there when they come.
@@ -88,8 +89,8 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   bool? _markLost;
 
   /// The steps as they were at the guest's last tap on "Play again": What
-  /// happened opened since then is the later wish, and that tap's refusal
-  /// does not close it.
+  /// happened opened since then is the later wish, and that tap does not
+  /// close it.
   StepRecord? _markedAt;
 
   /// Whether this board plays its reveal: asked of the latch once, the first
@@ -182,13 +183,30 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       final stands = await ref
           .read(liveGameProvider(widget.gameId).notifier)
           .setAgain(again);
-      if (stands || !mounted) return;
-      if (identical(_markedAt, ref.read(localStepsProvider)) &&
-          !_pending.busy) {
-        _story(open: false);
-      }
+      if (!stands) _endStory();
     } catch (_) {
       if (mounted) setState(() => _markLost = again);
+    }
+  }
+
+  /// Ends What happened for a guest whose last wish was "Play again": not
+  /// when it was opened since that tap, nor while a Leave is on its way.
+  void _endStory() {
+    if (!mounted || _pending.busy) return;
+    if (!identical(_markedAt, ref.read(localStepsProvider))) return;
+    _story(open: false);
+  }
+
+  static bool _marked(AsyncValue<LiveGame> game) => switch (game.value) {
+    final game? => game.marksFor(game.me.playerId).marked(game.me.playerId),
+    null => false,
+  };
+
+  /// The table waits again and this phone's mark is on, whichever came last:
+  /// on to the table with the host.
+  void _goWithHost() {
+    if (_newGame && _marked(ref.read(liveGameProvider(widget.gameId)))) {
+      _endStory();
     }
   }
 
@@ -219,6 +237,14 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       ref.listen(lobbyProvider(game.me.lobbyCode), (_, _) {});
     }
     ref.listen<TableSending?>(tableSendingsProvider, _goesAgain);
+    ref.listen(
+      myTableProvider.select((t) => t.value?.waitsAfter(widget.gameId)),
+      (_, _) => _goWithHost(),
+    );
+    ref.listen(
+      liveGameProvider(widget.gameId).select(_marked),
+      (_, _) => _goWithHost(),
+    );
     final outcome = game?.outcome;
     if (game == null || outcome == null) {
       return EndWaiting(failing: game?.outcomeFailing ?? false);

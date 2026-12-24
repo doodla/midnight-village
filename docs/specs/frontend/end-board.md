@@ -143,7 +143,9 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 ### The host plays again while a guest's What happened plays
 
-- **The guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` in place of the step's
+- **A guest who said "Play again" there goes to the table (02) with the host,** with no other tap. Said before they
+  opened What happened, or taken back, does not count: the later wish wins.
+- **Any other guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` in place of the step's
   line, until the next step or a step back.
 - **One tap on "Play again" (or "Go again") then takes them to the table (02),** also when the tap came just before
   the news.
