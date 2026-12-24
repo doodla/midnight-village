@@ -13,7 +13,7 @@ table reopen (`lobby_update`, status `waiting`). Then all leave, and the last
 one out deletes the table and its game. On a failure the lengths are short so
 the game ends by its own timers, and leaving is tried until the server lets go.
 
-With `timers` (the live checks) nobody touches the game instead: one guest
+With `timers` (a game of its own) nobody touches the game instead: one guest
 listens on the game's socket, and every stage must end by itself within LATE seconds of
 its length, which nothing but the server's timers does so soon.
 

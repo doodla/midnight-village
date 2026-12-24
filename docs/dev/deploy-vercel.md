@@ -190,7 +190,7 @@ Android browser only. It is not a required check; a failed build leaves the prev
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
 docstring lists the steps) moves the live branches, waits for both builds to serve the merged
 commit, then plays a real Start, Join, deal and restart against the live addresses with no
-account (nobody plays that game: every stage must end by its timer), and every guest leaves at the end.
+account, and a second game that nobody plays: its stages must end by their timers. Every guest leaves at the end.
 **How long it took** (`--timings`, `tool/deployed_timing.py`): every request of this step is timed over a connection kept open,
 and each read is repeated five times and the settings change three.
 The run's summary on GitHub shows a table per kind of request: the caller's time (first, median, worst)
@@ -201,7 +201,7 @@ The same numbers are kept 30 days as the run's `deployed-timings` file, to compa
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
 The database and Redis are asked twice, seconds apart, before that step is red (`tool/deployed_deep.py`); red, it
 says why the database failed: `slow` (no connection in time), `slow_query` (connected, no answer in time), `refused` or `error`.
-It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
+It leaves eight guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
 The run also says which changes the release carried, which went live before it without a passed
 check, and the one command that undoes it.
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
@@ -228,10 +228,11 @@ back (GitHub and the Bash guard refuse it).
 ## The watch between merges
 
 "Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge, moving nothing, once a day at
-most: not after a day in which that check passed itself. A look wakes the sleeping database for about 6 minutes (one
-of play, five until Neon sleeps): 3 hours a month at most. Nothing else of ours may wake the live server on a clock.
+most: not when the newest release's check passed in the last 24 hours and no alarm is open. A look wakes the
+sleeping database for about 6 minutes (one of play, five until Neon sleeps): 3 hours a month at most. Nothing else of
+ours may wake the live server on a clock.
 It fails twice, 2 minutes apart: one issue, "the live game may be down", names the part; still down at the next
-watch, or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
+look (a day later), or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
 Failed once: a line on the closed issue "live watch: hiccups". It does not prove the phone's side of an event or a
 night action.
 

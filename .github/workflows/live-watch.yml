@@ -1,14 +1,14 @@
 # The watch between merges: is the live game working right now?
 #
-# Once a day at most, for a look wakes a database that sleeps when nobody plays: a day in
-# which a release's own check passed is not looked at again (that pass counts as this
-# one's), and a day GitHub leaves out is left out. Nothing else of ours may wake the live
-# server on a clock. By hand ("Run workflow") it always looks.
+# Once a day at most, for a look wakes a database that sleeps when nobody plays: not when
+# the newest release's own check passed in the last 24 hours and no alarm is open. Then
+# nothing is looked at and nothing said. A day GitHub leaves out is left out. Nothing else
+# of ours may wake the live server on a clock. By hand ("Run workflow") it always looks.
 #
 # A look is the same live-game check as the release job's, without moving anything: the
 # server reaches its database and Redis (`/api/health/?deep=1`), the app and its server, a
-# real Start and Join, a deal and a restart heard on the socket, and a game whose stages end
-# by their timers. When it fails it looks once more two minutes later. Failed twice: a red
+# real Start and Join, a game with its deal and restart heard on the socket, and one that
+# nobody plays, whose stages must end by the server's timers. When it fails it looks once more two minutes later. Failed twice: a red
 # run, and the second job opens the one issue "the live game may be down"
 # (tool/live_watch.py says who is told when, and closes it).
 #
@@ -47,13 +47,15 @@ jobs:
   watch:
     name: Live game works right now
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     if: github.ref == 'refs/heads/main' || inputs.rehearse
     permissions:
       contents: read
-      actions: read  # whether a release's check passed today
+      actions: read  # how the newest release's check ended
+      issues: read  # whether an alarm is open
     outputs:
-      verdict: ${{ steps.look.outputs.verdict || (steps.release.outputs.passed > 0 && 'ok' || '') }}
+      due: ${{ steps.ask.outputs.due }}
+      verdict: ${{ steps.look.outputs.verdict }}
       parts: ${{ steps.look.outputs.parts }}
 
     steps:
@@ -67,24 +69,21 @@ jobs:
         with:
           version: "0.13.12"
 
-      # No answer counts as none: then it looks.
-      - name: How many releases' own live checks passed in the last 24 hours?
-        id: release
+      - name: Is a look due? (only a sure "no" skips it)
+        id: ask
         if: github.event_name == 'schedule'
+        timeout-minutes: 3
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          since=$(date -u -d '24 hours ago' +%FT%TZ)
-          runs="repos/$GITHUB_REPOSITORY/actions/workflows/deployed-check.yml/runs"
-          passed=$(gh api "$runs?branch=main&status=success&created=%3E%3D$since&per_page=1" --jq .total_count) || passed=0
-          echo "passed=$passed" | tee -a "$GITHUB_OUTPUT"
+        run: uv run tool/live_watch.py ask
 
       - name: Its database and Redis, Start, Join and a deal heard on the live game
         id: look
-        if: ${{ !(steps.release.outputs.passed > 0) }}
+        if: steps.ask.outputs.due != 'no'
         # Below the job's: a step past its limit is a failure and is told, a job past its
-        # own is not. Two looks at a crawling server take up to 39 minutes.
-        timeout-minutes: 41
+        # own is not. Two looks at a crawling server may take most of an hour.
+        timeout-minutes: 58
         env:
           PYTHONUNBUFFERED: "1"
           REHEARSE: ${{ inputs.rehearse }}
@@ -96,7 +95,7 @@ jobs:
     name: Say so in one issue, or take it back
     needs: watch
     # 'cancelled' alone is a job past its limit; a run stopped by hand is cancelled()
-    if: ${{ !cancelled() && needs.watch.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.watch.result != 'skipped' && needs.watch.outputs.due != 'no' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10  # GitHub may be slow: every call has 30 s, three times
     permissions:

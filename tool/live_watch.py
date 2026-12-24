@@ -5,6 +5,9 @@
 # ///
 """The watch between merges (.github/workflows/live-watch.yml): looks, and says so.
 
+`ask` (the daily start only) answers whether a look is due: not when the newest release's
+own check passed in the last DAY and no alarm is open. Then the run says nothing at all.
+
 `look` runs the live-game check (tool/deployed_check.py, deep, with sockets). When it
 fails it waits PAUSE seconds and runs it once more. The verdict: `ok`; `hiccup` (failed,
 then passed); `down` (failed twice, a red run). It hands on the verdict and which parts
@@ -17,14 +20,14 @@ failed, in the words of PARTS only.
 - the second look passed, or the first: closes it;
 - a hiccup: a line in the text of the closed issue "live watch: hiccups" (a changed text
   notifies nobody). It can be a real fault that comes and goes, so it is kept, not dropped.
-A day in which a release's own check passed is not looked at: the workflow says `ok`.
 The issues are public: they hold the parts' words, a time and the run's address, never
 what a server answered.
 
 `--rehearse <verdict>` touches no live address, uses issues of its own ("rehearsal: ...")
 and puts nobody on them.
 
-usage: tool/live_watch.py look --api <origin> --app <origin> [--rehearse ok|hiccup|down]
+usage: tool/live_watch.py ask    (reads the job's environment; needs `gh`)
+       tool/live_watch.py look --api <origin> --app <origin> [--rehearse ok|hiccup|down]
        tool/live_watch.py say [--rehearse ...]   (reads the job's environment; needs `gh`)
 """
 
@@ -36,12 +39,13 @@ import signal
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path
 
+DAY = timedelta(hours=24)
 PAUSE = 120  # seconds between the two looks: a sleeping database is awake by then
 TRIES = 3  # of each call to GitHub, ten seconds apart
 ANSWER = 30  # seconds one such call may take
@@ -61,6 +65,7 @@ PARTS = {
     "the app and its server": "the app",
     "Start and Join": "Start and Join",
     "a deal and a restart are heard on the socket": "a deal heard on the socket",
+    "a game goes on by itself": "a deal heard on the socket",  # or TIMERS
 }
 DEEP = "its database and Redis answer"
 OWNERS = {
@@ -180,6 +185,22 @@ class GitHub:
         )
 
 
+def due(github, now: datetime) -> bool:
+    """Not when the newest release check to finish passed under a DAY ago and no alarm is
+    open: only a look may take an alarm back."""
+    runs = github.call(
+        f"repos/{github.repo}/actions/workflows/deployed-check.yml/runs"
+        "?branch=main&status=completed&per_page=50"
+    )["workflow_runs"]
+    newest = next((r for r in runs if r["conclusion"] != "cancelled"), None)
+    return (
+        newest is None
+        or newest["conclusion"] != "success"
+        or now - datetime.fromisoformat(newest["created_at"]) >= DAY
+        or github.find(DOWN, "open") is not None
+    )
+
+
 def keep_line(github, title: str, line: str) -> None:
     """`line` on top of the closed standing issue, made the first time."""
     issue = github.find(title, "all")
@@ -245,7 +266,7 @@ REHEARSED = {
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    p.add_argument("what", choices=("look", "say"))
+    p.add_argument("what", choices=("ask", "look", "say"))
     p.add_argument("--api")
     p.add_argument("--app")
     p.add_argument("--rehearse", choices=("", *REHEARSED), default="")
@@ -276,6 +297,12 @@ def main(argv=None) -> int:
         return 1 if verdict == "down" else 0
     env = os.environ
     github = GitHub(env["GITHUB_REPOSITORY"])
+    if args.what == "ask":
+        answer = "yes" if due(github, datetime.now(UTC)) else "no"
+        print(f"a look is due: {answer}")
+        with open(env["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"due={answer}\n")
+        return 0
     verdict, parts = heard(env["RESULT"], env["VERDICT"], env["PARTS"])
     repo, run = env["GITHUB_REPOSITORY"], env["GITHUB_RUN_ID"]
     url = f"{env['GITHUB_SERVER_URL']}/{repo}/actions/runs/{run}"

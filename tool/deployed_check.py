@@ -24,14 +24,15 @@ hand. It uses only public addresses (no Vercel, database or Redis account):
 5. with `--sockets` (GitHub passes it): three guests sit at a table, two listen on
    its socket, the host deals, plays the game through and plays again, and both
    must hear the deal and the restart within seconds (tool/deployed_sockets.py).
-   The deal and a restart reach the other phones no other way;
+   The deal and a restart reach the other phones no other way. With `--timers` a second
+   such game is dealt that nobody plays: every stage must end by the server's timer;
    With `--timings <file>` this step's requests are timed (tool/deployed_timing.py):
    a report, it never fails the check;
 6. everyone leaves, always, even when a step failed or its answer was lost: each
    guest asks the server where it sits and leaves that table (the last one out
    deletes it). What stays behind: two guest accounts named `Deploy check A` and
-   `Deploy check B`, and with `--sockets` three more (`A`, `B`, `C`); its two
-   listeners count in "N at tables" for the seconds their sockets are open.
+   `Deploy check B`, and per game three more (`A`, `B`, `C`); its two listeners count in
+   "N at tables" for the seconds their sockets are open.
 
 Every answer must be JSON with the expected status: a page of HTML where JSON
 belongs (what a broken rewrite serves) fails the step that met it.
@@ -509,9 +510,12 @@ def run(
         steps.append(
             (
                 "a deal and a restart are heard on the socket",
-                lambda: deal_is_heard(api, origin=app, timings=timings, timers=timers),
+                lambda: deal_is_heard(api, origin=app, timings=timings),
             )
         )
+    if timers:
+        by_itself = lambda: deal_is_heard(api, origin=app, timers=True)  # noqa: E731
+        steps.append(("a game goes on by itself", by_itself))
     failures = []
     for name, step in steps:
         began = time.monotonic()
@@ -570,7 +574,7 @@ def main(argv=None):
     p.add_argument(
         "--timers",
         action="store_true",
-        help="with --sockets: that game must end by the server's own timers",
+        help="also deal a game nobody plays: it must end by the server's own timers",
     )
     args = p.parse_args(argv)
     failures = run(

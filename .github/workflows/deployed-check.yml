@@ -11,7 +11,8 @@
 #    If the gate itself is broken: "Run workflow" on main with skip_waits ticked (the
 #    two waits are skipped, loudly; forward-only and the floor still hold).
 # 2. tool/deployed_check.py waits until each live address serves the commit its
-#    branch holds, then does a real Start and Join through the deployed routing.
+#    branch holds, then does a real Start and Join through the deployed routing, plays a
+#    game, and deals one that nobody plays: its stages must end by the server's timers.
 #    A red run here means players may be looking at a broken game: read the failed
 #    step's line in the log (docs/dev/deploy-vercel.md, "The check after each merge").
 #
@@ -87,7 +88,7 @@ jobs:
           SKIP_WAITS: ${{ inputs.skip_waits && '--skip-waits' || '' }}
         run: uv run tool/promote_live.py --api "$API_ORIGIN" $SKIP_WAITS
 
-      - name: Wait for each side's build, then Start, Join and a deal heard on the live game
+      - name: Wait for each side's build, then Start, Join and two games on the live server
         run: >
           uv run tool/deployed_check.py
           --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"
