@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'primary_button.dart';
 import 'screen_frame.dart';
+import 'square_foot.dart';
 
 /// What stands at the foot of every screen: its one big button (and what
 /// belongs to it) over the middle [share] of the phone's width, so the corner
@@ -29,6 +31,18 @@ class FootRow extends StatelessWidget {
   /// The button's width on this phone.
   static double widthOf(BuildContext context) =>
       share * math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth);
+
+  /// How far a piece standing [over] a large button must be lifted to clear the
+  /// opener in the corner, in a foot that ends [end] from the safe bottom: the
+  /// opener ends at [SquareFoot.edge] on every screen, the end board's foot
+  /// lower on a low phone.
+  static double clearOfCorner({required double over, required double end}) =>
+      math.max(
+        0,
+        SquareFoot.edge +
+            Sizes.finger -
+            (end + ButtonSize.large.primaryHeight + over),
+      );
 
   @override
   Widget build(BuildContext context) => UntilFootTaken(

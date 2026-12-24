@@ -13,7 +13,6 @@ import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/death_mark.dart';
-import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
@@ -106,14 +105,13 @@ class EndFootBand extends StatelessWidget {
   /// game is not said twice (its room is kept, so the board stays put).
   final bool newGame;
 
-  static double _topAir(double screenHeight) =>
+  static double _air(double screenHeight) =>
       lerpDouble(Space.sm, Space.lgPlus, EndMetrics.tallness(screenHeight))!;
 
   /// How much taller the foot is for [own]: what the board's window gets
   /// back while the night plays on a board that scrolls.
-  static double lineCost(OwnLine? own, double screenHeight) => own == null
-      ? 0
-      : Space.xxs + own.height + Space.xs - _topAir(screenHeight);
+  static double lineCost(OwnLine? own, double screenHeight) =>
+      own == null ? 0 : Space.xxs + own.height + Space.xs - _air(screenHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -126,14 +124,11 @@ class EndFootBand extends StatelessWidget {
   }
 
   Widget _band(BuildContext context, OwnLine? own) {
-    final tall = EndMetrics.tallness(screenHeight);
-    double air(double short, double tallAir) =>
-        lerpDouble(short, tallAir, tall)!;
     // The line lies close under the lip: the board gives up no more for it.
-    final top = own == null ? _topAir(screenHeight) : Space.xxs;
-    final between = air(Space.sm, Space.md);
-    // On the line every foot ends on, the settings' cog's too.
-    final bottom = SquareFoot.edge + MediaQuery.paddingOf(context).bottom;
+    final top = own == null ? _air(screenHeight) : Space.xxs;
+    final tall = EndMetrics.tallness(screenHeight);
+    final between = lerpDouble(Space.sm, Space.md, tall)!;
+    final bottom = _air(screenHeight) + MediaQuery.paddingOf(context).bottom;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -202,8 +197,11 @@ class EndFootBand extends StatelessWidget {
       _scrapWidth(context, day),
       _scrapWidth(context, nightBackOf(day)),
     );
-    Widget scrap(Words label) => Transform.rotate(
-      angle: _whatHappenedTurn,
+    final lift = FootRow.clearOfCorner(over: between, end: _air(screenHeight));
+    Widget scrap(Words label) => Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.translationValues(0, -lift, 0)
+        ..rotateZ(_whatHappenedTurn),
       child: NightScrap(day: label, width: wide(label), onTap: onWhatHappened),
     );
     const one = EndCopy.whatHappened, two = EndCopy.whatHappenedTwoLines;

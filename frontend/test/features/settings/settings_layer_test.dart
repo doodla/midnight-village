@@ -185,7 +185,10 @@ void main() {
           final close = tester.getRect(_close);
           expect(_buttons(tester), [close], reason: 'one button, Close');
           expect(close.left - cog.right, greaterThanOrEqualTo(15.9));
-          expect(close.bottom, closeTo(own.bottom, 0.1), reason: 'on one line');
+          // The end board's foot ends lower on a low phone: its cards need it.
+          if (screen != AppScreen.end) {
+            expect(close.bottom, closeTo(own.bottom, 0.1), reason: 'one line');
+          }
           expect(
             find.text(CommonCopy.leave).hitTestable(),
             findsNothing,
