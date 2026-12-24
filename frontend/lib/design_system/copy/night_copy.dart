@@ -52,6 +52,7 @@ abstract final class NightCopy {
   /// In the button's place on a board with nothing to choose (a sleeper's:
   /// spec section 8); quiet, with the done tick, never a thing to press.
   static const nothingToDo = Words._('Nothing to do');
+  static const lookAtCard = Words._('Look at your card');
 
   // The face of "You": what this prompt asks of the player.
   static const noChoice = Words._('Nothing to do tonight.');

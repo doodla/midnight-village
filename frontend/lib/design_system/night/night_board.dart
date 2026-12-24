@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
+import '../faces/reading_time.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
@@ -202,6 +203,31 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   var _opened = false;
 
+  /// A tap on "You" shows it for its reading time, on a board that asks
+  /// nothing (on one that asks, a tap picks). It keeps no board up.
+  @override
+  var _peeked = false;
+  Timer? _covers;
+
+  /// The player looked at their card on this board: it asks no more.
+  @override
+  var _looked = false;
+
+  @override
+  void _looks() {
+    if (!_looked) setState(() => _looked = true);
+  }
+
+  void _peek() {
+    setState(() => _peeked = _looked = true);
+    _covers?.cancel();
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _covers = Timer(
+      widget.face.readingTime(MediaQuery.textScalerOf(context)),
+      _putAway,
+    );
+  }
+
   /// A finger came down on the result while it was up: the board keeps until
   /// it lifts, so the dawn comes after the touch, not under the finger.
   var _lifting = false;
@@ -265,7 +291,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _putAway() {
-    if (_opened) setState(() => _opened = false);
+    _covers?.cancel();
+    if (mounted && (_opened || _peeked)) {
+      setState(() => _opened = _peeked = false);
+    }
   }
 
   void _fingerDown() {
@@ -279,6 +308,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void dispose() {
     widget.link?.taken.removeListener(_putAway);
+    _covers?.cancel();
     _replay.dispose();
     super.dispose();
   }
@@ -286,6 +316,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void _tap(NightPick pick) {
     if (widget.prompt.sleeps) {
+      if (pick is SelfPick) return _peek();
       setState(() => _fidgets[pick] = ++_taps);
       return;
     }
@@ -322,6 +353,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   Widget _button() {
     if (widget.prompt.sleeps) {
+      if (!_looked) {
+        return PrimaryButton(label: NightCopy.lookAtCard, onPressed: _peek);
+      }
       return const PrimaryButton.done(label: NightCopy.nothingToDo);
     }
     if (_chosen) return const PrimaryButton.done(label: NightCopy.chosen);

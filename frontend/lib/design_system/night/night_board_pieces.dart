@@ -9,6 +9,9 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
   abstract List<NightPick> _picks;
   bool get _opened;
+  bool get _peeked;
+  bool get _looked;
+  void _looks();
   GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
@@ -18,13 +21,13 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   /// takes the first touch (and Back) and puts it away. The board keeps its
   /// place in the tree either way, so opening rebuilds nothing of it.
   Widget _withResult(Widget board) => BackHandler(
-    open: _opened,
+    open: _opened || _peeked,
     onBack: _putAway,
     child: Stack(
       fit: StackFit.expand,
       children: [
         board,
-        if (_opened)
+        if (_opened || _peeked)
           Positioned.fill(
             child: UntilTouched(
               child: Semantics(
@@ -306,7 +309,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       clearOf: widget.became || widget.face.pages.first.told != null
           ? _clock
           : null,
-      open: _opened,
+      open: _opened || _peeked,
+      onRevealed: _looks,
       faceKey: widget.link?.face,
       onRevealChanged: (shown) {
         if (!shown) _putAway();
@@ -340,6 +344,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 owner: seat.token,
                 selected: _picks.contains(const SelfPick()),
                 teaching: teaching,
+                asks: !_looked,
                 onTap: pick,
               ),
             ),

@@ -14,6 +14,7 @@ import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
+import 'package:midnight_village/design_system/teach/lifted_edge.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -47,7 +48,7 @@ const _label = String.fromEnvironment(
 /// One frame every this many milliseconds: a 60 Hz phone's frame.
 const _step = Duration(milliseconds: 17);
 
-const _width = 390.0;
+const _width = 411.0;
 const _height = 844.0;
 const _ratio = 2.0;
 
@@ -231,6 +232,58 @@ void main() {
     debugDisableShadows = true;
     await s.close(tester);
   });
+
+  for (final role in ['werewolf_pack', 'mason', 'villager', 'minion']) {
+    testWidgets('asks $role: the own card lifts its edge, a tap shows it, it '
+        'covers', (tester) async {
+      await _phone(tester);
+      debugDisableShadows = false;
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_$role'),
+        learned: const {Cue.hold, Cue.nightChoose},
+      );
+      await s.settle(tester);
+      await _loadPictures(tester);
+      final film = _Film('asks-$role');
+      final whole = role == 'werewolf_pack';
+      if (whole) {
+        for (
+          var i = 0;
+          i < 400 && find.byType(LiftedEdge).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.pump(_step);
+        }
+        await film.run(tester, const Duration(milliseconds: 3000), 'asks');
+      } else {
+        for (var i = 0; i < 75; i++) {
+          await tester.pump(_step);
+        }
+        await film.frame(tester, 'asks');
+      }
+      final you = tester.getCenter(find.byType(PrimaryButton).last);
+      final finger = await tester.startGesture(you);
+      if (!whole) {
+        await tester.pump(_step);
+        await finger.up();
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(_step);
+        }
+        await _loadPictures(tester);
+        await tester.pump(_step);
+        await film.frame(tester, 'shown');
+      } else {
+        await film.run(tester, const Duration(milliseconds: 85), 'down');
+        await finger.up();
+        await film.run(tester, const Duration(milliseconds: 340), 'shown');
+        await film.run(tester, const Duration(milliseconds: 4500), 'shown');
+        await film.run(tester, const Duration(milliseconds: 500), 'covered');
+      }
+      debugDisableShadows = true;
+      await s.close(tester);
+    });
+  }
 }
 
 final _seconds = ValueNotifier<int>(30);
