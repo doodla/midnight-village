@@ -45,7 +45,6 @@ class EndRevealDriver {
     return r == null ? Duration.zero : r.total * clock.value;
   }
 
-  /// Where the board stands in the reveal now.
   Duration get now => still ? reveal?.stillAt(played) ?? Duration.zero : played;
 
   /// How far [kind] is now (0 before the board is planned).

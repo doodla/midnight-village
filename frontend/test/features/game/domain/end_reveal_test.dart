@@ -21,7 +21,6 @@ int ms(Duration d) => d.inMilliseconds;
 EndReveal revealFor(String sample, {Size screen = endPhone}) =>
     revealOf(endPlan(endSamples[sample]!, screen: screen));
 
-/// When the last card is face up.
 Duration allUpOf(EndReveal r) =>
     r.all(RevealBeat.turn).map((s) => s.end).reduce((a, b) => a > b ? a : b);
 
@@ -252,7 +251,6 @@ void main() {
     expect(beats(RevealBeat.drop), matches(r'^drop #\d+ 1500\+260$'));
     expect(r.knocks.map(ms), [700]);
     expect(r.thud, isTrue);
-    // The rows turn one after the other, the middle cards with the last.
     final rows = {
       for (final s in r.all(RevealBeat.turn))
         if (s.row != null) s.row!: ms(s.start),

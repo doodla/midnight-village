@@ -175,7 +175,6 @@ Rect _around(WidgetTester tester, Finder f) {
   );
 }
 
-/// Where the twin of [id] is on the screen.
 Rect _twinRect(WidgetTester tester, int id) => _around(
   tester,
   find
