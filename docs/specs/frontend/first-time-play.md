@@ -373,9 +373,12 @@ the Doppelganger; no sound or vibration at night.
 - **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it).
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
-- **A phone with nothing to choose** is asked nothing (playtest, 20 November 2026: "Choose a card" contradicted
-  "Night: Sleep."): its board says the village sleeps, a tap lifts a card and lets it settle, nothing is sent, no
-  button. A window waits only for phones WITH a choice.
+- **A phone with nothing to choose** is asked one thing, the same whatever the role: to look at its own card
+  (`CommonCopy.seeYourCard`, December 2026: Werewolves met their partner only in the morning). The card lifts its lower
+  edge once, once more if nobody looks, then never. A tap on the card or the button shows it: one height for every
+  sleeper, covered at a tap or after its reading time, kept by a resting finger, open again at will. The foot is empty
+  meanwhile, then `NightCopy.nothingToDo`. Nothing is sent and nobody waits for it: a window waits only for phones
+  WITH a choice.
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.

@@ -11,6 +11,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 
 import '../test/helpers/component_sheet.dart' show holdDown;
@@ -161,9 +162,26 @@ Future<void> pumpNightBoard(WidgetTester tester, {double textScale = 1}) =>
     );
 
 /// 06 on a phone with nothing to choose (Esme, the Villager): the village
-/// sleeps, "Nothing to do" quiet in the button's place.
+/// sleeps, and is asked once to look at their own card.
 Future<void> pumpNightSleeper(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_villager'));
+
+/// The same, their card held.
+Future<void> pumpNightSleeperHeld(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  await _holdYou(tester);
+}
+
+/// The same, once they have looked: "Nothing to do" in the button's place.
+Future<void> pumpNightSleeperLooked(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  final you = find.byType(OwnNightCard);
+  if (you.evaluate().isEmpty) return;
+  final finger = await holdDown(tester, you);
+  await finger.up();
+  await tester.pump();
+  await tester.pump();
+}
 
 /// 06 with Cleo picked: "See Cleo".
 Future<void> pumpNightPicked(WidgetTester tester) async {

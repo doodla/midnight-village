@@ -35,7 +35,9 @@ const _becameTold = [
   RoleId.werewolf,
   RoleId.mason,
 ];
-const _asleep = 'nothing to do tonight: the board waits for the day';
+const _asleep =
+    'their card shows, or was looked at: nothing more to do tonight, the board '
+    'waits for the day';
 
 /// Screen 06's states (one file per screen, so two screens' work never
 /// meets in one file). In the gallery's order within the screen.
@@ -55,7 +57,10 @@ final _pages06 = <ScreenEntry>[
   }),
   ..._rebuilt('06-night-board', '06-night-action.png', {
     '': pumpNightBoard,
-    '-sleeper': const _NoMain(_asleep, pumpNightSleeper),
+    '-sleeper': pumpNightSleeper,
+    '-sleeper-x1.6': const _AtText(1.6, pumpNightSleeper),
+    '-sleeper-held': const _NoMain(_asleep, pumpNightSleeperHeld),
+    '-sleeper-looked': const _NoMain(_asleep, pumpNightSleeperLooked),
     '-picked': pumpNightPicked,
     '-seer-center': pumpNightSeerCenter,
     '-robber': (tester) => pumpNightAs(tester, 'me_choose_prompt_robber'),
@@ -70,24 +75,15 @@ final _pages06 = <ScreenEntry>[
     '-robber-chosen': const _NoMain(_done, pumpNightRobberChosen),
     '-follow-up': (tester) => pumpBecame(tester, RoleId.seer),
     for (final role in _becameAsleep)
-      '-became-${role.name}': _NoMain(
-        _asleep,
-        (tester) => pumpBecame(tester, role),
-      ),
+      '-became-${role.name}': (tester) => pumpBecame(tester, role),
     '-became-drunk': (tester) => pumpBecame(tester, RoleId.drunk),
     for (final some in ['one', 'none'])
-      '-became-minion-$some': _NoMain(
-        _asleep,
-        (tester) => pumpBecameMinion(tester, 'doppelganger-minion-$some'),
-      ),
-    '-became-werewolf-timed-out': _NoMain(
-      _asleep,
-      (tester) => pumpBecameTimedOut(tester, RoleId.werewolf),
-    ),
-    '-became-minion-10-long': _NoMain(
-      _asleep,
-      (tester) => pumpBecameTenLong(tester, RoleId.minion),
-    ),
+      '-became-minion-$some': (tester) =>
+          pumpBecameMinion(tester, 'doppelganger-minion-$some'),
+    '-became-werewolf-timed-out': (tester) =>
+        pumpBecameTimedOut(tester, RoleId.werewolf),
+    '-became-minion-10-long': (tester) =>
+        pumpBecameTenLong(tester, RoleId.minion),
     for (final role in _becameTold)
       '-became-${role.name}-held': _NoMain(
         _asleep,

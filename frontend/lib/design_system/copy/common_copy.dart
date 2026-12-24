@@ -16,6 +16,9 @@ abstract final class CommonCopy {
   /// "1 of 5" on 04 read as cards, not players).
   static const progress = Template('{d} of {n} ready');
 
+  /// The deal's timer (03) and a sleeper's button (06).
+  static const seeYourCard = Words._('See your card');
+
   /// Night and dawn share the title (05, 06).
   static const nightTitle = Words._('The village sleeps');
 
