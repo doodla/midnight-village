@@ -40,6 +40,7 @@ import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
 import 'end_reveal.dart';
+import 'end_reveal_stage.dart';
 import '../shell/table_changes.dart' show TableChanges;
 
 part 'end_board_sky.dart';
@@ -54,7 +55,7 @@ part 'end_board_sky.dart';
 /// measures the words, gives the plan the room there is, and draws it. When
 /// the board is taller than its window it scrolls between the fixed banner
 /// (the roof its eave) and the fixed foot, opening where the hanged are in
-/// view. No motion: the reveal and "What happened" are other pieces.
+/// view.
 ///
 /// Built from the results alone (what this phone's player may see is exactly
 /// what the results body gives), who this phone's player is ([viewerId]), and
@@ -64,8 +65,8 @@ part 'end_board_sky.dart';
 ///
 /// With [reveal] (the results arrived while this phone was in the game) the
 /// board plays its reveal once (`revealOf`, section 8 of the spec): face down
-/// in place, the hanged up big, stamped with a knock and turned, then every
-/// card turned and the board settled. A touch anywhere settles it at once (the
+/// in place, the hanged up big in front of the page ([RevealStage]), stamped
+/// with a knock and turned, then every card turned and the board settled. A touch anywhere settles it at once (the
 /// controls work from the first frame). With motion switched off it is the
 /// same news at the same moments in still pictures; a screen reader gets the
 /// settled board, faded in. Without [reveal] (opened late, a second view) it
@@ -223,12 +224,16 @@ class _EndBoardViewState extends State<EndBoardView>
   }
 
   /// A knock as each stamp lands (as the banner unrolls when nobody hangs).
+  /// One in a frame at most, and none for a beat long past (a phone that was
+  /// asleep through it).
   void _onTick() {
     final r = _driver.reveal;
     if (r == null) return;
-    while (_knocked < r.knocks.length && _driver.played >= r.knocks[_knocked]) {
-      _knock();
-    }
+    final due = r.knocks.where((k) => k <= _driver.played).length;
+    if (due <= _knocked) return;
+    final late = _driver.played - r.knocks[due - 1] >= Motion.settle;
+    _knocked = late ? due : due - 1;
+    if (!late) _knock();
   }
 
   /// One of the reveal's knocks, through the `Haptics` seam: a thud for a
@@ -254,7 +259,7 @@ class _EndBoardViewState extends State<EndBoardView>
   /// clock starts with it, in the frame the board first stands (the change of
   /// screen that brings it goes on over the reveal's first stillness). A board
   /// planned again (a turned phone) settles.
-  void _planned(EndBoardPlan plan) {
+  void _planned(EndBoardPlan plan, double windowTop) {
     if (_settled) return;
     if (_revealed != null) {
       if (!identical(plan, _revealed)) {
@@ -265,10 +270,28 @@ class _EndBoardViewState extends State<EndBoardView>
       return;
     }
     _revealed = plan;
-    final reveal = revealOf(plan);
-    _driver.reveal = reveal;
+    final playAt = _playAt(plan);
+    final reveal = revealOf(plan, playAt: playAt);
+    _driver
+      ..plan = plan
+      ..playAt = playAt
+      ..windowTop = windowTop
+      ..reveal = reveal;
     _clock.duration = reveal.total;
     unawaited(_clock.forward(from: 0));
+  }
+
+  final _foot = GlobalKey();
+  final _play = GlobalKey();
+
+  /// How far under the board's top edge the row of "Play again" begins (the
+  /// foot, at the screen's foot, is laid out before the board).
+  double? _playAt(EndBoardPlan plan) {
+    final foot = _foot.currentContext?.findRenderObject();
+    final play = _play.currentContext?.findRenderObject();
+    if (foot is! RenderBox || play is! RenderBox) return null;
+    final down = play.localToGlobal(Offset.zero, ancestor: foot).dy;
+    return plan.screen.height - foot.size.height + down - plan.boardTop;
   }
 
   (Object, double, double)? _fit;
@@ -440,8 +463,10 @@ class _EndBoardViewState extends State<EndBoardView>
                 ),
               ),
               ChangePart(
+                key: _foot,
                 name: ScreenPart.foot,
                 child: EndFootBand(
+                  playAt: _play,
                   foot: EndFoot(
                     host: widget.isHost,
                     whatHappened: outcome.timeline != null,
@@ -501,11 +526,14 @@ class _EndBoardViewState extends State<EndBoardView>
             ),
           ),
         ),
+        RevealStage(screen: screen),
       ],
     );
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (n) {
         _night.scrolled.value = n.metrics.pixels;
+        // Moved by a wheel, under the cards that are up: as a touch does.
+        if (!_settled) _settle();
         return false;
       },
       child: page,
@@ -555,7 +583,7 @@ class _EndBoardViewState extends State<EndBoardView>
             measure: words.measure,
           );
     _plan = (key, plan);
-    _planned(plan);
+    _planned(plan, boardTop - EndMetrics.roof);
     if (!identical(_night.laidOut.value, plan.atNight)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _night.laidOut.value = plan.atNight;

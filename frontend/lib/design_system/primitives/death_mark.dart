@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import '../skin/dress.dart';
@@ -275,32 +274,21 @@ class CardStamp extends StatelessWidget {
 /// The force of a stamp hitting a card: bone lines out from where it hit
 /// ([from]), seeded so they are the same each time. They begin clear of
 /// everything in [clear] (the card and the stamp: a line never crosses a word
-/// of theirs), run to the sides and down, and end inside [room], short of the
-/// [names] behind. A line with no room for [shortest] is not drawn, and fewer
-/// than [fewest] are no force: then there are none. The canvas is the card's,
-/// turned [turn] about its middle; [room] and [names] are upright, from the
-/// card's top left.
+/// of theirs) and run to the sides and down. A caller without the room for the
+/// whole fan draws none.
 class StampBurst extends CustomPainter {
   const StampBurst({
     required this.ink,
     required this.from,
     required this.clear,
-    required this.room,
-    this.names = const [],
-    required this.turn,
   });
 
   final Color ink;
   final Offset from;
   final Rect clear;
-  final Rect room;
-  final List<Rect> names;
-  final double turn;
 
-  static const lines = 26;
+  static const count = 26;
   static const lineWidth = 3.0;
-  static const shortest = 8.0;
-  static const fewest = 6;
 
   /// A line starts this far off what it keeps clear of, and is at most this
   /// share of its width long.
@@ -310,35 +298,23 @@ class StampBurst extends CustomPainter {
   /// How far above level the lines at the two sides begin (radians).
   static const _above = 0.35;
 
-  /// The lines, from and to, on a card of [size].
-  List<(Offset, Offset)> linesOn(Size size) {
-    final random = math.Random(lines);
-    final middle = size.center(Offset.zero);
+  /// The lines, from and to.
+  List<(Offset, Offset)> get lines {
+    final random = math.Random(count);
     final box = clear.inflate(off);
-    final inside = room.deflate(lineWidth / 2);
-    bool fits(Offset p) {
-      final d = p - middle;
-      final c = math.cos(turn), s = math.sin(turn);
-      final at = middle + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
-      return inside.contains(at) && !names.any((n) => n.contains(at));
-    }
-
-    final drawn = <(Offset, Offset)>[];
-    for (var i = 0; i < lines; i++) {
-      final angle =
-          -_above +
-          (math.pi + 2 * _above) * (i + 0.5 * random.nextDouble()) / lines;
-      final long = reach * clear.width * (0.45 + 0.55 * random.nextDouble());
-      final dir = Offset(math.cos(angle), math.sin(angle));
-      final start = from + dir * _way(box, dir);
-      var length = 0.0;
-      while (length <= long && fits(start + dir * length)) {
-        length += 1;
-      }
-      if (length < shortest) continue;
-      drawn.add((start, start + dir * (length - 1)));
-    }
-    return drawn.length < fewest ? const [] : drawn;
+    return [
+      for (var i = 0; i < count; i++)
+        () {
+          final angle =
+              -_above +
+              (math.pi + 2 * _above) * (i + 0.5 * random.nextDouble()) / count;
+          final long =
+              reach * clear.width * (0.45 + 0.55 * random.nextDouble());
+          final dir = Offset(math.cos(angle), math.sin(angle));
+          final start = from + dir * _way(box, dir);
+          return (start, start + dir * long);
+        }(),
+    ];
   }
 
   /// How far [from] is from the edge of [box] along [dir].
@@ -358,17 +334,12 @@ class StampBurst extends CustomPainter {
       ..color = ink
       ..strokeWidth = lineWidth
       ..strokeCap = StrokeCap.round;
-    for (final (a, b) in linesOn(size)) {
+    for (final (a, b) in lines) {
       canvas.drawLine(a, b, paint);
     }
   }
 
   @override
   bool shouldRepaint(StampBurst old) =>
-      ink != old.ink ||
-      from != old.from ||
-      clear != old.clear ||
-      room != old.room ||
-      !listEquals(names, old.names) ||
-      turn != old.turn;
+      ink != old.ink || from != old.from || clear != old.clear;
 }

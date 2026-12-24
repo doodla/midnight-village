@@ -40,6 +40,10 @@ abstract final class ScreenPart {
   static const tag = #tag;
   static const note = #note;
 
+  /// What a screen plays in front of all its parts, in step with none of them
+  /// (the end board's reveal): no beat names it.
+  static const front = #front;
+
   /// What a screen draws that no other part holds (`ScreenFrame` marks it).
   static const body = #body;
 

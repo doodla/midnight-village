@@ -7,7 +7,7 @@ import 'end_board_cards.dart';
 import 'end_reveal_places.dart';
 
 export 'end_reveal_places.dart'
-    show RevealMetrics, RevealStampPlace, backOf, upOf;
+    show RevealMetrics, RevealStampPlace, RevealTwin, backOf;
 
 // The reveal of the end board (docs/specs/frontend/end-board.md, section 8),
 // as a timeline: from the board's plan to named beats, each with its start and
@@ -18,8 +18,8 @@ export 'end_reveal_places.dart'
 // The cards never change places: from the first frame each card lies face
 // down in the slot the plan gives it (the board already scrolled where the
 // settled board opens), every back with one portrait size ([EndReveal.backs]),
-// and only the dead move, out of their slots and back. Nothing is ever drawn
-// smaller than it is: a back grows into its face.
+// and only the dead move, out of their slots and back. No name is ever drawn
+// smaller than it lies on the board.
 //
 // No friend's role or team is told before that friend's own card is face up:
 // the banner (it says who won), the lantern's pool, the winners' sizes and
@@ -48,7 +48,11 @@ enum RevealBeat {
   /// The cards already up move over for the friend the Hunter took.
   aside,
 
-  /// HANGED fades on its card, which is moving on.
+  /// The Hunter's twine is drawn from his card to the friend he took, as that
+  /// friend's card comes up; it goes home with them.
+  tie,
+
+  /// HANGED fades on its card, which is going home.
   unstamp,
 
   /// The furled banner unrolls, once, its sentence whole.
@@ -63,7 +67,7 @@ enum RevealBeat {
   /// The three middle cards turn (with the last row).
   middle,
 
-  /// The Hunter's twine and slip, once the one he took is back in its slot.
+  /// The Hunter's slip, once the one he took is back in its slot.
   pick,
 
   /// The winners grow to their size; the dealt cards come out behind.
@@ -121,6 +125,7 @@ class EndReveal {
     required this.thud,
     required this.scroll,
     required this.dead,
+    required this.twin,
     required this.up,
     required this.big,
     required this.bigTurn,
@@ -148,9 +153,12 @@ class EndReveal {
   /// picks), by player id.
   final List<int> dead;
 
-  /// A dead card's twin in its slot: the card with its art filling it (as
-  /// wide as the card, the portrait as wide as the paper lets it), centred
-  /// on the card. Board coordinates, untilted. By player id.
+  /// The one size every dead card's twin is laid out at, and its portrait's
+  /// height.
+  final RevealTwin twin;
+
+  /// A dead card's twin in its slot, centred on the card. Board coordinates,
+  /// untilted. By player id.
   final Map<int, Rect> up;
 
   /// Where each dead card's twin stands while it is up ([up] grown): where it
@@ -193,6 +201,11 @@ class EndReveal {
 
   bool get anyHanged => dead.isNotEmpty;
 
+  /// How many times its size in the slots the largest card up is.
+  double get grown => big.values
+      .expand((at) => at)
+      .fold(1, (most, r) => math.max(most, r.width / twin.size.width));
+
   /// Where the timeline stands at [t] when nothing may move: at the last of
   /// [stills] begun.
   Duration stillAt(Duration t) =>
@@ -217,8 +230,10 @@ class EndReveal {
   }
 }
 
-/// The reveal of [plan].
-EndReveal revealOf(EndBoardPlan plan) {
+/// The reveal of [plan]; [playAt] is how far under the board's top edge the
+/// foot's "Play again" begins, where the window is too low for big cards
+/// (null: they keep to the window).
+EndReveal revealOf(EndBoardPlan plan, {double? playAt}) {
   final spans = <RevealSpan>[
     const RevealSpan(RevealBeat.hold, Duration.zero, Motion.newsFrom),
   ];
@@ -244,13 +259,14 @@ EndReveal revealOf(EndBoardPlan plan) {
   final backPortrait = plan.cards
       .map((c) => c.portraitWidth)
       .fold(double.infinity, math.min);
-  final up = {for (final c in dead) c.id: upOf(c)};
   final turns = {
     for (final (i, c) in dead.indexed)
       c.id: (i.isEven ? -1 : 1) * RevealMetrics.bigTiltDegrees * math.pi / 180,
   };
-  final places = bigOf(plan, waves, up, scroll);
   final backs = {for (final c in plan.cards) c.id: backOf(c, backPortrait)};
+  final (:twin, :places) = waves.isEmpty
+      ? (twin: (size: Size.zero, portrait: 0.0), places: _nowhere)
+      : bigOf(plan, waves, backs, backPortrait, scroll, playAt);
   return EndReveal(
     spans: spans,
     total: total,
@@ -258,7 +274,15 @@ EndReveal revealOf(EndBoardPlan plan) {
     thud: dead.isNotEmpty,
     scroll: scroll,
     dead: [for (final c in dead) c.id],
-    up: up,
+    twin: twin,
+    up: {
+      for (final c in dead)
+        c.id: Rect.fromCenter(
+          center: c.rect.center,
+          width: twin.size.width,
+          height: twin.size.height,
+        ),
+    },
     big: {
       for (final MapEntry(key: id, value: at) in places.entries)
         id: [for (final p in at) p.card],
@@ -267,16 +291,15 @@ EndReveal revealOf(EndBoardPlan plan) {
     stamps: {
       if (waves.isNotEmpty)
         for (final c in waves.first)
-          c.id: stampOn(c, places[c.id]!.first, [
-            for (final o in plan.cards)
-              if (!waves.first.contains(o)) nameOn(o, backs[o.id]!),
-          ]),
+          c.id: stampOn(twin, backs[c.id]!, places[c.id]!.first),
     },
     stills: stills,
     backs: backs,
     backPortrait: backPortrait,
   );
 }
+
+const _nowhere = <int, List<RevealPlace>>{};
 
 /// The dead in the order their cards come up: those the vote hanged, together;
 /// then whoever the Hunters among them took, together; then whoever a Hunter
@@ -351,6 +374,7 @@ _Turning _deaths(
         );
       }
       each(RevealBeat.lift, start + Motion.press, Motion.settle);
+      each(RevealBeat.tie, start + Motion.press, Motion.settle);
       turnFrom = start + Motion.press + Motion.settle + last;
       stills.add(RevealStill(turnFrom, turnFrom));
     }
@@ -377,11 +401,8 @@ _Turning _deaths(
           RevealSpan(RevealBeat.ribbon, drop.end, Motion.press, card: c.id),
         );
       if (w == 0) {
-        final off = waves.length > 1
-            ? Motion.newsFrom + Motion.takenFrom
-            : drop.start;
         spans.add(
-          RevealSpan(RevealBeat.unstamp, off, Motion.quick, card: c.id),
+          RevealSpan(RevealBeat.unstamp, home, Motion.quick, card: c.id),
         );
       }
       if (c.pickedByHunter) {

@@ -109,9 +109,11 @@ double openingOf(
     if (cutFrom(from, to) case final s?) return s;
     if (uncut) return from;
   }
-  // Nothing shows them whole with a card cut above: the vote's first dead as
-  // high as a cut lets them stand (or the top).
+  // Nothing shows them all: the vote's first dead whole, as high as a cut lets
+  // them stand; in a window lower than their card, its top at the eave, the
+  // name and the face in view.
   final first = voted.isEmpty ? hanged.first : voted.first;
-  final to = math.min(first.leaned.top - EndMetrics.clear, most);
-  return cutFrom(0, to, last: true) ?? 0;
+  final to = math.max(0.0, math.min(first.leaned.top - EndMetrics.clear, most));
+  final from = first.leaned.bottom + EndMetrics.clear - seen;
+  return cutFrom(math.min(math.max(0, from), to), to, last: true) ?? to;
 }

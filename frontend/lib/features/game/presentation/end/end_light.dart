@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
+import '../../domain/end_reveal.dart';
 import 'end_cards.dart';
 import 'end_reveal.dart';
 
@@ -42,7 +43,7 @@ class EndLight extends StatelessWidget {
           Positioned.fill(
             child: revealPaint(
               driver,
-              opacity: () => 1 - handOver(driver, id),
+              opacity: () => driver.at(RevealBeat.drop, card: id) < 1 ? 1 : 0,
               child: ClipPath(clipper: _On(shape), child: light(const [])),
             ),
           ),

@@ -265,14 +265,20 @@ abstract final class EndMetrics {
   }
 
   /// The box a [rect] fills when it is turned by [angle] about [pivot].
-  static Rect turnedAbout(Rect rect, Offset pivot, double angle) {
-    final d = rect.center - pivot;
+  static Rect turnedAbout(Rect rect, Offset pivot, double angle) => leaned(
+    Rect.fromCenter(
+      center: turnedPoint(rect.center, pivot, angle),
+      width: rect.width,
+      height: rect.height,
+    ),
+    angle,
+  );
+
+  /// Where [point] goes when it is turned by [angle] about [pivot].
+  static Offset turnedPoint(Offset point, Offset pivot, double angle) {
+    final d = point - pivot;
     final c = math.cos(angle), s = math.sin(angle);
-    final centre = pivot + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
-    return leaned(
-      Rect.fromCenter(center: centre, width: rect.width, height: rect.height),
-      angle,
-    );
+    return pivot + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
   }
 
   /// The box a [rect] turned by [angle] about its centre fills.

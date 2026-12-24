@@ -187,23 +187,24 @@ class HunterTwine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = plan.card(pick.hunterId), b = plan.card(pick.pickId);
-    final avoid = [
-      for (final c in plan.cards)
-        if (c.id != a.id && c.id != b.id) c.leaned,
-    ];
     final twine = LitAt(
       rect: pick.slip,
       child: Transform.translate(
         offset: origin,
-        child: Twine(route: TwineRoute.between(a.rect, b.rect, avoid: avoid)),
+        child: Twine(route: pickRoute(plan, pick)),
       ),
     );
     final driver = EndRevealScope.maybeOf(context);
     return Positioned.fill(
       child: driver == null
           ? twine
-          : revealFade(driver, RevealBeat.pick, twine, card: pick.pickId),
+          // Brought by the cards ([RevealTie]): it lies here as they land.
+          : revealPaint(
+              driver,
+              opacity: () =>
+                  driver.at(RevealBeat.drop, card: pick.pickId) < 1 ? 0 : 1,
+              child: twine,
+            ),
     );
   }
 }
@@ -223,17 +224,16 @@ class EndCardView extends StatelessWidget {
   final Offset origin;
 
   /// The card's face, as the settled board shows it: a hanged card in full
-  /// colour and in the light, won or lost. [up] is the reveal's twin
-  /// held up in the middle of the board, in the light at [litAt]: its portrait
-  /// full and bright, as a winner's is, and filling a card of [up]'s size (as
-  /// wide as the card, the art as wide as the paper lets it), untilted (the
-  /// twin turns it). With [marks], a card whose player has left hangs
-  /// crooked ([EndCard.leftAngle]), and the card says so, and that they want
-  /// another game.
+  /// colour and in the light, won or lost. [up] is the reveal, for its twin
+  /// held up in front of the board ([EndReveal.twin]), in the light at
+  /// [litAt]: its portrait bright, as a winner's is, and as wide as the paper
+  /// lets it, untilted (the twin turns it). With [marks], a card whose player
+  /// has left hangs crooked ([EndCard.leftAngle]), and the card says so, and
+  /// that they want another game.
   static Widget faceOf(
     EndCard c,
     EndBoardPlan plan, {
-    Rect? up,
+    EndReveal? up,
     Rect? litAt,
     EndMarks? marks,
   }) => c.noOne
@@ -262,9 +262,14 @@ class EndCardView extends StatelessWidget {
           role: c.face,
           strip: c.strip.displayName,
           paper: fullPaperOf(c.look),
-          size: up.size,
-          portraitWidth: up.width - 2 * BoardCard.inset,
-          rect: litAt ?? up,
+          size: up.twin.size,
+          portraitWidth: up.twin.size.width - 2 * BoardCard.inset,
+          window: Size(
+            up.twin.size.width - 2 * BoardCard.inset,
+            up.twin.portrait,
+          ),
+          decodeAt: decodedBig(up, up.twin.size.width - 2 * BoardCard.inset),
+          rect: litAt ?? c.rect,
           raised: true,
           inLight: true,
           headerHeight: c.header,

@@ -130,8 +130,7 @@ abstract final class Motion {
   /// turning). A tap skips it; nothing waits on it.
   static const beat = Duration(milliseconds: 1200);
 
-  /// A larger arrival on the end board: the night's story opening, and the
-  /// reveal's banner coming down.
+  /// A larger arrival on the end board: the night's story opening.
   static const scene = Duration(milliseconds: 500);
 
   /// The dawn (the night to the talk): the moon sets, the sky turns to day,
@@ -214,7 +213,8 @@ abstract final class Motion {
   /// card or board stands from the frame it lands on, as the wait folds
   /// away; then the nightfall's own stand from its start: the other parts
   /// from [landParts], the header from [landHeader], the ground last from
-  /// [landGround].
+  /// [landGround]. The end board (10) is all up in a [cardStand], before its
+  /// reveal's first card moves ([newsFrom]).
   static const landParts = Duration(milliseconds: _nightParts - _nightFrom);
   static const landHeader = Duration(milliseconds: _nightHeader - _nightFrom);
   static const landGround = Duration(milliseconds: _groundIn - _nightFrom);

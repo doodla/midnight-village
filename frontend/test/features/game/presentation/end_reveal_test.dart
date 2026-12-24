@@ -1,8 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
@@ -10,14 +12,17 @@ import 'package:midnight_village/design_system/primitives/end_lantern.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
+import 'package:midnight_village/design_system/primitives/twine.dart';
 import 'package:midnight_village/features/game/domain/end_reveal.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/end/end_cards.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart';
+import 'package:midnight_village/features/game/presentation/end/end_reveal_stage.dart';
 
 import '../../../../test_screens/end_board_pages.dart' show endTen;
 import '../../../../test_screens/reading_floor.dart';
+import '../../../helpers/end_board_plans.dart' show endThreeDead;
 import '../../../helpers/end_board_pump.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/finger.dart';
@@ -47,7 +52,10 @@ final _endings = <String, Map<String, dynamic> Function()>{
   'nobody': () => recordedResults('results_nobody_dies'),
   'a tie': () => recordedResults('results_tie'),
   'ten': endTen,
+  for (final e in endThreeDead().entries) e.key: () => e.value,
 };
+
+const _sizes = [Size(320, 454), Size(360, 560), Size(375, 553), Size(411, 915)];
 
 Future<EndRevealDriver?> _pump(
   WidgetTester tester,
@@ -116,6 +124,14 @@ int _seen(Finder f) => f.evaluate().where(_painted).length;
 Future<void> _to(WidgetTester tester, Duration t) async {
   final now = _driver(tester)!.played;
   if (t > now) await tester.pump(t - now);
+}
+
+/// Plays the clock on to [t] a frame at a time, as a phone that is awake.
+Future<void> _play(WidgetTester tester, Duration t) async {
+  for (var at = _driver(tester)!.played + _frame; at < t; at += _frame) {
+    await _to(tester, at);
+  }
+  await _to(tester, t);
 }
 
 /// How large [e]'s render box is drawn on the screen, untilted: its size times
@@ -205,8 +221,14 @@ Rect _within(RenderBox a, RenderBox b) => MatrixUtils.transformRect(
   Offset.zero & a.size,
 );
 
-/// Whether two boxes, each turned its own way, lie over each other.
+/// The upright box round [a] on the screen.
+Rect _upright(RenderBox a) =>
+    MatrixUtils.transformRect(a.getTransformTo(null), Offset.zero & a.size);
+
+/// Whether two boxes, each turned its own way, lie over each other (one on its
+/// edge has no inside to measure in: the boxes round them say it first).
 bool _touch(RenderBox a, RenderBox b) =>
+    _upright(a).overlaps(_upright(b)) &&
     _within(a, b).overlaps((Offset.zero & b.size).deflate(0.5)) &&
     _within(b, a).overlaps((Offset.zero & a.size).deflate(0.5));
 
@@ -275,7 +297,9 @@ void main() {
     expect(_driver(tester)!.isUp(hunter), isTrue);
     expect(_driver(tester)!.isUp(taken), isFalse);
     await _to(tester, r.turnOf(taken).end);
-    expect(_seen(_stamp), 0, reason: 'the friend taken was not hanged');
+    expect(_seen(_stamp), 1, reason: 'the Hunter alone was hanged');
+    await _to(tester, r.of(RevealBeat.drop, card: hunter)!.start);
+    expect(_seen(_stamp), 1, reason: 'until both cards go home');
     expect(_driver(tester)!.isUp(hunter), isTrue);
     expect(_driver(tester)!.isUp(taken), isTrue);
     expect(
@@ -291,7 +315,7 @@ void main() {
       'knock', (tester) async {
     for (final screen in const [Size(360, 560), Size(411, 915)]) {
       final r = (await _pump(tester, 'results_tie', screen: screen))!.reveal!;
-      await _to(tester, r.knocks.last);
+      await _play(tester, r.knocks.last);
       expect(_buzzes, [_thud, _thud]);
       expect(_seen(_stamp), 2);
       final [one, two] = [for (final id in r.dead) _twinRect(tester, id)];
@@ -362,7 +386,7 @@ void main() {
           'settles the board in one frame, with the one knock if it had not '
           'come', (tester) async {
         await _pump(tester, 'results_moved_dead_card', reduceMotion: still);
-        await tester.pump(Duration(milliseconds: at));
+        await _play(tester, Duration(milliseconds: at));
         expect(_driver(tester), isNotNull);
         await pressAtLikeAFinger(tester, const Offset(195, 400));
         await tester.pump();
@@ -486,8 +510,7 @@ void main() {
         ))!.reveal!;
         final window = tester.getRect(find.byType(EndBoardWindow));
         final off = r.of(RevealBeat.unstamp);
-        // In a window with no room under the card HANGED stays on the picture.
-        bool low(int id) => r.stamps[id]!.lands == r.stamps[id]!.hangs;
+        final play = tester.getRect(find.byType(PrimaryButton)).top;
         for (final RevealSpan(card: id!) in r.all(RevealBeat.stamp)) {
           await _to(tester, r.of(RevealBeat.stamp, card: id)!.end);
           final card = _boxOf(tester, _turning(tester, id));
@@ -495,14 +518,11 @@ void main() {
           final lies = _within(plate, card);
           expect(
             lies.width,
-            greaterThan((low(id) ? 0.75 : 0.9) * card.size.width),
+            greaterThan(0.75 * card.size.width),
             reason: '$name at $screen: $lies on ${card.size}',
           );
           expect(lies.top, greaterThan(card.size.height / 2));
           expect(lies.bottom, lessThan(card.size.height));
-        }
-        if (screen.height > 500) {
-          expect(r.stamps.keys.where(low), isEmpty, reason: '$name, $screen');
         }
         for (
           var t = r.all(RevealBeat.stamp).firstOrNull?.end ?? r.total;
@@ -516,7 +536,10 @@ void main() {
             if (t < r.of(RevealBeat.stamp, card: id)!.end) continue;
             final plate = _boxOf(tester, _plateOf(id));
             final around = _around(tester, _plateOf(id));
-            expect(window.expandToInclude(around), window, reason: at);
+            expect(around.top, greaterThan(window.top), reason: at);
+            expect(around.left, greaterThan(0), reason: at);
+            expect(around.right, lessThan(screen.width), reason: at);
+            expect(around.bottom, lessThan(play), reason: at);
             for (final other in plates.values) {
               expect(_touch(plate, other), isFalse, reason: 'two, $at');
             }
@@ -531,7 +554,12 @@ void main() {
             );
             for (final e in words.evaluate().where(_painted)) {
               final word = (e.widget as RichText).text.toPlainText();
-              for (final plate in plates.values) {
+              for (final MapEntry(:key, value: plate) in plates.entries) {
+                // On its way up it passes in front of those before it.
+                if (t < r.of(RevealBeat.lift, card: id)!.end &&
+                    r.dead.indexOf(key) < r.dead.indexOf(id)) {
+                  continue;
+                }
                 expect(
                   _touch(plate, e.renderObject! as RenderBox),
                   isFalse,
@@ -548,7 +576,7 @@ void main() {
               }
               expect(
                 _within(plate, card).top,
-                greaterThan((low(id) ? 0.57 : 0.95) * card.size.height),
+                greaterThan(0.95 * card.size.height),
                 reason: 'over the face, $at',
               );
             }
@@ -624,16 +652,10 @@ void main() {
     }
   });
 
-  testWidgets('HANGED\'s rays cross no word, on the big cards or behind them', (
-    tester,
-  ) async {
-    var drawn = 0;
-    for (final screen in const [
-      Size(320, 454),
-      Size(360, 560),
-      Size(375, 553),
-      Size(411, 915),
-    ]) {
+  testWidgets('HANGED\'s rays are the whole fan in the window or none, behind '
+      'every card, and gone as any card moves on', (tester) async {
+    final drawn = <Size>{};
+    for (final screen in _sizes) {
       for (final MapEntry(key: name, value: results) in _endings.entries) {
         final r = (await _pump(
           tester,
@@ -641,51 +663,85 @@ void main() {
           results: results(),
           screen: screen,
         ))!.reveal!;
-        final off = r.of(RevealBeat.unstamp);
-        for (final t in [
-          if (off != null) ...[
-            r.all(RevealBeat.stamp).last.end,
-            off.start - _frame,
-          ],
-        ]) {
-          await _to(tester, t);
-          final words = [
-            for (final e in find.byType(RichText).evaluate().where(_painted))
-              e.renderObject! as RenderBox,
-          ];
-          final bursts = find.byWidgetPredicate(
-            (w) => w is CustomPaint && w.painter is StampBurst,
-          );
-          for (final e in bursts.evaluate()) {
+        final last = r.all(RevealBeat.stamp).lastOrNull;
+        if (last != null) {
+          final reason = '$name at $screen';
+          await _to(tester, last.end);
+          final window = tester.getRect(find.byType(EndBoardWindow));
+          final fans = find.byType(RevealRays);
+          for (final fan in fans.evaluate()) {
+            expect(
+              _painted(
+                find
+                    .descendant(
+                      of: find.byWidget(fan.widget),
+                      matching: find.byType(CustomPaint),
+                    )
+                    .evaluate()
+                    .single,
+              ),
+              isTrue,
+              reason: reason,
+            );
+            final e = find
+                .descendant(
+                  of: find.byWidget(fan.widget),
+                  matching: find.byType(CustomPaint),
+                )
+                .evaluate()
+                .single;
             final box = e.renderObject! as RenderBox;
-            final burst = (e.widget as CustomPaint).painter! as StampBurst;
-            for (final (a, b) in burst.linesOn(box.size)) {
-              drawn++;
-              for (var i = 0; i <= 20; i++) {
-                final p = box.localToGlobal(Offset.lerp(a, b, i / 20)!);
-                for (final word in words) {
-                  expect(
-                    word.size.contains(word.globalToLocal(p)),
-                    isFalse,
-                    reason: '$name at $screen, ${t.inMilliseconds} ms',
-                  );
-                }
+            final lines =
+                ((e.widget as CustomPaint).painter! as StampBurst).lines;
+            expect(lines, hasLength(StampBurst.count), reason: reason);
+            for (final (a, b) in lines) {
+              for (final p in [a, b]) {
+                expect(
+                  window.contains(box.localToGlobal(p)),
+                  isTrue,
+                  reason: reason,
+                );
               }
             }
           }
+          if (fans.evaluate().isNotEmpty) {
+            drawn.add(screen);
+            // In the order they are painted: the rays, then every card.
+            final order = [
+              for (final e
+                  in find
+                      .byWidgetPredicate(
+                        (w) => w is RevealRays || w is EndCardView,
+                      )
+                      .evaluate())
+                e.widget is RevealRays,
+            ];
+            expect(order.lastIndexOf(true), lessThan(order.indexOf(false)));
+          }
+          final moved = r.of(RevealBeat.aside) ?? r.of(RevealBeat.drop)!;
+          await _to(tester, moved.start + _frame);
+          expect(
+            find
+                .byWidgetPredicate(
+                  (w) => w is CustomPaint && w.painter is StampBurst,
+                )
+                .evaluate()
+                .where(_painted),
+            isEmpty,
+            reason: reason,
+          );
         }
         await tester.pumpWidget(const SizedBox());
       }
     }
-    expect(drawn, greaterThan(0));
+    expect(drawn, contains(const Size(411, 915)));
   });
 
-  testWidgets('a card up big is clear of the board\'s planks', (tester) async {
-    for (final screen in const [
-      Size(320, 454),
-      Size(360, 560),
-      Size(411, 915),
-    ]) {
+  testWidgets('a card up big stands in front of the page, its name whole on '
+      'the screen and never under the banner, the roof or Play again', (
+    tester,
+  ) async {
+    for (final screen in _sizes) {
       for (final MapEntry(key: name, value: results) in _endings.entries) {
         final r = (await _pump(
           tester,
@@ -693,22 +749,164 @@ void main() {
           results: results(),
           screen: screen,
         ))!.reveal!;
-        final board = tester
-            .getRect(find.byType(BoardFrame))
-            .deflate(BoardFrame.ends.left);
-        for (final id in r.dead) {
-          for (final beat in [r.of(RevealBeat.lift, card: id)!, r.turnOf(id)]) {
-            await _to(tester, beat.end);
-            final at = _twinRect(tester, id);
-            expect(at.left, greaterThan(board.left), reason: '$name, $screen');
-            expect(at.right, lessThan(board.right), reason: '$name, $screen');
-            expect(at.top, greaterThan(board.top), reason: '$name, $screen');
-            expect(at.bottom, lessThan(board.bottom), reason: '$name, $screen');
+        final play = tester.getRect(find.byType(PrimaryButton)).top;
+        final banner = tester.getRect(find.byType(BannerSlice)).bottom;
+        if (r.anyHanged) {
+          final order = [
+            for (final e
+                in find
+                    .byWidgetPredicate(
+                      (w) =>
+                          w is RevealStage ||
+                          w is BoardRoof ||
+                          w is PrimaryButton,
+                    )
+                    .evaluate())
+              e.widget is RevealStage,
+          ];
+          expect(order.last, isTrue);
+          expect(order.where((stage) => stage), hasLength(1));
+        }
+        for (var t = Duration.zero; t < r.total; t += _frame) {
+          await _to(tester, t);
+          final at = '$name at $screen, ${t.inMilliseconds} ms';
+          // Where the board scrolls a card may come from under the foot.
+          for (final e
+              in find
+                  .descendant(
+                    of: find.byType(RevealStage),
+                    matching: find.byType(ClipRect),
+                  )
+                  .evaluate()) {
+            final clip = (e.widget as ClipRect).clipper;
+            final box = e.renderObject! as RenderBox;
+            if (clip == null) continue;
+            expect(
+              box.localToGlobal(clip.getClip(box.size).bottomLeft).dy,
+              lessThan(play + 0.5),
+              reason: at,
+            );
+          }
+          for (final id in r.dead) {
+            final slot = find.byWidgetPredicate(
+              (w) => w is EndCardView && w.card.id == id,
+            );
+            final up = _driver(tester)!.isUp(id);
+            expect(
+              _seen(
+                    find.descendant(
+                      of: slot,
+                      matching: find.byType(BoardCardBack),
+                    ),
+                  ) +
+                  _seen(
+                    find.descendant(of: slot, matching: find.byType(BoardCard)),
+                  ),
+              up ? 0 : 1,
+              reason: 'one card, $at',
+            );
+            if (!up) continue;
+            final lift = r.of(RevealBeat.lift, card: id)!;
+            final drop = r.of(RevealBeat.drop, card: id)!;
+            if (t < lift.end || t > drop.start) continue;
+            final turn = r.turnOf(id).at(t);
+            final card = _twinRect(tester, id);
+            expect(card.bottom, lessThan(play), reason: at);
+            expect(card.left, greaterThan(0), reason: at);
+            expect(card.right, lessThan(screen.width), reason: at);
+            if (turn > 0 && turn < 1) continue;
+            expect(card.top, greaterThan(banner), reason: at);
           }
         }
         await tester.pumpWidget(const SizedBox());
       }
     }
+  });
+
+  testWidgets('no part of a card up is see-through: it is there or it is not', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: results) in _endings.entries) {
+      final r = (await _pump(tester, '', results: results()))!.reveal!;
+      for (var t = Duration.zero; t < r.total; t += _frame) {
+        await _to(tester, t);
+        for (final e in find.byType(RevealHanged).evaluate()) {
+          final paints = find.descendant(
+            of: find.byWidget(e.widget),
+            matching: find.byType(RevealPaint),
+          );
+          for (final p in paints.evaluate()) {
+            expect(
+              (p.widget as RevealPaint).opacity?.call() ?? 1,
+              anyOf(0, 1),
+              reason: '$name at ${t.inMilliseconds} ms',
+            );
+          }
+        }
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  for (final still in [false, true]) {
+    testWidgets(
+      'the Hunter\'s twine is there from the lift of the friend taken '
+      'until the board\'s own takes over${still ? ', motion off' : ''}',
+      (tester) async {
+        final r = (await _pump(
+          tester,
+          'results',
+          reduceMotion: still,
+        ))!.reveal!;
+        final taken = r.dead.last;
+        final lift = r.of(RevealBeat.lift, card: taken)!;
+        final drop = r.of(RevealBeat.drop, card: taken)!;
+        final driver = _driver(tester)!;
+        for (var t = Duration.zero; t < r.total; t += _frame) {
+          await _to(tester, t);
+          final now = driver.now, at = '${t.inMilliseconds} ms';
+          final own = _seen(
+            find.descendant(
+              of: find.byType(HunterTwine),
+              matching: find.byType(Twine),
+            ),
+          );
+          expect(own, now < drop.end ? 0 : 1, reason: at);
+          final tie = driver.at(RevealBeat.tie, card: taken);
+          if (now <= lift.start) expect(tie, 0, reason: at);
+          if (now >= lift.end) expect(tie, 1, reason: at);
+        }
+        expect(find.byType(RevealTie), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets('a phone that slept through the reveal\'s beats: one knock in a '
+      'frame at most, and none for a beat long past', (tester) async {
+    var r = (await _pump(tester, 'results_tie'))!.reveal!;
+    await _to(tester, r.knocks.last);
+    expect(_buzzes, hasLength(1), reason: 'both beats in one frame');
+    await tester.pumpWidget(const SizedBox());
+    r = (await _pump(tester, 'results_tie'))!.reveal!;
+    await _to(tester, r.knocks.last + Motion.settle);
+    expect(_buzzes, isEmpty);
+    await pressAtLikeAFinger(tester, const Offset(195, 400));
+    await tester.pump(const Duration(seconds: 3));
+    expect(_buzzes, isEmpty);
+  });
+
+  testWidgets('a mouse wheel settles the board as a touch does', (
+    tester,
+  ) async {
+    await _pump(tester, '', results: endTen(), screen: const Size(360, 560));
+    await _to(tester, const Duration(milliseconds: 600));
+    expect(_driver(tester), isNotNull, reason: 'opening there is no scroll');
+    final mouse = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(find.byType(EndBoardWindow)));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 30)));
+    await tester.pump();
+    await tester.pump();
+    expect(_driver(tester), isNull);
   });
 
   testWidgets('motion off: the same news at the same moments in still '

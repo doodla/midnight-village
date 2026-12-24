@@ -267,7 +267,7 @@ abstract final class TableChanges {
   /// them the sun sets and the sky reddens (`SkyStage`), and the village goes
   /// as one to the band over the board.
   /// The results late, the board's waiting frame comes in instead and the
-  /// board stands on it when they come ([boardLands]).
+  /// board stands on it when they come ([endLands]).
   static const voteEnds = PhaseChange(
     'vote_ends',
     lasts: Motion.voteEnds,
@@ -303,7 +303,7 @@ abstract final class TableChanges {
     ],
   );
 
-  /// 09's or 10's data landing on its waiting frame once the frame is up:
+  /// 09's data landing on its waiting frame once the frame is up:
   /// the wait folds flat, and from the frame the data lands on the board
   /// stands as one piece, as at the scene into it, then its other parts
   /// from the bottom up, the header after; its ground comes in last, over
@@ -343,6 +343,36 @@ abstract final class TableChanges {
         length: Motion.groundArrives,
         parts: [ScreenPart.ground],
       ),
+    ],
+  );
+
+  /// 10's data landing on its waiting frame once the frame is up: as
+  /// [boardLands], with all of it, the roof and the furled banner too, up
+  /// before the reveal's first card leaves its seat ([Motion.newsFrom]): the
+  /// reveal's clock starts in this frame.
+  static const endLands = PhaseChange(
+    'end_lands',
+    beats: [
+      Beat.leave(
+        length: Motion.fold,
+        parts: [Marked()],
+        stagger: Motion.foldStagger,
+        move: PartMove.fold,
+        curve: Motion.fall,
+      ),
+      Beat.land(
+        length: Motion.cardStand,
+        parts: [ScreenPart.board],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
+      Beat.land(
+        length: Motion.cardStand,
+        parts: [ScreenPart.header, ScreenPart.foot, ScreenPart.words],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(length: Motion.groundArrives, parts: [ScreenPart.ground]),
     ],
   );
 
@@ -537,13 +567,15 @@ abstract final class TableChanges {
   /// the change [played]: the night board has no village, so the moon goes
   /// on to its own moon; 04 draws the wait's village, so its moon stays the
   /// one to become. On a frame that is up ([played] null): on 04's the card
-  /// lands ([cardLands]), on 09's and 10's the board ([boardLands]); any
+  /// lands ([cardLands]), on 09's and 10's the board ([boardLands],
+  /// [endLands]); any
   /// other frame takes its data in place.
   static PhaseChange? landed(PhaseChange? played, AppScreen? to) =>
       switch (played) {
         null => switch (to) {
           AppScreen.yourCard => cardLands,
-          AppScreen.vote || AppScreen.end => boardLands,
+          AppScreen.vote => boardLands,
+          AppScreen.end => endLands,
           _ => null,
         },
         _ when played == nightfallOnWait && to == AppScreen.nightBoard =>

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/layout/line_width.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
@@ -37,8 +38,7 @@ import 'end_words.dart';
 // low the slip shares the row of "What happened". Its torn lip lies over
 // the board's foot.
 
-/// The middle cards' portrait, the least a middle card is wide, and the paper
-/// beside its role's tab (the tab is the role and 5 each side).
+/// The middle cards' portrait, their least width, the paper beside the tab.
 const _middlePortrait = Size(44, 33);
 const _middleLeast = 52.0;
 const _middleRoom = 2 * BoardCard.stripPad + 2;
@@ -47,8 +47,7 @@ const _middleRoom = 2 * BoardCard.stripPad + 2;
 const _middleApart = 3.0;
 const _middleTurn = 1.5 * math.pi / 180;
 
-/// How far the card of a role nobody woke for comes up out of its row: at
-/// night no line lies over it.
+/// How far the card of a role nobody woke for comes up out of its row.
 const _asleepUp = 18.0;
 const _whatHappenedTurn = -3 * math.pi / 180;
 
@@ -67,6 +66,7 @@ class EndFootBand extends StatelessWidget {
     required this.onWhatHappened,
     required this.onPlayAgain,
     required this.onLeave,
+    this.playAt,
     this.marked = false,
     this.onMark,
     this.newGame = false,
@@ -100,6 +100,9 @@ class EndFootBand extends StatelessWidget {
   /// A guest's "Play again": sets or clears their mark.
   final VoidCallback? onMark;
 
+  /// Where the row of "Play again" lies.
+  final Key? playAt;
+
   /// The host has played again and the banner says so: who starts the next
   /// game is not said twice (its room is kept, so the board stays put).
   final bool newGame;
@@ -107,8 +110,7 @@ class EndFootBand extends StatelessWidget {
   static double _topAir(double screenHeight) =>
       lerpDouble(Space.sm, Space.lgPlus, EndMetrics.tallness(screenHeight))!;
 
-  /// How much taller the foot is for [own]: what the board's window gets
-  /// back while the night plays on a board that scrolls.
+  /// How much taller the foot is for [own]: the window's while the night plays.
   static double lineCost(OwnLine? own, double screenHeight) => own == null
       ? 0
       : Space.xxs + own.height + Space.xs - _topAir(screenHeight);
@@ -249,13 +251,15 @@ class EndFootBand extends StatelessWidget {
           EndRead.foot.part(slip),
           SizedBox(height: between),
         ],
-        EndRead.foot.part(foot.host ? _hostRow() : _guestRow()),
+        KeyedSubtree(
+          key: playAt,
+          child: EndRead.foot.part(foot.host ? _hostRow() : _guestRow()),
+        ),
       ],
     );
   }
 
-  /// "Leave" for the host's phone and this phone's alike: the table goes on
-  /// without it.
+  /// "Leave", the host's too: the table goes on without this phone.
   Widget _leave() => PaperScrap(
     label: EndCopy.leave,
     onTap: onLeave,
@@ -298,8 +302,7 @@ class EndFootBand extends StatelessWidget {
     );
   }
 
-  /// Who starts the next game, on a guest's phone while the host is at the
-  /// table; null on any other.
+  /// Who starts the next game, on a guest's phone with the host at the table.
   Widget? _slip() {
     final host = foot.host ? null : foot.hostName;
     if (host == null) return null;
@@ -321,8 +324,7 @@ class EndFootBand extends StatelessWidget {
     );
   }
 
-  /// How wide a pinned scrap of [label] is: its widest line, its padding,
-  /// its pin.
+  /// How wide a pinned scrap of [label] is, its padding and pin with it.
   static double _scrapWidth(BuildContext context, String label) {
     final skin = context.skin;
     return label
@@ -378,17 +380,13 @@ class _MarkedAgain extends StatelessWidget {
   }
 }
 
-double _textWidth(BuildContext context, String text, TextStyle style) {
-  final p = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
-  final w = p.width;
-  p.dispose();
-  return w;
-}
+double _textWidth(BuildContext context, String text, TextStyle style) =>
+    lineWidth(
+      text,
+      style: style,
+      direction: Directionality.of(context),
+      scaler: MediaQuery.textScalerOf(context),
+    );
 
 /// The three cards nobody held, face up, side by side and level; past the
 /// width they have, they wrap to a second row, right-aligned.

@@ -36,6 +36,7 @@ EndBoardPlan endPlan(
   int? viewer,
   Size screen = endPhone,
   double bannerHeight = 128,
+  double foot = endFoot,
   double scale = 1,
   bool host = true,
   double Function(EndText, String) measure = endMeasure,
@@ -49,7 +50,7 @@ EndBoardPlan endPlan(
     hostName: host ? null : outcome.seats.first.name,
     screen: screen,
     boardTop: boardTop,
-    viewHeight: screen.height - endFoot - boardTop,
+    viewHeight: screen.height - foot - boardTop,
     nameLine: 17.6 * scale,
     roleLine: 14.4 * scale,
     wordLine: 14.4 * scale,
@@ -92,6 +93,68 @@ final endSamples = <String, Map<String, dynamic>>{
   'hunter_10': widened(recordedResults('results'), add: 4),
   'werewolves_10': widened(recordedResults('results_werewolves_win'), add: 4),
 };
+
+/// The low windows, a browser's own bars over and under the page: how tall the
+/// foot is drawn there (two rows of it) and where its "Play again" begins, up
+/// from the screen's foot.
+const endLow = [(Size(320, 454), 231.0), (Size(360, 560), 172.0)];
+const endPlayUp = 58.0;
+
+/// A board where three are up at once: a three-way tie, and a tie whose second
+/// Hunter took a friend too (off the contract: no recorded game has them).
+Map<String, Map<String, dynamic>> endThreeDead() {
+  Map<String, dynamic> three({
+    required bool pick,
+    bool long = false,
+  }) => offContractResults(
+    'results_tie',
+    offContract: true,
+    edit: (results) {
+      final players = (results['players'] as List).cast<Map<String, dynamic>>();
+      final dead = [
+        for (final p in players)
+          if (p['is_eliminated'] == true) p,
+      ];
+      final third = players.firstWhere((p) => !dead.contains(p));
+      final votes = pick
+          ? ['Cleo', 'Cleo', 'Ana', 'Esme', 'Dev', 'Dev']
+          : ['Cleo', 'Cleo', 'Dev', 'Ana', 'Dev', 'Ana'];
+      for (final (i, p) in players.indexed) {
+        p['vote_target_id'] = players.firstWhere(
+          (o) => o['display_name'] == votes[i],
+        )['player_id'];
+      }
+      third
+        ..['is_eliminated'] = true
+        ..['elimination_reason'] = pick ? 'hunter_chain' : 'vote';
+      if (pick) {
+        dead.first
+          ..['original_role'] = 'Hunter'
+          ..['final_role'] = 'Hunter';
+      }
+      (results['eliminated_players'] as List).add({
+        'player_id': third['player_id'],
+        'display_name': third['display_name'],
+        'role': third['final_role'],
+        'elimination_reason': third['elimination_reason'],
+      });
+      if (!long) return;
+      for (final p in [
+        ...players,
+        ...(results['eliminated_players'] as List).cast<Map<String, dynamic>>(),
+      ]) {
+        final n = p['display_name'];
+        p['display_name'] = longSixNames[n] ?? n;
+      }
+    },
+  );
+  return {
+    'three_tied': three(pick: false),
+    'two_tied_and_a_pick': three(pick: true),
+    'three_tied_long': three(pick: false, long: true),
+    'two_tied_and_a_pick_long': three(pick: true, long: true),
+  };
+}
 
 /// The hardest six-player boards, built from the recordings (off the
 /// contract: no recorded game has them): the Hunter hanged by five votes,

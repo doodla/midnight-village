@@ -707,47 +707,23 @@ void main() {
       }
     });
 
-    test('its rays start clear of the card and the stamp and end inside the '
-        'room; with no room there are none', () {
+    test('its rays start clear of the card and the stamp, the '
+        'same fan each time', () {
       const card = Size(200, 210);
       final clear = Rect.fromLTWH(0, 0, card.width, card.height + 50);
-      List<(Offset, Offset)> rays(
-        Rect room, {
-        double turn = 0,
-        List<Rect> names = const [],
-      }) => StampBurst(
+      List<(Offset, Offset)> rays() => StampBurst(
         ink: const Color(0xFFFFFFFF),
         from: const Offset(100, 165),
         clear: clear,
-        room: room,
-        names: names,
-        turn: turn,
-      ).linesOn(card);
-      final wide = clear.inflate(80);
-      expect(rays(wide), hasLength(StampBurst.lines));
-      for (final (a, b) in rays(wide)) {
-        for (final p in [a, b]) {
-          expect(clear.contains(p), isFalse, reason: '$p');
-          expect(wide.contains(p), isTrue, reason: '$p');
-        }
-      }
-      expect(rays(clear), isEmpty);
-      const name = Rect.fromLTWH(215, 120, 60, 24);
-      final past = rays(wide, names: const [name]);
-      expect(past, isNot(rays(wide)));
-      for (final (a, b) in past) {
+      ).lines;
+      expect(rays(), hasLength(StampBurst.count));
+      expect(rays(), rays());
+      for (final (a, b) in rays()) {
         for (var i = 0; i <= 20; i++) {
-          expect(name.contains(Offset.lerp(a, b, i / 20)!), isFalse);
+          final p = Offset.lerp(a, b, i / 20)!;
+          expect(clear.contains(p), isFalse, reason: '$p');
         }
-      }
-      // Room for two or three only: none, and no stray strokes.
-      final corner = Rect.fromLTRB(80, 0, 120, clear.bottom + 40);
-      expect(rays(corner), isEmpty);
-      // Room at the sides alone: rays there, none down.
-      final sides = Rect.fromLTRB(-60, 0, 260, clear.bottom);
-      expect(rays(sides), isNotEmpty);
-      for (final (a, _) in rays(sides, turn: 0.05)) {
-        expect(a.dx < 0 || a.dx > card.width, isTrue, reason: '$a');
+        expect((b - a).distance, greaterThan(20));
       }
     });
 

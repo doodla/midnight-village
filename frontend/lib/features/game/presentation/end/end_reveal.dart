@@ -25,7 +25,7 @@ export 'end_reveal_moment.dart';
 // is a repaint boundary of its own, so the paper is painted once. (A widget
 // rebuilt on each tick would lay the board out again: the board is built
 // inside layout builders.) Nothing is drawn smaller than it is: a back grows
-// into its face, and the dead only ever grow.
+// into its face, and the dead are never under their size in the slot.
 
 /// The reveal's one clock: an [AnimationController] from 0 to 1 over the
 /// whole [reveal], which is known once the board is planned.
@@ -34,6 +34,14 @@ class EndRevealDriver {
 
   final AnimationController clock;
   EndReveal? reveal;
+
+  /// The board it plays on, and how far down the screen its window begins.
+  EndBoardPlan? plan;
+  double windowTop = 0;
+
+  /// How far under the board's top edge on the screen "Play again" begins:
+  /// nothing of the reveal is drawn over it.
+  double? playAt;
 
   /// Motion is switched off on the phone: the reveal is a few still pictures
   /// ([EndReveal.stills]), each cut to at its moment.
@@ -310,34 +318,31 @@ Widget revealCardTurn(EndRevealDriver driver, EndCard c, Widget face) {
       rect: back,
       angle: backAngleOf(c),
       headerHeight: c.header,
+      decodeAt: decodedBig(reveal, reveal.backPortrait),
     ),
     face: face,
   );
 }
+
+/// The size to decode a picture [width] wide in the slots at, so that it is
+/// sharp up big too: one size for every back, so the board decodes one.
+Size decodedBig(EndReveal reveal, double width) =>
+    Size(width, EndMetrics.portraitHeight(width)) * reveal.grown;
 
 /// How a card's back is tilted: as any card that is not hanged (a hanged
 /// card's own tilt is larger, and would say who hangs).
 double backAngleOf(EndCard c) => EndMetrics.angleOf(c.id, hanged: false);
 
 /// The card's whole box in its slot: a dead card's is hidden while its twin is
-/// up ([RevealHanged]), and is there under it as it comes home and goes.
+/// up ([RevealHanged]); in the frame the twin lands the card is there instead.
 Widget revealCardBox(EndRevealDriver driver, EndCard c, Widget child) =>
     driver.has(RevealBeat.lift, card: c.id)
     ? revealPaint(
         driver,
-        opacity: () => driver.isUp(c.id) && handOver(driver, c.id) == 0 ? 0 : 1,
+        opacity: () => driver.isUp(c.id) ? 0 : 1,
         child: child,
       )
     : child;
-
-/// How far a dead card's twin has gone from over its slot: 0 while it is up,
-/// to 1 over the last of its drop, as it comes into the shadow.
-double handOver(EndRevealDriver driver, int card) =>
-    ((driver.at(RevealBeat.drop, card: card) - _handOverFrom) /
-            (1 - _handOverFrom))
-        .clamp(0.0, 1.0);
-
-const _handOverFrom = 0.6;
 
 /// A mark pinned on as [kind] lands (a ribbon, a slip): it comes down onto
 /// the card from a little larger.

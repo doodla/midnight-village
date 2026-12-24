@@ -26,6 +26,7 @@ class BoardCardBack extends StatelessWidget {
     required this.rect,
     this.angle = 0,
     this.headerHeight = BoardCard.defaultHeaderHeight,
+    this.decodeAt,
   });
 
   final String? name;
@@ -36,6 +37,10 @@ class BoardCardBack extends StatelessWidget {
   final Rect rect;
   final double angle;
   final double headerHeight;
+
+  /// The picture decoded for this box, where the card is drawn larger than it
+  /// is laid out (`ArtPicture.decodeAt`); null: as it lies.
+  final Size? decodeAt;
 
   /// The bone edge round the card and round its back's picture.
   static const edge = 1.5;
@@ -118,7 +123,7 @@ class BoardCardBack extends StatelessWidget {
                   padding: const EdgeInsets.all(edge),
                   child: ClipRRect(
                     borderRadius: radius,
-                    child: ArtPicture(context.cardBack),
+                    child: ArtPicture(context.cardBack, decodeAt: decodeAt),
                   ),
                 ),
               ),

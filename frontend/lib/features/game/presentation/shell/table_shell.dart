@@ -546,7 +546,7 @@ class _TableShellState extends ConsumerState<TableShell>
       // The results being read are one wait, however many answers (`/me/`,
       // then the results) come before them: one key, so the wait is not
       // crossfaded into itself (its sign would blink). It is the board's own
-      // frame, held: the board stands up on it (`TableChanges.boardLands`).
+      // frame, held: the board stands up on it (`TableChanges.endLands`).
       AppScreen.end when gameId != null => (
         end?.outcome == null ? '${shown.screen.name}|$gameId|wait' : key,
         EndScreen(gameId: gameId, game: end),

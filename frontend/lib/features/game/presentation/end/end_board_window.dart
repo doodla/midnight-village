@@ -32,6 +32,10 @@ class EndBoardWindow extends StatefulWidget {
   final EndBoardPlan plan;
   final ScrollController? scrollController;
 
+  /// Where the board's coordinates begin in the window's content: half the
+  /// margin in, under the roof's height of air (the lantern's hook, the eave).
+  static const origin = Offset(EndMetrics.boardMargin / 2, EndMetrics.roof);
+
   @override
   State<EndBoardWindow> createState() => _EndBoardWindowState();
 }
@@ -174,9 +178,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       plan.boardWidth,
       plan.boardHeight,
     );
-    // The board's content: the roof's height of air above the frame, for the
-    // lantern's hook and the eave.
-    const origin = Offset(_side, EndMetrics.roof);
+    const origin = EndBoardWindow.origin;
     final content = SizedBox(
       width: plan.screen.width,
       height: plan.boardHeight + EndMetrics.roof,
@@ -249,7 +251,8 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   }
 
   /// The settled board's pieces over its frame: what hangs on the cards, the
-  /// cards, the light and the lantern, and the reveal's moments.
+  /// cards, the light and the lantern, and the reveal's rays behind the cards
+  /// and its dim over them all (the dead stand in front: `RevealStage`).
   List<Widget> _settled(
     EndBoardPlan plan,
     EndRevealDriver? driver,
@@ -261,6 +264,13 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       StrandTwines(plan: plan, origin: origin),
       for (final pick in plan.picks)
         HunterTwine(plan: plan, pick: pick, origin: origin),
+      if (driver?.reveal case final reveal?)
+        for (final RevealSpan(card: id!) in reveal.all(RevealBeat.stamp))
+          if (RevealRays.fits(reveal, plan, id))
+            Positioned.fromRect(
+              rect: reveal.big[id]!.first.shift(origin),
+              child: RevealRays(driver: driver!, card: plan.card(id)),
+            ),
       for (final c in plan.cards)
         EndCardView(card: c, plan: plan, origin: origin),
       for (final c in plan.cards) EndTagsView(card: c, origin: origin),
@@ -277,31 +287,11 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
         top: plan.lantern.top + EndMetrics.roof,
         child: still(const EndLantern()),
       ),
-      if (driver?.reveal case final reveal?) ...[
+      if (driver?.reveal != null)
         Positioned.fromRect(
           rect: frame,
           child: RevealDim(driver: driver!),
         ),
-        for (final id in reveal.dead)
-          Positioned.fromRect(
-            rect: reveal.up[id]!.shift(origin),
-            child: RevealHanged(
-              driver: driver,
-              card: plan.card(id),
-              face: EndCardView.faceOf(
-                plan.card(id),
-                plan,
-                up: reveal.up[id],
-                litAt: reveal.big[id]!.first,
-              ),
-            ),
-          ),
-        for (final RevealSpan(card: id!) in reveal.all(RevealBeat.stamp))
-          Positioned.fromRect(
-            rect: reveal.big[id]!.first.shift(origin),
-            child: RevealStamp(driver: driver, card: plan.card(id)),
-          ),
-      ],
     ];
   }
 

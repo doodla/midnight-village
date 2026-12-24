@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -137,12 +138,17 @@ Future<void> _movesEveryFrame(WidgetTester tester, Duration length) async {
 }
 
 /// The held data released: [screen] stands up over [wait] from the frame it
-/// comes (`TableChanges.boardLands`), moving in every frame, and is all
+/// comes ([change]), moving in every frame, and is all
 /// that is left once it is up.
-Future<void> _lands(WidgetTester tester, Finder screen, Finder wait) async {
+Future<void> _lands(
+  WidgetTester tester,
+  Finder screen,
+  Finder wait, {
+  PhaseChange change = TableChanges.boardLands,
+}) async {
   await _begun(tester, screen);
   expect(wait, findsOneWidget, reason: 'the waiting frame, under it');
-  final length = TableChanges.boardLands.length;
+  final length = change.length;
   await _movesEveryFrame(tester, length);
   await tester.pump(length);
   await tester.pump();
@@ -151,6 +157,26 @@ Future<void> _lands(WidgetTester tester, Finder screen, Finder wait) async {
 }
 
 void main() {
+  test('results late: the roof, the banner and the foot are up before the '
+      'reveal\'s first card leaves its seat', () {
+    final lands = TableChanges.endLands.beats.where(
+      (b) => b.kind == BeatKind.land,
+    );
+    for (final b in lands) {
+      expect(b.at + b.length, lessThanOrEqualTo(Motion.newsFrom));
+    }
+    expect(
+      {for (final b in lands) ...b.parts},
+      containsAll([
+        ScreenPart.board,
+        ScreenPart.header,
+        ScreenPart.foot,
+        ScreenPart.words,
+        ScreenPart.ground,
+      ]),
+    );
+  });
+
   group('the vote opens', () {
     testWidgets('runs for Motion.voteOpens over its own stage and leaves '
         'only the vote', (tester) async {
@@ -456,7 +482,12 @@ void main() {
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(EndWaiting), findsOneWidget);
       held.releaseAll();
-      await _lands(tester, find.byType(EndBoardView), find.byType(EndWaiting));
+      await _lands(
+        tester,
+        find.byType(EndBoardView),
+        find.byType(EndWaiting),
+        change: TableChanges.endLands,
+      );
       expect(find.byType(SkyStage), findsNothing);
       await s.close(tester);
     });
