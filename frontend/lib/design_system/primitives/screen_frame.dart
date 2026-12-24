@@ -114,6 +114,7 @@ class ScreenFrame extends StatelessWidget {
     required this.body,
     this.actions = const [],
     this.aside,
+    this.overFoot,
     this.topArt,
     this.topScene,
     this.topSceneFrom,
@@ -157,6 +158,10 @@ class ScreenFrame extends StatelessWidget {
 
   /// In the corner at the right of the last of the [actions] ("Leave").
   final Widget? aside;
+
+  /// Over the [actions], as wide as the phone's column: what does not fit in
+  /// their width (the names on 04).
+  final Widget? overFoot;
 
   /// A picture across the top, under the status bar, fading into the ground.
   final ArtImage? topArt;
@@ -447,14 +452,26 @@ class ScreenFrame extends StatelessWidget {
     );
   }
 
-  Widget get _actions => FootRow(
-    aside: aside,
-    child: Column(
+  Widget get _actions {
+    final row = FootRow(
+      aside: aside,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: actionGap,
+        children: actions,
+      ),
+    );
+    final over = overFoot;
+    if (over == null) return row;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: actionGap,
-      children: actions,
-    ),
-  );
+      children: [
+        UntilFootTaken(child: over),
+        row,
+      ],
+    );
+  }
 
   /// The [slot], and under it [rest] given what is left under the slot but
   /// at least [minBodyHeight]: where that is more, the two scroll together.

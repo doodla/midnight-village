@@ -201,7 +201,7 @@ class BoardTags extends StatelessWidget {
   );
 }
 
-/// 04: under the count, a small tag for each player still to look, yours too
+/// 04: over the button, a small tag for each player still to look, yours too
 /// ([TagsToGo]). The room is the whole table's from the first frame, so the
 /// card above never changes size.
 class WaitingTags extends StatelessWidget {

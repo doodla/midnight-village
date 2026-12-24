@@ -34,7 +34,7 @@ import 'waiting_tags.dart';
 /// until the card has been turned on this phone in this stage (a tap on it
 /// replays the hold cue), then sends `ready` through the game's outbox and
 /// rests as a check and how many are ready. Until then the count is under the
-/// button's words; under the button, who the table still waits on: a small tag
+/// button's words; over the button, who the table still waits on: a small tag
 /// with the hourglass for each player still to look ([WaitingTags]; none where
 /// the server did not say who). Their room is kept from the start, so the card
 /// is one size all through the stage and the button is in one place. The time
@@ -44,7 +44,7 @@ import 'waiting_tags.dart';
 ///
 /// While held, the card turns over where it is (a friendly game: no popup,
 /// no moving it out from under the thumb). While it is held its face comes
-/// down to the button, and where the tags leave it too low to read (a small
+/// down to the foot, and where the tags leave it too low to read (a small
 /// phone, a big table) over their room (`HoldToReveal.reach`). The card has
 /// the screen's foot to itself on every phone: the button and the tags fade
 /// out as it turns and take no press, and are back the moment it is let go;
@@ -169,50 +169,54 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           ),
         ),
       ),
-      actions: [_foot(context, me, unsent: unsent)],
+      actionGap: _actionGap,
+      overFoot: WaitingTags.shows(me)
+          ? _whileUp(context, WaitingTags(me, planner: _tags))
+          : null,
+      actions: [
+        _whileUp(
+          context,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _actionGap,
+            children: [if (unsent) _notSent(), _button(me)],
+          ),
+        ),
+      ],
     );
   }
 
   /// The button and the tags, out of sight and out of a finger's reach while
   /// the card is held. A screen reader keeps them and can press them: its card
   /// stays up until it is put down, and in a browser nothing says it moved on.
-  Widget _foot(BuildContext context, GameMe me, {required bool unsent}) =>
-      _OutOfReach(
-        when: _held,
-        child: AnimatedOpacity(
-          opacity: _held ? 0 : 1,
-          duration: Motion.within(
-            context,
-            _held ? PaperFlip.turn : PaperFlip.turnBack,
-          ),
-          alwaysIncludeSemantics: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: _actionGap,
-            children: [
-              if (unsent) _notSent(),
-              _button(me),
-              if (WaitingTags.shows(me)) WaitingTags(me, planner: _tags),
-            ],
-          ),
-        ),
-      );
+  Widget _whileUp(BuildContext context, Widget child) => _OutOfReach(
+    when: _held,
+    child: AnimatedOpacity(
+      opacity: _held ? 0 : 1,
+      duration: Motion.within(
+        context,
+        _held ? PaperFlip.turn : PaperFlip.turnBack,
+      ),
+      alwaysIncludeSemantics: true,
+      child: child,
+    ),
+  );
 
   static const _actionGap = Space.xs;
 
-  /// How far the held card comes down: to the button, and into its room and the
-  /// tags' where the room above is too low to read a role in; never past them.
+  /// The room across for the tags: the phone's column inside its foot.
+  static double _tagsWidth(BuildContext context) =>
+      math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth) -
+      2 * FootRow.edge;
+
+  /// How far the held card comes down: to the foot, and into the tags' room and
+  /// the button's where the room above is too low to read a role in; never past them.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
-    const toButton = ScreenFrame.overActions;
+    const toFoot = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
-    if (lacks <= toButton || !WaitingTags.shows(me)) return toButton;
-    final tags = WaitingTags.heightOf(
-      context,
-      me,
-      _tags,
-      FootRow.widthOf(context),
-    );
-    return math.min(lacks, toButton + Sizes.finger + _actionGap + tags);
+    if (lacks <= toFoot || !WaitingTags.shows(me)) return toFoot;
+    final tags = WaitingTags.heightOf(context, me, _tags, _tagsWidth(context));
+    return math.min(lacks, toFoot + Sizes.finger + _actionGap + tags);
   }
 
   Widget _notSent() => Notice(
