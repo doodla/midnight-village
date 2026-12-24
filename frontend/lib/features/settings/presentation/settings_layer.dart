@@ -7,10 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
-import '../../../design_system/primitives/clock_banner.dart';
 import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/screen_frame.dart';
+import '../../../design_system/primitives/screen_head.dart';
 import '../../../design_system/primitives/square_foot.dart';
 import '../../../design_system/skin/dress.dart';
 import '../../../design_system/skin/ground.dart';
@@ -48,15 +48,32 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     ..addStatusListener((_) => setState(() {}));
   var _open = false;
 
+  /// The titles and clocks on the screens under this, and where they end.
+  final _heads = <RenderBox>{};
+  var _headsEnd = 0.0;
+  var _following = false;
+
   void _toggle() {
     _rise.duration = Motion.within(context, Motion.settle);
     setState(() => _open = !_open);
     if (_open) {
+      _headsEnd = ScreenHeads.endOf(_heads);
+      if (!_following) _followHeads();
       _rise.forward();
       return;
     }
     _rise.reverse();
     WidgetsBinding.instance.addPostFrameCallback((_) => _readCogNext());
+  }
+
+  /// While the sheet is open the screen under it may change, its title with
+  /// it: looked at after each frame there is, asking for none.
+  void _followHeads([Duration? _]) {
+    _following = mounted && _open;
+    if (!_following) return;
+    final end = ScreenHeads.endOf(_heads);
+    if ((end - _headsEnd).abs() > 1) setState(() => _headsEnd = end);
+    WidgetsBinding.instance.addPostFrameCallback(_followHeads);
   }
 
   void _close() {
@@ -81,11 +98,14 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     child: Stack(
       fit: StackFit.expand,
       children: [
-        FootTaken(
-          taken: _open,
-          child: BackMute(
-            muted: _open,
-            child: ExcludeFocus(excluding: _open, child: widget.child),
+        ScreenHeads(
+          heads: _heads,
+          child: FootTaken(
+            taken: _open,
+            child: BackMute(
+              muted: _open,
+              child: ExcludeFocus(excluding: _open, child: widget.child),
+            ),
           ),
         ),
         DressScope(
@@ -107,7 +127,8 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     final side = math.max(0, screen.width - ScreenFrame.maxWidth) / 2;
     final button = (screen.width - FootRow.widthOf(context)) / 2;
     final sheetFoot = foot + ButtonSize.large.primaryHeight + Space.mdPlus;
-    final sheetTop = ClockBanner.endOf(context) + Space.sm;
+    final sheetTop =
+        math.max(_headsEnd, MediaQuery.viewPaddingOf(context).top) + Space.sm;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -189,7 +210,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     child: SlideTransition(
       position: _rise
           .drive(CurveTween(curve: Motion.curve))
-          .drive(Tween(begin: _below, end: Offset.zero)),
+          .drive(Tween(begin: Motion.under, end: Offset.zero)),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
@@ -198,8 +219,6 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
       ),
     ),
   );
-
-  static const _below = Offset(0, 0.2);
 }
 
 /// The screen's board under the sheet, dimmed by the kit's scrim with a soft

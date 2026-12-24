@@ -122,13 +122,13 @@ class PaperSwitch extends StatelessWidget {
                         ? PaperPiece(
                             part: PaperPart.disc,
                             id: #paperSwitchOff,
-                            fill: night.quietText,
+                            fill: night.faintText,
                             child: const SizedBox.expand(),
                           )
                         : DecoratedBox(
                             decoration: ShapeDecoration(
                               shape: const CircleBorder(),
-                              color: night.quietText,
+                              color: night.faintText,
                             ),
                           ),
                   ),

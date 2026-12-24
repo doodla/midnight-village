@@ -107,13 +107,15 @@ class AtTableView extends StatelessWidget {
             children: [
               // A guest waits for the host: said by the screen's shape, no
               // sentence (playtest: Leave read as the one thing to do). Who
-              // deals is the loudest line; Leave is a quiet word at the foot.
+              // deals is the loudest line; Leave is a quiet word in the corner.
               if (!host)
-                Semantics(
-                  header: true,
-                  child: FitWords(
-                    TableCopy.hostDeals.fill({'host': lobby.hostName}),
-                    style: skin.typography.headline,
+                ScreenHead(
+                  child: Semantics(
+                    header: true,
+                    child: FitWords(
+                      TableCopy.hostDeals.fill({'host': lobby.hostName}),
+                      style: skin.typography.headline,
+                    ),
                   ),
                 ),
               _JoinCard(

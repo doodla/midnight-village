@@ -130,6 +130,10 @@ abstract final class Motion {
   /// turning). A tap skips it; nothing waits on it.
   static const beat = Duration(milliseconds: 1200);
 
+  /// How far under its place a sheet that comes up starts, as a share of its
+  /// own height.
+  static const under = Offset(0, 0.2);
+
   /// A larger arrival on the end board: the night's story opening, and the
   /// reveal's banner coming down.
   static const scene = Duration(milliseconds: 500);

@@ -145,34 +145,36 @@ class EndFootBand extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(Space.sm, top, Space.sm, bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (failure case final failure?) ...[
-                EndRead.foot.part(
-                  Notice(
-                    message: failure.words,
-                    action: failure.canRetry ? BannerCopy.tryAgain : null,
-                    onAction: failure.canRetry ? onTryAgain : null,
+          child: UntilFootTaken(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (failure case final failure?) ...[
+                  EndRead.foot.part(
+                    Notice(
+                      message: failure.words,
+                      action: failure.canRetry ? BannerCopy.tryAgain : null,
+                      onAction: failure.canRetry ? onTryAgain : null,
+                    ),
                   ),
-                ),
-                SizedBox(height: between),
-              ],
-              if (own != null) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: EndRead.own.part(
-                    EndOwnLine(line: own, onTell: onWhatHappened),
+                  SizedBox(height: between),
+                ],
+                if (own != null) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: EndRead.own.part(
+                      EndOwnLine(line: own, onTell: onWhatHappened),
+                    ),
                   ),
+                  const SizedBox(height: Space.xs),
+                ],
+                LayoutBuilder(
+                  builder: (context, box) =>
+                      _rows(context, box.maxWidth, between),
                 ),
-                const SizedBox(height: Space.xs),
               ],
-              LayoutBuilder(
-                builder: (context, box) =>
-                    _rows(context, box.maxWidth, between),
-              ),
-            ],
+            ),
           ),
         ),
         // The first time the night plays, the cue that it goes on: on the

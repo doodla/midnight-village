@@ -9,7 +9,9 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/foot_row.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/screen_head.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
@@ -24,6 +26,7 @@ import 'package:midnight_village/features/settings/presentation/settings_sheet.d
 import '../../helpers/finger.dart';
 import '../../helpers/game_events.dart';
 import '../../helpers/pump_skinned.dart';
+import '../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../helpers/shell_setup.dart';
 import '../../helpers/table_setup.dart';
 
@@ -149,6 +152,14 @@ void main() {
           }
           await _press(tester, _cog);
           expect(leave, findsNothing, reason: 'away while it is open, $who');
+          for (final head in find.byType(ScreenHead).evaluate()) {
+            final title = tester.getRect(find.byWidget(head.widget));
+            expect(
+              tester.getRect(_sheet).top,
+              greaterThanOrEqualTo(title.bottom),
+              reason: "the guest's title stays in sight",
+            );
+          }
           await s.close(tester);
         }
       });
@@ -173,18 +184,57 @@ void main() {
             findsNothing,
             reason: 'Leave is away, not merely dead',
           );
-          final sheet = tester.getRect(_sheet);
-          expect(sheet.bottom, lessThan(close.top));
-          expect(sheet.bottom, lessThan(cog.top));
-          for (final clock in find.byType(ClockBanner).evaluate()) {
-            final banner = tester.getRect(find.byWidget(clock.widget));
-            expect(sheet.top, greaterThanOrEqualTo(banner.bottom));
+          final paper = tester.getRect(_sheet);
+          expect(paper.bottom, lessThan(close.top));
+          expect(paper.bottom, lessThan(cog.top));
+          final heads = find.byType(ScreenHead);
+          expect(heads, findsWidgets, reason: 'its title is marked');
+          for (final head in heads.evaluate()) {
+            final title = tester.getRect(find.byWidget(head.widget));
+            expect(paper.top, greaterThanOrEqualTo(title.bottom));
           }
           await s.close(tester);
         });
       }
     }
   }
+
+  for (final phone in _phones) {
+    testWidgets('04 with ten long names: all of them over the button, clear '
+        'of the cog, ${phone.width.toInt()}', (tester) async {
+      _phone(tester, phone);
+      final s = await ShellSetup.pump(
+        tester,
+        sheet.tenLong(recordedMe('me_look_stage')),
+        learned: {...Cue.values},
+        appRoutes: true,
+      );
+      await s.settle(tester);
+      final button = _buttons(tester).single;
+      final cog = tester.getRect(_cog);
+      final names = find.byType(NameTag).hitTestable();
+      expect(names, findsNWidgets(10));
+      for (final name in names.evaluate()) {
+        final tag = tester.getRect(find.byWidget(name.widget));
+        expect(tag.bottom, lessThanOrEqualTo(button.top));
+        expect(tag.overlaps(cog), isFalse);
+      }
+      await s.close(tester);
+    });
+  }
+
+  testWidgets("the end board's rows over its foot are away while it is open, "
+      'and back after', (tester) async {
+    _phone(tester, _phones.first);
+    final s = await _game(tester, 'me_results');
+    final rows = find.text(EndCopy.whatHappened).hitTestable();
+    expect(rows, findsOneWidget);
+    await _press(tester, _cog);
+    expect(rows, findsNothing);
+    await _press(tester, _close);
+    expect(rows, findsOneWidget);
+    await s.close(tester);
+  });
 
   final ways = <String, Future<void> Function(WidgetTester)>{
     'Close': (tester) => _press(tester, _close),

@@ -14,6 +14,7 @@ import 'countdown.dart';
 import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
+import 'screen_head.dart';
 import 'screen_lantern.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
@@ -114,24 +115,12 @@ class ClockBanner extends StatelessWidget {
         ScreenLantern.wordsTop(title, style, scaler),
       );
 
-  /// Where a banner ends on this phone, from the top of the screen, but for
-  /// the letters of a title that rise above their line ([titleTop]): what is
-  /// laid over a screen stays under it.
-  static double endOf(BuildContext context) {
-    final type = context.skin.typography;
-    final scaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(maxScaleFactor: maxScale);
-    return MediaQuery.paddingOf(context).top +
-        titleTop('', type.screenTitle, scaler) +
-        lineHeight(type, scaler) +
-        Space.md;
-  }
-
   @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: maxScale,
-    child: Builder(builder: _banner),
+  Widget build(BuildContext context) => ScreenHead(
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: maxScale,
+      child: Builder(builder: _banner),
+    ),
   );
 
   Widget _banner(BuildContext context) {

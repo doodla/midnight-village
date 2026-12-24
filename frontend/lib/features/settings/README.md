@@ -15,5 +15,7 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 - **A new setting is one more row in `settingRows`**, there only where it does something on this phone.
 - **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`
   do not know of it. While it is open the screen's foot is away (`FootTaken`) and its answers to Back are muted (`BackMute`).
+- **The sheet and the dimming stay under the screen's title and clock**: a screen's title stands in a `ScreenHead`
+  (`frontend/lib/design_system/primitives/screen_head.dart`); one with none is dimmed from the top.
 - **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
 - The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.
