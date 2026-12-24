@@ -73,16 +73,19 @@ and every lab frame is over 50 ms even with the processor not slowed.
 `just phone-frames --openings`, 24 Dec, main at `c160cb2e`: files compressed as the live host sends them, the app's own
 service worker, 4x, the phone network (150 ms, 9 Mbit/s, in the file server), three runs, median (range), from `/`:
 
-| visit | first screen, ms | of it to Flutter's first frame | main thread's work, ms | tasks over 50 ms together | files, kB |
+| visit | first screen, ms | of it to Flutter's first frame | main thread's work, ms | tasks over 50 ms together | the app's files, kB |
 |---|---|---|---|---|---|
-| first | 6070 (5903 to 6453) | 4442 | 2346 (2188 to 2577) | 872 | 35, 4087 |
+| first | 6070 (5903 to 6453) | 4442 | 2346 (2188 to 2577) | 872 | 34, 4079 |
 | second (each file asked for again, "unchanged") | 2999 (2951 to 3340) | 1724 | 2067 (2026 to 2268) | 917 | 28, 8 |
 | later (from the worker) | 2270 (2262 to 2328) | 1029 | 1557 (1503 to 1709) | 498 | 1, 0 |
 
 A table's link is within 0.4 s of these. With no network wait (`--net none`) the three are 3.0, 2.7 and 2.5 s; not slowed
 either (`--cpu 1`), 1.7, 1.6 and 1.4 s with 0.5, 0.5 and 0.4 s of work.
-About 1 s of each is the drawing thread's first picture of 01, drawn in software: the lab's, not a phone's. The launch
-mark is already gone then, so the screen is empty for that long.
+The launch mark goes before 01 is drawn: until then the screen is empty, 1.2 to 2.1 s from Flutter's first frame at 4x,
+0.2 to 0.3 s at 1x. The drawing thread's first picture takes 0.9 to 1.1 s at both speeds (12 traced visits), mostly a wait
+for the lab's software drawing, 0.16 to 0.22 s its own work: at 4x it falls in that empty time, at 1x before Flutter marks
+its first frame. `--cpu` does not reach that thread. An estimate, not measured: a phone four times slower would need 0.6 to
+0.9 s for that work, and its own graphics wait on top.
 Not in these numbers: HTTP/2, setting up the connection, a slowed drawing thread.
 The same runs two hours later, on a busier machine, were 10 to 60% slower: compare only runs taken in turns.
 

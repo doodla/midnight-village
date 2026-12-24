@@ -11,7 +11,8 @@ the browser holds unchanged is a 304, as on the live address.
 `<net>` and `<log>` are for the openings (tool/chrome_bench/openings.py). With a network of
 NETS every answer waits its latency and all of them share its one line down. The delay is
 here and not in Chrome because Chrome's own slows a page's requests, never its service
-worker's. `<log>` gets a line per answer: [started, ended (s), path, status, bytes sent].
+worker's. `<log>` gets a line per answer: [started, ended (s), path, status, bytes sent,
+asked by the service worker itself (or for its script), sent whole (not dropped)].
 
 Headers are "Name: value; Name: value": a name is an HTTP token, a value is not empty and holds no line break and no `;` (it
 separates headers, so a header whose value needs one, CSP or HSTS, cannot be sent).
@@ -24,10 +25,12 @@ import sys
 import threading
 import time
 from http import HTTPStatus
+from urllib.parse import urlsplit
 
 TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
-# "phone": as the game's own (phone_frames.NET). Latency in s, bytes a second down.
-NETS = {"phone": (0.150, 9e6 / 8), "none": None}
+# The bench's networks: ms of latency, bytes a second down and up.
+PHONE = {"latency": 150, "down": 9e6 / 8, "up": 3e6 / 8}
+NETS = {"phone": PHONE, "none": None}
 CHUNK = 16 << 10
 
 
@@ -76,7 +79,8 @@ class Line:
     """One phone's line down: each answer waits the latency, then takes its turn."""
 
     def __init__(self, net):
-        self.latency, self.rate = net or (0, 0)
+        self.latency = net["latency"] / 1000 if net else 0
+        self.rate = net["down"] if net else 0
         self.free, self.turn = 0.0, threading.Lock()
 
     def answer(self):
@@ -92,7 +96,7 @@ class Line:
 
 
 def server(packed, port, extra, net=None, log=None):
-    line, wrote = Line(net), threading.Lock()
+    line, wrote, workers = Line(net), threading.Lock(), set()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"  # one connection, many files, as a browser asks
@@ -125,20 +129,39 @@ def server(packed, port, extra, net=None, log=None):
             if status != HTTPStatus.NOT_MODIFIED:
                 said.append(("Content-Length", str(len(body))))
             line.answer()
+            self.sent = 0
+            try:
+                self.answer(status, said, body)
+                whole = True
+            except ConnectionError:
+                whole, self.close_connection = False, True
+            if log:
+                told = [began, time.time(), path, int(status), self.sent]
+                told += [self.by_worker(), whole]
+                with wrote, open(log, "a") as f:
+                    f.write(json.dumps(told) + "\n")
+
+        def by_worker(self):
+            """Is this the worker's own request? A page's names the page as where it comes
+            from, the worker's names the worker's script."""
+            if self.headers.get("Service-Worker") == "script":
+                workers.add(self.path.split("?")[0])
+                return True
+            return urlsplit(self.headers.get("Referer", "")).path in workers
+
+        def answer(self, status, said, body):
             self.head = len(f"HTTP/1.1 {status.value} {status.phrase}\r\n\r\n")
             self.send_response(status)
             for name, value in said:
                 self.send_header(name, value)
             line.carry(self.head)
             self.end_headers()
+            self.sent = self.head
             for at in range(0, len(body), CHUNK):
                 part = body[at : at + CHUNK]
                 line.carry(len(part))
                 self.wfile.write(part)
-            if log:
-                sent = [began, time.time(), path, int(status), self.head + len(body)]
-                with wrote, open(log, "a") as f:
-                    f.write(json.dumps(sent) + "\n")
+                self.sent += len(part)
 
         def send_header(self, keyword, value):
             self.head += len(f"{keyword}: {value}\r\n")

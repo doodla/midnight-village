@@ -11,18 +11,24 @@ Each run is a phone that never saw the app: a new browser profile. It opens the 
 - later: as the second, whose own fetches filled what the first had left out.
 
 A visit ends at its first screen: the picture's last change over 1% before it held still
-for 1.5 s with no file coming. Measured to there: the time; the main thread's own processor time (Chrome's
+for 1.5 s with no file coming. One that never got there, that lost a file (404, dropped:
+a screen without its picture is there sooner) or that ran another build than asked for
+ends the run and says why: no number is kept of it.
+
+Measured to the first screen: the time; the main thread's own processor time (Chrome's
 thread clock, so waiting is not in it); its tasks over 50 ms; and from the app's file
-server the files, the bytes over the wire and the time any of them was on its way. What
-comes later (the worker filling its cache) is given apart. Nobody has played on this
-phone: a repeat visit asks the name again.
+server the app's own files, their bytes over the wire and the time any of them was on its
+way. Given apart: what the app fetches later, and what the service worker asks for itself
+(its script, the cache it fills), whenever it comes. Each visit's last picture is kept
+beside `--out`. Nobody has played on this phone: a repeat visit asks the name again.
 
 The network is slowed by default (150 ms, 9 Mbit/s down, one line for all files), in the file
 server, so the service worker's own fetches wait too. `--net none` shows what is left when
 nothing is waited for: compare the two rather than subtract the download, since the app
 starts while it still loads. Opening a connection costs nothing here (no TLS), and files
-come over HTTP/1.1, six at a time, not over the live host's HTTP/2. The processor is slowed for the page's
-main thread only, not for the drawing thread or the worker.
+come over HTTP/1.1, six at a time, not over the live host's HTTP/2. The processor is
+slowed for the page's main thread only: the drawing thread's first picture takes the same
+0.16 to 0.22 s of processor at 1x and 4x.
 """
 
 import argparse
@@ -42,14 +48,19 @@ from start import (
     DPR,
     HEIGHT,
     NETS,
+    PROBE,
     UA,
     WIDTH,
     Capture,
     Open,
     chrome_path,
+    refused,
     spread,
     worker_active,
 )
+
+import build_ran
+from page_probe import OWING
 
 SERVER = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames", "app_server.py"
@@ -65,17 +76,21 @@ ROWS = (
     ("tasks over 50 ms", "long_count"),
     ("  together, ms", "long_total"),
     ("  the longest, ms", "long_longest"),
-    ("files asked for", "files"),
+    ("the app's files asked for", "files"),
     ("  answered 'unchanged'", "unchanged"),
     ("sent over the wire, kB", "kb"),
     ("a file on its way, ms", "downloading_ms"),
     ("after the first screen: files", "files_after"),
     ("  sent, kB", "kb_after"),
+    ("the worker's own, whenever: files", "files_worker"),
+    ("  sent, kB", "kb_worker"),
 )
 
 
 class Visit(Open):
     """One visit: `Open`, with the file server's network and the main thread's clock."""
+
+    SCRIPTS = (PROBE, OWING)
 
     def __init__(self, ctx, args):
         super().__init__(ctx, args)
@@ -164,8 +179,14 @@ async def visit(p, args, profile, log, path, name):
     args.path = path
     opened = Visit(ctx, args)
     page, got = await opened.run()
-    if got["first_frame"] is None or got["settled"] is None:
-        raise RuntimeError(f"{name}: no first screen after {args.most:.0f} s")
+    if args.out and opened.shots:
+        with open(f"{os.path.splitext(args.out)[0]}-{name}.jpg", "wb") as f:
+            f.write(opened.shots[-1][1])
+    why = refused(got) or build_ran.other(
+        await page.evaluate(build_ran.RAN), args.build, args.thread
+    )
+    if why:
+        raise RuntimeError(f"{name}: {why}")
     asked = await page.evaluate(
         """() => performance.getEntriesByType('resource')
              .map(r => [r.name, r.startTime, r.responseEnd])"""
@@ -175,6 +196,10 @@ async def visit(p, args, profile, log, path, name):
     if not await worker_active(page):
         raise RuntimeError(f"{name}: the app's service worker never started")
     await quiet(log)
+    answered = read(log)[before:]
+    got["failed"] += times.failed(answered, opened.called_off)
+    if refused(got):
+        raise RuntimeError(f"{name}: {refused(got)}")
     await ctx.close()
     screen = got["settled"]
     long = times.long_tasks(got["longtasks"], screen)
@@ -184,7 +209,7 @@ async def visit(p, args, profile, log, path, name):
         "busy": times.busy_ms(opened.looks, screen),
         "busy_first_frame": times.busy_ms(opened.looks, got["first_frame"]),
         **{f"long_{k}": v for k, v in long.items()},
-        **times.answers(read(log)[before:], got["origin"], screen),
+        **times.answers(answered, got["origin"], screen),
         **{k: got[k] for k in ("fcp", "first_frame", "program", "origin")},
         "asked": asked,
     }
@@ -233,6 +258,8 @@ def table(visits):
 def main():
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("--openings", action="store_true", help="as run.sh is asked")
+    a.add_argument("--build", default="", choices=["", *build_ran.NAMES])
+    a.add_argument("--thread", default="any", choices=["own", "any"])
     a.add_argument("--packed", required=True)
     a.add_argument("--headers", required=True)
     a.add_argument("--port", required=True)

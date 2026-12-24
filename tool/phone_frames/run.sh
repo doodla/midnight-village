@@ -142,7 +142,7 @@ with=(--with playwright==1.65.3 --with pillow==12.3.0)
 if [ -n "$openings" ]; then
   # It serves the packed build itself, over the phone's line.
   uv run --quiet --no-project "${with[@]}" python tool/chrome_bench/openings.py \
-    --packed "$packed" --headers "$headers" --port "$app_port" --api "http://127.0.0.1:$api_port" \
+    --build "$build" --thread "$thread" --packed "$packed" --headers "$headers" --port "$app_port" --api "http://127.0.0.1:$api_port" \
     ${chrome:+--chrome "$chrome"} "$@"
   exit
 fi

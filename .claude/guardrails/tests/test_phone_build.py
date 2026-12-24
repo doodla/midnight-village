@@ -11,6 +11,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -244,7 +246,7 @@ class RunSh(unittest.TestCase):
 
     def test_openings_are_measured_instead_of_a_game_and_serve_themselves(self):
         _, played = self.run_it("--openings", "--runs", "3")
-        self.assertIn("/openings.py --packed ", played)
+        self.assertIn("/openings.py --build wasm --thread own --packed ", played)
         self.assertTrue(played.endswith(" --openings --runs 3"), played)
         self.assertEqual([x for x in self.lines if "app_server.py serve" in x], [])
 
@@ -397,7 +399,7 @@ class AsTheLiveHost(unittest.TestCase):
 
     def test_the_phones_line_is_one_line_and_every_answer_is_written_down(self):
         rate = 40_000
-        port = self.serve(net=(0.05, rate))
+        port = self.serve(net={"latency": 50, "down": rate})
         began = time.monotonic()
         asked = [
             threading.Thread(target=self.ask, args=(port, "/assets/art.webp"))
@@ -413,6 +415,39 @@ class AsTheLiveHost(unittest.TestCase):
         sent = sum(x[4] for x in lines)
         self.assertGreater(sent, 2 * len(self.WORDS))
         self.assertGreaterEqual(took, 0.05 + sent / rate - 0.02)
+
+    def logged(self, count):
+        """The log's lines once there are `count`: a line comes after its answer."""
+        end = time.monotonic() + BOUND
+        while time.monotonic() < end:
+            lines = self.log.read_text().splitlines() if self.log.exists() else []
+            if len(lines) >= count:
+                return [json.loads(x) for x in lines]
+            time.sleep(0.01)
+        self.fail(f"no {count} lines in the log")
+
+    def test_the_workers_own_requests_are_marked(self):
+        port = self.serve()
+        here = f"http://127.0.0.1:{port}"
+        page, worker = f"{here}/", f"{here}/small.json"
+        self.ask(port, "/main.dart.wasm", Referer=page)
+        self.ask(port, "/small.json", Referer=page, Service_Worker="script")
+        self.ask(port, "/main.dart.wasm", Referer=worker)
+        self.ask(port, "/assets/art.webp", Referer=page)
+        self.assertEqual([x[5] for x in self.logged(4)], [False, True, True, False])
+
+    def test_an_answer_the_browser_drops_is_written_down_as_dropped(self):
+        port = self.serve(net={"latency": 0, "down": 40_000})
+        wire = socket.create_connection(("127.0.0.1", port), BOUND)
+        wire.sendall(b"GET /assets/font.ttf HTTP/1.1\r\nHost: a\r\n\r\n")
+        wire.recv(10)
+        wire.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        wire.close()
+        ((*_, path, status, sent, _, whole),) = self.logged(1)
+        self.assertEqual((path, status, whole), ("/assets/font.ttf", 200, False))
+        self.assertLess(sent, len(self.WORDS))
+        self.ask(port, "/small.json")
+        self.assertTrue(self.logged(2)[1][6])
 
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the page's script")
