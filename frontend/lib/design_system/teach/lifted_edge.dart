@@ -21,7 +21,7 @@ class LiftedEdge extends StatefulWidget {
   static const first = Duration(milliseconds: 400);
   static const again = Duration(seconds: 9);
   static const up = Duration(milliseconds: 380);
-  static const stands = Duration(milliseconds: 360);
+  static const stands = Duration(milliseconds: 260);
   static const down = Duration(milliseconds: 320);
   static final lift = up + stands + down;
 

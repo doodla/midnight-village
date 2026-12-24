@@ -64,7 +64,7 @@ String lengthLabel(Length length) => switch (length) {
 /// What a length is, in a few words under its name; the talk and the vote
 /// say it themselves.
 String? lengthCaption(Length length) => switch (length) {
-  Length.look => CommonCopy.seeYourCard,
+  Length.look => DeckCopy.lookCaption,
   Length.night => DeckCopy.nightCaption,
   Length.nightMinimum => DeckCopy.nightMinimumCaption,
   Length.doppelganger => DeckCopy.doppelgangerCaption,

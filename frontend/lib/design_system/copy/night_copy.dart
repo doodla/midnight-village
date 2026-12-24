@@ -53,8 +53,13 @@ abstract final class NightCopy {
   /// spec section 8): quiet, with the done tick, never a thing to press.
   static const nothingToDo = Words._('Nothing to do');
 
+  /// A sleeper's button until they have looked, the same whoever sleeps. It
+  /// names what is new: "Look at your card" was pressed by none of seven who
+  /// had a partner to find (24 December 2026).
+  static const seeWhoIsAwake = Words._("See who's awake");
+
   // The face of "You": what this prompt asks of the player.
-  static const noChoice = Words._('Nothing to do tonight.');
+  static const noChoice = Words._('You see nobody.');
 
   /// Spec: "Look at 1 player's card, or 2 center cards." (cold read on the
   /// real screens: whose card?) The role text's own words.

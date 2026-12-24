@@ -148,7 +148,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
 /// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
-    CommonCopy.seeYourCard,
+    NightCopy.seeWhoIsAwake,
     NightCopy.nothingToDo,
   ] else ...[
     NightCopy.chooseNone,
@@ -206,7 +206,7 @@ List<Line> _face(List<Object> lines) => [for (final l in lines) face(l)];
 /// The set-up page's lengths (the Doppelganger's is the role's name).
 const _lengths = [
   DeckCopy.look,
-  CommonCopy.seeYourCard,
+  DeckCopy.lookCaption,
   DeckCopy.night,
   DeckCopy.nightCaption,
   DeckCopy.nightMinimum,

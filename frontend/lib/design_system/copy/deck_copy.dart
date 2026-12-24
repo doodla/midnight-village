@@ -53,6 +53,7 @@ abstract final class DeckCopy {
 
   /// What a timer is, one short line under its name (teach once; Talk and
   /// Vote say it themselves).
+  static const lookCaption = Words._('See your card');
   static const nightCaption = Words._('Time to act');
   static const doppelgangerCaption = Words._('Acts first');
   static const nightMinimumCaption = Words._('Shortest night');

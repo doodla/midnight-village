@@ -385,7 +385,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   Widget _button() {
     if (widget.prompt.sleeps) {
       if (!_looked) {
-        return PrimaryButton(label: CommonCopy.seeYourCard, onPressed: _peek);
+        return PrimaryButton(label: NightCopy.seeWhoIsAwake, onPressed: _peek);
       }
       // Nothing is said under the open card: it may say something to do.
       return Visibility.maintain(
