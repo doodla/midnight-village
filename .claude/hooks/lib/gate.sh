@@ -172,7 +172,7 @@ gate_record() {
 # for full; killed 30 s later if it ignores that), which counts as a failure; the
 # fast guardrail tests stop at nine tenths of it and say which were too slow.
 # Steps run without the GIT_* variables git sets for hooks, so a test that makes
-# its own repository cannot write into this one.
+# its own repository cannot write into this one, nor what marks this commit as a join.
 gate_run_blocks() {
   local root="$1" out="$2" mode="$3" block
   shift 3
@@ -194,6 +194,8 @@ gate_run_blocks() {
         *) echo 1 > "$out/$block.status"; exit 0 ;;
       esac
       cd "$root/$dir" || { echo 1 > "$out/$block.status"; exit 0; }
+      # shellcheck disable=SC2046  (names, one word each)
+      unset GATE_MERGING $(compgen -e GITHEAD_)
       env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX \
         timeout -k 30 "$limit" bash -c "$steps" > "$out/$block.log" 2>&1
       echo $? > "$out/$block.status"

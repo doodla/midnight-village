@@ -8,7 +8,7 @@
 set -uo pipefail
 # A hook (or a test run from one) inherits git's variables: never let them
 # point the throwaway repositories below at this one.
-unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GATE_MERGING $(compgen -e GITHEAD_)
 HOOKS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HOOKS/../.." && pwd)"
 # shellcheck source=lib/gate.sh
@@ -61,7 +61,7 @@ printf '#!/bin/sh\nexit 0\n' > "$R/tool/check_instruction_links.sh"; chmod +x "$
 cp "$REPO/tool/check_file_sizes.py" "$R/tool/check_file_sizes.py"
 cp "$REPO/tool/change_base.py" "$R/tool/change_base.py"
 # the guardrail runner: a stand-in that says how it was called
-printf 'import sys\nopen("%s/runner.log", "a").write(" ".join(sys.argv[1:]) + "\\n")\n' "$TMP" > "$R/tool/guardrail_run.py"
+printf 'import os, sys\njoin = [k for k in os.environ if k.startswith(("GATE_MERGING", "GITHEAD_"))]\nopen("%s/runner.log", "a").write(" ".join(sys.argv[1:] + join) + "\\n")\n' "$TMP" > "$R/tool/guardrail_run.py"
 echo a > "$R/backend/x.py"; echo b > "$R/frontend/lib/y.dart"; echo c > "$R/docs/z.md"
 (
   # the copied hooks hold a long file: it is in the first commit, so the size check (which
@@ -196,7 +196,8 @@ ran && fail "a clean join with main ran checks both sides had passed: $(cat "$TM
 [ "$(cd "$R" && git rev-list --parents -n1 HEAD | wc -w)" = 3 ] || fail "the clean join made no merge commit"
 # a file git put together from both sides is neither side's: its checks run, only its own
 join mixed || fail "a mixed join whose checks pass was blocked"
-[ -s "$TMP/runner.log" ] || fail "a file put together from both sides ran no guardrail test"
+[ "$(cat "$TMP/runner.log")" = "--within 4" ] \
+  || fail "a file put together from both sides: want the guardrail tests, told nothing of the join, got '$(cat "$TMP/runner.log")'"
 grep -q analyze "$TMP/just.log" && fail "a mixed join ran the app's checks for a file as main has it"
 # a conflict finished by hand is checked the same way, and so is what was slipped in beside it
 join conflict && fail "the conflict join did not stop"
