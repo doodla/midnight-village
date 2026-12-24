@@ -126,7 +126,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **Two hanged** are up together, the second a short stagger behind, in the time of one. **The Hunter:** the Hunter's
   card first; then it moves over and the friend taken comes up beside it, without HANGED.
 - **Nothing tells early:** no card, back, plate or colour shows a role or team before that friend's own face. The
-  banner, which says who won, unrolls once every death is face up; size, pool and tags wait for every card.
+  banner is taken up off the roof and unrolls down, once, when every death is face up (it says who won); size, pool
+  and tags wait for every card.
 - As the last death goes home every other card turns, row by row. **Nobody hanged:** the banner first, then the cards,
   the Werewolves last. Then the pool, the tags and your own card's line (3a).
 - Results late: the board's own picture with the lantern below it, never an empty board (`TableChanges.boardLands`).
