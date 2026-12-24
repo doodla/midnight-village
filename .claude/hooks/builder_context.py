@@ -80,6 +80,7 @@ def git(cwd: str, *args: str) -> str:
 
 def compact(hook: dict) -> str:
     cwd = hook.get("cwd") or os.getcwd()
+    top = git(cwd, "rev-parse", "--show-toplevel")
     branch = git(cwd, "branch", "--show-current") or "(no branch)"
     left = git(cwd, "merge-base", MAIN, "HEAD")
     stat = git(cwd, "diff", "--stat", left).splitlines() if left else []
@@ -106,7 +107,7 @@ def compact(hook: dict) -> str:
     facts = [
         "",
         "Facts to carry over as they are:",
-        f"- worktree: {git(cwd, 'rev-parse', '--show-toplevel') or cwd}",
+        f"- worktree: {cwd if top in ('', UNKNOWN) else top}",
         f"- branch: {branch}",
         f"- `git diff --stat` from where it left {MAIN}:",
         *(f"    {line}" for line in stat),

@@ -2,6 +2,7 @@
 (tool/heavy.py asks `uses` for each job as it joins the line, and `clash` for two), and
 which jobs have the machine alone whoever starts them (`whole_machine`)."""
 
+import itertools
 import re
 import subprocess
 from pathlib import Path
@@ -42,16 +43,24 @@ def command_of(args: list[str]) -> tuple[list[str], str]:
             f"heavy: no option {args[0]}, and nothing was run. Known: --status, --start,"
             " --ask, --again, --cancel <job>, --name, --alone, --help."
         )
+    if not "".join(args[:1]).strip():
+        return [], "heavy: nothing to run." if args else ""
     if len(args) == 1 and len(args[0].split()) > 1 and not Path(args[0]).exists():
         return ["bash", "-c", args[0]], ""
     return args, ""
 
 
+# What may stand before a command in a shell's line and is not the command.
+BEFORE = re.compile(r"\w+=.*|env|timeout|nice|time|exec|!|-\S*|\d+\w?")
+
+
 def commands_in(command: list[str]) -> list[list[str]]:
-    """The commands a shell's line holds (`bash -c "cd x && flutter test"`), else itself."""
-    if command[1:2] == ["-c"] and Path(command[0]).name in ("bash", "sh"):
-        return [c for part in re.split(r"[;&|\n]+", command[2]) if (c := part.split())]
-    return [command]
+    """The commands a shell's line holds (`bash -c "cd x && A=1 flutter test"`), else itself."""
+    if Path(command[0]).name not in ("bash", "sh") or command[1:2] != ["-c"]:
+        return [command]
+    parts = re.split(r"[;&|(){}\n]+", " ".join(command[2:3]))
+    words = [list(itertools.dropwhile(BEFORE.fullmatch, p.split())) for p in parts]
+    return [w for w in words if w]
 
 
 def whole_machine(command: list[str]) -> bool:

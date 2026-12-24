@@ -150,7 +150,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
     elif reading := app_tests.server_tests(ROOT, changed):
         steps.append(
             (
-                f"{len(reading)} server test files that read a changed app file",
+                f"{len(reading)} server test files that read a changed file",
                 "backend",
                 ["just", "test-backend", "-n", "auto", *reading],
             )

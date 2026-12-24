@@ -696,6 +696,13 @@ class Cancelling(Job):
         self.assertEqual(code, 0)
         self.assertIn("PASSED", said)
 
+    def test_a_job_whose_run_is_not_up_yet_is_not_called_cancelled(self):
+        with unittest.mock.patch.object(job_run, "start"):
+            path = self.start("early", [("it", self.root, self.py("pass"))])
+        code, said = self.cancel(path)
+        self.assertEqual(code, 1)
+        self.assertIn("was not stopped", said)
+
     def test_another_worktrees_job_is_left_alone(self):
         go, code = self.gate("theirs")
         path = self.start("theirs", [("it", self.root, self.py(code))])

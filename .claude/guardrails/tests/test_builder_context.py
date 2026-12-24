@@ -123,7 +123,11 @@ class Compaction(Builder):
         slow = self.project.parent / "bin"
         slow.mkdir()
         real = shutil.which("git")
-        for silent, kept in (("diff", "my-piece"), ("branch", "worktree: ")):
+        for silent, kept in (
+            ("diff", "my-piece"),
+            ("branch", "worktree: "),
+            ("rev-parse", f"worktree: {self.project}"),
+        ):
             (slow / "git").write_text(
                 f'#!/bin/sh\n[ "$3" = {silent} ] && exec sleep 60\nexec {real} "$@"\n'
             )
@@ -138,7 +142,9 @@ class Compaction(Builder):
                 said = builder_context.compact(hook)
                 self.assertIn(kept, said)
                 self.assertIn("done-when", said)
-                self.assertIn(builder_context.UNKNOWN, said)
+                # the folder is known without git
+                unknown = builder_context.UNKNOWN in said
+                self.assertEqual(unknown, silent != "rev-parse")
                 self.assertNotIn("no change from", said)
 
     def test_the_lead_and_other_agents_compact_as_before(self):

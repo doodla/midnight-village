@@ -30,28 +30,49 @@ HARNESS_PATHS = ("frontend/test_e2e/", "frontend/tool/run_harness.sh")
 
 
 # A file named in quotes, and what a Dart string fills in (`'${d.path}/urls.py'`).
-QUOTED = re.compile(r"""['"]([^'"\n]+\.\w+)['"]""")
+QUOTED = re.compile(r"""['"]([^'"\n]+)['"]""")
 FILLED = re.compile(r"\$\{[^}]*\}|\$\w+")
 
 
-def reads(file: Path, changed: list[str]) -> bool:
-    """Whether this file names one of `changed` (paths from the root) in quotes: its whole
-    path, or the end of it, a folder at least."""
+def quoted(file: Path) -> list[str]:
     try:
-        text = file.read_text()
+        return QUOTED.findall(file.read_text())
     except UnicodeDecodeError, OSError:
-        return False
-    ends = {FILLED.split(q)[-1] for q in QUOTED.findall(text)}
-    ends = {"/" + e.removeprefix("../").strip("/") for e in ends if "/" in e}
-    return any(f"/{c}".endswith(end) for c in changed for end in ends)
+        return []
+
+
+def reads(file: Path, changed: list[str]) -> bool:
+    """Whether this Dart file names one of `changed` (paths from the root) in quotes: its
+    whole path, or the end of it from a folder down. What is filled in within a name counts
+    as anything; a path with no whole name in it is not one."""
+    for said in quoted(file):
+        path = FILLED.sub("*", said).removeprefix("../").lstrip("*")
+        names = [n for n in path.split("/") if n and "*" not in n]
+        if "/" not in path or not names or not re.search(r"\.\w+$", path):
+            continue
+        end = "[^/]*".join(map(re.escape, path.lstrip("/").split("*")))
+        if any(re.search(rf"(?:^|/){end}$", c) for c in changed):
+            return True
+    return False
+
+
+def builds(pieces: set[str], path: str) -> bool:
+    """Whether a Python file's pieces make up this path: `"docs/x.md"`, or
+    `ROOT / "docs" / "x.md"`."""
+    return path in pieces or any(
+        path[:at] in pieces and builds(pieces, path[at + 1 :])
+        for at, letter in enumerate(path)
+        if letter == "/"
+    )
 
 
 def server_tests(root: Path, changed: list[str]) -> list[str]:
-    """The server's tests, from backend/, that read a changed file of the app, themselves
-    or by a helper they import."""
-    app = [c for c in changed if c.startswith("frontend/")]
-    files = sorted((root / "backend" / "tests").rglob("*.py")) if app else []
-    found = {f for f in files if reads(f, app)}
+    """The server's tests, from backend/, that read a changed file outside backend/,
+    themselves or by a helper they import."""
+    others = [c for c in changed if not c.startswith("backend/")]
+    files = sorted((root / "backend" / "tests").rglob("*.py")) if others else []
+    pieces = {f: {q.strip("/") for q in quoted(f)} for f in files}
+    found = {f for f in files if any(builds(pieces[f], c) for c in others)}
     more = {f for f in found if not f.name.startswith("test_")}
     while more:
         names = "|".join(re.escape(f.stem) for f in more)

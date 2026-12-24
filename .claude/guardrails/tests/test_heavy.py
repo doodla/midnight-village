@@ -431,7 +431,7 @@ class KeptApart(Heavy):
             go.write_text("x")
 
     def test_what_a_job_uses_is_read_from_its_command_and_its_folder(self):
-        from heavy_uses import uses
+        from heavy_uses import uses, whole_machine
 
         tree = self.trees["one"]
         self.assertEqual(
@@ -439,6 +439,14 @@ class KeptApart(Heavy):
         )
         self.assertTrue(uses(["just", "screens"], ROOT))
         self.assertEqual(uses(["uv", "run", "pytest"], tree), [])
+        for line in (
+            "TAP_HOLD_BREAK=1 just tap-hold",
+            "cd frontend && timeout 900 just tap-hold",
+            "(just tap-hold)",
+        ):
+            self.assertTrue(whole_machine(["bash", "-c", line]), line)
+        for line in ("just look 09", "echo just tap-hold"):
+            self.assertFalse(whole_machine(["bash", "-c", line]), line)
         for line in ("cd frontend && flutter test", "true; just screens"):
             self.assertTrue(uses(["bash", "-c", line], ROOT), line)
         self.assertEqual(uses(["bash", "-c", "echo hi && uv run pytest"], tree), [])
@@ -521,6 +529,14 @@ class AsItWasTyped(Heavy):
     def test_it_runs_in_the_folder_it_was_typed_in(self):
         for folder in (ROOT, ROOT / "frontend", ROOT / "tool" / "phone_frames"):
             self.assertEqual(self.just("pwd", cwd=folder).stdout.strip(), str(folder))
+
+    def test_no_words_run_nothing_and_say_so(self):
+        for words in ([""], ["  "], ["--start", ""]):
+            done = self.just(*words)
+            self.assertEqual(
+                (done.returncode, "nothing to run" in done.stderr), (2, True)
+            )
+        self.assertNotIn("Traceback", self.just("bash", "-c").stderr)
 
     def test_an_option_nobody_knows_runs_nothing(self):
         for words in (["--stop", "x"], ["--start", "--soon", "true"], ["--name", "x"]):

@@ -526,7 +526,11 @@ def cancel(job: str) -> int:
     if live:
         stop(path, "cancelled")
         state, live = look(path)
-    print(f"job {job}: {'still stopping' if live else verdict(state)}")
+    said = "still stopping" if live else verdict(state)
+    if said in ("QUEUED", "RUNNING"):
+        said += ", its run is not up yet and was not stopped: cancel it again"
+        live = True
+    print(f"job {job}: {said}")
     return int(live)
 
 
