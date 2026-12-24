@@ -108,4 +108,28 @@ class ChoosePrompt {
           maxChooses: maxChooses,
           maxPicks: maxPicks,
         );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChoosePrompt &&
+      other.stage == stage &&
+      other.window == window &&
+      other.kind == kind &&
+      other.rule == rule &&
+      other.chosen == chosen &&
+      other.choosesLeft == choosesLeft &&
+      other.maxChooses == maxChooses &&
+      other.maxPicks == maxPicks;
+
+  @override
+  int get hashCode => Object.hash(
+    stage,
+    window,
+    kind,
+    rule,
+    chosen,
+    choosesLeft,
+    maxChooses,
+    maxPicks,
+  );
 }

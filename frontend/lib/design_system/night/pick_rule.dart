@@ -40,6 +40,13 @@ class PickShape {
       picks.length <= size && picks.every(_takes);
 
   bool fits(List<NightPick> picks) => picks.length == size && begunBy(picks);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PickShape && other._kind == _kind && other.size == size;
+
+  @override
+  int get hashCode => Object.hash(_kind, size);
 }
 
 enum _Kind { players, center, any }
@@ -141,4 +148,18 @@ class PickRule {
     }
     return [tapped];
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PickRule &&
+      listEquals(other.shapes, shapes) &&
+      setEquals(other.players, players) &&
+      setEquals(other.centers, centers);
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(shapes),
+    Object.hashAllUnordered(players),
+    Object.hashAllUnordered(centers),
+  );
 }

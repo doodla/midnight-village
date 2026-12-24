@@ -103,28 +103,53 @@ class NightReport {
   /// The cards the server says [prompt]'s turn took or looked at, among
   /// [seats]: chosen, or the server's own choice for a turn that ran out.
   /// Empty when it names none. Two seats with one name are both in it.
-  Set<NightPick> tookOn(ChoosePrompt prompt, List<NightSeat> seats) {
-    Set<NightPick> named(List<String> names) => {
-      for (final seat in seats)
-        if (names.contains(seat.name)) PlayerPick(seat.id),
-    };
-    Set<NightPick> cards(NightResult? result) => switch (result) {
-      SeerPlayerResult(:final name) ||
-      RobbedResult(:final name) => named([name]),
-      SwappedResult(:final a, :final b) => named([a, b]),
-      SeerCenterResult(:final cards) => {
+  Set<NightPick> tookOn(ChoosePrompt prompt, List<NightSeat> seats) => {
+    for (final place in moveOn(prompt, seats)?.places ?? const <NightPick>[])
+      if (place is! SelfPick) place,
+  };
+
+  /// What [prompt]'s turn did, and with which cards, among [seats]; null while
+  /// the server has told nothing, and for a turn that moved and looked at no
+  /// card. Two seats with one name are both in it.
+  NightMove? moveOn(ChoosePrompt prompt, List<NightSeat> seats) {
+    List<NightPick> named(List<String> names) => [
+      for (final name in names)
+        for (final seat in seats)
+          if (seat.name == name) PlayerPick(seat.id),
+    ];
+    NightMove? move(NightResult? result) => switch (result) {
+      SeerPlayerResult(:final name) => NightMove(
+        NightVerb.looked,
+        named([name]),
+      ),
+      SeerCenterResult(:final cards) => NightMove(NightVerb.looked, [
         for (final (index, _) in cards) CenterPick(index),
-      },
-      DrunkResult(:final center) => {CenterPick(center)},
-      LoneWerewolfResult(look: (final index, _)) => {CenterPick(index)},
-      _ => const {},
+      ]),
+      LoneWerewolfResult(look: (final index, _)) => NightMove(
+        NightVerb.looked,
+        [CenterPick(index)],
+      ),
+      NewCardResult() => const NightMove(NightVerb.looked, [SelfPick()]),
+      RobbedResult(:final name) => NightMove(NightVerb.swapped, [
+        const SelfPick(),
+        ...named([name]),
+      ]),
+      SwappedResult(:final a, :final b) => NightMove(
+        NightVerb.swapped,
+        named([a, b]),
+      ),
+      DrunkResult(:final center) => NightMove(NightVerb.swapped, [
+        const SelfPick(),
+        CenterPick(center),
+      ]),
+      _ => null,
     };
     return switch (windowOne) {
       final CopiedResult look when prompt.window == 1 =>
         prompt.kind == NightPrompt.doppelgangerLook
-            ? named([look.name])
-            : cards(look.followUp),
-      _ => prompt.window == 2 ? cards(saw) : const {},
+            ? NightMove(NightVerb.looked, named([look.name]))
+            : move(look.followUp),
+      _ => prompt.window == 2 ? move(saw) : null,
     };
   }
 
