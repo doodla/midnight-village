@@ -46,7 +46,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      who votes goes from there and no other tag moves. More
      than that: the rows and the count only (`vote_last_waited_for_test.dart`).
    - Your own tag says `NightCopy.you` where the others have their sigil, and is no wider for it: the tags lie the
-     same whichever seat, role or night is yours (`talk_opens_sealed_test.dart`).
+     same whichever seat, role or night is yours (`talk_opens_sealed_run.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
      words, no dots (names and count say it already). When the server does not say who is pending, the tags are plain
      and the count says it alone.
@@ -188,6 +188,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The scan glyph is not locked by an empty name (a guest told "scan to join" scans first; the name is asked after),
   and is not offered on a table's link (that already names the table).
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
+- The table plays now: no refusal but the wait at its door (`DoorScreen`): their name in 01's picture, `JoinCopy.nextGame`,
+  Leave. Seated by itself at the next game; asks only while on screen. No answer: `LostSign`; `BannerCopy.tryAgain` once it asks no more.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)
