@@ -42,6 +42,8 @@ import 'package:midnight_village/design_system/primitives/viewfinder.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
+import 'package:midnight_village/design_system/skin/art_set.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/design_system/teach/hold_cue.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 
@@ -287,6 +289,15 @@ final List<PartSample> partsCatalogue = [
       ),
     ),
   PartSample('PlayerToken', PartState.rest, (c) => const PlayerToken(null)),
+  for (final (state, light) in [
+    (PartState.rest, HouseLight.lit),
+    (PartState.locked, HouseLight.dimmed),
+  ])
+    PartSample(
+      'FriendHouse',
+      state,
+      (c) => FriendHouse(width: 72, light: light, sign: TokenId.hare),
+    ),
   for (final state in [PartState.rest, PartState.locked])
     PartSample(
       'RoleCard',
