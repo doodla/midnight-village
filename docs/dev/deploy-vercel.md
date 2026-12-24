@@ -157,7 +157,10 @@ of instances: good enough for its job, and no shared store is needed.
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the
   build that phone runs (WebAssembly or JavaScript, noted by the page; both when nothing is noted), a file
-  the phone holds unchanged is not sent again, and it starts from an empty temporary cache. An engine change can start one open with the new
+  the phone holds unchanged is not sent again, and it starts from an empty temporary cache. After a first visit it
+  keeps what that visit loaded (`keep`), from the browser's own copies, each only when its ETag is the MD5 in the worker's
+  list. Vercel's ETag is that MD5 (every file tried, 24 Dec 2026); on a host where it is not, nothing is kept and
+  the second visit asks for each file again. An engine change can start one open with the new
   bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
   `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`

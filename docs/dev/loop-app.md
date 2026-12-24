@@ -36,8 +36,9 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    10 s away. The same wait holds any read that has failed a few times: the network's return should end it.
 5. **Reads and taps on connections the phone has left.** Tried, with a browser that goes on using them (Chrome is
    said to drop them): card 63.4 s after the deal before round 6, 17.3 s now.
-6. **A reload with no network, the evening the app was first opened.** Tried: the browser's own error page. The worker
-   keeps `index.html`, but the address `/` only from the second opening on (this last part read, not tried).
+6. **A reload with no network, the evening the app was first opened by a table's link.** The worker passes `/join/CODE`
+   by, so the browser's own error page is expected. Read. Opened at `/` it now opens from the phone (`keep`, round 5 of
+   `loop-perf.md`; `just web-smoke` holds it), unless a release landed during that first visit.
 7. **After a deploy at 1.6 Mbit/s** (not at 3) one build alone still takes the worker over 4 s: the old build opens,
    then reloads. Tried in round 2.
 8. **The Android app hears nothing of the network** (`network_returns_stub.dart`): it needs a plugin. Read.
