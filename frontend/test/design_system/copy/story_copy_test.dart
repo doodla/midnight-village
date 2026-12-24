@@ -98,5 +98,10 @@ void main() {
       line(StoryAct.seesMiddle, role: 'Doppelganger'),
       'Doppelganger Ana peeks at two middle cards.',
     );
+    expect(line(StoryAct.passes, role: 'Robber'), 'Robber Ana: no swap.');
+    expect(
+      line(StoryAct.inMiddle, role: 'Drunk'),
+      'Drunk in the middle: no swap.',
+    );
   });
 }

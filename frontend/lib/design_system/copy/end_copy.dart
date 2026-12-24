@@ -36,6 +36,13 @@ abstract final class EndCopy {
   static const youWinShort = Words._('You win.');
   static const youLoseShort = Words._('You lose.');
 
+  /// On this phone, over the cards: what the night did to your own card.
+  static const cardStayed = Words._('Your card stayed');
+  static const middleCard = Words._('Middle card');
+
+  /// The same, said by a screen reader: a swap, and the card it left you.
+  static const spokenSwap = Template('{swap}: you are now the {held}.');
+
   /// The foot.
   static const whatHappened = Words._('What happened');
 
@@ -120,6 +127,12 @@ enum StoryAct {
 
   /// The Doppelganger copied a player's card.
   copies,
+
+  /// A role that moves cards moved none.
+  passes,
+
+  /// A role that moves cards was in the middle: nobody woke for it.
+  inMiddle,
 }
 
 /// What happened's lines, one a step, shown in the banner while the night
@@ -156,6 +169,9 @@ abstract final class StoryCopy {
   static const copiesA = Template('{who} copies {other}: now a {seen}.');
   static const copiesAn = Template('{who} copies {other}: now an {seen}.');
 
+  static const passes = Template('{who}: no swap.');
+  static const inMiddle = Template('{role} in the middle: no swap.');
+
   /// The line of [act]: [role] is the actor's role as it reads (a
   /// Doppelganger's follow-up says "Doppelganger"), [name] the actor's,
   /// [names] a team's, [other] and [third] the players acted on, [seen] the
@@ -190,6 +206,8 @@ abstract final class StoryCopy {
                 ? copiesAn
                 : copiesA)
             .fillIn([w, other, seen]),
+      StoryAct.passes => passes.fillIn([w]),
+      StoryAct.inMiddle => inMiddle.fillIn([role]),
     };
   }
 

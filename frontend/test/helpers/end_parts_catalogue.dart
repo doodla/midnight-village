@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/models/swap_words.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
+import 'package:midnight_village/design_system/primitives/card_chain.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/end_lantern.dart';
 import 'package:midnight_village/design_system/primitives/furled_scroll.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
+import 'package:midnight_village/design_system/primitives/swap_slip.dart';
 import 'package:midnight_village/design_system/primitives/twine.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/design_system/primitives/you_seal.dart';
@@ -74,6 +77,28 @@ final List<PartSample> endPartsCatalogue = [
           const Rect.fromLTWH(4, 2, 30, 24),
           const Rect.fromLTWH(116, 40, 30, 24),
         ),
+      ),
+    ),
+  ),
+  PartSample(
+    'SwapSlip / CardChain',
+    PartState.rest,
+    (c) => const SwapSlip(width: 230, words: _swap),
+  ),
+  PartSample(
+    'SwapSlip / CardChain',
+    PartState.locked,
+    (c) => const SwapSlip(width: 230, words: SwapWords.stayed()),
+  ),
+  PartSample(
+    'SwapSlip / CardChain',
+    PartState.picked,
+    (c) => CardChain(
+      fit: ChainFit.of(
+        const [RoleId.seer, RoleId.robber, RoleId.seer],
+        room: 230,
+        roleLine: 15,
+        measure: (text) => text.length * 7,
       ),
     ),
   ),
@@ -220,3 +245,12 @@ class _Ribbon extends StatelessWidget {
   Widget build(BuildContext context) =>
       const Align(alignment: Alignment.topRight, child: DeathRibbon(width: 30));
 }
+
+const _swap = SwapWords(
+  role: RoleId.troublemaker,
+  doer: 'Christopher',
+  first: SwapEnd.player('Rosalind Fairweather'),
+  second: SwapEnd.player('Maximiliano'),
+  spoken:
+      'Troublemaker Christopher swaps Rosalind Fairweather and Maximiliano.',
+);

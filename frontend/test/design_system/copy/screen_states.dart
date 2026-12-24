@@ -510,7 +510,7 @@ final screens = <String, Screen>{
     },
   ),
   // The end board: the banner's two sentences (the whole line one and line
-  // two of each outcome), the foot, the slip of the Hunter's pick and the
+  // two of each outcome), your own card's slip, the foot, the slip of the Hunter's pick and the
   // cards' word tags. The
   // names on cards, tags and strips are the players' and the roles', not
   // words.
@@ -520,6 +520,7 @@ final screens = <String, Screen>{
         'host, $you': [
           text(EndCopy.hangedToo),
           headline(you),
+          text(EndCopy.cardStayed),
           text(EndCopy.picked),
           text(EndCopy.againTag),
           text(EndCopy.leftTag),
@@ -530,6 +531,7 @@ final screens = <String, Screen>{
         'guest, $you': [
           text(EndCopy.hangedToo),
           headline(you),
+          text(EndCopy.cardStayed),
           text(EndCopy.picked),
           text(EndCopy.againTag),
           text(EndCopy.leftTag),
@@ -539,6 +541,16 @@ final screens = <String, Screen>{
           button(EndCopy.playAgain),
         ],
       },
+      // The night moved your card: a slip each time, names and faces only but
+      // for the middle.
+      'your card moved': [
+        text(EndCopy.hanged),
+        headline(EndCopy.youWinVillage),
+        text(EndCopy.middleCard),
+        button(EndCopy.whatHappened),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       // The reveal at the stamp: the word on the hanged card, the banner
       // just out, the foot live.
       'reveal, the stamp': [
@@ -611,6 +623,8 @@ const _storyLines = [
   StoryCopy.now,
   StoryCopy.copiesA,
   StoryCopy.copiesAn,
+  StoryCopy.passes,
+  StoryCopy.inMiddle,
 ];
 
 const _endYouLines = [
@@ -649,6 +663,7 @@ final spoken = [
   EndCopy.cardYou,
   EndCopy.cardPicked,
   EndCopy.wasRole,
+  EndCopy.spokenSwap,
   EndCopy.hangedWord,
   EndCopy.diedWord,
   EndCopy.wonWord,
