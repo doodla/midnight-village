@@ -262,6 +262,7 @@ void main() {
       frames: 5,
       midway: (_nightfall + _letGo, held.releaseAll),
       trigger: () {
+        s.hearsTheDeal(tester);
         s.answerMe(recordedMe('me_look_stage'));
         s.resume();
       },
