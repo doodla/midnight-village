@@ -15,12 +15,17 @@ closes it; the Redis part sends one ``PING`` on a fresh client. So a call costs 
 connection each and one Redis command, and writes nothing. It wakes a sleeping Neon
 compute, which is what the scheduled watch wants to know about (docs/dev/deploy-vercel.md,
 "The watch between merges").
+
+An app that watches the play may add ``last_day`` (``tell_last_day``): a few words on how
+the last day went. It is beside the point of the check, so it never makes it ``failed``:
+in time or not at all (``"not known"``).
 """
 
 from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as PartTimedOut
 
@@ -30,6 +35,14 @@ from django.db import connections
 logger = logging.getLogger(__name__)
 
 TIMEOUT = 5.0  # seconds per part: a Neon compute wakes in about one
+
+
+_last_day: Callable[[], dict[str, str]] | None = None
+
+
+def tell_last_day(read: Callable[[], dict[str, str]]) -> None:
+    global _last_day
+    _last_day = read
 
 
 def database_answers() -> bool:
@@ -63,14 +76,25 @@ def redis_answers(url: str) -> bool:
         client.close()
 
 
-def deep_health() -> dict[str, str]:
-    """{"database": ..., "redis": ...}: each "ok", "failed" or (Redis) "not used"."""
+def _read_last_day() -> dict[str, str]:
+    from .timers import release_connections
+
+    try:
+        return _last_day() if _last_day else {}
+    finally:
+        release_connections()
+
+
+def deep_health() -> tuple[dict[str, str], dict[str, str] | str]:
+    """{"database": ..., "redis": ...}: each "ok", "failed" or (Redis) "not used"; and
+    the last day's words."""
     url = redis_url()
     parts = {"database": database_answers}
     if url:
         parts["redis"] = lambda: redis_answers(url)
-    pool = ThreadPoolExecutor(max_workers=len(parts))
+    pool = ThreadPoolExecutor(max_workers=len(parts) + 1)
     futures = {name: pool.submit(check) for name, check in parts.items()}
+    day = pool.submit(_read_last_day)
     deadline = (
         time.monotonic() + TIMEOUT
     )  # the parts run side by side: one limit for all
@@ -85,6 +109,11 @@ def deep_health() -> dict[str, str]:
         except Exception as e:
             logger.warning("deep health: %s failed: %s", name, type(e).__name__)
             result[name] = "failed"
+    last_day: dict[str, str] | str = "not known"
+    try:
+        last_day = day.result(timeout=max(0.0, deadline - time.monotonic()))
+    except Exception as e:
+        logger.warning("deep health: the last day: %s", type(e).__name__)
     pool.shutdown(wait=False, cancel_futures=True)  # never wait for a part that hangs
     result.setdefault("redis", "not used")
-    return result
+    return result, last_day

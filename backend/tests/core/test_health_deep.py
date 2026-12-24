@@ -18,6 +18,12 @@ from apps.core import health
 pytestmark = pytest.mark.integration
 
 ALLOWED = {"ok", "failed", "not used"}
+QUIET = {
+    "played": "no",
+    "server_failures": "none",
+    "requests_failed": "none",
+    "taps_lost": "none",
+}
 SECRET = "postgres://owner:hunter2@db.example.com/live"
 
 
@@ -35,6 +41,7 @@ class TestDeepHealth:
             "commit": "",
             "database": "ok",
             "redis": "not used",
+            "last_day": QUIET,
         }
         assert "no-store" in response["Cache-Control"]
         plain = api_client.get(reverse("core:health-check"))
@@ -52,7 +59,7 @@ class TestDeepHealth:
         body = response.json()
         assert body["status"] == "failed"
         assert body["database"] == "failed"
-        assert set(body) == {"status", "commit", "database", "redis"}
+        assert set(body) == {"status", "commit", "database", "redis", "last_day"}
         assert "hunter2" not in response.content.decode()
 
     def test_a_part_that_hangs_is_failed_within_the_limit(
@@ -79,12 +86,27 @@ class TestDeepHealth:
         body = response.json()
         assert body["redis"] == "failed"
         assert body["database"] == "ok"
+        assert body.pop("last_day") == QUIET
         assert set(body.values()) - {""} <= ALLOWED
 
     def test_a_redis_that_answers_is_ok(self, api_client, monkeypatch):
         monkeypatch.setattr(health, "redis_url", lambda: "redis://example.test:6379/0")
         monkeypatch.setattr(health, "redis_answers", lambda url: True)
         assert deep(api_client).json()["redis"] == "ok"
+
+    def test_a_last_day_that_cannot_be_read_is_not_known_and_fails_nothing(
+        self, api_client, monkeypatch
+    ):
+        def broken():
+            raise RuntimeError(SECRET)
+
+        for read, limit in ((broken, 5.0), (lambda: time.sleep(2) or {}, 0.3)):
+            monkeypatch.setattr(health, "TIMEOUT", limit)
+            monkeypatch.setattr(health, "_last_day", read)
+            response = deep(api_client)
+            assert response.status_code == 200
+            assert response.json()["last_day"] == "not known"
+            assert response.json()["database"] == "ok"
 
 
 class FakeServer:

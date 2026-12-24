@@ -1,0 +1,71 @@
+"""The last day's words in the public health answer: true, and never more than words."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+from django.utils import timezone
+
+import pytest
+
+from apps.observe import counts
+from apps.observe.last_day import MANY, last_day
+from apps.observe.models import FieldSummary
+
+from .summaries import summary
+
+pytestmark = pytest.mark.django_db
+
+VOTE = "POST /api/onuw/games/·/vote/"
+
+
+def _sent(hours_ago: int = 1, **parts: Any) -> None:
+    FieldSummary.objects.create(
+        body=summary() | {"failed": {}, "lost_taps": {}} | parts,
+        commit="faf62a1",
+        device="android chrome",
+        received_at=timezone.now() - timedelta(hours=hours_ago),
+    )
+
+
+def test_a_quiet_day_a_good_evening_and_one_with_trouble_read_apart() -> None:
+    quiet = {
+        "played": "no",
+        "server_failures": "none",
+        "requests_failed": "none",
+        "taps_lost": "none",
+    }
+    _sent(hours_ago=30, lost_taps={"vote": {"lost": 50}})
+    assert last_day() == quiet
+
+    _sent()
+    assert last_day() == {**quiet, "played": "yes"}
+
+    _sent(failed={VOTE: {"no_answer": MANY - 1, "server_error": 1}})
+    _sent(lost_taps={"choose": {"lost": 1}})
+    counts.add("timer_failed")
+    assert last_day() == {
+        "played": "yes",
+        "server_failures": "some",
+        "requests_failed": "many",
+        "taps_lost": "some",
+    }
+
+
+def test_a_tap_that_landed_later_was_not_lost_even_if_two_summaries_say_so() -> None:
+    _sent(lost_taps={"vote": {"lost": 1}})
+    _sent(lost_taps={"vote": {"landed": 1}})
+    assert last_day()["taps_lost"] == "none"
+
+
+def test_the_public_words_never_say_which_tap_or_which_request() -> None:
+    _sent(lost_taps={"choose": {"lost": 12}}, failed={VOTE: {"no_answer": 3}})
+    assert set(last_day().values()) <= {"yes", "no", "none", "some", "many"}
+
+
+def test_it_costs_two_reads(django_assert_num_queries) -> None:
+    for _ in range(5):
+        _sent()
+    with django_assert_num_queries(2):
+        last_day()
