@@ -262,8 +262,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   that role, with "a", never "the": two may hold it.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own
   role marked. The order is the app's (`nightOrder`): the server sends none before the end board. Portraits and
-  names outrank the rail: with no room it is not drawn at rest. The board keeps room for it held, its `NightCopy.you`
-  tag whole beside the deck.
+  names outrank the rail: with no room over the names' tags it is not drawn at rest. Held, it stands where it stood
+  at rest, and the board keeps room for it, its `NightCopy.you` tag whole.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.

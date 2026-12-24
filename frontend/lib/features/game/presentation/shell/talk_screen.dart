@@ -330,9 +330,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
         '${body - box.maxHeight}, not ${_besideOf(context, low: layout.low)}. '
         'Fix: keep _besideOf true to the body.',
       );
-      if (_held) {
-        return _besideRail(context, me, _panelOf(me), box.biggest);
-      }
       final plan = layout.tags;
       // The gap under the tags is what the whole deck leaves.
       final under = clampDouble(
@@ -344,11 +341,28 @@ class _TalkViewState extends ConsumerState<TalkView> {
         box.maxWidth,
         box.maxHeight - _tagsGap - plan.height - under,
       );
+      final rail = _railAtRest(context, me, deck);
+      if (_held) {
+        // Drawn at rest, the order stays where it stood; else it has the
+        // whole height.
+        return _besideRail(
+          _panelOf(me),
+          NightRail(deck: me.deck, you: me.dealt),
+          height: rail ? deck.height : box.maxHeight,
+        );
+      }
+      final square = SquareBoard(deck: me.deck);
       return Column(
         children: [
           SizedBox.fromSize(
             size: deck,
-            child: _besideRail(context, me, SquareBoard(deck: me.deck), deck),
+            child: rail
+                ? _besideRail(
+                    square,
+                    NightRail(deck: me.deck),
+                    height: deck.height,
+                  )
+                : square,
           ),
           const SizedBox(height: _tagsGap),
           ChangePart(
@@ -361,26 +375,33 @@ class _TalkViewState extends ConsumerState<TalkView> {
     },
   );
 
-  /// [child] in [room], the night order beside it where it is drawn.
-  Widget _besideRail(BuildContext context, GameMe me, Widget child, Size room) {
-    final whole = room.height >= NightRail.leastHeightOf(context, me.deck);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: child),
-        if (_held ||
-            whole &&
-                SquareBoard.drawsRail(
-                  context,
-                  deck: me.deck,
-                  room: room,
-                  rail: NightRail.widthOf(context, me.deck),
-                  held: false,
-                ))
-          NightRail(deck: me.deck, you: _held ? me.dealt : null),
-      ],
-    );
-  }
+  /// Whether the night order is drawn beside the deck in [room]: where it is
+  /// whole over the tags, held too, and costs the deck nothing.
+  static bool _railAtRest(BuildContext context, GameMe me, Size room) =>
+      room.height >= NightRail.leastHeightOf(context, me.deck) &&
+      SquareBoard.drawsRail(
+        context,
+        deck: me.deck,
+        room: room,
+        rail: NightRail.widthOf(context, me.deck),
+        held: false,
+      );
+
+  /// [child] with the night order beside it, [height] tall from the top.
+  static Widget _besideRail(
+    Widget child,
+    NightRail rail, {
+    required double height,
+  }) => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(child: child),
+      Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(height: height, child: rail),
+      ),
+    ],
+  );
 
   /// The sealed note: held, the night shows on the board.
   Widget _note(GameMe me, {required bool pressed, required bool low}) {

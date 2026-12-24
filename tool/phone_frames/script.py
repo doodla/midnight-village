@@ -294,7 +294,7 @@ async def game(run, t, tag, mine, table, guest=False):
     )
     await run.tap(
         f"{tag}: 04 Ready",
-        whole("CardCopy.ready"),
+        starts("CardCopy.ready"),
         [
             say("CommonCopy.readyDone"),
             say("CommonCopy.progress", d=1, n=table.seats),
