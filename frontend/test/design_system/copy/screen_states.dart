@@ -470,6 +470,21 @@ final screens = <String, Screen>{
   ),
   '06 Night board': (
     states: {
+      // A team that meets titles the board and leaves its button out.
+      for (final title in [
+        NightCopy.werewolves,
+        NightCopy.masons,
+        NightCopy.onlyMason,
+        NightCopy.noWerewolves,
+      ])
+        'meets, $title': [
+          headline(title),
+          text(CommonCopy.seconds),
+          text(NightCopy.you),
+          text(NightCopy.centerLabel),
+          for (final side in NightCopy.center) text(side),
+          cue(CommonCopy.hold),
+        ],
       for (final MapEntry(key: key, value: (prompt, face)) in _you.entries)
         for (final label in _buttons(prompt))
           '$label, $key': [
@@ -784,4 +799,6 @@ final spoken = [
   SpokenCopy.nightOrderYou,
   // A team drawn as cards on a held face, as one line.
   SpokenCopy.team,
+  SpokenCopy.teammate,
+  SpokenCopy.member,
 ];

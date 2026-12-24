@@ -34,9 +34,9 @@ class FaceTeam {
       withYou || names.isNotEmpty ? label : NightCopy.noWerewolves;
 
   /// The night board's title while she sees them: the line over the cards, or
-  /// "Only you" for a lone Mason.
+  /// "The only Mason".
   Words get boardTitle =>
-      withYou && names.isEmpty ? NightCopy.onlyYou : heading;
+      withYou && names.isEmpty ? NightCopy.onlyMason : heading;
 
   /// What a screen reader says of the member [name]'s card on the board.
   String spokenOn(String name) =>

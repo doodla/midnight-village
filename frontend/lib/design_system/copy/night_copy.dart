@@ -74,6 +74,9 @@ abstract final class NightCopy {
   static const masons = Words._('Masons');
   static const onlyYou = Words._('Only you');
   static const noWerewolves = Words._('No Werewolves');
+
+  /// The board's title for a Mason with no other Mason.
+  static const onlyMason = Words._('The only Mason');
   static const noOne = VoteCopy.noOne;
 
   // The board's title on a phone with a choice: the role's night line
