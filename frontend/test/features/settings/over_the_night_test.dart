@@ -25,6 +25,15 @@ import '../../helpers/shell_setup.dart';
 
 final _cog = find.byType(SettingsOpener);
 final _sheet = find.byType(SettingsSheet);
+final _spoken = find.semantics.byLabel(SettingsCopy.spoken);
+
+/// The press the cog offers a finger.
+final _press = find.descendant(
+  of: _cog,
+  matching: find.byWidgetPredicate(
+    (w) => w is GestureDetector && w.onTap != null,
+  ),
+);
 final _face = find.byType(HeldFace);
 final _close = find.widgetWithText(PrimaryButton, RoleSheetCopy.close);
 
@@ -166,13 +175,17 @@ void main() {
     ('08', 'me_talk_results_seen', find.byType(SealedNote)),
   ]) {
     testWidgets('$screen: while the card is held the cog is out of sight and '
-        'takes no press; let go, it is back at once', (tester) async {
+        'offers no press; let go, it is back at once', (tester) async {
       final s = await _screen(tester, sample);
       final at = tester.getCenter(_cog);
       expect(_cog.hitTestable(), findsOneWidget);
+      expect(_press, findsOneWidget);
+      expect(_spoken, findsOne);
 
       final finger = await holdDown(tester, card);
       expect(_cog.hitTestable(), findsNothing);
+      expect(_press, findsNothing);
+      expect(_spoken, findsNothing);
       await pressAtLikeAFinger(tester, at);
       await _pass(tester, 300);
       expect(_sheet, findsNothing);
@@ -180,6 +193,8 @@ void main() {
       await finger.up();
       await s.settle(tester);
       expect(_cog.hitTestable(), findsOneWidget);
+      expect(_press, findsOneWidget);
+      expect(_spoken, findsOne);
       expect(tester.getCenter(_cog), at);
     });
   }

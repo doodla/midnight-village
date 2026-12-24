@@ -191,6 +191,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     final sheetFoot = foot + ButtonSize.large.primaryHeight + Space.mdPlus;
     final sheetTop =
         math.max(_headsEnd, MediaQuery.viewPaddingOf(context).top) + Space.sm;
+    final cogInSight = _open || !_faces.any;
     final layer = Stack(
       fit: StackFit.expand,
       children: [
@@ -266,11 +267,15 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
             left: side + FootRow.edge,
             bottom: foot,
             child: Visibility(
-              visible: _open || !_faces.any,
+              visible: cogInSight,
               maintainState: true,
               maintainAnimation: true,
               maintainSize: true,
-              child: SettingsOpener(key: _cog, open: _open, onTap: _toggle),
+              child: SettingsOpener(
+                key: _cog,
+                open: _open,
+                onTap: cogInSight ? _toggle : null,
+              ),
             ),
           ),
         if (_closedAt case final at? when _closing?.isActive ?? false)

@@ -102,6 +102,9 @@ class AtTableView extends StatelessWidget {
             }
           },
           child: Column(
+            // The host's page and a guest's are two: when the table is handed
+            // over, the other one is built.
+            key: ValueKey(host),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: roomy ? Space.md : Space.sm,
             children: [

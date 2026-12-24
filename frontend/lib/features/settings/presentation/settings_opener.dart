@@ -15,7 +15,9 @@ class SettingsOpener extends StatelessWidget {
 
   /// The settings are open now (a screen reader hears it).
   final bool open;
-  final VoidCallback onTap;
+
+  /// Null while it is out of sight: it offers no press then.
+  final VoidCallback? onTap;
 
   static const side = Sizes.finger;
 

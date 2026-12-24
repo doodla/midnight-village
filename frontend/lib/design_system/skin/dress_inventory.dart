@@ -529,6 +529,8 @@ const inventory = <PartEntry>[
 /// Files in `primitives/` that are not a component a player sees as one: what
 /// they are, so a new file must say.
 const notAComponent = <String, String>{
+  'primitives/face_up.dart':
+      'whether a secret\'s face is up, for what is laid over the screens; draws nothing',
   'primitives/screen_head.dart':
       'where a screen\'s title and clock end, for what is laid over it; draws nothing',
   'primitives/foot_row.dart':
