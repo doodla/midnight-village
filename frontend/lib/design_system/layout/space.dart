@@ -247,7 +247,7 @@ abstract final class Motion {
   /// The banner turns over at once, flat after [fold]; the button changes
   /// from [ballotButton], round that moment.
   static const ballotOpens = Duration(milliseconds: 800);
-  static const ballotStand = Duration(milliseconds: 250);
+  static const ballotStand = Duration(milliseconds: 220);
   static const ballotWithin = Duration(milliseconds: 300);
   static const ballotButton = Duration(milliseconds: 150);
   static const ballotWords = Duration(milliseconds: 190);
