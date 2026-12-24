@@ -116,6 +116,14 @@ class GameHooks:
         table goes."""
         return set()
 
+    def lock_games(self, lobby, username_prefix: str = "") -> set[int]:
+        """Lock the row of every game of this table, before anything of theirs is
+        deleted with it: whatever is under way in one of them has ended by then, and
+        whatever comes after finds no game. Returns ``played_user_ids``, which is
+        all a game without this hook does. The caller holds the Lobby row and no game
+        of the table is running."""
+        return self.played_user_ids(lobby, username_prefix)
+
 
 def known_only(hooks: GameHooks, given: dict[str, Any]) -> dict[str, Any]:
     """The settings given that the game knows. Any other key is dropped quietly: never
