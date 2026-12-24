@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/double_press.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
@@ -449,6 +450,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             roomForMark: true,
             roomFor: TalkCopy.readyToVote,
             tap: widget.tap,
+            tries: TalkCopy.notReady,
             onPressed: widget.onReady,
           )
         : PrimaryButton(
@@ -459,6 +461,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
             tap: widget.tap,
             onPressed: widget.onReady,
           );
-    return SquareFoot(action: button);
+    return SquareFoot(action: DoublePressOnce(child: button));
   }
 }

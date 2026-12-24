@@ -127,14 +127,15 @@ void main() {
     });
   }
 
-  testWidgets('one that is on, lost: its cream paper with what is still true '
-      'under "Try again", and no check', (tester) async {
+  testWidgets('one that is on, lost: its cream paper with what a tap asks for '
+      'under "Try again", no count and no check', (tester) async {
     PrimaryButton on(ButtonTap tap) => PrimaryButton.on(
       label: CommonCopy.progress.fill({'d': '1', 'n': '5'}),
       roomForDetail: true,
       roomForMark: true,
       roomFor: TalkCopy.readyToVote,
       tap: tap,
+      tries: TalkCopy.notReady,
       onPressed: () => pressed++,
     );
     await show(tester, on(ButtonTap.rest));
@@ -143,7 +144,8 @@ void main() {
     expect(mark, findsOneWidget);
     await show(tester, on(ButtonTap.lost));
     expect(find.text(BannerCopy.tryAgain), findsOneWidget);
-    expect(find.text('1 of 5 ready'), findsOneWidget);
+    expect(find.text('Not ready'), findsOneWidget);
+    expect(find.text('1 of 5 ready'), findsNothing);
     expect(mark, findsNothing);
     expect(tester.getSize(button), box);
     await pressLikeAFinger(tester, button);

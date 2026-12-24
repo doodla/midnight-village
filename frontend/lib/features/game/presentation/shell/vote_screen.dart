@@ -56,8 +56,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
-  /// The server has this phone's vote: answered (taken, or a 409 that it
-  /// was given already), or `/me/` says so.
+  /// The server has this phone's vote: its answer or `/me/` says so.
   static bool _lockTaken(LiveGame game) {
     final item = game.outbox.current(OutboxLane.vote);
     final answered =
@@ -95,7 +94,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
       onLock: (choice) => unawaited(_notifier.lockVote(choice.playerId)),
       onTryAgain: again,
       accepts: () => _notifier.voteDeclined == null,
-      notSent: !gives && tap.again,
+      notSent: !gives && tap == ButtonTap.lost,
     );
   }
 }
@@ -165,8 +164,8 @@ class VoteView extends StatefulWidget {
   /// no tick and no knock.
   final bool Function() accepts;
 
-  /// The last pick got no answer: "Not sent." with [onTryAgain], which the
-  /// button calls for a vote ([tap]).
+  /// The last pick got no answer: "Not sent." with [onTryAgain] until it is
+  /// pressed (for a vote the button calls it, [tap]).
   final bool notSent;
   final VoidCallback? onTryAgain;
 

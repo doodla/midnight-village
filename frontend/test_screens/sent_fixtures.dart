@@ -16,8 +16,8 @@ import '../test/helpers/shell_setup.dart';
 import 'shell_fixtures.dart';
 
 // 04, 06, 08 and 09 between a tap and the server's answer: on its way (the
-// button down under its own words) and lost ("Try again" over what it sends or
-// the true count).
+// button down under its own words) and lost ("Try again" over what it
+// sends).
 
 /// What becomes of the tap.
 enum Sent { onItsWay, lost }

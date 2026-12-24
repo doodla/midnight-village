@@ -63,6 +63,7 @@ class PrimaryButton extends StatefulWidget {
        reason = null,
        slot = false,
        roomFor = null,
+       tries = null,
        _phase = ButtonPhase.ready;
 
   /// A toggle that is on ([ButtonPhase.on]): a tap takes it back.
@@ -76,6 +77,7 @@ class PrimaryButton extends StatefulWidget {
     this.roomForMark = false,
     this.roomFor,
     this.tap = ButtonTap.rest,
+    required Words this.tries,
   }) : onLockedTap = null,
        reason = null,
        againNames = false,
@@ -106,6 +108,7 @@ class PrimaryButton extends StatefulWidget {
        roomFor = null,
        againNames = false,
        tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.waiting;
 
   /// A gate, locked: a tap calls [onLockedTap] (replay the cue) and does not
@@ -127,6 +130,7 @@ class PrimaryButton extends StatefulWidget {
        rises = false,
        roomFor = null,
        tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.locked;
 
   /// It acts, outlined: never the screen's amber.
@@ -147,6 +151,7 @@ class PrimaryButton extends StatefulWidget {
        roomFor = null,
        againNames = false,
        tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.quiet;
 
   /// After the action: [label] says the state, and it stays disabled.
@@ -167,6 +172,7 @@ class PrimaryButton extends StatefulWidget {
        rises = false,
        slot = false,
        tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.done;
 
   /// The regular minimum height.
@@ -218,16 +224,19 @@ class PrimaryButton extends StatefulWidget {
   /// button asked with, once its answer is shorter.
   final Words? roomFor;
 
-  /// Lost, "Try again" stands over its own words, in the [detail]'s place:
-  /// what a tap sends again ("Vote for Cleo"). In every phase it is as tall
-  /// as with the two.
+  /// Its words can take two lines under "Try again" too ("Vote for" and a
+  /// long name): in every phase it is as tall as with them there.
   final bool againNames;
 
   /// Where the tap on it stands. Held, it stays down as the finger left it
-  /// and takes no other tap; lost, it says "Try again" on the same paper, and
-  /// one that is on keeps what is still true ("1 of 5 ready") under it, with
-  /// no check.
+  /// and takes no other tap; lost, it says "Try again" on the same paper,
+  /// with no check, over what is tried, in the [detail]'s place: its own
+  /// words, or [tries].
   final ButtonTap tap;
+
+  /// What a tap on one that is on asks for ("Not ready"): its own words say
+  /// what is so, not what it does.
+  final Words? tries;
   final ButtonPhase _phase;
 
   ButtonPhase get phase => _phase;
@@ -287,11 +296,15 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   /// Its words are "Try again" in place of its own.
   bool get _again => widget.tap.again;
 
-  /// The line under its words.
-  String? get _under =>
-      _again && (widget.againNames || widget.phase == ButtonPhase.on)
-      ? widget.label
-      : widget.detail;
+  /// What "Try again" tries.
+  Words get _tries => widget.tries ?? widget.label;
+
+  /// The line under its words: under "Try again" what it tries, never a count.
+  String? get _under => !_again
+      ? widget.detail
+      : widget.roomForDetail || widget.againNames
+      ? _tries
+      : null;
 
   VoidCallback? get _onTap => switch (widget.phase) {
     _ when widget.tap.held => null,
@@ -407,11 +420,13 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     return Semantics(
       button: true,
       enabled: _acts,
-      label: _again ? SpokenCopy.again(widget.label) : widget.label,
+      label: _again ? SpokenCopy.again(_tries) : widget.label,
       liveRegion: _again && !widget.tap.held,
       hint: widget.reason,
       value: widget.busy || widget.tap.held
           ? SpokenCopy.working
+          : _again
+          ? null
           : widget.detail,
       // The words are this node's own, and so is the tap (the ink's tap is
       // left out with its words): a screen reader can press it.

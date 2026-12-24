@@ -114,6 +114,11 @@ Future<Touch?> pressLikeAFinger(
   beforeLift: beforeLift,
 );
 
+/// The time a phone puts on a touch now: two presses are as far apart as the
+/// frames between them.
+Duration _now(WidgetTester tester) =>
+    Duration(microseconds: tester.binding.clock.now().microsecondsSinceEpoch);
+
 /// [pressLikeAFinger] at a point of the screen. [lift] false takes the finger
 /// away without a tap (a cancel): what the press would set off is not set
 /// off, and the returned [Touch] still says whether it would have.
@@ -124,7 +129,8 @@ Future<Touch?> pressAtLikeAFinger(
   void Function()? beforeLift,
 }) async {
   final touch = Touch.at(point);
-  final gesture = await tester.startGesture(point);
+  final gesture = await tester.createGesture();
+  await gesture.down(point, timeStamp: _now(tester));
   for (var i = 0; i < fingerFrames; i++) {
     // A phone draws its frames whether or not anything asked for one.
     tester.binding.scheduleFrame();
@@ -132,9 +138,9 @@ Future<Touch?> pressAtLikeAFinger(
   }
   beforeLift?.call();
   if (lift) {
-    await gesture.up();
+    await gesture.up(timeStamp: _now(tester));
   } else {
-    await gesture.cancel();
+    await gesture.cancel(timeStamp: _now(tester));
   }
   await tester.pump();
   return touch;

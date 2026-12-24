@@ -1,16 +1,14 @@
 // 04, 06, 08 and 09: a phone never looks ready, voted or chosen until the
 // server has the tap (first-time play spec, rule 8). On its way the button
 // stays down under its own words; lost it says "Try again" over what it
-// sends (06, 09) or the count (04, 08); the tick, the red target, the count
-// and this player's own hourglass wait for the answer.
+// sends; the tick, the red target, the count and this player's own hourglass
+// wait for the answer.
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/face_down_card.dart';
-import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -18,233 +16,33 @@ import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 
-import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/said.dart';
+import '../../../helpers/sent_screens.dart';
 import '../../../helpers/shell_setup.dart';
-
-final _button = find.byType(PrimaryButton);
-PrimaryButton _plaque(WidgetTester tester) =>
-    tester.widget<PrimaryButton>(_button.last);
-
-/// How far down the button stands.
-double _down(WidgetTester tester) => tester
-    .widget<PressLayer>(
-      find.descendant(of: _button.last, matching: find.byType(PressLayer)),
-    )
-    .press
-    .value;
 
 /// The thickness of the main button's paper, which it sinks by.
 const _edge = 5.0;
 
-bool _says(String words) => find
-    .descendant(of: _button.last, matching: find.text(words))
-    .evaluate()
-    .isNotEmpty;
-
-/// One screen's own tap: from [me], [reach] brings its button to [words], and
-/// [answer] is what the server says when it takes it.
-class _Screen {
-  const _Screen({
-    required this.name,
-    required this.me,
-    required this.reach,
-    required this.path,
-    required this.answer,
-    required this.words,
-    required this.spoken,
-    required this.under,
-    required this.next,
-    required this.nextScreen,
-    required this.event,
-    this.after,
-  });
-
-  final String name;
-  final String me;
-  final Future<void> Function(WidgetTester tester) reach;
-  final String path;
-  final String answer;
-  final String words;
-  final String spoken;
-
-  /// The line under "Try again".
-  final String under;
-
-  /// `/me/` once the stage has ended without the tap.
-  final String next;
-  final AppScreen nextScreen;
-  final String event;
-
-  /// `/me/` once the server holds the tap.
-  final String? after;
-
-  @override
-  String toString() => name;
-}
-
-Future<void> _seen(WidgetTester tester) async {
-  final gesture = await holdDown(tester, find.byType(FaceDownCard));
-  await gesture.up();
-  await tester.pump();
-  await tester.pump(HoldToReveal.flip);
-  await tester.pump(HoldToReveal.flip);
-}
-
-Future<void> _pickCleo(WidgetTester tester) async {
-  await pressLikeAFinger(tester, find.text('Cleo').last);
-  await tester.pump(Motion.settle);
-  await tester.pump(Motion.settle);
-}
-
-const _screens = [
-  _Screen(
-    name: '04',
-    me: 'me_look_stage',
-    reach: _seen,
-    path: '/ready/',
-    answer: 'game/ready_look',
-    words: 'Ready',
-    spoken: 'Try again, ready',
-    under: '0 of 5 ready',
-    next: 'me_choose_prompt_seer',
-    nextScreen: AppScreen.nightBoard,
-    event: 'night_window_2',
-    after: 'me_look_ready',
-  ),
-  _Screen(
-    name: '06',
-    me: 'me_choose_prompt_seer',
-    reach: _pickCleo,
-    path: '/action/',
-    answer: 'game/choose_submitted_seer',
-    words: 'See Cleo',
-    spoken: 'Try again, see Cleo',
-    under: 'See Cleo',
-    next: 'me_discussion_choose_seer',
-    nextScreen: AppScreen.talk,
-    event: 'phase_change_discussion',
-  ),
-  _Screen(
-    name: '08',
-    me: 'me_discussion_choose_seer',
-    reach: _nothing,
-    path: '/ready/',
-    answer: 'game/ready_talk',
-    words: 'Ready to vote',
-    spoken: 'Try again, ready to vote',
-    under: '0 of 5 ready',
-    next: 'me_voting_unpicked',
-    nextScreen: AppScreen.vote,
-    event: 'phase_change_voting',
-    after: 'me_talk_ready',
-  ),
-  _Screen(
-    name: '09',
-    me: 'me_voting_picked',
-    reach: _nothing,
-    path: '/vote/',
-    answer: 'game/vote_locked',
-    words: 'Vote for Cleo',
-    spoken: 'Try again, vote for Cleo',
-    under: 'Vote for Cleo',
-    next: 'me_results',
-    nextScreen: AppScreen.end,
-    event: 'game_results',
-    after: 'me_voting_locked',
-  ),
-];
-
-Future<void> _nothing(WidgetTester tester) async {}
-
-/// Everything on the screen that says the tap is done.
-List<String> _doneSigns(WidgetTester tester) => [
-  if (_plaque(tester).phase case ButtonPhase.done || ButtonPhase.on)
-    'the tick: ${_plaque(tester).label}',
-  for (final row in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
-    if (row.sealed) 'the seal on ${row.name}',
-  for (final tag in tester.widgetList<NameTag>(find.byType(NameTag)))
-    if (tag.name == 'Ana' && tag.state != TagState.pending) "Ana's own tag",
-  for (final text in tester.widgetList<Text>(find.byType(Text)))
-    if (text.data case final said?)
-      if (RegExp(r'^1 of 5 ').hasMatch(said) || said == NightCopy.chosen) said,
-];
-
-/// Ana's own hourglass, where the screen has her tag.
-bool _waitedFor(WidgetTester tester) => tester
-    .widgetList<NameTag>(find.byType(NameTag))
-    .any((t) => t.name == 'Ana' && t.state == TagState.pending);
-
-Future<ShellSetup> _open(
-  WidgetTester tester,
-  _Screen screen, {
-  bool still = false,
-}) async {
-  final s = await ShellSetup.pump(
-    tester,
-    recordedMe(screen.me),
-    learned: Cue.values.toSet(),
-    disableAnimations: still,
-    before: (s) => s.answerNightResultsSeen(),
-  );
-  await s.settle(tester);
-  await screen.reach(tester);
-  expect(_says(screen.words), isTrue, reason: 'before the tap');
-  return s;
-}
-
-HeldReplies _holdAnswers(ShellSetup s, _Screen screen) =>
-    s.http.hold(method: 'POST', path: '/onuw/games/${s.gameId}${screen.path}');
-
-void _stopHolding(ShellSetup s, _Screen screen) => s.http.stopHolding(
-  method: 'POST',
-  path: '/onuw/games/${s.gameId}${screen.path}',
-);
-
-/// The tap on its way: down, its own words, nothing done.
-void _expectHeld(WidgetTester tester, _Screen screen) {
-  expect(_down(tester), 1, reason: 'down');
-  expect(_says(screen.words), isTrue, reason: 'its own words');
-  expect(_says(BannerCopy.tryAgain), isFalse);
-  expect(_doneSigns(tester), isEmpty);
-}
-
-void _expectLost(WidgetTester tester, _Screen screen) {
-  expect(_down(tester), closeTo(0, 0.001), reason: 'up');
-  expect(_says(BannerCopy.tryAgain), isTrue);
-  expect(_says(screen.under), isTrue, reason: 'under it: ${screen.under}');
-  expect(said(BannerCopy.notSent), findsNothing, reason: 'no lantern');
-  expect(find.bySemanticsLabel(screen.spoken), findsOneWidget);
-  expect(_doneSigns(tester), isEmpty);
-}
-
 /// The button's box on the screen, wherever its paper is drawn.
-Rect _box(WidgetTester tester) => tester.getRect(_button.last);
+Rect _box(WidgetTester tester) => tester.getRect(sentButton.last);
 
 /// How far the button's words are drawn under where they rest.
 double _sunk(WidgetTester tester, String words, double rest) =>
     tester
         .getTopLeft(
-          find.descendant(of: _button.last, matching: find.text(words)),
+          find.descendant(of: sentButton.last, matching: find.text(words)),
         )
         .dy -
     rest;
 
-void _expectDone(WidgetTester tester) {
-  expect(_plaque(tester).phase, isIn([ButtonPhase.done, ButtonPhase.on]));
-  expect(_doneSigns(tester), isNotEmpty);
-  expect(_waitedFor(tester), isFalse);
-  expect(find.text(BannerCopy.tryAgain), findsNothing);
-}
-
 /// [screen]'s tap is answered with the recorded [answer], [values] changed.
 void _answerWith(
   ShellSetup s,
-  _Screen screen,
+  SentScreen screen,
   String answer,
   Map<String, dynamic> values,
 ) => s.http.answer(
@@ -260,28 +58,28 @@ Future<void> _nextFrame(WidgetTester tester) async {
 }
 
 void main() {
-  for (final screen in _screens) {
+  for (final screen in sentScreens) {
     group('$screen', () {
       testWidgets('a tap: the button stays down under its own words, nothing '
           'running, until the answer; then it is done at once', (tester) async {
-        final s = await _open(tester, screen);
-        final waited = _waitedFor(tester);
+        final s = await openSent(tester, screen);
+        final waited = waitedFor(tester);
         final running = tester.binding.transientCallbackCount;
         final box = _box(tester);
         final words = tester
             .getTopLeft(
               find.descendant(
-                of: _button.last,
+                of: sentButton.last,
                 matching: find.text(screen.words),
               ),
             )
             .dy;
-        final answers = _holdAnswers(s, screen);
+        final answers = holdAnswers(s, screen);
         s.answerPost(screen.path, screen.answer);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         for (var i = 0; i < 60; i++) {
-          _expectHeld(tester, screen);
-          expect(_waitedFor(tester), waited, reason: 'the own hourglass');
+          expectHeld(tester, screen);
+          expect(waitedFor(tester), waited, reason: 'the own hourglass');
           if (i > 6) {
             expect(
               tester.binding.transientCallbackCount,
@@ -291,7 +89,7 @@ void main() {
           }
           await tester.pump(fingerFrame);
         }
-        expect(tester.getSemantics(_button.last).value, SpokenCopy.working);
+        expect(tester.getSemantics(sentButton.last).value, SpokenCopy.working);
         final sunk = _sunk(tester, screen.words, words);
         expect(sunk, closeTo(_edge, 0.01), reason: 'by its own edge');
         for (final tag in find.byType(NameTag).evaluate()) {
@@ -305,10 +103,10 @@ void main() {
 
         answers.releaseAll();
         await _nextFrame(tester);
-        _expectDone(tester);
+        expectDone(tester);
         await s.settle(tester);
         await tester.pump(Motion.quick);
-        expect(_down(tester), closeTo(0, 0.001));
+        expect(downOf(tester), closeTo(0, 0.001));
         expect(_box(tester), box, reason: 'the button has not moved');
         expect(s.posts(screen.path), 1);
         await s.close(tester);
@@ -317,17 +115,17 @@ void main() {
       testWidgets('a second tap while it is down does nothing: one request', (
         tester,
       ) async {
-        final s = await _open(tester, screen);
-        final answers = _holdAnswers(s, screen);
+        final s = await openSent(tester, screen);
+        final answers = holdAnswers(s, screen);
         s.answerPost(screen.path, screen.answer);
-        await pressLikeAFinger(tester, _button.last);
-        await pressLikeAFinger(tester, _button.last);
-        await pressLikeAFinger(tester, _button.last);
-        _expectHeld(tester, screen);
+        await pressLikeAFinger(tester, sentButton.last);
+        await pressLikeAFinger(tester, sentButton.last);
+        await pressLikeAFinger(tester, sentButton.last);
+        expectHeld(tester, screen);
         answers.releaseAll();
         await s.settle(tester);
         expect(s.posts(screen.path), 1);
-        _expectDone(tester);
+        expectDone(tester);
         await s.close(tester);
       });
 
@@ -335,12 +133,12 @@ void main() {
           'it is sent again by itself; it lands with no second tap', (
         tester,
       ) async {
-        final s = await _open(tester, screen);
+        final s = await openSent(tester, screen);
         final box = _box(tester);
         s.failPost(screen.path);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         await s.settle(tester);
-        _expectLost(tester, screen);
+        expectLost(tester, screen);
         expect(_box(tester), box, reason: 'the button has not moved');
 
         // The line comes back: it goes again, and is lost again.
@@ -349,68 +147,68 @@ void main() {
         s.socket(connected: true);
         for (var i = 0; i < 30; i++) {
           await tester.pump(fingerFrame);
-          _expectLost(tester, screen);
+          expectLost(tester, screen);
         }
 
         s.answerPost(screen.path, screen.answer);
         await tester.pump(testHealTiming.maxRetry * 2);
         await s.settle(tester);
-        _expectDone(tester);
+        expectDone(tester);
         await s.close(tester);
       });
 
       testWidgets('lost, then "Try again": down under those words, sent at '
           'once, the same request', (tester) async {
-        final s = await _open(tester, screen);
+        final s = await openSent(tester, screen);
         s.failPost(screen.path);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         await s.settle(tester);
-        _expectLost(tester, screen);
+        expectLost(tester, screen);
         final body = s.lastBody(screen.path);
 
-        final answers = _holdAnswers(s, screen);
+        final answers = holdAnswers(s, screen);
         await tester.pump(testHealTiming.maxRetry);
         s.answerPost(screen.path, screen.answer);
         final sent = s.posts(screen.path);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         expect(s.posts(screen.path), sent + 1, reason: 'at once');
         expect(s.lastBody(screen.path), body);
         for (var i = 0; i < 20; i++) {
           await tester.pump(fingerFrame);
-          expect(_down(tester), 1);
-          expect(_says(BannerCopy.tryAgain), isTrue);
-          expect(_doneSigns(tester), isEmpty);
+          expect(downOf(tester), 1);
+          expect(buttonSays(BannerCopy.tryAgain), isTrue);
+          expect(doneSigns(tester), isEmpty);
         }
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         expect(s.posts(screen.path), sent + 1, reason: 'one request');
         answers.releaseAll();
-        _stopHolding(s, screen);
+        stopHolding(s, screen);
         await s.settle(tester);
-        _expectDone(tester);
+        expectDone(tester);
         await s.close(tester);
       });
 
       testWidgets('lost, "Try again", lost again: up once more', (
         tester,
       ) async {
-        final s = await _open(tester, screen);
+        final s = await openSent(tester, screen);
         s.failPost(screen.path);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         await s.settle(tester);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         await s.settle(tester);
-        _expectLost(tester, screen);
+        expectLost(tester, screen);
         await s.close(tester);
       });
 
       testWidgets('the stage ends while the button is down: the next screen, '
           'and no word of the tap', (tester) async {
-        final s = await _open(tester, screen);
-        final answers = _holdAnswers(s, screen);
+        final s = await openSent(tester, screen);
+        final answers = holdAnswers(s, screen);
         s.failPost(screen.path);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         await tester.pump(Motion.press);
-        _expectHeld(tester, screen);
+        expectHeld(tester, screen);
 
         s.answerMe(recordedMe(screen.next));
         if (screen.nextScreen == AppScreen.end) s.answerResults();
@@ -428,19 +226,19 @@ void main() {
 
       testWidgets('the line drops with the tap unsent: nothing says done, and '
           'back on the line it lands with no second tap', (tester) async {
-        final s = await _open(tester, screen);
+        final s = await openSent(tester, screen);
         s
           ..failPost(screen.path)
           ..failMe()
           ..socket(connected: false);
         await tester.pump();
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         for (var i = 0; i < 40; i++) {
           await tester.pump(fingerFrame);
-          expect(_doneSigns(tester), isEmpty);
+          expect(doneSigns(tester), isEmpty);
         }
         await s.settle(tester);
-        _expectLost(tester, screen);
+        expectLost(tester, screen);
 
         s
           ..answerPost(screen.path, screen.answer)
@@ -455,20 +253,20 @@ void main() {
       testWidgets('reduced motion: down and up with nothing moving between', (
         tester,
       ) async {
-        final s = await _open(tester, screen, still: true);
-        final answers = _holdAnswers(s, screen);
+        final s = await openSent(tester, screen, still: true);
+        final answers = holdAnswers(s, screen);
         s.answerPost(screen.path, screen.answer);
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         final seen = <double>{};
         for (var i = 0; i < 20; i++) {
-          seen.add(_down(tester));
+          seen.add(downOf(tester));
           await tester.pump(fingerFrame);
         }
         expect(seen, {1.0});
         answers.releaseAll();
         await _nextFrame(tester);
-        _expectDone(tester);
-        expect(_down(tester), 0);
+        expectDone(tester);
+        expect(downOf(tester), 0);
         await s.close(tester);
       });
     });
@@ -477,37 +275,37 @@ void main() {
   testWidgets('on every screen, in every frame from the tap to the answer '
       '(on its way, lost, going again, tried again), nothing says it is '
       'done', (tester) async {
-    for (final screen in _screens) {
-      final s = await _open(tester, screen);
+    for (final screen in sentScreens) {
+      final s = await openSent(tester, screen);
       Future<void> frames(int count, String step) async {
         for (var i = 0; i < count; i++) {
           await tester.pump(fingerFrame);
-          expect(_doneSigns(tester), isEmpty, reason: '$screen, $step');
+          expect(doneSigns(tester), isEmpty, reason: '$screen, $step');
         }
       }
 
-      final answers = _holdAnswers(s, screen);
+      final answers = holdAnswers(s, screen);
       s.failPost(screen.path);
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       await frames(10, 'on its way');
       answers.releaseAll();
-      _stopHolding(s, screen);
+      stopHolding(s, screen);
       await frames(40, 'lost');
-      final again = _holdAnswers(s, screen);
+      final again = holdAnswers(s, screen);
       await frames(10, 'going again by itself');
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       await frames(10, 'tried again');
       s.answerPost(screen.path, screen.answer);
       again.releaseAll();
-      _stopHolding(s, screen);
+      stopHolding(s, screen);
       await s.settle(tester);
-      _expectDone(tester);
+      expectDone(tester);
       await s.close(tester);
     }
   });
 
   group('08, ready taken back', () {
-    final screen = _screens[2];
+    final screen = sentScreens[2];
 
     Future<ShellSetup> ready(WidgetTester tester) async {
       final s = await ShellSetup.pump(
@@ -517,21 +315,23 @@ void main() {
         before: (s) => s.answerNightResultsSeen(),
       );
       await s.settle(tester);
-      expect(_plaque(tester).phase, ButtonPhase.on);
+      expect(plaqueOf(tester).phase, ButtonPhase.on);
       return s;
     }
 
     final tick = find.descendant(
-      of: _button.last,
+      of: sentButton.last,
       matching: find.byType(PaperMark),
     );
 
-    /// On its cream paper with the true count, and its tick unless [lost].
+    /// On its cream paper with the true count and its tick; [lost], with
+    /// "Try again" over what is tried in their place.
     void stillReady(WidgetTester tester, {bool lost = false}) {
-      expect(_plaque(tester).phase, ButtonPhase.on);
-      expect(_says('1 of 5 ready'), isTrue);
-      expect(_waitedFor(tester), isFalse);
-      expect(_says(BannerCopy.tryAgain), lost);
+      expect(plaqueOf(tester).phase, ButtonPhase.on);
+      expect(buttonSays('1 of 5 ready'), !lost);
+      expect(waitedFor(tester), isFalse);
+      expect(buttonSays(BannerCopy.tryAgain), lost);
+      expect(buttonSays('Not ready'), lost);
       expect(tick, lost ? findsNothing : findsOneWidget);
     }
 
@@ -545,12 +345,12 @@ void main() {
     ) async {
       final s = await ready(tester);
       final rest = tester.getTopLeft(find.text('1 of 5 ready')).dy;
-      final answers = _holdAnswers(s, screen);
+      final answers = holdAnswers(s, screen);
       answerOff(s);
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       for (var i = 0; i < 30; i++) {
         stillReady(tester);
-        expect(_down(tester), 1);
+        expect(downOf(tester), 1);
         await tester.pump(fingerFrame);
       }
       expect(
@@ -558,44 +358,44 @@ void main() {
         closeTo(_edge, 0.01),
         reason: 'as far as the gold one',
       );
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       expect(s.posts('/ready/'), 1);
       answers.releaseAll();
       await _nextFrame(tester);
-      expect(_plaque(tester).phase, ButtonPhase.ready);
-      expect(_says('Ready to vote'), isTrue);
-      expect(_waitedFor(tester), isTrue);
+      expect(plaqueOf(tester).phase, ButtonPhase.ready);
+      expect(buttonSays('Ready to vote'), isTrue);
+      expect(waitedFor(tester), isTrue);
       await s.settle(tester);
       expect((s.lastBody('/ready/') as Map)['ready'], isFalse);
       await s.close(tester);
     });
 
-    testWidgets('lost, it is up on its cream paper, "Try again" over the true '
-        'count, no tick, as tall as before; a tap sends the same again', (
+    testWidgets('lost, it is up on its cream paper, "Try again" over what it '
+        'tries, no tick, as tall as before; a tap sends the same again', (
       tester,
     ) async {
       final s = await ready(tester);
       final box = _box(tester);
       s.failPost('/ready/');
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       await s.settle(tester);
       stillReady(tester, lost: true);
       expect(_box(tester), box);
-      expect(find.bySemanticsLabel('Try again, 1 of 5 ready'), findsOne);
-      expect(_down(tester), closeTo(0, 0.001));
+      expect(find.bySemanticsLabel('Try again, not ready'), findsOne);
+      expect(downOf(tester), closeTo(0, 0.001));
       expect(said(BannerCopy.notSent), findsNothing);
       final body = s.lastBody('/ready/');
-      final answers = _holdAnswers(s, screen);
+      final answers = holdAnswers(s, screen);
       await tester.pump(testHealTiming.maxRetry);
       answerOff(s);
-      await pressLikeAFinger(tester, _button.last);
-      expect(_down(tester), 1);
+      await pressLikeAFinger(tester, sentButton.last);
+      expect(downOf(tester), 1);
       stillReady(tester, lost: true);
       expect(s.lastBody('/ready/'), body);
       answers.releaseAll();
-      _stopHolding(s, screen);
+      stopHolding(s, screen);
       await s.settle(tester);
-      expect(_says('Ready to vote'), isTrue);
+      expect(buttonSays('Ready to vote'), isTrue);
       await s.close(tester);
     });
 
@@ -603,7 +403,7 @@ void main() {
         'every frame, until it lands with no second tap', (tester) async {
       final s = await ready(tester);
       s.failPost('/ready/');
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       await s.settle(tester);
       s.socket(connected: false);
       await tester.pump();
@@ -615,15 +415,86 @@ void main() {
       answerOff(s);
       await tester.pump(testHealTiming.maxRetry * 2);
       await s.settle(tester);
-      expect(_says('Ready to vote'), isTrue);
+      expect(buttonSays('Ready to vote'), isTrue);
       expect(find.text(BannerCopy.tryAgain), findsNothing);
       await s.close(tester);
     });
   });
 
+  group(
+    '08, a double tap is one tap, the answer in between the two or not',
+    () {
+      final screen = sentScreens[2];
+
+      /// The finger down for [held], as long as a quick tap's.
+      Future<void> press(WidgetTester tester, Duration at) async {
+        final finger = await tester.createGesture();
+        await finger.down(tester.getCenter(sentButton.last), timeStamp: at);
+        await tester.pump(const Duration(milliseconds: 40));
+        await finger.up(timeStamp: at + const Duration(milliseconds: 40));
+        await tester.pump();
+      }
+
+      for (final (gap, back) in const [
+        (60, false),
+        (120, false),
+        (200, false),
+        (299, false),
+        (300, true),
+        (301, true),
+        (600, true),
+      ]) {
+        testWidgets('$gap ms from finger down to finger down: '
+            '${back ? 'taken back at once' : 'still ready'}', (tester) async {
+          final s = await openSent(tester, screen);
+          s.answerPost('/ready/', screen.answer);
+          const first = Duration(seconds: 9);
+          await press(tester, first);
+          await tester.pump(Duration(milliseconds: gap - 40));
+          expect(plaqueOf(tester).phase, ButtonPhase.on, reason: 'answered');
+          _answerWith(s, screen, 'ready_talk_off', {
+            'progress': recordedMe(screen.me)['progress'],
+          });
+          await press(tester, first + Duration(milliseconds: gap));
+          expect(s.posts('/ready/'), back ? 2 : 1);
+          await _nextFrame(tester);
+          expect(
+            plaqueOf(tester).phase,
+            back ? ButtonPhase.ready : ButtonPhase.on,
+          );
+
+          // The next press, whenever it comes, is a tap of its own.
+          if (!back) {
+            await press(tester, first + kDoubleTapTimeout);
+            expect((s.lastBody('/ready/') as Map)['ready'], isFalse);
+            expect(s.posts('/ready/'), 2);
+          }
+          await s.settle(tester);
+          await s.close(tester);
+        });
+      }
+
+      testWidgets('a screen reader takes it back at once', (tester) async {
+        final reader = tester.ensureSemantics();
+        final s = await openSent(tester, screen);
+        s.answerPost('/ready/', screen.answer);
+        await pressLikeAFinger(tester, sentButton.last);
+        await _nextFrame(tester);
+        expect(plaqueOf(tester).phase, ButtonPhase.on);
+        final node = tester.getSemantics(sentButton.last);
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+        await tester.pump();
+        expect((s.lastBody('/ready/') as Map)['ready'], isFalse);
+        reader.dispose();
+        await s.settle(tester);
+        await s.close(tester);
+      });
+    },
+  );
+
   group('08, a finger on "Try again" as the phone\'s own sending lands under '
       'it: the tap means what it meant when the finger came down', () {
-    final screen = _screens[2];
+    final screen = sentScreens[2];
 
     for (final back in [false, true]) {
       testWidgets(back ? 'ready taken back' : 'ready', (tester) async {
@@ -635,9 +506,9 @@ void main() {
         );
         await s.settle(tester);
         s.failPost('/ready/');
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         await s.settle(tester);
-        expect(_says(BannerCopy.tryAgain), isTrue);
+        expect(buttonSays(BannerCopy.tryAgain), isTrue);
         final body = s.lastBody('/ready/') as Map;
         expect(body['ready'], !back);
 
@@ -648,21 +519,21 @@ void main() {
         } else {
           s.answerPost('/ready/', 'game/ready_talk');
         }
-        final finger = await tester.startGesture(tester.getCenter(_button));
+        final finger = await tester.startGesture(tester.getCenter(sentButton));
         await tester.pump(testHealTiming.maxRetry * 2);
         await s.settle(tester);
         final landed = back ? ButtonPhase.ready : ButtonPhase.on;
-        expect(_plaque(tester).phase, landed, reason: 'landed under it');
+        expect(plaqueOf(tester).phase, landed, reason: 'landed under it');
         final sent = s.posts('/ready/');
         await finger.up();
         await s.settle(tester);
         expect(s.posts('/ready/'), sent, reason: 'the lift sends nothing');
         expect(s.lastBody('/ready/'), body);
-        expect(_plaque(tester).phase, landed);
-        expect(_down(tester), closeTo(0, 0.001));
+        expect(plaqueOf(tester).phase, landed);
+        expect(downOf(tester), closeTo(0, 0.001));
 
         // The next tap is a new one.
-        await pressLikeAFinger(tester, _button.last);
+        await pressLikeAFinger(tester, sentButton.last);
         expect((s.lastBody('/ready/') as Map)['ready'], back);
         await s.settle(tester);
         await s.close(tester);
@@ -671,33 +542,33 @@ void main() {
   });
 
   group('09, the names', () {
-    final screen = _screens[3];
+    final screen = sentScreens[3];
     VoteSlip row(WidgetTester tester, String name) =>
         tester.widget<VoteSlip>(find.widgetWithText(VoteSlip, name));
 
     testWidgets('the chosen name stays lifted and is no red target, sending '
         'and lost', (tester) async {
-      final s = await _open(tester, screen);
+      final s = await openSent(tester, screen);
       s.failPost('/vote/');
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       for (var i = 0; i < 40; i++) {
         expect(row(tester, 'Cleo').picked, isTrue);
         expect(row(tester, 'Cleo').sealed, isFalse);
         await tester.pump(fingerFrame);
       }
-      _expectLost(tester, screen);
+      expectLost(tester, screen);
       await s.close(tester);
     });
 
     testWidgets('while the vote is on its way a name takes no tap', (
       tester,
     ) async {
-      final s = await _open(tester, screen);
-      final answers = _holdAnswers(s, screen);
+      final s = await openSent(tester, screen);
+      final answers = holdAnswers(s, screen);
       s.answerPost('/vote/', 'game/vote_locked');
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       await pressLikeAFinger(tester, voteRow('Ben'));
-      _expectHeld(tester, screen);
+      expectHeld(tester, screen);
       expect(row(tester, 'Ben').picked, isFalse);
       answers.releaseAll();
       await s.settle(tester);
@@ -708,28 +579,28 @@ void main() {
 
     testWidgets('lost, another name can be picked and voted for in its place; '
         'back on the first it is "Try again"', (tester) async {
-      final s = await _open(tester, screen);
+      final s = await openSent(tester, screen);
       s.failPost('/vote/');
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       await s.settle(tester);
       await pressLikeAFinger(tester, voteRow('Ben'));
       await tester.pump(Motion.settle);
-      expect(_says('Vote for Ben'), isTrue);
+      expect(buttonSays('Vote for Ben'), isTrue);
       await pressLikeAFinger(tester, voteRow('Cleo'));
       await tester.pump(Motion.settle);
-      _expectLost(tester, screen);
+      expectLost(tester, screen);
       await pressLikeAFinger(tester, voteRow('Ben'));
       await tester.pump(Motion.settle);
-      final answers = _holdAnswers(s, screen);
+      final answers = holdAnswers(s, screen);
       await tester.pump(testHealTiming.maxRetry);
       _answerWith(s, screen, 'vote_locked', {'target_player_id': 28});
-      await pressLikeAFinger(tester, _button.last);
+      await pressLikeAFinger(tester, sentButton.last);
       expect((s.lastBody('/vote/') as Map)['target_player_id'], 28);
-      expect(_says('Vote for Ben'), isTrue);
-      expect(_down(tester), 1);
-      expect(_doneSigns(tester), isEmpty);
+      expect(buttonSays('Vote for Ben'), isTrue);
+      expect(downOf(tester), 1);
+      expect(doneSigns(tester), isEmpty);
       answers.releaseAll();
-      _stopHolding(s, screen);
+      stopHolding(s, screen);
       await s.settle(tester);
       expect(row(tester, 'Ben').sealed, isTrue);
       await s.close(tester);
@@ -746,30 +617,63 @@ void main() {
       s.failPost('/vote/');
       await pressLikeAFinger(tester, voteRow('Ben'));
       await tester.pump(Motion.settle);
-      expect(_says('Change to Ben'), isTrue);
-      await pressLikeAFinger(tester, _button.last);
+      expect(buttonSays('Change to Ben'), isTrue);
+      await pressLikeAFinger(tester, sentButton.last);
       for (var i = 0; i < 40; i++) {
         expect(row(tester, 'Cleo').sealed, isTrue);
         expect(row(tester, 'Ben').sealed, isFalse);
         expect(row(tester, 'Ben').picked, isTrue);
-        expect(_plaque(tester).phase, ButtonPhase.ready);
+        expect(plaqueOf(tester).phase, ButtonPhase.ready);
         await tester.pump(fingerFrame);
       }
-      expect(_says(BannerCopy.tryAgain), isTrue);
+      expect(buttonSays(BannerCopy.tryAgain), isTrue);
       expect(find.bySemanticsLabel('Try again, change to Ben'), findsOne);
 
-      final answers = _holdAnswers(s, screen);
+      final answers = holdAnswers(s, screen);
       await tester.pump(testHealTiming.maxRetry);
       s.answerPost('/vote/', 'game/vote_locked');
       await pressLikeAFinger(tester, voteRow('Cleo'));
       expect((s.lastBody('/vote/') as Map)['target_player_id'], 29);
-      expect(_plaque(tester).phase, ButtonPhase.done);
+      expect(plaqueOf(tester).phase, ButtonPhase.done);
       expect(row(tester, 'Cleo').sealed, isTrue);
       answers.releaseAll();
-      _stopHolding(s, screen);
+      stopHolding(s, screen);
       await s.settle(tester);
       expect(row(tester, 'Cleo').sealed, isTrue);
-      expect(_plaque(tester).phase, ButtonPhase.done);
+      expect(plaqueOf(tester).phase, ButtonPhase.done);
+      await s.close(tester);
+    });
+
+    testWidgets('a lost pick, "Try again" pressed: the notice goes while it is '
+        'sent again, and is back if that is lost too', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_voting_unpicked'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.failPost('/vote/');
+      await pressLikeAFinger(tester, voteRow('Cleo'));
+      await s.settle(tester);
+      for (final lands in [false, true]) {
+        expect(said(BannerCopy.notSent), findsOneWidget);
+        final answers = holdAnswers(s, screen);
+        if (lands) s.answerPost('/vote/', 'game/vote_repicked');
+        final sent = s.posts('/vote/');
+        await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+        expect(s.posts('/vote/'), greaterThan(sent));
+        for (var i = 0; i < 20; i++) {
+          expect(said(BannerCopy.notSent), findsNothing);
+          expect(find.text(BannerCopy.tryAgain), findsNothing);
+          expect(row(tester, 'Cleo').picked, isTrue);
+          expect(buttonSays('Vote for Cleo'), isTrue);
+          await tester.pump(fingerFrame);
+        }
+        answers.releaseAll();
+        stopHolding(s, screen);
+        await s.settle(tester);
+      }
+      expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
 
@@ -790,7 +694,7 @@ void main() {
       for (var i = 0; i < 30; i++) {
         await tester.pump(fingerFrame);
         expect(said(BannerCopy.notSent), findsOneWidget);
-        expect(_says('Vote for Cleo'), isTrue);
+        expect(buttonSays('Vote for Cleo'), isTrue);
       }
       s.answerPost('/vote/', 'game/vote_repicked');
       await tester.pump(testHealTiming.maxRetry * 2);

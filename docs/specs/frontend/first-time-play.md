@@ -54,7 +54,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      04 and 09, on bone paper on 08, where a tap still takes it back.
    - **Done is what the server has** (04, 06, 08, 09): the check, the count, the red row, "Chosen", your own hourglass
      gone. Until then the button stays down with its words and takes no second tap; lost, it says
-     `BannerCopy.tryAgain` over what it sends ("Vote for Cleo") or the count, until it lands, tapped or not.
+     `BannerCopy.tryAgain` over what it tries ("Vote for Cleo", `TalkCopy.notReady`) until it lands, tapped or not.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
@@ -260,7 +260,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **08 Talk**
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: the banner of the other screens). The night's ground, never the day's.
-- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count is on it (rule 8).
+- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back (a double tap is one tap); the count is on it (rule 8).
 - **Names:** every player's tag (rule 8) lies on the board, between the deck and My night. Where the
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
