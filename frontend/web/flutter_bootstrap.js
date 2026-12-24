@@ -59,25 +59,27 @@ function mvNames(entries) {
 // Listened for from the start, since the browser's own list is no record: the app empties it
 // (lib/core/perf/perf_env_web.dart), and a refreshed page may be taken before its start is in.
 function mvKeepVisit(workers) {
-  var loaded = [];
+  var names = [];
   var listening = true;
+  function add(entries) {
+    mvNames(entries).forEach(function (name) { if (names.indexOf(name) < 0) names.push(name); });
+  }
   function tell() {
-    if (!workers.controller) return;
-    var names = mvNames(loaded);
-    loaded = [];
-    if (names.length) workers.controller.postMessage({ keep: names });
+    if (!workers.controller || !names.length) return;
+    workers.controller.postMessage({ keep: names });
+    names = [];
   }
   try {
     new PerformanceObserver(function (list) {
-      loaded = loaded.concat(list.getEntries().filter(function (entry) { return !entry.workerStart; }));
+      add(list.getEntries().filter(function (entry) { return !entry.workerStart; }));
       tell();
     }).observe({ type: 'resource', buffered: true });
   } catch (e) {
     listening = false;
   }
   workers.addEventListener('controllerchange', function () {
-    loaded = performance.getEntriesByType('navigation')
-      .concat(listening ? loaded : performance.getEntriesByType('resource'));
+    if (!listening) add(performance.getEntriesByType('resource'));
+    names = mvNames(performance.getEntriesByType('navigation')).concat(names);
     tell();
   }, { once: true });
 }

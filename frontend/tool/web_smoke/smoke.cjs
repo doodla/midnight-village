@@ -341,8 +341,10 @@ async function liveBuild(page, want, ms = 30000) {
       `a first visit and its worker download the WebAssembly code once, the JavaScript never (${firstCode.join(', ')})`);
     check(first.errors.length === 0, `no page errors on the first visit ${first.errors.join(' | ')}`);
     const listed = fs.readFileSync(path.join(root, 'A', 'flutter_service_worker.js'), 'utf8');
-    const askedFor = () => [...new Set(asked)].filter((file) => !['/', '/index.html'].includes(file) && listed.includes(`"${file.slice(1)}": "`));
-    const firstKept = await kept(first.page, askedFor, 'A');
+    const askedFor = () => [...new Set([...asked, LATE])].filter((file) => !['/', '/index.html'].includes(file) && listed.includes(`"${file.slice(1)}": "`));
+    let loaded = new Set();
+    const firstKept = await kept(first.page, () => [...(loaded = new Set(askedFor()))], 'A');
+    const pageLoaded = [...loaded].filter((file) => first.answered.has(file));
     check(firstKept.has(engine) && [...firstKept.values()].every(Boolean),
       `the worker then keeps what that visit loaded, as it was sent (${firstKept.size} files)`);
     check(CHANGED.every((file) => firstKept.has(`/${file}`)), '...the picture and the font the next deploy changes among them');
@@ -355,8 +357,6 @@ async function liveBuild(page, want, ms = 30000) {
     check(offline.painted === true && offline.build === 'A', `...and it opens with no network (${offline.why ?? offline.build})`);
     await Promise.all(context.pages().map((page) => page.close()));
     unreachable = false;
-    const loaded = new Set(askedFor());
-    const pageLoaded = [...loaded].filter((file) => first.answered.has(file));
     asked = [];
 
     // 2. A return: the worker serves it.

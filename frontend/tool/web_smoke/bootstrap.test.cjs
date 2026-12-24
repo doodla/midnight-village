@@ -119,6 +119,7 @@ async function open({
       const entries = files.map((file) => ({ workerStart: 0, ...(typeof file === 'string' ? { name: site + file } : file) }));
       list.push(...entries);
       observer?.(entries);
+      return entries;
     },
     empties: () => { list.length = 0; },
     taken: () => {
@@ -260,6 +261,15 @@ test('a file still on its way as the worker takes the page is named when it arri
   assert.deepStrictEqual(visit.said(), [{ keep: ['assets/a.webp'] }]);
   visit.arrives('assets/b.webp', 'c');
   assert.deepStrictEqual(visit.said(), [{ keep: ['assets/b.webp', 'c'] }], 'several at once, whatever their names end in');
+});
+
+test('an evening with no worker keeps names, each once, not the records of every request', async () => {
+  const { visit } = await open({ tells: true });
+  const records = [];
+  for (let i = 0; i < 500; i++) records.push(...visit.arrives('commit.txt', { name: 'https://api.test/api/me/' }));
+  for (const record of records) record.name = 'https://x.test/read-from-the-record';
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), [{ keep: ['/', 'main.dart.mjs', 'commit.txt'] }]);
 });
 
 test("the browser's list emptied before the worker takes the page loses no name", async () => {
