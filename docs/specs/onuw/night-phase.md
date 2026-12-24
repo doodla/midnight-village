@@ -127,9 +127,9 @@ The official rulebook uses specific language to indicate whether each role's act
 **Note on Doppelganger follow-up optionality:** the rulebook is unclear (the base game says "do it now", Daybreak "may").
 The server gives her the copied role's: a Robber's, Seer's or Troublemaker's may be left undone, the Drunk must swap.
 
-In the digital implementation, optional actions can be submitted as a "skip" (or allowed to time out).
-Mandatory actions should be enforced — the client must submit a valid action before the window closes.
-If a mandatory action times out, the server carries it out so the card game's rule still holds:
+In the digital implementation, a card tapped but not confirmed **counts** when the window closes, as if confirmed.
+A player times out only with no complete choice tapped: an optional action is then skipped,
+and a mandatory one the server carries out, so the card game's rule still holds:
 the **Drunk** (and a Doppelganger who copied the Drunk) who runs out of time, or whose phone has been gone past the grace period, **still swaps**, with a center
 card the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
 
@@ -149,8 +149,8 @@ In the physical game, the narrator counts to approximately 10 after each role ca
 
 - Each wave has a configurable timer (default: ~7–10 seconds per role)
 - Players without actions during a wave see a "waiting" screen
-- If a player does not submit an action before the window closes, their action is **skipped** (logged as `"skip"`, no state change), except the Drunk, whose
-  swap the server makes (see Action Optionality)
+- When the window closes, tapped cards count unconfirmed; a player with no complete choice tapped is **skipped** (logged as `"skip"`, no
+  state change), except the Drunk, whose swap the server makes (see Action Optionality)
 - The server moves on when all expected actions are received or the timer expires; the app's window 2 then stays open
   for the table's extra night time (0 to 60 s, default 10) while someone still has a choice; the Doppelganger's never
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
