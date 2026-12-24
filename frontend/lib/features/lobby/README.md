@@ -15,6 +15,7 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 | The saved account | `frontend/lib/features/auth/` (`AuthNotifier`, `AuthRepository.tryRestoreSession`) |
 | The seat kept on the device | `frontend/lib/features/lobby/presentation/last_seat.dart` (`LastSeat`), `where_am_i_provider.dart` (`SeatSeed`, `seatFromServer`; its waiting read: `readOnReturn`) |
 | The lobby's state and the host's changes | `lobbyProvider(code)`; `LobbyNotifier` in `lobby_notifier.dart` (what comes in) and `lobby_taps.dart` (what goes out); the lane's rules in `frontend/lib/features/lobby/domain/settings_lane.dart` |
+| Leave, Play again and Start until the server has them | `frontend/lib/features/lobby/presentation/table_sendings.dart` (`TableSendings`), also for the end board; when each goes again: `frontend/lib/core/requests/resending.dart` |
 
 ## Rules that bite here
 
@@ -31,6 +32,14 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   `already_at_table`, says "You're at another table." with "Go there".
 - **The camera is never touched before the tap** on the scan action and stops the moment the
   scanner leaves; a test brings its own scanner (`frontend/test/helpers/fake_code_scanner.dart`).
+- **A Start, Play again or Leave with no answer goes again by itself** (`TableSendings`). A copy
+  of a Start reads the lobby first and deals only the table the host tapped on (`sameDeal`). A
+  Leave goes until answered, and stops when this phone sits down anywhere.
+- **A tap is asked whether it is still wanted right before every write** (`Door.wanted`): the phone may
+  have slept since the copy began.
+- **A Leave once told lost ends at the next tap to stay**: any control but Leave and "What happened"
+  (`ControlTaps`; a new control needs nothing).
+- **No network by the browser's own word** (`noNetworkProvider`): "Not sent." at once. "Online" proves nothing.
 - **Exactly one amber plaque on 01** at any moment (`JoinView.plaqueOf`, `join_plaque_test.dart`).
 - **Practice players are hidden** (the owner: a hidden switch, not visible to
   everyone): a hold on the word "Players" on 03 switches them on; nothing on screen offers it.

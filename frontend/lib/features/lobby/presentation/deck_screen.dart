@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
@@ -117,10 +118,16 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     final lobby = read?.value;
     void close() => ref.read(localStepsProvider.notifier).closeDeck();
     // Back returns to 02, as "Done" does (also while the lobby is read).
+    void back() {
+      ControlTaps.instance.other();
+      final view = _view.currentState;
+      view == null ? close() : view.leave();
+    }
+
     if (lobby == null) {
       // Read until it answers; the lantern out while it cannot be.
       return BackHandler(
-        onBack: close,
+        onBack: back,
         child: DressScope(
           dress: DeckView.defaultDress,
           child: ScreenFrame(
@@ -143,10 +150,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     // Back leaves as "Done" does: with the wrong number of cards it shows the
     // count instead (never a silent exit to a table that cannot start).
     return BackHandler(
-      onBack: () {
-        final view = _view.currentState;
-        view == null ? close() : view.leave();
-      },
+      onBack: back,
       child: DeckView(
         key: _view,
         lobby: lobby,

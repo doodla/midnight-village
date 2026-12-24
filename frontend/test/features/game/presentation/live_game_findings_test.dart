@@ -3,6 +3,7 @@
 // rule it holds the app to.
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
@@ -52,7 +53,7 @@ void main() {
       expect(setup.meFetches, 2, reason: 'the one fetch after a taken choose');
       // The network is back. No event comes, the deadline is far away.
       setup.answerMe(recordedMe('me_choose_doppelganger_followup'));
-      await setup.wait(const Duration(milliseconds: 150));
+      await setup.until(() => setup.game.me.prompt?.turn == 1);
       expect(setup.game.me.prompt!.turn, 1, reason: 'her follow-up turn');
       expect(setup.game.me.prompt!.used, isFalse);
     });
@@ -66,7 +67,9 @@ void main() {
       setup.container.listen(liveGameProvider(setup.gameId), (_, _) {});
       await setup.settle();
       setup.answerMe(look); // the notifier's own retry loads it
-      await setup.wait(const Duration(milliseconds: 40));
+      await setup.until(
+        () => setup.container.read(liveGameProvider(setup.gameId)).hasValue,
+      );
       expect(
         setup.container.read(liveGameProvider(setup.gameId)).value != null,
         isTrue,
@@ -85,7 +88,7 @@ void main() {
       setup.answerMe(recordedMe('me_choose_doppelganger_followup'));
       posts.releaseAll();
       expect((await first).forBoard, ChooseAnswer.taken);
-      await setup.wait(const Duration(milliseconds: 50));
+      await setup.until(() => setup.game.me.prompt?.turn == 1);
       expect(setup.game.me.prompt!.turn, 1, reason: 'follow-up armed');
       expect(setup.posts('/action/'), 1);
     });
@@ -138,7 +141,7 @@ void main() {
       await setup.settle();
       expect(setup.game.outcome, isNull);
       setup.answerResults();
-      await setup.wait(const Duration(milliseconds: 150));
+      await setup.until(() => setup.game.outcome != null);
       expect(setup.game.outcome, isNotNull);
     });
 

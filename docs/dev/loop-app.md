@@ -1,7 +1,7 @@
 # The app loop's log
 
 The log of the loop that makes the app itself quicker and steadier for players at a table, with
-its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
+its look, words and rules unchanged.
 
 | Round | Change | Before | After | Learned |
 |---|---|---|---|---|
