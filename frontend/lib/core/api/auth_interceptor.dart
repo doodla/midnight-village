@@ -14,8 +14,9 @@ import 'sign_in_renewal.dart';
 ///
 /// Extends [QueuedInterceptorsWrapper] so that concurrent requests queue up
 /// while a token refresh is in progress — preventing parallel refresh calls.
-/// A renewal that failed is the answer for every request sent before it did:
-/// each of them trying again would keep the last waiting for all the tries.
+/// A renewal that failed is the answer for every request sent before it began:
+/// each of them trying again would keep the last waiting for all the tries. One
+/// sent while it was out makes its own: the line may be back.
 class AuthInterceptor extends QueuedInterceptorsWrapper {
   AuthInterceptor({
     required TokenStorage tokenStorage,
@@ -45,12 +46,14 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
   /// The renewal that is told of each token sent, so it is renewed ahead.
   final SignInRenewal? _watched;
 
+  /// How many renewals were begun, and which was the last that failed.
+  var _begun = 0;
   var _failed = 0;
   Object _why = '';
 
-  /// The [RequestOptions.extra] key of how many renewals had failed when the
+  /// The [RequestOptions.extra] key of how many renewals had begun when the
   /// request was sent.
-  static const _sentAfter = 'renewalsFailed';
+  static const _sentAfter = 'renewalsBegun';
 
   final void Function() _onAuthFailure;
   final Future<Response<dynamic>> Function(RequestOptions) _retryFetch;
@@ -61,7 +64,7 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
   /// read waits for that one read.
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    options.extra[_sentAfter] = _failed;
+    options.extra[_sentAfter] = _begun;
     void sign(String? accessToken) {
       if (accessToken != null) {
         options.headers['Authorization'] = 'Bearer $accessToken';
@@ -99,8 +102,10 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
 
     if (currentAccessToken != null &&
         requestToken != 'Bearer $currentAccessToken') {
-      // Someone else's now (a new name's account): never sent as them.
-      if (_isAnothers(currentAccessToken, requestToken?.split(' ').last)) {
+      // Someone else's now (a new name's account, or the one a signed-out tab
+      // follows): never sent as them.
+      if (requestToken == null ||
+          _isAnothers(currentAccessToken, requestToken.split(' ').last)) {
         return handler.next(_unanswered(err, 'another sign-in took its place'));
       }
       // Another request already refreshed the token — retry with the new one.
@@ -124,6 +129,7 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
     if (told) return handler.next(_unanswered(err, _why));
 
     final HeldTokens renewed;
+    _begun++;
     try {
       renewed = await _renewal.forRequest(refreshToken);
     } on DioException catch (renewal) {
@@ -151,16 +157,13 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
   }
 
   /// Whether the two tokens are known to be two players'.
-  static bool _isAnothers(String token, String? other) {
-    final (a, b) = (
-      tokenOwner(token),
-      other == null ? null : tokenOwner(other),
-    );
+  static bool _isAnothers(String token, String other) {
+    final (a, b) = (tokenOwner(token), tokenOwner(other));
     return a != null && b != null && a != b;
   }
 
   void _renewalFailed(Object why) {
-    _failed++;
+    _failed = _begun;
     _why = why;
   }
 
@@ -175,6 +178,8 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
     if (await _tokenStorage.refreshToken != refreshToken) {
       return handler.next(_unanswered(err, 'another sign-in took its place'));
     }
+    // The answer for those sent while it was out too: signed out once.
+    _begun++;
     _renewalFailed(err);
     await _tokenStorage.deleteTokens();
     _onAuthFailure();

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/api_client.dart';
 import 'package:midnight_village/core/api/auth_interceptor.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
+import 'package:midnight_village/core/api/sign_in_renewal.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
@@ -172,6 +174,8 @@ void main() {
     await phone.asks();
     final before = {...phone.browser.saved};
     await phone.plays(59);
+    phone.network.add(null);
+    await tester.pump(const Duration(milliseconds: 10));
     expect(phone.renewals, 1);
     expect(phone.browser.saved, before);
     await phone.close();
@@ -188,16 +192,70 @@ void main() {
     await phone.close();
   });
 
+  for (final (line, dead, trips, waited) in [
+    ('on its way', false, 1, const Duration(milliseconds: 300)),
+    ('on a dead line', true, 2, const Duration(seconds: 2)),
+  ]) {
+    test('a request refused while the renewal ahead is $line', () {
+      fakeAsync((async) {
+        final started = DateTime.now();
+        DateTime now() => started.add(async.elapsed);
+        final http = MockHttpClient()
+          ..answer('POST', _renew, {
+            'access': tokenOf(_ann, 'renewed'),
+            'refresh': tokenOf(_ann, 'renewed refresh'),
+          }, offContract: true);
+        final tokens = OneBrowser(
+          OneBrowser.signIn(
+            _ann,
+            'Ann',
+            ends: started.add(const Duration(minutes: 5)),
+          ),
+        ).tab().tokens;
+        final renewal = SignInRenewal(
+          tokenStorage: tokens,
+          client: ApiClient(dio: http.dio),
+          now: now,
+        );
+        unawaited(tokens.accessToken);
+        async.flushMicrotasks();
+        final ahead = http.hold(method: 'POST', path: _renew);
+        renewal.look();
+        async.elapse(const Duration(milliseconds: 10));
+        http.stopHolding(method: 'POST', path: _renew);
+        expect(ahead.length, 1);
+
+        final asked = async.elapsed;
+        Duration? renewed;
+        unawaited(
+          renewal
+              .forRequest(tokenOf(_ann, 'refresh'))
+              .then((_) => renewed = async.elapsed - asked),
+        );
+        async.elapse(const Duration(milliseconds: 300));
+        if (!dead) ahead.release();
+        async.elapse(const Duration(seconds: 5));
+
+        expect(http.requests, hasLength(trips));
+        expect(renewed, waited);
+        renewal.dispose();
+        unawaited(tokens.dispose());
+      });
+    });
+  }
+
   group('requests refused together', () {
     late MockHttpClient http;
     late AuthenticatedClient client;
     late TokenStorage tokens;
     late int signedOut;
+    late Future<Response<dynamic>> Function(RequestOptions) again;
 
     setUp(() {
       http = MockHttpClient();
       tokens = OneBrowser(OneBrowser.signIn(_ann, 'Ann')).tab().tokens;
       signedOut = 0;
+      again = (o) async => throw _refused(o);
       final server = http.dio.interceptors.last;
       final app = Dio();
       client = AuthenticatedClient(
@@ -207,7 +265,7 @@ void main() {
           tokenStorage: tokens,
           unauthenticatedClient: ApiClient(dio: http.dio),
           onAuthFailure: () => signedOut++,
-          retryFetch: (o) async => throw _refused(o),
+          retryFetch: (o) => again(o),
         ),
       );
       app.interceptors.add(server);
@@ -245,6 +303,45 @@ void main() {
       http.answer('POST', _renew, null, status: 401, offContract: true);
       final told = await five();
       expect(told.map((e) => e.response?.statusCode), everyElement(401));
+      expect(renewals(), 1);
+      expect(signedOut, 1);
+    });
+
+    test('a tap sent while the old renewal hangs makes its own', () async {
+      http
+        ..answer('POST', '/tap/', null, status: 401, offContract: true)
+        ..answer('POST', _renew, {
+          'access': tokenOf(_ann, 'renewed'),
+          'refresh': tokenOf(_ann, 'renewed refresh'),
+        }, offContract: true);
+      again = (o) async => Response(requestOptions: o, statusCode: 200);
+      final hanging = http.hold(method: 'POST', path: _renew);
+      final read = expectLater(
+        client.get<Object?>('/read/0'),
+        throwsA(isA<DioException>()),
+      );
+      await pumpEventQueue();
+      http.stopHolding(method: 'POST', path: _renew);
+
+      final tap = client.post<Object?>(Door.forTest(), '/tap/');
+      await pumpEventQueue();
+      hanging.lose();
+
+      await read;
+      expect((await tap).statusCode, 200);
+      expect(renewals(), 2);
+    });
+
+    test('a request sent while the refusal is on its way: signed out '
+        'once', () async {
+      http.answer('POST', _renew, null, status: 401, offContract: true);
+      final refusal = http.hold(method: 'POST', path: _renew);
+      final first = five();
+      await pumpEventQueue();
+      final late = five();
+      await pumpEventQueue();
+      refusal.releaseAll();
+      await (first, late).wait;
       expect(renewals(), 1);
       expect(signedOut, 1);
     });

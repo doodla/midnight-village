@@ -9,6 +9,13 @@ import 'token_claims.dart';
 /// The session's two tokens as this app holds them.
 typedef HeldTokens = ({String? access, String? refresh});
 
+extension WholePair on HeldTokens {
+  /// A complete pair for the refresh flow (an access token alone is not a
+  /// session).
+  bool get isWhole =>
+      (access?.isNotEmpty ?? false) && (refresh?.isNotEmpty ?? false);
+}
+
 /// The session's JWT tokens: kept in memory, and in the platform's secure
 /// storage (Keychain on iOS, EncryptedSharedPreferences on Android, WebCrypto
 /// over localStorage on the web) so they outlive the app.
@@ -23,8 +30,10 @@ typedef HeldTokens = ({String? access, String? refresh});
 /// after the finger.)
 ///
 /// A change made here is in memory at once (a token a refresh rotated is the
-/// next one sent) and then in storage; a write that fails leaves memory to
-/// be read again from storage, so the two never disagree for long.
+/// next one sent) and then in storage, one change after another. A new
+/// sign-in that cannot be written is thrown, and memory is read again from
+/// storage; a renewed one goes on in memory alone, and storage keeps tokens of
+/// the same player.
 ///
 /// Two tabs of one browser share one saved session: a change another tab
 /// writes ([otherTabWrites]: the browser's `storage` event) is read back into
@@ -59,12 +68,8 @@ class TokenStorage {
   /// a read that began before it does not overwrite it.
   var _version = 0;
 
-  /// Moves on with every change made here: one still waiting for its turn at
-  /// storage is not written over a newer one.
-  var _changes = 0;
-
-  /// The write to storage under way, if any; never fails.
-  Future<void>? _writing;
+  /// The writes to storage so far; never fails.
+  Future<void> _writing = Future.value();
 
   /// The tokens, without waiting: null only before storage has been read
   /// once (then [accessToken] and [refreshToken] read it).
@@ -74,13 +79,8 @@ class TokenStorage {
 
   Future<String?> get refreshToken async => (await _tokens()).refresh;
 
-  /// True when both tokens are present and non-empty: a complete pair for
-  /// the refresh flow (an access token alone is not a session).
-  Future<bool> get hasTokens async {
-    final tokens = await _tokens();
-    return (tokens.access?.isNotEmpty ?? false) &&
-        (tokens.refresh?.isNotEmpty ?? false);
-  }
+  /// Whether both tokens are present and non-empty.
+  Future<bool> get hasTokens async => (await _tokens()).isWhole;
 
   Future<HeldTokens> _tokens() {
     final held = _held;
@@ -93,7 +93,7 @@ class TokenStorage {
   Future<HeldTokens> _read() async {
     final version = _version;
     try {
-      final read = await _saved();
+      final read = await saved;
       if (version == _version && _mayHold(read)) {
         _held = read;
         logger.d(
@@ -108,7 +108,9 @@ class TokenStorage {
     }
   }
 
-  Future<HeldTokens> _saved() async {
+  /// What storage holds now, whoever's: this tab goes on with what it holds,
+  /// until it is to [follow] it.
+  Future<HeldTokens> get saved async {
     final values = await Future.wait([
       _storage.read(key: _accessTokenKey),
       _storage.read(key: _refreshTokenKey),
@@ -134,26 +136,17 @@ class TokenStorage {
   static bool _isAnothers(HeldTokens tokens, String mine) =>
       _owners(tokens).any((owner) => owner != mine);
 
-  /// Runs [change] after the writes to storage before it, unless a newer
-  /// change was made here meanwhile.
-  Future<void> _inTurn(Future<void> Function() change) async {
-    final mine = ++_changes;
-    final before = _writing;
-    final done = Completer<void>();
-    _writing = done.future;
-    try {
-      if (before != null) await before;
-      if (mine == _changes) await change();
-    } finally {
-      done.complete();
-      if (mine == _changes) _writing = null;
-    }
+  /// Runs [change] after the writes to storage before it.
+  Future<void> _inTurn(Future<void> Function() change) {
+    final turn = _writing.then((_) => change());
+    _writing = turn.then((_) {}, onError: (_) {});
+    return turn;
   }
 
-  /// Reads storage again: what was read was not one player's whole sign-in.
-  Future<void> readAgain() {
-    _forget();
-    return _tokens();
+  /// From here on this tab is the player of [saved], and signs as them.
+  void follow(HeldTokens saved) {
+    _version++;
+    _held = saved;
   }
 
   /// Another tab changed the saved session: read it back.
@@ -187,9 +180,16 @@ class TokenStorage {
     _version++;
     _held = tokens;
     await _inTurn(() async {
-      final renewed = before != null && before == _ownerOf(tokens);
-      if (renewed && _isAnothers(await _saved(), before)) return;
-      await _write(accessToken, refreshToken);
+      if (before == null || before != _ownerOf(tokens)) {
+        return _write(accessToken, refreshToken);
+      }
+      try {
+        if (_isAnothers(await saved, before)) return;
+        await _storage.write(key: _accessTokenKey, value: accessToken);
+        await _storage.write(key: _refreshTokenKey, value: refreshToken);
+      } catch (e) {
+        logger.w('TokenStorage: a renewed sign-in is not saved: $e');
+      }
     });
   }
 
@@ -216,16 +216,15 @@ class TokenStorage {
   }
 
   /// Lets go of this tab's player, saved too. Another player's saved session
-  /// stays, and is what the next reader gets.
+  /// stays, and is not held until this tab is to [follow] it: what the old
+  /// player's screen still sends is not signed as that one.
   Future<void> deleteTokens() async {
     final mine = _ownerOf(_held);
     _version++;
     _held = (access: null, refresh: null);
     await _inTurn(() async {
       try {
-        if (mine != null && _isAnothers(await _saved(), mine)) {
-          return _forget();
-        }
+        if (mine != null && _isAnothers(await saved, mine)) return;
         await Future.wait([
           _storage.delete(key: _accessTokenKey),
           _storage.delete(key: _refreshTokenKey),

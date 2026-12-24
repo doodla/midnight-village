@@ -62,16 +62,21 @@ class AuthRepository {
   static const _looks = 5;
   static const _lookAgain = Duration(milliseconds: 60);
 
-  Future<User?> _restore(int looks) async {
-    String? renewing;
+  /// By the tokens this tab holds, or by [saved], another tab's: held here only
+  /// once they are known to be one player's.
+  Future<User?> _restore(int looks, [HeldTokens? saved]) async {
     try {
-      final hasTokens = await _tokenStorage.hasTokens;
+      if (saved == null &&
+          _tokenStorage.held == (access: null, refresh: null)) {
+        return await _restore(looks, await _tokenStorage.saved);
+      }
+      final hasTokens = saved?.isWhole ?? await _tokenStorage.hasTokens;
       if (!hasTokens) {
         logger.d('No tokens found');
         return null;
       }
 
-      final refreshToken = await _tokenStorage.refreshToken;
+      final refreshToken = saved?.refresh ?? await _tokenStorage.refreshToken;
       if (refreshToken == null) {
         logger.w('Refresh token unexpectedly null after hasTokens check');
         return null;
@@ -80,7 +85,7 @@ class AuthRepository {
       var user = await _userStorage.getUser();
       if (user == null && looks > 0) {
         await Future<void>.delayed(_lookAgain);
-        return await _restore(looks - 1);
+        return await _restore(looks - 1, saved);
       }
       if (user == null) {
         logger.w('User data missing or invalid, clearing session');
@@ -88,7 +93,7 @@ class AuthRepository {
         return null;
       }
 
-      final access = await _tokenStorage.accessToken;
+      final access = saved?.access ?? await _tokenStorage.accessToken;
       final owner = tokenOwner(refreshToken);
       final accessOwner = access == null ? null : tokenOwner(access);
       final accessIsTheirs =
@@ -97,8 +102,7 @@ class AuthRepository {
       if (!accessIsTheirs || (id != null && id != user.id)) {
         if (looks > 0) {
           await Future<void>.delayed(_lookAgain);
-          await _tokenStorage.readAgain();
-          return await _restore(looks - 1);
+          return await _restore(looks - 1, await _tokenStorage.saved);
         }
         // Left so by an interrupted save: the sign-in is the account (its seat
         // is the server's); only the name kept beside it was another's.
@@ -106,6 +110,8 @@ class AuthRepository {
         user = User(id: id ?? user.id, displayName: user.displayName);
         await _userStorage.saveUser(id: user.id, displayName: user.displayName);
       }
+
+      if (saved != null) _tokenStorage.follow(saved);
 
       final expiry = access == null ? null : accessTokenExpiry(access);
       if (access != null &&
@@ -116,11 +122,7 @@ class AuthRepository {
       }
 
       logger.d('Access token expired, renewing...');
-      renewing = refreshToken;
       final tokens = await _authService.refreshToken(refreshToken);
-      if (!await _tokenStorage.isStill(refreshToken)) {
-        return await _restore(_looks);
-      }
       await _tokenStorage.saveTokens(
         accessToken: tokens.access,
         refreshToken: tokens.refresh,
@@ -130,9 +132,6 @@ class AuthRepository {
     } on UnauthorizedException catch (e) {
       // The server refused the saved tokens: the account is gone.
       logger.w('Session refused: $e');
-      if (renewing != null && !await _tokenStorage.isStill(renewing)) {
-        return await _restore(_looks);
-      }
       return await _cleanupSession() ? null : await _restore(_looks);
     } on ApiException catch (e) {
       // No usable answer: the account is kept, and asked about again.

@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/api_client.dart';
 import 'package:midnight_village/core/api/auth_interceptor.dart';
+import 'package:midnight_village/core/api/in_this_task.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:midnight_village/core/storage/token_claims.dart';
 import 'package:midnight_village/core/storage/user_storage.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/mock_http_client.dart';
@@ -78,9 +82,8 @@ class _App {
         .last,
   );
 
-  Future<void> asksForItsSeat() async {
-    await _signedIn.get<Object?>(_seat);
-  }
+  Future<void> asksForItsSeat() =>
+      inThisTask(() => _signedIn.get<Object?>(_seat));
 
   Future<void> takesTheName(int user, String name) async {
     http.answer(
@@ -214,20 +217,166 @@ void main() {
     expect(a.shows, (_bob, 'Bob'));
   });
 
-  test('opened between the two halves of another tab\'s new sign-in: it waits '
-      'for the whole of it', () async {
+  final bobs = OneBrowser.signIn(_bob, 'Bob', ends: _soon);
+  final anns = OneBrowser.signIn(_ann, 'Ann', ends: _soon);
+  for (final (written, there) in [
+    ('both tokens over Ann\'s', {'user_id': '$_ann', 'display_name': 'Ann'}),
+    ('both tokens, the browser\'s first', const <String, String>{}),
+    ('one token over Ann\'s', {...anns}..remove('access_token')),
+  ]) {
+    test('opened when another tab has written $written: it waits for the whole '
+        'sign-in', () async {
+      final browser = OneBrowser({
+        'access_token': bobs['access_token']!,
+        if (!there.containsKey('refresh_token'))
+          'refresh_token': bobs['refresh_token']!,
+        ...there,
+      });
+      final a = _App(browser);
+      await a.open();
+      browser.saved.addAll(bobs);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      expect(a.shows, (_bob, 'Bob'));
+      expect(tokenOwner(a._tab.tokens.held!.access!), '$_bob');
+    });
+  }
+
+  test('opened between another tab\'s writes of the player: never the new one '
+      'under the old name', () async {
+    final browser = OneBrowser(anns);
+    final (a, b) = (_App(browser), _App(browser));
+    await b.open();
+    final second = Completer<void>();
+    var written = 0;
+    for (final key in ['user_id', 'display_name']) {
+      when(
+        () => b._tab.write(
+          key: key,
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((i) async {
+        if (++written == 2) await second.future;
+        browser.saved[key] = i.namedArguments[#value] as String;
+      });
+    }
+    final named = b.takesTheName(_bob, 'Bob');
+    await pumpEventQueue();
+    expect(written, 2);
+    await a.open();
+    second.complete();
+    await named;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    expect(a.shows, (_bob, 'Bob'));
+  });
+
+  test('another tab writes the player between this one\'s two reads of '
+      'it', () async {
     final browser = OneBrowser({
-      ...OneBrowser.signIn(_bob, 'Bob', ends: _soon),
+      ...bobs,
       'user_id': '$_ann',
       'display_name': 'Ann',
     });
     final a = _App(browser);
-    a.container.listen(authProvider, (_, _) {});
-    await pumpEventQueue();
-    browser.saved.addAll({'user_id': '$_bob', 'display_name': 'Bob'});
+    for (final key in ['user_id', 'display_name']) {
+      when(() => a._tab.read(key: key)).thenAnswer((_) async {
+        final read = browser.saved[key];
+        browser.saved.addAll(bobs);
+        return read;
+      });
+    }
+    await a.open();
     await Future<void>.delayed(const Duration(milliseconds: 500));
 
     expect(a.shows, (_bob, 'Bob'));
+  });
+
+  test('a save that stopped halfway for good: the tab is the player it can '
+      'renew', () async {
+    final browser = OneBrowser({
+      ...anns,
+      'access_token': tokenOf(_bob, 'access', ends: _soon),
+    });
+    final a = _App(browser)..renews(_ann);
+    await a.open();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await a.asksForItsSeat();
+
+    expect(a.shows, (_ann, 'Ann'));
+    expect(a.sentAs(_seat), '$_ann');
+    _expectSaved(browser, _ann, 'Ann');
+  });
+
+  test('asked again who it is while another is saved: the tab follows the '
+      'saved one', () async {
+    final browser = OneBrowser(anns);
+    final (a, b) = (_App(browser), _App(browser));
+    await a.open();
+    await b.open();
+    await b.takesTheName(_bob, 'Bob');
+    a.container.invalidate(authProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    expect(a.shows, (_bob, 'Bob'));
+    _expectSaved(browser, _bob, 'Bob');
+  });
+
+  test('opening on an ended sign-in, refused only after another took a new '
+      'name: the tab follows the saved one, whole', () async {
+    final browser = OneBrowser(anns);
+    final b = _App(browser);
+    await b.open();
+    browser.saved['access_token'] = tokenOf(_ann, 'access', ends: _over);
+    final a = _App(browser);
+    a.http.answer('POST', _renew, null, status: 401, offContract: true);
+    final refusal = a.http.hold(method: 'POST', path: _renew);
+    await a.open();
+    await b.takesTheName(_bob, 'Bob');
+    refusal.releaseAll();
+    await pumpEventQueue();
+
+    expect(a.shows, (_bob, 'Bob'));
+    _expectSaved(browser, _bob, 'Bob');
+  });
+
+  test('refused for good while another is saved: what the old screen sends '
+      'before that one is shown is never sent as them', () async {
+    final browser = OneBrowser(anns);
+    final (a, b) = (_App(browser), _App(browser));
+    await a.open();
+    await b.open();
+    await b.takesTheName(_bob, 'Bob');
+    a.refusesTheOld(_ann);
+    a.http.answer('POST', _renew, null, status: 401, offContract: true);
+    final looking = Completer<void>();
+    when(() => a._tab.read(key: 'user_id')).thenAnswer((_) async {
+      await looking.future;
+      return browser.saved['user_id'];
+    });
+    Future<void> asks() =>
+        a.asksForItsSeat().then<void>((_) {}, onError: (_) {});
+
+    await asks();
+    final late = a.http.hold(method: 'GET', path: _seat);
+    final asked = asks();
+    await pumpEventQueue();
+    expect(late.length, 1);
+    looking.complete();
+    await pumpEventQueue();
+    expect(a.shows, (_bob, 'Bob'));
+    a.http.stopHolding(method: 'GET', path: _seat);
+    late.releaseAll();
+    await asked;
+    await pumpEventQueue();
+
+    final seats = a.http.requests.where((r) => r.path == _seat);
+    expect(seats.map((r) => tokenOwner('${r.headers['Authorization']}')), [
+      '$_ann',
+      null,
+    ]);
+    expect(a.shows, (_bob, 'Bob'));
+    _expectSaved(browser, _bob, 'Bob');
   });
 
   test(

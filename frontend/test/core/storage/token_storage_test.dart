@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/one_browser.dart';
+
 /// The platform's secure storage, as a map: counts its reads, and can be
 /// made to fail a write or to hold its answers.
 class _Device extends Mock implements FlutterSecureStorage {
@@ -158,6 +160,62 @@ void main() {
       expect(await tokens.accessToken, isNull);
       expect(await tokens.refreshToken, 'refresh-1');
       expect(await tokens.hasTokens, isFalse);
+    });
+
+    for (final failing in ['access_token', 'refresh_token']) {
+      test('a renewal whose $failing cannot be written: this tab goes on with '
+          'it, and a whole sign-in stays saved', () async {
+        final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+        final tab = browser.tab();
+        await tab.tokens.accessToken;
+        when(
+          () => tab.write(
+            key: failing,
+            value: any(named: 'value'),
+          ),
+        ).thenThrow(StateError('storage full'));
+        final (access, refresh) = (tokenOf(1, 'new'), tokenOf(1, 'newer'));
+
+        await tab.tokens.saveTokens(accessToken: access, refreshToken: refresh);
+
+        expect(tab.tokens.held, (access: access, refresh: refresh));
+        expect(browser.saved.keys, containsAll(_saved.keys));
+        await tab.tokens.dispose();
+      });
+    }
+
+    test('a new name while a renewal is still being written: all of it is '
+        'saved, and so is its own renewal', () async {
+      final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+      final tab = browser.tab();
+      await tab.tokens.accessToken;
+      final slow = tokenOf(1, 'newer');
+      when(
+        () => tab.write(
+          key: any(named: 'key'),
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((i) async {
+        final value = i.namedArguments[#value] as String;
+        if (value == slow) await pumpEventQueue();
+        browser.saved[i.namedArguments[#key] as String] = value;
+      });
+
+      await [
+        tab.tokens.saveTokens(
+          accessToken: tokenOf(1, 'new'),
+          refreshToken: slow,
+        ),
+        for (final (access, refresh) in [('a', 'r'), ('a2', 'r2')])
+          tab.tokens.saveTokens(
+            accessToken: tokenOf(2, access),
+            refreshToken: tokenOf(2, refresh),
+          ),
+      ].wait;
+
+      expect(browser.saved['access_token'], tokenOf(2, 'a2'));
+      expect(browser.saved['refresh_token'], tokenOf(2, 'r2'));
+      await tab.tokens.dispose();
     });
 
     test('delete: gone from memory at once and from storage', () async {
