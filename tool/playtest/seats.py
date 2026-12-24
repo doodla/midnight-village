@@ -58,6 +58,7 @@ class Phone:
         self.name, self.ctx, self.page, self.cdp = name, ctx, page, cdp
         self.folder, self.app, self.line = folder, app, line
         self.user, self.token, self.code, self.game = None, None, None, None
+        self.shown = name  # what they type as their name; two players may type the same
         self.heard, self.shots, self.errors = [], 0, []
         self.round = 1
         self.patience, self.back, self.back_at = 0, None, 0.0
@@ -242,12 +243,12 @@ class Phone:
         for _ in range(4):
             await self.tap("^Your name")
             await asyncio.sleep(0.4)
-            await self.page.keyboard.type(self.name, delay=15)
+            await self.page.keyboard.type(self.shown, delay=15)
             await asyncio.sleep(0.3)
             got = await self.page.evaluate(
                 "() => (document.activeElement || {}).value || ''"
             )
-            if got == self.name:
+            if got == self.shown:
                 return
             await self.page.keyboard.press("Control+A")
             await self.page.keyboard.press("Delete")

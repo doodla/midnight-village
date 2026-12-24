@@ -61,19 +61,19 @@ async def phone(chromium, name, args, folder):
     return Phone(name, ctx, page, cdp, folder, args.app, line)
 
 
-def picks(act):
-    """The board's own names for an act's picks."""
+def picks(act, shown=None):
+    """The board's own names for an act's picks; `shown` {player: the name they typed}."""
     if act is None:
         return ["You"]
     many = act if isinstance(act, (list, tuple)) else [act]
-    return [CENTRE[a] if isinstance(a, int) else a for a in many]
+    return [CENTRE[a] if isinstance(a, int) else (shown or {}).get(a, a) for a in many]
 
 
 async def choose(t, p, act):
     """The picks of one turn, then the board's own button, then its result put away."""
     if (p.name, "deal") not in t.plan:
         await asyncio.sleep(t.pace)
-    left = picks(act)
+    words = left = picks(act, {q.name: q.shown for q in t.phones})
     if act is not None and (p.name, "half picked") in t.plan:
         await p.pick(left[0])
         await t.at(p, "half picked")
@@ -85,7 +85,7 @@ async def choose(t, p, act):
                 break
             t.note(f"{p.name}: a tap on {word} did nothing in 4 s")
     await p.shot("night picked")
-    named = ", ".join(picks(act))
+    named = ", ".join(words)
     button = "Skip|Keep my card|Choose for me" if act is None else f"\\w[\\w ]* {named}"
     await p.tap(f"^({button})$")
 
@@ -198,10 +198,11 @@ async def vote(t, p, target):
 async def ended(t, game):
     """The end by the referee and on every phone against reckon.py."""
     truth = await t.oracle()
-    cards = {p["display_name"]: p["current_role"] for p in truth["players"]}
+    who = {p.user: p.name for p in t.phones}
+    cards = {who[p["user_id"]]: p["current_role"] for p in truth["players"]}
     acts = {n: a for n, a in game["acts"].items() if n not in t.missed}
     for p in truth["players"]:
-        name, copy = p["display_name"], p["doppelganger_copied_role"]
+        name, copy = who[p["user_id"]], p["doppelganger_copied_role"]
         if isinstance(act := acts.get(name), dict):
             acts[name] = dict(act)
             if (name, "then") in t.missed:
@@ -306,6 +307,9 @@ async def evening(chromium, name, n, args):
     for old in glob.glob(f"{folder}/*.png") + glob.glob(f"{folder}/*.txt"):
         os.remove(old)  # an earlier run's, or its screens would mix with these
     phones = [await phone(chromium, who, args, folder) for who in e["players"]]
+    shown: dict = e.get("shown", {})
+    for p in phones:
+        p.shown = shown.get(p.name, p.name)
     t, began = Table(args.api, phones), time.time()
     try:
         await t.sit()

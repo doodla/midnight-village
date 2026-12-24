@@ -17,7 +17,7 @@ def g(roles, centre, acts, votes, **more):
     return {"roles": roles, "centre": centre, "acts": acts, "votes": votes, **more}
 
 
-EVENINGS = {
+EVENINGS: dict = {
     # The movers on each other's cards: Robber takes the Troublemaker's, she swaps the
     # Robber with the Drunk, the Drunk takes the center. Then the Insomniac robbed.
     "movers": {
@@ -107,6 +107,21 @@ EVENINGS["copies_quiet"] = {
 EVENINGS["copies_wolves"] = {
     "players": FOUR,
     "games": [copies("Werewolf"), copies("Minion"), copies("Robber", "Dan")],
+}
+
+# Two on her team have typed the same name; she copies one of them.
+EVENINGS["one_name"] = {
+    "players": FOUR,
+    "shown": {"Cal": "Sam", "Dan": "Sam"},
+    "games": [
+        g(
+            {"Ada": "Doppelganger", "Bea": "Seer", "Cal": role, "Dan": role},
+            ["Villager", other, "Villager"],
+            {"Ada": {"copy": "Cal", "then": None}, "Bea": [0, 1]},
+            {"Ada": "Bea", "Bea": "Ada", "Cal": "Ada", "Dan": "Ada"},
+        )
+        for role, other in (("Werewolf", "Robber"), ("Mason", "Werewolf"))
+    ],
 }
 
 # The card that tells her who she became: the server copying for her, her own tap with
