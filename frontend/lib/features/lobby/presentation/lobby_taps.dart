@@ -77,6 +77,8 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   /// again" ([_resendUnsent]). [make] takes the change's number.
   Future<void> _change(LaneChange Function(int number) make) {
     if (_base == null) return Future.value();
+    // The deal was tapped for the table as it was.
+    ref.read(tableSendingsProvider.notifier).stop(TableTap.start);
     final (lane, _) = _lane.ask(make);
     _lane = lane;
     // Queued before it is shown: whatever showing sets off, the send is
@@ -301,62 +303,89 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
     }
   }
 
-  /// Starts the game (host only).
-  ///
-  /// Returns the game ID on success.
-  Future<String> startGame() async {
+  /// Starts the game (host only): its id, or null when this phone is at no
+  /// table any more. Sent until it is answered ([TableSendings]), but only as
+  /// the table was at the tap: a copy sent by itself reads the lobby first,
+  /// and deals nothing when a player, the host or a setting is another now
+  /// ("Not sent.", over the table as it is).
+  Future<String?> startGame() async {
+    final asked = _base;
+    final service = ref.read(lobbyServiceProvider);
     try {
-      final service = ref.read(lobbyServiceProvider);
       final id = await _hostAction(
-        () => playerRequest((door) => service.startGame(door, code)),
+        () => ref.read(tableSendingsProvider.notifier).send<String>(
+          TableTap.start,
+          code,
+          (copy) async {
+            if (copy.repeat) {
+              final now = await service.fetchLobby(code);
+              if (now.status != asked?.status) return _gameOn(service);
+              if (asked == null || !sameDeal(asked, now)) {
+                if (ref.mounted) _showServer(_adopt(now));
+                throw const TableChanged();
+              }
+              if (!copy.wanted) throw const TableChanged();
+            }
+            try {
+              return await service.startGame(copy.door, code);
+            } catch (e) {
+              // Refused because a copy before it dealt: no code says so, so
+              // the table is read.
+              if (copy.alone || !serverAnswered(e)) rethrow;
+              return await _gameOn(service) ?? (throw e);
+            }
+          },
+        ),
       );
       // The host does not have to wait for the lobby event to open the game.
-      if (ref.mounted) _applyStartedGame(id, heard: true);
+      if (!ref.mounted) return id;
+      id == null ? askWhere(ref) : _applyStartedGame(id, heard: true);
       return id;
     } catch (e, stack) {
       logger.e('Error starting game', error: e, stackTrace: stack);
+      if (e is TableChanged && _base?.hostId != _me) {
+        throw const NoLongerHostException();
+      }
       rethrow;
     }
   }
 
-  /// Leaves the table. Done when the server says so, and also when it says
-  /// this phone is not at the table (an earlier tap reached it: a slow answer
-  /// and "Try again", a second tap) or that the table is gone (the last one
-  /// out closed it). With no answer at all, where the server says this phone
-  /// sits decides: off this table is done. Throws [LeaveRefused] with the
-  /// words to show for a refusal (the table started playing), and the error
-  /// only when this phone is still at the table and the server could not be
-  /// asked ("Not sent.").
-  Future<void> leave() async {
-    final toldOff = _toldOff;
-    await _askToLeave();
-    if (ref.mounted) _noteLeft(toldOff: toldOff);
+  /// The game this phone is in at this table, by `/me/table/`; null: none.
+  Future<String?> _gameOn(LobbyService service) async {
+    final where = await service.fetchMyTable();
+    return where?.lobbyCode == code && where?.status != TableStatus.waiting
+        ? where?.gameId
+        : null;
   }
 
-  Future<void> _askToLeave() async {
-    final service = ref.read(lobbyServiceProvider);
+  /// Leaves the table: sent until it is answered ([TableSendings]). Done when
+  /// the server says so, and also when it says this phone is not at the table
+  /// (an earlier copy reached it) or that the table is gone (the last one out
+  /// closed it). With no answer, where the server says this phone sits
+  /// decides: off this table is done. Throws [LeaveRefused] with the words to
+  /// show for a refusal (the table started playing), and the error only when
+  /// it is lost ("Not sent.").
+  Future<void> leave() async {
+    final toldOff = _toldOff;
+    if (await _askToLeave() && ref.mounted) _noteLeft(toldOff: toldOff);
+  }
+
+  /// Whether this phone is off the table (else a game was dealt first).
+  Future<bool> _askToLeave() async {
     try {
-      await playerRequest((door) => service.leaveLobby(door, code));
+      return await ref.read(tableSendingsProvider.notifier).leave(code);
     } catch (e) {
-      // Already off the table: an earlier leave got there, or the table is
-      // gone (the last one out closed it).
       if (e is NotFoundException ||
           (e is ValidationException && e.code == _notAMember)) {
-        return;
+        return true;
       }
-      if (serverAnswered(e)) {
-        logger.w('Leave refused: $e');
-        throw LeaveRefused(
-          e is UnhandledHttpException && e.statusCode == 409
-              ? BannerCopy.lobbyClosed
-              : BannerCopy.cannotLeave,
-        );
-      }
-      // No answer: did it get there anyway? The server says where we sit.
-      logger.w('Leave not answered: $e');
-      final where = await service.fetchMyTable();
-      if (where?.lobbyCode != code) return;
-      rethrow;
+      if (!serverAnswered(e)) rethrow;
+      logger.w('Leave refused: $e');
+      throw LeaveRefused(
+        e is UnhandledHttpException && e.statusCode == 409
+            ? BannerCopy.lobbyClosed
+            : BannerCopy.cannotLeave,
+      );
     }
   }
 

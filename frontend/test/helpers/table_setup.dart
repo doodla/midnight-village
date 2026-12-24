@@ -19,6 +19,7 @@ import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:midnight_village/core/storage/user_storage.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
+import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/core/websocket/socket_health.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart'
     show WebSocketConnectionState;
@@ -130,6 +131,10 @@ class TableSetup {
   /// With `slowLobbySocket`: the lobby socket's first connection is open
   /// (the server listens to it) only from now on.
   void openLobbySocket() => _firstOpens?.complete();
+
+  /// The phone is on a network again (the browser says so).
+  void networkBack() => _network.add(null);
+  final _network = StreamController<void>.broadcast();
 
   /// With `holdGameSocket`: the dealt game's socket is open from now on.
   void openGameSocket() =>
@@ -334,6 +339,7 @@ class TableSetup {
             return camera;
           }),
           healTimingProvider.overrideWithValue(healTiming),
+          networkReturnsProvider.overrideWithValue(setup._network.stream),
           wakelockServiceProvider.overrideWithValue(
             wakelock ?? FakeWakelockService(),
           ),

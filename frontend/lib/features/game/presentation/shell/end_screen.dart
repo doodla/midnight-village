@@ -8,6 +8,7 @@ import '../../../../design_system/primitives/pending.dart';
 import '../../../../design_system/teach/learned_store.dart';
 import '../../../lobby/domain/where_am_i.dart';
 import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
+import '../../../lobby/presentation/table_sendings.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../end/end_board_view.dart';
 import '../live_game.dart';
@@ -89,9 +90,13 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   /// time the results are here.
   bool? _reveal;
 
+  /// What sends Play again and Leave: it outlives this screen.
+  late final TableSendings _sendings;
+
   @override
   void initState() {
     super.initState();
+    _sendings = ref.read(tableSendingsProvider.notifier);
     _pending.addListener(_changed);
   }
 
@@ -101,6 +106,8 @@ class _EndScreenState extends ConsumerState<EndScreen> {
 
   @override
   void dispose() {
+    final sendings = _sendings;
+    scheduleMicrotask(() => sendings.stop(TableTap.playAgain));
     _pending.dispose();
     super.dispose();
   }
@@ -128,9 +135,25 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     );
   }
 
+  /// A tap that was lost is being sent again by itself (the line is back):
+  /// its control is busy again, as if "Try again" was pressed.
+  void _goesAgain(TableSending? was, TableSending? now) {
+    if (now == null || now.lost || was?.lost != true) return;
+    if (now.code != widget.game?.me.lobbyCode) return;
+    final act = switch (now.tap) {
+      TableTap.leave => EndAct.leave,
+      TableTap.playAgain => EndAct.playAgain,
+      TableTap.start => null,
+    };
+    if (act == null) return;
+    _pending.failed && _act == act ? unawaited(_pending.retry()) : _run(act);
+  }
+
   /// A guest's "Play again": the mark set or cleared. It shows on the tap;
   /// one that gets no answer goes back and says so.
   Future<void> _mark(bool again) async {
+    // They stay: a Leave they were told is lost is not sent any more.
+    if (_sendings.stays()) _pending.clear();
     setState(() => _markLost = null);
     try {
       await ref.read(liveGameProvider(widget.gameId).notifier).setAgain(again);
@@ -153,6 +176,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     if (game != null && !game.me.isHost) {
       ref.listen(lobbyProvider(game.me.lobbyCode), (_, _) {});
     }
+    ref.listen<TableSending?>(tableSendingsProvider, _goesAgain);
     final outcome = game?.outcome;
     if (game == null || outcome == null) {
       return EndWaiting(failing: game?.outcomeFailing ?? false);

@@ -39,6 +39,7 @@ import 'deck_screen.dart'
 import 'seats_line.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
+import 'table_sendings.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/icon_action.dart';
 import '../../../design_system/primitives/rule.dart';
@@ -88,10 +89,23 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   final _leave = Pending();
   var _copied = false;
 
+  /// What sends Start and Leave: it outlives this screen.
+  late final TableSendings _sendings;
+
   @override
   void initState() {
     super.initState();
+    _sendings = ref.read(tableSendingsProvider.notifier);
     _leave.addListener(_leaveChanged);
+    // A Leave tapped on the end board, still on its way: this screen's now.
+    final going = ref.read(tableSendingsProvider);
+    if (going != null && going.tap == TableTap.leave && !going.lost) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(tableSendingsProvider) == going) {
+          _leaveTable(going.code);
+        }
+      });
+    }
   }
 
   void _leaveChanged() {
@@ -100,6 +114,8 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
 
   @override
   void dispose() {
+    final sendings = _sendings;
+    scheduleMicrotask(() => sendings.stop(TableTap.start));
     _dealt?.close();
     _leave.dispose();
     super.dispose();
@@ -121,6 +137,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     }
     final code = table.lobbyCode;
     ref.listen(lobbyProvider(code), _follow);
+    ref.listen(tableSendingsProvider, (was, now) => _goesAgain(was, now, code));
     final read = ref.watch(lobbyProvider(code));
     final lobby = read.value;
     final viewer = _viewer;
@@ -149,8 +166,12 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
         }
       },
       onShare: (link) => unawaited(_share(link)),
-      onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
+      onEditDeck: () {
+        _stay();
+        ref.read(localStepsProvider.notifier).openDeck(table);
+      },
       onPlayWith: (players) {
+        _stay();
         unawaited(notifier.setSeats(players));
         // A deck of the host's own was built for more: 03, its count
         // showing, so the host fixes it (never thrown away).
@@ -162,6 +183,25 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       onLeave: () => _leaveTable(code),
       onGoHome: () => ref.invalidate(myTableProvider),
     );
+  }
+
+  /// The player goes on at this table: a Leave they were told is lost is not
+  /// sent any more, and its line goes.
+  void _stay() {
+    if (_sendings.stays()) _leave.clear();
+  }
+
+  /// A tap that was lost is being sent again by itself (the line is back):
+  /// its control is busy again, as if "Try again" was pressed.
+  void _goesAgain(TableSending? was, TableSending? now, String code) {
+    if (now == null || now.lost || now.code != code || was?.lost != true) {
+      return;
+    }
+    if (now.tap == TableTap.leave) {
+      _leaveTable(code);
+    } else if (now.tap == TableTap.start && !_dealing) {
+      unawaited(_deal(ref.read(lobbyProvider(code).notifier)));
+    }
   }
 
   /// What the lobby's changes mean beyond what it shows: a handover moves
@@ -196,6 +236,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   }
 
   Future<void> _deal(LobbyNotifier notifier) async {
+    _stay();
     setState(() {
       _dealing = true;
       _copied = false;

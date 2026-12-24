@@ -12,6 +12,7 @@ import 'package:midnight_village/core/router/back_policy.dart';
 import 'package:midnight_village/core/router/routes.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
+import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
@@ -70,6 +71,7 @@ class ShellSetup {
   final FakeWakelockService wakelock;
   final _resumes = StreamController<int>.broadcast();
   final _connection = StreamController<WebSocketConnectionState>.broadcast();
+  final _network = StreamController<void>.broadcast();
   var _resumeCount = 0;
 
   String get gameId => me['game_id'] as String;
@@ -98,6 +100,9 @@ class ShellSetup {
     bool holdMe = false,
     bool disableAnimations = false,
     bool sameDevice = false,
+
+    /// A held answer times out after the app's own wait ([MockHttpClient]).
+    bool timesOut = false,
     bool entry = false,
     bool appRoutes = false,
     int? userId,
@@ -114,7 +119,7 @@ class ShellSetup {
     if (sameDevice) await restoreLocalSteps();
     final setup = ShellSetup._(
       me,
-      MockHttpClient(),
+      MockHttpClient(timesOut: timesOut),
       MockWebSocketChannel(),
       wakelock ?? FakeWakelockService(),
     );
@@ -202,6 +207,7 @@ class ShellSetup {
         ),
         appResumesProvider.overrideWith((ref) => _resumes.stream),
         healTimingProvider.overrideWithValue(healTiming),
+        networkReturnsProvider.overrideWithValue(_network.stream),
         clockProvider.overrideWithValue(() => clock),
         phoneStopwatchProvider.overrideWithValue(stopwatchOf(() => clock)),
         wakelockServiceProvider.overrideWithValue(wakelock),
@@ -397,6 +403,9 @@ class ShellSetup {
   /// The app comes back to the foreground.
   void resume() => _resumes.add(++_resumeCount);
 
+  /// The phone is on a network again (the browser says so).
+  void networkBack() => _network.add(null);
+
   /// The game's socket drops ([connected] false) or is back.
   void socket({required bool connected}) => _connection.add(
     connected
@@ -431,6 +440,7 @@ class ShellSetup {
     await tester.pump(const Duration(seconds: 1));
     await _resumes.close();
     await _connection.close();
+    await _network.close();
   }
 }
 
