@@ -12,7 +12,7 @@ abstract final class NotesCopy {
   static const kept = Words._(
     'The roles and times you set. How long each part took, except the night. '
     'Who hosted, and who wanted another game. Whose phone was away. '
-    'Who took long, or did not vote. You are a letter, not a name. '
+    'Who took long. You are a letter, not a name. '
     'New letters every evening.',
   );
 
