@@ -1,0 +1,1796 @@
+[
+ {
+  "case": "1 told without choosing",
+  "dealt": {
+   "Ann": "werewolf",
+   "Ben": "werewolf",
+   "Cat": "mason",
+   "Dan": "mason",
+   "Eve": "minion"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "villager",
+   "Right": "seer"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {}
+  },
+  "asked to choose, in order": [],
+  "told": {
+   "Ann": [
+    "sees Ben werewolf"
+   ],
+   "Ben": [
+    "sees Ann werewolf"
+   ],
+   "Cat": [
+    "sees Dan mason"
+   ],
+   "Dan": [
+    "sees Cat mason"
+   ],
+   "Eve": [
+    "sees Ann werewolf, Ben werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "werewolf",
+   "Cat": "mason",
+   "Dan": "mason",
+   "Eve": "minion"
+  }
+ },
+ {
+  "case": "2 told that there is nobody",
+  "dealt": {
+   "Ann": "mason",
+   "Ben": "minion",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "hunter"
+  },
+  "center": {
+   "Left": "mason",
+   "Middle": "werewolf",
+   "Right": "werewolf"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {}
+  },
+  "asked to choose, in order": [],
+  "told": {
+   "Ann": [
+    "sees no other mason"
+   ],
+   "Ben": [
+    "sees no werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "mason",
+   "Ben": "minion",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "hunter"
+  }
+ },
+ {
+  "case": "3 a lone Werewolf looks",
+  "dealt": {
+   "Ann": "werewolf",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "werewolf",
+   "Middle": "seer",
+   "Right": "robber"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Middle"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "sees no other werewolf",
+    "saw Middle seer"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "3b a lone Werewolf does not look",
+  "dealt": {
+   "Ann": "werewolf",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "werewolf",
+   "Middle": "seer",
+   "Right": "robber"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {}
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "sees no other werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "4 window 1 runs though her card is in the center",
+  "dealt": {
+   "Ann": "seer",
+   "Ben": "robber",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "doppelganger",
+   "Middle": "villager",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Dan"
+    ],
+    "Ben": [
+     "Dan"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "seer",
+    "Ben": "robber"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "saw Dan: werewolf"
+   ],
+   "Ben": [
+    "took Dan's card: werewolf"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "5a she copied a Villager",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "seer"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "robber",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ]
+   ],
+   "window 2": {
+    "Eve": [
+     "Cat"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Eve": "seer"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: villager"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ],
+   "Eve": [
+    "saw Cat: werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger, now villager",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "seer"
+  }
+ },
+ {
+  "case": "5b she copied a Werewolf",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "center": {
+   "Left": "werewolf",
+   "Middle": "robber",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ]
+   ],
+   "window 2": {
+    "Eve": [
+     "Left",
+     "Middle"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Eve": "seer"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: werewolf",
+    "sees Ben werewolf"
+   ],
+   "Ben": [
+    "sees Ann werewolf"
+   ],
+   "Eve": [
+    "saw Left werewolf, Middle robber"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger, now werewolf",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  }
+ },
+ {
+  "case": "5c she copied a Mason",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "mason",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "mason",
+   "Middle": "robber",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ]
+   ],
+   "window 2": {}
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: mason",
+    "sees Ben mason"
+   ],
+   "Ben": [
+    "sees Ann mason"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger, now mason",
+   "Ben": "mason",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "5d she copied the Minion: told at once",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "minion",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "robber",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ]
+   ],
+   "window 2": {}
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: minion",
+    "sees Dan werewolf, Eve werewolf"
+   ],
+   "Ben": [
+    "sees Dan werewolf, Eve werewolf"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger, now minion",
+   "Ben": "minion",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "5e she copied the Insomniac, then was robbed",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "insomniac",
+   "Cat": "robber",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "werewolf",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ]
+   ],
+   "window 2": {
+    "Cat": [
+     "Ann"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Cat": "robber",
+    "Dan": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: insomniac",
+    "own card at the end: robber"
+   ],
+   "Ben": [
+    "own card at the end: insomniac"
+   ],
+   "Cat": [
+    "took Ann's card: doppelganger"
+   ],
+   "Dan": [
+    "sees no other werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "robber",
+   "Ben": "insomniac",
+   "Cat": "doppelganger",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "5f she copied the Insomniac, card still hers",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "insomniac",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "werewolf",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ]
+   ],
+   "window 2": {}
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Dan": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: insomniac",
+    "own card at the end: doppelganger"
+   ],
+   "Ben": [
+    "own card at the end: insomniac"
+   ],
+   "Dan": [
+    "sees no other werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger, now insomniac",
+   "Ben": "insomniac",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "6a she copied the Seer",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "robber",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ],
+    [
+     "Left",
+     "Right"
+    ]
+   ],
+   "window 2": {
+    "Ben": [
+     "Ann"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Ann": "seer"
+   },
+   {
+    "Ben": "seer"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: seer",
+    "saw Left villager, Right troublemaker"
+   ],
+   "Ben": [
+    "saw Ann: doppelganger"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger, now seer",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "6b she copied the Robber",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "robber",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "seer",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ],
+    [
+     "Dan"
+    ]
+   ],
+   "window 2": {
+    "Ben": [
+     "Cat"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Ann": "robber"
+   },
+   {
+    "Ben": "robber"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: robber",
+    "took Dan's card: werewolf"
+   ],
+   "Ben": [
+    "took Cat's card: villager"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "6c she copied the Troublemaker",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "troublemaker",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "seer",
+   "Right": "robber"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ],
+    [
+     "Cat",
+     "Dan"
+    ]
+   ],
+   "window 2": {
+    "Ben": [
+     "Ann",
+     "Eve"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Ann": "troublemaker"
+   },
+   {
+    "Ben": "troublemaker"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: troublemaker",
+    "swapped Cat and Dan"
+   ],
+   "Ben": [
+    "swapped Ann and Eve"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger, now troublemaker",
+   "Ben": "troublemaker",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "6d she copied the Drunk",
+  "dealt": {
+   "Ann": "doppelganger",
+   "Ben": "drunk",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "seer",
+   "Middle": "villager",
+   "Right": "robber"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Ben"
+    ],
+    [
+     "Middle"
+    ]
+   ],
+   "window 2": {
+    "Ben": [
+     "Left"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "doppelganger"
+   },
+   {
+    "Ann": "drunk"
+   },
+   {
+    "Ben": "drunk"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "copied Ben: drunk",
+    "took Middle, unseen"
+   ],
+   "Ben": [
+    "took Left, unseen"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "a back",
+   "Ben": "a back",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "7 the Insomniac was robbed",
+  "dealt": {
+   "Ann": "insomniac",
+   "Ben": "robber",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "seer",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ben": [
+     "Ann"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ben": "robber"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "own card at the end: robber"
+   ],
+   "Ben": [
+    "took Ann's card: insomniac"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "robber",
+   "Ben": "insomniac",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "7b the Insomniac kept the card",
+  "dealt": {
+   "Ann": "insomniac",
+   "Ben": "robber",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "seer",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ben": [
+     "Eve"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ben": "robber"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "own card at the end: insomniac"
+   ],
+   "Ben": [
+    "took Eve's card: villager"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "insomniac",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "8 the Drunk",
+  "dealt": {
+   "Ann": "drunk",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "seer",
+   "Middle": "villager",
+   "Right": "robber"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Left"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "drunk"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "took Left, unseen"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "a back",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "8b the Drunk did not choose: the server does",
+  "dealt": {
+   "Ann": "drunk",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "seer",
+   "Middle": "villager",
+   "Right": "robber"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {}
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "drunk"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "took Left, unseen"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "a back",
+   "Ben": "villager",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "9 the Robber takes a Werewolf",
+  "dealt": {
+   "Ann": "robber",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "seer",
+   "Middle": "villager",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Ben"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "robber"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "took Ben's card: werewolf"
+   ],
+   "Ben": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Ben werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "9b the Robber takes nothing",
+  "dealt": {
+   "Ann": "robber",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "seer",
+   "Middle": "villager",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {}
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "robber"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "did nothing"
+   ],
+   "Ben": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Ben werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "robber",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "9c the Robber took a card and was swapped after it",
+  "dealt": {
+   "Ann": "robber",
+   "Ben": "troublemaker",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "seer",
+   "Middle": "villager",
+   "Right": "villager"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Cat"
+    ],
+    "Ben": [
+     "Ann",
+     "Eve"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "robber",
+    "Ben": "troublemaker"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "took Cat's card: werewolf"
+   ],
+   "Ben": [
+    "swapped Ann and Eve"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "troublemaker",
+   "Cat": "werewolf",
+   "Dan": "werewolf",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "9d the Robber takes the Doppelganger card",
+  "dealt": {
+   "Ann": "robber",
+   "Ben": "doppelganger",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  },
+  "center": {
+   "Left": "seer",
+   "Middle": "villager",
+   "Right": "troublemaker"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Cat"
+    ]
+   ],
+   "window 2": {
+    "Ann": [
+     "Ben"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ben": "doppelganger"
+   },
+   {
+    "Ann": "robber"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "took Ben's card: doppelganger"
+   ],
+   "Ben": [
+    "copied Cat: villager"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "doppelganger",
+   "Ben": "doppelganger, now villager",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "werewolf"
+  }
+ },
+ {
+  "case": "11 a hanged Hunter shoots the Werewolf",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Cat"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "11b a hanged Hunter voted for no one",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Cat"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "11c the Hunter's friend hangs in the same tie",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "11d the shot friend is a Hunter too (the Doppelganger): no second shot",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "doppelganger, as hunter",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Dan",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Ann"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Dan"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "12 two hanged and one shot at five",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "Ben"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [
+   "Cat"
+  ],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Dan"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "12b two hanged, both Hunters, two shot at six",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "doppelganger, as hunter",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Dan",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Ben",
+   "Fay": "Ben"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [
+   "Cat",
+   "Dan"
+  ],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Ben",
+   "Cat",
+   "Eve",
+   "Fay"
+  ],
+  "dead and winning": [
+   "Ann",
+   "Ben",
+   "Cat"
+  ]
+ },
+ {
+  "case": "12c three hanged and one shot at seven",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "werewolf",
+   "Eve": "seer",
+   "Fay": "villager",
+   "Gus": "villager"
+  },
+  "votes": {
+   "Ann": "Gus",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "Ben",
+   "Fay": "Cat",
+   "Gus": "Cat"
+  },
+  "hanged": [
+   "Ann",
+   "Ben",
+   "Cat"
+  ],
+  "shot by the Hunter": [
+   "Gus"
+  ],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Dan"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "13 no one, and none at all",
+  "cards at the end": {
+   "Ann": "werewolf",
+   "Ben": "villager",
+   "Cat": "villager",
+   "Dan": "seer",
+   "Eve": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "no one",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "gave none"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ben",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "14 nobody wins",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "villager",
+   "Cat": "seer",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Cat",
+   "Cat": "Ben",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": "nobody wins",
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "14b nobody wins: only the Minion hanged",
+  "cards at the end": {
+   "Ann": "minion",
+   "Ben": "villager",
+   "Cat": "seer",
+   "Dan": "villager",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": "nobody wins",
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "15 Tanner and Village win",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one",
+   "Fay": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner",
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve",
+   "Fay"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "15b Tanner and the Minion win",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "minion",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Cat",
+   "Eve": "no one",
+   "Fay": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Cat"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner",
+   "werewolf"
+  ],
+  "winners": [
+   "Ann",
+   "Ben"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "16a the hanged Tanner wins alone",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "minion"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "Ann"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner"
+  ],
+  "winners": [
+   "Ann"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "16b a hanged Minion wins",
+  "cards at the end": {
+   "Ann": "minion",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ann",
+   "Ben"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "16c a hanged Villager wins",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "17a most votes for no one, no Werewolf at the table",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "no one",
+   "Cat": "no one",
+   "Dan": "Ann",
+   "Eve": "Ann"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Ben",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "17b a circle, one vote each, a Werewolf at the table",
+  "cards at the end": {
+   "Ann": "werewolf",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Cat",
+   "Cat": "Dan",
+   "Dan": "Eve",
+   "Eve": "Ann"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ann"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "17c no one ties with a friend: the friend hangs",
+  "cards at the end": {
+   "Ann": "werewolf",
+   "Ben": "seer",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "no one",
+   "Eve": "Cat"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ben",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "18 another player holds her card, copied from a Werewolf",
+  "cards at the end": {
+   "Ann": "robber",
+   "Ben": "doppelganger, as werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ben",
+   "Dan": "no one",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "18b no Werewolf card at the table, but hers counts as one, and nobody dies",
+  "cards at the end": {
+   "Ann": "villager",
+   "Ben": "doppelganger, as werewolf",
+   "Cat": "villager",
+   "Dan": "hunter",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "no one",
+   "Ben": "no one",
+   "Cat": "no one",
+   "Dan": "no one",
+   "Eve": "no one"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": []
+ }
+]
