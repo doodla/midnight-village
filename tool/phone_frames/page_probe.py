@@ -254,14 +254,17 @@ class Page:
             self.requests.append((req.url, req.method, start, end))
 
         self.inflight = 0
+        self.loading = set()  # every request under way, the app's files too
         self.sent = []  # (url, method, epoch s) as each request leaves
 
         def sent(req):
+            self.loading.add(req)
             if "/api/" in req.url:
                 self.inflight += 1
                 self.sent.append((req.url, req.method, time.time()))
 
         def over(req):
+            self.loading.discard(req)
             if "/api/" in req.url:
                 self.inflight = max(0, self.inflight - 1)
 

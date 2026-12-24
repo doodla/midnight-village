@@ -18,6 +18,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,6 +73,18 @@ class TheTool(unittest.TestCase):
             with unittest.mock.patch.dict(os.environ, {**clean, **env}, clear=True):
                 said.add(base_film.instrument())
         self.assertEqual(len(said), 5)
+
+    def test_a_change_to_any_of_its_shell_scripts_is_another_tool(self):
+        here = Path(tempfile.mkdtemp()) / "phone_frames"
+        self.addCleanup(shutil.rmtree, here.parent)
+        shutil.copytree(base_film.HERE, here)
+        with unittest.mock.patch.object(base_film, "HERE", here):
+            said = {base_film.instrument()}
+            for name in ("run.sh", "build_kind.sh"):
+                with open(here / name, "a") as f:
+                    f.write("# another\n")
+                said.add(base_film.instrument())
+        self.assertEqual(len(said), 3)
 
 
 class MainsFilmIsMadeOnce(unittest.TestCase):

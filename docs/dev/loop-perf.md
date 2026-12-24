@@ -13,6 +13,9 @@ of the game and every test about hidden information stay.
 1. The deal repaints the same content under a fade on every frame (1.3 s of paint).
 2. Opening: about 2 s of the app's own work at 4x after the download, in blocks of up to 475 ms; a repeat visit is
    that work alone, and is not measured yet. What is downloaded belongs to the service-worker work (#471).
+   The bench's download (about 8 s) is longer than a player's (about 4 to 5 s, by arithmetic): its server sends files
+   uncompressed and its build lacks the app's own service worker. This round starts by giving the bench both
+   (`tool/phone_frames/app_server.py`, and `node web_worker/fill.cjs` in `tool/phone_frames/run.sh`), then measures first and repeat visits again.
 3. Set-up builds and draws the whole screen for one role added (0.7 to 0.9 s a tap).
 4. Screen changes: 1.0 to 1.7 s each; the parts not built, laid out or painted are not named yet.
 5. Text measured again on each rebuild (75 to 200 ms of most steps).

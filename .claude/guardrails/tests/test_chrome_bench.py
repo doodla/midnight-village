@@ -684,6 +684,12 @@ class PhasesTest(unittest.TestCase):
         self.assertIn("| m | 3 | 3 | 0 | 0 | 0 | 0 | 0 |", said)
         self.assertNotIn("--no-strip-wasm", said)
 
+    def test_a_sample_that_outlasts_the_moment_counts_only_to_its_end(self):
+        phases = by_path.load(BENCH / "phases.py")
+        one = [(0, frozenset({"build"})), (10_000, frozenset())]
+        self.assertEqual(phases.spent(one, 0, 4_000)["build"], 4)
+        self.assertEqual(phases.spent(one, 0, 20_000)["build"], 10)
+
     def test_the_ranking_is_dearest_first_and_leaves_out_what_was_not_traced(self):
         said = self.ranked(
             {"name": "small", "t0": 508, "t1": 510},

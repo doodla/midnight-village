@@ -1,5 +1,7 @@
 """Which build `just phone-frames` measures (tool/phone_frames/build_kind.sh): the one
-players get unless asked, with the live build's own flags and headers.
+players get unless asked, with the live build's own flags and headers; that run.sh builds
+that one, again whenever what it is built from changed; and that a phone which ran
+another ends the run (build_ran.py).
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
@@ -7,8 +9,10 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,6 +21,7 @@ FRAMES = ROOT / "tool" / "phone_frames"
 sys.path.insert(0, str(FRAMES))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_server  # noqa: E402
+import build_ran  # noqa: E402
 from waits import BOUND  # noqa: E402
 
 SAID = (
@@ -96,6 +101,165 @@ class TheBuild(unittest.TestCase):
         done = ask(PHONE_FRAMES_BUILD="dart2js")
         self.assertEqual(done.returncode, 2)
         self.assertIn("wasm (the build players get) or js", done.stderr)
+
+
+# run.sh's own commands, pretended: each says what it was asked in $SAID.
+PRETEND = {
+    "uv": """case "$*" in
+  *"import socket"*) echo 4322 ;;
+  *"app_server.py serve"*) exec sleep 60 ;;
+esac""",
+    "flutter": """while [ $# -gt 1 ]; do [ "$1" = --output ] && mkdir -p "$2"; shift; done""",
+    "just": ":",
+    "curl": ":",
+    "dropdb": ":",
+}
+
+
+class RunSh(unittest.TestCase):
+    """run.sh itself, on a pretend app, with nothing built, served or played."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        tools = self.dir / "bin"
+        tools.mkdir()
+        for name, does in PRETEND.items():
+            says = f'#!/usr/bin/env bash\necho "{name} $*" >> "$SAID"\n{does}\n'
+            (tools / name).write_text(says)
+            (tools / name).chmod(0o755)
+        self.app = self.dir / "frontend"
+        (self.dir / "backend").mkdir()
+        for path in ("lib/a.dart", "web/index.html", "assets/a", "pubspec.lock"):
+            (self.app / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.app / path).write_text("one\n")
+        (self.app / "pubspec.yaml").write_text("name: app\n")
+        (self.dir / ".gitignore").write_text("/frontend/build/\n/said\n")
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "app")
+
+    def git(self, *args):
+        me = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath="]
+        subprocess.run(["git", *me, *args], cwd=self.dir, check=True, timeout=BOUND)
+
+    def run_it(self, **env):
+        """What run.sh asked of flutter (its build, or "") and of phone_frames.py."""
+        said = self.dir / "said"
+        said.write_text("")
+        clean = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith(("PHONE_FRAMES_", "GIT_"))
+        }
+        asked = {
+            "PATH": f"{self.dir / 'bin'}:{os.environ['PATH']}",
+            "SAID": str(said),
+            "PHONE_FRAMES_FRONTEND": str(self.app),
+            "PHONE_FRAMES_BACKEND": str(self.dir),
+            "PHONE_FRAMES_PORT": "4321",
+        }
+        done = subprocess.run(
+            [str(FRAMES / "run.sh")],
+            env={**clean, **asked, **env},
+            capture_output=True,
+            text=True,
+            timeout=BOUND,
+        )
+        if done.returncode:
+            raise AssertionError(done.stdout + done.stderr)
+        lines = said.read_text().splitlines()
+        (played,) = [x for x in lines if "/phone_frames.py" in x]
+        return " ".join(x for x in lines if x.startswith("flutter ")), played
+
+    def test_the_app_is_built_with_the_builds_flags(self):
+        built, _ = self.run_it()
+        self.assertIn(" ".join(live_flags()), built)
+        built, _ = self.run_it(PHONE_FRAMES_BUILD="js")
+        self.assertIn("--no-web-resources-cdn", built)
+        self.assertNotIn("--wasm", built)
+
+    def test_the_phone_is_told_which_build_it_must_run(self):
+        self.assertIn("--build wasm ", self.run_it()[1])
+        self.assertIn("--build js ", self.run_it(PHONE_FRAMES_BUILD="js")[1])
+
+    def test_the_same_app_is_built_once(self):
+        self.assertTrue(self.run_it()[0])
+        self.assertEqual(self.run_it()[0], "")
+
+    def test_the_stamp_says_which_build_it_is(self):
+        stamps = set()
+        for name in ("wasm", "js"):
+            self.run_it(PHONE_FRAMES_BUILD=name)
+        for stamp in (self.app / "build").glob("*/web/.phone_frames"):
+            stamps.add(stamp.read_text().strip().split("-flags:")[1])
+        self.assertEqual(
+            stamps, {"--wasm --no-web-resources-cdn|", "--no-web-resources-cdn|"}
+        )
+
+    def test_every_edit_is_another_build(self):
+        # `git status` names files: a second edit of one file kept the first one's build.
+        self.run_it()
+        for path, words in (
+            ("lib/a.dart", "two\n"),
+            ("lib/a.dart", "three\n"),
+            ("lib/new.dart", "one\n"),
+            ("lib/new.dart", "two\n"),
+        ):
+            with self.subTest(path=path, words=words):
+                (self.app / path).write_text(words)
+                self.assertTrue(self.run_it()[0])
+                self.assertEqual(self.run_it()[0], "")
+
+
+@unittest.skipUnless(shutil.which("node"), "Node runs the page's script")
+class TheBuildThatRan(unittest.TestCase):
+    CANVASKIT = "window.flutterCanvasKit = {};"
+    SKWASM = "window._flutter_skwasmInstance = {}; window.__pfOwed.asked = 3;"
+
+    def ran(self, page, *files):
+        entries = [
+            {
+                "name": f"http://a/{f}?v=1",
+                "responseEnd": 10.4,
+                "encodedBodySize": 5,
+                "decodedBodySize": 9,
+            }
+            for f in files
+        ]
+        script = (
+            f"const performance = {{getEntriesByType: () => {json.dumps(entries)}}};"
+            f"const window = {{__pfOwed: {{asked: 0}}}}; {page}"
+            f"console.log(JSON.stringify(({build_ran.RAN})()));"
+        )
+        done = subprocess.run(
+            ["node", "-e", script], capture_output=True, text=True, timeout=BOUND
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_the_webassembly_build_names_its_own_files(self):
+        ran = self.ran(self.SKWASM, "main.dart.wasm", "canvaskit/skwasm.wasm", "a.png")
+        self.assertEqual((ran["build"], ran["own_thread"]), ("wasm", True))
+        self.assertEqual(set(ran["files"]), {"main.dart.wasm", "skwasm.wasm"})
+        self.assertEqual(
+            ran["files"]["skwasm.wasm"], {"in_ms": 10, "sent": 5, "unpacked": 9}
+        )
+        self.assertIsNone(build_ran.other(ran, "wasm"))
+        self.assertIn("WebAssembly build ran, drawing on a thread", build_ran.said(ran))
+
+    def test_a_fall_back_to_javascript_is_not_the_build_asked_for(self):
+        for page in (self.CANVASKIT, self.SKWASM + self.CANVASKIT):
+            with self.subTest(page=page):
+                ran = self.ran(page, "main.dart.wasm", "main.dart.js", "canvaskit.wasm")
+                self.assertEqual(ran["build"], "js")
+                why = build_ran.other(ran, "wasm")
+                self.assertIn("measure the WebAssembly build, but the JavaScript", why)
+                self.assertIsNone(build_ran.other(ran, "js"))
+                self.assertIsNone(build_ran.other(ran, ""))
+
+    def test_a_page_with_no_drawing_library_is_no_build(self):
+        self.assertIn("an unknown build ran", build_ran.other(self.ran(""), "wasm"))
 
 
 if __name__ == "__main__":

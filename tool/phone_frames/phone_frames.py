@@ -17,7 +17,8 @@ screencast; `report.py` turns them into rows and budgets (reported, never failin
 every tap is over the 100 ms one today). Each measured step is checked against the map
 pass (checks.py); the first that did not do the same stops the run, loudly.
 Exits 0 when everything asked for was measured, 3 when a step was lost (what was
-measured before it is kept), 2 when the game could not be played.
+measured before it is kept), 2 when the game could not be played or the phone ran
+another build than the one asked for (build_ran.py).
 `--list` prints the moments; `--moments a,b` measures only those (parts of their names)
 and stops after the last. Run through `just phone-frames`, or two refs side by side
 through `just speed-verdict`.
@@ -36,7 +37,9 @@ import sys
 import httpx
 from playwright.async_api import async_playwright
 
+import build_ran
 import script
+import stillness
 import strip
 from capture import Capture
 from film import Film
@@ -395,6 +398,12 @@ def options():
     a.add_argument("--app", default="")
     a.add_argument("--chrome", default="")
     a.add_argument(
+        "--build",
+        default="",
+        choices=["", *build_ran.NAMES],
+        help="the build the phone must run (run.sh gives it): another ends the run",
+    )
+    a.add_argument(
         "--cpu", type=float, default=4, help="CPU slowdown (4: a mid-range Android)"
     )
     a.add_argument("--out", default="", help="write every number here (JSON)")
@@ -480,7 +489,7 @@ def main():
     except LookupError as e:
         print(f"[phone-frames] {e}", file=sys.stderr)
         sys.exit(2)
-    boxes, lost, checked = {}, None, {}
+    boxes, lost, checked, ran, gave_up = {}, None, {}, None, []
     if not args.analyse:
         if not (args.api and args.app):
             print("[phone-frames] --api and --app are needed (run.sh gives them)")
@@ -512,19 +521,29 @@ def main():
         raw = [{"rec": r.rec, "moments": r.moments} for r in runs]
         for r in runs:
             checked.update(r.checked)
+            gave_up += r.gave_up
+            ran = ran or r.ran
         if args.out:
             save(
                 args.out.rsplit(".", 1)[0] + ".raw.json",
-                {"gpu": gpu, "runs": raw, "lost": lost},
+                {
+                    "gpu": gpu,
+                    "ran": ran,
+                    "gave_up": gave_up,
+                    "runs": raw,
+                    "lost": lost,
+                },
             )
     else:
         with open(args.analyse) as f:
             got = json.load(f)
         gpu, raw, lost = got["gpu"], got["runs"], got.get("lost")
+        ran, gave_up = got.get("ran"), got.get("gave_up", [])
     rows = [row for run in raw for row in measure(run["rec"], run["moments"])]
     over = over_budget(rows)
     print(table(rows))
     print(f"\nCPU {args.cpu}x slower, {args.dpr} px/pt, network {NET}, WebGL: {gpu}")
+    print(f"{build_ran.said(ran)}")
     if args.out:
         save(
             args.out,
@@ -532,6 +551,8 @@ def main():
                 "cpu": args.cpu,
                 "net": NET,
                 "gpu": gpu,
+                "ran": ran,
+                "gave_up": gave_up,
                 "budgets": BUDGETS,
                 "asked": sorted(plan.names) if plan.names else None,
                 "games": games,
@@ -548,6 +569,8 @@ def main():
         f"\n{len(over)} budget(s) over (reported; a budget never fails the run)"
         + "".join(f"\n  {o}" for o in over)
     )
+    for g in gave_up:
+        print(f"[phone-frames] {g['name']}: {stillness.said(g)}")
     if lost:
         print(
             f"\n[phone-frames] NOT MEASURED from {lost['at']!r} on: {lost['why']}."
