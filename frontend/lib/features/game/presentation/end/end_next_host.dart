@@ -48,9 +48,9 @@ class NextHostSlip extends StatelessWidget {
     child: IndexedStack(
       alignment: AlignmentDirectional.centerEnd,
       sizing: width == null ? StackFit.loose : StackFit.passthrough,
-      index: host == null ? null : names.indexOf(host!),
+      index: host == null ? null : names.length - 1,
       children: [
-        for (final name in names)
+        for (final name in [...names.where((n) => n != host), ?host])
           PaperSlip(
             label: _said(name),
             pinned: false,

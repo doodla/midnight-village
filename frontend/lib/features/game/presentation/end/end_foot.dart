@@ -30,7 +30,7 @@ import 'end_words.dart';
 // night did to this player's own card, on one line (`EndOwnLine`); "What
 // happened" and the three cards nobody held on a row; then "Leave" and "Play
 // again" on every phone, Play again the amber plaque (a guest's sets their
-// mark, and once set lies as a tag of paper that clears it), a guest's with who
+// mark, and once set is the green stamp that clears it), a guest's with who
 // starts the next game on a slip between the two, or above them where the three
 // do not fit. Its rows are as tall as what is in them, measured at the phone's
 // text size, and its air is less on a short phone; the board's window is what
