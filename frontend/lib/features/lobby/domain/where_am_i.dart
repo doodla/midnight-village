@@ -83,19 +83,23 @@ class MyTable {
   /// table started or joined, a deal, play again): the same seat
   /// `/me/table/` would name right after it, so it is not asked for
   /// (`SeatSeed`). [game] is the table's newest game this player plays in,
-  /// as the answer or event names it (none for a table started or joined).
+  /// as the answer or event names it (none for a table started or joined; its
+  /// phase null when that is not told: [gamePhase]). A game not at its results
+  /// is being played, whatever [lobby] says: it may be from before the deal.
   /// Null when the viewer is not at the table (it is then asked for).
   static MyTable? seatedAt(
     LobbyState lobby, {
     required int viewerId,
-    ({String id, GamePhase phase})? game,
+    ({String id, GamePhase? phase})? game,
   }) {
     final me = lobby.players.where((p) => p.id == viewerId).firstOrNull;
     if (me == null) return null;
     return MyTable._(
       lobbyCode: lobby.code,
       gameType: lobby.gameType,
-      status: TableStatus.fromServer(lobby.status),
+      status: game == null || game.phase == GamePhase.results
+          ? TableStatus.fromServer(lobby.status)
+          : TableStatus.inGame,
       isHost: lobby.hostId == viewerId,
       token: me.token,
       gameId: game?.id,
@@ -141,6 +145,15 @@ class MyTable {
   /// The table's newest game, when this player plays in it (after play
   /// again, the finished one, until the next deal).
   final String? gameId;
+
+  /// Whether the table is in game [id], or past it (back from it, it still
+  /// names it, at its results). One that names it and waits is neither.
+  bool hasStarted(String id) =>
+      gameId == id &&
+      (status != TableStatus.waiting || gamePhase == GamePhase.results);
+
+  /// Its phase. Null with a [gameId]: not known (told late of the deal, the
+  /// game may be at any stage), and the game's own `/me/` says it.
   final GamePhase? gamePhase;
 }
 
