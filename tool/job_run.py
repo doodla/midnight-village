@@ -38,6 +38,7 @@ PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
 MARK = "JOB_RUN"
 POLL = 1.0
 STARTING = 10
+NAMING = 5
 HEARTBEAT = 30
 NAMED = re.compile(r"^(FAIL|ERROR):|^FAILED\b|\bFAILED \S|^\[E\]|✗")
 FILE_LINE = re.compile(r"^[\w./-]+\.\w+:\d+")
@@ -227,10 +228,23 @@ def ended(step: dict, ok: bool, took: float, log: Path) -> None:
 
 
 def holder(lock: Path) -> dict | None:
-    """What holds a run's lock ({"pid", ...}), or None."""
-    if not heavy.is_held(lock):
-        return None
-    return heavy.read_info(lock) or {"pid": 0}
+    """What holds a run's lock ({"pid", ...}), or None. A run takes its lock and then
+    writes who it is: a look in between waits for the name, at most `NAMING` seconds
+    (then {"pid": 0}). A run that ends takes its name out (`let_go`), so the next one is
+    never taken for it."""
+    deadline = time.monotonic() + NAMING
+    while heavy.is_held(lock):
+        info = heavy.read_info(lock)
+        if info or time.monotonic() >= deadline:
+            return info or {"pid": 0}
+        time.sleep(0.01)
+    return None
+
+
+def let_go(fd: int) -> None:
+    """Lets go of a run's lock, its name taken out first."""
+    os.ftruncate(fd, 0)
+    os.close(fd)
 
 
 def start(entry: Path, path: Path, lock: Path, log: Path) -> None:
@@ -346,7 +360,7 @@ def warden(path: Path, lock: Path, publish) -> int:
     )
     run["ended"] = time.time()
     publish(state, path)
-    os.close(fd)
+    let_go(fd)
     return 0
 
 
@@ -440,7 +454,7 @@ def run_steps(
     stop_marked(mark)
     state["run"]["ended"] = time.time()
     publish(state, path)
-    os.close(fd)
+    let_go(fd)
     return 0
 
 

@@ -61,7 +61,7 @@ class TestLobbyPatch:
         url = _lobby_detail_url(lobby.code)
 
         new_roles = {"Werewolf": 2, "Seer": 1, "Villager": 2, "Drunk": 1}
-        with patch("apps.core.views.get_channel_layer") as mock_get:
+        with patch("apps.core.effects.get_channel_layer") as mock_get:
             mock_layer = MagicMock()
             mock_layer.group_send = AsyncMock()
             mock_get.return_value = mock_layer
@@ -116,7 +116,7 @@ class TestLobbyPatch:
             "night_doppelganger_window_seconds": 10,
         }
 
-        with patch("apps.core.views.get_channel_layer", return_value=None):
+        with patch("apps.core.effects.get_channel_layer", return_value=None):
             response = api_client.patch(
                 _lobby_detail_url(lobby.code), {"settings": settings}, format="json"
             )
@@ -124,7 +124,9 @@ class TestLobbyPatch:
         assert response.status_code == status.HTTP_200_OK
         assert response.data["settings"]["night_doppelganger_window_seconds"] == 10
 
-    def test_patch_lobby_settings_broadcasts_lobby_update(self, api_client, db):
+    def test_patch_lobby_settings_broadcasts_lobby_update(
+        self, api_client, db, django_capture_on_commit_callbacks
+    ):
         """Successful PATCH broadcasts lobby_update WebSocket event."""
         lobby, host, _ = _create_lobby_with_players(3)
 
@@ -133,16 +135,17 @@ class TestLobbyPatch:
 
         new_roles = {"Werewolf": 2, "Seer": 1, "Villager": 2, "Drunk": 1}
 
-        with patch("apps.core.views.get_channel_layer") as mock_get:
+        with patch("apps.core.effects.get_channel_layer") as mock_get:
             mock_layer = MagicMock()
             mock_layer.group_send = AsyncMock()
             mock_get.return_value = mock_layer
 
-            api_client.patch(
-                url,
-                {"settings": {"roles": new_roles}},
-                format="json",
-            )
+            with django_capture_on_commit_callbacks(execute=True):
+                api_client.patch(
+                    url,
+                    {"settings": {"roles": new_roles}},
+                    format="json",
+                )
 
             mock_layer.group_send.assert_called_once()
             call_args = mock_layer.group_send.call_args
@@ -224,7 +227,7 @@ class TestLobbyPatch:
 
         new_roles = {"Werewolf": 2, "Seer": 1, "Villager": 2, "Drunk": 1}
 
-        with patch("apps.core.views.get_channel_layer", return_value=None):
+        with patch("apps.core.effects.get_channel_layer", return_value=None):
             response = api_client.patch(
                 url,
                 {"settings": {"roles": new_roles}},
@@ -260,7 +263,7 @@ class TestLobbyPatch:
 
         new_roles = {"Werewolf": 2, "Seer": 1, "Villager": 2, "Drunk": 1}
 
-        with patch("apps.core.views.get_channel_layer", return_value=None):
+        with patch("apps.core.effects.get_channel_layer", return_value=None):
             response = api_client.patch(
                 url,
                 {"settings": {"roles": new_roles}},
