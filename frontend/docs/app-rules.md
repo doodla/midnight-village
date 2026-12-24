@@ -18,12 +18,13 @@ touch the thing its rule is about.
 - A control that waits for the next screen is freed when that read fails (`readAnswered`); the lantern goes out.
 - A failure is the control's: never global state that can show up later on another screen.
 - Nothing here waits.
-- **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: every tap was delayed; measured,
-  0.4 to 1.6 s from the finger to the request on a slowed phone): the session's tokens are held in memory (`TokenStorage`: storage is read once at start and
+- **A tap's request leaves the phone in the tap's own task** (owner, 24 November 2026: every tap was delayed,
+  0.4 to 1.6 s on a slowed phone): the session's tokens are held in memory (`TokenStorage`: storage is read once at start and
   written through on every change), so signing a request reads no storage, and `AuthenticatedClient` and `ApiClient` send through `inThisTask`
   (`frontend/lib/core/api/in_this_task.dart`: Dio's own steps of no length run as microtasks, not as browser tasks the app's frames can come between).
   `tap_leaves_now_test.dart` presses 08's "Ready to vote" with a storage that never answers after start and fails unless the request has reached the
-  HTTP client before any time passes or any frame is drawn. A second tab shares the saved session as before: its writes are read back (`storage` event).
+  HTTP client before any time passes or any frame is drawn. A tab goes on as the player it shows, whoever another tab saves.
+- **The sign-in is renewed before it ends, while nobody waits** (`SignInRenewal`); a failure is silent.
 
 ## Waits: every place the app waits is `Waiting`
 
