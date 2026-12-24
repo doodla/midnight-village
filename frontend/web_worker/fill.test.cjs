@@ -68,7 +68,7 @@ test('a folder that is not a web build, or a template without its places, is ref
 });
 
 // The worker as the browser installs it, over the caches the phone holds: what it downloads.
-async function install(text, { ran, broken = false, unreadable = false, left = [] } = {}) {
+async function install(text, { ran, broken = false, unreadable = false, left = [], holds = {}, before = holds } = {}) {
   const handlers = {};
   const asked = [];
   const kept = { 'flutter-temp-cache': left };
@@ -82,6 +82,8 @@ async function install(text, { ran, broken = false, unreadable = false, left = [
     }),
     match: async (key, { cacheName } = {}) => {
       if (broken) throw new Error('SecurityError');
+      if (cacheName === 'flutter-app-manifest') return { json: async () => before };
+      if (cacheName === 'flutter-app-cache') return holds[key];
       if (!ran || key !== '/mv-ran-build' || cacheName !== 'mv-ran-build') return undefined;
       return { text: async () => { if (unreadable) throw new Error('evicted'); return ran; } };
     },
@@ -109,6 +111,15 @@ test('a build with its WebAssembly compressed: the install downloads the small f
   const text = worker(build({ 'main.dart.wasm': 'w', 'main.dart.wasm.br': 'b', 'main.dart.mjs': 'm' }));
   assert.deepEqual(await codeOf(text, { ran: 'wasm' }), ['main.dart.wasm.br', 'main.dart.mjs']);
   assert.deepEqual(await codeOf(text, { ran: 'js' }), ['main.dart.js']);
+});
+
+test('a phone that holds the plain WebAssembly, unchanged, is not sent the compressed one as well', async () => {
+  const text = worker(build({ 'main.dart.wasm': 'w', 'main.dart.wasm.br': 'b', 'main.dart.mjs': 'm' }));
+  const plain = { 'main.dart.wasm': md5('w') };
+  assert.deepEqual(await codeOf(text, { ran: 'wasm', holds: plain }), ['main.dart.mjs']);
+  for (const phone of [{ holds: { 'main.dart.wasm': md5('older') } }, { holds: {}, before: plain }]) {
+    assert.deepEqual(await codeOf(text, { ran: 'wasm', ...phone }), ['main.dart.wasm.br', 'main.dart.mjs']);
+  }
 });
 
 test('a phone whose build is not known gets both', async () => {

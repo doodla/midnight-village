@@ -4,7 +4,7 @@
 // flutter_service_worker.js), kept since Flutter 3.41 ships one that removes itself
 // (flutter/flutter#156910). web_worker/fill.cjs writes it into each build with that build's files.
 // Changed from Flutter's: the install (what it downloads, `needed`; `no-cache` for `reload`; TEMP
-// emptied first), `keep`, and `heldSmall`.
+// emptied first), `keep`, `heldSmall` and `refused`.
 'use strict';
 const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
@@ -29,7 +29,21 @@ async function needed() {
   } catch (e) {}
   const other = ran === 'js' ? WASM_CODE
     : ran === 'wasm' && CORE.includes('main.dart.mjs') ? JS_CODE : [];
-  return CORE.filter((file) => !other.includes(file));
+  const files = CORE.filter((file) => !other.includes(file));
+  const held = await Promise.all(files.map(heldPlain));
+  return files.filter((_, i) => !held[i]);
+}
+// This phone holds the plain file of a compressed one, and this deploy left it as it was:
+// `activate` keeps it and the page uses it, so the compressed one would be a second copy.
+async function heldPlain(file) {
+  if (!file.endsWith('.wasm.br')) return false;
+  const plain = file.slice(0, -3);
+  try {
+    const before = await (await caches.match('manifest', {cacheName: MANIFEST})).json();
+    return before[plain] === RESOURCES[plain] && Boolean(await caches.match(plain, {cacheName: CACHE_NAME}));
+  } catch (e) {
+    return false;
+  }
 }
 
 // During install, the TEMP cache is populated with the application shell files.
