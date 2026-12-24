@@ -228,10 +228,10 @@ def _handover_due(lobby_id: int) -> None:
 
 
 def _lock(lobby_id: int | None = None, *, code: str | None = None) -> Lobby | None:
-    """Lock a lobby row (only the lobby row: the acting host is nullable)."""
-    queryset = Lobby.objects.select_for_update(of=("self",)).select_related(
-        "host", "acting_host"
-    )
+    """Lock a lobby row, read alone: a join to its host would find no row when the
+    owner changed while this waited for the lock (Postgres compares the new row with
+    the old join)."""
+    queryset = Lobby.objects.select_for_update()
     return (
         queryset.filter(code=code).first()
         if code is not None
