@@ -6,15 +6,19 @@ would have the phone say "Not sent." about it, and its "Try again" would be refu
 So nothing sends for itself: every message goes through ``apps.core.effects``, which
 sends after the commit and logs what it could not send.
 
-Real commits, the real views, and a channel layer whose sends can be made to fail.
+Real commits, the real views, and a channel layer whose sends can be made to fail; for a
+Redis that says nothing, the live layer itself.
 """
 
 from __future__ import annotations
 
 import ast
+import socket
+import time
 from pathlib import Path
 from typing import Any
 
+from django.db import connections
 from django.test import override_settings
 from django.urls import reverse
 
@@ -23,6 +27,7 @@ from channels.layers import InMemoryChannelLayer
 from rest_framework.test import APIClient
 
 import apps
+from apps.core import channel_layer
 from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game
 
@@ -35,12 +40,18 @@ SENDERS = {"core/effects.py", "core/channel_layer.py"}
 
 
 class Layer(InMemoryChannelLayer):
-    """Remembers every message, or fails every send while ``down``."""
+    """Remembers every message, and which were sent before the tap's change was
+    committed; or fails every send while ``down``."""
 
     down = False
     sent: list[tuple[str, dict[str, Any]]] = []
+    too_early: list[str] = []
+    # The tap's own: a send runs in another thread, where ``connection`` is a new one.
+    database: Any = None
 
     async def group_send(self, group: str, message: dict[str, Any]) -> None:
+        if Layer.database.in_atomic_block:
+            Layer.too_early.append(message["type"])
         if Layer.down:
             raise ConnectionError("the message store does not answer")
         Layer.sent.append((group, message))
@@ -48,7 +59,8 @@ class Layer(InMemoryChannelLayer):
 
 @pytest.fixture
 def layer():
-    Layer.down, Layer.sent = False, []
+    Layer.down, Layer.sent, Layer.too_early = False, [], []
+    Layer.database = connections["default"]
     backend = f"{Layer.__module__}.{Layer.__qualname__}"
     with override_settings(CHANNEL_LAYERS={"default": {"BACKEND": backend}}):
         yield Layer
@@ -132,6 +144,78 @@ class TestATapThatWorked:
         assert [m["type"] for m in to_lobby].count(last) == 1
         assert layer.sent[-1] == (f"lobby_{table.lobby.code}", to_lobby[-1])
         assert to_lobby[-1]["type"] == last
+        assert layer.too_early == [], "sent before the change was committed"
+
+
+@pytest.fixture
+def silent_redis(monkeypatch):
+    """The live layer, to a Redis that lets it connect and never answers."""
+    monkeypatch.setattr(channel_layer, "ANSWER_SECONDS", 1.0)
+    monkeypatch.setattr(channel_layer, "SILENT_ANSWER_SECONDS", 0.05)
+    live = channel_layer.BatchingRedisChannelLayer
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        config = {"hosts": [f"redis://127.0.0.1:{silent.getsockname()[1]}/0"]}
+        backend = f"{live.__module__}.{live.__qualname__}"
+        with override_settings(
+            CHANNEL_LAYERS={"default": {"BACKEND": backend, "CONFIG": config}}
+        ):
+            yield
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("tap", ["join", "deal"])  # two tries to send, and four
+def test_a_silent_redis_holds_a_tap_for_one_long_wait_however_much_it_sends(
+    silent_redis, tap
+):
+    table = Table()
+    status, changed, _ = DONE[tap]
+
+    began = time.monotonic()
+    reply = table.tap(tap)
+    took = time.monotonic() - began
+
+    assert reply.status_code == status
+    assert table.state() == {**BEFORE, **changed}
+    assert 1.0 <= took < 2.0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_practice_players_a_tap_plays_add_no_wait_for_a_silent_redis(
+    silent_redis, monkeypatch
+):
+    monkeypatch.setattr(channel_layer, "SILENT_ANSWER_SECONDS", 0.25)
+    monkeypatch.setattr(channel_layer, "REQUEST_SECONDS", 2.0)
+    table = Table()
+    for name in ("bo", "cy"):
+        LobbyMember.objects.filter(user=table.users[name]).delete()
+    roles = {"Werewolf": 2, "Villager": 3, "Seer": 1, "Robber": 1, "Drunk": 1}
+    roles |= {"Troublemaker": 1, "Insomniac": 1, "Minion": 1, "Mason": 2}
+    table.lobby.settings = {"roles": roles, "card_look_seconds": 45}
+    table.lobby.save()
+    client = APIClient()
+    client.force_authenticate(user=table.users["ada"])
+    url = reverse("core:lobby-practice", kwargs={"code": table.lobby.code})
+    memory = {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    with override_settings(CHANNEL_LAYERS={"default": memory}):
+        assert client.post(url, {"count": 9}, format="json").status_code == 200
+    waits: list[float] = []
+    send = channel_layer.BatchingRedisChannelLayer.group_send_many
+
+    async def timed(self: Any, messages: Any) -> None:
+        began = time.monotonic()
+        try:
+            await send(self, messages)
+        finally:
+            waits.append(time.monotonic() - began)
+
+    monkeypatch.setattr(
+        channel_layer.BatchingRedisChannelLayer, "group_send_many", timed
+    )
+
+    assert table.tap("deal").status_code == 201
+
+    assert len(waits) > 9, "too few sends to prove it"
+    assert 1.0 <= sum(waits) < 2.4  # 3.5 s if each waited its own short wait
 
 
 def _sends(source: str) -> list[int]:
