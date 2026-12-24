@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../copy/copy.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
@@ -35,9 +36,6 @@ class SoundSwitch extends StatelessWidget {
   static const paper = Space.xl + Space.xs;
   static const sign = Space.xl;
 
-  /// Read out, with on or off.
-  static const spoken = 'Sound';
-
   @override
   Widget build(BuildContext context) {
     final bone = PaperPiece.fillOf(context, PaperPart.scrap);
@@ -65,7 +63,7 @@ class SoundSwitch extends StatelessWidget {
     );
     return Semantics(
       toggled: on,
-      label: spoken,
+      label: SpokenCopy.sound,
       excludeSemantics: true,
       onTap: onTap,
       child: Pressable(
@@ -78,7 +76,7 @@ class SoundSwitch extends StatelessWidget {
               child: dressed
                   ? PaperPiece(
                       part: PaperPart.scrap,
-                      id: spoken,
+                      id: #sound,
                       torn: true,
                       fill: on ? bone : navy,
                       press: press,
