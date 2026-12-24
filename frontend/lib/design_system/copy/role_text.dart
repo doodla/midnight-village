@@ -40,9 +40,13 @@ class RoleText {
     wins: _wins(role, inGame),
     morning: RolePart(RoleCopy.morning, [
       switch (role) {
-        RoleId.robber => RoleCopy.robberMorning,
         RoleId.drunk => RoleCopy.drunkMorning,
         RoleId.insomniac => RoleCopy.insomniacMorning,
+        RoleId.robber =>
+          _maySwap(role, inGame)
+              ? RoleCopy.robberMorning
+              : RoleCopy.robberMorningUnswapped,
+        _ when !_maySwap(role, inGame) => RoleCopy.nobodySwaps,
         RoleId.doppelganger => RoleCopy.doppelgangerMorning.among(inGame),
         _ => RoleCopy.maySwap,
       },
@@ -65,7 +69,10 @@ class RoleText {
   factory RoleText.copied(RoleId role, {Set<RoleId>? inGame}) {
     final text = RoleText.of(role, inGame: inGame);
     final morning = switch (role) {
-      RoleId.drunk => RoleCopy.copiedDrunkMorning,
+      RoleId.drunk =>
+        _maySwap(role, inGame)
+            ? RoleCopy.copiedDrunkMorning
+            : RoleCopy.copiedDrunkMorningUnswapped,
       RoleId.insomniac => RoleCopy.copiedInsomniacMorning,
       _ => null,
     };
@@ -115,6 +122,22 @@ class RoleText {
     RoleId.tanner => const [RoleCopy.sleep, RoleCopy.seeNothing],
   };
 
+  /// Whether another card in the set can swap this one: a Robber's or a
+  /// Troublemaker's, and for those two cards a Doppelganger's who copies them.
+  /// Without either in the set she has nobody to copy a swap of others from.
+  static bool _maySwap(RoleId role, Set<RoleId>? inGame) {
+    if (inGame == null) return true;
+    const swappers = {RoleId.robber, RoleId.troublemaker};
+    return inGame.intersection(swappers).difference({role}).isNotEmpty ||
+        (swappers.contains(role) && inGame.contains(RoleId.doppelganger));
+  }
+
+  /// Whether a card in the set is on the Werewolf team.
+  static bool _mayBeWerewolf(Set<RoleId>? inGame) =>
+      inGame == null ||
+      inGame.contains(RoleId.werewolf) ||
+      inGame.contains(RoleId.minion);
+
   static RolePart _wins(RoleId role, Set<RoleId>? inGame) => switch (role) {
     RoleId.werewolf => RolePart(RoleCopy.winsIf, [
       RoleCopy.werewolfWins.among(inGame),
@@ -125,9 +148,17 @@ class RoleText {
       RoleCopy.minionNoWerewolf.among(inGame),
     ]),
     RoleId.robber => RolePart(RoleCopy.wins, [
-      RoleCopy.robberWins.among(inGame),
+      (_mayBeWerewolf(inGame)
+              ? RoleCopy.robberWins
+              : RoleCopy.robberWinsNoWerewolf)
+          .among(inGame),
     ]),
-    RoleId.drunk => RolePart(RoleCopy.wins, [RoleCopy.drunkWins.among(inGame)]),
+    RoleId.drunk => RolePart(RoleCopy.wins, [
+      (_mayBeWerewolf(inGame)
+              ? RoleCopy.drunkWins
+              : RoleCopy.drunkWinsNoWerewolf)
+          .among(inGame),
+    ]),
     RoleId.doppelganger => const RolePart(RoleCopy.wins, [
       RoleCopy.doppelgangerWins,
     ]),

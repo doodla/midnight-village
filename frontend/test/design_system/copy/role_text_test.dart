@@ -159,6 +159,73 @@ void main() {
       }
     });
 
+    test('"Someone may swap your card" only when another card in the set '
+        'can', () {
+      const all = {RoleId.robber, RoleId.troublemaker, RoleId.doppelganger};
+      const saysSo = 'Someone may swap your card.';
+      for (final MapEntry(key: how, value: text) in texts.entries) {
+        for (final role in RoleId.values) {
+          // Their mornings are their own: nobody swaps the Drunk's card after
+          // him, and the Insomniac has seen hers.
+          if (role == RoleId.insomniac) continue;
+          if (role == RoleId.drunk && how != 'copied') continue;
+          for (var pick = 0; pick < 8; pick++) {
+            final swappers = {
+              for (final (i, r) in all.indexed)
+                if (pick & (1 << i) != 0) r,
+            };
+            final set = {RoleId.werewolf, ...swappers, role};
+            // Rules check over 25,000 played nights a set: a Robber or a
+            // Troublemaker who is not this card; for those two cards a
+            // Doppelganger who copies them will do.
+            final others = set.difference({role});
+            final can =
+                others.contains(RoleId.robber) ||
+                others.contains(RoleId.troublemaker) ||
+                ((role == RoleId.robber || role == RoleId.troublemaker) &&
+                    others.contains(RoleId.doppelganger));
+            final morning = text(role, inGame: set).morning.lines.single;
+            final reason = '${role.name}, $how, with $set';
+            expect(morning.contains(saysSo), can, reason: reason);
+            expect(
+              morning.contains(RoleCopy.nobodySwaps),
+              !can,
+              reason: reason,
+            );
+          }
+        }
+      }
+    });
+
+    test('the Robber and the Drunk may end a Werewolf only with a Werewolf or '
+        'a Minion in the set', () {
+      const starts = {
+        RoleId.robber: 'As the card you end with wins.',
+        RoleId.drunk: 'As your new card wins.',
+      };
+      const maybe = {
+        {RoleId.werewolf, RoleId.tanner}:
+            ' It may be Village, Werewolf or Tanner.',
+        {RoleId.minion, RoleId.tanner}:
+            ' It may be Village, Werewolf or Tanner.',
+        {RoleId.werewolf}: ' It may be Village or Werewolf.',
+        {RoleId.minion}: ' It may be Village or Werewolf.',
+        {RoleId.tanner}: ' It may be Village or Tanner.',
+        <RoleId>{}: '',
+      };
+      for (final text in texts.values) {
+        for (final MapEntry(key: role, value: start) in starts.entries) {
+          for (final MapEntry(key: others, value: end) in maybe.entries) {
+            expect(
+              text(role, inGame: {role, RoleId.villager, ...others}).wins.lines,
+              ['$start$end'],
+              reason: '${role.name} with $others',
+            );
+          }
+        }
+      }
+    });
+
     test('with the Insomniac and without: the Doppelganger\'s morning', () {
       const start =
           'Someone may swap your card. '

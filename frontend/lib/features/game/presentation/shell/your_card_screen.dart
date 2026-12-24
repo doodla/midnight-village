@@ -202,8 +202,9 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   static const _actionGap = Space.xs;
 
   /// How far the held card comes down: to the button, and into its room (its
-  /// two lines), the tags' and the margin under them where the room above is too low to read a
-  /// role in; as clear of the screen's edge as a face over the night board.
+  /// two lines), the tags' and the margin under them where the room above is
+  /// too low to read a role in; as clear of the screen's edge as a face over
+  /// the night board.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
     const toButton = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;

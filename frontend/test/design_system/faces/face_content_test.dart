@@ -322,7 +322,8 @@ void main() {
       final me = recordedMe('me_choose_prompt_$name');
       expect(ChoosePrompt.fromMe(me).kind.instruction, instruction);
       final page = _you('me_choose_prompt_$name').pages.single;
-      expect(page.steps, RoleSteps.of(role), reason: name);
+      final inGame = NightReport.fromMe(me).inGame;
+      expect(page.steps, RoleSteps.of(role, inGame: inGame), reason: name);
     }
     expect(
       ChoosePrompt.fromMe(

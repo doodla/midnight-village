@@ -123,6 +123,16 @@ final _you = <String, (NightPrompt, List<Object>)>{
         ),
       ),
     ),
+  'became Drunk, nobody swaps': (
+    _followUpOf(RoleId.drunk),
+    _stepsShown(
+      RoleSteps(
+        RoleText.copied(RoleId.drunk, inGame: const {RoleId.drunk}),
+        act: RoleSteps.actOf(RoleId.drunk),
+        over: NightCopy.youAreNow,
+      ),
+    ),
+  ),
   for (final (key, role, lines) in const [
     ('looked for by the server', RoleId.villager, [NightCopy.copied]),
     ('Seer', RoleId.seer, [SawCopy.seerPlayer]),
@@ -471,15 +481,20 @@ final screens = <String, Screen>{
           text(CommonCopy.progress),
           ...lines,
         ],
-      // With no other role in the game to name.
-      for (final (role, lines) in _roleTexts(inGame: const {}))
-        'held, ${role.name}, alone in its game': [
-          headline(CardCopy.headline),
-          cue(CommonCopy.hold),
-          button(CardCopy.ready),
-          text(CommonCopy.progress),
-          ...lines,
-        ],
+      // The words that go by tonight's set.
+      for (final (name, set) in const [
+        ('alone in its game', <RoleId>{}),
+        ('no Tanner', {RoleId.werewolf, RoleId.troublemaker}),
+        ('no Werewolf', {RoleId.tanner}),
+      ])
+        for (final (role, lines) in _roleTexts(inGame: set))
+          'held, ${role.name}, $name': [
+            headline(CardCopy.headline),
+            cue(CommonCopy.hold),
+            button(CardCopy.ready),
+            text(CommonCopy.progress),
+            ...lines,
+          ],
       'face down, before the hold': [
         headline(CardCopy.headline),
         cue(CommonCopy.hold),

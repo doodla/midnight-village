@@ -21,6 +21,9 @@ FaceContent _you(Map<String, dynamic> me) =>
 /// The copies whose own turn moves her card.
 const _moves = {RoleId.robber, RoleId.drunk};
 
+/// The roles in the set [me] was recorded with: her card's words go by it.
+Set<RoleId> _set(Map<String, dynamic> me) => NightReport.fromMe(me).inGame;
+
 void main() {
   test('the recordings hold a copy of every role but her own', () {
     expect(copiedNights.keys.toSet(), {
@@ -33,7 +36,8 @@ void main() {
     test('${role.displayName} copied: in both windows one page says the role '
         'she is by its own card and text', () {
       for (final window in [1, 2]) {
-        final page = _you(afterLook(role, window: window)).pages.single;
+        final me = afterLook(role, window: window);
+        final page = _you(me).pages.single;
         expect(page.name, role.displayName, reason: 'window $window');
         expect(page.portrait, RoleFacePortrait(role));
         final steps = page.steps!;
@@ -41,7 +45,7 @@ void main() {
         expect(steps.text.tag, RoleText.of(role).tag);
         expect(
           steps.text.lines,
-          RoleText.copied(role).lines,
+          RoleText.copied(role, inGame: _set(me)).lines,
           reason:
               'she never had this card to read: all its words; not whom '
               'she copied, she picked them a second ago',
@@ -56,7 +60,8 @@ void main() {
                 'she copied under it, and nothing says "now"' : 'the role she '
                 'is still leads, with how it wins'}',
       () {
-        final face = _you(nightOver(role));
+        final me = nightOver(role);
+        final face = _you(me);
         final shown = resultOf(role);
         final page = face.pages.first;
         final name = copiedName(role);
@@ -73,7 +78,7 @@ void main() {
         }
         expect(page.name, role.displayName);
         final steps = page.steps!;
-        final usual = RoleText.copied(role);
+        final usual = RoleText.copied(role, inGame: _set(me));
         expect(steps.over, NightCopy.youAreNow);
         expect(steps.text.wins.lines, usual.wins.lines);
         expect(steps.text.morning.lines, usual.morning.lines);
@@ -206,7 +211,10 @@ void main() {
       ),
       (RoleId.robber, RoleCopy.robberMorning, RoleCopy.robberMorning),
     ]) {
-      final became = _you(afterLook(role)).pages.single;
+      // In a set where another player may still swap her card.
+      final me = afterLook(role);
+      (me['roles_in_game'] as List).add({'role': 'Troublemaker', 'count': 1});
+      final became = _you(me).pages.single;
       expect(became.steps!.text.morning.lines, [copied], reason: role.name);
       final card = FaceContent.roleText(role).pages.single;
       expect(card.steps!.text.morning.lines, [dealt], reason: role.name);
