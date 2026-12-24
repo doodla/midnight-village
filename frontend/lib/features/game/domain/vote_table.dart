@@ -46,19 +46,7 @@ class VoteAhead implements VoteTable {
           gone: progress.gone,
         ),
         null => null,
-      },
-      myVote = null;
-
-  VoteAhead._voted(VoteAhead opening, this.myVote)
-    : playerId = opening.playerId,
-      gameId = opening.gameId,
-      seats = opening.seats,
-      practiceIds = opening.practiceIds,
-      voteTargets = opening.voteTargets,
-      progress = opening.progress;
-
-  /// With this phone's own [vote] on it, tapped as it opened.
-  VoteAhead voted(MyVote vote) => VoteAhead._voted(this, vote);
+      };
 
   final String gameId;
   @override
@@ -72,7 +60,7 @@ class VoteAhead implements VoteTable {
   @override
   final StageProgress? progress;
   @override
-  final MyVote? myVote;
+  MyVote? get myVote => null;
 
   List<Object?> get _names => [
     for (final seat in seats) (seat.id, seat.name, seat.seat, seat.token),
@@ -84,11 +72,10 @@ class VoteAhead implements VoteTable {
       other.gameId == gameId &&
       other.playerId == playerId &&
       other.progress == progress &&
-      other.myVote == myVote &&
       setEquals(other.practiceIds, practiceIds) &&
       listEquals(other._names, _names);
 
   @override
   int get hashCode =>
-      Object.hash(gameId, playerId, progress, myVote, Object.hashAll(_names));
+      Object.hash(gameId, playerId, progress, Object.hashAll(_names));
 }

@@ -23,12 +23,14 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/domain/vote_table.dart';
+import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/next_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
 import '../../../helpers/finger.dart';
 import '../../../helpers/frame_pixels.dart';
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/shell_setup.dart';
 
 // The vote (09) made ahead while the talk (08) is quiet (`NextScreen`),
@@ -568,34 +570,88 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('the vote\'s /me/ late: it opens at once, and a slip tapped '
-      'before it is given to the game when it comes', (tester) async {
-    final s = await _atTalk(tester);
-    s.answerPost('/vote/', 'game/vote_picked');
-    final held = s.http.hold(
-      method: 'GET',
-      path: '/onuw/games/${s.gameId}/me/',
+  group('the vote\'s /me/ late: it opens at once', () {
+    final voteFor = VoteCopy.voteFor.fill({'name': 'Ben'});
+    final button = find.descendant(
+      of: find.byType(VoteScreen),
+      matching: find.byType(PrimaryButton),
     );
-    s
-      ..answerMe(recordedMe('me_voting_unpicked'))
-      ..resume();
-    await _voteBegins(tester);
-    await tester.pump(Motion.voteOpens + _ms * 20);
-    await tester.pump();
-    expect(find.byType(VoteSlip), findsNWidgets(5));
-    await pressLikeAFinger(tester, voteRow('Ben'));
-    await tester.pump();
-    VoteSlip slip() => tester.widget(find.widgetWithText(VoteSlip, 'Ben'));
-    expect(slip().picked, isTrue);
-    expect(s.posts('/vote/'), 0, reason: 'nothing before the game is here');
-    held.releaseAll();
-    await tester.pump();
-    await tester.pump(_ms * 10);
-    await tester.pump();
-    expect(s.posts('/vote/'), 1);
-    expect(slip().picked, isTrue);
-    await s.settle(tester);
-    await s.close(tester);
+    PrimaryButton plaque(WidgetTester tester) => tester.widget(button);
+    VoteSlip ben(WidgetTester tester) =>
+        tester.widget(find.widgetWithText(VoteSlip, 'Ben'));
+
+    /// Ben tapped, then "Vote for Ben", all before the `/me/`.
+    Future<(ShellSetup, HeldReplies)> tapped(WidgetTester tester) async {
+      final s = await _atTalk(tester);
+      s.answerPost('/vote/', 'game/vote_picked');
+      final held = s.http.hold(
+        method: 'GET',
+        path: '/onuw/games/${s.gameId}/me/',
+      );
+      s
+        ..answerMe(recordedMe('me_voting_unpicked'))
+        ..resume();
+      await _voteBegins(tester);
+      await tester.pump(Motion.voteOpens + _ms * 20);
+      await tester.pump();
+      expect(find.byType(VoteSlip), findsNWidgets(5));
+      await pressLikeAFinger(tester, voteRow('Ben'));
+      await tester.pump();
+      expect(ben(tester).picked, isTrue);
+      expect(plaque(tester).label, voteFor);
+      final count = plaque(tester).detail;
+      await pressLikeAFinger(tester, button);
+      await tester.pump(_ms * 50);
+      expect(plaque(tester).phase, ButtonPhase.locked, reason: 'not given');
+      expect(plaque(tester).label, voteFor);
+      expect(plaque(tester).detail, count);
+      expect(ben(tester).sealed, isFalse);
+      expect(s.posts('/vote/'), 0);
+      return (s, held);
+    }
+
+    testWidgets('a slip tapped before it is the game\'s pick when it comes, '
+        'and the vote is given and counted from then', (tester) async {
+      final (s, held) = await tapped(tester);
+      final before = plaque(tester).detail;
+      held.releaseAll();
+      await tester.pump();
+      await tester.pump(_ms * 10);
+      await tester.pump();
+      expect(s.posts('/vote/'), 1);
+      expect(s.lastBody('/vote/'), containsPair('lock', false));
+      expect(ben(tester).picked, isTrue);
+      expect(plaque(tester).phase, ButtonPhase.ready);
+      await s.settle(tester);
+      s.answerPost('/vote/', 'game/vote_locked');
+      await pressLikeAFinger(tester, button);
+      await tester.pump();
+      expect(s.posts('/vote/'), 2);
+      expect(s.lastBody('/vote/'), containsPair('lock', true));
+      expect(ben(tester).sealed, isTrue);
+      expect(plaque(tester).label, isNot(before), reason: 'counted at once');
+      await s.settle(tester);
+      await s.close(tester);
+    });
+
+    testWidgets('the results come first: no vote was shown as given, and none '
+        'is sent', (tester) async {
+      final (s, held) = await tapped(tester);
+      s
+        ..answerMe(recordedMe('me_results'))
+        ..answerResults()
+        ..resume();
+      await tester.pump(_ms * 50);
+      held.releaseAll();
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(_ms * 50);
+      }
+      expect(find.byType(EndScreen), findsOneWidget);
+      expect(find.byType(VoteScreen), findsNothing);
+      expect(s.posts('/vote/'), 0);
+      expect(tester.takeException(), isNull);
+      await s.close(tester);
+    });
   });
 
   testWidgets('a slip takes a touch from the first moment it is there', (

@@ -44,8 +44,8 @@ export 'vote_rows.dart';
 ///
 /// Made ahead, during the talk ([VoteScreen.ahead]), it is drawn from the
 /// table's public names and asks for nothing. Opened before the vote's own
-/// `/me/` is here, it takes a tap at once and gives it to the game when that
-/// comes.
+/// `/me/` is here, it takes a pick at once and no vote yet
+/// ([VoteView.opening]).
 class VoteScreen extends ConsumerStatefulWidget {
   const VoteScreen({
     super.key,
@@ -81,31 +81,6 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
     return answered || (game.server.myVote?.locked ?? false);
   }
 
-  /// Tapped before the vote's `/me/` was here.
-  VoteAhead? _early;
-
-  void _tapEarly(VoteChoice choice, {required bool locked}) => setState(
-    () => _early = widget.opening!.voted(
-      MyVote.local(choice.playerId, locked: locked),
-    ),
-  );
-
-  @override
-  void didUpdateWidget(VoteScreen old) {
-    super.didUpdateWidget(old);
-    if (_early?.myVote case final early? when widget.game != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() => _early = null);
-        unawaited(
-          early.locked
-              ? _notifier.lockVote(early.targetId)
-              : _notifier.pickVote(early.targetId),
-        );
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     // The first vote the server takes teaches the rows' nudge away (it can
@@ -119,15 +94,16 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
     final game = widget.game;
     if (game == null) {
       return VoteView(
-        me: _early ?? widget.opening!,
+        me: widget.opening!,
         clock: null,
-        onPick: (choice) => _tapEarly(choice, locked: false),
-        onLock: (choice) => _tapEarly(choice, locked: true),
+        opening: true,
+        onPick: (_) {},
+        onLock: (_) => unawaited(_notifier.refresh()),
       );
     }
     final me = game.me;
     return VoteView(
-      me: _early ?? me,
+      me: me,
       clock: stageCountdown(
         _notifier,
         deadline: me.deadline,
@@ -173,6 +149,7 @@ class VoteView extends StatefulWidget {
     required this.onPick,
     required this.onLock,
     this.accepts = VoteRows.defaultAccepts,
+    this.opening = false,
     this.notSent = false,
     this.onTryAgain,
   });
@@ -191,6 +168,12 @@ class VoteView extends StatefulWidget {
   /// Whether a tap would be taken now (the vote is on): a declined tap makes
   /// no tick and no knock.
   final bool Function() accepts;
+
+  /// The vote is on and its own `/me/`, whose stage every request names, is
+  /// not here yet. A pick is this screen's own until it comes, then goes to
+  /// [onPick]; no vote is given: the plaque names the pick, locked, and a tap
+  /// on it is [onLock]'s, to ask for the `/me/` again.
+  final bool opening;
 
   /// The last pick or vote got no answer: "Not sent." with [onTryAgain].
   final bool notSent;
@@ -215,9 +198,10 @@ class _VoteViewState extends State<VoteView> {
   /// A tap on "Pick a name" nudges the slips again.
   final _replay = CueReplay();
 
-  /// The row picked after the vote was given, not yet given; this screen's
-  /// alone (nothing is sent until "Change to {name}").
-  VoteChoice? _changing;
+  /// The row picked and not sent, this screen's alone: after the vote was
+  /// given (until "Change to {name}"), or before its `/me/` was here
+  /// ([VoteView.opening]).
+  VoteChoice? _own;
 
   /// The most lines of tags the foot takes from the ballot.
   static const _lines = 2;
@@ -275,16 +259,34 @@ class _VoteViewState extends State<VoteView> {
   @override
   void didUpdateWidget(VoteView old) {
     super.didUpdateWidget(old);
-    if (old.me.myVote != widget.me.myVote) _changing = null;
+    if (old.me.myVote != widget.me.myVote) _own = null;
+    if (old.opening && !widget.opening) _sendOwn();
   }
 
+  void _sendOwn() {
+    if (_own case final own? when _onBoard(own)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _own == own) widget.onPick(own);
+      });
+    }
+  }
+
+  bool _onBoard(VoteChoice? choice) =>
+      choice != null &&
+      (choice.playerId == null ||
+          VoteView.votable(widget.me).any((s) => s.id == choice.playerId));
+
   void _picked(VoteChoice choice) {
+    if (widget.opening) {
+      setState(() => _own = choice);
+      return;
+    }
     final vote = widget.me.myVote;
     if (vote == null || !vote.locked) {
       widget.onPick(choice);
       return;
     }
-    setState(() => _changing = choice == vote.choice ? null : choice);
+    setState(() => _own = choice == vote.choice ? null : choice);
   }
 
   @override
@@ -299,11 +301,8 @@ class _VoteViewState extends State<VoteView> {
     final others = VoteView.votable(me);
     final vote = me.myVote;
     final given = vote != null && vote.locked ? vote.choice : null;
-    bool onBoard(VoteChoice? choice) =>
-        choice != null &&
-        (choice.playerId == null || others.any((s) => s.id == choice.playerId));
-    final changing = _changing, mine = vote?.choice;
-    final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
+    final mine = vote?.choice;
+    final pick = _onBoard(_own) ? _own : (_onBoard(mine) ? mine : null);
     final tags = _tagsOf(context, others, voted: given != null);
     final progress = me.progress;
     final Words? count = progress == null
@@ -437,6 +436,15 @@ class _VoteViewState extends State<VoteView> {
         ? VoteCopy.noOneInLine
         : others.firstWhere((s) => s.id == pick.playerId).name;
     final words = given == null ? VoteCopy.voteFor : VoteCopy.changeTo;
+    if (widget.opening) {
+      return PrimaryButton.locked(
+        label: words.fill({'name': name}),
+        detail: count,
+        roomForDetail: true,
+        roomForMark: true,
+        onLockedTap: () => widget.onLock(pick),
+      );
+    }
     // Under the frame (and [OpenDay]), where a knock is allowed.
     return Builder(
       builder: (context) => PrimaryButton(
