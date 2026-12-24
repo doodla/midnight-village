@@ -36,8 +36,8 @@ its screens and taps, so a change shipped in one build, or one renderer against 
 other, can be read apart. A build from before the renderer was recorded is "unknown".
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
-reloaded or was dropped by the browser mid-game. Under it: whether the newest release made
-it worse, or that too few phones tell (tool/field_since_release.py).
+reloaded or was dropped by the browser mid-game. Under it: whether anything got clearly
+slower with the newest release (tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]

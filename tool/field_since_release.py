@@ -1,104 +1,151 @@
 """Did the newest release make it worse for real phones? (`just field-report` prints it.)
 
 Reads the report's groups (`by`: a build on one kind of phone) and sets the newest build
-beside the one before it on the same kind of phone. It says `worse` only for a clear
-change, `no worse` when enough was measured, and otherwise that it cannot tell.
+beside the one released before it, on the same kind of phone. A hint, never an alarm:
 
-The limits: ENOUGH_SENT summaries on both sides (a table's worth), ENOUGH_TIMED times of
-the same tap or request, and twice as slow. With times spread as phones' are, a release
-that changed nothing reads as twice as slow under 1 time in 100 per kind; one that made
-a thing three times slower is seen 9 times in 10 (drawn 3,000 times, seeded).
+* "look at": something is clearly slower. With ENOUGH_SENT summaries on both sides a tap
+  or request is named when its median and its slowest tenth are both twice as slow, over
+  ENOUGH_TIMED times. The report does not say which phone a time came from, so a few bad
+  phones or a slow evening can do it too: the test holds that under 1 in 20 releases that
+  changed nothing; with phones more unlike each other than it assumes, about 1 in 10.
+* "nothing stands out": of what it says was compared, and at least one tap or request was.
+* "too few to tell".
+
+A summary is not a phone: five friends over two games send ten or more.
+Which build is newer is asked of git, never of when phones were heard: a tab left open
+sends an old build's numbers last.
 """
 
 from __future__ import annotations
 
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-ENOUGH_SENT = 5
+ENOUGH_SENT = 10
 ENOUGH_TIMED = 40
 ENOUGH_FRAMES = 1000
 SLOWER = 2.0
 AT_LEAST_MS = 100
 LONG_SHARE = 0.005  # of the frames: half of one in a hundred more over 100 ms
-FROZE_SHARE = 0.4  # of the phones: two more in five that froze for a second
+FROZE_TENTHS = 4  # of ten phones: four more that froze for a second
+
+
+def place(commit: str) -> int | None:
+    """How many commits lead to `commit` here; None when this clone does not know it."""
+    done = subprocess.run(
+        ["git", "rev-list", "--count", "--end-of-options", commit],
+        cwd=Path(__file__).resolve().parent,
+        capture_output=True,
+        text=True,
+    )
+    return int(done.stdout) if done.returncode == 0 else None
 
 
 def _kind(group: dict[str, Any]) -> tuple[Any, ...]:
     return tuple(group.get(k) for k in ("device", "renderer", "isolated", "fallback"))
 
 
-def newest(groups: list[dict[str, Any]]) -> str | None:
-    """The build heard for the first time last. (The one heard last can be an old one:
-    a tab left open.)"""
-    first: dict[str, str] = {}
-    for g in groups:
-        first[g["commit"]] = min(first.get(g["commit"], g["first"]), g["first"])
-    return max(first, key=lambda c: first[c]) if len(first) > 1 else None
+def _name(group: dict[str, Any]) -> str:
+    thread = {True: " (own thread)", False: " (same thread)"}
+    said = (
+        f"{group['device']}, {group['renderer']}{thread.get(group.get('isolated'), '')}"
+    )
+    return said + (", WebAssembly did not start" if group.get("fallback") else "")
 
 
-def _slower(name: str, was: Any, now: Any) -> tuple[bool, str | None]:
-    """(were both measured enough, what to say when it got worse)."""
-    if not was or not now or min(was["values"], now["values"]) < ENOUGH_TIMED:
-        return False, None
-    a, b = was["p90"], now["p90"]
-    worse = b >= a * SLOWER and b - a >= AT_LEAST_MS
-    return True, f"{name}: slowest tenth {a:.0f} ms, now {b:.0f} ms" if worse else None
+def _timed(was: dict[str, Any], now: dict[str, Any]) -> list[tuple[str, Any, Any]]:
+    """Every tap and request of the newest build: (its name, before, now)."""
+    taps = {t["kind"]: t["legs"].get("total") for t in was["taps"]}
+    asked = {r["path"]: r.get("round") for r in was["requests"]}
+    return [
+        *(
+            (t["kind"], taps.get(t["kind"]), t["legs"].get("total"))
+            for t in now["taps"]
+        ),
+        *((r["path"], asked.get(r["path"]), r.get("round")) for r in now["requests"]),
+    ]
 
 
-def compare(was: dict[str, Any], now: dict[str, Any]) -> tuple[int, list[str]]:
-    """(how many things could be compared, the ones that got worse)."""
-    found: list[tuple[bool, str | None]] = []
-    before = {t["kind"]: t["legs"].get("total") for t in was["taps"]}
-    for t in now["taps"]:
-        found.append(_slower(t["kind"], before.get(t["kind"]), t["legs"].get("total")))
-    before = {r["path"]: r.get("round") for r in was["requests"]}
-    for r in now["requests"]:
-        found.append(_slower(r["path"], before.get(r["path"]), r.get("round")))
-    screens = {s["screen"]: s for s in was["screens"]}
-    for s in now["screens"]:
-        old = screens.get(s["screen"])
-        if not old or min(old["frames"], s["frames"]) < ENOUGH_FRAMES:
+def compare(was: dict[str, Any], now: dict[str, Any]) -> tuple[str, list[str]]:
+    """(what could be compared, "" when no tap or request could; what got worse)."""
+    timed = screens = thin = 0
+    worse = []
+    for name, a, b in _timed(was, now):
+        if not a or not b or min(a["values"], b["values"]) < ENOUGH_TIMED:
+            thin += 1
             continue
-        a, b = (x["over_100"] / x["frames"] for x in (old, s))
-        worse = b >= a * SLOWER and b - a >= LONG_SHARE
-        said = f"{s['screen']}: frames over 100 ms {a:.1%}, now {b:.1%}"
-        found.append((True, said if worse else None))
-    a, b = was.get("stalls") or {}, now.get("stalls") or {}
-    if min(a.get("measured", 0), b.get("measured", 0)) >= ENOUGH_SENT:
-        if b["with_any"] / b["measured"] - a["with_any"] / a["measured"] >= FROZE_SHARE:
-            said = (
-                f"froze for a second or more: {a['with_any']} of {a['measured']}, "
-                f"now {b['with_any']} of {b['measured']}"
+        timed += 1
+        if (
+            b["p50"] >= a["p50"] * SLOWER
+            and b["p90"] >= a["p90"] * SLOWER
+            and b["p90"] - a["p90"] >= AT_LEAST_MS
+        ):
+            worse.append(
+                f"{name}: median {a['p50']:.0f} ms, now {b['p50']:.0f}; "
+                f"slowest tenth {a['p90']:.0f} ms, now {b['p90']:.0f}"
             )
-            found.append((True, said))
-        else:
-            found.append((True, None))
-    return sum(measured for measured, _ in found), [x for _, x in found if x]
+    before = {s["screen"]: s for s in was["screens"]}
+    for s in now["screens"]:
+        old = before.get(s["screen"])
+        if not old or min(old["frames"], s["frames"]) < ENOUGH_FRAMES:
+            thin += 1
+            continue
+        screens += 1
+        a, b = (x["over_100"] / x["frames"] for x in (old, s))
+        if b >= a * SLOWER and b - a >= LONG_SHARE:
+            worse.append(
+                f"{s['screen']}: frames over 100 ms {a:.1%}, now {b:.1%} "
+                "(one phone alone can do this)"
+            )
+    a, b = was.get("stalls") or {}, now.get("stalls") or {}
+    of_a, of_b = a.get("measured", 0), b.get("measured", 0)
+    if min(of_a, of_b) >= ENOUGH_SENT:
+        more = b["with_any"] * of_a - a["with_any"] * of_b
+        if more * 10 >= FROZE_TENTHS * of_a * of_b:
+            worse.append(
+                f"froze for a second or more: {a['with_any']} of {of_a}, "
+                f"now {b['with_any']} of {of_b}"
+            )
+    said = f"{timed} taps and requests, {screens} screens; {thin} had too few"
+    return said if timed else "", worse
 
 
-def lines(report: dict[str, Any]) -> list[str]:
+def lines(
+    report: dict[str, Any], place: Callable[[str], int | None] = place
+) -> list[str]:
     groups = report.get("by") or []
-    build = newest(groups)
-    if build is None:
+    order = {g["commit"]: place(g["commit"]) for g in groups}
+    if len(order) < 2:
         return []
+    unknown = sorted(c for c, at in order.items() if at is None)
+    if unknown:
+        return [
+            "",
+            "Since the newest release: cannot say, git here does not know "
+            f"{', '.join(unknown)} (git fetch origin main).",
+        ]
+    build = max(order, key=lambda c: order[c] or 0)
     out = ["", f"Since the newest release (build {build}), on the same kind of phone:"]
     for now in (g for g in groups if g["commit"] == build):
-        what = f"  {now['device']}, {now['renderer']}"
         older = [g for g in groups if g["commit"] != build and _kind(g) == _kind(now)]
-        was = max(older, key=lambda g: g["first"], default=None)
+        was = max(older, key=lambda g: order[g["commit"]] or 0, default=None)
         if was is None:
-            out.append(f"{what}: no build before it in this window")
+            left = " shown (--groups 12)" if report.get("groups_left_out") else ""
+            out.append(f"  {_name(now)}: no build before it{left}")
             continue
         sent = (
             f"{now['summaries']} summaries beside {was['summaries']} of {was['commit']}"
         )
-        enough = min(now["summaries"], was["summaries"]) >= ENOUGH_SENT
-        compared, worse = compare(was, now) if enough else (0, [])
-        if not compared:
-            out.append(f"{what}: too few phones to tell ({sent})")
-        elif not worse:
-            out.append(f"{what}: no worse in {compared} things compared ({sent})")
-        else:
-            out.append(f"{what}: WORSE ({sent})")
+        compared, worse = "", []
+        if min(now["summaries"], was["summaries"]) >= ENOUGH_SENT:
+            compared, worse = compare(was, now)
+        if worse:
+            out.append(f"  {_name(now)}: look at ({sent})")
             out.extend(f"    {x}" for x in worse)
+        elif compared:
+            out.append(f"  {_name(now)}: nothing stands out in {compared} ({sent})")
+        else:
+            out.append(f"  {_name(now)}: too few to tell ({sent})")
     return out

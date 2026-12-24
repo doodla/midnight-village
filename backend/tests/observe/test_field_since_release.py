@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import importlib.util
 import itertools
+import math
 import random
+import subprocess
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,85 +28,195 @@ with patch.object(sys, "path", [str(TOOL), *sys.path]):
     field_report = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(field_report)
 
-NOON = datetime(2026, 12, 20, 12, tzinfo=UTC)
+HOUR = datetime(2026, 12, 20, 12, tzinfo=UTC)
 READY = "POST /api/onuw/games/·/ready/"
+TAP = "talk tap main_button"
+KIND = "android chrome, skwasm (own thread)"
+RELEASED = {"aaa": 1, "bbb": 2, "ccc": 3}
+since = field_report.field_since_release
 
 
-def phones(build: str, day: int, n: int = 6, slow: float = 1, **over: Any) -> list[Any]:
-    """``n`` summaries of a build, a game a minute, newest first."""
+def phones(build: str, n: int = 10, slow: float = 1, **over: Any) -> list[Any]:
+    """``n`` summaries of a build, all kept with one hour, as the server does."""
     rows = []
     for i in range(n):
         rng = random.Random(f"{build}{i}")  # noqa: S311 (seeded, not cryptographic)
-        body = summary(seed=i)
-        body["requests"] = {
-            READY: {"n": 12, "round": [rng.uniform(90, 400) * slow for _ in range(12)]}
+        times = [round(rng.uniform(90, 400) * slow, 1) for _ in range(12)]
+        body = summary(seed=i) | {
+            "env": {"renderer": "skwasm", "isolated": True},
+            "requests": {READY: {"n": 12, "round": times}},
+            "taps": {TAP: {"n": 12, "total": times}},
+            "frames": {"talk": {"frames": 900, "over_100": 2, "worst": 150.0}},
+            "stalls": {"tasks": 0, "frames": 0},
         }
-        body["taps"] = {}
-        body["frames"] = {
-            "talk": {"frames": 900, "over_50": 9, "over_100": 2, "worst": 150.0}
-        }
-        body["stalls"] = {"tasks": 0, "frames": 0}
-        rows.append(
-            SimpleNamespace(
-                commit=build,
-                device="android chrome",
-                body=body | over,
-                received_at=NOON + timedelta(days=day, minutes=-i),
-            )
-        )
+        row = {"commit": build, "device": "android chrome", "received_at": HOUR}
+        rows.append(SimpleNamespace(**row, body=body | over))
     return rows
 
 
-def said(*rows: list[Any]) -> str:
-    merged = sorted(itertools.chain(*rows), key=lambda r: r.received_at, reverse=True)
-    return field_report.text(report.build(merged, groups=12))
+def said(*rows: list[Any], groups: int = 12) -> str:
+    merged = report.build(itertools.chain(*rows), groups=groups)
+    return "\n".join(since.lines(merged, place=RELEASED.get))
 
 
-def test_a_release_that_changed_nothing_is_no_worse() -> None:
-    assert "no worse in 3 things compared" in said(phones("bbb", 1), phones("aaa", 0))
+def test_a_release_that_changed_nothing_has_nothing_that_stands_out() -> None:
+    assert (
+        f"{KIND}: nothing stands out in 2 taps and requests, 1 screens; 0 had too few "
+        "(10 summaries beside 10 of aaa)"
+    ) in said(phones("bbb"), phones("aaa"))
+
+
+WORSE = [
+    ({"slow": 3}, [f"{READY}: median ", f"{TAP}: median "]),
+    (
+        {"frames": {"talk": {"frames": 900, "over_100": 30}}},
+        ["talk: frames over 100 ms 0.2%, now 3.3%"],
+    ),
+    (
+        {"stalls": {"tasks": 1, "frames": 0, "worst": 2000.0}},
+        ["froze for a second or more: 0 of 10, now 10 of 10"],
+    ),
+]
+
+
+@pytest.mark.parametrize(("over", "words"), WORSE)
+def test_a_release_that_made_it_worse_says_what(
+    over: dict[str, Any], words: list[str]
+) -> None:
+    printed = said(phones("bbb", **over), phones("aaa"))
+    assert "look at (10 summaries beside 10 of aaa)" in printed
+    for word in words:
+        assert word in printed
+    assert "look at" not in said(phones("bbb"), phones("aaa", **over)), "better"
 
 
 @pytest.mark.parametrize(
-    ("over", "words"),
+    "over",
     [
-        ({"slow": 3}, f"{READY}: slowest tenth "),
-        (
-            {"frames": {"talk": {"frames": 900, "over_100": 30}}},
-            "talk: frames over 100 ms 0.2%, now 3.3%",
-        ),
-        (
-            {"stalls": {"tasks": 1, "frames": 0, "worst": 2000.0}},
-            "froze for a second or more: 0 of 6, now 6 of 6",
-        ),
+        {"slow": 1.8},
+        {"frames": {"talk": {"frames": 900, "over_100": 5}}},
     ],
 )
-def test_a_release_that_made_it_worse_says_what(
-    over: dict[str, Any], words: str
-) -> None:
-    printed = said(phones("bbb", 1, **over), phones("aaa", 0))
-    assert "WORSE" in printed
-    assert words in printed
-    assert "WORSE" not in said(phones("bbb", 1), phones("aaa", 0, **over)), "better"
+def test_a_small_difference_is_not_named(over: dict[str, Any]) -> None:
+    assert "look at" not in said(phones("bbb", **over), phones("aaa"))
 
 
-def test_a_few_phones_are_too_few_however_slow() -> None:
-    for new, old in ((4, 6), (6, 4)):
-        printed = said(phones("bbb", 1, n=new, slow=9), phones("aaa", 0, n=old))
-        assert "too few phones to tell" in printed
-        assert "WORSE" not in printed
+def test_twice_as_slow_and_still_quick_is_not_named() -> None:
+    quick: dict[str, Any] = {
+        "requests": {},
+        "taps": {TAP: {"n": 12, "total": [20.0] * 12}},
+    }
+    slower: dict[str, Any] = {
+        "requests": {},
+        "taps": {TAP: {"n": 12, "total": [60.0] * 12}},
+    }
+    printed = said(phones("bbb", **slower), phones("aaa", **quick))
+    assert "nothing stands out in 1 taps and requests" in printed
 
 
-def test_another_kind_of_phone_is_never_the_one_before() -> None:
-    other = phones("aaa", 0)
+def test_a_screen_seen_for_a_moment_is_not_compared() -> None:
+    brief: dict[str, Any] = {"frames": {"talk": {"frames": 50, "over_100": 20}}}
+    printed = said(phones("bbb", **brief), phones("aaa"))
+    assert "0 screens; 1 had too few" in printed
+
+
+def test_four_more_of_ten_that_froze_are_named_and_three_are_not() -> None:
+    froze: dict[str, Any] = {"stalls": {"tasks": 1, "frames": 0, "worst": 2000.0}}
+    for more, named in ((3, False), (4, True)):
+        new = phones("bbb", n=9 - more) + phones("bbb", n=1 + more, **froze)
+        old = phones("aaa", n=9) + phones("aaa", n=1, **froze)
+        assert ("froze for a second" in said(new, old)) is named, more
+
+
+def test_a_few_summaries_are_too_few_however_slow() -> None:
+    for new, old in ((9, 10), (10, 9)):
+        printed = said(phones("bbb", n=new, slow=9), phones("aaa", n=old))
+        assert "too few to tell" in printed
+
+
+def test_nothing_is_called_fine_when_no_tap_or_request_was_timed_enough() -> None:
+    few: dict[str, Any] = {
+        "requests": {READY: {"n": 3, "round": [9000.0] * 3}},
+        "taps": {TAP: {"n": 3, "total": [9000.0] * 3}},
+    }
+    printed = said(phones("bbb", **few), phones("aaa"))
+    assert "too few to tell" in printed
+    assert "nothing stands out" not in printed
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"device": "ios safari"},
+        {"env": {"renderer": "canvaskit", "isolated": True}},
+        {"env": {"renderer": "skwasm", "isolated": False}},
+        {
+            "env": {
+                "renderer": "skwasm",
+                "isolated": True,
+                "fallback": "wasm_start_failed",
+            }
+        },
+    ],
+)
+def test_another_kind_of_phone_is_never_the_one_before(other: dict[str, Any]) -> None:
+    old = phones("aaa")
+    for row in old:
+        row.device = other.get("device", row.device)
+        row.body["env"] = other.get("env", row.body["env"])
+    assert f"{KIND}: no build before it" in said(phones("bbb", slow=9), old)
+
+
+def test_which_build_is_newer_is_never_told_by_which_was_heard_last() -> None:
+    builds = (phones("ccc", slow=3), phones("bbb"), phones("aaa", slow=3))
+    for heard in itertools.permutations(builds):
+        printed = said(*heard)
+        assert "Since the newest release (build ccc)" in printed
+        assert "look at (10 summaries beside 10 of bbb)" in printed
+
+
+def test_a_build_git_does_not_know_is_not_guessed_about() -> None:
+    printed = said(phones("bbb"), phones("fff"))
+    assert "cannot say, git here does not know fff" in printed
+
+
+def test_git_knows_an_older_commit_from_a_newer_one() -> None:
+    log = ["git", "-C", str(TOOL), "rev-list", "--max-count=2", "HEAD"]
+    shas = subprocess.run(log, capture_output=True, text=True, check=True)  # noqa: S603
+    places = [since.place(sha[:7]) for sha in shas.stdout.split()]
+    assert places == sorted(places, reverse=True)
+    assert since.place("0000000") is None
+    assert since.place("--all") is None
+
+
+def test_groups_left_out_are_not_called_missing() -> None:
+    printed = said(phones("ccc"), phones("bbb"), phones("aaa"), groups=2)
+    assert "10 of bbb" in printed
+    other = phones("bbb")
     for row in other:
         row.device = "ios safari"
-    assert "no build before it" in said(phones("bbb", 1, slow=9), other)
-
-
-def test_an_old_tab_heard_last_is_not_the_newest_release() -> None:
-    old = phones("aaa", 0) + phones("aaa", 2, n=1)
-    assert "Since the newest release (build bbb)" in said(phones("bbb", 1), old)
+    printed = said(phones("ccc"), other, phones("aaa"), groups=2)
+    assert "no build before it shown (--groups 12)" in printed
 
 
 def test_one_build_alone_says_nothing() -> None:
-    assert "Since the newest" not in said(phones("aaa", 0))
+    assert said(phones("aaa")) == ""
+
+
+def test_unchanged_releases_seldom_read_as_slower() -> None:
+    """Ten phones of 8 times each and 8 kinds of tap; phones differ by e^0.5."""
+    rng = random.Random(12)  # noqa: S311 (seeded, not cryptographic)
+
+    def kind() -> dict[str, Any]:
+        times = []
+        for _ in range(10):
+            phone = rng.gauss(0, 0.5)
+            times += [250 * math.exp(phone + rng.gauss(0, 0.6)) for _ in range(8)]
+        return {"kind": "", "legs": {"total": report.spread(times)}}
+
+    def build() -> dict[str, Any]:
+        taps = [kind() | {"kind": f"tap {k}"} for k in range(8)]
+        return {"taps": taps, "requests": [], "screens": []}
+
+    named = sum(bool(since.compare(build(), build())[1]) for _ in range(400))
+    assert named / 400 < 0.05, f"{named} of 400 unchanged releases were named"
