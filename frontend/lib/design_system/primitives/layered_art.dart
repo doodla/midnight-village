@@ -168,12 +168,14 @@ class LayeredArt extends StatelessWidget {
     final scene = art.layeredScene(id);
     final geometry = SceneGeometry.cover(scene, box);
     final ratio = MediaQuery.devicePixelRatioOf(context);
+    final bundle = DefaultAssetBundle.of(context);
     for (final layer in scene.files) {
       final size = geometry.rect(layer.anchor, layer.size).size;
+      final image = art.layer(id, layer);
       precacheImage(
-        art.layer(id, layer).decodedFor(size, ratio),
+        image.decodedFor(size, ratio),
         context,
-        onError: (_, _) {},
+        onError: (_, _) => bundle.evict(image.path),
       );
     }
   }

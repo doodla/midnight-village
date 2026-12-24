@@ -205,7 +205,7 @@ class _MoodState extends State<Mood> {
   /// Gets [spec]'s picture: from the cache, composed at once if its layers are
   /// decoded, or null until they are (then this state shows it). Asking again
   /// for the spec already loading starts nothing.
-  (ui.Image, bool)? _get(_Spec spec) {
+  (ui.Image, bool)? _get(_Spec spec, AssetBundle bundle) {
     final cached = Mood._cache.remove(spec);
     if (cached != null) {
       Mood._cache[spec] = cached; // most recent last
@@ -214,7 +214,7 @@ class _MoodState extends State<Mood> {
     if (_load?.spec == spec) return null;
     _load?.cancel();
     _load = null;
-    final load = _Load(spec, _layerPlan(spec), (load) {
+    final load = _Load(spec, _layerPlan(spec), bundle, (load) {
       if (!mounted || _load != load) return;
       _load = null;
       final (image, cached) = _compose(spec, load);
@@ -234,6 +234,7 @@ class _MoodState extends State<Mood> {
       Mood.maxRatio,
     );
     final screen = MediaQuery.sizeOf(context);
+    final bundle = DefaultAssetBundle.of(context);
     return IgnorePointer(
       child: LayoutBuilder(
         builder: (context, box) {
@@ -256,7 +257,7 @@ class _MoodState extends State<Mood> {
             art: skin.art,
           );
           if (_shown != spec) {
-            final got = _get(spec);
+            final got = _get(spec, bundle);
             if (got != null) _show(spec, got.$1, cached: got.$2);
           }
           final image = _shown == spec ? _image : null;
@@ -352,10 +353,11 @@ class _Loaded {
 }
 
 class _Plan {
-  const _Plan(this.layer, this.rect, this.provider);
+  const _Plan(this.layer, this.rect, this.path, this.provider);
 
   final SceneLayer layer;
   final Rect rect;
+  final String path;
   final ImageProvider provider;
 }
 
@@ -363,12 +365,16 @@ class _Plan {
 /// picture is composed ([release]) or it is given up ([cancel]), so nothing
 /// it copied is ever left undisposed.
 class _Load {
-  _Load(this.spec, this.plan, this._onDone)
+  _Load(this.spec, this.plan, this.bundle, this._onDone)
     : images = List<ui.Image?>.filled(plan.length, null),
       _pending = plan.length;
 
   final _Spec spec;
   final List<_Plan> plan;
+
+  /// The widget tree's, as every picture's: another bundle would ask for the
+  /// same files again, and decode them again under its own key.
+  final AssetBundle bundle;
   final List<ui.Image?> images;
   final void Function(_Load) _onDone;
   final _listening = <(ImageStream, ImageStreamListener)>[];
@@ -383,7 +389,7 @@ class _Load {
 
   void start() {
     for (final (i, item) in plan.indexed) {
-      final stream = item.provider.resolve(ImageConfiguration.empty);
+      final stream = item.provider.resolve(ImageConfiguration(bundle: bundle));
       late ImageStreamListener listener;
       void settle() {
         stream.removeListener(listener);
@@ -402,6 +408,7 @@ class _Load {
         },
         onError: (_, _) {
           failed = true;
+          bundle.evict(item.path);
           if (_cancelled) {
             stream.removeListener(listener);
             return;
@@ -445,10 +452,12 @@ List<_Plan> _layerPlan(_Spec spec) {
           final rect = geometry
               .rect(entry.anchor, entry.size)
               .shift(box.topLeft);
+          final image = spec.art.layer(id, entry);
           return _Plan(
             entry,
             rect,
-            spec.art.layer(id, entry).decodedFor(rect.size, spec.ratio),
+            image.path,
+            image.decodedFor(rect.size, spec.ratio),
           );
         }(),
   ];

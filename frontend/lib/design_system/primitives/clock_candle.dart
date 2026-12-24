@@ -84,11 +84,13 @@ class ClockCandle extends StatefulWidget {
     final cut = skin.art.candleCut;
     final scale = skin.parts.clockCandle / cut.view.height;
     final ratio = MediaQuery.devicePixelRatioOf(context);
+    final bundle = DefaultAssetBundle.of(context);
     for (final c in [cut.wax, cut.flame]) {
+      final image = skin.art.candleSprite(c);
       precacheImage(
-        skin.art.candleSprite(c).decodedFor(c.size * scale, ratio),
+        image.decodedFor(c.size * scale, ratio),
         context,
-        onError: (_, _) {},
+        onError: (_, _) => bundle.evict(image.path),
       );
     }
   }
