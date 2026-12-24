@@ -18,6 +18,8 @@ Silent deaths. When a row is created or refreshed we make sure a durable
 heartbeat writes nothing to it: when it fires early (the heartbeats kept the
 user fresh) it simply re-arms itself for the new ``last_seen + stale``, so the
 timer is written about once per staleness period however long the socket lives.
+A socket that closes while another row still looks fresh brings the check forward to
+when THAT row goes stale (``look_again``): the other may be a dead line.
 When it fires and the user has no fresh row it runs EXACTLY the code of a clean
 last-socket disconnect (presence event, grace timer, host handover clock) and
 deletes the stale rows.
@@ -41,6 +43,7 @@ from django.db.models import F, Min
 from django.db.models.functions import Now
 
 from apps.core import timers
+from apps.core.effects import after_commit
 
 logger = logging.getLogger(__name__)
 
@@ -228,6 +231,22 @@ def ensure_check_timer(scope: str, scope_id: Any, user_id: int) -> None:
         return
     timers.schedule(
         key, stale_seconds(), "presence_check", check_params(scope, scope_id, user_id)
+    )
+
+
+def look_again(scope: str, scope_id: Any, user_id: int, age: float) -> None:
+    """After the commit, have the check look when the user's newest row, last seen
+    ``age`` seconds ago, would go stale. A check due sooner stands: a check and a
+    close at the same moment may each have read other rows, and one that looks too
+    soon only looks again."""
+    after_commit(
+        lambda: timers.schedule(
+            check_key(scope, scope_id, user_id),
+            next_check_delay(age),
+            "presence_check",
+            check_params(scope, scope_id, user_id),
+            unless_sooner=True,
+        )
     )
 
 
