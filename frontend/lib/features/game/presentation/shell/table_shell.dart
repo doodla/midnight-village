@@ -440,6 +440,7 @@ class _TableShellState extends ConsumerState<TableShell>
     // The player too: a `/debug` perspective switch is another phone, and
     // nothing of one player's screen (a reveal, picks) carries to the next.
     final key = '${shown.screen.name}|$gameId|${_phoneOf(game?.me.playerId)}';
+    final waitKey = '$key|wait';
     // A game screen is built only from a `/me/` of its own phase: when the
     // table names a later phase than the `/me/` held (it is being fetched),
     // the screen waits on its ground with nothing on it, never showing the
@@ -472,14 +473,14 @@ class _TableShellState extends ConsumerState<TableShell>
               (shown.screen == AppScreen.yourCard ||
                   _dealt && !_missedDeal(gameId)) =>
         (
-          shown.screen == AppScreen.yourCard ? key : '$key|wait',
+          shown.screen == AppScreen.yourCard ? key : waitKey,
           CardWait(failing: failing, onRetry: onRetry),
           true,
         ),
       // A game this phone missed the deal of, that cannot be read either.
       AppScreen.nightBoard
           when night == null && failing && (_dealt || !shown.stageKnown) =>
-        ('$key|wait', GameWait(failing: failing, onRetry: onRetry), false),
+        (waitKey, GameWait(failing: failing, onRetry: onRetry), false),
       AppScreen.yourCard || AppScreen.nightBoard when gameId != null => (
         // 05 and the board fade into each other too.
         '$key|${_boardOpen(night) ? 'board' : 'wait'}',

@@ -8,7 +8,14 @@ import 'pause_while_hidden.dart';
 import 'reconnecting_websocket.dart';
 import 'reopen_on_network_return.dart';
 
-/// Opens one socket at a server path; [at] says where this phone is, asked
+/// The server's sockets, by path.
+abstract final class SocketPath {
+  static String game(String gameId) => '/ws/game/$gameId/';
+
+  static String lobby(String code) => '/ws/lobby/$code/';
+}
+
+/// Opens one socket at a server path ([SocketPath]); [at] says where this phone is, asked
 /// anew at each opening ([ReconnectingWebSocket.at]).
 typedef SocketOpener =
     ReconnectingWebSocket Function(

@@ -89,7 +89,7 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
   // Whoever holds a lobby waits for a deal: a game this phone is in already
   // is told again as news it has ([LobbyNotifier._alreadyIn]).
   return (lobbyCode) =>
-      open(tokenStorage, '/ws/lobby/$lobbyCode/', at: () => 'waiting');
+      open(tokenStorage, SocketPath.lobby(lobbyCode), at: () => 'waiting');
 }
 
 /// Manages lobby state for a given lobby code.
