@@ -15,7 +15,7 @@ abstract final class SpokenCopy {
   static const pressedWith = Template('Pressed, {count}');
   static Words pressed(String? count) =>
       count == null ? isPressed : pressedWith.fill({'count': count});
-  static const takeBack = Words._('Tap to take it back');
+  static const takeBack = Words._('Take it back');
 
   /// A button that says "Try again": what it tries, in its own words ("Try
   /// again, vote for Cleo").

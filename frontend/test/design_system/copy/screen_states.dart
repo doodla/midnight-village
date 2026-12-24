@@ -780,6 +780,10 @@ final spoken = [
   SpokenCopy.yourVote,
   // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
   SpokenCopy.tryAgain,
+  // Ready, pressed down (04, 08), and what a tap on 08 does then.
+  SpokenCopy.isPressed,
+  SpokenCopy.pressedWith,
+  SpokenCopy.takeBack,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

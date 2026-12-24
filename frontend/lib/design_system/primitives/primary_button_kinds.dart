@@ -53,8 +53,8 @@ enum ButtonPhase {
   /// screen's cue (`TeachOnce`).
   locked,
 
-  /// Done: its label is the state in one word ("Chosen", "Locked",
-  /// "Ready ✓"). Settled: no fill and no outline, only a check and the word
+  /// Done: its label is the state in one word ("Chosen",
+  /// "Locked"). Settled: no fill and no outline, only a check and the word
   /// in full ink where the button was, so it reads neither as a [locked]
   /// gate nor as something to tap; or, where the button stays
   /// (`PrimaryButton.stays`, 04's Ready), the button itself, pressed down.
