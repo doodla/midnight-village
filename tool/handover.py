@@ -307,9 +307,9 @@ def main(argv: list[str]) -> int:
         handover_file.write(state, [target])
     else:
         if running:
-            print(
-                f"\nhandover: stopping the run of an older commit ({running['head'][:9]})."
-            )
+            # A run killed outright is held by its warden, which has no commit.
+            older = running.get("head", "")[:9] or "killed, still being tidied up"
+            print(f"\nhandover: stopping the run of an older commit ({older}).")
             handover_run.stop(running)
         said = run(state, path, started)
         if said is not None:

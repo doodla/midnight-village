@@ -14,10 +14,40 @@ the app `live-app` (`"git": {"deploymentEnabled": ...}` in `backend/vercel.json`
 After every merge to `main`, "Deployed Check" runs `tool/promote_live.py`: it moves a live
 branch to the merged commit only when the files that side ships changed (everything under
 `backend/` or `frontend/` except tests and Markdown), only once every check
-`docs/dev/main-ruleset.json` requires has passed on that commit, the server before the app,
-forward only and never below the rollback floor (`FLOOR` in the script). Each refusal is a red
+`docs/dev/main-ruleset.json` requires has passed on that commit's exact tree ("Without waiting
+twice" below), the server before the app, forward only and never below the rollback floor (`FLOOR` in the script). Each refusal is a red
 run saying why. If the gate itself is broken, "Run workflow" on `main` with `skip_waits` skips
 the two waits.
+
+### Without waiting twice, and groups
+
+Main repeats every check on a merged commit, which takes longer than the merge itself. The
+release does not wait for that when `tool/live_proof.py` proves that every required check already
+succeeded, at the first attempt, on exactly the merged tree: the pull request's own run when it held all of main, or a
+joined branch's (below). Its docstring lists what a proof needs. **Any doubt waits for main's own
+checks, as before**; so do, always, a migration and a change to what checks, builds or releases the
+game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, build settings).
+
+* **Main's own checks still run**, to the end unless a newer merge replaces them: its run holds both
+  changes, but a red one then says only that one of them broke it. A test that fails only sometimes can now show after
+  the change is live. Then "main is red" says so, and nothing more takes the short way until main
+  is green. At most one release is ever ahead of main's checks.
+* **After a failed or cut-off live check** only a way back takes it: exactly a tree that was live
+  and passed its live check, not below the floor, no migration in between.
+* **`just release` is the one way to merge**, for one change too (`tool/release.py`):
+  - `just release --merge 477` merges it. It goes live quickly when its checks ran with all of main in it;
+  - `just release 477 474` joins up to four green pull requests on a branch of their own, which GitHub
+    checks once; `just release --merge 477 474` then merges them in that order, as one deployment. One
+    change that lacks part of main is joined the same way;
+  - a migration, or a change to what checks or releases the game, is refused in a group and merges alone.
+* **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
+  checked and nothing would go live. `just release --merge` refuses while a run on main (its checks or
+  the live check) has gone on for more than two minutes, and says who is first and how long is left. A
+  way back after a failed live check does not wait. GitHub's auto-merge and `gh pr merge` keep no turns: do not use them.
+* **Always the slow way:** "Deployed Check" takes it by itself; `tool/promote_live.py --no-short-way`
+  is the switch, should the proof itself ever be in doubt.
+
+### The rest
 
 * **Daily cap**: 100 deployments created per day on Hobby, preview or production, per project;
   builds cancelled by an Ignored Build Step still count, which is why this uses
@@ -123,7 +153,9 @@ of instances: good enough for its job, and no shared store is needed.
   a newer server, which is one more reason every server change is deploy-safe.
 * **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
-  `fill.cjs` (`vercel_build.sh`, the smoke). An engine change can start one open with the new
+  `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the
+  build that phone runs (WebAssembly or JavaScript, noted by the page; both when nothing is noted), a file
+  the phone holds unchanged is not sent again, and it starts from an empty temporary cache. An engine change can start one open with the new
   bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
   `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`
@@ -166,6 +198,8 @@ The same numbers are kept 30 days as the run's `deployed-timings` file, to compa
 `uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
+The run also says which changes the release carried, which went live before it without a passed
+check, and the one command that undoes it.
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
 looking at a broken game, so go back (below). By hand:
 `uv run tool/deployed_check.py --api <server origin> --app <app origin>`.
@@ -174,8 +208,8 @@ local server on every pull request.
 
 ### Going back
 
-**The way back is forward:** `just revert-release <PR number or commit>`
-(`tool/revert_release.py`) makes a branch from `main` that undoes the merge and says which side
+**The way back is forward:** `just revert-release <PR number or commit> [<another> ...]`
+(`tool/revert_release.py`) makes one branch from `main` that undoes them (a group: all its numbers) and says which side
 redeploys and what its migrations need; it pushes only with `--push`. Nobody moves a live branch
 back (GitHub and the Bash guard refuse it).
 
@@ -261,8 +295,10 @@ The previous build serves while `migrate` runs on the one live database, on ever
   After push 2 a build from before push 1 can neither read nor write that table: raise the rollback floor, `FLOOR` in
   `tool/promote_live.py`, below which the release job puts nothing on a live branch.
 - **The previous build is run against the new schema** on every pull request with a migration: `just previous-build-check`
-  runs main's own tests on a database with this change's migrations. It covers one step back, which is what a deploy
-  does; a rollback further back is a decision, not a check.
+  runs the tests of the build that really serves (`live-server`, which can be several merges behind main) on a database
+  with every migration that waits to go live. It covers one step back, which is what a deploy does; a rollback further
+  back is a decision, not a check.
+- **A migration goes alone:** never in a group, never without main's own checks (the tools refuse).
 - **A migration that moves or fills data gains a case in `backend/tests/test_migrations.py`** (`just test-migrations`, about 5 s):
   old-shape rows seeded through the historical models, migrated forward, asserted, the old code's INSERTs run
   (`backend/tests/old_code.py`: never add columns to them), then back and forward again.

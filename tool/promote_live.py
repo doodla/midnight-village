@@ -24,6 +24,9 @@ What it promises, each held by a test (.claude/guardrails/tests/test_promote_liv
    GitHub Actions (two pull requests that were each green can break each other once
    both are in). A failed check refuses at once; checks still running after
    `--checks-wait` seconds refuse with what is missing.
+   The short way: when `tool/live_proof.py` proves that every one of them already passed
+   on exactly this commit's git tree, it does not wait for main to repeat them. Any doubt
+   and it waits. `--no-short-way` always waits.
 2. **The server goes first.** The app moves only once `/api/health/` serves the commit
    `live-server` holds, so a new app never talks to an old server.
 3. **Only forward.** A live branch moves only to a descendant of what it holds (an
@@ -34,10 +37,11 @@ Every refusal moves nothing further, says why and what fixes it, and exits 1: th
 fails closed. If the gate itself is broken, a person runs "Deployed Check" by hand with
 `skip_waits` (`--skip-waits`): 1 and 2 are skipped, loudly; 3 and 4 never are.
 
-usage: tool/promote_live.py [--dry-run] [--api <server origin>] [--skip-waits]
+usage: tool/promote_live.py [--dry-run] [--api <server origin>] [--skip-waits] [--no-short-way]
                             [--checks-wait <s>] [--health-wait <s>]
-Prints one line per side; on GitHub also writes `server=<sha>` and `app=<sha>`
-(what each branch holds afterwards) to $GITHUB_OUTPUT.
+Prints one line per side and the changes the release carries; on GitHub also writes
+`server=<sha>` and `app=<sha>` (what each branch holds afterwards) and `carries` (those
+changes, and the command that undoes them) to $GITHUB_OUTPUT.
 """
 
 import json
@@ -49,6 +53,11 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from change_base import MAIN
+from live_proof import LIVE_CHECK, Doubt, NotYet, Proof
+from release_note import release_note
 
 ROOT = Path(__file__).resolve().parents[1]
 SIDES = {
@@ -271,7 +280,7 @@ def check_state(runs: list[dict], required: list[str]) -> tuple[list[str], list[
     return failed, waiting
 
 
-def check_runs(sha: str) -> list[dict]:
+def ask_github(path: str) -> tuple[int, object]:
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", "")
     if not repo or not token:
@@ -281,28 +290,96 @@ def check_runs(sha: str) -> list[dict]:
         )
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     headers = {"Authorization": f"Bearer {token}", "X-GitHub-Api-Version": "2022-11-28"}
+    for _ in range(3):
+        status, body = fetch_json(f"{api}/repos/{repo}/{path}", headers)
+        if status and status < 500:
+            break
+        sleep(5)  # no answer, or GitHub's own trouble: one lost answer refuses nothing
+    return status, body
+
+
+def suites_of_main(sha: str) -> set[int]:
+    """The check suites of main's own runs on the commit. A pull request from main into
+    another branch puts its checks on the same commit, but they ran on other code; a run by
+    hand can redraw the pictures it then compares."""
+    status, body = ask_github(
+        f"actions/runs?head_sha={sha}&event=push&branch=main&per_page=100"
+    )
+    if status != 200 or not isinstance(body, dict):
+        raise Refused(
+            f"GitHub did not list main's runs on {sha[:10]} (answered {status}): the job"
+            " needs `actions: read`. Nothing moved."
+        )
+    return {
+        r["check_suite_id"]
+        for r in body.get("workflow_runs") or []
+        if (r.get("head_sha"), r.get("event"), r.get("head_branch"))
+        == (sha, "push", MAIN.split("/", 1)[1])
+    }
+
+
+def check_runs(sha: str) -> list[dict]:
+    """The checks main's own runs made on the commit."""
+    own = suites_of_main(sha)
     runs, page = [], 1
     while True:
-        url = f"{api}/repos/{repo}/commits/{sha}/check-runs?per_page=100&page={page}"
-        status, body = fetch_json(url, headers)
+        status, body = ask_github(f"commits/{sha}/check-runs?per_page=100&page={page}")
         if status != 200 or not isinstance(body, dict):
             raise Refused(
                 f"GitHub did not list the checks of {sha[:10]} (answered {status}): the job"
                 " needs `checks: read`. Nothing moved."
             )
         got = body.get("check_runs") or []
-        runs += got
+        runs += [r for r in got if (r.get("check_suite") or {}).get("id") in own]
         if len(got) < 100:
             return runs
         page += 1
 
 
-def wait_for_checks(sha: str, seconds: int, say=print) -> None:
+def short_way(sha: str, plans: dict[str, Plan], say=print) -> bool | None:
+    """True: proved, no need to wait. False: wait for main. None: wait, and ask again."""
+
+    def get(path: str) -> object:
+        status, body = ask_github(path)
+        if status != 200:
+            raise Doubt(f"GitHub answered {status} to {path.split('?')[0]}")
+        return body
+
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    try:
+        proof = Proof(git, get, repo, required_checks())
+        how = proof.prove(sha, plans["server"].holds, plans["app"].holds, FLOOR)
+    except NotYet as doubt:
+        say(f"the short way is not open yet: {doubt}. Waiting for main's checks.")
+        return None
+    except Doubt as doubt:
+        say(f"not the short way: {doubt}. Waiting for main's checks.")
+        return False
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as error:
+        # an answer of an unknown shape proves nothing
+        say(f"not the short way: {error!r}. Waiting for main's checks.")
+        return False
+    say(
+        f"the short way: all {len(required_checks())} required checks already passed on"
+        f" exactly this tree ({how}). Main still runs its own; if one fails, 'main is red'"
+        " says so and the short way closes until main is green."
+    )
+    return True
+
+
+def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
+    """Until main's checks passed on `sha`, or `proved()` says they need not be waited
+    for (True; None: ask again; False: never)."""
     required = required_checks()
     deadline = clock() + seconds
+    asks = 0
     while True:
         failed, waiting = check_state(check_runs(sha), required)
-        if failed:
+        if failed and remote_head(MAIN.split("/", 1)[1]) != sha:
+            # a newer merge cancels this one's checks, which reads as a failure here, and
+            # this run with them: that merge's own run releases both, or says main is red
+            waiting = failed
+        elif failed:
             raise Refused(
                 f"main is red at {sha[:10]}: {', '.join(failed)}. Nothing moved, so players"
                 " keep the last green build. The fix is a new merge to main (the 'main is"
@@ -311,6 +388,13 @@ def wait_for_checks(sha: str, seconds: int, say=print) -> None:
         if not waiting:
             say(f"main's {len(required)} required checks passed on {sha[:10]}.")
             return
+        if proved and asks % 2 == 0:  # each asking is about fifteen requests to GitHub
+            answer = proved()
+            if answer:
+                return
+            if answer is False:
+                proved = None
+        asks += 1
         if clock() >= deadline:
             raise Refused(
                 f"after {seconds // 60} minutes main's checks on {sha[:10]} are still not"
@@ -378,6 +462,58 @@ def push(p: Plan, head: str, say=print) -> str:
     )
 
 
+def merges(side: str, older: str, newer: str) -> list[str]:
+    """The merges between two commits that touch what a side ships, newest first."""
+    if not older:
+        return []
+    _, folder, _ = SIDES[side]
+    log = git(
+        "log", "--first-parent", "--format=%h %s", f"{older}..{newer}", "--", folder
+    )
+    return log.stdout.splitlines()
+
+
+def last_proven() -> str:
+    """The commit of the newest live check that passed; '' when that cannot be read."""
+    status, body = ask_github(
+        f"actions/workflows/{LIVE_CHECK}/runs?branch=main&event=push&status=success&per_page=1"
+    )
+    runs = body.get("workflow_runs") if status == 200 and isinstance(body, dict) else []
+    commit = runs[0].get("head_sha", "") if runs else ""
+    return commit if commit and have(commit) else ""
+
+
+def carried_words(moving: list[Plan], plans: list[Plan], head: str) -> str:
+    """What the release carries, what went live before it and was never proven, and the one
+    command that undoes it."""
+    mine = list(dict.fromkeys(m for p in moving for m in merges(p.side, p.holds, head)))
+    if not mine:
+        return ""
+    proven = last_proven()
+    before = [
+        m
+        for p in plans
+        if proven and p.holds and is_ancestor(proven, p.holds)
+        for m in merges(p.side, proven, p.holds)
+    ]
+    before = [m for m in dict.fromkeys(before) if m not in mine]
+    return release_note(mine, before, bool(proven))
+
+
+def tell(**outputs: str) -> None:
+    """To the job's next steps, at once: a step that fails later has still said it."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        return
+    with open(path, "a") as handle:
+        for name, text in outputs.items():
+            if "\n" in text:
+                end = f"END_{time.time_ns()}"  # a subject cannot close the block early
+                handle.write(f"{name}<<{end}\n{text}\n{end}\n")
+            else:
+                handle.write(f"{name}={text}\n")
+
+
 def promote(
     head: str,
     api: str,
@@ -385,6 +521,7 @@ def promote(
     skip_waits: bool,
     checks_wait: int,
     health_wait: int,
+    may_be_short: bool = True,
 ) -> dict[str, str]:
     plans = {side: plan(side, head) for side in SIDES}  # every refusal before any move
     for p in plans.values():
@@ -403,9 +540,16 @@ def promote(
             "WARNING: run by hand with skip_waits: NOT waiting for main's checks or the server."
         )
     else:
-        wait_for_checks(head, checks_wait)
+        ask = (lambda: short_way(head, plans)) if may_be_short else None
+        wait_for_checks(head, checks_wait, proved=ask)
+    try:
+        words = carried_words(moving, list(plans.values()), head)
+    except Refused as why:  # by hand with skip_waits and no token: a note stops nothing
+        words = f"What this release carries could not be worked out: {why}"
     if plans["server"].move:
         result["server"] = push(plans["server"], head)
+        print(words)
+        tell(carries=words)
     if plans["app"].move:
         if not skip_waits:
             if not api:
@@ -414,6 +558,9 @@ def promote(
                 )
             wait_for_server(api, result["server"], plans["app"].holds, health_wait)
         result["app"] = push(plans["app"], head)
+        if not plans["server"].move:
+            print(words)
+            tell(carries=words)
     return result
 
 
@@ -430,15 +577,12 @@ def main(argv: list[str]) -> int:
             skip_waits="--skip-waits" in argv,
             checks_wait=int(value("--checks-wait", str(CHECKS_WAIT))),
             health_wait=int(value("--health-wait", str(HEALTH_WAIT))),
+            may_be_short="--no-short-way" not in argv,
         )
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 1
-    output = os.environ.get("GITHUB_OUTPUT")
-    if output:
-        with open(output, "a") as handle:
-            for side, commit in result.items():
-                handle.write(f"{side}={commit}\n")
+    tell(**result)
     return 0
 
 

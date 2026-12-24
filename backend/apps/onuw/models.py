@@ -156,7 +156,8 @@ class PlayerRole(models.Model):
         db_default=0,
         help_text="How many of the player's night results they have acknowledged",
     )
-    # django-types has no db_default on JSONField; Django has.
+    # Beside the lanes, "gone": the drop whose grace period is over and told
+    # (readiness.GONE_TOLD). django-types has no db_default on JSONField; Django has.
     asked: models.JSONField[dict[str, Any]] = models.JSONField(  # ty: ignore[no-matching-overload, invalid-assignment]
         default=dict,
         db_default=Value({}, output_field=models.JSONField()),

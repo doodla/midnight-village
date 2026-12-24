@@ -12,8 +12,8 @@ until now nobody was told: the next builder met the failure as if it were theirs
 
 Run by .github/workflows/main-red.yml after each of main's own runs:
 - a run failed and no issue is open: open ONE issue, "main is red", naming the
-  check, the run and the merge it ran on (the first bad one: the run before it
-  on main passed; for the weekly run, any merge since the last green one);
+  check, the run and the merge it ran on (that merge, or one since the last green
+  run: a newer merge replaces an older one's run);
 - a run failed and the issue is open: add a line to it;
 - a run passed and the issue is open: when the newest run of every watched
   workflow on main has passed, close it.
@@ -60,8 +60,9 @@ def opening(weekly: bool) -> str:
             f' "{WEEKLY}", Run workflow): this issue closes itself once that passes.'
         )
     return (
-        "This is the first failing run on main: the merge named above, or it together"
-        " with the one before it, broke it. Pull requests opened or re-run since then"
+        "This is the first failing run on main: the merge named above broke it, or one since"
+        " main's last green run (a newer merge replaces an older one's run: `git log`"
+        " between the two). Pull requests opened or re-run since then"
         " show the same failure and it is not theirs.\n\nThis issue closes itself when"
         " main's newest runs have all passed."
     )

@@ -80,11 +80,18 @@ After editing a break or a test it names, run `just prove-guards <name>`.
 **As GitHub's backend job runs it.** That job has no Flutter and no Pillow. `tool/guardrail_run.py` takes Flutter and
 Dart off PATH, so a guardrail test that needs them fails here too; a test that needs Pillow is skipped.
 
+**Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
+after it takes the lock, and `holder` waits for it.
+
 **A rule holds per change.** A check that reads the whole tree can be passed by two pull
 requests separately and fail once both are merged, for a builder who did neither. So a rule
 compares a change with the branch it was built on, never as it is now (`tool/change_base.py`), and fails
 only for what that change did. What cannot be made so (two changes that break each other's code) is caught by the
 branch's own run after each merge, and on main said in one issue, "main is red" (`tool/main_red.py`).
+
+**A release may trust checks that already ran, never its own word.** What lets a merge go live before main
+repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
+checks, builds or releases the game always waits for main: it could vouch for itself.
 
 ## Adding a check
 

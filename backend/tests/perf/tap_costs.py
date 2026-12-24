@@ -10,9 +10,8 @@ sends), the rows it locked
 (``SELECT ... FOR UPDATE``) and how many round trips the lock was then held for
 (``lock_span``), the socket messages it handed to the channel layer (``sends``) and
 the Redis round trips they cost on the live server before the answer leaves
-(``redis_trips``: two per batch of messages sent together, ``apps/core/channel_layer.py``;
-the direct sends of the lobby views, join, leave, settings and the deal's
-``game_started``, still cost four each live and are not counted), the timer
+(``redis_trips``: two per batch of messages sent together,
+``apps/core/channel_layer.py``), the timer
 messages it published (``publishes``: a Vercel Queue send each there, also before the
 answer), and how long it took here. The deal is forced (``DEALT``) so that every seat
 holds a card that wakes and is told something: work done once per actor grows with the
@@ -36,7 +35,7 @@ from dataclasses import dataclass
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connection
+from django.db import connection, reset_queries
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
@@ -45,12 +44,16 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.core import timers
 from apps.core.models import Lobby, ScheduledTimer
+from apps.onuw.basics import DEFAULT_DISCONNECT_GRACE_SECONDS
+from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game
 from apps.onuw.protocol import stage_name
 from tests.contract.recorder import Player, Recording, Table
 
 NAMES = ("Ana", "Ben", "Cleo", "Dev", "Esme", "Fin", "Gus", "Hana", "Ida", "Jon")
 SIZES = (3, 6, 10)
+# What the kinds of request of the hand with a player gone end with (``Cost.label``).
+ONE_GONE = " (one gone)"
 
 LOBBY = "/lobbies/{code}/"
 ME = "/onuw/games/{game_id}/me/"
@@ -187,12 +190,28 @@ class MeteredTable(Table):
         with self._measured("socket opens (game)", {}):
             super().connect(name)
 
+    def beat(self, name: str) -> None:
+        """One heartbeat of ``name``'s game socket: that of the game's oldest
+        socket also runs the lazy repair (``apps/onuw/repair.py``)."""
+        consumer = GameConsumer()
+        consumer.game_id = self.game_id
+        consumer.user_id = self.pid(name)
+        consumer.channel_name = f"socket.{self.pid(name)}"
+        with (
+            self._measured("socket beats (game)", {}),
+            self._capture_on_commit(execute=True),
+        ):
+            consumer._beat_work()
+
     @contextmanager
     def _measured(self, what: str, outcome: dict[str, int]) -> Generator[None]:
         before = _stage(self)
         sent = len(self.layer.sent)
         batches = self.layer.batches
         published = self._published
+        # Django keeps the newest 9000 queries: a capture that starts near a full
+        # log would lose its own.
+        reset_queries()
         with CaptureQueriesContext(connection) as captured:
             started = time.perf_counter()
             yield
@@ -254,13 +273,15 @@ def _everyone(t: Table, names: list[str], path: str, body: dict[str, Any]) -> No
         t.call("POST", name, path, body)
 
 
-def _reads(t: Table, names: list[str]) -> None:
+def _reads(t: MeteredTable, names: list[str]) -> None:
     """What a phone does when the stage moves and it holds no view of it (an older
     app, a lost message: the app of today is told its view): read its ``/me/`` (and one
-    reads ``/me/table/``, as the 15 s table poll and a stage change do)."""
+    reads ``/me/table/``, as the 15 s table poll and a stage change do). Then the
+    oldest socket's beat, which repairs what such a read repairs."""
     for name in names:
         t.call("GET", name, ME)
     t.call("GET", names[-1], MY_TABLE)
+    t.beat(names[0])
 
 
 def _choose_left(t: Table, who: str) -> bool:
@@ -378,6 +399,8 @@ def play(run: Recording, players: int) -> list[Cost]:
         t.call("GET", names[-1], LOBBY)
         t.tag = " (Doppelganger hand)"
         _doppelganger_hand(t, names)
+        t.tag = ONE_GONE
+        _hand_with_one_gone(t, names)
         return t.costs
 
 
@@ -425,6 +448,41 @@ def _doppelganger_hand(t: MeteredTable, names: list[str]) -> None:
         t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
     t.call("POST", names[0], REVEAL)
     _reads(t, names)
+
+
+def _hand_with_one_gone(t: MeteredTable, names: list[str]) -> None:
+    """The third game: in every stage the last seat's phone drops, its grace period
+    runs out and its timer fires; then the others read and beat as ever."""
+    players = len(names)
+    here, gone = names[:-1], names[-1]
+
+    def leaves() -> None:
+        t.disconnect(gone)
+        t.clock.advance(DEFAULT_DISCONNECT_GRACE_SECONDS)
+        t.fire(f"{t.game_id}:grace:{t.pid(gone)}")
+        _reads(t, here)
+
+    t.call("POST", names[0], "/lobbies/{code}/play-again/")
+    deck = {"deck": "custom", "roles": _deck(players), "discussion_seconds": 240}
+    t.call("PATCH", names[0], LOBBY, {"settings": deck})
+    t.clock.advance(30)
+    dealt = dict(zip(names, DEALT[players], strict=True))
+    t.start(dealt, CENTRE[players])
+    for name in names:
+        t.connect(name)
+    leaves()
+    _everyone(t, here, READY, {"ready": True})
+    t.connect(gone)
+    leaves()
+    for seat, name in enumerate(here):
+        if _choose_left(t, name):
+            picks = _picks(t, names, seat, dealt[name])
+            t.call("POST", name, ACTION, {"action_type": "choose", "picks": picks})
+    t.connect(gone)
+    leaves()
+    _everyone(t, here, READY, {"ready": True})
+    t.connect(gone)
+    leaves()
 
 
 def worst(costs: list[Cost]) -> dict[str, Cost]:
