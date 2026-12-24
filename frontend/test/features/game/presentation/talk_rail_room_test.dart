@@ -1,5 +1,5 @@
 // The deck's portraits outrank the night rail (#340; 28 November
-// 2026: a deck never loses its pictures to make room). Every `/me/` the server
+// 2026: the rail never costs the deck a picture). Every `/me/` the server
 // recorded in the talk, on every phone of the sweep at every text size: at rest
 // the rail is drawn exactly where its width costs no pile the portrait the
 // board's whole width draws and pushes no pile the whole width shows out of

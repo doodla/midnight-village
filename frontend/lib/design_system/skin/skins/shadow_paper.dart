@@ -194,8 +194,8 @@ TextStyle _figtree(
   letterSpacing: em * size,
 );
 
-// The type scale: the owner's choice of 23 November 2026 (few sizes, all
-// small, and names in the serif; `docs/design/type-audit.md`). Names 16, screen
+// The type scale: the owner's choice of 23 November 2026 (few sizes, kept
+// tight, and names in the serif; `docs/design/type-audit.md`). Names 16, screen
 // questions 24, body 14, buttons 15, labels 12; nine sizes besides the timers
 // and the role on a held face, which stay as big as the mocks drew them (they
 // are read across the table). A mock's bigger number is never copied: the cap

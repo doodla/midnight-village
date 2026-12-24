@@ -96,6 +96,6 @@ shut hard jaw, head off the level (lowered, tilted or turned), asymmetry, no hal
 ### Pick: C
 
 Clearly a werewolf and clearly attacking, at full size and at 56 px (bone face, open jaws, claw), with motion
-and asymmetry the siblings lack, so it is the strongest answer to "not dangerous". Red is the tongue and a
+and asymmetry the siblings lack, so it is the strongest answer to the missing menace. Red is the tongue and a
 few scraps only. Note: C and D use more red
 than B, A or E; if red must stay to a touch, B or E.

@@ -22,7 +22,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    screen states facts ("Nobody got 2 or more votes.").
 6. **Gestures are never explained in text.** The one exception is the cue "Hold".
 7. **Reading floor.** 14 px for anything read to act (buttons 15, names 16; owner, 23 November 2026: few sizes,
-   all small, names in the serif); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
+   kept tight, names in the serif); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
    true or is read to follow the game is in full ink (playtest, 21 November 2026: the small pale lines were missed). Counts a step
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}", and at the look, the talk and the vote the names say who
@@ -206,8 +206,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - `TableCopy.start` (owner, 23 November 2026: plain words) unlocks exactly when the
   server says the deal would go (`deal.ok`). Until then the one main button says what to do and a tap does it:
   players before the deck. The phone holds no deck-size rule.
-- **The deck is always face up** (owner, 21 November 2026: the roles in play are
-  no secret), for host and guests; a deck that does not fit is said once, by the main button.
+- **The deck is always face up** (owner, 21 November 2026: everyone sees
+  which roles are in play), for host and guests; a deck that does not fit is said once, by the main button.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
 - A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
@@ -354,7 +354,7 @@ the night there. Screen 07 is removed; 05 shows only while `/me/` loads.
 
 ## 8. Fun first (20 November 2026): where secrecy stops
 
-Product owner: fun and a game that holds together come before hiding everything, and no one is kept waiting. This
+Product owner: the game must hold together and be fun before it is secret, and no one is kept waiting. This
 overrides anything above that costs a player time, taps or a wasted turn to hide something. The test: would a table
 of friends notice the protection, or only the friction?
 

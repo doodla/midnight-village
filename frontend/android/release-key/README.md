@@ -3,7 +3,7 @@
 **The key in this folder is public on purpose. Anyone can sign an app with it.**
 
 The owner decided this on 22 November 2026, knowing the repository is public. The app is not
-in a store yet, so the key is kept here until it is published, then replaced.
+in a store yet, so the key stays here; it is replaced when the app is published.
 
 - It is for **sideloaded installs only** (an APK handed to friends).
 - Do not trust "signed by this key" to mean "made by us": anyone can copy it.

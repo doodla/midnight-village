@@ -19,8 +19,7 @@ import '../../../helpers/shell_setup.dart';
 /// A choose that closes the window: the server moves the table to the talk
 /// as it takes the choose, so the dawn can come before the choose's answer
 /// or just after it. The result still opens on the board by itself and
-/// stays until the player's touch (4 December 2026: nothing holds a
-/// result back).
+/// stays until the player's touch (4 December 2026: no added delay).
 
 Finder get _held => find.byType(HeldFace);
 

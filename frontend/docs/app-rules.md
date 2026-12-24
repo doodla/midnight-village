@@ -70,7 +70,7 @@ touch the thing its rule is about.
   (`BUILD_COMMIT`), reads `/commit.txt`, and reloads at a safe moment through the cold opening, so
   a seated player lands in their seat. Only on 01 at once; at the table and in a running game it
   never reloads on a screen change, a phase change or the timer, only when the tab comes back after
-  a while away (owner, 24 November 2026: a reload holds nobody up). It updates the service worker and waits
+  a while away (owner, 24 November 2026: never reload while someone waits). It updates the service worker and waits
   for it to take over before reloading; it never deletes the worker or its caches. Nothing is
   shown. A build with no commit (local, tests, the
   installed app) never looks. A new place that shows a screen or starts a request must not break

@@ -2,7 +2,7 @@
 
 The principles every polish pass and every new screen keeps, and the owner's rulings behind them. The standard
 (22 November 2026): the finish of the best phone games, down to the smallest touch. Looks and feel never
-make it harder to use; touches may vibrate (section 3).
+make it harder to use; with vibration, where section 3 says.
 What moves and how is the code (`Motion`, `Pressable`, `Ambient`,
 `PhaseChange`; their doc comments) and its pictures (`just look`); where this page and
 `docs/specs/frontend/first-time-play.md` differ, the spec wins.
@@ -30,7 +30,7 @@ What moves and how is the code (`Motion`, `Pressable`, `Ambient`,
 
 `Motion` in `frontend/lib/design_system/layout/space.dart`; read them, never write a literal. A pass that needs a
 new timing adds it to `Motion` first. Every loop goes through `Ambient`, every press through `Pressable`. The moon
-at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: so the two look alike in size).
+at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: so the moon looks no bigger than the sun).
 `Motion.nightfall` (2200 ms) is the dawn the other way: no sun, the table's own evening, the moon alone.
 `Motion.voteOpens` and `Motion.voteEnds` (2000 ms each) are the day going on and the dusk on the same stage.
 

@@ -6,7 +6,7 @@ description: Turn a mistake that happened here (a review's must-fix, a red GitHu
 # Correct
 
 Input: one mistake that happened, with its evidence: a review file, a red run, a line of
-the owner's local play reports (`tool/owner_words.py` finds them), a fix commit.
+the owner's local play reports (`text()` in `tool/owner_words.py`; maybe none), a fix commit.
 Not one that might happen. Decide alone; ask no one.
 
 1. **Name the promise it broke**, in one sentence, not the instance: "a recipe name means one

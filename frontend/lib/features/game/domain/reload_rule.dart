@@ -2,7 +2,7 @@ import '../../../core/update/new_build.dart' show Moment;
 import 'screen_table.dart';
 
 /// THE rule for when the app reloads itself to run a newer build (23
-/// November 2026: an app left open moves to the new code; 24 November 2026: but
+/// November 2026: an app left open must move to the new code; 24 November 2026: but
 /// never at a moment that holds up the table). One place; `NewBuild` asks it
 /// and nothing else decides.
 ///
