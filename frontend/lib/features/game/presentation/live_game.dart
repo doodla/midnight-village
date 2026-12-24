@@ -405,7 +405,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   void _clockFrom(FetchedMe fetched) {
     final dated = _serverClock.heard(
-      fetched.serverDate,
+      fetched.serverTime,
       stamp: true,
       by: Countdown.movedBy,
     );

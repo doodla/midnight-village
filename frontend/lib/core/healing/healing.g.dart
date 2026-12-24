@@ -51,13 +51,13 @@ final class HealTimingProvider
 String _$healTimingHash() => r'646181cf10651d5e6b5bec7417077431dedd1b27';
 
 /// The clock the app compares server deadlines with when the server's own
-/// (its `Date` header) cannot be read. Tests set it.
+/// (the time its answers carry) cannot be read. Tests set it.
 
 @ProviderFor(clock)
 final clockProvider = ClockProvider._();
 
 /// The clock the app compares server deadlines with when the server's own
-/// (its `Date` header) cannot be read. Tests set it.
+/// (the time its answers carry) cannot be read. Tests set it.
 
 final class ClockProvider
     extends
@@ -68,7 +68,7 @@ final class ClockProvider
         >
     with $Provider<DateTime Function()> {
   /// The clock the app compares server deadlines with when the server's own
-  /// (its `Date` header) cannot be read. Tests set it.
+  /// (the time its answers carry) cannot be read. Tests set it.
   ClockProvider._()
     : super(
         from: null,

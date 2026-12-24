@@ -3,9 +3,8 @@ import 'package:midnight_village/features/game/domain/server_clock.dart';
 
 // The phone's idea of the server's clock only ever moves forward: each answer
 // says the server's clock had reached at least some moment, and the highest
-// such floor wins. The owner's recording (28 November 2026) showed the talk's
-// clock jump back 2 to 3 seconds every few seconds: each `/me/` answer carried
-// the live host's held `Date` and set the clock back to it.
+// such floor wins. An answer whose stamp is old (the live host holds `Date` for
+// seconds) must never set the clock back to it.
 
 void main() {
   final start = DateTime.utc(2026, 11, 28, 9, 21, 31);

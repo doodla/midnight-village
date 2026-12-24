@@ -91,6 +91,8 @@ def test_a_health_check_carries_it_and_asks_the_database_nothing(
     response = client.get(HEALTH)
 
     assert (response.status_code, response["Server-Now"]) == (200, ARRIVED)
+    preflight = client.options(HEALTH, HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET")
+    assert preflight["Server-Now"] == ARRIVED
 
 
 @pytest.mark.parametrize(

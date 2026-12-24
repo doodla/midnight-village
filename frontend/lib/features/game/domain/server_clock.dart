@@ -2,17 +2,17 @@
 /// with (`LiveGameNotifier.untilServer`).
 ///
 /// Everything the phone hears says only that the server's clock had reached
-/// some moment by the time it arrived: an answer's `Date` header (whole
-/// seconds, stamped before the answer left, and on the live host often many
-/// seconds old: owner, 28 November 2026, "The timer is fucked. Keeps jumping
-/// around"), or a view's `stage_started_at` (the stage had opened before any
-/// view of it was built). Each is a floor, never the time itself. So the
-/// clock keeps the highest floor heard, as an offset from the phone's own
-/// clock: an answer that knows less (an older stamp, a slower trip) never
-/// moves it back, and one that knows more only moves it forward. The phone's
-/// clock gives only the time since (it keeps counting while the phone
-/// sleeps); its own reading counts only while no `Date` was ever readable (a
-/// browser not shown the header), as one more floor.
+/// some moment by the time it arrived: an answer's stamp (`Server-Now`, to
+/// the tenth, taken as the request arrived, or `Date`, whole seconds and on
+/// the live host often many seconds old: `serverTimeOf`), or a view's
+/// `stage_started_at` (the stage had opened before any view of it was built).
+/// Each is a floor, never the time itself. So the clock keeps the highest
+/// floor heard, as an offset from the phone's own clock: an answer that knows
+/// less (an older stamp, a slower trip) never moves it back, and one that
+/// knows more only moves it forward. The phone's clock gives only the time
+/// since (it keeps counting while the phone sleeps); its own reading counts
+/// only while no stamp was ever readable (a browser not shown the headers),
+/// as one more floor.
 ///
 /// The phone's clock can be set while the app is open (automatic time sync,
 /// a hand in the settings). So beside it runs a stopwatch, which only counts:
@@ -38,7 +38,7 @@ class ServerClock {
   /// The phone's own reading as a floor, moved by its clock's steps.
   Duration _own = Duration.zero;
 
-  /// An answer's `Date` was read: the phone's own reading no longer counts.
+  /// An answer's stamp was read: the phone's own reading no longer counts.
   bool _stamped = false;
 
   DateTime? _lastPhone;
@@ -67,9 +67,9 @@ class ServerClock {
     return phone;
   }
 
-  /// An answer's `Date` header ([stamp]) or a view's `stage_started_at`: the
-  /// server's clock had reached it by now. True when the clock moved by more
-  /// than [by] (the clocks on screen read again).
+  /// An answer's [stamp] or a view's `stage_started_at`: the server's clock
+  /// had reached it by now. True when the clock moved by more than [by] (the
+  /// clocks on screen read again).
   bool heard(
     DateTime? atLeast, {
     bool stamp = false,

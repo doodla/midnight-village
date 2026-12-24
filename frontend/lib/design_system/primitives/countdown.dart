@@ -53,8 +53,8 @@ class Countdown {
   final Listenable? moved;
 
   /// How far the server's clock must move between two answers to tell the
-  /// clocks (the `Date` header is whole seconds, so most answers move it
-  /// by less).
+  /// clocks (an answer's time is cut to the tenth or the second, so many
+  /// move it by less, or not at all).
   static const movedBy = Duration(milliseconds: 50);
   final int? _heldSeconds;
   final double? _heldShare;
