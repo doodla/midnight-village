@@ -262,13 +262,13 @@ void main() {
     addTearDown(tester.view.reset);
     final setup = await open(tester, sample: 'detail_auto_deck_5');
     expect(find.byType(DeckCount), findsNothing);
-    final chip = find.text(DeckCopy.chips.first);
     final under = {
+      // The seats come above it, with the number the deck is now for.
+      'a deck chip': find.text(DeckCopy.chips.first),
       'a card': _card(RoleId.seer),
       'a length': find.text(DeckCopy.talk),
     };
     double top(Finder finder) => drawnPlace(tester, finder).top;
-    final chipAt = top(chip);
     final from = under.map((what, finder) => MapEntry(what, top(finder)));
 
     final finger = await tester.startGesture(
@@ -308,7 +308,6 @@ void main() {
     for (final MapEntry(key: what, value: finder) in under.entries) {
       expect(top(finder), closeTo(to[what]!, 0.01));
     }
-    expect(top(chip), closeTo(chipAt, 0.01), reason: 'above it: it stays');
     await setup.close(tester);
   });
 
