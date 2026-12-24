@@ -11,12 +11,10 @@ Dealt through the real API; time is moved by moving the deal back.
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -29,9 +27,10 @@ from django.utils import timezone
 import pytest
 
 from apps.core import games, host, presence
-from apps.core.models import LobbySocket
+from apps.core.models import Lobby, LobbySocket
 from apps.onuw import game_presence, night_window, readiness, repair, voting
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
+from tests.app_socket import first_backoff_seconds, silent_beats_before_it_drops
 from tests.onuw.test_practice_players import PracticeTable
 from tests.privacy.two_deals import live_setting
 
@@ -688,6 +687,24 @@ class TestAPhoneThatWasThereAtTheDeal:
         there = readiness.AWAY_AT_DEAL if quiet_for else readiness.HERE_AT_DEAL
         assert t.row("dov").disconnected_at == readiness.deal_stamp(t.game, there)
 
+    def test_a_phone_at_another_tables_game_was_not_there(self, table: Any) -> None:
+        t = table()
+        elsewhere = Lobby.objects.create(host=t.people["dov"], game_type="onuw")
+        now = timezone.now()
+        SocketPresence.objects.create(
+            user=t.people["dov"],
+            game=Game.objects.create(
+                lobby=elsewhere, phase=Phase.VOTING, random_seed=1, center_cards=CENTER
+            ),
+            channel_name="game.dov",
+            connected_at=now,
+            last_seen=now,
+        )
+        t.dealt()
+        assert t.row("dov").disconnected_at == readiness.deal_stamp(
+            t.game, readiness.AWAY_AT_DEAL
+        )
+
     def test_a_table_with_everyone_there_has_one_timer(self, table: Any) -> None:
         t = table()
         t.in_lobby(*PEOPLE)
@@ -784,28 +801,17 @@ class TestOneOfEachAtATable:
         }
 
 
-APP_SOCKET = (
-    Path(__file__).resolve().parents[3]
-    / "frontend/lib/core/websocket/reconnecting_websocket.dart"
-)
-
-
-def in_the_app(pattern: str) -> float:
-    """The one number ``pattern`` finds in the app's socket."""
-    found = set(re.findall(pattern, APP_SOCKET.read_text()))
-    assert len(found) == 1, f"{pattern!r} finds {found or 'nothing'} in {APP_SOCKET}"
-    return float(found.pop())
-
-
 def test_the_extra_time_covers_a_phone_noticing_its_line_is_dead():
     """As deployed: the app drops a silent socket after so many beats, then waits its
     first backoff before it tries again."""
-    beats = in_the_app(r"_beatEvery! \* ([\d.]+)")
-    backoff = in_the_app(r"\binitialBackoff = const Duration\(seconds: (\d+)\)")
     deployed = {
         name: live_setting(name)
-        for name in ("ONUW_PRESENCE_HEARTBEAT_SECONDS", "ONUW_PRESENCE_STALE_SECONDS")
+        for name in (
+            "ONUW_PRESENCE_FRAME_SECONDS",
+            "ONUW_PRESENCE_HEARTBEAT_SECONDS",
+            "ONUW_PRESENCE_STALE_SECONDS",
+        )
     }
     with override_settings(**deployed):
-        notices = presence.heartbeat_seconds() * beats + backoff
-        assert presence.stale_seconds() >= notices
+        silence = presence.beat_frame()["every"] * silent_beats_before_it_drops()
+        assert presence.stale_seconds() >= silence + first_backoff_seconds()
