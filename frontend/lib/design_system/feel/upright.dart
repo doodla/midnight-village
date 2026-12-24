@@ -6,7 +6,8 @@ import 'upright_sign.dart';
 
 /// Whether a view of [size] is a phone held sideways: on a phone's system,
 /// wider than any upright phone, no wider than a phone is long, and lower than
-/// any tablet. A keyboard makes an upright phone's view low, never wide. A
+/// any tablet. A keyboard makes an upright phone's view low, never wide; a small
+/// tablet's is as wide, so [Upright] also knows a keyboard on its way out. A
 /// computer's window can be as low, and cannot be turned.
 bool heldSideways(Size size) =>
     switch (defaultTargetPlatform) {
@@ -43,6 +44,14 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
   /// The view as it last was upright; null when the app opened sideways.
   MediaQueryData? _upright;
 
+  /// How wide the view was at rest, before any typing. A width first seen while
+  /// typing may be a turn half reported, so it never counts as this one.
+  double? _restWidth;
+
+  /// From a keyboard opening until the view is at rest again. In a browser the
+  /// keyboard stops being reported before it has slid away.
+  var _typing = false;
+
   /// Whether the app under the cover takes Back itself, as it last said.
   bool? _takesBack;
 
@@ -65,7 +74,15 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
     super.didChangeDependencies();
     final media = MediaQuery.of(context);
     final was = _sideways;
-    _sideways = heldSideways(media.size);
+    final width = media.size.width;
+    final low = heldSideways(media.size);
+    if (media.viewInsets.bottom > 0) {
+      if (!was) _typing = true;
+    } else if (!low) {
+      if (!_typing) _restWidth = width;
+      if (width == _restWidth) _typing = false;
+    }
+    _sideways = low && !(_typing && width == _restWidth);
     if (!_sideways) _upright = media;
     if (_sideways == was) return;
     if (_sideways) LostFingers.letGoAll(context);

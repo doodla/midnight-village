@@ -144,6 +144,121 @@ void main() {
     variant: TargetPlatformVariant.all(),
   );
 
+  group(
+    'a keyboard is not a turn, and a turn is never taken for a keyboard',
+    () {
+      // What the view reports, in order: size, the keyboard's height, covered.
+      const tablet = Size(840, 700);
+      const unfolded = Size(673, 841);
+      const phone = Size(412, 780);
+      for (final (what, reports) in const [
+        (
+          'a small tablet: the keyboard is no longer reported, then slides away',
+          [
+            (tablet, 0.0, false),
+            (tablet, 312.0, false),
+            (Size(840, 388), 0.0, false),
+            (Size(840, 440), 0.0, false),
+            (Size(840, 620), 0.0, false),
+            (tablet, 0.0, false),
+            (Size(840, 388), 0.0, true),
+          ],
+        ),
+        (
+          'an unfolded phone: the same',
+          [
+            (unfolded, 0.0, false),
+            (unfolded, 403.0, false),
+            (Size(673, 438), 0.0, false),
+            (Size(673, 449), 0.0, false),
+            (unfolded, 0.0, false),
+          ],
+        ),
+        (
+          'an unfolded phone folded while typing, then turned',
+          [
+            (unfolded, 0.0, false),
+            (unfolded, 400.0, false),
+            (Size(360, 700), 400.0, false),
+            (Size(360, 700), 0.0, false),
+            (Size(700, 300), 0.0, true),
+          ],
+        ),
+        (
+          'a phone turned with its keyboard open',
+          [
+            (phone, 0.0, false),
+            (phone, 300.0, false),
+            (Size(780, 332), 0.0, true),
+            (phone, 0.0, false),
+          ],
+        ),
+        (
+          'a phone turned, the keyboard still reported',
+          [
+            (phone, 0.0, false),
+            (phone, 300.0, false),
+            (Size(892, 412), 300.0, true),
+            (Size(892, 412), 0.0, true),
+          ],
+        ),
+        (
+          'a phone turned while typing, its old height reported first',
+          [
+            (phone, 0.0, false),
+            (phone, 300.0, false),
+            (Size(915, 480), 0.0, false),
+            (Size(915, 480), 360.0, false),
+            (Size(915, 350), 0.0, true),
+          ],
+        ),
+        (
+          'a phone turned, its old height reported first',
+          [
+            (phone, 0.0, false),
+            (Size(915, 780), 0.0, false),
+            (Size(915, 350), 0.0, true),
+          ],
+        ),
+        (
+          'a keyboard reported under the cover',
+          [
+            (phone, 0.0, false),
+            (Size(915, 780), 0.0, false),
+            (Size(915, 350), 0.0, true),
+            (Size(915, 350), 200.0, true),
+            (Size(915, 350), 0.0, true),
+          ],
+        ),
+      ]) {
+        testWidgets(what, (tester) async {
+          _hold(tester, reports.first.$1);
+          await tester.pumpWidget(_app());
+          for (final (i, (size, keyboard, covered)) in reports.indexed) {
+            tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+            await _turn(tester, size);
+            expect(
+              _sign,
+              covered ? findsOneWidget : findsNothing,
+              reason: 'report $i: $size, keyboard $keyboard',
+            );
+          }
+        });
+      }
+
+      testWidgets('an app opened sideways is covered, and again on a reload', (
+        tester,
+      ) async {
+        _hold(tester, _sideways);
+        for (var open = 0; open < 2; open++) {
+          await tester.pumpWidget(_app());
+          expect(_sign, findsOneWidget);
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+    },
+  );
+
   testWidgets('typed text and the scroll are where they were; the keyboard '
       'stays away until the field is tapped', (tester) async {
     _hold(tester, _upright);
