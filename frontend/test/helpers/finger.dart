@@ -33,8 +33,9 @@ const fingerFrame = Duration(milliseconds: 16);
 /// The kit's actions, acting: what a player's finger presses on a screen (the
 /// main and secondary buttons, a scrap, an icon or text action, a preset, a
 /// vote's row, a card picked on the night board, a role card on the deck).
-/// A waiting, done or busy button is not acting: a tap on it does nothing.
+/// A waiting, done, busy or held button is not acting: a tap on it does nothing.
 bool isAction(Widget widget) => switch (widget) {
+  PrimaryButton(:final tap) when tap.held => false,
   PrimaryButton(:final phase, :final busy) => switch (phase) {
     ButtonPhase.ready => !busy,
     ButtonPhase.quiet || ButtonPhase.on || ButtonPhase.locked => true,
@@ -115,6 +116,11 @@ Future<Touch?> pressLikeAFinger(
   beforeLift: beforeLift,
 );
 
+/// The time a phone puts on a touch now: two presses are as far apart as the
+/// frames between them.
+Duration _now(WidgetTester tester) =>
+    Duration(microseconds: tester.binding.clock.now().microsecondsSinceEpoch);
+
 /// [pressLikeAFinger] at a point of the screen. [lift] false takes the finger
 /// away without a tap (a cancel): what the press would set off is not set
 /// off, and the returned [Touch] still says whether it would have.
@@ -125,7 +131,8 @@ Future<Touch?> pressAtLikeAFinger(
   void Function()? beforeLift,
 }) async {
   final touch = Touch.at(point);
-  final gesture = await tester.startGesture(point);
+  final gesture = await tester.createGesture();
+  await gesture.down(point, timeStamp: _now(tester));
   for (var i = 0; i < fingerFrames; i++) {
     // A phone draws its frames whether or not anything asked for one.
     tester.binding.scheduleFrame();
@@ -133,9 +140,9 @@ Future<Touch?> pressAtLikeAFinger(
   }
   beforeLift?.call();
   if (lift) {
-    await gesture.up();
+    await gesture.up(timeStamp: _now(tester));
   } else {
-    await gesture.cancel();
+    await gesture.cancel(timeStamp: _now(tester));
   }
   await tester.pump();
   return touch;

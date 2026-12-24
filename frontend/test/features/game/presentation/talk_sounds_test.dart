@@ -50,7 +50,6 @@ Future<FakeAudioBackend> _sound() async {
 Future<void> _show(
   WidgetTester tester, {
   VoidCallback? onReady,
-  bool notSent = false,
   Set<Cue>? learned,
 }) => pumpSkinned(
   tester,
@@ -62,8 +61,6 @@ Future<void> _show(
       ),
       clock: Countdown.held(192),
       onReady: onReady ?? () {},
-      notSent: notSent,
-      onTryAgain: () {},
     ),
   ),
 );
@@ -230,24 +227,6 @@ void main() {
       [for (var i = 0; i < Sounds.board.length; i++) at(_keys.at(i))],
       [for (final sound in Sounds.board) 'sound_${sound.name}'],
     );
-    await _leave(tester);
-  });
-
-  testWidgets('"Not sent." is never under the strip: it shuts', (tester) async {
-    await _pump(tester);
-    await pressLikeAFinger(tester, _horn);
-    await tester.pump();
-    expect(_keys, findsWidgets);
-    await _show(tester, notSent: true);
-    await tester.pump();
-    await tester.pump();
-    expect(_keys, findsNothing);
-    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsOneWidget);
-    expect(_horn, findsNothing, reason: 'nor opened over it');
-    await _show(tester);
-    await tester.pump();
-    expect(_horn, findsOneWidget);
-    expect(_keys, findsNothing);
     await _leave(tester);
   });
 

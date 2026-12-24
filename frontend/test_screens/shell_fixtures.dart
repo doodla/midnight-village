@@ -157,12 +157,14 @@ Future<void> pumpNightLoading(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_seer'), holdMe: true);
 
 /// 06 as the window opens: nothing picked, the "You" ring (first board).
-Future<void> pumpNightBoard(WidgetTester tester, {double textScale = 1}) =>
-    _shell(
-      tester,
-      sheet.recordedMe('me_choose_prompt_seer'),
-      textScale: textScale,
-    );
+Future<ShellSetup> pumpNightBoard(
+  WidgetTester tester, {
+  double textScale = 1,
+}) => _shell(
+  tester,
+  sheet.recordedMe('me_choose_prompt_seer'),
+  textScale: textScale,
+);
 
 /// 06 on a phone with nothing to choose (Esme, the Villager): the village
 /// sleeps, "Nothing to do" quiet in the button's place.
@@ -170,10 +172,11 @@ Future<void> pumpNightSleeper(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_villager'));
 
 /// 06 with Cleo picked: "See Cleo".
-Future<void> pumpNightPicked(WidgetTester tester) async {
-  await pumpNightBoard(tester);
+Future<ShellSetup> pumpNightPicked(WidgetTester tester) async {
+  final setup = await pumpNightBoard(tester);
   await pressLikeAFinger(tester, find.text(sheet.cleo.name).last);
   await tester.pump();
+  return setup;
 }
 
 /// 06 on the Seer's phone with one center card picked: "Choose 1 more".
@@ -467,16 +470,8 @@ Future<void> pumpTalkOneLongWord(WidgetTester tester) => _shell(
 /// A name of one word as long as the server allows.
 const _longWord = 'Bartholomewfernandez';
 
-/// 08 when a ready got no answer: "Not sent." with "Try again".
-Future<void> pumpTalkNotSent(WidgetTester tester) async {
-  final setup = await pumpTalkSeer(tester, learned: Cue.values.toSet());
-  setup.failPost('/ready/');
-  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-  await setup.settle(tester);
-}
-
 /// 08 on a recorded talk [me], every cue learned.
-Future<void> pumpTalkAt(WidgetTester tester, Map<String, dynamic> me) =>
+Future<ShellSetup> pumpTalkAt(WidgetTester tester, Map<String, dynamic> me) =>
     _shell(tester, me, learned: Cue.values.toSet());
 
 /// 08 at game 8's nine-seat table, on the Drunk's phone.
@@ -584,7 +579,7 @@ Future<void> pumpTalkRail(
     ),
   };
   if (held) return pumpTalkHeldNight(tester, me);
-  return pumpTalkAt(tester, me);
+  await pumpTalkAt(tester, me);
 }
 
 // ---------------------------------------------------------------------------
@@ -673,13 +668,15 @@ Future<void> pumpVoteRestartLocked(WidgetTester tester) => _shell(
 );
 
 /// 09 at ten with long names.
-Future<void> pumpVoteTenLong(WidgetTester tester, {double textScale = 1}) =>
-    _shell(
-      tester,
-      sheet.tenLong(sheet.recordedMe('me_voting_unpicked')),
-      learned: Cue.values.toSet(),
-      textScale: textScale,
-    );
+Future<ShellSetup> pumpVoteTenLong(
+  WidgetTester tester, {
+  double textScale = 1,
+}) => _shell(
+  tester,
+  sheet.tenLong(sheet.recordedMe('me_voting_unpicked')),
+  learned: Cue.values.toSet(),
+  textScale: textScale,
+);
 
 /// 09 at ten with long names, Gus's vote given: the hourglass on the other
 /// rows; nine still to vote, this phone's player among them.
@@ -957,21 +954,6 @@ Future<void> pumpVoteWaitingSocketDown(WidgetTester tester) async {
     holdMe: true,
   );
   await goOffline(tester, setup);
-}
-
-/// 04 when "Ready" got no answer: "Not sent." with "Try again".
-Future<void> pumpYourCardNotSent(WidgetTester tester) async {
-  final setup = await _shell(
-    tester,
-    sheet.recordedMe('me_look_stage'),
-    learned: Cue.values.toSet(),
-  );
-  final hold = await holdDown(tester, find.byType(FaceDownCard));
-  await hold.up();
-  await tester.pump();
-  setup.failPost('/ready/');
-  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-  await setup.settle(tester);
 }
 
 /// 09 when a pick got no answer: "Not sent." with "Try again".

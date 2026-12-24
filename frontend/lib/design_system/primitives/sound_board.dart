@@ -28,11 +28,7 @@ import 'torn_paper.dart';
 /// nothing sent. Where this phone's sound is off, or cannot be, there is no
 /// horn: its place stays empty.
 class SoundBoard extends ConsumerStatefulWidget {
-  const SoundBoard({super.key, this.yields = false});
-
-  /// Something the player must see has come where the strip lies (the foot's
-  /// "Not sent."): an open strip shuts, and there is no horn meanwhile.
-  final bool yields;
+  const SoundBoard({super.key});
 
   /// The strip's inside, and over the button.
   static const _edge = Space.sm;
@@ -58,16 +54,6 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
     if (ref.read(learnedCuesProvider).contains(Cue.horn)) return;
     _swings = false;
     _scene = Timer(Motion.dawn, () => setState(() => _swings = true));
-  }
-
-  @override
-  void didUpdateWidget(SoundBoard old) {
-    super.didUpdateWidget(old);
-    if (!widget.yields || old.yields) return;
-    // Not while the tree is being built.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _close();
-    });
   }
 
   /// The talk is over while its screen still stands: the strip lies over
@@ -102,7 +88,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
 
   @override
   Widget build(BuildContext context) {
-    if (!Sounds.available || widget.yields) return const SizedBox.shrink();
+    if (!Sounds.available) return const SizedBox.shrink();
     return ValueListenableBuilder(
       valueListenable: Sounds.silenced,
       builder: (context, silenced, _) => silenced

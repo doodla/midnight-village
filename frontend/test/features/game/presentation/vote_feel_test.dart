@@ -30,7 +30,6 @@ import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/truncated_text.dart';
-import '../../../helpers/said.dart';
 
 // 09 choosing and giving (feel.md, "The micro-interactions"): a finger on a slip sinks it
 // the frame it lands, a pick lifts it, a vote stamps a seal on it and turns its
@@ -71,6 +70,7 @@ class _HostState extends State<_Host> {
     overrides: learnedOverrides(Cue.values.toSet()),
     child: VoteView(
       me: _me,
+      pick: _me.myVote?.choice,
       clock: Countdown.held(_seconds),
       accepts: widget.accepts,
       onPick: (choice) {
@@ -574,19 +574,21 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('no answer at all: the lock is kept as tapped, with "Not '
-        'sent." and its own "Try again" (the outbox\'s rule), and the seal '
-        'goes when the server then refuses it', (tester) async {
+    testWidgets('no answer at all: no seal, "Try again" on the button, and '
+        'the slips are choosable when the server then refuses it', (
+      tester,
+    ) async {
       final s = await picked(tester);
       s.failPost('/vote/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
+      expect(_rowSeal, findsNothing);
+      expect(_rowOf(tester, cleo).picked, isTrue);
       s.answerPost('/vote/', 'game/vote_self', status: 400);
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       await s.settle(tester);
       expectChoosable(tester);
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
       await s.close(tester);
     });
   });
