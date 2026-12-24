@@ -114,11 +114,16 @@ def note_life(game: Game, pr: PlayerRole) -> list[str]:
 
     A read counts as a socket's beat does: silent for the stale timeout, it is away,
     and its grace period starts. Written at most once a beat, so a beat is added: no
-    phone gets less than that after its last read."""
+    phone gets less than that after its last read. Not in window 1, where only the
+    Doppelganger's phone reads after its choice: a read counts there once the one
+    before has run out, whatever the card."""
     if pr.disconnected_at is None or not _no_socket_yet(game, pr):
         return []
+    now = timezone.now()
+    if game.phase == Phase.NIGHT and game.current_wave == 1 and heard_lately(pr, now):
+        return []
     beat = timedelta(seconds=presence.heartbeat_seconds())
-    away_at = timezone.now() + timedelta(seconds=presence.stale_seconds()) + beat
+    away_at = now + timedelta(seconds=presence.stale_seconds()) + beat
     if _only_read(pr) and away_at - pr.disconnected_at < beat:
         return []
     pr.disconnected_at = away_at

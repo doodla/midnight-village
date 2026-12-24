@@ -306,17 +306,21 @@ class TestAPhoneThatReadOnceAndDied:
 
 
 class TestWhenTheTableIsToldTellsNoCard:
-    def told_at(self, table: Any, held: str) -> tuple[bool, int]:
+    def told_at(
+        self, table: Any, held: str, *spare: str, **settings: Any
+    ) -> tuple[bool, int]:
         """Whether dov, dealt ``held``, had a choice to send; and when the table was
-        told he is gone. He reads at 0 and 10 s, sends it at 15 s, and is not heard
-        again; the talk opens at 20 s."""
+        told he is gone. He reads at 0 and 10 s, sends it at 15 s (the Doppelganger's
+        phone then reads for its next turn), and is not heard again; the talk opens at
+        20 s."""
         waits = "Seer" if held == "Robber" else "Robber"
         rest = ["Villager", "Villager", "Werewolf", "Werewolf", "Tanner", "Hunter"]
         if held in rest:
             rest.remove(held)
         if held == "Mason":
             rest[0] = "Mason"  # a pair, or none
-        t = table("night", (waits, *rest[:2], held, *rest[2:5]))
+        center = (*rest[2:5], *spare)[-3:]
+        t = table("night", (waits, *rest[:2], held, *center), **settings)
         t.open(*HERE)
         t.me("dov")
         t.passes(10)
@@ -335,6 +339,8 @@ class TestWhenTheTableIsToldTellsNoCard:
                 },
             )
             assert sent.status_code in (200, 201), sent.data
+        if held == "Doppelganger":
+            assert t.me("dov")["stage"] == me["stage"], "still the first window"
         t.passes(STEP)
         t.at("talk")
         while not any(t.dov in told["gone"] for told in t.told()):
@@ -345,11 +351,38 @@ class TestWhenTheTableIsToldTellsNoCard:
     def test_it_is_the_same_moment_whatever_card_the_phone_holds(
         self, table: Any
     ) -> None:
-        """Only some cards have a choice to send, so sending it says nothing."""
+        """Only some cards have a choice to send, or a read after it."""
         told = {held: self.told_at(table, held) for held in ROLE_REGISTRY}
 
         assert {chose for chose, _ in told.values()} == {True, False}
         assert len({clock for _, clock in told.values()}) == 1, told
+
+    def test_one_deck_tells_the_same_whoever_was_dealt_the_doppelganger(
+        self, table: Any
+    ) -> None:
+        length = {"night_doppelganger_window_seconds": 30}
+        hers = self.told_at(table, "Doppelganger", **length)
+        in_the_center = self.told_at(table, "Villager", "Doppelganger", **length)
+
+        assert hers[0]
+        assert not in_the_center[0]
+        assert hers[1] == in_the_center[1]
+
+    def test_a_phone_that_reads_through_a_long_first_window_is_never_gone(
+        self, table: Any
+    ) -> None:
+        t = table("night", ("Doppelganger", "Seer", "Villager", "Werewolf"))
+        t.open(*HERE)
+        t.me("dov")
+
+        for _ in range(20):
+            t.passes(BEAT)
+            assert t.gone() == []
+            t.me("dov")
+        assert t.refresh().current_wave == 1
+
+        t.passes(READER_GONE + STEP)
+        assert t.gone() == [t.dov]
 
 
 class TestAPickByAPlayerWhoWasGone:

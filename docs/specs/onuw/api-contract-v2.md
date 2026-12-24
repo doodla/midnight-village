@@ -20,7 +20,7 @@ commit.
   period, or has not opened the game that long after the deal (a phone that was connected to the
   lobby or its last game at the deal: 40 s longer, as for one that drops silently; one whose socket
   has never opened: 40 to 55 s longer, from its last read, Ready or vote; a `choose` does not count, as only some cards
-  send one), is `progress.gone` (player ids in seat order, the same on
+  send one, nor in window 1 does a read before the last one's time is up), is `progress.gone` (player ids in seat order, the same on
   every phone): leaving is seen by the whole table. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
   phone with nothing to choose (prompt `kind` `none`) sends nothing and is never waited for. Every answer has the

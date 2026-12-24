@@ -59,7 +59,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   or votes is here for now (`readiness.note_life`): its stamp moves to `ONUW_PRESENCE_STALE_SECONDS` plus one beat
   ahead (written at most once a beat), and its grace period starts there; `PlayerRole.asked["read"]` holds that
   stamp, which tells it from a drop. A night choice is no such sign: only some cards have one, and the
-  table is told who is gone. So a tool whose players open no socket sets the grace period to 0. The
+  table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
+  reads after its choice. So a tool whose players open no socket sets the grace period to 0. The
   lobby's socket is asked at the deal only: every phone closes it when the game starts.
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
