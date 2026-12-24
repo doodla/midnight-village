@@ -153,13 +153,15 @@ One card for 04, the held `NightCopy.you` and 03b (24 December 2026), the same p
 1. The name at the left, its team's tag at the right. A long name is set smaller, never cut.
 2. The act: the player's own card, large, with `NightCopy.you` on its strip (red paper for the two on the Werewolf
    team only), beside it a picture of what the role does, then `RoleCopy.tonight` (`RoleCopy.atNight` on 03b) and
-   its words. A role that sleeps has a moon and `RoleCopy.sleep` large.
+   its words. A role that sleeps has a moon and `RoleCopy.sleep`, a little larger than a heading.
 3. The Hunter's alone: `RoleCopy.vote`, a face-down card with the death ribbon on a thread from the own card.
 4. The win: one small card, and `RoleCopy.winsIf` or `RoleCopy.wins`.
 5. `RoleCopy.morning`, words only.
 
-The card is one height for every role in a game on a given phone and text size; spare room goes to the own card's art, which is
-never cropped. The cards in the center are always drawn as three. Its words are whole sentences: rule 9's 8 words
+On a given phone and text size the card is one height, and its name, headings and words one size, for every role: what the fullest
+card needs. Spare room goes to the own card's art, which is never cropped. Words never go under the reading floor: a card too
+tall for its room slides with the finger that holds it, and fades at its foot while there is more. 03b is whole at normal text
+size, its name the held card's size. The cards in the center are always drawn as three. Its words are whole sentences: rule 9's 8 words
 do not hold for them (operator, 24 December 2026), and for nothing else.
 **Only roles in the game are named** (operator, 24 December 2026). In a game (04, the held `NightCopy.you`, 03b from the
 talk's deck) a card names the Tanner or the Insomniac only when that role is in `roles_in_game`: the whole deck everybody
@@ -170,8 +172,10 @@ from the deck page, where the host is still choosing, says the whole text. The W
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
 On the held face each of them is a card with a name, whole, where the act's picture stands, and the words beside say only what
-they are. Alone: the usual words, with `NightCopy.onlyYou` where the others would stand, beside the three center cards for a
-lone Werewolf; a Minion with none: `NightCopy.noWerewolves`. The face never covers the board's title or clock.
+they are; a long name stands beside its art, on a line of its own. Nobody there: the answer is known, so nothing is asked. It is
+the first line under `RoleCopy.tonight` (`NightCopy.onlyYou`, a Minion's `NightCopy.noWerewolves`), then only what still applies,
+from the role's own words; a lone Werewolf keeps the three center cards. The Insomniac's own small card lies face down at night,
+where a face would read as what she saw. The face never covers the board's title or clock.
 On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands over its name, and what she saw or did takes
 the place of tonight's words. A copied Drunk and a copied Insomniac have a morning of their own
 (`RoleCopy.copiedDrunkMorning`, `RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
