@@ -92,6 +92,10 @@ compares a change with the branch it was built on, never as it is now (`tool/cha
 only for what that change did. What cannot be made so (two changes that break each other's code) is caught by the
 branch's own run after each merge, and on main said in one issue, "main is red" (`tool/main_red.py`).
 
+**A release may trust checks that already ran, never its own word.** What lets a merge go live before main
+repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
+checks, builds or releases the game always waits for main: it could vouch for itself.
+
 ## Adding a check
 
 A check every agent runs into costs every agent, so a new one is accepted only when it:
