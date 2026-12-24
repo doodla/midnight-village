@@ -48,8 +48,8 @@ enum BoardPaper {
 /// A player's card pinned on the board: the name (when there is one), the
 /// portrait in a 4:3 window showing the whole face with headroom, the role on
 /// a tab of paper glued over the portrait's foot and the card's own. A card far
-/// from the light is a little darker; one that is [raised] (hanged) casts a
-/// bigger shadow. Plain, it is the words alone.
+/// from the light is a little darker, unless it stands [inLight]; one that is
+/// [raised] (hanged) casts a bigger shadow. Plain, it is the words alone.
 class BoardCard extends StatelessWidget {
   const BoardCard({
     super.key,
@@ -62,6 +62,7 @@ class BoardCard extends StatelessWidget {
     required this.rect,
     this.angle = 0,
     this.raised = false,
+    this.inLight = false,
     this.stripHeight = defaultStripHeight,
     this.headerHeight = defaultHeaderHeight,
     this.semantics,
@@ -101,6 +102,9 @@ class BoardCard extends StatelessWidget {
   /// Tilted this much, in radians, about its centre.
   final double angle;
   final bool raised;
+
+  /// Not darkened by its distance from the light.
+  final bool inLight;
 
   /// How tall the strip across the portrait's foot and the name's header are.
   final double stripHeight;
@@ -173,11 +177,16 @@ class BoardCard extends StatelessWidget {
         ? elevation.boxShadowsLeaning(lean)
         : paperShadows(light, rect, elevation);
     final loser = paper == BoardPaper.loser || paper == BoardPaper.werewolfLost;
+    final cut = window ?? Size(portraitWidth, portraitWidth * 3 / 4);
+    final art = context.roleArt(role);
     Widget portrait =
         picture ??
         ArtPicture(
-          context.roleArt(role),
-          focus: portraitFocus,
+          art,
+          // Each of the Werewolf's portraits has its face at its own height.
+          focus: role == RoleId.werewolf
+              ? art.focusRound(WerewolfPortraitScope.of(context).face, cut)
+              : portraitFocus,
           decodeAt: decodeAt,
         );
     if (loser) {
@@ -196,7 +205,7 @@ class BoardCard extends StatelessWidget {
     // No portrait (a name-only card): the words stand on the paper itself.
     final nameOnly = portraitWidth <= 0;
     final opening = SizedBox.fromSize(
-      size: window ?? Size(portraitWidth, portraitWidth * 3 / 4),
+      size: cut,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
         child: portrait,
@@ -270,7 +279,7 @@ class BoardCard extends StatelessWidget {
         ),
       ),
     );
-    final lit = light == null
+    final lit = light == null || inLight
         ? body
         : ColorFiltered(
             colorFilter: light.dimFilter(rect, parts.boardShade),
