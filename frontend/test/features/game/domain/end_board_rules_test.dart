@@ -25,6 +25,7 @@ EndCard _card(
   bool hanged = false,
   bool pick = false,
   int votes = 0,
+  double tag = 24,
 }) {
   final rect = Rect.fromLTRB(0, top, 90, bottom);
   return EndCard(
@@ -52,7 +53,7 @@ EndCard _card(
           voterId: i,
           name: 'Voter $i',
           token: null,
-          rect: Rect.fromLTWH(0, bottom + 24.0 * i, 80, 24),
+          rect: Rect.fromLTWH(0, bottom + tag * i, 80, tag),
         ),
     ],
     pin: null,
@@ -106,9 +107,13 @@ void main() {
         _card(3, 150, 200, hanged: true, votes: 5),
       ];
       final at = openingOf(cards, null, view, 500);
-      // The first vote whole, no more than its top; the second would cost the
-      // pick's card.
-      expect(at, closeTo(cards[2].tags.first.rect.bottom - 146, 0.001));
+      // The first vote whole and a third of the second, no more; the second
+      // whole would cost the pick's card.
+      final second = cards[2].tags[1].rect;
+      expect(
+        at,
+        closeTo(second.top + second.height * EndMetrics.tagShows - 146, 0.001),
+      );
       expect(at, lessThanOrEqualTo(cards[1].leaned.top));
       expect(
         cards[2].tags[1].rect.bottom - 146,
@@ -116,13 +121,28 @@ void main() {
       );
     });
 
-    test('the hanged card is whole though not even a cut tag fits', () {
+    test('the hanged card is whole over a third of its first tag, with no '
+        'air left for either', () {
       final cards = [
         _card(1, 0, 60),
         _card(2, 150, 280, hanged: true, votes: 2),
       ];
       final at = openingOf(cards, null, view, 500);
-      expect(at, 280 + EndMetrics.clear - 146);
+      expect(at, 280 + 24 * EndMetrics.tagShows - 146);
+      expect(at, lessThanOrEqualTo(cards[1].leaned.top));
+    });
+
+    test('the hanged card is whole though not even a cut tag fits', () {
+      final cards = [
+        _card(1, 0, 60),
+        _card(2, 150, 282, hanged: true, votes: 2, tag: 48),
+      ];
+      final at = openingOf(cards, null, view, 500);
+      expect(at, 282 + EndMetrics.clear - 146);
+      expect(
+        282 + 48 * EndMetrics.tagShows - 146,
+        greaterThan(cards[1].leaned.top),
+      );
     });
   });
 

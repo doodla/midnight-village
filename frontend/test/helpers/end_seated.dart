@@ -163,8 +163,8 @@ Map<String, dynamic> votedEnd(
   );
 }
 
-/// The seven at the table where the fault was seen: four votes hang Bea, three
-/// go to no one; Bea and Cal hold each other's card, and the Werewolves win.
+/// Seven: four votes hang Bea, three go to no one; Bea and Cal hold each
+/// other's card, and the Werewolves win.
 Map<String, dynamic> endSevenFourAndThree() =>
     votedEnd(7, votes: [1, null, 1, 1, 1, null, null], hanged: [1], took: true);
 

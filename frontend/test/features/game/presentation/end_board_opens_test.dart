@@ -47,7 +47,6 @@ Map<String, dynamic> _longestNames() =>
 void main() {
   setUpAll(loadAppFonts);
 
-  /// Every table of [sizes] as it opens on [screen], for the host and a guest.
   Future<void> eachOpened(
     WidgetTester tester,
     Iterable<int> sizes,
@@ -100,15 +99,19 @@ void main() {
 
   testWidgets('the tables of six, seven and eight where names or votes were '
       'hidden open with every card whole at $_tall, for the host and a '
-      'guest, and only the votes no name has room for under the foot', (
-    tester,
-  ) async {
+      'guest, and only the votes under the foot, or cut by it, that a name or '
+      'that cut needs the room of', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = _tall;
     addTearDown(tester.view.reset);
     for (final (name, results, players, votes) in [
       ('6 four and two', endSixFourAndTwo(), 6, <String>[]),
-      ('7 four and three', endSevenFourAndThree(), 7, ['Eve for Bea']),
+      (
+        '7 four and three',
+        endSevenFourAndThree(),
+        7,
+        ['Dan for Bea', 'Eve for Bea'],
+      ),
       ('7 six votes', endSevenSixVotes(), 7, <String>[]),
       ('7 six for no one', endSevenNoOne(), 7, <String>[]),
       (
@@ -138,6 +141,44 @@ void main() {
         expect(votesOutOfView(plan), votes, reason: why);
       }
     }
+  });
+
+  testWidgets('where cards are out of view above the roof or under the foot, '
+      'the edge of one shows there, and a strand of votes that runs on ends '
+      'in a tag cut: more that way, at the cost of a vote where it must', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var hiding = 0;
+    for (final (n, screen, scale) in [
+      (10, _tall, 1.0),
+      (8, _tall, 1.3),
+      (8, _tall, 1.0),
+      (8, _low, 1.0),
+      (10, _low, 1.0),
+    ]) {
+      tester.view.physicalSize = screen;
+      for (final table in ['one-hanged', 'one-hanged-moved']) {
+        for (final host in [true, false]) {
+          final why = '$n $table, ${host ? 'host' : 'guest'}, $screen x$scale';
+          await tester.pumpWidget(const SizedBox());
+          await pumpEndBoardOn(
+            tester,
+            seatedEnds(n)[table]!,
+            viewer: host ? 0 : n - 1,
+            host: host,
+            scale: scale,
+          );
+          final plan = drawnPlan(tester);
+          if (cardsOutOfView(plan).isNotEmpty) hiding++;
+          expect(bareEnds(plan), isEmpty, reason: why);
+          expect(bareStrands(plan), isEmpty, reason: why);
+          expect(namesCut(plan), isEmpty, reason: why);
+        }
+      }
+    }
+    expect(hiding, 15, reason: 'the others have every card in view');
   });
 
   testWidgets('who starts the next game costs the board no height at $_tall: '

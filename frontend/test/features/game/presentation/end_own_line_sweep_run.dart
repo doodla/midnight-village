@@ -90,9 +90,9 @@ Set<String> _hangedSeen(EndBoardPlan plan) {
 }
 
 /// Whether every opening of [plan] that shows a vote on [who] whole hides a
-/// name it now shows, cuts through one, or cuts a hanged player's card: rule 9
-/// has the votes give way.
-bool _votesCostAName(EndBoardPlan plan, String who) {
+/// name it now shows, cuts through one, cuts a hanged player's card, or leaves
+/// more [unsaid] at the ends: rule 9 has the votes give way.
+bool _votesCostMore(EndBoardPlan plan, String who) {
   final seen = plan.viewHeight - EndMetrics.lip;
   bool whole(double s, Rect r) => r.top >= s && r.bottom <= s + seen;
   final kept = [
@@ -103,6 +103,7 @@ bool _votesCostAName(EndBoardPlan plan, String who) {
   ];
   final tags = plan.cards.firstWhere((c) => c.hanged && c.name == who).tags;
   final most = plan.boardHeight - plan.viewHeight;
+  final bare = unsaid(plan);
   final shown = [
     for (var s = 0.0; s < most; s += 0.25) s,
     most,
@@ -110,6 +111,7 @@ bool _votesCostAName(EndBoardPlan plan, String who) {
   return shown.every(
     (s) =>
         kept.any((r) => !whole(s, r)) ||
+        unsaid(plan, at: s) > bare ||
         plan.cards.any(
           (c) => [
             s,
@@ -135,8 +137,9 @@ void runEndOwnLineSweep(int part) {
         testWidgets(
           '$size at text $scale, $who: the line is whole and in view on '
           'every recorded game, and hides nothing of the hanged but votes a '
-          'name needs the room of; their cards are whole, and votes that do '
-          'not fit are cut by the foot, never out of sight',
+          'name, or the cut edge of what an end hides, needs the room of; '
+          'their cards are whole, and votes that do not fit are cut by the '
+          'foot, never out of sight',
           (tester) async {
             onPhone(tester, size);
             final cut = <String>{}, outOfSight = <String>{};
@@ -182,12 +185,12 @@ void runEndOwnLineSweep(int part) {
                 for (final what in gone) {
                   expect(what, startsWith(_votesOn), reason: why);
                   expect(
-                    _votesCostAName(
+                    _votesCostMore(
                       drawnPlan(tester),
                       what.substring(_votesOn.length),
                     ),
                     isTrue,
-                    reason: '$why: $what would hide no name',
+                    reason: '$why: $what would hide no name and no cut edge',
                   );
                 }
                 cut.addAll(

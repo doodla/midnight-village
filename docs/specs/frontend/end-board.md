@@ -81,6 +81,9 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    way first; then the votes win, then the hanged cards. **No edge cuts through a name:** a card cut under its name,
    at the top edge or the foot, says there is more. Votes that do not fit under a whole hanged card are cut by the
    foot, at least a third of each first tag in view (`EndMetrics.tagShows`): a clean edge would look like the end.
+   An end that hides a card shows the edge of one (`EndMetrics.cutLeast`), then a strand of votes that runs past an end
+   shows a tag cut there (`EndMetrics.tagShows`), before any whole vote but never at the cost of a name or of a hanged
+   card.
    A guest's slip costs the board no height: it stands between the buttons, or on a phone low for its text size
    (`EndMetrics.lowPhone`) beside "What happened"; on its own row only where its words fit neither. It keeps the room
    of the longest name at the table, so nothing moves when another player becomes the host.

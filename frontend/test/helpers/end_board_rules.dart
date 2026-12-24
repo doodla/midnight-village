@@ -159,7 +159,10 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 /// scrolls and can show every player's name with the hanged's cards and the top
 /// of their votes does: with the most of the votes whole that any such opening
 /// has, then the most cards, then the clear air at the edges, and as high as
-/// that allows. Else it shows whole, above the foot's lip, the most of this
+/// that allows. An end that hides a card shows the edge of one ([bareEnds]),
+/// then a strand that runs past an end shows a tag cut there ([bareStrands]),
+/// whatever votes that costs, wherever no name in view and no hanged card is
+/// lost for it. Else it shows whole, above the foot's lip, the most of this
 /// list that some opening can: the hanged with what hangs on them, the living
 /// Werewolves and your card; the same without your card; with fewer of the
 /// Werewolves (those nearest the hanged stay) and your card, then without it;
@@ -234,8 +237,16 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final first = plan.cards.map((c) => c.nameRect.top).reduce(math.min);
   final cut = top <= first || cutAt(top);
   final hanged = plan.cards.where((c) => c.hanged).toList();
+  final bare = unsaid(plan);
   if (hanged.isEmpty) {
     expect(top, lessThanOrEqualTo(first), reason: name);
+    for (final s in [for (var s = 0.0; s < first; s += 0.25) s, first]) {
+      expect(
+        s > most || !wholeNames(s) || unsaid(plan, at: s) >= bare,
+        isTrue,
+        reason: '$name: at $s more ends say they hide something than at $top',
+      );
+    }
     return;
   }
   final voted = hanged.where((c) => !c.pickedByHunter);
@@ -279,6 +290,13 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     final shown = whole(top, all, slack: 0.02);
     for (final s in open) {
       final (t, c) = (whole(s, votes), whole(s, all));
+      final bareThere = unsaid(plan, at: s);
+      expect(
+        bareThere,
+        greaterThanOrEqualTo(bare),
+        reason: '$name: at $s more ends say they hide something than at $top',
+      );
+      if (bareThere > bare) continue;
       expect(
         t < told || t == told && c <= shown,
         isTrue,
@@ -301,16 +319,21 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     }
     return;
   }
-  // No opening shows a vote more and still all of these that it shows.
+  // No opening that still shows all of these leaves less unsaid at its ends,
+  // nor as little with a vote more.
   final kept = [
     for (final r in everyName)
       if (whole(top, [r], slack: 0.02) == 1) r,
   ];
   for (final s in [for (var s = 0.0; s < most; s += 0.25) s, most]) {
+    if (!wholeNames(s) || whole(s, kept) < kept.length) continue;
+    final bareThere = unsaid(plan, at: s);
     expect(
-      whole(s, votes) <= told || !wholeNames(s) || whole(s, kept) < kept.length,
+      bareThere > bare || bareThere == bare && whole(s, votes) <= told,
       isTrue,
-      reason: '$name: at $s it shows more votes and hides no name (at $top)',
+      reason:
+          '$name: at $s it shows ${whole(s, votes)} votes and leaves '
+          '$bareThere unsaid, and it opens at $top with $told and $bare',
     );
   }
   final you = plan.cards.firstWhere((c) => c.you);
@@ -355,10 +378,22 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     final withCut = showing(boxes).isNotEmpty;
     final ways = showing(boxes, uncut: !withCut);
     if (ways.isEmpty || !withCut && !uncut) continue;
-    // The air and the eave's cut give way to a vote more, and to nothing else.
+    // A way to show it whole is worse where it hides a name in view here, else
+    // leaves more unsaid at the ends, else shows fewer votes.
+    bool worse(double s) {
+      final there = unsaid(plan, at: s);
+      return whole(s, kept) < kept.length ||
+          there > bare ||
+          there == bare && whole(s, votes, slack: 0.02) < told;
+    }
+
+    // To say more at an end it need not be whole; there whole cards come before
+    // the air. To a vote more only the air and the eave's cut give way.
+    final says = ways.any((s) => unsaid(plan, at: s) > bare);
+    if (says && ways.every(worse)) return;
+    final shown = whole(top, all, slack: 0.02);
     final gained = ways.every(
-      (s) =>
-          whole(s, votes, slack: 0.02) < told || whole(s, kept) < kept.length,
+      (s) => worse(s) || says && whole(s, all, slack: 0.02) < shown,
     );
     expect(
       boxes.every(
@@ -423,6 +458,56 @@ List<String> votesOutOfSight(EndBoardPlan plan) {
 (double, double) _window(EndBoardPlan plan) =>
     (plan.initialScroll, plan.initialScroll + plan.viewHeight - EndMetrics.lip);
 
+/// The ends of the board, roof and foot, that hide a card and show no edge of
+/// one: none cut there with [EndMetrics.cutLeast] of it out of view, or it looks
+/// whole, and as much in view. [at]: were it scrolled there; null: as [plan]
+/// opens.
+List<String> bareEnds(EndBoardPlan plan, {double? at}) {
+  const least = EndMetrics.cutLeast - 0.01;
+  final top = at ?? plan.initialScroll;
+  final foot = top + plan.viewHeight - EndMetrics.lip;
+  final above = plan.cards.where((c) => c.leaned.top <= top - least);
+  final below = plan.cards.where((c) => c.leaned.bottom >= foot + least);
+  return [
+    if (above.isNotEmpty && above.every((c) => c.leaned.bottom < top + least))
+      'roof',
+    if (below.isNotEmpty && below.every((c) => c.leaned.top > foot - least))
+      'foot',
+  ];
+}
+
+/// The strands of votes that run past the roof or the foot and show no tag cut
+/// there, [EndMetrics.tagShows] of it in view and as much out of view: a clean
+/// end, as if there were no more. A strand whose card the foot cuts or hides
+/// says so by its card, and one wholly above the roof says nothing. [at]: as in
+/// [bareEnds].
+List<String> bareStrands(EndBoardPlan plan, {double? at}) {
+  final top = at ?? plan.initialScroll;
+  final foot = top + plan.viewHeight - EndMetrics.lip;
+  double least(Rect r) => r.height * EndMetrics.tagShows - 0.01;
+  bool above(Rect r) => r.top <= top - least(r);
+  bool below(Rect r) => r.bottom >= foot + least(r);
+  return [
+    for (final c in plan.cards)
+      if (c.tags.map((t) => t.rect) case final tags) ...[
+        if (tags.any(above) &&
+            !tags.every(above) &&
+            !tags.any((r) => above(r) && r.bottom >= top + least(r)))
+          '${c.name}, roof',
+        if (tags.any(below) &&
+            c.leaned.bottom < foot + EndMetrics.cutLeast - 0.01 &&
+            !tags.any((r) => below(r) && r.top <= foot - least(r)))
+          '${c.name}, foot',
+      ],
+  ];
+}
+
+/// How much [plan] hides at its ends and does not say so: any one of
+/// [bareEnds] counts for more than all [bareStrands]. [at]: as in [bareEnds].
+int unsaid(EndBoardPlan plan, {double? at}) =>
+    bareEnds(plan, at: at).length * (2 * plan.cards.length + 1) +
+    bareStrands(plan, at: at).length;
+
 /// The cards not whole as [plan] opens (the name, the picture, the role).
 List<String> cardsOutOfView(EndBoardPlan plan) {
   final (top, foot) = _window(plan);
@@ -432,7 +517,6 @@ List<String> cardsOutOfView(EndBoardPlan plan) {
   ];
 }
 
-/// The votes not whole as [plan] opens: who voted, and for whom.
 List<String> votesOutOfView(EndBoardPlan plan) {
   final (top, foot) = _window(plan);
   return [
@@ -442,7 +526,6 @@ List<String> votesOutOfView(EndBoardPlan plan) {
   ];
 }
 
-/// The names the roof or the foot cuts through as [plan] opens.
 List<String> namesCut(EndBoardPlan plan) {
   final (top, foot) = _window(plan);
   bool across(Rect name, double edge) =>

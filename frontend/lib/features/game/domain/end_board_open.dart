@@ -12,19 +12,22 @@ import 'end_board_metrics.dart';
 /// eave cuts a card, at least [EndMetrics.cutLeast] of it showing, as the lip
 /// cuts one below: more above. Neither edge ever cuts through a name. Where
 /// every player's name can be in view with the hanged's cards and the top of
-/// each one's first vote tag, it opens so, on the most of their votes (then
-/// cards, then clear air at the edges), the highest of equals: no wish below
-/// hides a name. Else, within the eave's cut, the most it can show whole above
-/// the foot's lip: the hanged with what hangs on them, the living Werewolves
-/// and the viewer's own card; else without the viewer's; else with fewer of the
-/// Werewolves (the nearest the hanged stay), then none; else the hanged's
-/// cards, the foot cutting the first vote tag on each with
+/// each one's first vote tag, it opens so, an edge of a card at each end that
+/// hides one, a tag cut where a strand of votes runs past an end, on the most
+/// of their votes (then cards, then clear air at the edges), the highest of
+/// equals: no wish below hides a name. Else, within the eave's cut, the most it
+/// can show whole above the foot's lip: the hanged with what hangs on them, the
+/// living Werewolves and the viewer's own card; else without the viewer's; else
+/// with fewer of the Werewolves (the nearest the hanged stay), then none; else
+/// the hanged's cards, the foot cutting the first vote tag on each with
 /// [EndMetrics.tagShows] of it in view; else the hanged's cards alone; else the
 /// same of the vote's dead (the Hunter's pick further down). The votes, whole
 /// or cut, and then the cards show even where no card can be cut at the eave
-/// for them; the pick's card gives way to whole votes there. 0 when they are in
-/// view at the top. A null [viewerId]: the hanged alone, the same on every
-/// phone.
+/// for them; the pick's card gives way to whole votes there. The edge of a card
+/// at an end that hides one, then a tag cut where votes run on, then one more
+/// vote whole, outweighs all of these but the names and the hanged's cards they
+/// show. 0 when they are in view at the top. A null [viewerId]: the hanged
+/// alone, the same on every phone.
 double openingOf(
   List<EndCard> cards,
   int? viewerId,
@@ -57,9 +60,65 @@ double openingOf(
         .firstOrNull;
   }
 
+  final whole = [for (final c in cards) c.leaned];
+  final strands = [
+    for (final c in cards) (c.leaned, [for (final t in c.tags) t.rect]),
+  ];
+  double cut(Rect _) => EndMetrics.cutLeast;
+  double cutTag(Rect tag) => tag.height * EndMetrics.tagShows;
+  // What the eave and the foot hide at [s] and do not say: the ends that hide a
+  // card and show no edge of one (a cut with less than [EndMetrics.cutLeast]
+  // gone looks whole), any of which counts for more than all the strands of
+  // votes that run past an end and show no tag cut there.
+  int unsaid(double s) {
+    final foot = s + seen;
+    // [boxes] go on past the eave, or the foot, and none is cut there.
+    bool eave(List<Rect> boxes, double Function(Rect) least) {
+      final out = boxes.where((r) => r.top <= s - least(r) + 0.01);
+      return out.isNotEmpty && out.every((r) => r.bottom < s + least(r) - 0.01);
+    }
+
+    bool under(List<Rect> boxes, double Function(Rect) least) {
+      final out = boxes.where((r) => r.bottom >= foot + least(r) - 0.01);
+      return out.isNotEmpty && out.every((r) => r.top > foot - least(r) + 0.01);
+    }
+
+    final bare = [
+      for (final (card, tags) in strands) ...[
+        eave(tags, cutTag) && tags.any((r) => r.top > s - cutTag(r) + 0.01),
+        // A card cut or hidden by the foot says so itself.
+        under(tags, cutTag) && !(card.bottom >= foot + cut(card) - 0.01),
+      ],
+    ].where((b) => b).length;
+    final ends = [eave(whole, cut), under(whole, cut)].where((b) => b).length;
+    return ends * (2 * cards.length + 1) + bare;
+  }
+
+  // The scrolls at which a name, a card or a tag comes to be cut at an end, or
+  // no longer is.
+  final turns = [
+    for (final n in names)
+      for (final e in [n.top, n.bottom]) ...[e, e - seen],
+    for (final (card, tags) in strands)
+      for (final (r, least) in [
+        (card, cut(card)),
+        for (final t in tags) (t, cutTag(t)),
+      ])
+        for (final e in [r.top + least, r.bottom - least]) ...[e, e - seen],
+  ];
   // No scroll up to this one takes a name out of view at the eave.
   final unhidden = cards.map((c) => c.nameRect.top).fold(most, math.min);
-  if (hanged.isEmpty) return wholeNames(0, unhidden) ?? 0;
+  if (hanged.isEmpty) {
+    final open = [
+      0.0,
+      unhidden,
+      for (final s in turns)
+        if (s > 0 && s < unhidden) s,
+    ].where((s) => !cutsName(s)).toList()..sort();
+    if (open.isEmpty) return 0;
+    final least = open.map(unsaid).reduce(math.min);
+    return open.firstWhere((s) => unsaid(s) == least);
+  }
   // The scrolls that show [boxes] whole: from [lo] to [hi].
   ({double lo, double hi}) range(Iterable<Rect> boxes) => (
     lo:
@@ -113,11 +172,11 @@ double openingOf(
       if (!c.noOne) c.nameRect,
   ];
   final votes = [for (final c in hanged) ...c.tags.map((t) => t.rect)];
-  final whole = [for (final c in cards) c.leaned];
   bool shows(double s, Rect r, [double air = 0]) =>
       r.top - air >= s - 0.01 && r.bottom + air <= s + seen + 0.01;
   // Of the openings that show all [musts] and cut no name, the one with the
-  // most votes whole, then cards, then air at the edges; the highest of equals.
+  // least [unsaid], then the most votes whole, then cards, then air at the
+  // edges; the highest of equals.
   double? mostVotes(List<Rect> musts) {
     List<double>? best;
     for (final s in <double>{
@@ -128,10 +187,12 @@ double openingOf(
           r.top - air,
           r.bottom + air - seen,
         ],
+      ...turns,
     }) {
       if (s < 0 || s > most || cutsName(s)) continue;
       if (!musts.every((r) => shows(s, r))) continue;
       final score = [
+        -unsaid(s).toDouble(),
         votes.where((r) => shows(s, r)).length.toDouble(),
         whole.where((r) => shows(s, r)).length.toDouble(),
         musts.every((r) => shows(s, r, EndMetrics.clear)) ? 1.0 : 0.0,
@@ -148,15 +209,17 @@ double openingOf(
   }
 
   if (mostVotes(musts) case final s?) return s;
-  // Where not every name fits: the wish at [at], unless a vote more can be
-  // whole without hiding a name it shows.
+  // Where not every name fits: the wish at [at], unless less can be [unsaid],
+  // or as little and a vote more be whole, without hiding a name it shows.
   double settled(double at) {
     int told(double s) => votes.where((r) => shows(s, r)).length;
     final more = mostVotes([
       for (final r in musts)
         if (shows(at, r)) r,
     ]);
-    return more != null && told(more) > told(at) ? more : at;
+    if (more == null) return at;
+    final said = unsaid(at) - unsaid(more);
+    return said > 0 || said == 0 && told(more) > told(at) ? more : at;
   }
 
   // What to show, most first; [uncut]: even with no card cut at the eave. The
