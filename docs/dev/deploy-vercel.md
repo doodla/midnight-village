@@ -228,8 +228,8 @@ back (GitHub and the Bash guard refuse it).
 "Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge every 3 hours, moving nothing
 (GitHub starts about half). It fails twice, 2 minutes apart: one issue, "the live game may be down", names the part;
 still down at the next watch, or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
-Failed once: a line on the closed issue "live watch: hiccups". Cost: Neon awake about 7 minutes and five guest rows
-a run; if Neon's hours run short, go back to every 6. It does not prove the phone's side of an event, the game
+Failed once: a line on the closed issue "live watch: hiccups". Cost: five guest rows and Neon awake about 7 minutes
+a run (7 of its 100 free hours a month); if short, every 6. It does not prove the phone's side of an event, the game
 socket, queue timers or a night action.
 
 ## Seeing the live app (observability)
