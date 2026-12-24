@@ -31,3 +31,4 @@ footer{border-top:1.5px solid #cfc6ad;padding-top:8px}
 .big .card,.big.small .card{height:auto;grid-template-rows:none}
 .por{align-self:start}.act{height:222px}.small .act{height:136px}.big .act{height:auto}
 .small .card{height:414px;grid-template-rows:32px 154px 1fr auto}.small .act{height:148px;grid-template-rows:62px 1fr}.big .card,.big.small .card{height:auto;grid-template-rows:none}.big .act,.big.small .act{height:auto;grid-template-rows:auto auto}
+.card{height:568px}.small .card{height:414px}.big .card,.big.small .card{height:auto}

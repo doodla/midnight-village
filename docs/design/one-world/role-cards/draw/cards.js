@@ -10,7 +10,7 @@ const center=(face)=>`<i class="three">${[0,1,2].map(()=>c(null,'',{k:'s'})).joi
 
 const pl=(r,o)=>c(r,'Player',o),dead={dead:1};
 const V=[pl('werewolf',dead),'You win if','A Werewolf dies. Or nobody dies, if no player is a Werewolf.'];
-const M='Someone may swap your card. Then you win as your new card. Nobody tells you.';
+const M='Someone may swap your card. Then you are your new card, and win as it does. Nobody tells you.';
 const NB='You sleep. You see nothing.',moon='<i class="moon"></i>',me=(r,o)=>c(r,'You',o);
 const thread='<s class="thread"><svg viewBox="0 0 34 26"><path d="M0 8C10 30 20 -6 34 14" fill="none" stroke="#14172f" stroke-width="2"/></svg></s>';
 const ANY='It may be Village, Werewolf or Tanner.';
@@ -26,6 +26,6 @@ const D={
  troublemaker:['Village',pl(null)+swap+pl(null),'You may swap the cards of 2 other players. You don\'t see them.',V,M],
  robber:['Village',swap+pl('werewolf'),'You may swap cards with a player. Then you see your new card.',[me('werewolf'),'You win','As the card you end with wins. '+ANY],'You are the card you took, if you took one. Someone may swap it again. Nobody tells you.'],
  insomniac:['Village',look+c('werewolf','Now'),'You wake last and look at your own card. Has it been swapped?',V,'You win as the card you saw. It won\'t change again.'],
- doppelganger:['Copies',look+pl('seer'),'Look at 1 player\'s card. You become that role and do tonight what it does.',[me('seer'),'You win','As that role wins. Your phone shows you its card, with all it does.'],'Someone may swap your card. Then you win as your new card. Nobody tells you, unless you copied the Insomniac.'],
+ doppelganger:['Copies',look+pl('seer'),'Look at 1 player\'s card. You become that role and do tonight what it does.',[me('seer'),'You win','As that role wins. Your phone shows you its card, with all it does.'],'Someone may swap your card. Then you are your new card, and win as it does. Nobody tells you, unless you copied the Insomniac.'],
 };
 function card(r){const d=D[r],w=d[3];return `<section class="card"><header><h1 class="${r.length>10?'long':''}">${R[r]}</h1><span class="tag ${d[0][0]=='W'?'red':''}">${d[0]}</span></header><div class="act"><b class="por ${RED.includes(r)?'red':''}"><u>You</u><i style="background-image:url(a/${r}.webp)"></i></b><div class="to ${r}">${d[1]}</div><div class="say"><h2>Tonight</h2><p>${d[2]}</p></div></div><div class="win"><div class="p">${w[0]}</div><div class="say"><h2>${w[1]}</h2>${w.slice(2).map(t=>`<p>${t}</p>`).join('')}</div></div><footer><h2>By morning</h2><p>${d[4]}</p></footer></section>`}
