@@ -132,6 +132,14 @@ class EndCard {
     header,
   );
 
+  /// The name's line, less its air: an edge across this cuts the name.
+  Rect get nameSet => Rect.fromLTRB(
+    rect.left,
+    rect.top + EndMetrics.nameAir,
+    rect.right,
+    rect.top + header - EndMetrics.nameAir,
+  );
+
   Rect get portrait => Rect.fromLTWH(
     rect.left + (rect.width - portraitWidth) / 2,
     rect.top + header,

@@ -11,8 +11,6 @@ import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
-import '../../../../design_system/primitives/death_mark.dart';
-import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
@@ -20,22 +18,24 @@ import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import '../../domain/own_line.dart';
 
+import 'end_marked_again.dart';
+import 'end_next_host.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
 import 'end_reveal.dart';
 import 'end_words.dart';
 
-// The foot of the end board, on the cobbles, under the board's window: what
-// the night did to this player's own card, on one line (`EndOwnLine`); "What
+// The foot of the end board, on the cobbles, under the board's window: what the
+// night did to this player's own card, on one line (`EndOwnLine`); "What
 // happened" and the three cards nobody held on a row; then "Leave" and "Play
 // again" on every phone, Play again the amber plaque (a guest's sets their
-// mark, and once set lies as a tag of paper that clears it), a guest's with
-// who starts the next game on a slip above them. Its rows are as tall as what
-// is in them, measured at the phone's text size, and its air is less on a short
-// phone; the board's window is what is left above it, and where that is too
-// low the slip shares the row of "What happened". Its torn lip lies over
-// the board's foot.
+// mark, and once set lies as a tag of paper that clears it), a guest's with who
+// starts the next game on a slip between the two, or above them where the three
+// do not fit. Its rows are as tall as what is in them, measured at the phone's
+// text size, and its air is less on a short phone; the board's window is what
+// is left above it, and where that is too low the slip shares the row of "What
+// happened". Its torn lip lies over the board's foot.
 
 /// The middle cards' portrait, the least a middle card is wide, and the paper
 /// beside its role's tab (the tab is the role and 5 each side).
@@ -60,6 +60,7 @@ class EndFootBand extends StatelessWidget {
   const EndFootBand({
     super.key,
     required this.foot,
+    this.nextHosts = const [],
     required this.centre,
     required this.screenHeight,
     this.own,
@@ -75,6 +76,9 @@ class EndFootBand extends StatelessWidget {
   });
 
   final EndFoot foot;
+
+  /// Who may come to host: the slip keeps room for any of them.
+  final List<String> nextHosts;
   final List<RoleId> centre;
   final double screenHeight;
 
@@ -190,6 +194,8 @@ class EndFootBand extends StatelessWidget {
   /// slip, then the buttons. "What happened" stands at the left of the cards
   /// when it fits there (on two lines if that makes it fit), else under them;
   /// there, on a low phone ([EndMetrics.lowPhone]), the slip stands beside it.
+  /// Elsewhere the slip stands between the buttons, where it costs no height,
+  /// or on a row of its own.
   Widget _rows(BuildContext context, double width, double between) {
     final cards = _MiddleCards(roles: centre);
     // While the night plays the same scrap leads back to the result: as wide
@@ -216,6 +222,9 @@ class EndFootBand extends StatelessWidget {
           screenHeight,
           MediaQuery.textScalerOf(context).scale(1),
         );
+    final narrow = slip == null || paired
+        ? null
+        : NextHostSlip.between(EndWords.of(context), _names, width);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,11 +254,19 @@ class EndFootBand extends StatelessWidget {
           ),
         ],
         SizedBox(height: between),
-        if (slip != null && !paired) ...[
+        if (slip != null && !paired && narrow == null) ...[
           EndRead.foot.part(slip),
           SizedBox(height: between),
         ],
-        EndRead.foot.part(foot.host ? _hostRow() : _guestRow()),
+        EndRead.foot.part(
+          foot.host
+              ? _hostRow()
+              : _guestRow(
+                  narrow == null || foot.hostName == null
+                      ? null
+                      : _slip(width: narrow),
+                ),
+        ),
       ],
     );
   }
@@ -267,11 +284,17 @@ class EndFootBand extends StatelessWidget {
   /// "Leave", then "Play again" across the rest of the row: amber, and for a
   /// guest who has marked it, the tag of paper. While Leave is on its way it
   /// stays as it is (the screen takes no second request).
-  Widget _row(Widget playAgain) => Row(
+  Widget _row(Widget playAgain, {Widget? between}) => Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: [
       _leave(),
-      const SizedBox(width: Space.md),
+      if (between == null)
+        const SizedBox(width: Space.md)
+      else ...[
+        const SizedBox(width: Space.sm),
+        between,
+        const SizedBox(width: Space.sm),
+      ],
       Expanded(child: playAgain),
     ],
   );
@@ -285,41 +308,32 @@ class EndFootBand extends StatelessWidget {
     ),
   );
 
-  Widget _guestRow() {
+  Widget _guestRow(Widget? slip) {
     final mark = onMark ?? () {};
     return _row(
       marked
-          ? _MarkedAgain(onTap: mark)
+          ? MarkedAgain(onTap: mark)
           : PrimaryButton(
               label: EndCopy.playAgain,
               onPressed: mark,
               size: ButtonSize.large,
             ),
+      between: slip,
     );
   }
 
-  /// Who starts the next game, on a guest's phone while the host is at the
-  /// table; null on any other.
-  Widget? _slip() {
-    final host = foot.host ? null : foot.hostName;
-    if (host == null) return null;
-    return Visibility(
-      visible: !newGame,
-      maintainState: true,
-      maintainAnimation: true,
-      maintainSize: true,
-      child: Align(
-        alignment: Alignment.centerRight,
-        heightFactor: 1,
-        child: PaperSlip(
-          label: EndCopy.hostDealsNext.fill({'host': host}),
-          pinned: false,
-          small: true,
-          maxLines: 2,
-        ),
-      ),
-    );
-  }
+  List<String> get _names =>
+      {...nextHosts, if (!foot.host) ?foot.hostName}.toList();
+
+  /// Who starts the next game, on a phone that opened as a guest's; null on
+  /// the host's.
+  Widget? _slip({double? width}) => _names.isEmpty
+      ? null
+      : NextHostSlip(
+          names: _names,
+          host: foot.host || newGame ? null : foot.hostName,
+          width: width,
+        );
 
   /// How wide a pinned scrap of [label] is: its widest line, its padding,
   /// its pin.
@@ -331,51 +345,6 @@ class EndFootBand extends StatelessWidget {
             .fold(0.0, math.max) +
         2 * Space.md +
         skin.parts.pinSize;
-  }
-}
-
-/// A guest's "Play again" once they have marked it: no longer the amber, the
-/// "Go again" stamp their card now wears, as wide and tall as the button. A
-/// tap clears the mark.
-class _MarkedAgain extends StatelessWidget {
-  const _MarkedAgain({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final type = ButtonSize.large.label(skin.typography);
-    return Semantics(
-      button: true,
-      toggled: true,
-      label: EndCopy.playAgain,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, child) => PressSink(
-          press: press,
-          by: PressSink.dip,
-          child: PressFade(press: press, to: skin.dimmed, child: child),
-        ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: double.infinity,
-            height: ButtonSize.large.primaryHeight,
-            child: InkStamp(
-              label: EndCopy.againTag,
-              burst: false,
-              turn: 0,
-              plate: skin.parts.againStamp,
-              style: type,
-              inner: false,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

@@ -19,8 +19,10 @@ void main() {
   setUpAll(loadAppFonts);
 
   testWidgets('who starts the next game stands beside "What happened" on a '
-      'phone low for its text, any name whole, and on its own row elsewhere; '
-      'the board gets the row', (tester) async {
+      'phone low for its text, any name whole, and on its own row where it '
+      'fits neither there nor between the buttons; the board gets the row', (
+    tester,
+  ) async {
     final happened = find.byType(NightScrap);
     final slip = find.byType(PaperSlip);
     Future<void> guest(Size size, double scale, String host) async {

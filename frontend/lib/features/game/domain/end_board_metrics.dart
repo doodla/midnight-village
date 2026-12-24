@@ -62,10 +62,13 @@ abstract final class EndMetrics {
     double header = headerHeight,
   }) => header + portraitHeight(portraitWidth) + cardFoot;
 
+  /// The least air in a name's header over its line, and under it.
+  static const nameAir = 2.0;
+
   /// The header and the strip as tall as their words are at this phone's text
   /// size, never less than the spec's 22 and 17.
   static double headerFor(double nameLine) =>
-      math.max(headerHeight, nameLine + 4);
+      math.max(headerHeight, nameLine + 2 * nameAir);
   static double stripFor(double roleLine) =>
       math.max(stripHeight, roleLine + 2);
 
@@ -84,7 +87,7 @@ abstract final class EndMetrics {
       (portraitWidth * dealtShare).clamp(dealtLeast, dealtMost);
 
   static const ribbonLeast = 30.0;
-  static const ribbonMost = 38.0;
+  static const ribbonMost = 35.0;
   static const ribbonShare = 0.38;
   static const ribbonInside = 0.28;
   static const ribbonPixels = Size(153, 193);

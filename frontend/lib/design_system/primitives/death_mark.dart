@@ -28,9 +28,10 @@ abstract final class DeathMark {
   }
 
   /// The ribbon's width on a portrait [portraitWidth] wide: a good third of
-  /// it, at least 30 and at most 38 (it reads at arm's length).
+  /// it, at least 30 (it reads at arm's length) and at most 35 (clear of the
+  /// name).
   static double ribbonWidth(double portraitWidth) =>
-      (portraitWidth * 0.38).clamp(30.0, 38.0);
+      (portraitWidth * 0.38).clamp(30.0, 35.0);
 
   /// The ribbon is as tall as its picture says.
   static double ribbonHeight(double width) =>

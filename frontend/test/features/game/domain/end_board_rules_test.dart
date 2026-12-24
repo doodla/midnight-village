@@ -94,7 +94,9 @@ void main() {
       ];
       // At 68 both cards would stand whole over a third of the first tag.
       final at = openingOf(cards, null, view, 400);
-      expect(at, 248 + EndMetrics.clear - (view - EndMetrics.lip));
+      // The votes ask for 108, where the eave cuts the pick's name: past it.
+      expect(248 + EndMetrics.clear - (view - EndMetrics.lip), 108);
+      expect(at, cards[1].nameSet.bottom);
     });
 
     test('the pick\'s card stays whole where the votes cannot be', () {

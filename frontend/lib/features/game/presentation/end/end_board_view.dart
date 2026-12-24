@@ -157,6 +157,19 @@ class _EndBoardViewState extends State<EndBoardView>
     null => null,
   };
 
+  /// Who may come to host, on a phone that opened as a guest's.
+  late final _nextHosts = [
+    if (!widget.isHost)
+      for (final s in widget.outcome.seats)
+        if (s.id != widget.viewerId) s.name,
+  ];
+
+  /// Every line that may say it: the banner keeps the room of the tallest.
+  Iterable<String> get _newGameLines => {
+    ..._nextHosts,
+    ?widget.hostName,
+  }.map((name) => StoryCopy.newGame.fillIn([name]));
+
   AnimationController? _fade;
 
   /// The reveal is over (or never was): the board is drawn settled.
@@ -387,7 +400,7 @@ class _EndBoardViewState extends State<EndBoardView>
                 for (final line in [
                   StoryCopy.dealt,
                   ...story.steps.map((s) => s.line),
-                  ?_newGameLine,
+                  ..._newGameLines,
                 ])
                   heightOf([line], 1),
             ].reduce(math.max);
@@ -407,7 +420,7 @@ class _EndBoardViewState extends State<EndBoardView>
                 ...banner.forms,
                 ...?_night.story?.steps.map((s) => s.line),
                 StoryCopy.dealt,
-                ?_newGameLine,
+                ..._newGameLines,
               ].join(' '),
             ),
           )).$2;
@@ -460,6 +473,7 @@ class _EndBoardViewState extends State<EndBoardView>
                     whatHappened: outcome.timeline != null,
                     hostName: widget.hostName,
                   ),
+                  nextHosts: _nextHosts,
                   centre: outcome.result.centerCards,
                   screenHeight: screen.height,
                   own: own,

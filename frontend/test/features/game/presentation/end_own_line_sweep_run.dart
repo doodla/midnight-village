@@ -71,6 +71,8 @@ Iterable<String> _hangedCut(EndBoardPlan plan) {
   ];
 }
 
+const _votesOn = 'the votes on ';
+
 /// What of the hanged [plan] shows as it first rests: each one's card, and
 /// each vote on it, whole.
 Set<String> _hangedSeen(EndBoardPlan plan) {
@@ -82,9 +84,39 @@ Set<String> _hangedSeen(EndBoardPlan plan) {
       if (c.hanged) ...{
         if (whole(c.rect)) c.name,
         for (final t in c.tags)
-          if (whole(t.rect)) 'the votes on ${c.name}',
+          if (whole(t.rect)) '$_votesOn${c.name}',
       },
   };
+}
+
+/// Whether every opening of [plan] that shows a vote on [who] whole hides a
+/// name it now shows, cuts through one, or cuts a hanged player's card: rule 9
+/// has the votes give way.
+bool _votesCostAName(EndBoardPlan plan, String who) {
+  final seen = plan.viewHeight - EndMetrics.lip;
+  bool whole(double s, Rect r) => r.top >= s && r.bottom <= s + seen;
+  final kept = [
+    for (final c in plan.cards) ...[
+      if (!c.noOne && whole(plan.initialScroll, c.nameRect)) c.nameRect,
+      if (c.hanged && !c.pickedByHunter) c.leaned,
+    ],
+  ];
+  final tags = plan.cards.firstWhere((c) => c.hanged && c.name == who).tags;
+  final most = plan.boardHeight - plan.viewHeight;
+  final shown = [
+    for (var s = 0.0; s < most; s += 0.25) s,
+    most,
+  ].where((s) => tags.any((t) => whole(s, t.rect)));
+  return shown.every(
+    (s) =>
+        kept.any((r) => !whole(s, r)) ||
+        plan.cards.any(
+          (c) => [
+            s,
+            s + seen,
+          ].any((e) => c.nameSet.top < e - 0.02 && c.nameSet.bottom > e + 0.02),
+        ),
+  );
 }
 
 /// How many parts the text sizes are dealt over.
@@ -102,11 +134,12 @@ void runEndOwnLineSweep(int part) {
         final who = host ? 'the host' : 'a guest';
         testWidgets(
           '$size at text $scale, $who: the line is whole and in view on '
-          'every recorded game, and hides nothing of the hanged; their cards '
-          'are whole, and votes that do not fit are cut by the foot, never '
-          'out of sight',
+          'every recorded game, and hides nothing of the hanged but votes a '
+          'name needs the room of; their cards are whole, and votes that do '
+          'not fit are cut by the foot, never out of sight',
           (tester) async {
             onPhone(tester, size);
+            final listed = _lost[(size, scale, host)] ?? const <String>{};
             final lost = <String>{}, cut = <String>{}, outOfSight = <String>{};
             for (final MapEntry(key: name, value: results) in told.entries) {
               for (final (i, seat) in outcomeOf(results).seats.indexed) {
@@ -148,6 +181,18 @@ void runEndOwnLineSweep(int part) {
                   ),
                 ).difference(_hangedSeen(drawnPlan(tester)));
                 lost.addAll(gone.map((what) => '$name: $what'));
+                for (final what in gone) {
+                  if (listed.contains('$name: $what')) continue;
+                  expect(what, startsWith(_votesOn), reason: why);
+                  expect(
+                    _votesCostAName(
+                      drawnPlan(tester),
+                      what.substring(_votesOn.length),
+                    ),
+                    isTrue,
+                    reason: '$why: $what would hide no name',
+                  );
+                }
                 cut.addAll(
                   _hangedCut(drawnPlan(tester)).map((who) => '$why: $who'),
                 );
@@ -160,7 +205,7 @@ void runEndOwnLineSweep(int part) {
             }
             expect(cut, isEmpty);
             expect(outOfSight, isEmpty);
-            expect(lost, _lost[(size, scale, host)] ?? isEmpty);
+            expect(lost, containsAll(listed));
           },
         );
       }
@@ -170,9 +215,9 @@ void runEndOwnLineSweep(int part) {
 
 /// What the line does hide of the hanged as the board first rests, on each
 /// phone at each text size, for the host (true) and for a guest: the votes of
-/// these games only just fitted under their card without it. The foot cuts the
-/// first of them, and a scroll shows the rest; the hanged card itself is never
-/// hidden.
+/// these games only just fitted under their card without it (and any that give
+/// way to a name, [_votesCostAName]). The foot cuts the first of them, and a
+/// scroll shows the rest; the hanged card itself is never hidden.
 final _lost = <(Size, double, bool), Set<String>>{
   (const Size(360, 640), 1.0, true): {'results_ten_moved: the votes on Jo'},
   (const Size(360, 640), 1.0, false): {'results_ten_moved: the votes on Jo'},

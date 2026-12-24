@@ -42,7 +42,7 @@ once; a guest's marks them as wanting another game.
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Tags whose names are short share a line (`TagPack`), at every table size; a long one has
   its own. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
-- A guest sees who starts the next game (14, on a paper slip above Play again) only while the host is at the table,
+- A guest sees who starts the next game (14, on a paper slip beside Play again) only while the host is at the table,
   and not while What happened says the host started a new game.
 - **The mark:** a guest's Play again sets or clears their mark, shown on the tap; on every phone their card wears a
   green stamp, `EndCopy.againTag`. A stamp, not a paper tag: the owner read a tag as a vote. It sits
@@ -74,12 +74,16 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 8. **Nobody hanged.** No dead row and no ribbon; every card carries its tags; the gallows hangs empty.
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer
    close up in steps (`EndFit`) to fit a 360 x 780 phone where the hard rule lets them (the owner's wish); the line
-   (3a) makes a few of them scroll a little. It opens showing the hanged, their votes, the living Werewolves and your
-   own card, which gives way first (24 December 2026); opened at its top, the edge cuts a card. Where not all fit, the
-   votes win, then the hanged cards.
-   Votes that do not fit under a whole hanged card are cut by the foot, at least a third of each first tag in view
-   (`EndMetrics.tagShows`): a clean edge would look like the end. On a phone low for its text size
-   (`EndMetrics.lowPhone`) a guest's slip stands beside "What happened", not under it.
+   (3a) makes a few of them scroll a little. Where every player's name can stand in view with the hanged's cards and
+   the top of their votes, it opens so, as far down as the votes ask: no vote, Werewolf or own card hides a name, and
+   the air at the edges gives way before a vote does.
+   Where they cannot, it opens showing the hanged, their votes, the living Werewolves and your own card, which gives
+   way first; then the votes win, then the hanged cards. **No edge cuts through a name:** a card cut under its name,
+   at the top edge or the foot, says there is more. Votes that do not fit under a whole hanged card are cut by the
+   foot, at least a third of each first tag in view (`EndMetrics.tagShows`): a clean edge would look like the end.
+   A guest's slip costs the board no height: it stands between the buttons, or on a phone low for its text size
+   (`EndMetrics.lowPhone`) beside "What happened"; on its own row only where its words fit neither. It keeps the room
+   of the longest name at the table, so nothing moves when another player becomes the host.
 
 ## 3a. Your own card's line
 

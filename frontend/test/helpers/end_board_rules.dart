@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -155,18 +156,21 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 }
 
 /// The opening rule. A board that does not scroll opens at its top. One that
-/// scrolls shows whole, above the foot's lip, the most of this list that some
-/// opening can: the hanged with what hangs on them, the living Werewolves and
-/// your card; the same without your card; with fewer of the Werewolves (those
-/// nearest the hanged stay) and your card, then without it; the hanged with
-/// what hangs on them and your card; the hanged with what hangs on them; the
-/// hanged's cards with the top of each one's
-/// first tag ([_firstTagCut]); the hanged's cards; the same three of the
+/// scrolls and can show every card whole, or every player's name with the
+/// hanged's cards, does, as far down as the votes ask and that allows: no vote,
+/// Werewolf or card of your own hides a name; and with every vote where only
+/// the air at the edges is in the way. Else it shows whole, above the foot's
+/// lip, the most of this list that some opening can: the hanged with what hangs
+/// on them, the living Werewolves and your card; the same without your card;
+/// with fewer of the Werewolves (those nearest the hanged stay) and your card,
+/// then without it; the hanged with what hangs on them and your card; the
+/// hanged with what hangs on them; the hanged's cards with the top of each
+/// one's first tag ([_firstTagCut]); the hanged's cards; the same three of the
 /// vote's dead alone. Opened down the board at all it has a card cut by the
-/// eave, at least [EndMetrics.cutLeast] of it showing (more above), wherever
-/// an opening that shows the same has one to cut. Where none has, who voted
-/// for whom still comes first, then the hanged's cards; and there the votes
-/// whole on the vote's dead come before the Hunter's pick with votes cut.
+/// eave, at least [EndMetrics.cutLeast] of it showing (more above), wherever an
+/// opening that shows the same has one to cut. Where none has, who voted for
+/// whom still comes first, then the hanged's cards; and there the votes whole
+/// on the vote's dead come before the Hunter's pick with votes cut.
 void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final top = plan.initialScroll;
   final most = plan.boardHeight - plan.viewHeight;
@@ -176,6 +180,14 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     expect(top, 0, reason: name);
     return;
   }
+  final seen = plan.viewHeight - EndMetrics.lip;
+  bool wholeNames(double s) => !plan.cards.any(
+    (c) => [
+      s,
+      s + seen,
+    ].any((e) => c.nameSet.top < e - 0.02 && c.nameSet.bottom > e + 0.02),
+  );
+  expect(wholeNames(top), isTrue, reason: '$name: an edge cuts a name');
   bool cutAt(double s) => plan.cards.any(
     (c) =>
         c.leaned.top <= s - 2 + 0.01 &&
@@ -187,30 +199,104 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       r.top >= s + EndMetrics.clear - slack &&
       r.bottom <=
           s + plan.viewHeight - EndMetrics.lip - EndMetrics.clear + slack;
-  // Some opening shows all of [boxes], a card cut by the eave or at the top.
+  // Some opening shows all of [boxes], a card cut by the eave or at the top:
+  // every half pixel is tried, and every one at which an edge meets a box, a
+  // name or a card, however narrow the room between them.
+  final edges = {
+    for (final c in plan.cards) ...[
+      c.nameSet.top,
+      c.nameSet.bottom,
+      c.nameSet.top - seen,
+      c.nameSet.bottom - seen,
+      c.leaned.top + 2,
+      c.leaned.bottom - EndMetrics.cutLeast,
+    ],
+  };
   bool canShow(List<Rect> boxes, {bool uncut = false}) {
-    for (final s in [for (var s = 0.0; s < most; s += 0.5) s, most]) {
+    for (final s in [
+      for (var s = 0.0; s < most; s += 0.5) s,
+      most,
+      for (final s in [
+        ...edges,
+        for (final r in boxes) ...[
+          r.top - EndMetrics.clear,
+          r.bottom + EndMetrics.clear - seen,
+        ],
+      ])
+        if (s > 0 && s < most) s,
+    ]) {
       if ((s == 0 || uncut || cutAt(s)) &&
-          boxes.every((r) => inView(s, r, slack: -0.01))) {
+          wholeNames(s) &&
+          boxes.every((r) => inView(s, r, slack: 0))) {
         return true;
       }
     }
     return false;
   }
 
-  final cut = top == 0 || cutAt(top);
+  final first = plan.cards.map((c) => c.nameRect.top).reduce(math.min);
+  final cut = top <= first || cutAt(top);
   final hanged = plan.cards.where((c) => c.hanged).toList();
   if (hanged.isEmpty) {
-    expect(top, 0, reason: name);
+    expect(top, lessThanOrEqualTo(first), reason: name);
+    return;
+  }
+  final voted = hanged.where((c) => !c.pickedByHunter);
+  final firstTags = [...voted.expand(_firstTagCut)];
+  final everyCard = [for (final c in plan.cards) c.leaned, ...firstTags];
+  final everyName = [
+    ...firstTags,
+    ...hanged.map((c) => c.leaned),
+    for (final c in plan.cards)
+      if (!c.noOne) c.nameRect,
+  ];
+  // Whole in the window at scroll [s], with no air to spare.
+  bool whole(double s, Rect r) =>
+      r.top >= s - 0.01 && r.bottom <= s + seen + 0.01;
+  for (final everyone in [everyCard, everyName]) {
+    final withVotes = [...everyone, ...hanged.map((c) => c.reach)];
+    if ([
+      for (var s = 0.0; s < most; s += 0.5) s,
+      most,
+      for (final r in withVotes) ...[r.top, r.bottom - seen],
+    ].any(
+      (s) =>
+          s >= 0 &&
+          s <= most &&
+          wholeNames(s) &&
+          withVotes.every((r) => whole(s, r)),
+    )) {
+      expect(
+        withVotes.every((r) => whole(top, r)),
+        isTrue,
+        reason: '$name: it could show every name and every vote (at $top)',
+      );
+      return;
+    }
+    if (!canShow(everyone, uncut: true)) continue;
+    expect(
+      everyone.every((r) => inView(top, r)),
+      isTrue,
+      reason: '$name: it could show every name, and does not (at $top)',
+    );
+    expect(
+      hanged.every((c) => inView(top, c.reach)) ||
+          ![for (var s = top + 1; s <= most; s += 0.5) s].any(
+            (s) =>
+                wholeNames(s) &&
+                everyone.every((r) => inView(s, r, slack: -0.01)),
+          ),
+      isTrue,
+      reason: '$name: it could show more of the votes (at $top)',
+    );
     return;
   }
   final you = plan.cards.firstWhere((c) => c.you);
   final yours = you.sealRect == null
       ? you.leaned
       : you.leaned.expandToInclude(you.sealRect!);
-  final voted = hanged.where((c) => !c.pickedByHunter);
   final cards = [...hanged.map((c) => c.leaned)];
-  final tops = [...cards, ...voted.expand(_firstTagCut)];
+  final tops = [...cards, ...firstTags];
   final reach = [...hanged.map((c) => c.reach)];
   final wolves = [
     for (final c in plan.cards.reversed)
@@ -289,5 +375,39 @@ List<String> votesOutOfSight(EndBoardPlan plan) {
               foot - r.top < r.height * EndMetrics.tagShows - 0.01)
             '${c.name}, ${(foot - r.top).toStringAsFixed(1)} px of '
                 '${r.height.round()}',
+  ];
+}
+
+/// Where the window [plan] opens on begins and ends, down to the foot's lip.
+(double, double) _window(EndBoardPlan plan) =>
+    (plan.initialScroll, plan.initialScroll + plan.viewHeight - EndMetrics.lip);
+
+/// The cards not whole as [plan] opens (the name, the picture, the role).
+List<String> cardsOutOfView(EndBoardPlan plan) {
+  final (top, foot) = _window(plan);
+  return [
+    for (final c in plan.cards)
+      if (c.leaned.top < top || c.leaned.bottom > foot) c.name,
+  ];
+}
+
+/// The votes not whole as [plan] opens: who voted, and for whom.
+List<String> votesOutOfView(EndBoardPlan plan) {
+  final (top, foot) = _window(plan);
+  return [
+    for (final c in plan.cards)
+      for (final t in c.tags)
+        if (t.rect.top < top || t.rect.bottom > foot) '${t.name} for ${c.name}',
+  ];
+}
+
+/// The names the roof or the foot cuts through as [plan] opens.
+List<String> namesCut(EndBoardPlan plan) {
+  final (top, foot) = _window(plan);
+  bool across(Rect name, double edge) =>
+      name.top < edge - 0.02 && name.bottom > edge + 0.02;
+  return [
+    for (final c in plan.cards)
+      if (across(c.nameSet, top) || across(c.nameSet, foot)) c.name,
   ];
 }
