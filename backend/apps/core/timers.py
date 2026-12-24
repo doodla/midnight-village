@@ -41,7 +41,8 @@ claim), which the lazy ``/me/`` path calls for its game and a platform cron
 calls for everything.
 
 Key format: "{game_id}:discussion", "{game_id}:voting", "{game_id}:wave:{n}",
-"{game_id}:grace:{user_id}", "{game_id}:grace:deal", "lobby:{lobby_id}:host" and
+"{game_id}:grace:{user_id}", "{game_id}:grace:deal",
+"{game_id}:grace:deal-here", "lobby:{lobby_id}:host" and
 "presence:{game|lobby}:{id}:{user_id}".
 """
 

@@ -17,8 +17,9 @@ commit.
   order, the same on every phone; practice players and players gone past the grace period never in it). The owner,
   8 December 2026: wherever readying or voting is a thing, everyone must see who is pending. Everyone looks,
   readies and votes, so the list tells no card; a pick or a changed vote does not show. Who left past the grace
-  period, or has not opened the game that long after the deal, is `progress.gone` (player ids in seat order, the
-  same on every phone): leaving is seen by the whole table. The night has no `progress`.
+  period, or has not opened the game that long after the deal (a phone that was connected to the lobby at the
+  deal: 40 s longer, as for one that drops silently), is `progress.gone` (player ids in seat order, the same on
+  every phone): leaving is seen by the whole table. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
   phone with nothing to choose (prompt `kind` `none`) sends nothing and is never waited for. Every answer has the
   same keys and status for every role; only the caller's own part differs. A window's close depends only on the

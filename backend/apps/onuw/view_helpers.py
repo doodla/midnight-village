@@ -9,6 +9,7 @@ from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.core import presence
 from apps.core.models import LobbyMember
 from apps.core.practice import is_practice
 
@@ -52,19 +53,29 @@ def _bad_request(detail: str) -> Response:
 
 def _snapshot_player_roles(
     game: Game, members: list[LobbyMember], roles: dict[int, str]
-) -> None:
-    """Create the game's PlayerRoles from the dealt ``roles`` (user id -> role).
+) -> list[PlayerRole]:
+    """Create and return the game's PlayerRoles from the dealt ``roles`` (user id ->
+    role).
 
     Each takes its member's token and seat (join order, 0-based) as they are now:
     the game keeps them even if the member later leaves the lobby.
 
     A person is away from the deal until their phone opens the game
-    (``readiness._never_opened``); a practice player has no phone to wait for.
+    (``readiness._never_opened``), stamped by whether it was at the table as the cards
+    went round; a practice player has no phone to wait for.
     """
     seats = {m.user_id: (seat, m.token) for seat, m in enumerate(members)}
-    away = readiness.away_since_deal(game)
-    practice = {m.user_id for m in members if is_practice(m.user)}
-    PlayerRole.objects.bulk_create(
+    here = presence.connected_user_ids(lobby_id=game.lobby_id)
+    stamps = {
+        m.user_id: None
+        if is_practice(m.user)
+        else readiness.deal_stamp(
+            game,
+            readiness.HERE_AT_DEAL if m.user_id in here else readiness.AWAY_AT_DEAL,
+        )
+        for m in members
+    }
+    return PlayerRole.objects.bulk_create(
         PlayerRole(
             game=game,
             user_id=user_id,
@@ -72,7 +83,7 @@ def _snapshot_player_roles(
             current_role=role,
             seat=seats[user_id][0],
             token=seats[user_id][1],
-            disconnected_at=None if user_id in practice else away,
+            disconnected_at=stamps[user_id],
         )
         for user_id, role in roles.items()
     )

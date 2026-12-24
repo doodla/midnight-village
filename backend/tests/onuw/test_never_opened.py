@@ -2,32 +2,38 @@
 
 Their phone died, or stays in a pocket, as the cards go round. Every stage waits for
 them for the table's ``disconnect_grace_seconds``, counted from the deal, and then
-carries on without them as it does for a phone that dropped. Reading the game or
-opening its socket is opening it; the lobby's socket says nothing.
+carries on without them as it does for a phone that dropped. A phone whose lobby
+socket was fresh at the deal is waited for longer first, by as long as it takes to see
+that a line went quiet. Reading the game or opening its socket is opening it.
 
 Dealt through the real API; time is moved by moving the deal back.
 """
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 from django.db import connection
 from django.db.models import F
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 import pytest
 
-from apps.core import games
+from apps.core import games, host, presence
+from apps.core.models import LobbySocket
 from apps.onuw import game_presence, night_window, readiness, repair, voting
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.test_practice_players import PracticeTable
+from tests.privacy.two_deals import live_setting
 
 pytestmark = pytest.mark.integration
 
@@ -72,6 +78,29 @@ class Table(PracticeTable):
         with self.committed():
             game_presence.unregister_connection(self.gid, self.people[name].id)
 
+    def in_lobby(self, *names: str, quiet_for: float = 0) -> None:
+        """Their phones are at the table, last heard ``quiet_for`` seconds ago."""
+        for name in names:
+            user = self.people[name].id
+            with self.committed():
+                host.register_lobby_connection(self.code, user, f"lobby.{user}")
+            LobbySocket.objects.filter(user_id=user).update(
+                last_seen=F("last_seen") - timedelta(seconds=quiet_for)
+            )
+
+    def out_of_lobby(self, name: str) -> None:
+        user = self.people[name].id
+        with self.committed():
+            host.unregister_lobby_connection(self.code, user, f"lobby.{user}")
+
+    def graces(self) -> list[tuple[str, float]]:
+        return sorted((k, delay) for k, delay, _ in self.scheduled if ":grace:" in k)
+
+    def deal_timers_fire(self) -> None:
+        """Every timer of the deal's that is due by now fires, the others early."""
+        for key in sorted({k for k, _, _ in self.scheduled if ":grace:deal" in k}):
+            self.fire(key)
+
     def told_gone(self) -> list[list[int]]:
         """Who is gone, each time the table was told the count."""
         return [e["gone"] for _, e in self.recorder.events if e["type"] == "progress"]
@@ -88,6 +117,10 @@ class Table(PracticeTable):
         PlayerRole.objects.filter(game=self.game).update(
             disconnected_at=F("disconnected_at") - back
         )
+        for pr in PlayerRole.objects.filter(game=self.game, asked__has_key="gone"):
+            told = datetime.fromisoformat(pr.asked["gone"]) - back
+            pr.asked |= readiness.drop_mark(told)
+            pr.save(update_fields=["asked"])
 
     def grace_ends(self) -> None:
         self.later(GRACE)
@@ -541,3 +574,218 @@ def test_one_phone_opening_leaves_the_deals_timer_for_the_others(table):
         t.drop("ana")
         t.open("ana")
         assert ended() == {readiness._grace_timer_key(t.gid, t.people["ana"].id)}
+
+
+STALE = 40
+
+
+def lined_up(table: Any, stage: str, **settings: Any) -> Table:
+    """``waiting``, with dov's phone at the table as the cards go round."""
+    look = {"card_look_seconds": 60} if stage == "look" else {}
+    t = table(**look, **settings)
+    t.in_lobby("dov")
+    t.dealt().open("ana", "ben", "cleo")
+    if stage in ("talk", "vote"):
+        t.at(stage)
+    t.everyone_else(stage)
+    assert t.stage() == STAGES[stage][0]
+    return t
+
+
+class TestAPhoneThatWasThereAtTheDeal:
+    """Its line may have gone quiet a moment before: the phone notices that only after
+    more than two beats, so it gets what a phone that drops in a game gets."""
+
+    @pytest.mark.parametrize("stage", STAGES)
+    @pytest.mark.parametrize("how", ["socket", "read"])
+    def test_one_that_opens_after_forty_seconds_is_waited_for(
+        self, table: Any, stage: str, how: str
+    ) -> None:
+        t = lined_up(table, stage)
+        t.recorder.events.clear()
+        t.later(STALE)
+        t.deal_timers_fire()
+        assert t.stage() == STAGES[stage][0], "went on without them"
+        assert not (t.me("ana").get("progress") or {}).get("gone")
+
+        t.open("dov") if how == "socket" else t.me("dov")
+        t.later(GRACE)
+        t.deal_timers_fire()
+
+        assert t.stage() == STAGES[stage][0], "went on without them"
+        assert not [gone for gone in t.told_gone() if gone]
+
+    @pytest.mark.parametrize("stage", STAGES)
+    def test_one_that_never_opens_is_gone_after_both_waits(
+        self, table: Any, stage: str
+    ) -> None:
+        t = lined_up(table, stage)
+        t.later(STALE + GRACE - 2)
+        t.deal_timers_fire()
+        assert t.stage() == STAGES[stage][0], "ended too early"
+
+        t.later(2)
+        t.deal_timers_fire()
+
+        assert t.stage() == STAGES[stage][1]
+
+    @pytest.mark.parametrize("how", ["socket", "read"])
+    def test_the_table_is_told_of_one_that_comes_back_only_if_it_was_gone(
+        self, table: Any, how: str
+    ) -> None:
+        for waited, told in ((STALE, []), (STALE + GRACE, [[]])):
+            t = lined_up(table, "talk")
+            t.later(waited)
+            t.recorder.events.clear()
+            t.open("dov") if how == "socket" else t.me("dov")
+            assert t.told_gone() == told
+
+    @pytest.mark.parametrize("left", ["cleanly", "silently"])
+    def test_one_already_away_has_the_grace_period_alone(
+        self, table: Any, left: str
+    ) -> None:
+        t = table()
+        t.in_lobby("dov", quiet_for=STALE + 1 if left == "silently" else 0)
+        if left == "cleanly":
+            t.out_of_lobby("dov")
+        t.dealt().open("ana", "ben", "cleo")
+        t.at("vote")
+        t.everyone_else("vote")
+
+        t.later(GRACE)
+        t.deal_timers_fire()
+
+        assert t.stage()[0] == Phase.RESULTS
+
+    def test_a_line_quiet_for_less_than_the_limit_still_counts_as_there(
+        self, table: Any
+    ) -> None:
+        t = table()
+        t.in_lobby("dov", quiet_for=STALE - 5)
+        t.dealt()
+        assert t.graces() == [
+            (f"{t.gid}:grace:deal", GRACE),
+            (f"{t.gid}:grace:deal-here", STALE + GRACE),
+        ]
+
+    def test_a_table_with_everyone_there_has_one_timer(self, table: Any) -> None:
+        t = table()
+        t.in_lobby(*PEOPLE)
+        t.dealt()
+        assert t.graces() == [(f"{t.gid}:grace:deal-here", STALE + GRACE)]
+
+    def test_the_deal_says_nothing_about_who_hosts(self, table: Any) -> None:
+        t = table()
+        t.in_lobby(*PEOPLE)
+        t.dealt()
+        assert games.hooks_for(t.lobby_row).disconnect_stamps(t.lobby_row) == {}
+
+    @pytest.mark.parametrize("stale", [STALE // 4, STALE * 2])
+    def test_the_limit_changed_since_the_deal(self, table: Any, stale: int) -> None:
+        t = table()
+        t.in_lobby("cleo", "dov")
+        t.dealt().open("ana", "ben")
+        t.at("talk")
+        with override_settings(ONUW_PRESENCE_STALE_SECONDS=stale):
+            t.me("cleo")
+            t.later(stale + GRACE - 2)
+            t.deal_timers_fire()
+            assert t.me("ana")["progress"]["gone"] == []
+            t.later(2)
+            t.deal_timers_fire()
+            assert t.told_gone()[-1] == [t.dov]
+
+
+class TestOneOfEachAtATable:
+    """cleo's phone was there at the deal, dov's was away; neither opens the game."""
+
+    def dealt(self, table: Any, stage: str = "look") -> Table:
+        t = table(card_look_seconds=60 if stage == "look" else 0)
+        t.in_lobby("ana", "ben", "cleo")
+        t.dealt().open("ana", "ben")
+        if stage != "look":
+            t.at(stage)
+        t.recorder.events.clear()
+        return t
+
+    def test_each_is_gone_at_its_own_time_and_told_once(self, table: Any) -> None:
+        t = self.dealt(table)
+        cleo = t.people["cleo"].id
+        for _ in range(2):
+            t.later(GRACE / 2)
+            t.deal_timers_fire()
+        assert t.told_gone() == [[t.dov]]
+
+        t.scheduled.clear()
+        t.me("ana")
+        ((key, delay),) = t.graces()
+        assert key == f"{t.gid}:grace:deal-here"
+        assert STALE - 2 < delay <= STALE
+
+        t.later(STALE)
+        t.deal_timers_fire()
+        assert t.told_gone() == [[t.dov], [cleo, t.dov]]
+
+        t.scheduled.clear()
+        t.me("ana")
+        repair.repair_on_beat(t.gid)
+        assert t.graces() == []
+        assert t.told_gone() == [[t.dov], [cleo, t.dov]]
+
+    def test_a_vote_that_opens_in_between_waits_for_the_one_who_was_there(
+        self, table: Any
+    ) -> None:
+        t = self.dealt(table, "talk")
+        t.later(GRACE)
+        t.deal_timers_fire()
+        t.scheduled.clear()
+        t.at("vote")
+        assert [key for key, _ in t.graces()] == [f"{t.gid}:grace:deal-here"]
+        t.vote("ana", t.people["ben"].id)
+        t.vote("ben", t.people["ana"].id)
+        assert t.stage()[0] == Phase.VOTING
+        assert t.me("ana")["progress"]["pending"] == [t.people["cleo"].id]
+
+        t.later(STALE)
+        t.deal_timers_fire()
+
+        assert t.stage()[0] == Phase.RESULTS
+
+    def test_lost_timers_are_put_back_each_for_its_own_time(self, table: Any) -> None:
+        t = self.dealt(table)
+        t.scheduled.clear()
+        t.later(5)
+
+        t.me("ana")
+
+        assert {key: round(delay) for key, delay in t.graces()} == {
+            f"{t.gid}:grace:deal": GRACE - 5,
+            f"{t.gid}:grace:deal-here": STALE + GRACE - 5,
+        }
+
+
+APP_SOCKET = (
+    Path(__file__).resolve().parents[3]
+    / "frontend/lib/core/websocket/reconnecting_websocket.dart"
+)
+
+
+def in_the_app(pattern: str) -> float:
+    """The one number ``pattern`` finds in the app's socket."""
+    found = set(re.findall(pattern, APP_SOCKET.read_text()))
+    assert len(found) == 1, f"{pattern!r} finds {found or 'nothing'} in {APP_SOCKET}"
+    return float(found.pop())
+
+
+def test_the_extra_time_covers_a_phone_noticing_its_line_is_dead():
+    """As deployed: the app drops a silent socket after so many beats, then waits its
+    first backoff before it tries again."""
+    beats = in_the_app(r"_beatEvery! \* ([\d.]+)")
+    backoff = in_the_app(r"\binitialBackoff = const Duration\(seconds: (\d+)\)")
+    deployed = {
+        name: live_setting(name)
+        for name in ("ONUW_PRESENCE_HEARTBEAT_SECONDS", "ONUW_PRESENCE_STALE_SECONDS")
+    }
+    with override_settings(**deployed):
+        notices = presence.heartbeat_seconds() * beats + backoff
+        assert presence.stale_seconds() >= notices

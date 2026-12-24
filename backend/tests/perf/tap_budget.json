@@ -506,24 +506,24 @@
       "own_views": 10
     },
     "POST /onuw/lobbies/{code}/start/ [results] (Doppelganger hand)": {
-      "queries": 30,
-      "lock_span": 13,
+      "queries": 31,
+      "lock_span": 14,
       "sends": 2,
       "redis_trips": 4,
       "publishes": 2,
       "own_views": 0
     },
     "POST /onuw/lobbies/{code}/start/ [results] (one gone)": {
-      "queries": 30,
-      "lock_span": 13,
+      "queries": 31,
+      "lock_span": 14,
       "sends": 2,
       "redis_trips": 4,
       "publishes": 2,
       "own_views": 0
     },
     "POST /onuw/lobbies/{code}/start/ [waiting] closes": {
-      "queries": 30,
-      "lock_span": 13,
+      "queries": 31,
+      "lock_span": 14,
       "sends": 2,
       "redis_trips": 4,
       "publishes": 2,

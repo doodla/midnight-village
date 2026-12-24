@@ -82,9 +82,9 @@ def _note_drops_told(drops: list[PlayerRole]) -> None:
         _note_drop_told(pr)
 
 
-def _grace_expired(game_id: Any, user_id: int | None) -> None:
-    """Timer callback: a dropped player's grace period has run out, or (``None``)
-    that of everyone who has not opened the game since the deal."""
+def _grace_expired(game_id: Any, user_id: int) -> None:
+    """Timer callback: a dropped player's grace period has run out, or (a group of
+    ``readiness.DEAL_GROUPS``) that of its people who have not opened the game."""
     try:
         with transaction.atomic():
             try:
@@ -95,14 +95,14 @@ def _grace_expired(game_id: Any, user_id: int | None) -> None:
                 return
             rows = PlayerRole.objects.filter(game=game)
             drops = list(
-                rows.filter(disconnected_at=readiness.away_since_deal(game))
-                if user_id is None
+                rows.filter(disconnected_at=readiness.deal_stamp(game, user_id))
+                if user_id in readiness.DEAL_GROUPS
                 else rows.filter(user_id=user_id)
             )
             if not drops:
                 return
             pr = drops[0]
-            away = readiness._seconds_disconnected(pr, timezone.now())
+            away = readiness._seconds_disconnected(game, pr, timezone.now())
             if away is None:
                 return  # Reconnected (or never dropped): keep waiting for them.
             remaining = readiness._grace_seconds(game) - away
@@ -190,9 +190,10 @@ def register_connection(
         was_gone = (
             pr.disconnected_at is not None
             and grace > 0
-            and (timezone.now() - pr.disconnected_at).total_seconds() >= grace
+            and readiness.seconds_away(game, pr.disconnected_at, timezone.now())
+            >= grace
         )
-        # The deal's grace timer is the whole table's: it stays.
+        # A timer of the deal's is for everyone in its group: it stays.
         own_timer = not readiness._never_opened(game, pr)
         if pr.disconnected_at is not None:
             pr.disconnected_at = None
@@ -237,17 +238,17 @@ def opened_by_reading(game: Game, pr: PlayerRole) -> None:
     The write takes no Game lock, so the grace timer can run around it. Whether they
     were gone is therefore asked AFTER the write: a timer that still saw them away saw
     it before the write, when their grace period was over."""
-    away_since = readiness.away_since_deal(game)
-    if not readiness._never_opened(game, pr):
+    stamp = pr.disconnected_at
+    if stamp is None or not readiness._never_opened(game, pr):
         return
-    opened = PlayerRole.objects.filter(id=pr.id, disconnected_at=away_since).update(
+    opened = PlayerRole.objects.filter(id=pr.id, disconnected_at=stamp).update(
         disconnected_at=None
     )
     if not opened:
         return  # Their socket, or another read, came first and told the table.
     pr.disconnected_at = None
     grace = readiness._grace_seconds(game)
-    if grace <= 0 or (timezone.now() - away_since).total_seconds() < grace:
+    if grace <= 0 or readiness.seconds_away(game, stamp, timezone.now()) < grace:
         return
     with transaction.atomic():
         locked = Game.objects.select_for_update().filter(id=game.id).first()
