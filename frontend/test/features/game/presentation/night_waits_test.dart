@@ -18,8 +18,8 @@ import '../../../helpers/finger.dart';
 import '../../../helpers/pump_skinned.dart';
 
 // The night's two waits with a lantern, the card's and the game's: it hangs
-// clear of the church behind it, in one place on both, and "Try again" is a
-// whole finger's touch on the smallest phones.
+// clear of the church behind it, in one place on both, and "Try again" hangs
+// one gap beside it, a whole finger's touch on the smallest phones.
 
 const _phones = [
   Size(412, 915),
@@ -125,6 +125,7 @@ void main() {
           ),
         );
         expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+        expect(scrap.left - lantern.right, closeTo(Space.md, 0.01));
         expect(scrap.height, greaterThanOrEqualTo(PaperScrap.touchHeight));
         expect(paper.height, lessThan(scrap.height));
         final touches = [

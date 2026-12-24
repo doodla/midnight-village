@@ -49,8 +49,8 @@ class Waiting extends StatefulWidget {
   /// at the start (under a headline).
   final bool centred;
 
-  /// How far left of its place the lantern hangs, clear of what the picture
-  /// behind it has there; "Try again" stays where it is.
+  /// How far left of its place the sign hangs, so the lantern is clear of what
+  /// the picture behind it has there; "Try again" hangs beside it as ever.
   final double aside;
 
   @override
@@ -97,41 +97,41 @@ class _WaitingState extends State<Waiting> with LostRegistration {
             child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
           )
         : null;
-    final lantern = Transform.translate(
-      offset: Offset(-widget.aside, 0),
-      child: HangingLantern(lit: !failing, down: _signed || failing),
-    );
+    final lantern = HangingLantern(lit: !failing, down: _signed || failing);
     return Semantics(
       container: true,
       liveRegion: true,
       label: failing
           ? (lost.firstOrNull ?? BannerCopy.offline)
           : SpokenCopy.working,
-      child: widget.centred
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: Space.md,
-              children: [
-                const Spacer(),
-                lantern,
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.topStart,
-                    heightFactor: 1,
-                    child: scrap,
-                  ),
-                ),
-              ],
-            )
-          : Align(
-              alignment: AlignmentDirectional.topStart,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+      child: Transform.translate(
+        offset: Offset(-widget.aside, 0),
+        child: widget.centred
+            ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: Space.md,
-                children: [lantern, ?scrap],
+                children: [
+                  const Spacer(),
+                  lantern,
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      heightFactor: 1,
+                      child: scrap,
+                    ),
+                  ),
+                ],
+              )
+            : Align(
+                alignment: AlignmentDirectional.topStart,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: Space.md,
+                  children: [lantern, ?scrap],
+                ),
               ),
-            ),
+      ),
     );
   }
 }

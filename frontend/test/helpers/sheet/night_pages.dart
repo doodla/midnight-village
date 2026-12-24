@@ -12,7 +12,6 @@ import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
-import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/teach/teach_once.dart';
 import 'package:midnight_village/design_system/teach/teaching_hold.dart';
 import 'package:midnight_village/features/game/presentation/shell/card_frame.dart';
@@ -68,7 +67,6 @@ class _CardPageState extends State<CardPage> {
       face: _face,
       replay: _replay,
       inPlace: true,
-      reach: ScreenFrame.overActions,
       onRevealed: () => setState(() => _revealed = true),
       cover: (teaching) => FaceDownCard(
         size: FaceDownSize.hero,
