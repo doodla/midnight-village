@@ -64,11 +64,16 @@ def picks(act):
 
 
 async def choose(t, p, act):
-    if act is not None and (p.name, "half picked") in t.plan:
-        await p.pick(picks(act)[0])
-        await t.at(p, "half picked")
     """The picks of one turn, then the board's own button, then its result put away."""
-    for word in picks(act):
+    if (p.name, "deal") not in t.plan:
+        await asyncio.sleep(t.pace)
+    left = picks(act)
+    if act is not None and (p.name, "half picked") in t.plan:
+        await p.pick(left[0])
+        await t.at(p, "half picked")
+        if not await p.says("^Choose a card"):  # the pick was kept
+            left = left[1:]
+    for word in left:
         for _ in range(3):
             if await p.pick(word):
                 break
@@ -99,6 +104,9 @@ async def night_of(t, p, dealt, act):
         await asyncio.sleep(0.3)
     me = await t.me(p)
     if me["phase"] != "night":
+        if act is not None:
+            t.missed.add(p.name)
+            t.note(f"{p.name}: the night was over, no choice made")
         return
     await asyncio.sleep(1)
     await p.shot("night")
@@ -112,6 +120,14 @@ async def night_of(t, p, dealt, act):
 
 
 async def look(t, p):
+    dealt = (p.name, "deal") in t.plan
+    if dealt:  # may come back to a night already begun
+        await p.wait("Your card, hidden|^You, hidden|^The village", 90)
+        t.note(f"{p.name}: first sees {(await p.text())[:3]}{t.since_back(p)}")
+        if not await p.says("Your card, hidden"):
+            await p.shot("came back")
+            t.note(f"{p.name}: the look at the card was over")
+            return
     await p.wait("Your card, hidden", 60)
     await t.at(p, "card down")
     await p.shot("card down")
@@ -122,6 +138,8 @@ async def look(t, p):
         await t.at(p, "card up")
         if await p.says("Your card, hidden"):
             await p.tap("Your card, hidden")
+    if not dealt:
+        await asyncio.sleep(t.pace)
     await p.tap("^Ready$")
     await t.at(p, "card seen")
 
@@ -146,8 +164,8 @@ async def vote(t, p, target):
     await p.tap(f"^{target or 'No one'}\\b")
     if (p.name, "name picked") in t.plan:
         await t.at(p, "name picked")
-        await p.wait("^Pick a name", 40)
-        await p.tap(f"^{target or 'No one'}\\b")
+        if await p.says("^Pick a name"):  # the pick was not kept
+            await p.tap(f"^{target or 'No one'}\\b")
     await p.tap("^Vote for")
     await asyncio.sleep(0.5)
     await t.at(p, "voted")
@@ -157,7 +175,8 @@ async def ended(t, game):
     """The end by the referee and on every phone against reckon.py."""
     truth = await t.oracle()
     cards = {p["display_name"]: p["current_role"] for p in truth["players"]}
-    want, centre, copied = reckon.night(game["roles"], game["centre"], game["acts"])
+    acts = {n: a for n, a in game["acts"].items() if n not in t.missed}
+    want, centre, copied = reckon.night(game["roles"], game["centre"], acts)
     if cards != want:
         t.fault(f"final cards {cards}, by the rules {want}")
     if truth["center_cards"] != centre:
@@ -193,9 +212,11 @@ async def ended(t, game):
 
 async def game(t, g):
     """One whole game, deal to end board, every player by their own screen."""
-    t.plan = g.get("plan", {})
+    t.plan, t.pace, t.missed = g.get("plan", {}), g.get("pace", 0), set()
     for p in t.phones:
         await t.at(p, "lobby")
+        if (p.name, "deal") in t.plan:
+            await getattr(p, t.plan[p.name, "deal"])()
     await t.deal(g["roles"], g["centre"], {**evenings.LENGTHS, **g.get("lengths", {})})
     await t.every(lambda p: look(t, p))
     await t.phase("night")

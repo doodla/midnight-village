@@ -60,6 +60,7 @@ class Phone:
         self.user, self.token, self.code, self.game = None, None, None, None
         self.heard, self.shots, self.errors = [], 0, []
         self.round = 1
+        self.patience, self.back, self.back_at = 0, None, 0.0
         self._listen(page)
 
     def _listen(self, page):
@@ -117,6 +118,31 @@ class Phone:
         self.cdp = await self.ctx.new_cdp_session(self.page)
         await self.open()
 
+    async def cut_5(self):
+        await self.cut(5)
+
+    async def cut_20(self):
+        await self.cut(20)
+
+    async def cut_40(self):
+        await self.cut(40)
+
+    async def cut(self, seconds):
+        """The network gone for so long; the player goes on tapping meanwhile."""
+        if self.back:
+            await self.back
+        await self.ctx.set_offline(True)
+        self.heard.append((time.time(), "bench", f"network gone for {seconds} s"))
+        self.patience = seconds + 20
+
+        async def again():
+            await asyncio.sleep(seconds)
+            await self.ctx.set_offline(False)
+            self.back_at = time.time()
+            self.heard.append((self.back_at, "bench", "network back"))
+
+        self.back = asyncio.ensure_future(again())
+
     async def read_on(self):
         """The app's words on, as a screen reader's touch turns them on; the first touch
         can come before the app listens, so until there are words."""
@@ -137,7 +163,7 @@ class Phone:
         return await self.page.evaluate(FIND, pattern)
 
     async def wait(self, pattern, most=30, on=False):
-        end = time.time() + most
+        end = time.time() + most + self.patience
         while time.time() < end:
             box = await self.says(pattern)
             if box and not (on and box["off"]):
@@ -224,7 +250,15 @@ class Table:
         self.by = {p.name: p for p in phones}
         self.http = httpx.AsyncClient(timeout=30)
         self.game, self.faults = None, []
-        self.plan = {}
+        self.plan, self.pace, self.missed = {}, 0, set()
+
+    def since_back(self, phone):
+        """How long after its network came back; before it, how long it still has to go."""
+        if not phone.back:
+            return ""
+        if not phone.back.done():
+            return ", its network still gone"
+        return f", {time.time() - phone.back_at:.1f} s after its network came back"
 
     async def at(self, phone, stage):
         """What the game plans for this phone at this moment: a reload, a second tab."""
@@ -264,7 +298,7 @@ class Table:
         )
 
     async def phase(self, wanted, most=40):
-        end = time.time() + most
+        end = time.time() + most + max(p.patience for p in self.phones)
         while time.time() < end:
             now = (await self.oracle())["phase"]
             if now == wanted:

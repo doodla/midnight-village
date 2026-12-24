@@ -140,3 +140,51 @@ for word, act in (("reloads", "reload"), ("tabs", "second_tab")):
             )
         ],
     }
+
+# The network gone while the player goes on tapping: 5 s at every moment, 40 s at one
+# moment each.
+EVENINGS["cuts_short"] = {
+    "players": FOUR,
+    "games": [
+        g(
+            *SAT,
+            plan=dict.fromkeys(MOMENTS, "cut_5"),
+            lengths={"night_wave_seconds": 180},
+        )
+    ],
+}
+LONG = [
+    [("Ada", "card down"), ("Bea", "night"), ("Cal", "talk"), ("Dan", "voted")],
+    [
+        ("Bea", "card seen"),
+        ("Cal", "half picked"),
+        ("Dan", "chosen"),
+        ("Ada", "name picked"),
+    ],
+]
+EVENINGS["cuts_long"] = {
+    "players": FOUR,
+    "games": [
+        g(
+            *SAT,
+            plan=dict.fromkeys(moments, "cut_40"),
+            lengths={"night_wave_seconds": 180},
+        )
+        for moments in LONG
+    ],
+}
+
+# The network gone as the host deals. The others take 10 s over their card and 10 s over
+# their choice, as people do. Does the one who dropped get their card and their choice?
+for seconds in (5, 20, 40):
+    EVENINGS[f"deal_cut_{seconds}"] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                plan={("Bea", "deal"): f"cut_{seconds}"},
+                pace=10,
+                lengths={"disconnect_grace_seconds": 25},
+            )
+        ],
+    }
