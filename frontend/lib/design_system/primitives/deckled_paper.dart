@@ -6,6 +6,7 @@ import '../skin/skin.dart';
 import 'cut_paper.dart';
 import 'deckle.dart';
 import 'paper_light.dart';
+import 'torn_paper.dart';
 
 /// Torn paper on the current ground: [fill], the grain, a deckled edge seeded
 /// by [id] (the same piece is torn the same on every build and phone) and the
@@ -42,7 +43,7 @@ Decoration deckledPaper(
   }
   final edgeWidth = skin.shape.edgeWidth;
   final parts = skin.parts;
-  return ShapeDecoration(
+  return TornPaper(
     color: fill,
     shape: DeckleBorder(
       seed: deckleSeed(id),
@@ -81,7 +82,7 @@ Decoration deckledRing(
       radius: radius ?? BorderRadius.circular(skin.shape.radius),
     );
   }
-  return ShapeDecoration(
+  return TornPaper(
     shape: DeckleBorder(
       seed: deckleSeed(id),
       depth: skin.parts.deckleDepth,
@@ -118,7 +119,7 @@ class DeckledPicture extends StatelessWidget {
       step: parts.deckleStep,
     );
     return DecoratedBox(
-      decoration: ShapeDecoration(
+      decoration: TornPaper(
         shape: shape,
         color: fill,
         shadows: elevation.litBy(context),

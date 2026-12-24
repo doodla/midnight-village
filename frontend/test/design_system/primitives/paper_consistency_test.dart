@@ -20,6 +20,7 @@ import 'package:midnight_village/design_system/primitives/secondary_button.dart'
 import 'package:midnight_village/design_system/primitives/tag_chip.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
 import 'package:midnight_village/design_system/primitives/tilted_paper.dart';
+import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
@@ -309,6 +310,21 @@ void main() {
         tester,
         const Text('Wolf', style: TextStyle(color: Color(0xFFD64540))),
       );
+      expect(redPaint(tester), isNotEmpty);
+    });
+
+    testWidgets('the check sees a red torn piece already kept', (tester) async {
+      await _paper(
+        tester,
+        const DecoratedBox(
+          decoration: TornPaper(
+            color: Color(0xFFB02A22),
+            shape: DeckleBorder(seed: 5),
+          ),
+          child: SizedBox(width: 90, height: 40),
+        ),
+      );
+      expect(TornPaper.kept, isNotEmpty);
       expect(redPaint(tester), isNotEmpty);
     });
 
