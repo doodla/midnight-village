@@ -16,6 +16,10 @@ import 'api_client.dart';
 /// they have, which still works. One that fails says nothing and changes
 /// nothing, a refusal too: the next request the server refuses finds out for
 /// itself.
+///
+/// Only a token that signed a request is renewed by the timer: one renewal
+/// after the last use, then silence. A forgotten tab would else wake the
+/// server every hour for ever.
 class SignInRenewal {
   SignInRenewal({
     required TokenStorage tokenStorage,
@@ -67,7 +71,10 @@ class SignInRenewal {
     if (access == null || refresh == null) return;
     final due = _untilDue(access);
     if (due == null) return;
-    if (due > Duration.zero) return _lookIn(due);
+    if (due > Duration.zero) {
+      if (access == _watched) _lookIn(due);
+      return;
+    }
     if (_underWay != null || refresh == _refused || _justRenewed) return;
     unawaited(_renewAhead(access, refresh));
   }
@@ -92,7 +99,7 @@ class SignInRenewal {
 
   Future<void> _renewAhead(String access, String refresh) async {
     try {
-      watch((await _renew(refresh)).access);
+      await _renew(refresh);
     } catch (e) {
       logger.d('The sign-in was not renewed ahead of its end');
       if (e is DioException && e.response?.statusCode == 401) {

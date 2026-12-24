@@ -11,6 +11,7 @@ import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/api/sign_in_renewal.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
+import 'package:midnight_village/core/storage/token_claims.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
@@ -65,6 +66,9 @@ class _Phone {
       'refresh': tokenOf(_ann, 'renewed refresh'),
     }, offContract: true),
   );
+
+  /// Whether the server would take a request signed now.
+  bool get signsWell => accessTokenExpiry(tokens.held!.access!)!.isAfter(now);
 
   void refuses(int status) => http.answerEach(
     method: 'POST',
@@ -135,6 +139,53 @@ void main() {
     expect(phone.tokens.held?.refresh, tokenOf(_ann, 'renewed refresh'));
     await phone.close();
   });
+
+  testWidgets('a tab nobody uses for five hours renews once, then is silent, '
+      'its network coming and going too', (tester) async {
+    final phone = _Phone(tester);
+    await phone.asks();
+    await phone.plays(55);
+    phone.network.add(null);
+    await phone.plays(245);
+    expect(phone.renewals, 1);
+    await phone.close();
+  });
+
+  testWidgets('a tab nobody uses does not renew what another tab renewed', (
+    tester,
+  ) async {
+    final phone = _Phone(tester);
+    await phone.asks();
+    await phone.plays(45);
+    final renewed = tokenOf(
+      _ann,
+      'by the other',
+      ends: phone.now.add(const Duration(hours: 1)),
+    );
+    await phone.browser.tab().tokens.saveTokens(
+      accessToken: renewed,
+      refreshToken: tokenOf(_ann, 'refresh by the other'),
+    );
+    await phone.plays(1);
+    expect(phone.tokens.held?.access, renewed);
+    await phone.plays(300);
+    expect(phone.renewals, 0);
+    await phone.close();
+  });
+
+  for (final apart in [7, 49, 59]) {
+    testWidgets('a tab used every $apart minutes for five hours never signs '
+        'with a token that has ended', (tester) async {
+      final phone = _Phone(tester);
+      await phone.asks();
+      for (var at = apart; at <= 300; at += apart) {
+        await phone.plays(apart);
+        expect(phone.signsWell, isTrue, reason: 'after $at minutes');
+        await phone.asks();
+      }
+      await phone.close();
+    });
+  }
 
   testWidgets('asleep past the end: renewed as the phone wakes', (
     tester,

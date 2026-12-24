@@ -24,7 +24,7 @@ touch the thing its rule is about.
   (`frontend/lib/core/api/in_this_task.dart`: Dio's own steps of no length run as microtasks, not as browser tasks the app's frames can come between).
   `tap_leaves_now_test.dart` presses 08's "Ready to vote" with a storage that never answers after start and fails unless the request has reached the
   HTTP client before any time passes or any frame is drawn. A tab goes on as the player it shows, whoever another tab saves.
-- **The sign-in is renewed before it ends, while nobody waits** (`SignInRenewal`); a failure is silent.
+- **A sign-in in use is renewed before it ends, while nobody waits** (`SignInRenewal`): once after its last request, then silence. A failure is silent.
 
 ## Waits: every place the app waits is `Waiting`
 
