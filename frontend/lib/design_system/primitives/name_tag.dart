@@ -141,6 +141,16 @@ class NameTag extends StatelessWidget {
     return width;
   }
 
+  /// What is said after the name: that it is yours, and where its player is.
+  String? get _spoken {
+    final said = [
+      if (you) NightCopy.you,
+      if (state == TagState.pending) SpokenCopy.stillToGo,
+      if (state == TagState.gone) CommonCopy.left,
+    ];
+    return said.isEmpty ? null : said.join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
@@ -219,16 +229,6 @@ class NameTag extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// What is said after the name: that it is yours, and where its player is.
-  String? get _spoken {
-    final said = [
-      if (you) NightCopy.you,
-      if (state == TagState.pending) SpokenCopy.stillToGo,
-      if (state == TagState.gone) CommonCopy.left,
-    ];
-    return said.isEmpty ? null : said.join(', ');
   }
 
   Widget _line(String words, TextStyle style) =>
