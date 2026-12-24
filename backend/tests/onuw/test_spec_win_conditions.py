@@ -297,6 +297,53 @@ class TestMinionNoWerewolvesScenarios:
             "All players should lose when only Minion-type players die in no-WW game"
         )
 
+    @pytest.mark.parametrize(
+        ("eliminated", "minions"),
+        [
+            pytest.param([1], "lose", id="only the Doppelganger-Minion"),
+            pytest.param([2], "lose", id="only the dealt Minion"),
+            pytest.param([1, 3], "lose", id="Doppelganger-Minion and Tanner"),
+            pytest.param([2, 3], "lose", id="dealt Minion and Tanner"),
+            pytest.param([3, 4], "win", id="Tanner and Villager"),
+        ],
+    )
+    def test_no_werewolves_two_minions_need_a_death_outside_minions_and_tanner(
+        self, eliminated: list[int], minions: str
+    ) -> None:
+        player_roles = {
+            1: "Doppelganger",
+            2: "Minion",
+            3: "Tanner",
+            4: "Villager",
+            5: "Seer",
+        }
+
+        result = evaluate_winner(eliminated, player_roles, {1: "Minion"})
+
+        assert result.player_outcomes == {
+            1: minions,
+            2: minions,
+            3: "win" if 3 in eliminated else "lose",
+            4: "lose",
+            5: "lose",
+        }
+
+    @pytest.mark.parametrize(
+        ("eliminated", "minion"),
+        [
+            pytest.param([1, 2], "lose", id="Minion and Tanner"),
+            pytest.param([2, 3], "win", id="Tanner and Villager"),
+        ],
+    )
+    def test_no_werewolves_a_tanner_death_neither_helps_nor_blocks_the_minion(
+        self, eliminated: list[int], minion: str
+    ) -> None:
+        player_roles = {1: "Minion", 2: "Tanner", 3: "Villager", 4: "Seer"}
+
+        result = evaluate_winner(eliminated, player_roles)
+
+        assert result.player_outcomes == {1: minion, 2: "win", 3: "lose", 4: "lose"}
+
     def test_no_werewolves_no_minion_someone_dies(self):
         """
         Spec (Scenario B/C): No WW, no Minion, someone dies.
