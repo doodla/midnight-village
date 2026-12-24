@@ -12,7 +12,6 @@ import 'package:midnight_village/design_system/skin/skin_theme.dart';
 
 import '../../helpers/finger.dart';
 
-/// What happened to each piece, by name.
 class _Log {
   final made = <String, int>{};
   final drawn = <String, int>{};

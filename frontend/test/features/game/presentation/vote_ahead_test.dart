@@ -70,7 +70,6 @@ Future<void> _voteBegins(WidgetTester tester) async {
   fail('the vote never came');
 }
 
-/// Whether the vote is the screen a finger reaches.
 bool _reachable(WidgetTester tester) => find
     .byType(VoteScreen)
     .hitTestable(at: const Alignment(0, 0.99))
