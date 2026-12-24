@@ -1,7 +1,7 @@
 # Chrome on a phone: the bench and the baseline
 
 How the app runs in Chrome on an Android phone, measured. Baseline: main at `2e4b4b7`, 24 Dec 2026, the
-WebAssembly build players get. The work on it: `docs/dev/loop-perf.md`.
+WebAssembly build players get. The work on it, dearest first: issue #542.
 The speed spec is issue #268; the real phones' own numbers come from `just field-report` (the lead runs it).
 
 ## The bench
@@ -104,5 +104,3 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 | Play again | 639 |
 | Edit to set-up | 600 |
 | a friend joins (each) | 140 to 206 |
-
-What to do about them, dearest first: `docs/dev/loop-perf.md`, "Candidates".
