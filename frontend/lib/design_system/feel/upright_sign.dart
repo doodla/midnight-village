@@ -37,41 +37,32 @@ class UprightSign extends StatelessWidget {
           value: systemBarsOver(context.ground),
           child: PaperLight(
             lean: Mood.leanOf(MoodKind.night, context.skin.mood),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                const Mood(kind: MoodKind.night, scene: false),
-                SafeArea(
-                  minimum: const EdgeInsets.symmetric(
-                    horizontal: Space.md,
-                    vertical: Space.xs,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const AspectRatio(
-                        aspectRatio: 1,
-                        child: TurningVillage(),
-                      ),
-                      const SizedBox(width: Space.xs),
-                      Flexible(
-                        child: Semantics(
-                          container: true,
-                          liveRegion: true,
-                          child: FitWords(
-                            '${CommonCopy.upright}',
-                            maxLines: 1,
-                            floor: ReadingFloor.act,
-                            style: context.skin.typography.headline.copyWith(
-                              color: context.ground.text,
-                            ),
-                          ),
+            child: SafeArea(
+              minimum: const EdgeInsets.symmetric(
+                horizontal: Space.md,
+                vertical: Space.xs,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const AspectRatio(aspectRatio: 1, child: TurningVillage()),
+                  const SizedBox(width: Space.xs),
+                  Flexible(
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: FitWords(
+                        '${CommonCopy.upright}',
+                        maxLines: 1,
+                        floor: ReadingFloor.act,
+                        style: context.skin.typography.headline.copyWith(
+                          color: context.ground.text,
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -93,6 +84,10 @@ class TurningVillage extends StatelessWidget {
   /// Of the square's side to the sheet's height: its corners stay in the
   /// square all the way round.
   static final _within = 1 / math.sqrt(1 + _tall * _tall);
+
+  /// The part of the scene shown, 504 by 720 of its 768 by 1024: from the lit
+  /// house to the moon's far side, the houses' feet near the sheet's.
+  static const _houses = Alignment(0.76, -0.87);
 
   static const _id = #uprightVillage;
 
@@ -152,7 +147,12 @@ class TurningVillage extends StatelessWidget {
                   child: DeckledPicture(
                     id: #uprightPicture,
                     elevation: Elevation.none,
-                    child: LayeredArt(LayeredSceneId.nightVillage),
+                    child: FractionallySizedBox(
+                      widthFactor: 768 / 504,
+                      heightFactor: 1024 / 720,
+                      alignment: _houses,
+                      child: LayeredArt(LayeredSceneId.nightVillage),
+                    ),
                   ),
                 ),
               ),
