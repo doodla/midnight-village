@@ -24,7 +24,9 @@ from release_repo import FILES, NAME, REPO, ReleaseRepo, promote_live
 class Release(ReleaseRepo):
     def setUp(self):
         super().setUp()
+        self.dead = False
         self.now, self.answers = 0.0, {}  # answers: {part of a path: (status, body)}
+        self.refused, self.refused_part = 200, "nothing"
         self.at: dict[
             float, Callable[[], object]
         ] = {}  # what happens once that many seconds passed
@@ -52,6 +54,8 @@ class Release(ReleaseRepo):
             self.at.pop(when)()
 
     def http(self, url, headers):
+        if url.endswith("/api/health/") and self.dead:
+            return 0, None
         if url.endswith("/api/health/"):
             return 200, {"commit": promote_live.remote_head("live-server")}
         path = url.split(f"/repos/{NAME}/", 1)[1]
@@ -67,13 +71,15 @@ class Release(ReleaseRepo):
                     "status": run["status"],
                     "conclusion": job["conclusion"],
                     "app": {"slug": "github-actions"},
+                    "check_suite": {"id": run["check_suite_id"]},
                 }
                 for run in self.github.runs
                 if run["head_sha"] == commit and run["path"] in FILES
                 for job in self.github.jobs[run["id"]]
             ]
             return 200, {"check_runs": rows}
-        return 200, self.github(path)
+        body = self.github(path)
+        return (self.refused if self.refused_part in path else 200), body
 
     def release(self, *argv: str) -> tuple[int, str]:
         self.sh("switch", "-q", "--detach", "origin/main")
@@ -172,6 +178,61 @@ class Release(ReleaseRepo):
                     self.assertEqual(
                         promote_live.remote_head("live-server"), self.first
                     )
+
+    def test_a_refusal_is_a_refusal_whatever_it_says(self):
+        self.merged()
+        for part in (
+            "deployed-check.yml/runs",
+            "/pulls?",
+            "pulls?state",
+            "/jobs",
+            "/events",
+        ):
+            with self.subTest(part):
+                self.refused, self.refused_part, self.now = 403, part, 0.0
+                code, said = self.release()
+                self.assertEqual(code, 1, said)
+                self.assertIn("GitHub answered 403", said)
+
+    def test_each_live_branch_is_asked_about_as_itself(self):
+        name = "backend/apps/core/migrations/0099_x.py"
+        moved = self.squash(self.pull(5, {name: "1\n"}))
+        self.go_live(moved, "app")
+        self.github.check(moved, "push", "main")
+        self.github.live_check(moved)
+        self.merged()
+        code, said = self.release()  # the server still waits for that migration
+        self.assertEqual(code, 1)
+        self.assertIn("carries a migration", said)
+        self.go_live(moved, "server")
+        later = self.squash(self.pull(6, {"frontend/lib/a.dart": "3\n"}))
+        self.go_live(later, "app")
+        self.github.live_check(later)
+        self.squash(self.pull(7, {"backend/apps/a.py": "7\n"}))
+        self.now = 0.0
+        code, said = self.release()  # main never finished checking what the app serves
+        self.assertEqual(code, 1)
+        self.assertIn("main has not finished checking what is live", said)
+
+    def test_it_names_what_went_live_before_it_unproven(self):
+        bad = self.squash(self.pull(1, {"backend/apps/a.py": "broken\n"}))
+        self.go_live(bad, "server")
+        self.github.live_check(bad, "cancelled")
+        self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
+        _, said = self.release("--skip-waits")
+        self.assertIn("carries 1 change(s)", said)
+        self.assertRegex(said, r"(?s)look at these too:\n  \w+ feat: change 1 \(#1\)")
+        self.assertIn("just revert-release 2`", said)
+
+    def test_a_release_that_stops_half_way_has_said_what_it_carried(self):
+        self.squash(
+            self.pull(1, {"backend/apps/a.py": "2\n", "frontend/lib/a.dart": "2\n"})
+        )
+        self.dead = True
+        code, said = self.release("--health-wait", "60")
+        self.assertEqual(code, 1, said)
+        self.assertNotEqual(promote_live.remote_head("live-server"), self.first)
+        self.assertIn("just revert-release 1", self.output.read_text())
 
     def test_it_says_what_it_carries_and_how_to_undo_it(self):
         self.squash(self.pull(1, {"docs/a.md": "1\n"}))

@@ -47,7 +47,7 @@ from live_proof import LIVE_CHECK, MIGRATION, PROTECTED, RELEASE, Doubt, Proof
 REPO = "doodla/midnight-village"
 MOST = 4
 TRIES = 5  # GitHub needs a moment to see that main moved under the next pull request
-JUST_BEGUN = 120  # seconds: replacing a run this young costs main nothing
+JUST_BEGUN = 120  # seconds: replacing a run this young costs main almost nothing
 WAY_BACK = "revert-"  # the branches tool/revert_release.py makes
 sleep: Callable[[float], object] = time.sleep
 clock: Callable[[], float] = time.time
@@ -86,7 +86,7 @@ def goes_alone(number: str, files: list[str]) -> str:
                 " level with main (docs/dev/deploy-vercel.md)"
             )
         if PROTECTED.match(name):
-            return f"#{number} changes what checks or releases the game ({name}): it goes alone"
+            return f"#{number} changes what checks, builds or releases the game ({name}): it goes alone"
     return ""
 
 
@@ -107,7 +107,6 @@ def pull_of(number: str, proved: Proof, alone: bool = False) -> dict:
         raise Refused(f"{why}: just release --merge {number}")
     pull["alone"] = why
     proved.green(head, "pull_request", pull["head"]["ref"], first_try=False)
-    proved.described(pull)
     return pull
 
 
@@ -166,7 +165,15 @@ def start(numbers: list[str], say=print) -> None:
         say("Its own checks already ran on all of main: no need to join it.")
         say(f"Now: just release --merge {numbers[0]}")
         return
-    git("push", "-q", "origin", f"{made[-1]}:refs/heads/{branch}")
+    there = git("ls-remote", "origin", f"refs/heads/{branch}").stdout.split()
+    if there and proved.fetched(f"refs/heads/{branch}", there[0]):
+        if tree(there[0]) == tree(made[-1]):
+            # joining the same again would only be a second try under a new name
+            say(f"Already joined, and nothing has changed since: {branch}.")
+            say(f"Once green: just release --merge {' '.join(numbers)}")
+            return
+    # `+`: this branch is the tool's own; a new join replaces the old one
+    git("push", "-q", "origin", f"+{made[-1]}:refs/heads/{branch}")
     say(f"Joined and pushed as {branch}. GitHub checks it now (about ten minutes).")
     say(f"Once green: just release --merge {' '.join(numbers)}")
     say("Until then nobody merges anything else, or it must be joined again.")
@@ -189,7 +196,13 @@ def in_the_way(proved: Proof) -> list[str]:
         ]
         for run in runs:
             age = clock() - seconds(run["run_started_at"])
-            if run["status"] == "completed" or age <= JUST_BEGUN:
+            # a pull request from main, or a copy's main, is not main's own run
+            if (
+                run["status"] == "completed"
+                or run["event"] == "pull_request"
+                or run["head_repository"]["full_name"] != REPO
+                or age <= JUST_BEGUN
+            ):
                 continue
             left = (statistics.median(took) if took else 600) - age
             found.append(
@@ -269,7 +282,12 @@ def is_checked(
             "a pull request changed after it was joined: what was checked is not what would"
             f" be merged. Join them again: just release {again}"
         )
-    proved.green(remote[0], "push", branch, first_try=True)
+    proved.green(remote[0], "push", branch, first_try=False)
+    try:
+        proved.green(remote[0], "push", branch, first_try=True)
+    except Doubt as again:
+        say(f"{again}, so it goes live once main's own checks pass.")
+        return False
     return True
 
 
@@ -314,6 +332,10 @@ def main(argv: list[str]) -> int:
         (finish if flags else start)(numbers)
     except (Refused, Doubt) as why:
         print(f"REFUSED: {why}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as failed:
+        said = (failed.stderr or failed.stdout or "").strip()
+        print(f"REFUSED: git {failed.cmd[3]} failed: {said}", file=sys.stderr)
         return 1
     return 0
 

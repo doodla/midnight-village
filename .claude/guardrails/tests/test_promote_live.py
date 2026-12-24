@@ -52,12 +52,35 @@ class FakeGitHubAndServer:
         self.serving = None  # None: the server serves what live-server holds
         self.health_calls = 0
         self.checks_status = 200
+        self.elsewhere: dict[str, list[tuple[int, str, str | None, str]]] = {}
 
     def __call__(self, url, headers):
+        if "/actions/runs?" in url:  # main's own run, one from main into a spec branch,
+            sha = url.split("head_sha=")[1].split("&")[0]  # and one by hand
+            events = {1: ("push", "main"), 2: ("pull_request", "main")}
+            events[3] = ("workflow_dispatch", "main")
+            return 200, {
+                "workflow_runs": [
+                    {"check_suite_id": i, "head_sha": sha, "event": e, "head_branch": b}
+                    for i, (e, b) in events.items()
+                ]
+            }
         if "/check-runs" in url:
             runs = [
-                {"id": i, "name": n, "status": s, "conclusion": c, "app": {"slug": app}}
-                for n, rows in self.runs.items()
+                {
+                    "id": i,
+                    "name": n,
+                    "status": s,
+                    "conclusion": c,
+                    "app": {"slug": app},
+                    "check_suite": {"id": suite},
+                }
+                for suite, found in (
+                    (1, self.runs),
+                    (2, self.elsewhere),
+                    (3, self.elsewhere),
+                )
+                for n, rows in found.items()
                 for i, s, c, app in rows
             ]
             return self.checks_status, {"check_runs": runs}
@@ -282,6 +305,22 @@ class PromoteLive(unittest.TestCase):
         first = self.run_it()
         self.merge({"backend/apps/a.py": "2"})
         self.fake.runs[REQUIRED[0]] = [(9, "completed", "success", "someone-elses-app")]
+        code, _ = self.attempt("--checks-wait", "60")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.live(), first)
+
+    def test_a_green_run_of_other_code_on_the_same_commit_does_not_count(self):
+        """A pull request from main into a spec branch, or a run by hand, puts newer checks
+        on main's commit: they did not test what goes live."""
+        first = self.run_it()
+        self.merge({"backend/apps/a.py": "2"})
+        name = REQUIRED[0]
+        self.fake.elsewhere[name] = [(9, "completed", "success", "github-actions")]
+        self.fake.runs[name] = [(2, "completed", "failure", "github-actions")]
+        code, said = self.attempt()
+        self.assertEqual(code, 1)
+        self.assertIn(f"{name} (failure)", said)
+        self.fake.runs[name] = []
         code, _ = self.attempt("--checks-wait", "60")
         self.assertEqual(code, 1)
         self.assertEqual(self.live(), first)

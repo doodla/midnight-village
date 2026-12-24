@@ -57,7 +57,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import MAIN
-from live_proof import Doubt, NotYet, Proof
+from live_proof import LIVE_CHECK, Doubt, NotYet, Proof
 
 ROOT = Path(__file__).resolve().parents[1]
 SIDES = {
@@ -293,7 +293,29 @@ def ask_github(path: str) -> tuple[int, object]:
     return fetch_json(f"{api}/repos/{repo}/{path}", headers)
 
 
+def suites_of_main(sha: str) -> set[int]:
+    """The check suites of main's own runs on the commit. A pull request from main into
+    another branch puts its checks on the same commit, but they ran on other code; a run by
+    hand can redraw the pictures it then compares."""
+    status, body = ask_github(
+        f"actions/runs?head_sha={sha}&event=push&branch=main&per_page=100"
+    )
+    if status != 200 or not isinstance(body, dict):
+        raise Refused(
+            f"GitHub did not list main's runs on {sha[:10]} (answered {status}): the job"
+            " needs `actions: read`. Nothing moved."
+        )
+    return {
+        r["check_suite_id"]
+        for r in body.get("workflow_runs") or []
+        if (r.get("head_sha"), r.get("event"), r.get("head_branch"))
+        == (sha, "push", MAIN.split("/", 1)[1])
+    }
+
+
 def check_runs(sha: str) -> list[dict]:
+    """The checks main's own runs made on the commit."""
+    own = suites_of_main(sha)
     runs, page = [], 1
     while True:
         status, body = ask_github(f"commits/{sha}/check-runs?per_page=100&page={page}")
@@ -303,7 +325,7 @@ def check_runs(sha: str) -> list[dict]:
                 " needs `checks: read`. Nothing moved."
             )
         got = body.get("check_runs") or []
-        runs += got
+        runs += [r for r in got if (r.get("check_suite") or {}).get("id") in own]
         if len(got) < 100:
             return runs
         page += 1
@@ -435,38 +457,70 @@ def push(p: Plan, head: str, say=print) -> str:
     )
 
 
-def carries(p: Plan, head: str) -> list[str]:
-    """The merges this move puts live on one side, newest first, by their subject."""
-    if not p.holds:
+def merges(side: str, older: str, newer: str) -> list[str]:
+    """The merges between two commits that touch what a side ships, newest first."""
+    if not older:
         return []
-    _, folder, _ = SIDES[p.side]
+    _, folder, _ = SIDES[side]
     log = git(
-        "log", "--first-parent", "--format=%h %s", f"{p.holds}..{head}", "--", folder
+        "log", "--first-parent", "--format=%h %s", f"{older}..{newer}", "--", folder
     )
     return log.stdout.splitlines()
 
 
-def carried_words(moving: list[Plan], head: str) -> str:
-    """What the release carries, and the one command that undoes it."""
-    lines: list[str] = []
-    for p in moving:
-        for line in carries(p, head):
-            if line not in lines:
-                lines.append(line)
-    if not lines:
-        return ""
-    tail = [re.search(r"\(#(\d+)\)$", line) for line in lines]
-    names = [
-        m[1] if m else line.split()[0] for m, line in zip(tail, lines, strict=True)
-    ]
-    return "\n".join(
-        [
-            f"This release carries {len(lines)} change(s):",
-            *(f"  {line}" for line in lines),
-            f"To undo it: `just revert-release {' '.join(names)}`"
-            " (or only the one that broke it), then merge that pull request.",
-        ]
+def last_proven() -> str:
+    """The commit of the newest live check that passed; '' when that cannot be read."""
+    status, body = ask_github(
+        f"actions/workflows/{LIVE_CHECK}/runs?branch=main&event=push&status=success&per_page=1"
     )
+    runs = body.get("workflow_runs") if status == 200 and isinstance(body, dict) else []
+    commit = runs[0].get("head_sha", "") if runs else ""
+    return commit if commit and have(commit) else ""
+
+
+def carried_words(moving: list[Plan], plans: list[Plan], head: str) -> str:
+    """What the release carries, what went live before it and was never proven, and the one
+    command that undoes it."""
+    mine = list(dict.fromkeys(m for p in moving for m in merges(p.side, p.holds, head)))
+    if not mine:
+        return ""
+    proven = last_proven()
+    before = [
+        m
+        for p in plans
+        if proven and p.holds and is_ancestor(proven, p.holds)
+        for m in merges(p.side, proven, p.holds)
+    ]
+    before = [m for m in dict.fromkeys(before) if m not in mine]
+    tail = [re.search(r"\(#(\d+)\)$", line) for line in mine]
+    names = [m[1] if m else line.split()[0] for m, line in zip(tail, mine, strict=True)]
+    words = [f"This release carries {len(mine)} change(s):", *(f"  {m}" for m in mine)]
+    if not proven:
+        words.append("(Whether what was live before it had passed is not known.)")
+    if before:
+        words += [
+            "Already live, but no live check has passed since, so look at these too:",
+            *(f"  {m}" for m in before),
+        ]
+    words.append(
+        f"To undo it: `just revert-release {' '.join(names)}`"
+        " (or only the one that broke it), then merge that pull request."
+    )
+    return "\n".join(words)
+
+
+def tell(**outputs: str) -> None:
+    """To the job's next steps, at once: a step that fails later has still said it."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        return
+    with open(path, "a") as handle:
+        for name, text in outputs.items():
+            if "\n" in text:
+                end = f"END_{time.time_ns()}"  # a subject cannot close the block early
+                handle.write(f"{name}<<{end}\n{text}\n{end}\n")
+            else:
+                handle.write(f"{name}={text}\n")
 
 
 def promote(
@@ -497,10 +551,10 @@ def promote(
     else:
         ask = (lambda: short_way(head, plans)) if may_be_short else None
         wait_for_checks(head, checks_wait, proved=ask)
-    words = carried_words(moving, head)
+    words = carried_words(moving, list(plans.values()), head)
     if words:
         print(words)
-        result["carries"] = words
+        tell(carries=words)
     if plans["server"].move:
         result["server"] = push(plans["server"], head)
     if plans["app"].move:
@@ -532,15 +586,7 @@ def main(argv: list[str]) -> int:
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 1
-    output = os.environ.get("GITHUB_OUTPUT")
-    if output:
-        with open(output, "a") as handle:
-            for name, text in result.items():
-                if "\n" in text:
-                    end = f"END_{head}"  # a subject cannot close the block early
-                    handle.write(f"{name}<<{end}\n{text}\n{end}\n")
-                else:
-                    handle.write(f"{name}={text}\n")
+    tell(**result)
     return 0
 
 

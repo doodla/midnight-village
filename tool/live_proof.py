@@ -23,8 +23,9 @@ A proof holds only when ALL of this is true (each has a deliberate break in
    on main passed, and main's own checks passed in full on a commit at or after what is
    live. So at most one release is ever ahead of main's own checks, and a red main closes
    the short way until main is green again.
-4. **It does not vouch for itself.** Nothing that decides what is checked or released
-   (`PROTECTED`) changed since that fully checked commit.
+4. **It does not vouch for itself.** Nothing that decides which checks run, how, or what is
+   built and released (`PROTECTED`: the libraries too, which can bring migrations) changed
+   since that fully checked commit. A changed test is not in this: it is read in review.
 5. **No migration** in any merge since what the server serves, not even one taken out
    again: those always wait.
 6. **Every change carried came by a pull request** whose own "PR description" passed.
@@ -43,9 +44,11 @@ WORKFLOWS = ".github/workflows"
 RELEASE = "release/"
 LIVE_CHECK = "deployed-check.yml"
 DESCRIPTION = "PR description"
-# What decides which checks run, what they do, and what goes live.
+# What decides which checks run, how, and what is built and goes live.
 PROTECTED = re.compile(
-    r"^(\.github/|tool/|docs/dev/main-ruleset\.json$|(.*/)?justfile$)"
+    r"^(\.github/|\.claude/|(backend/|frontend/)?tool/|docs/dev/main-ruleset\.json$"
+    r"|(.*/)?(justfile|vercel\.json|pyproject\.toml|uv\.lock|conftest\.py"
+    r"|dart_test\.yaml|analysis_options\.yaml)$|backend/tests/tiers\.py$)"
 )
 MIGRATION = re.compile(r"^backend/apps/[^/]+/migrations/")
 LOOK_BACK = 30  # merges between what is live and the merge; more is a doubt
@@ -178,6 +181,14 @@ class Proof:
                 and _text(r, "repository", "full_name") == self.repo
                 and _text(r, "head_repository", "full_name") == self.repo
             ]
+            if wanted == [DESCRIPTION] and mine:
+                # editing the description soon after opening cuts off the first reading
+                last = max(r["id"] for r in mine)
+                mine = [
+                    r
+                    for r in mine
+                    if r["id"] == last or r.get("conclusion") != "cancelled"
+                ]
             if not mine:
                 raise NotYet(f"{path} has no run on {commit[:10]}")
             for run in mine:
@@ -241,7 +252,12 @@ class Proof:
         before = self.out(
             "rev-list", "--first-parent", f"--max-count={LOOK_BACK}", f"{commit}^"
         ).splitlines()
-        passed = {r.get("head_sha") for r in checks if r["conclusion"] == "success"}
+        # run again later it tests what is live then, not the tree it began with
+        passed = {
+            r.get("head_sha")
+            for r in checks
+            if r["conclusion"] == "success" and r.get("run_attempt") == 1
+        }
         for older in before:
             if older in passed and self.tree(older) == want:
                 if not self.holds(floor, older):

@@ -90,8 +90,8 @@ only for what that change did. What cannot be made so (two changes that break ea
 branch's own run after each merge, and on main said in one issue, "main is red" (`tool/main_red.py`).
 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
-repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to `.github/`, `tool/`
-or a justfile always waits for main: it could vouch for itself.
+repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
+checks, builds or releases the game always waits for main: it could vouch for itself.
 
 ## Adding a check
 

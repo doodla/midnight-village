@@ -144,6 +144,84 @@ class TheShortWay(ReleaseRepo):
         _, merge = self.one()
         self.doubt(merge, "exactly one workflow")
 
+    def test_a_description_edited_at_once_counts_by_its_last_reading(self):
+        pull, merge = self.one()
+        head = pull["head"]["sha"]
+        first = next(r for r in self.runs(head) if r["path"] == FILES[2])
+        late = self.github.check(head, "pull_request", "b1")
+        first["conclusion"] = "cancelled"
+        for run in late[:2]:
+            self.github.runs.remove(run)
+        self.ask(merge)
+        late[2]["conclusion"] = "cancelled"
+        self.doubt(merge, "PR description")
+        late[2]["conclusion"] = "success"
+        next(r for r in self.runs(head) if r["path"] == FILES[1])["conclusion"] = (
+            "cancelled"
+        )
+        self.github.check(head, "pull_request", "b1")
+        self.doubt(merge, "ended cancelled")
+
+    def test_a_run_of_another_commit_or_an_older_green_one_does_not_count(self):
+        pull, merge = self.one()
+        head = pull["head"]["sha"]
+        runs = [r for r in self.runs(head) if r["path"] == FILES[1]]
+        ask = self.github
+        self.api = lambda path: (
+            {"workflow_runs": [{**r, "head_sha": "0" * 40} for r in self.runs(head)]}
+            if path.startswith(f"actions/runs?head_sha={head}")
+            else ask(path)
+        )
+        self.doubt(merge, "has no run")
+        self.api = ask
+        late = self.github.check(head, "pull_request", "b1")[1]
+        self.github.jobs[late["id"]][0]["conclusion"] = "failure"  # the newest decides
+        self.assertEqual(runs[0]["conclusion"], "success")
+        self.doubt(merge, "failure")
+
+    def test_the_live_branches_must_be_there_on_one_line_and_recent(self):
+        _, merge = self.one()
+        side = self.sh(
+            "commit-tree", "-m", "aside", "-p", self.first, f"{merge}^{{tree}}"
+        )
+        proof = live_proof.Proof(promote_live.git, self.api, NAME, self.required)
+        self.github.live_check(side)
+        for server, app, says in (
+            ("", self.first, "does not exist"),
+            (self.first, "", "does not exist"),
+            (merge, side, "not on one line"),
+            (side, side, "not among main's last"),
+        ):
+            with self.subTest(says), self.assertRaises(live_proof.Doubt) as raised:
+                proof.prove(merge, server, app, self.floor)
+            self.assertIn(says, str(raised.exception))
+
+    def test_every_carried_change_needs_its_own_pull_request_and_description(self):
+        early = self.pull(5, {"docs/x.md": "1\n"})
+        between = self.squash(early)
+        _, merge = self.one()
+        self.ask(merge)
+        (run,) = [r for r in self.runs(early["head"]["sha"]) if r["path"] == FILES[2]]
+        run["conclusion"] = "failure"
+        self.doubt(merge, "did not pass on #5")
+        run["conclusion"] = "success"
+        ask = self.github
+        stray = {**early, "merge_commit_sha": "0" * 40}
+        self.api = lambda path: (
+            [stray] if path.startswith(f"commits/{between}/") else ask(path)
+        )
+        self.doubt(merge, "not the merge of exactly one")
+
+    def test_main_passes_by_its_own_pushes_a_re_run_included(self):
+        _, merge = self.one()
+        mine = next(r for r in self.runs(self.first) if r["path"] == FILES[0])
+        mine["run_attempt"] = 2
+        self.ask(merge)
+        old = self.github.check("0" * 40, "push", "main")[0]
+        old["conclusion"] = "failure"
+        self.github.check("0" * 40, "workflow_dispatch", "main")
+        self.doubt(merge, "main is red")
+
     # ---- 3. main is not red, and has caught up ----
 
     def test_a_red_main_closes_the_short_way_until_it_is_green(self):
@@ -187,6 +265,13 @@ class TheShortWay(ReleaseRepo):
                 "docs/dev/main-ruleset.json",
                 "justfile",
                 "backend/justfile",
+                "frontend/tool/run_harness.sh",
+                ".claude/guardrails/tests/test_workflows.py",
+                "backend/vercel.json",
+                "backend/uv.lock",
+                "backend/tests/tiers.py",
+                "backend/tests/conftest.py",
+                "frontend/dart_test.yaml",
             ),
             start=10,
         ):
@@ -306,6 +391,16 @@ class TheShortWay(ReleaseRepo):
         _, merge = self.one({"backend/apps/a.py": "1\n"})
         self.doubt(merge, "broken game")
 
+    def test_a_live_check_run_again_later_says_nothing_of_the_old_tree(self):
+        old = self.squash(self.pull(5, {"backend/apps/a.py": "broken\n"}))
+        self.github.live_check(old).update(run_attempt=2)  # after the fix was live
+        live = self.squash(self.pull(6, {"backend/apps/a.py": "3\n"}))
+        self.go_live(live)
+        self.github.check(live, "push", "main")
+        self.github.live_check(live, "failure")
+        _, merge = self.one({"backend/apps/a.py": "broken\n"})
+        self.doubt(merge, "broken game")
+
     # ---- the joined branch ----
 
     def group(self) -> tuple[str, str]:
@@ -325,6 +420,11 @@ class TheShortWay(ReleaseRepo):
         self.doubt(merge, "has no run")
         self.github.check(tip, "push", "release/1-2")
         self.assertIn("joined checks of release/1-2", self.ask(merge))
+
+    def test_a_joined_branch_that_needed_a_second_attempt_is_not_proof(self):
+        tip, merge = self.group()
+        self.github.check(tip, "push", "release/1-2")[1]["run_attempt"] = 2
+        self.doubt(merge, "second attempt")
 
     def test_a_joined_branch_with_another_tree_or_another_name_proves_nothing(self):
         tip, merge = self.group()

@@ -41,6 +41,7 @@ class GitHub:
             number = max((r["id"] for r in self.runs), default=0) + 1
             run = {
                 "id": number,
+                "check_suite_id": number,
                 "path": path,
                 "head_sha": commit,
                 "head_branch": branch,
@@ -85,8 +86,12 @@ class GitHub:
             rows = [
                 r
                 for r in self.runs
-                if r["path"].endswith("/" + m[1]) and r["head_branch"] == q["branch"]
+                if r["path"].endswith("/" + m[1])
+                and r["head_branch"] == q["branch"]
+                and q.get("status", r["conclusion"]) == r["conclusion"]
+                and q.get("event", r["event"]) == r["event"]
             ]
+            rows.reverse()  # newest first, as GitHub answers
             return {"workflow_runs": rows}
         if m := re.fullmatch(r"commits/(\w+)/pulls", url.path):
             return [p for p in self.pulls if m[1] in (p["merge_commit_sha"],)]

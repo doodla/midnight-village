@@ -25,7 +25,8 @@ Main repeats every check on a merged commit, which takes longer than the merge i
 release does not wait for that when `tool/live_proof.py` proves that every required check already
 succeeded, at the first attempt, on exactly the merged tree: the pull request's own run when it held all of main, or a
 joined branch's (below). Its docstring lists what a proof needs. **Any doubt waits for main's own
-checks, as before**; so do, always, a migration and a change to `.github/`, `tool/` or a justfile.
+checks, as before**; so do, always, a migration and a change to what checks, builds or releases the
+game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, build settings).
 
 * **Main's own checks still run**, to the end unless a newer merge replaces them: its run holds both
   changes, but a red one then says only that one of them broke it. A test that fails only sometimes can now show after
@@ -42,7 +43,7 @@ checks, as before**; so do, always, a migration and a change to `.github/`, `too
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while a run on main (its checks or
   the live check) has gone on for more than two minutes, and says who is first and how long is left. A
-  way back after a failed live check does not wait.
+  way back after a failed live check does not wait. GitHub's auto-merge and `gh pr merge` keep no turns: do not use them.
 * **Always the slow way:** "Deployed Check" takes it by itself; `tool/promote_live.py --no-short-way`
   is the switch, should the proof itself ever be in doubt.
 
@@ -197,7 +198,8 @@ The same numbers are kept 30 days as the run's `deployed-timings` file, to compa
 `uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
-The run also says which changes the release carried, and the one command that undoes them.
+The run also says which changes the release carried, which went live before it without a passed
+check, and the one command that undoes it.
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be
 looking at a broken game, so go back (below). By hand:
 `uv run tool/deployed_check.py --api <server origin> --app <app origin>`.

@@ -6,9 +6,13 @@ cuts off the checks of the merge before.
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import contextlib
+import io
+import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -101,7 +105,60 @@ class Groups(ReleaseRepo):
         self.assertIn("goes alone", " ".join(self.said))
         self.assertEqual(self.github.pulls[0]["state"], "closed")
 
+    def test_joining_again_works_whenever_it_was_told_to(self):
+        """A refusal's own advice, followed at once, with main where it was."""
+        self.two()
+        self.github.pulls.pop(1)
+        self.pull(2, {"frontend/lib/a.dart": "3\n"}, on=self.first)
+        self.refuses("Join them again", "1", "2", step=release.finish)
+        release.start(["1", "2"], say=self.said.append)
+        ((branch, tip),) = self.branches().items()
+        self.refuses("has no run", "1", "2", step=release.finish)
+        self.github.check(tip, "push", branch)
+        release.finish(["1", "2"], say=self.said.append)
+        self.assertEqual(
+            self.sh("ls-remote", "origin", f"refs/heads/{branch}")[:40], tip
+        )
+
+    def test_joining_the_same_again_is_no_second_try(self):
+        self.two()
+        before = self.branches()
+        with mock.patch.dict(
+            os.environ, {"GIT_COMMITTER_DATE": "2030-01-01T00:00:00Z"}
+        ):
+            release.start(["1", "2"], say=self.said.append)
+        self.assertEqual(self.branches(), before)
+        self.assertIn("Already joined", " ".join(self.said))
+
+    def test_a_group_that_needed_a_second_attempt_merges_the_normal_way(self):
+        self.two()
+        self.github.runs[-2]["run_attempt"] = 2
+        release.finish(["1", "2"], say=self.said.append)
+        self.assertIn("once main's own checks pass", " ".join(self.said))
+        self.assertEqual(self.github.pulls[1]["state"], "closed")
+
+    def test_a_failed_description_is_refused(self):
+        pull = self.pull(1, {"backend/apps/a.py": "2\n"})
+        late = self.github.check(pull["head"]["sha"], "pull_request", "b1")[2]
+        late["conclusion"] = "failure"
+        self.refuses("pr-description.yml ended failure", "1", step=release.finish)
+
+    def test_a_git_that_fails_is_a_refusal_in_gits_words(self):
+        self.sh("remote", "set-url", "origin", "/nowhere")
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(release.main(["1", "2"]), 1)
+        self.assertIn("REFUSED: git fetch failed", said.getvalue())
+        self.assertIn("/nowhere", said.getvalue())
+
     # ---- turns ----
+
+    def test_a_pull_request_from_main_is_nobodys_turn(self):
+        self.pull(1, {"backend/apps/a.py": "2\n"})
+        run = self.running(3, "flutter-tests.yml")
+        run["event"] = "pull_request"
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(self.github.pulls[0]["state"], "closed")
 
     def running(self, minutes: float, workflow: str) -> dict:
         """One of main's own runs, begun that long ago and not done."""
@@ -221,9 +278,8 @@ class Groups(ReleaseRepo):
         checks[1]["conclusion"] = "failure"
         self.refuses("main is red", "1", "2", step=release.finish)
         checks[1]["conclusion"] = "cancelled"
-        with self.assertRaises(live_proof.Doubt):
-            release.finish(["1", "2"], say=self.said.append)
-        self.assertEqual(self.main(), self.first)
+        self.github.check("0" * 40, "push", "main")  # green, on something not live
+        self.refuses("not finished checking", "1", "2", step=release.finish)
 
     def test_a_merge_that_slips_in_between_stops_the_rest(self):
         self.two()
