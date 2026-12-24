@@ -562,12 +562,10 @@ class ScreenFrame extends StatelessWidget {
       backgroundColor: ink == null ? colors.ground : Colors.transparent,
       body: GroundScope(
         ground: ground,
-        child: light == null
-            ? stack
-            : PaperLight(
-                lean: Mood.leanOf(light, context.skin.mood),
-                child: stack,
-              ),
+        child: _Lit(
+          lean: light == null ? null : Mood.leanOf(light, context.skin.mood),
+          child: stack,
+        ),
       ),
     );
   }
