@@ -93,18 +93,26 @@ final class LoopPoints {
 
 /// Every cue and theme variant of a look, by name (`Sounds.catalogue`).
 final class SoundSet {
-  const SoundSet({this.cues = const {}, this.theme = const {}});
+  const SoundSet({
+    this.cues = const {},
+    this.theme = const {},
+    this.board = const {},
+  });
 
   static const empty = SoundSet();
 
   final Map<Sfx, SoundFile> cues;
   final Map<ThemeVariant, SoundFile> theme;
 
-  bool get isEmpty => cues.isEmpty && theme.isEmpty;
+  /// The soundboard's (08), in its order.
+  final Map<Sfx, SoundFile> board;
+
+  bool get isEmpty => cues.isEmpty && theme.isEmpty && board.isEmpty;
 
   /// Every asset path named, for the bundle check.
   Iterable<String> get paths => [
-    for (final file in [...cues.values, ...theme.values]) ...file.paths,
+    for (final file in [...cues.values, ...theme.values, ...board.values])
+      ...file.paths,
   ];
 }
 

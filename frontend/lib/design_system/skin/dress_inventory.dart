@@ -74,6 +74,19 @@ const inventory = <PartEntry>[
         'a small torn scrap with a loudspeaker cut in it: on = bone paper, navy speaker, two arcs; off = navy paper, bone speaker, no arcs, a strip of paper laid slantwise across it',
   ),
   PartEntry(
+    'SoundHorn',
+    'primitives/sound_board.dart',
+    plain: 'the painted horn on its nail',
+    paper: 'the painted horn on its nail (EndPiece.horn)',
+  ),
+  PartEntry(
+    'SoundKey',
+    'primitives/sound_board.dart',
+    plain: 'the shape alone, in bone',
+    paper:
+        'an uneven shape cut from bone paper on the torn navy strip; navy on a scrap of bone paper while its sound is on',
+  ),
+  PartEntry(
     'IconAction',
     'primitives/icon_action.dart',
     plain: 'Material icon button (the table\'s Share)',

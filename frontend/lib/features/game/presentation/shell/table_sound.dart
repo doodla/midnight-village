@@ -63,11 +63,14 @@ class _TableSoundState extends ConsumerState<TableSound>
         (_, table) => scheduleMicrotask(() => _theme.at(table)),
         fireImmediately: true,
       )
-      ..listenManual(
-        tableScreenProvider.select((at) => at.value?.screen),
-        (_, screen) => _stage(screen),
-        fireImmediately: true,
-      );
+      ..listenManual(tableScreenProvider.select((at) => at.value?.screen), (
+        _,
+        screen,
+      ) {
+        _stage(screen);
+        // The soundboard is the talk's: the old screen stands a moment more.
+        if (screen != AppScreen.talk) scheduleMicrotask(Sounds.leaveBoard);
+      }, fireImmediately: true);
   }
 
   /// What plays for as long as the server names [screen]. The card and the

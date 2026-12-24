@@ -54,8 +54,8 @@ its line out.
 
 - A change of screen is declared once, a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`); the shell plays it
   (`SceneSwitcher`, `CardFlight`); a screen never times its own arrival. The game's: `TableChanges`; any other is the crossfade.
-- Nothing in a change waits: the arriving screen takes every touch from its first frame; a touch settles the change
-  and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
+- Nothing in a change waits: the arriving screen takes every touch from its first frame (its foot: `FootGuard`); a touch
+  settles the change and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
 - A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).
@@ -88,14 +88,14 @@ its line out.
   `furled_scroll`, `hanging_lantern`, `hold_to_reveal`, `icon_action`, `lantern_pool`, `layered_art`, `mood`, `name_tag`, `night_rail`, `notice`, `nudge`, `one_light`, `panels`, `paper_banner`,
   `paper_card`, `paper_flip`, `paper_grain`, `paper_lantern`, `paper_light`, `paper_mark`, `paper_piece`, `paper_pin`, `paper_scrap`, `paper_seal`, `pending`, `player_row`, `player_token`,
   `primary_button`, `primary_button_kinds`, `primary_button_words`, `qr_picture`, `role_card`, `role_rules`, `role_sheet_body`, `rule`, `scene_switcher`, `scrap_label`, `screen_frame`,
-  `screen_frame_layout`, `screen_lantern`, `sealed_note`, `secondary_button`, `sent_tap`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `sound_switch`, `square_foot`,
-  `story_card`, `swap_arrows`, `tag_chip`, `text_action`, `text_backing`, `tilted_paper`, `torn_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`,
-  `waiting_sign`, `you_seal`, `you_tag`
+  `screen_frame_layout`, `screen_lantern`, `sealed_note`, `secondary_button`, `sent_tap`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `sound_board`, `sound_shapes`,
+  `sound_switch`, `square_foot`, `story_card`, `swap_arrows`, `tag_chip`, `text_action`, `text_backing`, `tilted_paper`, `torn_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`,
+  `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`, `you_tag`
 - `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `spoken_pieces`
 - `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
-- `feel/`: `ambient`, `card_flight`, `control_taps`, `double_press`, `glide`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_layer`,
-  `press_paint`, `sounds`, `upright`, `upright_sign`
+- `feel/`: `ambient`, `card_flight`, `control_taps`, `double_press`, `foot_guard`, `glide`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`,
+  `press_layer`, `press_paint`, `sounds`, `upright`, `upright_sign`
 - `layout/`: `space`
 - `skin/`: `art_set`, `card_back`, `card_back_scope`, `dress`, `dress_inventory`, `dress_style`, `elevation`, `end_art`, `game_scopes`, `ground`, `ground_scope`, `mood_palette`, `paper_parts`, `skin`,
   `skin_choice`, `skin_id`, `skin_shape`, `skin_theme`, `skin_tilt`, `skin_type`, `system_bars`, `werewolf_portrait`
