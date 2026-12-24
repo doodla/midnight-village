@@ -140,6 +140,15 @@ void main() {
             textScale: scale,
           );
           _cogStandsClear(tester, phone, '02 $who');
+          final leave = find.text(CommonCopy.leave).hitTestable();
+          final word = tester.getRect(leave);
+          expect(word.left, greaterThan(phone.width / 2), reason: who);
+          expect(word.bottom, greaterThan(tester.getRect(_cog).top));
+          for (final button in _buttons(tester)) {
+            expect(word.overlaps(button), isFalse, reason: 'Leave, $who');
+          }
+          await _press(tester, _cog);
+          expect(leave, findsNothing, reason: 'away while it is open, $who');
           await s.close(tester);
         }
       });

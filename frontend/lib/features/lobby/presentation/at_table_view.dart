@@ -165,16 +165,6 @@ class AtTableView extends StatelessWidget {
                 ),
               // The game as set up, face up for everyone; the host's opens 03.
               _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
-              // A guest has no main button: Leave is a quiet word right under
-              // what there is to see, not alone at the foot of an empty screen.
-              if (!host)
-                Center(
-                  child: TextAction(
-                    label: CommonCopy.leave,
-                    busy: leaving,
-                    onPressed: onLeave,
-                  ),
-                ),
             ],
           ),
         ),
@@ -206,26 +196,27 @@ class AtTableView extends StatelessWidget {
           Notice(message: refused)
         else if (copied)
           const Notice(message: BannerCopy.copied),
-        // The host's Leave is a quiet word at the main button's side (it
-        // asks first), so it never floats alone in the empty middle of the
-        // screen.
+        // A guest has no main button: its place is bare, so what stands beside
+        // it is where it is on every screen.
         if (host)
-          Builder(
-            builder: (context) => Row(
-              spacing: Space.md,
-              children: [
-                TextAction(
-                  label: CommonCopy.leave,
-                  busy: leaving,
-                  onPressed: onLeave == null
-                      ? null
-                      : () => unawaited(_confirmLeave(context)),
-                ),
-                Expanded(child: _dealButton()),
-              ],
-            ),
-          ),
+          _dealButton()
+        else
+          SizedBox(height: ButtonSize.large.primaryHeight),
       ],
+      // Leave is a quiet word in the corner, where the end board has it. The
+      // host's asks first.
+      aside: Builder(
+        builder: (context) => TextAction(
+          label: CommonCopy.leave,
+          busy: leaving,
+          snug: true,
+          onPressed: switch (onLeave) {
+            null => null,
+            final leave when !host => leave,
+            _ => () => unawaited(_confirmLeave(context)),
+          },
+        ),
+      ),
     );
   }
 
