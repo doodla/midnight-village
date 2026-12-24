@@ -7,8 +7,8 @@ part of 'screen_frame.dart';
 /// grow by the status bar's height, so on a phone with a notch the picture
 /// still reaches the top and the body still starts below the bar.
 enum TopArtLayout {
-  /// A scene (S01 Join, S05 the village sleeps): 330 tall, the body from 282,
-  /// fading from 160.
+  /// A scene (what a screen that names no other has): 330 tall, the body from
+  /// 282, fading from 160.
   scene(height: 330, bodyTop: 282, fadeFrom: 160),
 
   /// A strip (S02 the table): 180 tall, the body from 118, fading from 80.
@@ -16,7 +16,7 @@ enum TopArtLayout {
 
   /// A backdrop behind the whole top of the screen (S04 your card): 520 tall,
   /// the body from 52, fading from 300.
-  backdrop(height: 520, bodyTop: 52, fadeFrom: 300, edge: 322),
+  backdrop(height: 520, bodyTop: 52, fadeFrom: 300),
 
   /// A scene placed by the page alone (S01 Join and the opening wait): the
   /// whole picture at the page's width, its foot [artFoot] above the body's
@@ -39,7 +39,6 @@ enum TopArtLayout {
     required this.fadeFrom,
     this.veil = 0,
     this.artFoot = 0,
-    this.edge = 0,
   });
 
   final double height;
@@ -52,10 +51,6 @@ enum TopArtLayout {
   /// How much of the ground lies over the whole picture (0 none), for a
   /// picture that must stay behind what is written on it.
   final double veil;
-
-  /// Where the picture's lower edge stands, below the body's top (0: it has
-  /// none): a lantern hung there hangs from it (`LanternEdge`).
-  final double edge;
 }
 
 /// A part of a body that scrolls only when it cannot fit.

@@ -51,6 +51,11 @@ final _pages04 = <ScreenEntry>[
   ..._rebuilt('04-your-card', null, {
     '-waiting': const _NoMain(_waits, pumpYourCardWaiting),
     '-wait-failing': const _NoMain(_waits, pumpYourCardWaitFailing),
+    '-wait-failing-x1.6': const _NoMain(
+      _waits,
+      pumpYourCardWaitFailing,
+      scale: 1.6,
+    ),
     '-not-sent': const _NoMain(_done, pumpYourCardNotSent),
     '-offline': pumpYourCardOffline,
   }),

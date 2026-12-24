@@ -121,9 +121,12 @@ class ScreenFrame extends StatelessWidget {
 
   /// How tall a picture that [topStands] is on a [screen] whose top [safeTop]
   /// is under the system's bar.
-  static double standingHeight(Size screen, double safeTop) => math.min(
-    TopArtLayout.backdrop.height + safeTop,
-    screen.height - standingFoot,
+  static double standingHeight(Size screen, double safeTop) => math.max(
+    0,
+    math.min(
+      TopArtLayout.backdrop.height + safeTop,
+      screen.height - standingFoot,
+    ),
   );
 
   /// The room a picture that [topStands] leaves at the screen's foot. Less, and
@@ -321,14 +324,6 @@ class ScreenFrame extends StatelessWidget {
         clipBehavior: bodyOver ? Clip.none : Clip.hardEdge,
         children: [
           if (!topStands) picture,
-          if (layout.edge > 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: layout.bodyTop + layout.edge + safeTop,
-              child: const LanternEdge(child: SizedBox.expand()),
-            ),
           if (slot == null)
             Padding(
               padding: padded.copyWith(top: layout.bodyTop + safeTop),

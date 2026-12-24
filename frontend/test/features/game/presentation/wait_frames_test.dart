@@ -94,14 +94,24 @@ Rect _whole(Rect rect) {
   );
 }
 
-/// The banner, the village behind it as it is drawn, and the dress of
-/// [screen].
-({Rect banner, List<Rect> village, bool paper}) _nightPlace(
-  WidgetTester tester,
-  Type screen,
-) => (
+typedef _Place = ({
+  Rect banner,
+  List<Rect> village,
+  bool? villageInMood,
+  bool paper,
+});
+
+/// The banner, the village behind it as it is drawn, whether the mood draws
+/// it (null: no mood), and the dress of [screen].
+_Place _nightPlace(WidgetTester tester, Type screen) => (
   banner: _place(tester, screen, ClockBanner),
   village: _village(tester, screen),
+  villageInMood: tester
+      .widgetList<Mood>(
+        find.descendant(of: find.byType(screen), matching: find.byType(Mood)),
+      )
+      .firstOrNull
+      ?.scene,
   paper: DressScope.of(
     tester.element(
       find
@@ -114,15 +124,13 @@ Rect _whole(Rect rect) {
   ).isPaper,
 );
 
-void _expectSamePlace(
-  ({Rect banner, List<Rect> village, bool paper}) screen,
-  ({Rect banner, List<Rect> village, bool paper}) wait,
-) {
+void _expectSamePlace(_Place screen, _Place wait) {
   expect(wait.paper, isTrue);
   expect(screen.paper, isTrue);
   expect(screen.banner, wait.banner);
   expect(wait.village, isNotEmpty);
   expect(screen.village, wait.village);
+  expect(screen.villageInMood, wait.villageInMood);
 }
 
 Map<String, dynamic> _lookOf(int players) {
@@ -154,7 +162,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
       expect(find.byType(NightWaitScreen), findsNothing);
-      _expectSamePlace(_nightPlace(tester, NightBoard), wait);
+      final board = _nightPlace(tester, NightBoard);
+      expect(board.villageInMood, isTrue);
+      _expectSamePlace(board, wait);
       await s.close(tester);
     });
 

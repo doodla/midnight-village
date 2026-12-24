@@ -70,10 +70,11 @@ abstract final class TableChanges {
   /// The deal while the card's (or the board's) data is late: the same
   /// nightfall onto 04's waiting frame, its village and its moon, where
   /// the moon goes on to become that moon (`MoonHome.backdrop`). The frame
-  /// stands when the card would, its title as the header, with no
-  /// overshoot, its own moon led by the stage's (`SceneLead`) under its
-  /// clouds. Data landing before the frame's board is up comes in place,
-  /// the card standing with it; after, the card lands on it ([cardLands]).
+  /// stands when the card would, its banner with the lantern that hangs from
+  /// it, with no overshoot, its own moon led by the stage's (`SceneLead`)
+  /// under its clouds. Data landing before the frame's board is up comes in
+  /// place, the card standing with it; after, the card lands on it
+  /// ([cardLands]).
   static const nightfallOnWait = PhaseChange(
     'nightfall',
     lasts: Motion.nightfall,
@@ -89,7 +90,13 @@ abstract final class TableChanges {
         move: PartMove.fold,
         curve: Motion.climb,
       ),
-      _headerStands,
+      Beat.land(
+        at: Motion.nightStand,
+        length: Motion.boardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
     ],
   );
 
@@ -137,7 +144,13 @@ abstract final class TableChanges {
         move: PartMove.fold,
         curve: Motion.fall,
       ),
-      Beat.land(length: Duration.zero, parts: [ScreenPart.body]),
+      // Over the wait's, the same: only once its lantern, which hangs in front
+      // of it, is down.
+      Beat.land(
+        at: Motion.fold,
+        length: Duration.zero,
+        parts: [ScreenPart.body],
+      ),
       Beat.land(
         length: Motion.cardStand,
         parts: [ScreenPart.board],

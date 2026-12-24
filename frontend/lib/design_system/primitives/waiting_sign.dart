@@ -117,6 +117,7 @@ class _WaitingState extends State<Waiting> with LostRegistration {
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.topStart,
+                    heightFactor: 1,
                     child: scrap,
                   ),
                 ),

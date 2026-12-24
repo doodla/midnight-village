@@ -40,11 +40,14 @@ class GameWait extends StatelessWidget {
     dress: Dress.paper,
     body: Align(
       alignment: Alignment.topCenter,
-      child: Waiting(
-        failing: failing,
-        onRetry: onRetry,
-        centred: true,
-        aside: _besideTheSpire,
+      child: ChangePart(
+        name: ScreenPart.board,
+        child: Waiting(
+          failing: failing,
+          onRetry: onRetry,
+          centred: true,
+          aside: _besideTheSpire,
+        ),
       ),
     ),
   );
@@ -63,6 +66,7 @@ class CardWait extends StatelessWidget {
   Widget build(BuildContext context) => CardFrame(
     dress: Dress.paper,
     countdown: null,
+    boardAt: Alignment.topCenter,
     board: (context, room) => Waiting(
       failing: failing,
       onRetry: onRetry,
