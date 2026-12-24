@@ -47,6 +47,7 @@ class TheRealTree(unittest.TestCase):
             "frontend/tool/run_harness.sh",
             "frontend/tool/web_smoke/smoke.cjs",
             "frontend/tool/vercel_build.sh",
+            "tool/repo_files.py",  # only the backend's own tests import it
         ):
             with self.subTest(name):
                 self.assertIn(name, found)
@@ -71,6 +72,7 @@ class ANewCall(unittest.TestCase):
         for name in checks_reach.tracked(REPO):
             if (
                 name.startswith((".github/", "tool/", "frontend/tool/"))
+                or checks_reach.JUDGES.match(name)
                 or name.endswith(("justfile", "vercel.json"))
                 or name == "docs/dev/main-ruleset.json"
             ) and (REPO / name).is_file():
@@ -127,6 +129,27 @@ class ANewCall(unittest.TestCase):
             "tool/deployed_check.py",
             "import by_path",
             'import by_path\nX = lambda: beside("new_judge")',
+        )
+
+    def test_by_a_composite_action(self):
+        self.adds(
+            ".github/actions/install-just/action.yml",
+            "  steps:\n",
+            "  steps:\n    - run: tool/new_judge.py\n      shell: bash\n",
+        )
+
+    def test_by_a_backend_test(self):
+        self.adds(
+            "backend/tests/test_migration_rules.py",
+            "from repo_files import",
+            "import new_judge\nfrom repo_files import",
+        )
+
+    def test_by_a_widget_test(self):
+        self.adds(
+            "frontend/test/design_system/skin/raw_values_test.dart",
+            "'../tool/change_base.py'",
+            "'../tool/new_judge.py'",
         )
 
     def test_a_comment_calls_nothing(self):

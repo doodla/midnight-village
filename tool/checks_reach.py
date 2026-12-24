@@ -13,7 +13,8 @@ It starts from the workflows that run a required check or put a release live, an
 file by file: a `just` recipe to its text and the recipes it needs; a script to each script
 it names, imports or loads by its path. Comments and docstrings do not count. A script in a
 folder of its own (`frontend/tool/web_smoke/`) brings the whole folder: such folders are run
-by pattern. The guardrail tests are not followed: they judge the tools, and no other change.
+by pattern. So is each script the backend's and the app's own tests import or run. The
+guardrail tests are not followed: they judge the tools, and no other change.
 """
 
 import ast
@@ -44,8 +45,15 @@ SCRIPTS = re.compile(r"^(?:(?:backend/|frontend/)?tool|\.claude(?:/\w+)*?)/")
 RUNS_JUST = re.compile(r"(?<![\w-])just\s+(?:--\S+\s+)*([a-z_][\w-]*)")
 PATH = re.compile(r"[\w./-]*\w\.(?:py|sh|js|cjs|mjs|dart)\b")
 # a string that is a command: not a sentence that names one, nor an indented line of help
-COMMAND = re.compile(r"^(just|uv|bash|sh|python3?|node|dart|\./|\.\./)[\s\w]")
+COMMAND = re.compile(
+    r"^((just|uv|env|bash|sh|python3?|node|dart)\s|\.{0,2}/?([\w-]+/)*tool/\S+\.\w+(\s+-|$))"
+)
 
+# the tests that judge the game, and the scripts they only try out: those judge nothing
+JUDGES = re.compile(
+    r"^(backend/tests/.*\.py|frontend/(test|test_\w+|integration_test)/.*\.dart)$"
+)
+ONLY_TRIED = {"tool/field_report.py"}
 # (who, the script it names): named, never run, and why. One that is run must not be here.
 ONLY_NAMED = {
     ("tool/gen_docs.py", "tool/handover_pictures.py"): "reads its sizes for a document",
@@ -150,15 +158,19 @@ def words_of(path: Path) -> str:
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
             and id(node) not in said
-            and (COMMAND.match(node.value) or PATH.fullmatch(node.value.strip()))
+            and (
+                node.value == "tool"
+                or COMMAND.match(node.value)
+                or PATH.fullmatch(node.value.strip())
+            )
         ):
             out.append(node.value)
     return "\n".join(out)
 
 
-def imports_of(root: Path, path: Path) -> list[str]:
+def imports_of(root: Path, path: Path, *more: Path) -> list[str]:
     tree = ast.parse(path.read_text())
-    dirs, _ = tool_imports.search_path(path, tree)
+    dirs = [*tool_imports.search_path(path, tree)[0], *more]
     by_path = "by_path" in path.read_text() or "importlib" in path.read_text()
     names, loaded = [], []
     for node in ast.walk(tree):
@@ -235,7 +247,8 @@ def reached(root: Path = ROOT) -> dict[str, str]:
                 if other in scripts:
                     script(other, file)
 
-    for name in workflows(root):
+    actions = [f for f in files if re.match(r"\.github/actions/.*\.ya?ml$", f)]
+    for name in [*workflows(root), *actions]:
         waiting.append((words_of(root / name), "", name))
     for name in BUILDS:
         if (root / name).is_file():
@@ -244,6 +257,25 @@ def reached(root: Path = ROOT) -> dict[str, str]:
     for name in STARTS:
         if name in scripts:
             script(name, "outside the workflows")
+    stems = "|".join(re.escape(Path(s).stem) for s in scripts if s.endswith(".py"))
+    names_one = re.compile(rf"\btool\b|^\s*(import|from)\s+({stems})\b", re.M)
+    for name in filter(JUDGES.match, files):
+        path, side = root / name, name.split("/")[0]
+        if not names_one.search(path.read_text()):
+            continue
+        text, used = words_of(path), []
+        for m in PATH.finditer(text):
+            if "tool/" in m[0]:
+                used += named(m[0], side, name)
+            elif re.search(r"(?m)^tool$", text):  # ROOT / "tool" / "x.py"
+                used.append(f"tool/{m[0]}")
+        if (
+            path.suffix == ".py"
+        ):  # pytest has tool/ on its path (backend/pyproject.toml)
+            used += imports_of(root, path, root / "tool")
+        for file in used:
+            if file in scripts and file not in ONLY_TRIED:
+                script(file, name)
     while waiting:
         text, side, who = waiting.pop()
         for m in RUNS_JUST.finditer(text):

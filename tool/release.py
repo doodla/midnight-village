@@ -15,8 +15,8 @@ main has exactly the tree that was checked, so the release job need not check it
 
 **Turns.** A newer merge replaces main's running checks, so merges in a steady stream would
 leave main never checked and nothing would go live. Merging refuses while one of main's own
-runs (its checks, the live check) has been going for more than two minutes, and says whose
-it is and about how long is left. A way back (`just revert-release`) after a failed live
+runs (its checks, the live check) is going or about to begin, and says whose it is and
+about how long is left. A way back (`just revert-release`) after a failed live
 check does not wait.
 
 Joining refuses: more than four changes; one that is not open, ready, aimed at main and
@@ -51,7 +51,7 @@ from live_proof import LIVE_CHECK, RELEASE, Doubt, NotYet, Proof
 REPO = "doodla/midnight-village"
 MOST = 4
 TRIES = 5  # GitHub needs a moment to see that main moved under the next pull request
-JUST_BEGUN = 120  # seconds: replacing a run this young costs main almost nothing
+STARTING = 120  # seconds GitHub may need to begin main's checks after a merge
 WAY_BACK = "revert-"  # the branches tool/revert_release.py makes
 sleep: Callable[[float], object] = time.sleep
 clock: Callable[[], float] = time.time
@@ -160,7 +160,7 @@ def joined(
     proved = proof()
     alone = merging and len(numbers) == 1
     pulls = [pull_of(n, proved, alone) for n in numbers]
-    if why := train.not_together(files_of(pulls)):
+    if len(pulls) > 1 and (why := train.not_together(files_of(pulls))):
         raise Refused(f"{why}.")
     return proved, pulls, join(pulls), branch_of(numbers)
 
@@ -207,9 +207,14 @@ def seconds(at: str) -> float:
 def in_the_way(proved: Proof) -> list[str]:
     """Main's own runs a merge now would cut off late: whose, and about how long is left."""
     found = []
+    tip, merged = git("show", "-s", "--format=%H %ct", MAIN).stdout.split()
     for path in (*proved.workflows(MAIN), LIVE_CHECK):
         name = path.rsplit("/", 1)[-1]
         runs = proved.on_main(name)
+        if clock() - int(merged) <= STARTING and tip not in {
+            r["head_sha"] for r in runs
+        }:
+            found.append(f"{name} of {tip[:10]}: about to begin")
         took = [
             seconds(r["updated_at"]) - seconds(r["run_started_at"])
             for r in runs
@@ -222,7 +227,6 @@ def in_the_way(proved: Proof) -> list[str]:
                 run["status"] == "completed"
                 or run["event"] == "pull_request"
                 or run["head_repository"]["full_name"] != REPO
-                or age <= JUST_BEGUN
             ):
                 continue
             left = (statistics.median(took) if took else 600) - age
@@ -274,24 +278,21 @@ def merge_one(pull: dict) -> None:
     raise Refused(f"GitHub did not merge #{pull['number']}: {last}")
 
 
-def red_tests(proved: Proof, tip: str, branch: str) -> list[str] | None:
-    """The test files that are red on the joined branch; None when no job failed (a run cut
-    off, a check missing): then nobody is to blame."""
-    found: list[str] | None = None
-    for run in proved.runs_on(tip, "push"):
-        if run.get("head_branch") != branch or run.get("conclusion") != "failure":
-            continue
-        for job in proved.jobs_of(run):
-            if job.get("conclusion") == "failure":
-                found = (found or []) + train.red_files(log_of(job["id"]))
-    return None if found is None else list(dict.fromkeys(found))
-
-
 def who_steps_out(proved: Proof, pulls: list[dict], tip: str, branch: str) -> str:
     """What to do about a red group, in words."""
-    red = red_tests(proved, tip, branch)
-    if red is None:
-        return "No job of it failed: look at the run on GitHub."
+    runs = [r for r in proved.runs_on(tip, "push") if r.get("head_branch") == branch]
+    if any(r.get("status") != "completed" for r in runs):
+        return "Its other checks still run: ask again when they have ended, to hear who steps out."
+    jobs = [job for run in runs for job in proved.jobs_of(run)]
+    red = [
+        test
+        for job in jobs
+        if job.get("conclusion") == "failure"
+        for test in train.red_files(log_of(job["id"]))
+    ]
+    cut_off = {"cancelled", "timed_out"} & {job.get("conclusion") for job in jobs}
+    if not red and (cut_off or not any(j.get("conclusion") == "failure" for j in jobs)):
+        return "No test failed, a job was cut off: look at the run on GitHub."
     tracked = git("ls-tree", "-r", "--name-only", tip).stdout.splitlines()
 
     def text_of(test: str) -> str:
@@ -299,11 +300,13 @@ def who_steps_out(proved: Proof, pulls: list[dict], tip: str, branch: str) -> st
         return "\n".join(git("show", f"{tip}:{p}").stdout for p in paths)
 
     numbers = [str(p["number"]) for p in pulls]
+    red = list(dict.fromkeys(red))
     out, why = train.steps_out(numbers, files_of(pulls), red, text_of)
-    stay = [n for n in numbers if n not in out]
+    stay = [p for p in pulls if str(p["number"]) not in out]
+    how = "--merge " if len(stay) == 1 and stay[0]["slow"] else ""
     return (
-        f"{', '.join(f'#{n}' for n in out)} steps out: {why}.\nJoin the rest again:"
-        f" just release {' '.join(stay)}"
+        f"{', '.join(f'#{n}' for n in out)} steps out: {why}.\nGo on with the rest:"
+        f" just release {how}{' '.join(str(p['number']) for p in stay)}"
     )
 
 

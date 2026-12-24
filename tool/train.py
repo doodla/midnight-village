@@ -34,9 +34,14 @@ tool/gen_docs.py tool/github_checks.py tool/guard_edits.py tool/guardrail_run.py
 tool/heavy_uses.py tool/job_ask.py tool/job_run.py tool/jobs.py tool/live_proof.py
 tool/owner_words.py tool/path_without.py tool/piece_kept.py tool/piece_screens.py
 tool/previous_build_check.sh tool/promote_live.py tool/pub_flag.py tool/release.py
-tool/release_note.py tool/revert_release.py tool/root_recipes.py tool/skills.py
+tool/release_note.py tool/repo_files.py tool/revert_release.py tool/root_recipes.py tool/skills.py
 tool/state_reach.py tool/tool_imports.py tool/train.py tool/words_added.py
 """.split()
+)
+# What judges this tool itself: weakened beside others, nobody would look at it.
+OWN_JUDGES = re.compile(
+    r"^\.claude/guardrails/tests/(release_repo|test_(checks_reach|train|release\w*|live_\w+"
+    r"|short_way|promote_live|revert_release|merge_rules|workflows|github_checks))\.py$"
 )
 RED_FILE = re.compile(r"(?:[\w.-]+/)*(?:test_\w+\.py|\w+_test\.dart|[\w.]+\.test\.cjs)")
 # How a red run names a test file: the guardrails' own line, or the list tool/failed_tests.py
@@ -52,8 +57,15 @@ def why_alone(number: str, files: list[str]) -> str:
                 f"#{number} has a migration ({name}). A migration goes alone, once live is"
                 " level with main (docs/dev/deploy-vercel.md)"
             )
-        if PROTECTED.match(name) and (name in ALONE or not MAY_JOIN.match(name)):
+        if PROTECTED.match(name) and (
+            name in ALONE or OWN_JUDGES.match(name) or not MAY_JOIN.match(name)
+        ):
             return f"#{number} changes what checks, builds or releases the game ({name}): it goes alone"
+    if (name := tool_in(files)) and (what := sent(files)):
+        return (
+            f"#{number} changes a tool ({name}) and sends players something ({what}):"
+            " it goes alone"
+        )
     return ""
 
 
@@ -96,6 +108,20 @@ def red_files(log: str) -> list[str]:
     return list(dict.fromkeys(named))
 
 
+def uses(text: str, name: str) -> bool:
+    """Whether a test imports `name`, loads it or gives its path. A bare word is no sign:
+    half the tests hold "status" or "run"."""
+    inside = re.sub(r"^(backend|frontend/lib|frontend|tool)/", "", name)
+    if "/" in inside and inside in text:
+        return True
+    if not name.endswith(".py"):
+        return f"tool/{inside}" in text
+    dotted = re.escape(inside.removesuffix(".py").replace("/", "."))
+    return bool(
+        re.search(rf"(?m)^\s*(import|from) {dotted}\b|[\"'/]{dotted}(\.py)?[\"']", text)
+    )
+
+
 def steps_out(
     numbers: list[str],
     files_of: dict[str, list[str]],
@@ -110,8 +136,7 @@ def steps_out(
         about = text_of(test)
         for number in numbers:
             for name in files_of[number]:
-                stem = name.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-                if name.endswith(test) or re.search(rf"\b{re.escape(stem)}\b", about):
+                if name.endswith(test) or uses(about, name):
                     guilty.setdefault(number, (test, name))
     if len(guilty) == 1:
         ((number, (test, name)),) = guilty.items()

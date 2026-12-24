@@ -52,9 +52,26 @@ class WhoStepsOut(unittest.TestCase):
         files = {"1": ["tool/a.py"], "2": ["tool/bench.py"], "3": ["c.md"]}
         self.assertEqual(self.out(files, ["test_b.py"], "import bench\n")[0], ["2"])
 
+    def test_a_bare_word_blames_nobody(self):
+        files = {"1": ["docs/dev/status.md", ".gitignore"], "2": ["tool/x/run.sh"]}
+        self.assertNotIn(
+            "changed", self.out(files, ["w_test.dart"], "the status of a run")[1]
+        )
+
+    def test_what_counts_as_using_a_file(self):
+        for text, name in (
+            ("from apps.core.models import Lobby\n", "backend/apps/core/models.py"),
+            ("import 'package:v/features/a/b.dart';", "frontend/lib/features/a/b.dart"),
+            ('SCRIPT = ROOT / "tool" / "bench.py"', "tool/bench.py"),
+            ('bench = load("bench")', "tool/bench.py"),
+        ):
+            with self.subTest(name):
+                self.assertTrue(train.uses(text, name))
+                self.assertFalse(train.uses("bench models b status", name))
+
     def test_two_who_touch_it_or_none_halve_the_group(self):
         files = {str(n): [f"tool/w{n}.py"] for n in range(1, 5)}
-        for text in ("w1 w2", "nothing"):
+        for text in ("import w1\nimport w2\n", "nothing"):
             with self.subTest(text):
                 self.assertEqual(self.out(files, ["test_b.py"], text)[0], ["3", "4"])
         three = {n: files[n] for n in ("1", "2", "3")}

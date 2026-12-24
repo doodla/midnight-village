@@ -44,7 +44,7 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
   - when the joined checks are red nothing merges, and `--merge` says who steps out.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while a run on main (its checks or
-  the live check) has gone on for more than two minutes, and says who is first and how long is left. A
+  the live check) goes on or is about to begin, and says who is first and how long is left. A
   way back after a failed live check does not wait. GitHub's auto-merge, `gh pr merge` and a
   merge by `gh api` keep no turns: the Bash guard refuses them and names the command to use.
 * **Joined branches left over after a merge** do nothing. Only a person can delete them, on GitHub's branches page.
