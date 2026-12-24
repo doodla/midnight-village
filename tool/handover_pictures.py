@@ -17,6 +17,10 @@ contact sheets of the ones that changed (frontend/tool/handover_sheet.py).
   failed to draw is not. A run holds its key (a shared lock on `<key>.lock`); the newest
   KEEP keys stay (about 1.2 GB each for every state at both sizes) and prune skips a key
   another run holds. A killed run's `.drawing-<pid>` folder goes on the next run.
+- This change's side is kept the same way, under a key of its own (`own_key`: the same
+  files at its commit, and the tools that draw), so a new commit that touches nothing the
+  pictures are drawn from draws none of them again. It is kept only when the worktree held
+  exactly that commit before and after the drawing, and never serves as main's side.
 - A part of this change's side that failed is drawn again on the next run.
 - Each side is drawn by the Flutter its frontend/pubspec.yaml pins (tool/drawn_from.py's
   `flutter_for`), so a change that moves Flutter shows what the new one draws differently.
@@ -30,6 +34,7 @@ machine draws the same pixels (tool/handover.py's estimate is made from these).
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -51,7 +56,8 @@ SIZES = ((412, 915), (360, 640))
 WORKERS = 2
 # Fewer states than this to a process and its start costs more than sharing saves.
 MIN_SHARD = 20
-KEEP = 2
+KEEP = 2  # of main's keys, and as many of changes' own
+OWN = "own-"
 START_SECONDS = 12
 STATE_SECONDS = {412: 0.97, 360: 0.6}
 # Two at once on a full machine (the queue's three slots busy) gained nothing; with free
@@ -151,6 +157,21 @@ def main_key(base: str) -> str:
     look = (ROOT / drawn_from.LOOK).read_text()
     how = " ".join(command(["<states>"], 0, 0, Path("<out>")))
     return drawn_from.main_key(ROOT, base, look, how)
+
+
+def own_key(head: str) -> str:
+    """This change's side at `head`. Main's key leaves the drawing tools out (main is drawn
+    by this change's); a change to them must draw its own side again."""
+    files = drawn_from.tree(ROOT, head)
+    tools = " ".join(files.get(t, "") for t in drawn_from.TOOLS)
+    return f"{OWN}{main_key(head)}-{hashlib.sha256(tools.encode()).hexdigest()[:8]}"
+
+
+def holds_exactly(head: str) -> bool:
+    """The worktree is `head`: nothing edited, nothing git does not know."""
+    now = git("rev-parse", "HEAD", check=False).stdout.strip()
+    differs = git("status", "--porcelain", "--untracked-files=all", check=False)
+    return bool(head) and now == head and not (differs.returncode or differs.stdout)
 
 
 @contextlib.contextmanager
@@ -333,11 +354,12 @@ def link(source: Path, target: Path) -> None:
 
 
 def prune(keep: Path) -> None:
-    """The newest KEEP keys stay, by when a run last used them; `keep`, and any key another
-    hand-over holds (`hold`), always do."""
+    """The newest KEEP keys of `keep`'s kind (main's, or changes' own) stay, by when a run
+    last used them; `keep`, and any key another hand-over holds (`hold`), always do."""
+    own = keep.name.startswith(OWN)
     used = {}
     for p in store().iterdir():
-        if p.is_dir() and p != keep:
+        if p.is_dir() and p != keep and p.name.startswith(OWN) == own:
             try:
                 used[p] = p.stat().st_mtime
             except FileNotFoundError:  # another hand-over's prune just removed it
@@ -359,18 +381,20 @@ def prune(keep: Path) -> None:
             os.close(fd)
 
 
-def seconds(states: list[str], base: str) -> int:
-    """How long the drawing takes: this change's side, and main's states not kept yet
-    (all of them when main's commit is not here yet)."""
-    try:
-        key = store() / main_key(base)
-    except subprocess.CalledProcessError:
-        key = store() / "unknown"
+def seconds(states: list[str], base: str, head: str = "") -> int:
+    """How long the drawing takes: the states of each side not kept yet (all of a
+    side whose commit is not here yet)."""
+    sides = []
+    for key_of, commit in ((own_key, head), (main_key, base)):
+        try:
+            sides.append(store() / key_of(commit))
+        except subprocess.CalledProcessError:
+            sides.append(store() / "unknown")
     work = 0.0
     for width, height in SIZES:
-        missing = [s for s in states if not kept(key / f"{width}x{height}", s)]
-        for count in (len(states), len(missing)):
-            if count:
+        for side in sides:
+            folder = side / f"{width}x{height}"
+            if count := sum(not kept(folder, s) for s in states):
                 work += START_SECONDS + STATE_SECONDS[width] * count
     sheets = SHEET_SECONDS * len(states) * len(SIZES)
     return round(work / (SPEEDUP if WORKERS > 1 else 1) + sheets)
@@ -389,9 +413,12 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
         if other != run:
             subprocess.run(["rm", "-rf", str(other)])
     key = store() / main_key(base)
-    with hold(key):
-        shots, lost = draw_beside_main(states, base, run, key)
+    own = store() / own_key(head) if holds_exactly(head) else None
+    with hold(key), hold(own) if own else contextlib.nullcontext():
+        shots, lost = draw_beside_main(states, base, run, key, own, head)
         prune(key)
+        if own:
+            prune(own)
     for state, size in lost:
         print(
             f"{key / size / state}.png: main has {state} but its picture is not kept."
@@ -404,8 +431,38 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
     return shots
 
 
+def take_own(own: Path | None, after: Path, size: str, states: list[str]) -> list[str]:
+    """Puts this change's pictures that are kept into `after`; the states still to draw."""
+    shutil.rmtree(after, ignore_errors=True)
+    after.mkdir(parents=True)
+    left = []
+    for state in states:
+        png = own / size / f"{state}.png" if own else None
+        if png is None or not png.is_file():
+            left.append(state)
+            continue
+        for source in (png, png.with_suffix(".words")):
+            if source.is_file():
+                link(source, after / source.name)
+    return left
+
+
+def keep_own(own: Path, after: Path, size: str, states: list[str]) -> None:
+    """Keeps what was just drawn: the words first, the picture (what `take_own` asks for)
+    whole and last."""
+    (own / size).mkdir(parents=True, exist_ok=True)
+    for state in states:
+        for kind in ("words", "png"):
+            source = after / f"{state}.{kind}"
+            part = own / size / f".{state}.{kind}.{os.getpid()}"
+            if source.is_file():
+                part.unlink(missing_ok=True)
+                link(source, part)
+                os.replace(part, own / size / source.name)
+
+
 def draw_beside_main(
-    states: list[str], base: str, run: Path, key: Path
+    states: list[str], base: str, run: Path, key: Path, own: Path | None, head: str
 ) -> tuple[dict, list[tuple[str, str]]]:
     """The sheets, and (state, size) for each state main has but whose picture is not
     in the key."""
@@ -413,6 +470,7 @@ def draw_beside_main(
     drawn_from.flutter_for(drawn_from.pin_in(ROOT))
     drawn_from.flutter_for(drawn_from.pin_at(ROOT, base))
     passes, mains, kept_count = [], [], 0
+    fresh: dict[str, list[str]] = {}
     for width, height in SIZES:
         size = f"{width}x{height}"
         done = run / size / "after.done"
@@ -420,7 +478,9 @@ def draw_beside_main(
             print(f"   this change at {size}: drawn on this commit already", flush=True)
         else:
             dest, what = run / size / "after", f"this change at {size}"
-            passes.append((ROOT, states, width, height, dest, what, False))
+            fresh[size] = take_own(own, dest, size, states)
+            if fresh[size]:
+                passes.append((ROOT, fresh[size], width, height, dest, what, False))
         folder = key / size
         folder.mkdir(parents=True, exist_ok=True)
         clean_killed(folder)
@@ -433,8 +493,8 @@ def draw_beside_main(
             passes.append((None, missing, width, height, drawing, what, True))
     print(
         f"== {len(states)} states at {len(SIZES)} sizes: main's side kept for"
-        f" {kept_count} of {len(states) * len(SIZES)} ({key}); drawing the rest,"
-        f" {WORKERS} at once",
+        f" {kept_count} of {len(states) * len(SIZES)} ({key}), this change's all but"
+        f" {sum(map(len, fresh.values()))}; drawing the rest, {WORKERS} at once",
         flush=True,
     )
     if mains:
@@ -448,8 +508,10 @@ def draw_beside_main(
         size = f"{width}x{height}"
         (run / size).mkdir(parents=True, exist_ok=True)
         ours = [ok for part, ok in drew if part[0] == ROOT and part[2] == width]
-        if ours and all(ours):
+        if size in fresh and all(ours):
             (run / size / "after.done").write_text(",".join(states))
+            if own and fresh[size] and holds_exactly(head):
+                keep_own(own, run / size / "after", size, fresh[size])
         before = run / size / "before"
         shutil.rmtree(before, ignore_errors=True)
         before.mkdir(parents=True)

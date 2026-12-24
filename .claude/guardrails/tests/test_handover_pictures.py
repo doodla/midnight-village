@@ -419,6 +419,26 @@ class Reached(unittest.TestCase):
             "a branch that draws main with another flag must not reuse main's pictures",
         )
 
+    def test_this_change_s_key_follows_what_is_drawn_and_the_tools_that_draw(self):
+        self.pictures.drawn_from.FLUTTER = {"flutter": ("7.1.0", "rev-7.1.0")}
+        self.pictures.drawn_from.DEFAULT_FLUTTER = Path("/nonexistent/flutter")
+        key = self.pictures.own_key(self.base)
+        self.assertTrue(key.startswith(f"own-{self.pictures.main_key(self.base)}"))
+        words = self.repo.commit({"docs/a.md": "words", "backend/apps/x.py": "server"})
+        self.assertEqual(self.pictures.own_key(words), key)
+        for path in ("frontend/lib/screen.dart", "tool/handover_pictures.py"):
+            self.assertNotEqual(
+                self.pictures.own_key(self.repo.commit({path: f"// {path}\n"})), key
+            )
+
+    def test_a_worktree_holds_a_commit_only_with_nothing_edited_or_new(self):
+        head = self.repo.git("rev-parse", "HEAD").strip()
+        self.assertTrue(self.pictures.holds_exactly(head))
+        self.assertFalse(self.pictures.holds_exactly(""))
+        self.assertFalse(self.pictures.holds_exactly("0" * 40))
+        (self.repo.root / "left.txt").write_text("new")
+        self.assertFalse(self.pictures.holds_exactly(head))
+
 
 class FakeDraw:
     """Draws by writing a picture and a word count for every state the checkout has."""
@@ -751,6 +771,138 @@ class MainKept(unittest.TestCase):
         self.assertGreater(warm, 60)
         self.pictures.WORKERS = 1
         self.assertGreater(self.pictures.seconds(states, "b2"), 900)
+
+
+class OwnKept(MainKept):
+    """This change's side is kept by what it is drawn from, as main's is (whose tests run
+    here again, with it on)."""
+
+    def setUp(self):
+        super().setUp()
+        self.exact = True
+        self.key_of = lambda head: f"own-{head[:4]}"
+        self.pictures.holds_exactly = lambda head: self.exact
+        self.pictures.own_key = lambda head: self.key_of(head)
+
+    def own_calls(self):
+        return [c for c in self.draw.calls if c[0] != "/main"]
+
+    def same_key(self):
+        self.key_of = lambda head: "own-same"
+
+    def test_a_commit_that_touches_nothing_drawn_draws_nothing(self):
+        self.same_key()
+        states = ["08-talk", "09-vote", "12-new"]
+        first = Path(self.run_for("a" * 40, states)["run"])
+        was = {p.relative_to(first): p.read_text() for p in first.rglob("after/*.png")}
+        self.draw.calls.clear()
+        run = Path(self.run_for("c" * 40, states)["run"])
+        self.assertEqual(self.draw.calls, [])
+        self.assertEqual(
+            {p.relative_to(run): p.read_text() for p in run.rglob("after/*.png")}, was
+        )
+        self.assertEqual(len(was), 6)
+        words = run / "412x915" / "after" / "09-vote.words"
+        self.assertEqual(words.read_text(), "3")
+
+    def test_only_the_states_not_kept_are_drawn(self):
+        self.same_key()
+        self.run_for("a" * 40, ["09-vote"])
+        self.draw.calls.clear()
+        self.run_for("c" * 40, ["08-talk", "09-vote"])
+        self.assertEqual({c[1] for c in self.own_calls()}, {("08-talk",)})
+
+    def test_another_key_draws_its_own(self):
+        self.run_for("a" * 40, ["09-vote"])
+        self.draw.calls.clear()
+        self.run_for("c" * 40, ["09-vote"])
+        self.assertEqual(len(self.own_calls()), 2)
+
+    def test_what_was_drawn_from_a_worktree_that_differs_is_not_kept(self):
+        self.same_key()
+        fake = self.draw
+
+        def edited_meanwhile(*args):
+            self.exact = False
+            return fake(*args)
+
+        self.pictures.draw = edited_meanwhile
+        self.run_for("a" * 40, ["09-vote"])
+        self.exact, self.pictures.draw = True, fake
+        self.draw.calls.clear()
+        self.run_for("c" * 40, ["09-vote"])
+        self.assertEqual(len(self.own_calls()), 2)
+
+    def test_a_worktree_that_differs_takes_nothing_kept(self):
+        self.same_key()
+        self.run_for("a" * 40, ["09-vote"])
+        self.exact = False
+        self.draw.calls.clear()
+        self.run_for("c" * 40, ["09-vote"])
+        self.assertEqual(len(self.own_calls()), 2)
+
+    def test_a_drawing_that_failed_is_not_kept(self):
+        self.same_key()
+
+        def fails(*args):
+            self.draw(*args)
+            return False
+
+        self.pictures.draw = fails
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.run_for("a" * 40, ["09-vote"])
+        self.assertEqual(list(self.store.glob("own-same/*/*.png")), [])
+
+    def test_it_never_stands_in_for_main(self):
+        self.same_key()
+        self.run_for("a" * 40, ["09-vote"])
+        for picture in self.store.glob("key-b1/*/*.png"):
+            self.assertIn("/main", picture.read_text())
+
+    def test_main_s_keys_and_changes_own_are_pruned_apart(self):
+        self.pictures.KEEP = 2
+        for number in range(4):
+            self.run_for(f"{number}" * 40, ["09-vote"])
+            time.sleep(0.01)
+        self.assertEqual(
+            sorted(p.name for p in self.store.iterdir() if p.is_dir()),
+            ["key-b1", "own-2222", "own-3333"],
+        )
+
+    def test_drawing_again_never_writes_into_what_is_kept(self):
+        self.same_key()
+        self.run_for("a" * 40, ["09-vote"])
+        kept = self.store / "own-same" / "412x915" / "09-vote.png"
+        was = kept.read_text()
+        self.exact = False
+        self.draw.calls.clear()
+        fake = FakeDraw(
+            {
+                str(self.pictures.ROOT): {"09-vote", "08-talk"},
+                "/main": {"09-vote", "08-talk"},
+            }
+        )
+
+        def another(checkout, states, width, height, out, what):
+            fake(checkout, states, width, height, out, what)
+            for state in states:
+                (out / f"{state}.png").write_text("another")
+            return True
+
+        self.pictures.draw = another
+        self.run_for("a" * 40, ["08-talk", "09-vote"])
+        self.assertEqual(kept.read_text(), was)
+
+    def test_the_estimate_counts_nothing_for_what_is_kept(self):
+        self.same_key()
+        states = [f"s{n:03}" for n in range(100)]
+        self.draw.has[str(self.pictures.ROOT)] |= set(states)
+        self.draw.has["/main"] |= set(states)
+        self.run_for("a" * 40, states)
+        self.assertLess(self.pictures.seconds(states, "b1", "c" * 40), 60)
+
+    # these count or prune with one kind of key only
+    test_another_main_is_drawn_again_and_old_ones_are_pruned = None
 
 
 @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
