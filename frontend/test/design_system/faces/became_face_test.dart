@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
 import '../../helpers/sheet/became_samples.dart';
 import '../../helpers/sheet/sheet_data.dart';
+import '../../helpers/sheet/story_samples.dart';
 
 // "You" once the Doppelganger's look is back: the role she is now, until the
 // night ends. Every copied role and every result here is one the server
@@ -49,7 +50,7 @@ void main() {
       }
     });
 
-    // The Insomniac's result is the talk's: no board ever holds it.
+    // The Insomniac's look has its own test below.
     if (role == RoleId.insomniac) continue;
     test(
       '${role.displayName} copied, the night over: ${_moves.contains(role) ? 'the card she took leads, whose card '
@@ -85,6 +86,32 @@ void main() {
       },
     );
   }
+
+  test(
+    'a copied Insomniac still reading at dawn: her card stays as it is while '
+    'it is still hers, and says what it became when it is not',
+    () {
+      FaceContent atDawn(String night) {
+        final me = afterLook(RoleId.insomniac, window: 2);
+        (me['night_results'] as List).add(
+          ({...allNights, ...joinedNights}[night]!()['night_results'] as List)
+              .last,
+        );
+        return _you(me);
+      }
+
+      final still = atDawn(copiedNights[RoleId.insomniac]!).pages.single;
+      final reading = _you(afterLook(RoleId.insomniac, window: 2)).pages.single;
+      expect(still.tag, NightCopy.youAreNow);
+      expect(still.spoken, reading.spoken);
+      final other = atDawn('doppelganger-insomniac-changed').pages.single;
+      expect(other.tag, isNull);
+      expect(other.lines, [
+        'Your card now: Werewolf.',
+        "You copied Ben's Insomniac card.",
+      ]);
+    },
+  );
 
   test('a card she saw keeps its picture, on the row under her role', () {
     final face = _you(nightOver(RoleId.seer));

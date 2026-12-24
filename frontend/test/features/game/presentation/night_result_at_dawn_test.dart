@@ -309,6 +309,13 @@ Future<void> _herNight(
     if (open) {
       expect(_held, findsOneWidget, reason: 'the talk waits for her touch');
       expect(find.byType(TalkScreen), findsNothing);
+      expect(
+        find.descendant(of: _held, matching: find.text(NightCopy.youAreNow)),
+        role == RoleId.robber && turn == HerTurn.acted || role == RoleId.drunk
+            ? findsNothing
+            : findsOneWidget,
+        reason: 'the dawn leaves what she reads true',
+      );
       await _touch(tester, s);
       await _wait(tester, s);
     }

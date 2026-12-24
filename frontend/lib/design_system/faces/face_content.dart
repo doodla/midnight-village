@@ -489,7 +489,11 @@ class FaceContent {
     NightPrompt prompt, {
     NightResult? saw,
   }) {
-    final result = saw ?? look.followUp;
+    final result = switch (saw ?? look.followUp) {
+      // A copied Insomniac's own card, still hers: nothing has changed.
+      NewCardResult(role: RoleId.doppelganger) => null,
+      final shown => shown,
+    };
     if (result case RobbedResult() || DrunkResult() || NewCardResult()) {
       return FaceContent([
         FacePage(
