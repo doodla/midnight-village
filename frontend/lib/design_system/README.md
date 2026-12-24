@@ -65,6 +65,7 @@ its line out.
   screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
 - At both the friends' houses stand on the hill behind the roofs (`VillageScope`), one window each, turning in seat
   order (`windowsDark`, `windowsLight`): an ember for a dropped phone, dark for one who left. Never by role or act.
+  On 04's wait, which brings its own village, they go out as it rises (`housesGo`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and
   the village goes as one to the band the end board tells it (`SkyHome`). Once it is home the board's own sky takes

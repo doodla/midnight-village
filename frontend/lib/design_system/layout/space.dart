@@ -169,6 +169,14 @@ abstract final class Motion {
   static const windowsLight = Interval(300 / _dawn, 750 / _dawn);
   static const windowTurns = Duration(milliseconds: 120);
 
+  /// The friends' houses, dark by now, going out as 04's waiting frame stands
+  /// up with its own village, so two villages never stand at once: a stretch
+  /// of the [nightfall] from [nightStand].
+  static const housesGo = Interval(
+    _nightFrom / _nightfall,
+    (_nightFrom + 120) / _nightfall,
+  );
+
   /// The nightfall's sky, each a stretch of [nightfall]: the table's last
   /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to
   /// night, its top first ([nightComes]); the moon rises alone from behind

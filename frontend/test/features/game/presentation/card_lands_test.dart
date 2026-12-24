@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
@@ -69,6 +71,19 @@ double _body(Finder screen) =>
         if (name == ScreenPart.body) ink,
     ].firstOrNull ??
     0;
+
+/// How much of the friends' houses the sky draws: the one that shows most.
+double _houses(WidgetTester tester) => tester
+    .widgetList<ArtPicture>(
+      find.descendant(
+        of: find.byType(SkyStage),
+        matching: find.byWidgetPredicate(
+          (w) => w is ArtPicture && w.image.path.contains('/village/house_'),
+        ),
+      ),
+    )
+    .map((house) => house.opacity?.value ?? 1)
+    .reduce(math.max);
 
 /// How each part [screen] marks looks now at its centre, by name.
 Map<Object, PartLook> _looks(Finder screen) {
@@ -247,6 +262,55 @@ void main() {
       }
       expect(folding, greaterThan(5), reason: 'the lantern was seen to fold');
       await tester.pump(_ms * 4000);
+      await s.close(tester);
+    });
+  }
+
+  for (final (landing, answer, lands) in [
+    (null, 'me_look_stage', CardWait),
+    (1550, 'me_look_stage', YourCardScreen),
+    (1700, 'me_look_stage', YourCardScreen),
+    (1550, 'me_choose_prompt_seer', NightBoard),
+    (1700, 'me_choose_prompt_seer', NightBoard),
+  ]) {
+    testWidgets('the friends\' houses go out as the wait\'s village rises, and '
+        'never come back: ${landing == null ? 'no data yet' : '$lands at '
+                  '$landing ms'}', (tester) async {
+      final s = await _atTable(tester, phone: const Size(412, 915));
+      final held = s.http.hold(
+        method: 'GET',
+        path: '/onuw/games/${s.gameId}/me/',
+      );
+      s
+        ..answerMe(recordedMe(answer))
+        ..resume();
+      final wait = find.byType(CardWait);
+      for (var i = 0; i < 40 && wait.evaluate().isEmpty; i++) {
+        await tester.pump(_ms * 5);
+      }
+      var before = 1.0;
+      var at = 0;
+      for (; find.byType(SkyStage).evaluate().isNotEmpty; at += 10) {
+        final houses = _houses(tester);
+        if (at <= Motion.nightStand.inMilliseconds) {
+          expect(houses, 1, reason: 'before the village rises, at $at');
+        }
+        expect(houses, lessThanOrEqualTo(before), reason: 'back at $at');
+        before = houses;
+        if (at >= (landing ?? at + 1)) held.releaseAll();
+        if (wait.evaluate().isNotEmpty) {
+          final village = _looks(wait)[ScreenPart.body]!;
+          if (village.alpha > 0 && village.height >= 0.75) {
+            expect(houses, 0, reason: 'two villages at $at');
+          }
+        }
+        expect(at, lessThan(3000));
+        await tester.pump(_ms * 10);
+      }
+      expect(at, greaterThan(2000), reason: 'the whole change was seen');
+      expect(before, 0);
+      expect(find.byType(lands), findsOneWidget);
+      held.releaseAll();
       await s.close(tester);
     });
   }

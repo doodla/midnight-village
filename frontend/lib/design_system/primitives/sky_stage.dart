@@ -93,6 +93,7 @@ class SkyStage extends StatelessWidget {
     this.home = MoonHome.covered,
     this.band,
     this.homes = const [],
+    this.homesGo = false,
   });
 
   final Animation<double> clock;
@@ -104,6 +105,10 @@ class SkyStage extends StatelessWidget {
 
   /// The houses on the hill at the nightfall and the dawn, and who is home.
   final List<HouseLight> homes;
+
+  /// The arriving screen stands up with a village of its own: the houses go
+  /// out as it does ([Motion.housesGo]).
+  final bool homesGo;
 
   static const design = Size(390, 844);
 
@@ -371,6 +376,7 @@ class SkyStage extends StatelessWidget {
                   clock: clock,
                   turn: turn,
                   homes: homes,
+                  homesGo: homesGo,
                   place: place,
                 ),
               )
