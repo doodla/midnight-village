@@ -168,6 +168,7 @@ Widget _app(
   bool carries = true,
   bool still = false,
   double text = 1,
+  Locale language = const Locale('en'),
   PhaseChange change = _plain,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
@@ -176,7 +177,11 @@ Widget _app(
     data: MediaQuery.of(
       context,
     ).copyWith(disableAnimations: still, textScaler: TextScaler.linear(text)),
-    child: app!,
+    child: Localizations.override(
+      context: context,
+      locale: language,
+      child: app,
+    ),
   ),
   home: Material(
     child: SceneSwitcher<String>(
@@ -290,6 +295,14 @@ void main() {
       expect(find.byKey(const Key('vote-0')), findsNothing);
       await _quiet(tester);
       expect(log.made['vote-0'], 2, reason: 'another text size: made anew');
+
+      const other = Locale('de');
+      await tester.pumpWidget(
+        _app('talk', talk, ahead: ahead, text: 1.5, language: other),
+      );
+      expect(find.byKey(const Key('vote-0')), findsNothing);
+      await _quiet(tester);
+      expect(log.made['vote-0'], 3, reason: 'another language: made anew');
 
       await tester.pumpWidget(
         _app(

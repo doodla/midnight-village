@@ -5,6 +5,8 @@ import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 
 import '../../../helpers/component_sheet.dart' show holdAndLetGo;
 import '../../../helpers/contract/contract_samples.dart';
@@ -91,4 +93,89 @@ void main() {
       semantics.dispose();
     });
   });
+
+  for (final madeAhead in [false, true]) {
+    group('04 as the night comes, the finger still down'
+        '${madeAhead ? ', the board standing' : ''}', () {
+      /// The night, until well after it has fallen; [frame] each frame, with
+      /// how long the card has been going.
+      Future<void> night(
+        WidgetTester tester,
+        ShellSetup s,
+        TestGesture finger,
+        void Function(Duration going) frame,
+      ) async {
+        s
+          ..answerMe(recordedMe('me_choose_prompt_seer'))
+          ..resume();
+        const tick = Duration(milliseconds: 16);
+        Duration? going;
+        for (var i = 0; i < 200; i++) {
+          await tester.pump(tick);
+          final cards = find.byType(YourCardScreen);
+          final board = find.byType(NightScreen);
+          if (going == null && tester.any(board)) going = Duration.zero;
+          if (going == null) continue;
+          frame(going);
+          if (i == 199) expect(cards, findsNothing);
+          going += tick;
+        }
+        expect(going, isNotNull, reason: 'the night fell');
+        await finger.up();
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(tick);
+          frame(going!);
+        }
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<(ShellSetup, TestGesture)> held(
+        WidgetTester tester,
+        Duration time,
+      ) async {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe('me_look_ready'),
+          learned: Cue.values.toSet(),
+          madeAhead: madeAhead,
+        );
+        await s.settle(tester);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(FaceDownCard)),
+        );
+        await tester.pump(time);
+        return (s, finger);
+      }
+
+      testWidgets('the player\'s own card turns back where it is, and stays '
+          'down', (tester) async {
+        final (s, finger) = await held(tester, HoldToReveal.holdDelay);
+        await tester.pump(HoldToReveal.flip);
+        expect(find.byType(HeldFace), findsOneWidget);
+        await night(tester, s, finger, (going) {
+          if (going > HoldToReveal.flip * 2) {
+            expect(find.byType(HeldFace), findsNothing, reason: '$going');
+          }
+        });
+        await s.close(tester);
+      });
+
+      testWidgets('a hold begun and not yet a hold shows nothing', (
+        tester,
+      ) async {
+        final (s, finger) = await held(
+          tester,
+          HoldToReveal.holdDelay - const Duration(milliseconds: 40),
+        );
+        await night(
+          tester,
+          s,
+          finger,
+          (going) =>
+              expect(find.byType(HeldFace), findsNothing, reason: '$going'),
+        );
+        await s.close(tester);
+      });
+    });
+  }
 }

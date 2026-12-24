@@ -68,9 +68,9 @@ class HoldPress extends InheritedWidget {
 ///
 /// A face shown in any way still hides by itself when focus moves away from
 /// it, when another route covers its screen (a dialog's scrim never has the
-/// secret faintly behind it), when its screen gives way to the next (closed
-/// in the first frame of the change; a hold begun before it shows nothing in
-/// it), and when the app leaves the foreground.
+/// secret faintly behind it), when its screen gives way to the next (gone in
+/// the change's first frame; [inPlace], the player's own card turns back where
+/// it is; a hold only begun shows nothing), and when the app is left.
 ///
 /// Nothing about the hidden state depends on the secret: the face is built
 /// only while shown (it is not in the tree, or read out, otherwise), and the

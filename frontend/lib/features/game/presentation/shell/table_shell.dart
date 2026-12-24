@@ -18,6 +18,7 @@ import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../../design_system/village/village_scope.dart';
+import '../../../auth/presentation/auth_notifier.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
@@ -462,6 +463,7 @@ class _TableShellState extends ConsumerState<TableShell>
     final gameId = shown.gameId;
     final key = _keyOf(shown.screen, gameId, game);
     final waitKey = '$key|wait';
+    final opening = _next.opening(gameId, ref.read(authProvider));
     // A game screen is built only from a `/me/` of its own phase: when the
     // table names a later phase than the `/me/` held (it is being fetched),
     // the screen waits on its ground with nothing on it, never showing the
@@ -535,11 +537,7 @@ class _TableShellState extends ConsumerState<TableShell>
         TalkWait(failing: failing, onRetry: onRetry),
         true,
       ),
-      AppScreen.vote when !failing && _next.opening(gameId) != null => (
-        key,
-        _next.opening(gameId)!,
-        false,
-      ),
+      AppScreen.vote when !failing && opening != null => (key, opening, false),
       // 09 while its `/me/` loads: its own frame, the band and the headline;
       // the vote stands up on it (`TableChanges.boardLands`).
       AppScreen.vote => (

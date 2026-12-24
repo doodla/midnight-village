@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/feel/made_ahead.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/feel/stays.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
@@ -19,7 +20,10 @@ import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
+import 'package:midnight_village/design_system/teach/cue_wave.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/auth/domain/auth_state.dart';
+import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/domain/vote_table.dart';
@@ -55,6 +59,7 @@ Future<ShellSetup> _atTalk(
   String sample = 'me_talk_ready',
   double textScale = 1,
   bool madeAhead = true,
+  Set<Cue>? learned,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -62,7 +67,7 @@ Future<ShellSetup> _atTalk(
   final s = await ShellSetup.pump(
     tester,
     recordedMe(sample),
-    learned: Cue.values.toSet(),
+    learned: learned ?? Cue.values.toSet(),
     textScale: textScale,
     madeAhead: madeAhead,
     before: (s) => s.answerNightResultsSeen(),
@@ -87,10 +92,18 @@ bool _reachable(WidgetTester tester) => find
     .evaluate()
     .isNotEmpty;
 
+Iterable<VoteSlip> _slips(WidgetTester tester) =>
+    tester.widgetList<VoteSlip>(find.byType(VoteSlip));
+
 List<String> _names(WidgetTester tester) => [
-  for (final slip in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
-    slip.name,
+  for (final slip in _slips(tester)) slip.name,
 ];
+
+Map<String, dynamic> _named(String sample, String ben) {
+  final body = _copy(recordedMe(sample));
+  ((body['players'] as List)[1] as Map)['display_name'] = ben;
+  return body;
+}
 
 void main() {
   group('what it is made from', () {
@@ -197,18 +210,23 @@ void main() {
       expect(game, isNot(same(fewer)));
     });
 
-    test('is none outside the talk, and is let go when the game moves on', () {
+    test('is none outside the talk or for another player, and is let go when '
+        'the game moves on', () {
       final talk = me('me_talk_ready');
       final id = talk.gameId;
+      AuthState auth(int id) =>
+          AuthAuthenticated(User(id: id, displayName: 'Someone'));
+      final mine = auth(talk.playerId);
       of(talk);
-      expect(next.opening(id), isNotNull);
-      expect(next.opening('another'), isNull);
+      expect(next.opening(id, mine), isNotNull);
+      expect(next.opening('another', mine), isNull);
+      expect(next.opening(id, auth(talk.playerId + 1)), isNull);
       expect(of(talk, shown: AppScreen.nightBoard), isNull);
-      expect(next.opening(id), isNull);
+      expect(next.opening(id, mine), isNull);
       of(talk);
       expect(of(me('me_voting_unpicked')), isNull);
       expect(of(me('me_voting_unpicked'), shown: AppScreen.end), isNull);
-      expect(next.opening(id), isNull);
+      expect(next.opening(id, mine), isNull);
     });
   });
 
@@ -311,20 +329,114 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('a rename, and a player gone, are in it when the vote opens; '
-      'one screen at most', (tester) async {
+  testWidgets('a rename and a player gone in the talk are in it when the vote '
+      'opens, before its /me/; one screen at most', (tester) async {
     final s = await _atTalk(tester);
     expect(_names(tester), contains('Ben'));
-    final renamed = _copy(s.me);
-    ((renamed['players'] as List)[1] as Map)['display_name'] = 'Benedikt';
+    Future<void> told(Map<String, dynamic> me) async {
+      s
+        ..answerMe(me)
+        ..resume();
+      await s.settle(tester);
+      await _quiet(tester);
+    }
+
+    void upToDate(String when, {int gone = 1}) {
+      expect(find.byType(VoteScreen), findsOneWidget, reason: when);
+      expect(_names(tester), contains('Benedikt'), reason: when);
+      expect(_names(tester), isNot(contains('Ben')), reason: when);
+      expect(
+        [
+          for (final slip in _slips(tester))
+            if (slip.state == TagState.gone) slip.name,
+        ],
+        hasLength(gone),
+        reason: when,
+      );
+    }
+
+    final talk = _named('me_talk_ready', 'Benedikt');
+    await told(talk);
+    upToDate('renamed', gone: 0);
+    (talk['progress'] as Map)
+      ..['needed'] = 4
+      ..['pending'] = [28, 29, 30]
+      ..['gone'] = [31];
+    await told(talk);
+    upToDate('in the talk');
+    final held = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/${s.gameId}/me/',
+    );
     s
-      ..answerMe(renamed)
+      ..answerMe(_named('me_voting_unpicked', 'Benedikt'))
       ..resume();
+    await _voteBegins(tester);
+    upToDate('as it opens');
+    await tester.pump(Motion.voteOpens + _ms * 20);
+    await tester.pump();
+    expect(find.byType(TalkScreen), findsNothing);
+    upToDate('open');
+    held.releaseAll();
     await s.settle(tester);
-    await _quiet(tester);
-    expect(find.byType(VoteScreen), findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('a rename that comes with the vote itself is in its first frame, '
+      'and nothing of the old name is left', (tester) async {
+    final s = await _atTalk(tester);
+    s
+      ..answerMe(_named('me_voting_unpicked', 'Benedikt'))
+      ..resume();
+    await _voteBegins(tester);
     expect(_names(tester), contains('Benedikt'));
     expect(_names(tester), isNot(contains('Ben')));
+    await tester.pump(Motion.voteOpens + _ms * 20);
+    await tester.pump();
+    expect(voteRow('Benedikt').hitTestable(), findsOneWidget);
+    expect(find.byType(TalkScreen), findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('the ten slips are made one at a time, each in a frame of its '
+      'own', (tester) async {
+    final s = await _atTalk(tester, sample: 'me_talk_ten');
+    tester.view.physicalSize = const Size(392, 844);
+    await tester.pump();
+    final there = [_slips(tester).length];
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(_ms * 50);
+      there.add(_slips(tester).length);
+    }
+    expect(there.first, 0, reason: 'thrown away with the size');
+    expect(there.last, 10);
+    for (var i = 1; i < there.length; i++) {
+      expect(there[i] - there[i - 1], inInclusiveRange(0, 1), reason: '$there');
+    }
+    await s.close(tester);
+  });
+
+  testWidgets('a phone that has learned nothing: the slips lie still and teach '
+      'nothing until the vote is open, then nudge', (tester) async {
+    final s = await _atTalk(tester, learned: const {});
+    bool nudging() => tester
+        .widgetList<CueWave>(
+          find.descendant(
+            of: find.byType(VoteScreen),
+            matching: find.byType(CueWave),
+          ),
+        )
+        .any((wave) => wave.play);
+    expect(find.byType(VoteSlip), findsNWidgets(5));
+    expect(nudging(), isFalse);
+    s
+      ..answerMe(recordedMe('me_voting_unpicked'))
+      ..resume();
+    await _voteBegins(tester);
+    await tester.pump(Motion.voteOpens + _ms * 20);
+    await tester.pump();
+    expect(find.byType(TalkScreen), findsNothing);
+    expect(nudging(), isTrue);
     await s.close(tester);
   });
 
