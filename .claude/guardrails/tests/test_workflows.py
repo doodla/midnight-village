@@ -1370,5 +1370,56 @@ class OneUv(unittest.TestCase):
         self.assertEqual(setup_uv_versions(text), [None, "0.11.32"])
 
 
+class OneJust(unittest.TestCase):
+    """One download that failed turned main red with no test run (#489): just comes from one
+    shared step, pinned, that tries the download again and nothing else."""
+
+    ACTION = ROOT / ".github/actions/install-just/action.yml"
+
+    def install(self, fails: int) -> tuple[subprocess.CompletedProcess, int]:
+        """The step's own script, with a uv that fails so many times first."""
+        script = self.ACTION.read_text().split("run: |\n", 1)[1]
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            for name, body in {
+                "uv": f"""echo "$@" >> {home}/asked
+                    [ $(wc -l < {home}/asked) -gt {fails} ] || exit 2
+                    printf '#!/bin/sh\\necho just\\n' > "$UV_TOOL_BIN_DIR/just"
+                    chmod +x "$UV_TOOL_BIN_DIR/just" """,
+                "sleep": ":",
+            }.items():
+                (home / name).write_text(f"#!/bin/bash\n{body}\n")
+                (home / name).chmod(0o755)
+            (home / ".local/bin").mkdir(parents=True)
+            env = dict(os.environ, HOME=folder, JUST="1.2.3")
+            env |= {"PATH": f"{home}:{env['PATH']}", "GITHUB_PATH": f"{home}/path"}
+            done = subprocess.run(
+                ["bash", "-e", "-c", script], env=env, capture_output=True, text=True
+            )
+            self.assertEqual((home / "path").read_text(), f"{home}/.local/bin\n")
+            asked = (home / "asked").read_text().splitlines()
+            self.assertTrue(all("rust-just==1.2.3" in a for a in asked), asked)
+        return done, len(asked)
+
+    def test_every_workflow_uses_the_one_step(self):
+        for wf in ALL_WORKFLOWS:
+            text = wf.read_text()
+            with self.subTest(wf.name):
+                self.assertNotIn("setup-just", text)
+                self.assertEqual(
+                    text.count("- name: Install just"),
+                    text.count("uses: ./.github/actions/install-just"),
+                )
+        self.assertRegex(self.ACTION.read_text(), r'JUST: "\d+\.\d+\.\d+"')
+
+    def test_a_download_that_fails_twice_is_tried_again(self):
+        done, tries = self.install(fails=2)
+        self.assertEqual((done.returncode, tries), (0, 3), done.stderr)
+
+    def test_one_that_keeps_failing_is_red(self):
+        done, tries = self.install(fails=9)
+        self.assertEqual((done.returncode, tries), (1, 3), done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
