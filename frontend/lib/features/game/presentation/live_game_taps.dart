@@ -20,7 +20,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   /// The night board's Choose ([NightBoard.onChoose]; give it
   /// `TapOutcome.forBoard`): sends [picks] for the prompt of [stage], once
   /// per turn. A second press while that choose is out or chosen is
-  /// declined; once it is lost it is the board's "Try again".
+  /// declined; once it has been lost it is the board's "Try again".
   Future<TapOutcome> choose(String stage, List<NightPick> picks) async {
     final server = _game.server;
     final prompt = server.prompt;
@@ -31,7 +31,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
     final key = laneKey(OutboxLane.choose, server)!;
     final current = _game.outbox.current(OutboxLane.choose);
     if (current != null && current.key == key) {
-      return current.leg == Leg.unsent
+      return _sendings[OutboxLane.choose]?.wasLost ?? false
           ? retry(OutboxLane.choose)
           : const Declined(DeclineReason.alreadyChosen);
     }

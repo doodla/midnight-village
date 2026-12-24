@@ -70,8 +70,6 @@ Smaller, or not a player's:
 - "Play again" heard while `/me/table/` itself is out, asked before it and answered after it, still leaves the old end
   board until a beat (tried in a widget test in round 7's review; two answers must cross). And three conditions of
   `_seatBackAtTable` can be removed with no test failing: `_playingAgain`, `!_named`, and a deal heard first.
-- "Not sent." stays on the night board after its choice has landed by itself, until the turn or the night ends:
-  `night_board.dart` keeps its own `_failed`, and should ask `LiveGame.tapOf(OutboxLane.choose)`.
 - A vote given, moved and given back to the first name: the server does not note the last tap's `asked`, so the move,
   held up on its way, can still land over it (`submit_vote`; `test_asked.py`, "known hole"; `day_moved`).
 - Start-up and dropped frames (#11, #271): they need numbers from real phones first. On a first visit the fonts, the

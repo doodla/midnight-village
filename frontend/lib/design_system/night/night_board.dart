@@ -64,8 +64,10 @@ part 'night_board_pieces.dart';
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
-/// - Choose changes what the table can see at once and never waits: see
-///   [onChoose]. What the server sends back belongs on a held face.
+/// - What the board shows of its choose is [choose] alone: on its way or
+///   landed it is "Chosen"; lost, "Chosen" with "Not sent." and "Try again";
+///   refused, the board is armed again, the picks still lifted. What the
+///   server sends back belongs on a held face.
 ///
 /// Hidden information: the role reaches the board only as [face], while held,
 /// and the prompt's rule only decides what the player's own taps select; the
@@ -82,7 +84,7 @@ class NightBoard extends ConsumerStatefulWidget {
     this.became = false,
     required this.countdown,
     required this.onChoose,
-    this.landed = false,
+    this.choose = ChooseState.none,
     this.onKeep,
     this.dress,
   });
@@ -131,22 +133,15 @@ class NightBoard extends ConsumerStatefulWidget {
   /// board); null in a window with no deadline (no number).
   final Countdown? countdown;
 
-  /// Sends the picks, in tap order, with the prompt's stage, and says what
-  /// became of them ([ChooseAnswer.fromStatus] on the server's answer). The
-  /// board shows "Chosen" before it is called. [ChooseAnswer.taken] learns
-  /// the board's cue; [ChooseAnswer.stale] (`409 wrong_stage`,
-  /// `409 already_chosen`) changes nothing here: the stage has moved on or
-  /// the server has the choose, and the caller fetches `/me/`.
-  /// [ChooseAnswer.refused] (any other `4xx`) arms the board again, the
-  /// picks still lifted. Only [ChooseAnswer.notSent], or a Future that fails
-  /// (no answer at all), shows "Not sent." with "Try again".
+  /// Sends the picks, in tap order, with the prompt's stage; again for "Try
+  /// again". It turns [choose] to [ChooseState.sending] at once, so the board
+  /// never waits. Its answer teaches the board's cue when
+  /// [ChooseAnswer.taken], and nothing else.
   final Future<ChooseAnswer> Function(String stage, List<NightPick> picks)
   onChoose;
 
-  /// The server has this turn's choose, though [onChoose] said it was not
-  /// sent (the caller goes on sending it): "Not sent." goes, and the result it
-  /// may bring is waited for.
-  final bool landed;
+  /// How far this turn's choose has come, as the caller holds it.
+  final ChooseState choose;
 
   /// The board's words (the title, the seconds, the names and captions)
   /// grow with the text size up to this: the cards are what the board
@@ -188,14 +183,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
   final _fidgets = <NightPick, int>{};
   var _taps = 0;
 
-  /// What Choose sent this turn; null until it is pressed (empty when the
-  /// server already had the turn's choose before this board was shown).
-  late List<NightPick>? _sent = _usedUp(widget.prompt);
-  var _failed = false;
-
-  /// Choose was pressed this turn and the result it may bring has not come:
-  /// the answer can bring it, or the view of the window's close.
+  /// Choose was pressed on this board this turn and the result it may bring
+  /// has not come: the answer can bring it, or the view of the window's close.
   var _awaiting = false;
+
+  bool get _chosen => widget.choose != ChooseState.none || widget.prompt.used;
 
   /// What [NightBoard.onKeep] was last told.
   var _kept = BoardKeep.nothing;
@@ -207,10 +199,6 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// A finger came down on the result while it was up: the board keeps until
   /// it lifts, so the dawn comes after the touch, not under the finger.
   var _lifting = false;
-
-  /// Which send is the latest: an answer to an older one, or to an earlier
-  /// turn, is ignored.
-  var _sends = 0;
 
   /// The last layout and what it was worked out from: the board is rebuilt
   /// every second (the countdown) and on every tap, and measures its names
@@ -231,25 +219,14 @@ class _NightBoardState extends ConsumerState<NightBoard>
     super.didUpdateWidget(old);
     if (old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn) {
-      _sends++;
       _picks = [];
-      _sent = _usedUp(widget.prompt);
-      _failed = false;
       _awaiting = false;
       // Her look's answer and her follow-up's turn come one after the other:
       // the new turn arms the board under the face she is reading.
       if (old.prompt.stage != widget.prompt.stage) _opened = false;
-    } else {
-      // The server counted a choose this board did not send.
-      _sent ??= _usedUp(widget.prompt);
-      if (_failed && widget.landed) {
-        _failed = false;
-        _awaiting = !widget.told;
-      }
-      if (widget.told && !old.told) {
-        _opened = true;
-        _awaiting = false;
-      }
+    } else if (widget.told && !old.told) {
+      _opened = true;
+      _awaiting = false;
     }
     if (widget.became && !old.became) {
       _opened = true;
@@ -260,7 +237,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   void _tellKeep() {
     final keep = _opened || _lifting
         ? BoardKeep.open
-        : _awaiting
+        : _awaiting && _chosen && widget.choose != ChooseState.lost
         ? BoardKeep.coming
         : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
@@ -289,16 +266,13 @@ class _NightBoardState extends ConsumerState<NightBoard>
     super.dispose();
   }
 
-  static List<NightPick>? _usedUp(ChoosePrompt prompt) =>
-      prompt.used ? const [] : null;
-
   @override
   void _tap(NightPick pick) {
     if (widget.prompt.sleeps) {
       setState(() => _fidgets[pick] = ++_taps);
       return;
     }
-    if (_sent != null) return;
+    if (_chosen) return;
     setState(() => _picks = widget.prompt.rule.tap(_picks, pick));
   }
 
@@ -315,52 +289,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
     null => card,
   };
 
-  void _choose() {
-    setState(() => _sent = _picks);
-    _send();
-  }
-
-  void _retry() {
-    setState(() => _failed = false);
-    _send();
-  }
-
-  void _send() {
-    final send = ++_sends;
-    _awaiting = true;
-    bool current() => mounted && send == _sends;
-    void back(void Function() then) {
-      if (current()) setState(then);
-    }
-
-    unawaited(
-      widget
-          .onChoose(widget.prompt.stage, _sent!)
-          .then(
-            (answer) => back(() {
-              switch (answer) {
-                case ChooseAnswer.taken:
-                  unawaited(
-                    ref
-                        .read(learnedCuesProvider.notifier)
-                        .learn(Cue.nightChoose),
-                  );
-                case ChooseAnswer.stale:
-                  break;
-                case ChooseAnswer.notSent:
-                  _awaiting = false;
-                  _failed = true;
-                case ChooseAnswer.refused:
-                  _awaiting = false;
-                  _sent = null;
-              }
-            }),
-            onError: (Object _) => back(() {
-              _awaiting = false;
-              _failed = true;
-            }),
-          ),
-    );
+  Future<void> _send() async {
+    setState(() => _awaiting = true);
+    final answer = await widget.onChoose(widget.prompt.stage, _picks);
+    if (answer != ChooseAnswer.taken || !mounted) return;
+    unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.nightChoose));
   }
 
   String _caption(NightPick pick) => switch (pick) {
@@ -374,7 +307,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
     if (widget.prompt.sleeps) {
       return const PrimaryButton.done(label: NightCopy.nothingToDo);
     }
-    if (_sent != null) return const PrimaryButton.done(label: NightCopy.chosen);
+    if (_chosen) return const PrimaryButton.done(label: NightCopy.chosen);
     if (!widget.prompt.rule.fits(_picks)) {
       return PrimaryButton.locked(
         label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
@@ -386,7 +319,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
     final label = _picks.length == 1 && _picks.single is SelfPick
         ? kind.pass
         : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
-    return PrimaryButton(label: label, onPressed: _choose, rises: true);
+    return PrimaryButton(label: label, onPressed: _send, rises: true);
   }
 
   @override
@@ -488,11 +421,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
               ),
             ),
             actions: [
-              if (_failed)
+              if (widget.choose == ChooseState.lost)
                 Notice(
                   message: BannerCopy.notSent,
                   action: BannerCopy.tryAgain,
-                  onAction: _retry,
+                  onAction: _send,
                 ),
               _button(),
             ],

@@ -328,6 +328,28 @@ void main() {
       },
     );
 
+    test('"Try again" pressed as the line comes back follows the copy that '
+        'just left', () async {
+      final setup = await phone('me_choose_prompt_seer');
+      setup.failPost('/action/');
+      final stage = setup.game.me.stage!;
+      await setup.notifier.choose(stage, picks);
+      setup.answerPost('/action/', 'game/choose_submitted_seer');
+      final posts = setup.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${setup.gameId}/action/',
+      );
+      setup.networkBack();
+      await setup.settle();
+      expect(setup.game.tapOf(OutboxLane.choose), TapState.sending);
+      final sent = setup.posts('/action/');
+      final again = setup.notifier.choose(stage, picks);
+      await setup.settle();
+      expect(setup.posts('/action/'), sent);
+      posts.releaseAll();
+      expect((await again).forBoard, ChooseAnswer.taken);
+    });
+
     test('refused (4xx): armed again', () async {
       final setup = await phone('me_choose_prompt_seer');
       setup.answerPost('/action/', 'game/choose_bad_request', status: 400);

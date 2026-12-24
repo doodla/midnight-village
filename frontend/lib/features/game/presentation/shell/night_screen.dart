@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
+import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/ground.dart';
@@ -15,9 +16,8 @@ import '../stage_seconds.dart';
 /// seats, this phone's prompt, the face of "You", the seconds left by the
 /// server's deadline) and its Choose sent through the game's outbox
 /// ([LiveGameNotifier.choose], answered as the board reads it,
-/// [TapOutcome.forBoard]). The board itself shows "Chosen" on the tap, arms
-/// the Doppelganger's follow-up when `/me/` brings it (a new turn), and
-/// shows "Not sent." with "Try again" only when no answer came.
+/// [TapOutcome.forBoard]). What the board shows of that choose is
+/// [LiveGame.tapOf], handed down as one value ([NightBoard.choose]).
 ///
 /// While this game's `/me/` has not loaded (a cold start in the night), or
 /// shows no open window, this is 05: the sleeping village under the clock
@@ -72,10 +72,12 @@ class NightScreen extends ConsumerWidget {
       countdown: clock == null || kept == null ? clock : Countdown.over,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
-      // Not `me`: this phone's own lost choose is on it already.
-      landed:
-          (game?.server.prompt?.used ?? false) ||
-          game?.tapOf(OutboxLane.choose) == TapState.landed,
+      choose: switch (game?.tapOf(OutboxLane.choose)) {
+        TapState.none || null => ChooseState.none,
+        TapState.sending => ChooseState.sending,
+        TapState.lost => ChooseState.lost,
+        TapState.landed => ChooseState.landed,
+      },
       onKeep: onKeep,
     );
   }

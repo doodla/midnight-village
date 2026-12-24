@@ -324,13 +324,15 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   }
 
   /// "Try again" for [lane]: the ORIGINAL request goes again at once, and
-  /// `/me/` is read beside it. An unsent tap of an ended stage is gone.
+  /// `/me/` is read beside it. Pressed as it goes again by itself, that
+  /// sending is followed. An unsent tap of an ended stage is gone.
   Future<TapOutcome> retry(OutboxLane lane) async {
     final item = state.value?.outbox.current(lane);
     final sending = _sendings[lane];
-    if (item?.leg != Leg.unsent || sending == null) {
+    if (item == null || sending == null || !sending.wasLost) {
       return const Declined(DeclineReason.nothingToRetry);
     }
+    if (item.leg != Leg.unsent) return sending.outcome;
     final outcome = sending.tryAgain();
     unawaited(refresh());
     return outcome;

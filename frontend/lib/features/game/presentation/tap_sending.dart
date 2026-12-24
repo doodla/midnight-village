@@ -63,10 +63,14 @@ class TapSending {
   bool _onSign = false;
   bool _reached = false;
   bool _lost = false;
+  bool _wasLost = false;
   bool _ended = false;
 
   /// What became of the tap: its answer, landed, or lost (it may land later).
   Future<TapOutcome> get outcome => _done.future;
+
+  /// The player has been told it is lost, though it may be going again since.
+  bool get wasLost => _wasLost;
 
   /// Its newest sending has failed, or has been out for
   /// [HealTiming.doubtAfter]: no reason for a newer tap to wait for it.
@@ -199,6 +203,7 @@ class TapSending {
     if (lost == _lost) return;
     _lost = lost;
     if (lost) {
+      _wasLost = true;
       _lostTimer?.cancel();
     } else {
       _done = Completer();
