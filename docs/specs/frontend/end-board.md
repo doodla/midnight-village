@@ -69,7 +69,7 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer
    close up in steps (`EndFit`) to fit a 360 x 780 phone where the hard rule lets them (the owner's wish); the line
    (3a) makes a few of them scroll a little. It opens showing the hanged, their votes and your own card; opened at its
-   top, the edge cuts a card (more below, without words). Where not all fit, the votes win, then the hanged cards.
+   top, the edge cuts a card. Where not all fit, the votes win, then the hanged cards.
    Votes that do not fit under a whole hanged card are cut by the foot, at least a third of each first tag in view
    (`EndMetrics.tagShows`): a clean edge would look like the end. On a phone low for its text size
    (`EndMetrics.lowPhone`) a guest's slip stands beside "What happened", not under it.
@@ -89,10 +89,8 @@ this foot a strip of paper is a button.
 - **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no line.
 - **Names are whole; the words give way:** what goes first is `EndOwnLine`'s order, last of all it folds. "You now"
   never goes.
-- **It never moves the board:** its room is there from the first frame, as tall on every phone, but for a line set
-  smaller to fit. While What happened plays it is away.
-- **It hides no hanged card** in any recorded game; which games lose votes under the edge:
-  `end_own_line_sweep_test.dart`.
+- **It never moves the board:** its room is there from the first frame. While What happened plays it is away.
+- **It hides no hanged card.** Which games lose votes under the edge: `end_own_line_sweep_test.dart`.
 
 ## 4. Copy
 
@@ -127,7 +125,7 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - Calm, one thing at a time: **no auto-advance**; a tap (or a swipe) plays one step; the first step is the deal.
   The step's line is in the banner, which keeps the room its tallest line needs, so the board never moves.
 - **A mover that moved nothing has its step:** `StoryCopy.passes`, or `StoryCopy.inMiddle`, one step for those whose
-  cards lay in the middle. The results do not tell a choice to pass from no choice sent, so both read the same.
+  cards lay in the middle. Passing and sending nothing read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
 - **A middle card a player touches is lifted onto the board for its step** (the owner: a thread to the foot swept a
   long way); never a bare "Left", "Right" or "Middle"; lifting covers no name, card, seal or tag.
