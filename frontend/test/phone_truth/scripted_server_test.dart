@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,6 +100,77 @@ void main() {
     running.open(Uri.parse('wss://$madeUpHost/ws/game/g/'));
     await pumpEventQueue();
     expect(said, ['open']);
+  });
+
+  test("the player's own vote is kept, in /me/ and in every count", () async {
+    Map<String, dynamic> count(List<int> pending) => {
+      'stage': 'vote',
+      'done': 3 - pending.length,
+      'needed': 3,
+      'pending': pending,
+      'gone': <int>[],
+    };
+    final voting = ScriptedServer({
+      'user_id': 2,
+      'code': 'J3MU5Z',
+      'game_id': 'g',
+      'lobbies': [
+        {'code': 'J3MU5Z'},
+      ],
+      'answers': {
+        'POST vote': [
+          {
+            'stage': 'vote',
+            'lock': true,
+            'body': {
+              'status': 'submitted',
+              'progress': count([3]),
+            },
+          },
+        ],
+      },
+      'opens_in': {
+        'phase': 'voting',
+        'stage_started_at': '2024-03-07T20:56:00Z',
+        'my_vote': null,
+        'progress': count([1, 2, 3]),
+      },
+      'script': [
+        {
+          'after': 0,
+          'events': [
+            {
+              'type': 'progress',
+              ...count([3]),
+            },
+          ],
+        },
+      ],
+    }, answersAfter: Duration.zero);
+    final app = Dio(BaseOptions(baseUrl: 'https://$madeUpHost/api'))
+      ..httpClientAdapter = voting;
+    Future<Map<String, dynamic>> me() async =>
+        (await app.get<Map<String, dynamic>>('/onuw/games/g/me/')).data!;
+
+    final heard = <String>[];
+    voting
+        .open(Uri.parse('wss://$madeUpHost/ws/game/g/'))
+        .stream
+        .listen((event) => heard.add(event as String));
+    await pumpEventQueue();
+    expect(jsonDecode(heard.single), {
+      'type': 'progress',
+      ...count([2, 3]),
+    });
+    expect((await me())['progress'], count([2, 3]));
+
+    final answer = await app.post<Map<String, dynamic>>(
+      '/onuw/games/g/vote/',
+      data: {'stage': 'vote.1', 'target_player_id': 3, 'lock': true},
+    );
+    expect(answer.data?['progress'], count([3]));
+    expect(await me(), containsPair('progress', count([3])));
+    expect((await me())['my_vote'], {'target_player_id': 3, 'locked': true});
   });
 
   test('a request the made-up game has no answer to throws', () async {

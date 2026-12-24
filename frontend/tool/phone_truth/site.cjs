@@ -29,14 +29,17 @@ for (const [version, built] of Object.entries(builds)) {
   for (const file of used(built).filter((name) => CODE.test(name))) put(built, file, version);
 }
 
-const [config, other] = Object.values(builds).map((built) => fs.readFileSync(path.join(built, 'flutter_bootstrap.js'), 'utf8')
-  .match(/^_flutter\.buildConfig = \{.*\};$/m)?.[0]);
-if (config !== other) throw new Error('the two builds do not start the same way: were they made by one Flutter?');
-if (!config) throw new Error('flutter_bootstrap.js no longer holds _flutter.buildConfig on one line');
+const configs = Object.fromEntries(Object.entries(builds).map(([version, built]) => {
+  const found = fs.readFileSync(path.join(built, 'flutter_bootstrap.js'), 'utf8').match(/^_flutter\.buildConfig = (\{.*\});$/m);
+  if (!found) throw new Error('flutter_bootstrap.js no longer holds _flutter.buildConfig on one line');
+  return [version, JSON.parse(found[1])];
+}));
+const [one, other] = Object.values(configs).map((config) => JSON.stringify(config, (key, value) => (CODE.test(key) ? undefined : value)));
+if (one !== other) throw new Error('the two builds do not start the same way: were they made by one Flutter?');
 fs.copyFileSync(path.join(__dirname, 'page.html'), path.join(site, 'index.html'));
 for (const name of ['meter.js', 'moving.js', 'saver.js', 'page.js']) fs.copyFileSync(path.join(__dirname, name), path.join(site, name));
 fs.writeFileSync(path.join(site, 'start.js'),
-  fs.readFileSync(path.join(__dirname, 'start.js'), 'utf8').replace('__BUILD_CONFIG__', () => config));
+  fs.readFileSync(path.join(__dirname, 'start.js'), 'utf8').replace('__BUILD_CONFIGS__', () => JSON.stringify(configs)));
 const game = pack(from);
 const about = {
   built: Object.fromEntries(Object.entries(builds)

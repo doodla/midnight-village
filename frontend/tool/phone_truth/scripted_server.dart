@@ -108,10 +108,46 @@ class ScriptedServer implements HttpClientAdapter {
         if (body.containsKey('target_player_id')) {
           said['target_player_id'] = body['target_player_id'];
         }
+        _keep(_short(path), body);
+        if (said['progress'] != null) said['progress'] = _me?['progress'];
         return said;
       }
     }
     throw StateError('The made-up game has no answer to $method $path');
+  }
+
+  /// Keeps this player's own tap, as the real server does: the app reads
+  /// `/me/` again after it, and one that forgot the vote takes it back.
+  void _keep(String tap, Json body) {
+    final me = _me;
+    if (me == null) return;
+    if (tap == 'ready') me['ready'] = body['ready'];
+    if (tap == 'vote') {
+      me['my_vote'] = {
+        'target_player_id': body['target_player_id'],
+        'locked': body['lock'] == true,
+      };
+    }
+    if (me['progress'] case final Json progress) {
+      me['progress'] = _withOwn(progress);
+    }
+  }
+
+  /// The recorded count with this player in it only once they have tapped.
+  Json _withOwn(Json count) {
+    final vote = _me?['my_vote'] as Json?;
+    final given = vote?['locked'] == true;
+    final ready = _me?['ready'] == true;
+    final tapped = count['stage'] == 'vote' ? given : ready;
+    final pending = [
+      if (!tapped) userId,
+      ...(count['pending'] as List).where((id) => id != userId),
+    ];
+    return {
+      ...count,
+      'pending': pending,
+      'done': (count['needed'] as int) - pending.length,
+    };
   }
 
   static String _short(String path) =>
@@ -155,9 +191,16 @@ class ScriptedServer implements HttpClientAdapter {
       if (step['results'] case final Json results) _results = results;
       if (step['lobby_event'] case final Json event) _send(lobby, event);
       for (final event in (step['events'] as List? ?? const []).cast<Json>()) {
-        _send(game, _fromNow(event, step['me'] as Json?));
+        _send(game, _fromNow(_heard(event), step['me'] as Json?));
       }
     }
+  }
+
+  Json _heard(Json event) {
+    if (event['type'] != 'progress') return event;
+    final counted = _withOwn(event);
+    _me?['progress'] = {...counted}..remove('type');
+    return counted;
   }
 
   static final _time = RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$');
