@@ -7,6 +7,7 @@ import 'package:midnight_village/features/lobby/presentation/at_table_screen.dar
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show serverMyTable;
+import '../../../helpers/live_game_setup.dart' show tableOf;
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/shell_setup.dart';
 
@@ -31,6 +32,27 @@ void _lobby(ShellSetup s, int count, {Set<int> dropped = const {}}) {
       {...player, 'connected': !dropped.contains(seat)},
   ];
   s.http.answer('GET', '/lobbies/$code/', body);
+}
+
+/// The talk after `me_choose_prompt_seer`, where the friend in seat 2 has
+/// left; and the players' ids, by seat.
+(Map<String, dynamic>, List<int>) _talkWithoutTheThird() {
+  final talk = recordedMe('me_discussion_choose_seer');
+  final ids = [
+    for (final player in (talk['players'] as List).cast<Map>())
+      player['player_id'] as int,
+  ];
+  final progress = talk['progress'] as Map<String, dynamic>;
+  talk['progress'] = {
+    ...progress,
+    'needed': ids.length - 1,
+    'pending': [
+      for (final id in progress['pending'] as List)
+        if (id != ids[2]) id,
+    ],
+    'gone': [ids[2]],
+  };
+  return (talk, ids);
 }
 
 void main() {
@@ -83,27 +105,41 @@ void main() {
     );
     await s.settle(tester);
     expect(find.byType(NightBoard), findsOneWidget);
-    final talk = recordedMe('me_discussion_choose_seer');
-    final ids = [
-      for (final player in (talk['players'] as List).cast<Map>())
-        player['player_id'] as int,
-    ];
-    final progress = talk['progress'] as Map<String, dynamic>;
-    talk['progress'] = {
-      ...progress,
-      'needed': ids.length - 1,
-      'pending': [
-        for (final id in progress['pending'] as List)
-          if (id != ids[2]) id,
-      ],
-      'gone': [ids[2]],
-    };
+    final (talk, ids) = _talkWithoutTheThird();
     s
       ..answerMe(talk)
       ..resume();
     expect(await _homes(tester), [
       for (final id in ids) id == ids[2] ? HouseLight.out : HouseLight.lit,
     ]);
+    await s.close(tester);
+  });
+
+  testWidgets('a game this phone comes to without the lobby starts with '
+      'everybody home, whoever left the last one', (tester) async {
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      before: (s) => s.answerNightResultsSeen(),
+    );
+    await s.settle(tester);
+    final (talk, ids) = _talkWithoutTheThird();
+    s
+      ..answerMe(talk)
+      ..resume();
+    await s.settle(tester);
+    List<HouseLight> homes() =>
+        tester.widget<VillageScope>(find.byType(VillageScope)).homes;
+    expect(homes()[2], HouseLight.out);
+
+    final next = {...recordedMe('me_look_stage'), 'game_id': 'the-next-game'};
+    s.http.answer('GET', '/onuw/games/the-next-game/me/', next);
+    s
+      ..answerTable(tableOf(next))
+      ..resume();
+    await s.settle(tester);
+    await s.settle(tester);
+    expect(homes(), List.filled(ids.length, HouseLight.lit));
     await s.close(tester);
   });
 }
