@@ -19,6 +19,9 @@ abstract final class SpokenCopy {
   /// The vote's button before a name is picked.
   static const pickFirst = Words._('Pick a name first');
 
+  /// The sound switch (02), read out with on or off.
+  static const sound = Words._('Sound');
+
   /// 03's steppers' glyphs and the grid card's minus.
   static const lower = Words._('Lower');
   static const higher = Words._('Higher');

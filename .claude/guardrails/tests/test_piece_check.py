@@ -134,6 +134,16 @@ class FrontendTests(unittest.TestCase):
                     ["test/c_test.dart"],
                 )
 
+    def test_a_part_of_a_cut_file_is_a_sweep_by_its_name(self):
+        self.chain()
+        for name, picked in {"deck_2of5_test": False, "deck_2of5s_test": True}.items():
+            with self.subTest(name):
+                test = f"frontend/test/{name}.dart"
+                self.put(test, "import 'package:game/kit/band.dart';\n")
+                chosen = app_tests.choose(self.root, ["frontend/lib/kit/band.dart"])
+                (chosen.left if not picked else chosen.tests).index(f"test/{name}.dart")
+                (self.root / test).unlink()
+
     def test_what_only_looks_like_a_sweep_runs(self):
         self.chain()
         for what, line in {
