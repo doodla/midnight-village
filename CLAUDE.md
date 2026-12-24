@@ -31,6 +31,7 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
   would friends notice the protection, or only the friction?
 - Few words on screen; elements do the job; teach a gesture once by doing it, then never again. A player's name is never truncated.
 - A look ("skin") is a complete design with its own layouts and original art, never a recolour or filter. One look today: Shadow paper.
+  The bold board (#583) replaces it whole, behind a switch: no new work that only polishes the old board.
 - A screen is judged by eye, on the contact sheets `just handover` draws beside main.
 - Fix the cause as a mechanism, not the instance.
 - The server is LIVE: every push migrates the shared database (rules: `docs/dev/deploy-vercel.md`, "Deploy-safe changes").

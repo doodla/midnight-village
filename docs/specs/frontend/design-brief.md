@@ -21,7 +21,7 @@ the phone stays out of the way unless it is needed.
 ## 2. The look
 
 **Chosen: "Shadow paper" (mock row D).** Cut-paper shadow theatre with menace.
-It is the one look. A future look would be a separate design with its own layouts, components and original art, not a recolouring of these screens.
+It is the one look until the bold board takes over whole (#583).
 
 | | Shadow paper (version 1) |
 |---|---|

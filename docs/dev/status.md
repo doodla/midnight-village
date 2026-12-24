@@ -27,11 +27,14 @@ Close the issue when it is on main or answered.
   A quick Start must not leave them out.
 - **The host can take a friend off the table, between games** (#581). In the waiting list and on the end board, never during a game. They can sit down again. The app never offers it by itself.
 - **One settings page, reached from every screen** (#582). With the sound switch on it. Then "Show the code": the code and its picture as a full page, also during a game.
-- **One place: the whole evening on one board, and the light tells the time** (#583).
-  The clock stays a number until played games show that the light is enough.
-  The board gets a middle amount of character, no table and no people;
-  a vote is a rope. Nothing alive shows in the shared sky during a game;
+- **The bold board: one painted board all evening, and everyone keeps one place on it** (#583).
+  The light on it changes with the evening;
+  the clock stays a number until played games show that the light is enough.
+  Names are pinned on after the cards are dealt.
+  A vote is a rope. Nothing alive shows in the shared sky during a game;
   a sheep on a button (#585) is not the sky.
+  It grows on main behind a switch that is off, and goes live whole.
+  No new work that only polishes the old board.
 - **One buzz for everyone halfway through the night** (#584). With a switch. Alike on every phone, never by role: the only exception to "no vibration at night".
 - **A knock while waiting, one sheep at night, and eight short sounds in the talk** (#585).
   One sheep stands on the button "Who's with you?" (#586);
@@ -51,6 +54,9 @@ Close the issue when it is on main or answered.
 - **A secret shows on a tap or a hold, and covers itself again** (#598).
   What a player expects to see, such as the result of their own night action, may open by itself.
   The partners never stand on the night board without a tap or a hold.
+- **A scan asks for the name first** (#607).
+- **The tune carries the whole evening, heartbeat included** (#608). Today it plays at the table only.
+- **A phone may remember its own evenings** (#609). On that phone only, and one tap forgets them. Not the diary (#587).
 
 ## Waits for the owner
 
