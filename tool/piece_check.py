@@ -9,11 +9,8 @@ While building a piece you do not need the whole suite on every round: GitHub
 runs it all on the pull request. This runs the fast checks, and only the test
 files that can see a file you changed.
 
-For the app, which tests is worked out, not listed: a test file can see a change
-when it, or anything it imports (followed all the way down), is one of the changed
-files. The ones nearest the changed code, and one import further, are run, with
-every test file you edited. GitHub runs the far ones, with all the rest.
-So there is no table of "this test covers that file" to keep.
+For the app, which tests is worked out from the imports (tool/app_tests.py); the plan
+names the changed files no app test here sees and the sweeps left to GitHub.
 
 Steps run cheapest first (`GUESSES`) and it stops at the first failure; a step that passed
 is kept while nothing it can see changes (tool/piece_kept.py). For a helper
@@ -29,8 +26,8 @@ job that returns at once: `just heavy --ask` answers in pieces.
 - Guardrails: when .claude/, tool/, a justfile or a workflow changed.
 - The tap/hold check on the real game (`just tap-hold`): when a hold primitive, a
   part's file or the check changed (`tool/tap_hold/parts.py`, `reached_by`).
-- A frontend change this cannot map (pubspec, an asset, test settings) runs all
-  the frontend tests, and says why.
+- A frontend change no import leads to (pubspec, an asset, test settings) runs no test
+  here: the whole suite takes this machine half an hour, and GitHub ten minutes.
 
 - Screens: only the catalogue states that draw what changed, strict at 360 and
   390 (tool/piece_screens.py works out which from each state's widget tree).
@@ -45,7 +42,6 @@ usage: tool/piece_check.py [--list] [--no-screens] [--again] [--base <ref>]
 """
 
 import os
-import re
 import subprocess
 import sys
 import time
@@ -53,6 +49,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_tests  # noqa: E402
 import foreground  # noqa: E402
 import heavy  # noqa: E402
 import job_run  # noqa: E402
@@ -64,16 +61,6 @@ from change_base import base_ref, change_base, fetch  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tap_hold"))
 import parts as tap_hold_parts  # noqa: E402
 
-DART_DIRECTIVE = re.compile(r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""", re.M)
-GENERATED_PART = re.compile(r"""^\s*part\s+['"][^'"]+\.(?:g|freezed)\.dart['"]""", re.M)
-# A change to one of these can alter any test of its side: run them all.
-FRONTEND_ALL = (
-    "frontend/pubspec.yaml",
-    "frontend/pubspec.lock",
-    "frontend/assets/",
-    "frontend/dart_test.yaml",
-    "frontend/analysis_options.yaml",
-)
 # The tiers a plain backend run leaves out (backend/tests/tiers.py) run when a change can
 # weaken hidden information or is what every backend test runs through.
 PRIVACY_REACH = (
@@ -130,145 +117,7 @@ def changed_files(base: str | None) -> list[str]:
     return sorted(n for n in names if n)
 
 
-# ---- which files a file imports ------------------------------------------------
-
-
-def dart_imports(path: Path, lib: Path, package: str) -> set[Path]:
-    """Files this Dart file imports, exports or holds as parts."""
-    try:
-        text = path.read_text()
-    except UnicodeDecodeError, OSError:
-        return set()
-    found = set()
-    for target in DART_DIRECTIVE.findall(text):
-        if target.startswith(f"package:{package}/"):
-            candidate = lib / target.split("/", 1)[1]
-        elif ":" in target:
-            continue  # the SDK or another package
-        else:
-            candidate = (path.parent / target).resolve()
-        if candidate.is_file():
-            found.add(candidate)
-    return found
-
-
-def distance(start: Path, imports, targets: set[Path], cache: dict) -> int | None:
-    """How many imports lie between `start` and the nearest of `targets` (0: it is
-    one of them), or None when it cannot see any."""
-    frontier, seen, steps = {start}, {start}, 0
-    while frontier:
-        if frontier & targets:
-            return steps
-        following = set()
-        for here in frontier:
-            if here not in cache:
-                cache[here] = imports(here)
-            following |= cache[here] - seen
-        seen |= following
-        frontier, steps = following, steps + 1
-    return None
-
-
 # ---- the plan -------------------------------------------------------------------
-
-
-def frontend_tests(changed: list[str]) -> tuple[list[str], str]:
-    top = ROOT / "frontend"
-    mine = [c for c in changed if c.startswith("frontend/")]
-    for name in mine:
-        if name.startswith(FRONTEND_ALL):
-            return [], f"{name} can change any test"
-    package = "midnight_village"
-    match = re.search(r"^name:\s*(\S+)", (top / "pubspec.yaml").read_text(), re.M)
-    if match:
-        package = match.group(1)
-    # The reach is measured from changed code: an edited test runs, but does not
-    # pull the cutoff in to its own distance (0) and drop the tests 2 imports away.
-    targets = {
-        (ROOT / c).resolve()
-        for c in mine
-        if c.endswith(".dart") and not c.endswith("_test.dart")
-    }
-    edited = {(ROOT / c).resolve() for c in mine if c.endswith("_test.dart")}
-    samples = any(c.startswith("contract_samples/") for c in changed)
-    cache: dict = {}
-    reads_samples: dict[Path, bool] = {}
-
-    def imports(path: Path) -> set[Path]:
-        return dart_imports(path, top / "lib", package)
-
-    def sees_samples(test: Path) -> bool:
-        """A test (or a helper it imports) that reads the recorded samples."""
-        stack, seen = [test], set()
-        while stack:
-            here = stack.pop()
-            if here in seen or (top / "lib") in here.parents:
-                continue
-            seen.add(here)
-            if here not in reads_samples:
-                try:
-                    reads_samples[here] = "contract_samples" in here.read_text()
-                except UnicodeDecodeError, OSError:
-                    reads_samples[here] = False
-            if reads_samples[here]:
-                return True
-            if here not in cache:
-                cache[here] = imports(here)
-            stack.extend(cache[here])
-        return False
-
-    def resolved_imports(path: Path) -> set[Path]:
-        return {p.resolve() for p in imports(path)}
-
-    stems = {
-        Path(c).stem
-        for c in changed
-        if c.startswith("contract_samples/") and c.endswith(".json")
-    }
-    names_a_stem = (
-        re.compile(rf"""['"/]({"|".join(map(re.escape, stems))})(\.json)?['"]""")
-        if stems
-        else None
-    )
-    contract = (top / "test" / "helpers" / "contract").resolve()
-
-    def builds_a_payload(test: Path) -> bool:
-        """A test that builds its game from a changed sample, however far its
-        imports sit from the change: it imports a contract helper itself, or it
-        reads samples and names a changed one."""
-        if any(contract in p.parents for p in resolved_imports(test)):
-            return True
-        if names_a_stem is None or not sees_samples(test):
-            return False
-        try:
-            return bool(names_a_stem.search(test.read_text()))
-        except UnicodeDecodeError, OSError:
-            return False
-
-    how_far: dict[str, int] = {}
-    own: set[str] = set()
-    for test in sorted((top / "test").rglob("*_test.dart")):
-        test = test.resolve()
-        name = str(test.relative_to(top.resolve()))
-        if test in edited or (samples and builds_a_payload(test)):
-            own.add(name)
-        steps = distance(test, resolved_imports, targets, cache) if targets else None
-        if steps is None and samples and sees_samples(test):
-            steps = 0
-        if steps is not None:
-            how_far[name] = steps
-    if not how_far:
-        return sorted(own | set(how_far)), ""
-    # The tests nearest the change and one step further: a central file is seen by
-    # half the suite through the app's router, and those far tests say little
-    # about this change. GitHub runs them all.
-    nearest = min(how_far.values())
-    near = {n for n, steps in how_far.items() if steps <= nearest + 1}
-    return sorted(own | near), ""
-
-
-# The harness's own tests and runner: a change to them is proved by running them.
-HARNESS_PATHS = ("frontend/test_e2e/", "frontend/tool/run_harness.sh")
 
 
 def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[str]]]:
@@ -300,16 +149,8 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
         if frontend:
             steps.append(("analyze", "frontend", ["just", "analyze"]))
             steps.append(("format", "frontend", ["just", "flutter-format-check"]))
-        tests, why_all = frontend_tests(changed)
-        if why_all:
-            steps.append(
-                (
-                    f"all frontend tests ({why_all})",
-                    "frontend",
-                    ["just", "flutter-test"],
-                )
-            )
-        elif tests:
+        tests = app_tests.choose(ROOT, changed).tests
+        if tests:
             steps.append(
                 (
                     f"{len(tests)} frontend test files nearest the change",
@@ -324,6 +165,10 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
                         # progress line per test
                         "--reporter",
                         "failures-only",
+                        # a file per core, as GitHub runs them: flutter's own default is
+                        # half the cores
+                        "--concurrency",
+                        str(os.cpu_count()),
                         # packages already fetched: no second `pub get` and its
                         # "packages have newer versions" lines
                         *pub_flag.no_pub_flags(),
@@ -353,7 +198,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
             for c in frontend
             if c.endswith(".dart")
             and (ROOT / c).is_file()
-            and GENERATED_PART.search((ROOT / c).read_text(errors="ignore"))
+            and app_tests.GENERATED_PART.search((ROOT / c).read_text(errors="ignore"))
         ]
         if generated:
             steps.append(
@@ -364,7 +209,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
     # What the server sends changed (a recorded sample), or the harness itself: the
     # real app against the real server is the only test that reads both sides at
     # once, and its own exact comparisons are not reached by any import.
-    if samples or any(c.startswith(HARNESS_PATHS) for c in changed):
+    if samples or any(c.startswith(app_tests.HARNESS_PATHS) for c in changed):
         steps.append(("the end-to-end harness", ".", ["just", "test-harness"]))
     if tap_hold_parts.reached_by(changed):
         steps.append(("the tap/hold check on the real game", ".", ["just", "tap-hold"]))
@@ -385,13 +230,12 @@ GUESSES = (
     ("the privacy cases", 160),
     ("analyze", 10),
     ("format", 5),
-    ("all frontend tests", 500),
     ("the screen states", 210),
     ("generated code", 20),
     ("guardrail tests", 50),
 )
 # A selected frontend run: the build, then each file.
-FRONTEND_START, FRONTEND_FILE = 25, 6
+FRONTEND_START, FRONTEND_FILE = 25, 3
 # A step that prints nothing says it is alive this often.
 HEARTBEAT = 30
 
@@ -548,6 +392,8 @@ def main(argv: list[str]) -> int:
         zip(steps, guesses, strict=False), 1
     ):
         print(f"  {number}. {what}  (about {minutes(seconds)})")
+    for line in app_tests.left_out(ROOT, changed):
+        print(f"  {line}")
     if any("screen states" in what for what, _, _ in steps):
         print("  (--no-screens leaves the screens to GitHub.)")
     if "--list" in argv:

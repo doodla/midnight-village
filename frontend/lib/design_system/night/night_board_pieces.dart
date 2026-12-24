@@ -303,8 +303,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final hold = TeachingHold(
       target: NightCopy.you,
       face: widget.face,
-      open: _opened,
       clearOf: widget.became ? _clock : null,
+      open: _opened,
       onRevealChanged: (shown) {
         if (!shown) _putAway();
       },
