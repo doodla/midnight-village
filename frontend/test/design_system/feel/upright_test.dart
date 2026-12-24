@@ -33,6 +33,20 @@ Future<void> _turn(WidgetTester tester, Size size) async {
   await tester.pump();
 }
 
+double _turns(WidgetTester tester) => tester
+    .widget<RotationTransition>(
+      find.descendant(of: _sign, matching: find.byType(RotationTransition)),
+    )
+    .turns
+    .value;
+
+double _ink(WidgetTester tester) => tester
+    .widget<FadeTransition>(
+      find.descendant(of: _sign, matching: find.byType(FadeTransition)),
+    )
+    .opacity
+    .value;
+
 var _taps = 0;
 
 Widget _app() => MaterialApp(
@@ -191,7 +205,7 @@ void main() {
       _hold(tester, size);
       await tester.pumpWidget(_app());
       final sheet = tester.getRect(
-        find.descendant(of: _sign, matching: find.byType(FadeTransition)),
+        find.descendant(of: _sign, matching: find.byType(RotationTransition)),
       );
       expect(sheet.height, greaterThan(sheet.width));
       final reach = sheet.size.bottomRight(Offset.zero).distance / 2;
@@ -203,15 +217,33 @@ void main() {
     });
   }
 
-  test('the village lies, turns up, stands, and never turns back', () {
-    expect(TurningVillage.angleAt(0), closeTo(-1.5708, 0.001));
-    expect(TurningVillage.angleAt(0.6), 0);
-    var last = TurningVillage.angleAt(0);
-    for (var t = 0.0; t < 1; t += 0.01) {
-      final angle = TurningVillage.angleAt(t);
-      if (angle < last) expect(TurningVillage.inkAt(t), lessThan(0.2));
-      last = angle;
+  testWidgets('the village lies, turns up once and rests upright far longer '
+      'than the turn; then it lies and turns again, never the wrong way', (
+    tester,
+  ) async {
+    _hold(tester, _sideways);
+    await tester.pumpWidget(_app());
+    const step = Duration(milliseconds: 50);
+    final seen = <({double turn, double ink})>[];
+    for (var i = 0; i < 600; i++) {
+      seen.add((turn: _turns(tester), ink: _ink(tester)));
+      await tester.pump(step);
     }
+    expect(seen.first, (turn: -0.25, ink: 1.0));
+    final stands = seen.indexWhere((s) => s.turn == 0);
+    final starts = seen.lastIndexWhere((s) => s.turn == -0.25, stands);
+    final turning = step * (stands - starts);
+    final again = seen.indexWhere((s) => s.turn == -0.25, stands);
+    final standing = step * (again - stands);
+    expect(standing, greaterThan(turning * 5));
+    expect(standing, greaterThan(const Duration(seconds: 7)));
+    for (var i = 1; i < seen.length; i++) {
+      if (seen[i].turn < seen[i - 1].turn) {
+        expect(seen[i - 1].ink, lessThan(0.3), reason: 'out of sight, at $i');
+      }
+    }
+    expect(seen.skip(again).any((s) => s.turn == 0), isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('with reduced motion the village lies still on its side', (
@@ -222,15 +254,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     _hold(tester, _sideways);
     await tester.pumpWidget(_app());
-    double turns() => tester
-        .widget<RotationTransition>(
-          find.descendant(of: _sign, matching: find.byType(RotationTransition)),
-        )
-        .turns
-        .value;
-    expect(turns(), -0.25);
+    expect(_turns(tester), -0.25);
     await tester.pump(Motion.ambient * 0.6);
-    expect(turns(), -0.25);
+    expect(_turns(tester), -0.25);
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }

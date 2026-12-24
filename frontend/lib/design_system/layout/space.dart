@@ -353,11 +353,12 @@ abstract final class Motion {
   static const breathe = Curves.easeInOutSine;
 
   /// The village that lies on its side while the phone does, each a stretch
-  /// of [ambient]: it turns up ([villageTurns]) and stands, then goes from
-  /// there ([villageGoes]) and lies on its side again ([villageLies]).
-  static const villageTurns = Interval(0.12, 0.42, curve: arc);
-  static const villageGoes = Interval(0.86, 0.93);
-  static const villageLies = Interval(0.93, 1);
+  /// of [ambient]: gone from where it stood ([villageGoes]) it lies on its
+  /// side ([villageLies]) and turns up ([villageTurns]), to rest standing for
+  /// [restLeast] or more.
+  static const villageGoes = Interval(0, 0.06);
+  static const villageLies = Interval(0.06, 0.12);
+  static const villageTurns = Interval(0.25, 0.55, curve: arc);
 
   /// How long something that idles rests, still, between one burst and the
   /// next (`Ambient`): a length in this range, the same on every phone. A

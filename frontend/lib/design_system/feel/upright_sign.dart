@@ -72,12 +72,31 @@ class UprightSign extends StatelessWidget {
 }
 
 /// The night village on a tall sheet of torn paper, in a square it can turn
-/// in. It lies on its side, turns up and stands ([Motion.villageTurns]), and
-/// is on its side again without ever turning the wrong way. At rest, and with
-/// reduced motion, it lies: the village standing wrong is what asks.
-class TurningVillage extends StatelessWidget {
+/// in. It lies on its side, turns up once ([Motion.villageTurns]) and rests
+/// standing for a good while before it lies there again, never turning the
+/// wrong way. With reduced motion it lies still: the village standing wrong
+/// is what asks.
+class TurningVillage extends StatefulWidget {
   const TurningVillage({super.key});
 
+  /// How far from upright at [t] of the loop, its top to the left. It has
+  /// [stood] before, or it lies from the first frame.
+  static double angleAt(double t, {required bool stood}) =>
+      stood && t < Motion.villageGoes.end
+      ? 0
+      : -math.pi / 2 * (1 - Motion.villageTurns.transform(t));
+
+  static double inkAt(double t, {required bool stood}) => !stood
+      ? 1
+      : t < Motion.villageGoes.end
+      ? 1 - Motion.villageGoes.transform(t)
+      : Motion.villageLies.transform(t);
+
+  @override
+  State<TurningVillage> createState() => _TurningVillageState();
+}
+
+class _TurningVillageState extends State<TurningVillage> {
   /// Of the sheet's width to its height: the moon is whole in the picture.
   static const _tall = 0.7;
 
@@ -91,85 +110,115 @@ class TurningVillage extends StatelessWidget {
 
   static const _id = #uprightVillage;
 
-  /// How far from upright at [t] of the loop, its top to the left.
-  static double angleAt(double t) => t >= Motion.villageLies.begin
-      ? -math.pi / 2
-      : -math.pi / 2 * (1 - Motion.villageTurns.transform(t));
+  var _stood = false;
+  Animation<double>? _loop;
 
-  static double inkAt(double t) => t >= Motion.villageLies.begin
-      ? Motion.villageLies.transform(t)
-      : 1 - Motion.villageGoes.transform(t);
+  void _follow(Animation<double> loop) {
+    if (identical(loop, _loop)) return;
+    _loop?.removeStatusListener(_ended);
+    _loop = loop..addStatusListener(_ended);
+  }
+
+  void _ended(AnimationStatus status) => _stood |= status.isCompleted;
 
   @override
-  Widget build(BuildContext context) {
-    final parts = context.skin.parts;
-    return FractionallySizedBox(
-      heightFactor: _within,
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: _tall,
-          child: Ambient(
-            id: 'upright',
-            still: 0,
-            reverse: false,
-            curve: Curves.linear,
-            cycles: 3,
-            builder: (context, loop, child) => FadeTransition(
-              opacity: loop.drive(Animatable.fromCallback(inkAt)),
-              child: CustomPaint(
-                painter: _TurningShadow(
-                  loop,
-                  DeckleBorder(
-                    seed: deckleSeed(_id),
-                    depth: parts.deckleDepth,
-                    step: parts.deckleStep,
-                  ),
-                  context.ground.elevation.raised.litBy(context),
-                ),
-                child: RotationTransition(
-                  turns: loop.drive(
-                    Animatable.fromCallback((t) => angleAt(t) / (2 * math.pi)),
-                  ),
-                  child: child,
-                ),
-              ),
-            ),
-            child: RepaintBoundary(
-              child: DecoratedBox(
-                decoration: deckledPaper(
-                  context,
-                  fill: context.skin.night.paper,
-                  id: _id,
-                  edgeLine: false,
-                ),
-                child: const Padding(
-                  padding: EdgeInsets.all(Space.xs),
-                  child: DeckledPicture(
-                    id: #uprightPicture,
-                    elevation: Elevation.none,
-                    child: FractionallySizedBox(
-                      widthFactor: 768 / 504,
-                      heightFactor: 1024 / 720,
-                      alignment: _houses,
-                      child: LayeredArt(LayeredSceneId.nightVillage),
+  void dispose() {
+    _loop?.removeStatusListener(_ended);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FractionallySizedBox(
+    heightFactor: _within,
+    child: Center(
+      child: AspectRatio(
+        aspectRatio: _tall,
+        child: MediaQuery.disableAnimationsOf(context)
+            ? _turned(
+                context,
+                const AlwaysStoppedAnimation(-math.pi / 2),
+                _sheet(context),
+              )
+            : Ambient(
+                id: 'upright',
+                still: 1,
+                reverse: false,
+                curve: Curves.linear,
+                builder: (context, loop, child) {
+                  _follow(loop);
+                  return FadeTransition(
+                    opacity: loop.drive(
+                      Animatable.fromCallback(
+                        (t) => TurningVillage.inkAt(t, stood: _stood),
+                      ),
                     ),
-                  ),
-                ),
+                    child: _turned(
+                      context,
+                      loop.drive(
+                        Animatable.fromCallback(
+                          (t) => TurningVillage.angleAt(t, stood: _stood),
+                        ),
+                      ),
+                      child!,
+                    ),
+                  );
+                },
+                child: _sheet(context),
               ),
-            ),
-          ),
+      ),
+    ),
+  );
+
+  Widget _turned(BuildContext context, Animation<double> angle, Widget sheet) {
+    final parts = context.skin.parts;
+    return CustomPaint(
+      painter: _TurningShadow(
+        angle,
+        DeckleBorder(
+          seed: deckleSeed(_id),
+          depth: parts.deckleDepth,
+          step: parts.deckleStep,
         ),
+        context.ground.elevation.raised.litBy(context),
+      ),
+      child: RotationTransition(
+        turns: angle.drive(Tween(begin: 0, end: 1 / (2 * math.pi))),
+        child: sheet,
       ),
     );
   }
+
+  Widget _sheet(BuildContext context) => RepaintBoundary(
+    child: DecoratedBox(
+      decoration: deckledPaper(
+        context,
+        fill: context.skin.night.paper,
+        id: _id,
+        edgeLine: false,
+      ),
+      child: const Padding(
+        padding: EdgeInsets.all(Space.xs),
+        child: DeckledPicture(
+          id: #uprightPicture,
+          elevation: Elevation.none,
+          child: FractionallySizedBox(
+            widthFactor: 768 / 504,
+            heightFactor: 1024 / 720,
+            alignment: _houses,
+            child: LayeredArt(LayeredSceneId.nightVillage),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// What the turning sheet casts: the light stays where it is, so the shadow
 /// turns with the sheet and still falls the same way.
 class _TurningShadow extends CustomPainter {
-  _TurningShadow(this.loop, this.shape, this.shadows) : super(repaint: loop);
+  _TurningShadow(this.angle, this.shape, this.shadows) : super(repaint: angle);
 
-  final Animation<double> loop;
+  final Animation<double> angle;
   final DeckleBorder shape;
   final List<BoxShadow> shadows;
 
@@ -182,13 +231,12 @@ class _TurningShadow extends CustomPainter {
         height: size.height,
       ),
     );
-    final angle = TurningVillage.angleAt(loop.value);
     for (final shadow in shadows) {
       final at = size.center(shadow.offset);
       canvas
         ..save()
         ..translate(at.dx, at.dy)
-        ..rotate(angle)
+        ..rotate(angle.value)
         ..drawPath(path, Paint()..color = shadow.color)
         ..restore();
     }
@@ -196,5 +244,5 @@ class _TurningShadow extends CustomPainter {
 
   @override
   bool shouldRepaint(_TurningShadow old) =>
-      old.loop != loop || old.shape != shape || old.shadows != shadows;
+      old.angle != angle || old.shape != shape || old.shadows != shadows;
 }
