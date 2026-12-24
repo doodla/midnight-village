@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 import 'foot_guard.dart';
 import 'part_mark.dart';
+import 'watched.dart';
 
 export 'part_mark.dart' show PartRoll;
 export 'parted_screen.dart'
@@ -378,13 +379,19 @@ class ChangeScope extends InheritedWidget {
   static ChangeScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChangeScope>();
 
-  /// How much of the screen's ground ([ScreenPart.ground]) is drawn now;
-  /// null: all of it.
+  /// How much of the screen's ground ([ScreenPart.ground]) is drawn now,
+  /// told only while it fades: a change is longer than its ground's beat.
+  /// Null: all of it.
   Animation<double>? get ground {
     final change = this.change;
     if (change == null || !change.parted) return null;
     final run = change.groundRun(leaving: leaving);
-    return run == null ? null : clock.drive(_GroundInk(run, leaving));
+    if (run == null) return null;
+    final goes = leaving;
+    return Watched(clock, (t) {
+      final e = run.beat.curve.transform(run.at(t));
+      return goes ? 1 - e : e;
+    });
   }
 
   @override
@@ -393,19 +400,6 @@ class ChangeScope extends InheritedWidget {
       clock != old.clock ||
       leaving != old.leaving ||
       roll != old.roll;
-}
-
-class _GroundInk extends Animatable<double> {
-  const _GroundInk(this.run, this.leaving);
-
-  final PartRun run;
-  final bool leaving;
-
-  @override
-  double transform(double t) {
-    final e = run.beat.curve.transform(run.at(t));
-    return leaving ? 1 - e : e;
-  }
 }
 
 /// A named part of a screen ([name]: the header, the board, a card of a

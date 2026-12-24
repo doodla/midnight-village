@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../feel/watched.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/mood_palette.dart';
@@ -271,7 +272,7 @@ class SkyStage extends StatelessWidget {
             bottomFirst: true,
             top: top,
             bottom: bottom,
-            turn: _Watch(clock, Motion.dayBreaks.transform),
+            turn: Watched(clock, Motion.dayBreaks.transform),
           ),
           SkyTurn.nightfall => _Dusk(
             night: parts.nightSky,
@@ -301,7 +302,7 @@ class SkyStage extends StatelessWidget {
             .bottomRight(Offset.zero)
             .scale(parts.sunCast.dx, parts.sunCast.dy);
         final disc = ValueListenableBuilder<_Disc>(
-          valueListenable: _Watch(
+          valueListenable: Watched(
             clock,
             (t) => _Disc.at(turn, t, covered: rest == null),
           ),

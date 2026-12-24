@@ -135,7 +135,7 @@ class _FarStreetState extends State<_FarStreet> {
                   piece(
                     art.house(_light(seat)),
                     box(seat, _light(seat)),
-                    opacity: _Watch(widget.clock, (t) => _shown(seat, t)),
+                    opacity: Watched(widget.clock, (t) => _shown(seat, t)),
                   ),
             ],
           ),
