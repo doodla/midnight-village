@@ -2,6 +2,9 @@
 
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
+A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in
+the page, `test_phone_build.py` which build it measures (the one players get) and that it is the one that ran,
+`test_phone_waits.py` when its waits end and that one which gave up says so.
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 
@@ -128,7 +131,7 @@ A guard is a reminder, not a wall (GitHub is). `git_guard.py` and `runner.py` bl
 | Event | Script |
 |---|---|
 | PreToolUse Agent, Task, Workflow; `mcp__` tools | `.claude/guardrails/runner.py`: repo agents only, model and effort pinned; no connector for a subagent |
-| PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
+| PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate; a merge into main by hand instead of `just release`, `merge_rules.py`), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
 | PreToolUse Read; PreCompact | `.claude/hooks/builder_context.py`, builders only: a long file read whole gets 150 lines; compaction keeps the piece |
 | SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base |
 | SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: the lead's notes back in context, only for the session that ran `tool/lead_mode.py on` |

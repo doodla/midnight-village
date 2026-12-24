@@ -37,6 +37,9 @@ BUDGETS = {
 }
 
 
+GAVE_UP = "the wait gave up: not its end"
+
+
 def window(rec, a, b):
     frames = [f for f in rec["frames"] if a <= f[0] < b]
     spans = [max(f[1], f[2]) for f in frames]
@@ -66,7 +69,7 @@ def measure(rec, moments):
     rows = []
     for m in moments:
         row = {"name": m["name"], "kind": m["kind"], **window(rec, m["t0"], m["t1"])}
-        for k in ("content_ms", "first_change_ms", "steps", "tap", "note"):
+        for k in ("content_ms", "first_change_ms", "steps", "tap", "note", "gave_up"):
             if k in m:
                 row[k] = m[k]
         rows.append(row)
@@ -121,6 +124,7 @@ def table(rows):
             f"{n(tap.get('first_ms')) if tap else '':>6} "
             f"{n(tap.get('final_ms')) if tap else '':>6} "
             f"{n(tap.get('server_ms')) if tap else '':>5}"
+            + (f"  <- {GAVE_UP}" if r.get("gave_up") else "")
         )
     return "\n".join(lines)
 
@@ -135,7 +139,7 @@ def markdown(rows):
     for r in rows:
         tap = r.get("tap") or {}
         cells = [
-            f"{r['kind']} {r['name']}",
+            f"{r['kind']} {r['name']}" + (f" ({GAVE_UP})" if r.get("gave_up") else ""),
             r["seconds"],
             r["frames"],
             r["over16"],
