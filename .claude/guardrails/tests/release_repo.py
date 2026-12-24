@@ -109,7 +109,8 @@ class GitHub:
         (run, *others) = self.check(commit, "push", "main")
         for other in others:
             self.runs.remove(other)
-        run.update(path=".github/workflows/deployed-check.yml", conclusion=conclusion)
+        path = ".github/workflows/deployed-check.yml"
+        run.update(path=path, name="deployed-check.yml", conclusion=conclusion)
         self.jobs[run["id"]] = [
             {"name": "Put main live", "conclusion": "success"},
             {"name": "Live game works after the merge", "conclusion": tried},

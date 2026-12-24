@@ -375,6 +375,25 @@ class TheShortWay(ReleaseRepo):
         run.update(event="workflow_dispatch")
         self.doubt(merge, "broken game")
 
+    def test_a_failed_live_check_run_again_is_not_forgotten_before_it_passes(self):
+        bad = self.broken()
+        _, merge = self.one({"backend/apps/c.py": "new\n"})
+        (run,) = [r for r in self.runs(bad) if r["conclusion"] == "failure"]
+        for status, conclusion in (
+            ("queued", None),
+            ("in_progress", None),
+            ("completed", "cancelled"),
+        ):
+            with self.subTest(status, ended=conclusion):
+                run.update(run_attempt=2, status=status, conclusion=conclusion)
+                self.doubt(merge, "broken game")
+
+    def test_a_try_that_passed_off_mains_line_opens_nothing(self):
+        aside = self.pull(8, {"docs/x.md": "1\n"})["head"]["sha"]
+        _, merge = self.one()
+        self.github.live_check(aside)
+        self.doubt(merge, "broken game")
+
     def test_releases_without_a_try_go_on_up_to_the_most_there_may_be(self):
         most = mock.patch.object(live_proof, "AT_MOST", 2)
         most.start()

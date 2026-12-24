@@ -40,6 +40,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
@@ -1084,7 +1085,16 @@ class WorkflowAfterMerge(unittest.TestCase):
         )
         self.assertIn("run: uv run tool/live_due.py", promote)
         # a failed build is seen after every release, tried or not
-        self.assertIn("uv run tool/live_builds.py", promote)
+        self.assertRegex(
+            promote,
+            r"uv run tool/live_builds\.py\n"
+            r' +"\$\{\{ steps\.live\.outputs\.server \}\}"'
+            r' "\$\{\{ steps\.live\.outputs\.app \}\}"\n',
+        )
+        self.assertNotRegex(self.code, r"\|\| *(true|:)|continue-on-error")
+        self.assertIn("suspects: ${{ steps.due.outputs.suspects }}", promote)
+        # `just release` waits for this step by its name
+        self.assertIn(f"- name: {live_proof.MOVE_STEP}\n        id: live\n", promote)
         self.assertRegex(promote, r"(?m)^      statuses: read\b")
         self.assertIn("due: ${{ steps.due.outputs.due }}", promote)
         self.assertNotIn("deployed_check.py", promote)
@@ -1302,6 +1312,32 @@ class WorkflowMainIsRed(unittest.TestCase):
         ]
         self.tool.gh = lambda *_a: json.dumps(runs)
         self.assertFalse(self.tool.newest_passed("Flutter Tests"))
+
+    def test_a_live_check_that_failed_by_hand_is_not_green_by_an_older_one(self):
+        runs = [
+            {
+                "status": "completed",
+                "conclusion": "failure",
+                "event": "workflow_dispatch",
+            },
+            {"status": "completed", "conclusion": "success", "event": "push"},
+        ]
+        self.tool.gh = lambda *_a: json.dumps(runs)
+        self.assertFalse(self.tool.newest_passed("Deployed Check"))
+        self.assertTrue(self.tool.newest_passed("Flutter Tests"))
+
+    def test_a_red_live_check_says_where_its_suspects_are(self):
+        said: list[tuple] = []
+        self.tool.gh = lambda *a: said.append(a) or "[]"
+        told = {
+            "RUN_CONCLUSION": "failure",
+            "RUN_WORKFLOW": "Deployed Check",
+            "RUN_URL": "u",
+            "RUN_SHA": "a" * 40,
+        }
+        with mock.patch.dict(os.environ, told):
+            self.tool.main()
+        self.assertIn("every change since the last try that passed", said[-1][-1])
 
     def test_a_red_weekly_run_blames_no_one_merge(self):
         weekly, merge = self.tool.opening(weekly=True), self.tool.opening(weekly=False)

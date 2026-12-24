@@ -83,11 +83,11 @@ def main() -> int:
         else f"NOT DUE: the live game is not tried after this release: {why}. It is tried"
         f" at {DUE_AFTER}, at the latest around {AT_MOST}. Nothing here says it works."
     )
-    print(said)
+    print(f"{said}\n{among}")
     promote_live.tell(due="true" if is_due else "false", suspects=among)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as handle:
-            handle.write(f"{said}\n")
+            handle.write(f"{said}\n\n{among}\n")
     return 0
 
 

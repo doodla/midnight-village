@@ -11,8 +11,8 @@ built (`WRITTEN_BY`); this reads that and asks nothing of the live server.
 
 Run by .github/workflows/deployed-check.yml after the live branches moved, for the commit
 each branch holds, moved now or before: a build whose run a newer merge cut off is read by
-the next. A build that failed, or is not done after `WAIT`, is a red run. When Vercel wrote
-nothing at all it says so and stops nothing: that is no proof of a fault.
+the next. Anything but "built" within `WAIT` is a red run, silence too: then Vercel made no
+build at all (its daily cap, a renamed project), or this check has gone blind.
 
 usage: tool/live_builds.py <the server's commit> <the app's commit>
 """
@@ -29,45 +29,36 @@ WRITTEN_BY = {
 }
 VERCEL = "vercel[bot]"  # anybody with write access can post a status of that name
 WAIT = 15 * 60
-SILENCE = 3 * 60  # Vercel's first word comes within half a minute
 
 
 def state(commit: str, context: str) -> str:
-    """The newest word on this build: '' when Vercel wrote none, or it cannot be read."""
+    """The newest word on this build, or why there is none."""
     status, body = promote_live.ask_github(f"commits/{commit}/statuses?per_page=100")
     if status != 200 or not isinstance(body, list):
-        return ""
+        return f"unreadable: GitHub answered {status}"
     mine = [
         s
         for s in body
         if s.get("context") == context
         and (s.get("creator") or {}).get("login") == VERCEL
     ]
-    return max(mine, key=lambda s: s["id"])["state"] if mine else ""
+    return max(mine, key=lambda s: s["id"])["state"] if mine else "no word from Vercel"
 
 
 def built(side: str, commit: str, say=print) -> bool:
-    """False: the build failed or never ended."""
+    """False: the build failed, never ended, or nobody can say."""
     begun = promote_live.clock()
     while True:
         now = state(commit, WRITTEN_BY[side])
-        waited = promote_live.clock() - begun
         if now == "success":
             say(f"{side}: Vercel built {commit[:10]}.")
             return True
-        if now in ("failure", "error"):
+        late = promote_live.clock() - begun >= WAIT
+        if late or now in ("failure", "error"):
+            after = f" after {WAIT // 60} minutes" if late else ""
             say(
-                f"FAIL {side}: Vercel's build of {commit[:10]} failed: players keep the one before. Its log is in Vercel."
-            )
-            return False
-        if not now and waited >= SILENCE:
-            say(
-                f"{side}: Vercel wrote nothing on {commit[:10]}, so whether it was built is not known."
-            )
-            return True
-        if waited >= WAIT:
-            say(
-                f"FAIL {side}: Vercel's build of {commit[:10]} is not done after {WAIT // 60} minutes."
+                f"FAIL {side}: Vercel's build of {commit[:10]}{after}: {now}. Players keep"
+                " the last build that worked. The build's log is in Vercel."
             )
             return False
         promote_live.sleep(promote_live.POLL)

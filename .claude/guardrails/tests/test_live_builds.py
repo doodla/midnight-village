@@ -78,11 +78,35 @@ class Builds(unittest.TestCase):
         ]
         self.assertEqual(self.ends(), 1)
 
-    def test_no_word_at_all_stops_nothing_but_is_said(self):
+    def test_silence_and_an_unreadable_answer_are_waited_for_and_then_red(self):
         self.words[APP] = []
+        self.assertEqual(self.ends(), 1)
+        self.assertGreaterEqual(self.now, live_builds.WAIT)
+        self.later = [(self.now + 240, APP, word("app", "success"))]
+        self.assertEqual(self.ends(), 0)
         said: list[str] = []
-        self.assertTrue(live_builds.built("app", APP, say=said.append))
-        self.assertIn("not known", said[0])
+        with mock.patch.object(promote_live, "ask_github", lambda _: (403, {})):
+            self.assertFalse(live_builds.built("app", APP, say=said.append))
+        self.assertIn("GitHub answered 403", said[0])
+
+    def test_one_unreadable_answer_never_passes_for_a_build(self):
+        self.words[APP] = [word("app", "pending")]
+        self.later = [(240, APP, word("app", "failure", 9))]
+
+        def asked(path: str) -> tuple[int, object]:
+            return (502, {}) if self.now == 180 else self.github(path)
+
+        with mock.patch.object(promote_live, "ask_github", asked):
+            self.assertEqual(self.ends(), 1)
+
+    def test_it_reads_the_names_vercel_gives_our_two_projects(self):
+        self.assertEqual(
+            live_builds.WRITTEN_BY,
+            {
+                "server": "Vercel \u2013 midnight-village",
+                "app": "Vercel \u2013 midnight-village-app",
+            },
+        )
 
 
 if __name__ == "__main__":

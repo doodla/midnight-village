@@ -221,12 +221,37 @@ class Groups(ReleaseRepo):
         self.addCleanup(most.stop)
         for number in (1, 2):
             self.pull(number, {"backend/apps/b.py": f"{number}\n"})
-            self.running(3, "deployed-check.yml")
+            self.moving(self.running(3, "deployed-check.yml"), "completed")
             release.finish([str(number)], say=self.said.append)
             self.assertEqual(self.github.pulls[-1]["state"], "closed")
             self.github.check(self.main(), "push", "main")
+            self.github.live_check(self.main(), tried="skipped")
         self.pull(3, {"backend/apps/b.py": "3\n"})
         self.refuses("deployed-check.yml of", "3", step=release.finish)
+
+    def moving(self, run: dict, status: str) -> None:
+        step = {"name": live_proof.MOVE_STEP, "status": status}
+        self.github.jobs[run["id"]][0]["steps"] = [step]
+
+    def test_nobody_cuts_off_the_release_while_it_moves_the_live_branches(self):
+        self.pull(1, {"backend/apps/a.py": "2\n"})
+        run = self.running(3, "deployed-check.yml")
+        self.refuses("deployed-check.yml of", "1", step=release.finish)  # not begun
+        self.moving(run, "in_progress")
+        self.refuses("deployed-check.yml of", "1", step=release.finish)
+        self.moving(run, "completed")
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(self.github.pulls[0]["state"], "closed")
+
+    def test_the_try_after_a_failed_one_or_in_doubt_is_not_cut_off(self):
+        self.pull(1, {"backend/apps/a.py": "2\n"})
+        last = self.github.live_check(self.first, "failure", tried="failure")
+        run = self.running(3, "deployed-check.yml")
+        self.moving(run, "completed")
+        self.refuses("deployed-check.yml of", "1", step=release.finish)
+        last.update(conclusion="success")
+        self.github.jobs[last["id"]] = []  # nobody can say how that try ended
+        self.refuses("deployed-check.yml of", "1", step=release.finish)
 
     def test_a_run_that_has_just_begun_or_is_about_to_is_waited_for(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})

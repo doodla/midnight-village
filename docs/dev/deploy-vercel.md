@@ -33,7 +33,8 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
   the change is live. Then "main is red" says so, and nothing more takes the short way until main
   is green. At most one release is ever ahead of main's checks.
 * **After a failed live check** only a way back takes it: exactly a tree that was live
-  and passed its live check, not below the floor, no migration in between.
+  and passed its live check, not below the floor, no migration in between. About one release in ten has such
+  a check of its own, so a way back mostly waits for main's checks like any other merge.
 * **`just release` is the one way to merge**, for one change too (`tool/release.py`):
   - `just release --merge 477` merges it. It goes live quickly when its checks ran with all of main in it;
   - `just release 477 474` joins up to four green pull requests on a branch of their own, which GitHub
@@ -44,8 +45,8 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
   - when the joined checks are red nothing merges, and `--merge` says who steps out.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while main's own checks
-  go on or are about to begin, and says who is first and how long is left; it waits for the live check
-  only after 20 changes without one. A
+  go on or are about to begin, or the release job still moves the live branches, and says who is first
+  and how long is left; it waits for the try of the live game only while the last one failed, or after 20 changes without one. A
   way back after a failed live check does not wait. GitHub's auto-merge, `gh pr merge` and a
   merge by `gh api` keep no turns: the Bash guard refuses them and names the command to use.
 * **Joined branches left over after a merge** do nothing. Only a person can delete them, on GitHub's branches page.
@@ -197,8 +198,8 @@ tries the live game** (`tool/live_due.py`; nobody plays yet, so not after every 
 builds to serve the merged commit, then plays a real Start, Join, deal and restart against the live addresses with no
 account, and every guest leaves at the end. Not due, its job "Live game works after the merge" shows as
 skipped and the run says "NOT DUE": nothing reads that as passed. After a failure every release is tried until one
-passes. To try it now: "Run workflow" on `main`. **After every release** `tool/live_builds.py` reads on GitHub
-whether Vercel built what each live branch holds, and a failed build is a red run.
+passes. To look at it now: "Run workflow" on `main` (its pass is not counted, its failure is). **After every release** `tool/live_builds.py` reads on GitHub
+whether Vercel built what each live branch holds, and a failed or missing build is a red run.
 **How long it took** (`--timings`, `tool/deployed_timing.py`): every request of this step is timed over a connection kept open,
 and each read is repeated five times and the settings change three.
 The run's summary on GitHub shows a table per kind of request: the caller's time (first, median, worst)

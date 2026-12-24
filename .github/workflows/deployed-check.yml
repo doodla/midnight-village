@@ -87,7 +87,9 @@ jobs:
         with:
           version: "0.13.12"
 
-      - name: Move the live branches when what they serve changed, once main is green
+      # Each only when what it serves changed, once main is green. tool/release.py reads this
+      # step by its name: nobody merges while it runs.
+      - name: Move the live branches
         id: live
         env:
           GH_TOKEN: ${{ github.token }}
@@ -106,6 +108,7 @@ jobs:
 
       - name: Say whether the live game is tried this time
         id: due
+        if: ${{ !cancelled() }}  # a release that failed names its suspects too
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run tool/live_due.py
@@ -147,6 +150,7 @@ jobs:
           echo "$SUSPECTS" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Wait for each side's build, then Start, Join and a deal heard on the live game
+        timeout-minutes: 40  # below the job's: a step out of time fails, a job is cancelled
         run: >
           uv run tool/deployed_check.py
           --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"

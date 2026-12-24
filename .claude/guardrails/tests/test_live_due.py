@@ -65,6 +65,19 @@ class Due(ReleaseRepo):
                 self.github.runs.remove(run)
         self.assertTrue(self.ask()[0])
 
+    def test_a_try_that_main_does_not_hold_is_no_ground_to_wait(self):
+        aside = self.pull(8, {"docs/x.md": "1\n"})["head"]["sha"]
+        self.github.live_check(aside)
+        self.assertTrue(self.ask()[0])
+
+    def test_the_last_try_that_passed_is_the_one_the_release_note_counts_from(self):
+        self.github.live_check(self.changes(1), tried="skipped")
+        self.github.live_check(self.changes(1), "failure", tried="failure")
+        self.checkout()
+        made = live_proof.Proof(promote_live.git, self.github, NAME, self.required)
+        with mock.patch.object(promote_live, "proof", lambda: made):
+            self.assertEqual(promote_live.last_proven(), self.first)
+
     def test_the_suspects_are_every_change_since_the_last_try_that_passed(self):
         self.github.live_check(self.changes(2), "failure", tried="failure")
         self.github.live_check(self.changes(1), tried="skipped")
@@ -87,8 +100,12 @@ class Due(ReleaseRepo):
             mock.patch.dict(os.environ, told),
         ):
             self.assertEqual(live_due.main(), 0)
-        self.assertIn("due=false\n", out.read_text())
-        self.assertIn("NOT DUE", summary.read_text())
+            self.assertIn("due=false\n", out.read_text())
+            self.assertIn("NOT DUE", summary.read_text())
+            self.assertIn("change 0", summary.read_text())
+            os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+            self.assertEqual(live_due.main(), 0)
+        self.assertIn("due=true\n", out.read_text())
 
 
 if __name__ == "__main__":

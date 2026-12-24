@@ -45,6 +45,7 @@ WORKFLOWS = ".github/workflows"
 RELEASE = "release/"
 LIVE_CHECK = "deployed-check.yml"
 LIVE_JOB = "Live game works after the merge"  # the job of it that tries the live game
+MOVE_STEP = "Move the live branches"  # the step of its other job that puts main live
 DUE_AFTER = 10  # changes on main since the last try, and the next is due
 AT_MOST = 20  # changes without one; then a release waits for it
 DESCRIPTION = "PR description"
@@ -245,9 +246,16 @@ class Proof:
 
     def tries(self) -> Iterator[tuple[dict, bool]]:
         """The finished live checks that say something of the live game, newest first, and
-        whether each passed. One whose try was not due only moved the branches."""
-        for run in self.ended_on_main(LIVE_CHECK):
-            if run.get("conclusion") != "success":
+        whether each passed. One whose try was not due only moved the branches. One cut off
+        says nothing, unless it was run again: a red run keeps its number then, and what it
+        had found must not be forgotten with it."""
+        for run in sorted(
+            self.on_main(LIVE_CHECK), key=lambda r: r["id"], reverse=True
+        ):
+            if run.get("status") != "completed" or run["conclusion"] == "cancelled":
+                if run.get("run_attempt") != 1:
+                    yield run, False
+            elif run["conclusion"] != "success":
                 yield run, False
             elif run.get("event") == "push":  # by hand its waits may have been skipped
                 ended = [
