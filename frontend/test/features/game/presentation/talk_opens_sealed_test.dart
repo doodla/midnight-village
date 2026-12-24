@@ -240,6 +240,32 @@ void main() {
       _expectSealed('it covers by itself');
       await s.close(tester);
     });
+
+    testWidgets('$name: the first tap on My night shows it, taught or not', (
+      tester,
+    ) async {
+      for (final learned in [Cue.values.toSet(), <Cue>{}]) {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe(name),
+          learned: learned,
+          before: _answerAck,
+        );
+        await s.settle(tester);
+        await pressLikeAFinger(tester, find.byType(SealedNote));
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.byType(NightStoryView),
+          findsOneWidget,
+          reason: learned.isEmpty ? 'not taught' : 'taught',
+        );
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pump();
+        _expectSealed('it covers by itself');
+        await s.close(tester);
+      }
+    });
   }
 
   for (final (cues, learned) in [

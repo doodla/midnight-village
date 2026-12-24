@@ -58,6 +58,7 @@ def _tag_leak(
     )
 
 
+FIRST_TAP = f"{SEALED_TEST}::me_discussion_choose_{{}}: the first tap on My night shows it, taught or not"
 TAP = "    if (_tapped || _putAway) return;\n"
 
 ROLES: tuple[Break, ...] = (
@@ -134,6 +135,7 @@ ROLES: tuple[Break, ...] = (
         "a tap on the note shows My night only to a player whose night told them something",
         TAP,
         TAP.replace(")", " || !widget.me.hasUnseenResults)"),
+        test=FIRST_TAP.format("villager"),
     ),
     _talk_leak(
         "talk_note_selected_by_night",
@@ -215,7 +217,7 @@ ROLES: tuple[Break, ...] = (
         " night told them nothing",
         TAP,
         TAP.replace(")", " || !_learned && widget.me.hasUnseenResults)"),
-        test=SEER_UNTAUGHT,
+        test=FIRST_TAP.format("seer"),
     ),
     _talk_leak(
         "talk_nudges_late_by_night",
