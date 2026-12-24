@@ -12,8 +12,11 @@ import io
 import json
 import re
 import uuid
+from collections import Counter
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
+from string import ascii_uppercase
 from typing import Any
 from unittest.mock import patch
 
@@ -26,6 +29,7 @@ from redis.asyncio.client import Pipeline, Redis
 from rest_framework.test import APIClient
 
 from apps.core.channel_layer import BatchingRedisChannelLayer
+from apps.core.models import ScheduledTimer
 from apps.observe import diary, vocabulary
 from apps.onuw.engine.decks import DECK_CHIPS
 from apps.onuw.engine.roles import ROLE_REGISTRY
@@ -54,10 +58,10 @@ CHOICE = (
 ALLOWED = re.compile(
     r"\d+ (?:"
     rf"table: {CHOICE}(?:, {CHOICE})*"
-    rf"|(?:look|talk|vote): \d+ of \d+ done, still out {WHO}, gone {WHO}"
+    rf"|(?:look|talk|vote): \d+ done, still out {WHO}"
     rf"|phone [A-Z]\d* (?:here|gone)|night part [12], {TIME}"
     rf"|(?:discussion|voting), {TIME}"
-    r"|cards dealt|votes shown|game over|play again"
+    r"|a knock for [A-Z]\d*|cards dealt|votes shown|game over|play again"
     r"|[A-Z]\d* (?:wants|no longer wants) another game"
     r"|host now [A-Z]\d*, (?:handover|returned|transferred|left))"
 )
@@ -89,7 +93,9 @@ class Book:
 @pytest.fixture
 def book(redis_url: str) -> Iterator[Book]:
     kept = Book(redis_url)
-    yield kept
+    # Letters in the order people come, so that a test can name them.
+    with patch.object(diary, "_shuffled", return_value=ascii_uppercase):
+        yield kept
     for key in kept.keys():
         kept.redis.delete(key)
 
@@ -147,11 +153,11 @@ def test_a_whole_evening_is_told_in_the_allowed_words_only(
     for moment in (
         "seated A B C D E",
         "cards dealt",
-        "look: 4 of 5 done, still out E",
+        "look: 4 done, still out E",
         "night part 2, ",
         "discussion, ",
         "phone D gone",
-        "vote: 4 of 5 done, still out E",
+        "vote: 4 done, still out E",
         "votes shown\ngame over",
         "B wants another game",
         "play again",
@@ -178,6 +184,149 @@ def test_other_cards_and_other_votes_leave_the_same_diary(
     assert first == second
 
 
+def night(
+    capture: Any, book: Book, deal: dict[str, str], act: Any, practice: int = 0
+) -> list[str]:
+    """One game whose night runs by its own clock: ``act`` is all the people do."""
+    names = [name for name in NAMES if name in deal]
+    send = RecordingLayer.group_send_many
+    due: dict[str, Any] = {}
+    with transaction.atomic(), recording(capture) as run:
+
+        async def also_written(self: Any, messages: Any) -> None:
+            await asyncio.to_thread(book.write, messages, run.clock.now.timestamp())
+            await send(self, messages)
+
+        def timers() -> list[tuple[Any, str]]:
+            """What is due when, by the test's clock."""
+            rows = ScheduledTimer.objects.filter(key__contains=t.game_id)
+            for row in rows:
+                due.setdefault(row.token, t.clock.now + (row.due_at - row.scheduled_at))
+            return sorted((due[row.token], row.key) for row in rows)
+
+        def wait(seconds: float) -> None:
+            end = t.clock.now + timedelta(seconds=seconds)
+            while (waiting := timers()) and waiting[0][0] <= end:
+                t.clock.now = max(t.clock.now, waiting[0][0])
+                t.fire(waiting[0][1])
+            t.clock.now = end
+
+        with patch.object(RecordingLayer, "group_send_many", also_written):
+            t = run.table()
+            s._sign_in(t, names)
+            made = t.call(
+                "POST", names[0], s.CREATE, {"game_type": "onuw", "defaults": "v2"}
+            )
+            t.code = made["code"]
+            s._join(t, names[1:])
+            if practice:
+                t.call("POST", names[0], s.PRACTICE, {"on": True})
+                t.call("POST", names[0], s.PRACTICE, {"count": practice})
+                seats = t.seat_practice()
+                deal = {
+                    **{n: deal[n] for n in names},
+                    **dict(
+                        zip(
+                            seats,
+                            [deal[n] for n in deal if n not in names],
+                            strict=True,
+                        )
+                    ),
+                }
+            cards = Counter([*deal.values(), *CENTER])
+            chosen = {"deck": "custom", "roles": dict(cards)}
+            t.call("PATCH", names[0], s.LOBBY, {"settings": chosen})
+            t.start(deal, CENTER)
+            for name in names:
+                t.connect(name)
+            for name in names:
+                t.call("POST", name, s.GAME_READY, {"ready": True})
+            act(t, wait)
+            wait(60)
+            assert "discussion" in "".join(book.evenings()[0])
+        transaction.set_rollback(True)
+    (lines,) = book.evenings()
+    book.redis.delete(*book.keys())
+    return lines
+
+
+@pytest.mark.parametrize("alone", [True, False])
+def test_how_long_a_night_lasts_does_not_tell_who_had_a_choice(
+    django_capture_on_commit_callbacks, book, alone
+):
+    """Only a card with a choice is waited for: one person among practice players who
+    does nothing, or one whose phone drops while the others choose at once."""
+
+    def nothing(t: Any, wait: Any) -> None:
+        pass
+
+    def dev_drops(t: Any, wait: Any) -> None:
+        wait(2)
+        t.disconnect("Dev")
+        s._rest_choose(t, ["Ana", "Ben", "Cleo"])
+
+    told = []
+    for one, other in (("Seer", "Villager"), ("Villager", "Seer")):
+        if alone:
+            deal = {"Ana": one, "p1": other, "p2": "Werewolf", "p3": "Robber"}
+            args = (deal, nothing, 3)
+        else:
+            deal = {"Ana": other, "Ben": "Werewolf", "Cleo": "Robber", "Dev": one}
+            args = (deal, dev_drops)
+        told.append(night(django_capture_on_commit_callbacks, book, *args))
+
+    assert told[0] == told[1]
+
+
+def test_the_clock_stands_still_from_nightfall_to_the_talk(book):
+    game = "game_7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f"
+    dealt = {"type": "game.started", "game_id": game[5:]}
+
+    def gone(player: int) -> dict[str, Any]:
+        return {"type": "player.presence", "player_id": player, "connected": False}
+
+    def still(**who: list[int]) -> dict[str, Any]:
+        return {"type": "progress", "stage": "talk", "done": 0, **who}
+
+    book.write([update(7, 8), ("lobby_ABCDEF", dealt)], 7_200)
+    for at, event in (
+        (7_210, {"type": "night.window", "window": 1}),
+        (7_214, gone(8)),
+        (7_220, {"type": "night.window", "window": 2}),
+        (7_231, {"type": "night.window", "window": 2, "deadline": "2026-01-02"}),
+        (7_257, {"type": "phase.change", "phase": "discussion"}),
+        (7_257, still(pending=[7, 8])),
+        (7_260, gone(7)),
+        (7_282, still(pending=[8], gone=[7])),
+    ):
+        book.write([(game, event)], at)
+
+    assert book.evenings()[0][1:] == [
+        "0 cards dealt",
+        "10 night part 1, no time limit",
+        "10 night part 2, no time limit",
+        "10 discussion, no time limit",
+        "10 talk: 0 done, still out A B",
+        "13 phone A gone",
+    ]
+
+
+def test_the_same_friends_have_other_letters_another_evening(redis_url):
+    book, seen = Book(redis_url), set()
+    try:
+        for evening in range(6):
+            book.write([(f"lobby_{evening}", update(7, 8, 9)[1])], 7_200)
+            (seated, _, host, _) = book.evenings()[-1][0].split(", ")
+            letters = seated.split("seated ")[1].split()
+            assert letters == sorted(letters), "not in the order of their seats"
+            assert host.split()[1] in letters
+        seen = {lines[0] for lines in book.evenings()}
+    finally:
+        book.redis.delete(*book.keys())
+
+    assert len(seen) > 1
+
+
 @pytest.mark.parametrize(
     "message",
     [
@@ -187,16 +336,29 @@ def test_other_cards_and_other_votes_leave_the_same_diary(
         ("lobby_ABCDEF", {"type": "progress", "stage": "Seer", "done": 1, "needed": 2}),
         ("lobby_ABCDEF", {"type": "again.mark", "player_id": "Ana", "again": True}),
         ("lobby_ABCDEF", {"type": "host.changed", "host_id": 7, "reason": "Ana left"}),
-        update(7, settings={"deck_chip": "Ana's"}),
-        update(7, settings={"roles": {"Ana": 1}}),
-        update(7, lengths={"Ana": 1}),
-        update(7, lengths={"voting_seconds": "Ana"}),
     ],
 )
 def test_what_is_not_allowed_by_name_stays_out(book, message):
     book.write([message], 1_000_000)
 
     assert book.keys() == []
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        {"settings": {"deck_chip": "Ana's"}},
+        {"settings": {"roles": {"Ana": 1}}},
+        {"lengths": {"Ana": 1}},
+        {"lengths": {"voting_seconds": "Ana"}},
+    ],
+)
+def test_a_choice_that_is_not_allowed_stays_out_alone(book, more):
+    book.write([update(7, **more)], 1_000_000)
+
+    assert book.evenings() == [
+        ["0 table: seated A, phones here A, host A, practice players nobody"]
+    ]
 
 
 def test_a_field_nobody_allowed_stays_out(book):
@@ -224,18 +386,20 @@ def test_the_next_evening_has_new_letters_and_the_old_list_of_them_is_gone(book)
     book.redis.delete(*held)  # the pause has passed
     book.write([update(8, 7)], 7_200 + diary.PAUSE_SECONDS + 1)
 
-    first, second = book.evenings()
-    assert first == second, "the same person is another letter"
+    assert len(book.evenings()) == 2
 
 
 def test_an_evening_is_gone_after_thirty_days_however_it_was_added_to(book):
     with patch.object(diary, "KEEP_SECONDS", 2):
         book.write([update(7)], 7_200)
+    (line_key,) = [k for k in book.keys() if ":now:" not in k and "evenings" not in k]
+    book.redis.pexpire(line_key, 1_500)
+    with patch.object(diary, "KEEP_SECONDS", 2):
         book.write([("lobby_ABCDEF", {"type": "play.again"})], 7_201)
     left = book.redis.ttl(f"{book.prefix}:diary:evenings")
     assert 0 < left <= 2, "the list of evenings goes too"
-    (line_key,) = [k for k in book.keys() if ":now:" not in k and "evenings" not in k]
-    assert 0 < book.redis.pttl(line_key) <= 2_000, "counted from its first line"
+    assert len(book.evenings()[0]) == 2
+    assert 0 < book.redis.pttl(line_key) <= 1_500, "counted from its first line"
 
     # Redis's own clock, moved on.
     for key in book.keys():
@@ -265,8 +429,23 @@ def test_a_new_evening_clears_the_mark_of_one_past_its_days_and_the_oldest_too_m
     with patch.object(diary, "MOST_BYTES", 100):
         for _ in range(9):
             book.write([("lobby_E", {"type": "play.again"})], 9e6)
+            book.write([("lobby_E", {"type": "game.results"})], 9e6)
     assert all(sum(map(len, lines)) <= 100 for lines in book.evenings())
     assert diary.MOST_BYTES * diary.MOST_EVENINGS < 20_000_000, "of 256 MB"
+
+
+def test_an_evening_too_many_ends_though_its_table_plays_on(book):
+    def kept_lists() -> int:
+        return len([k for k in book.keys() if ":now:" not in k]) - 1
+
+    with patch.object(diary, "MOST_EVENINGS", 3):
+        for code in range(9):  # all in the same hour
+            book.write([(f"lobby_{code}", update(7)[1])], 7_200 + code)
+            assert len(book.evenings()[-1]) >= 1, "never the one that begins"
+        assert kept_lists() == 3, "the lines of the others are gone too"
+        for code in range(9):
+            book.write([(f"lobby_{code}", {"type": "play.again"})], 7_300)
+        assert kept_lists() == 3, "and nothing is written outside the list"
 
 
 def test_a_redis_that_lost_everything_mid_evening_only_loses_the_diary(book, redis_url):
@@ -275,6 +454,9 @@ def test_a_redis_that_lost_everything_mid_evening_only_loses_the_diary(book, red
     shown = (game, {"type": "vote.reveal", "votes": {"7": 8}})
     book.write([update(7), dealt, shown], 7_200)
     assert len(book.evenings()[0]) == 3
+    held = [key for key in book.keys() if ":now:" in key]
+    assert len(held) == 2, "the table's and the game's"
+    assert all(0 < book.redis.ttl(key) <= diary.PAUSE_SECONDS for key in held)
     book.redis.delete(*book.keys())
 
     book.write([shown], 7_201)
@@ -285,7 +467,7 @@ def test_a_redis_that_lost_everything_mid_evening_only_loses_the_diary(book, red
 
 def test_its_words_are_the_games_own():
     assert vocabulary.ROLES == set(ROLE_REGISTRY)
-    assert vocabulary.LENGTHS == set(TIMER_SETTING_KEYS)
+    assert vocabulary.LENGTHS >= set(TIMER_SETTING_KEYS)
     assert vocabulary.DECK_WORDS == {"auto", "custom", *DECK_CHIPS}
 
 

@@ -180,9 +180,11 @@ Rider = Callable[
 
 class BatchingRedisChannelLayer(RedisChannelLayer):
     # Asked with every batch and the layer's prefix: its script goes in the SAME round
-    # trip, after the messages. Whatever goes wrong with it, the messages have gone
-    # (``apps.observe.diary``, set by that app as it starts).
+    # trip, after the messages. An error of its own never reaches them; a line that
+    # breaks between the two answers is a failed send, as one that breaks before the
+    # first always was (``apps.observe.diary``, set by that app as it starts).
     rider: Rider | None = None
+    _ride_told = False
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -247,8 +249,14 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
         try:
             return rider(messages, self.prefix)
         except Exception:
-            logger.warning("Nothing rides with these messages", exc_info=True)
+            self._tell_once("Nothing rides with these messages", exc_info=True)
             return None
+
+    def _tell_once(self, what: str, *args: Any, **kwargs: Any) -> None:
+        """A rider that fails does so with every batch: one line in the logs."""
+        if not self._ride_told:
+            self._ride_told = True
+            logger.warning(what, *args, **kwargs)
 
     async def _members(self, groups: list[str]) -> dict[str, list[str]]:
         """Every group's channels (expired members dropped first), one pipeline per
@@ -298,6 +306,6 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
             if isinstance(over, Exception):
                 raise over
             if isinstance(rode, Exception):
-                logger.warning("What rode with the messages failed: %s", rode)
+                self._tell_once("What rode with the messages failed: %s", rode)
         if over:
             logger.info("%s of %s messages over capacity", over, len(batch))

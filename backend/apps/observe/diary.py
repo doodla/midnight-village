@@ -10,9 +10,15 @@ What may be kept is an ALLOWED list, ``_says`` below: an event it does not name,
 every field it does not read, stays out. A line is made of this file's own words, whole
 numbers, words of the closed lists and players as LETTERS. So never a name, a table's
 code, an id, who had which card, what anyone did at night, whom anyone voted for, or who
-won. The letters are given anew each evening. The list that knows whose they are is not
+won. The letters are drawn anew each evening. The list that knows whose they are is not
 part of the diary and goes ``PAUSE_SECONDS`` after the table's last event, which is also
 where an evening ends. Only the owner reads it (``views.DiaryView``).
+
+A night lasts as long as somebody with a choice takes, so its length would tell who held
+such a card. The diary's clock therefore STANDS STILL from the night's first part to the
+talk, and of all that happens meanwhile it says only that each part began. For the same
+reason a phone that is gone is counted as "still out", never apart: when it began to
+count as gone would give the night's length away.
 """
 
 from __future__ import annotations
@@ -26,6 +32,7 @@ import secrets
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from string import ascii_uppercase
 from typing import Any
 
 from django.conf import settings
@@ -53,66 +60,150 @@ _GAME = re.compile(r"game_[0-9a-f-]{36}")
 # what every key here begins with.
 # An entry: ``at`` (its place in KEYS), ``opens`` (a table's: may begin an evening),
 # ``game`` (a "now" to be the same evening), ``new`` (a random id), ``line``, or ``table``
-# (a list of name and value: only what changed is written). ``{7}`` is player 7.
+# (a list of name and value: only what changed is written). ``{7}`` is player 7, ``[..]``
+# several, told in the order of their letters. ``night`` is a part of it that begins;
+# ``day`` ends it. ``count``: a line of who is done. ``order`` is the evening's letters,
+# shuffled.
+# What is known of the evening is read once and written once, however many entries.
 SCRIPT = """
 local now, keep, pause = tonumber(ARGV[1]), tonumber(ARGV[3]), tonumber(ARGV[4])
 local base = ARGV[7]
-for _, e in ipairs(cjson.decode(ARGV[2])) do
+local known, changed, lines, found, had = {}, {}, {}, {}, {}
+
+local function put(at, name, value)
+  known[at][name] = value
+  changed[at][#changed[at] + 1] = name
+  changed[at][#changed[at] + 1] = value
+end
+
+local function open(e)
   local at = KEYS[e.at]
-  if not e.opens then at = redis.call('GET', at) end
-  if at then
-    local id = redis.call('HGET', at, 'id')
-    if not id and e.opens then
-      id = e.new
-      redis.call('HSET', at, 'id', id, 'began', now, 'n', 0)
-      redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - keep)
-      redis.call('ZADD', KEYS[1], now - now % 3600, id)
-      redis.call('EXPIRE', KEYS[1], keep)
-      while redis.call('ZCARD', KEYS[1]) > tonumber(ARGV[6]) do
-        local old = redis.call('ZRANGE', KEYS[1], 0, 0)[1]
+  if not e.opens then
+    if found[at] == nil then found[at] = redis.call('GET', at) end
+    at = found[at]
+    if not at then return nil end
+  end
+  if not known[at] then
+    local flat, now_known = redis.call('HGETALL', at), {}
+    for i = 1, #flat, 2 do now_known[flat[i]] = flat[i + 1] end
+    known[at], changed[at], lines[at] = now_known, {}, {}
+    had[at] = now_known.size ~= nil
+  end
+  if not known[at].id then
+    if not e.opens then return nil end
+    put(at, 'id', e.new)
+    put(at, 'order', e.order)
+    put(at, 'began', now)
+    redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - keep)
+    local over = redis.call('ZCARD', KEYS[1]) + 1 - tonumber(ARGV[6])
+    if over > 0 then
+      for _, old in ipairs(redis.call('ZRANGE', KEYS[1], 0, over - 1)) do
         redis.call('ZREM', KEYS[1], old)
         redis.call('DEL', base .. old)
       end
     end
-    if id then
-      local function letters(text)
-        return (string.gsub(text, '{(%d+)}', function(who)
-          local letter = redis.call('HGET', at, 'p' .. who)
-          if not letter then
-            local n = redis.call('HINCRBY', at, 'n', 1) - 1
-            letter = string.char(65 + n % 26)
-            if n >= 26 then letter = letter .. math.floor(n / 26) end
-            redis.call('HSET', at, 'p' .. who, letter)
-          end
-          return letter
-        end))
-      end
-      local line = e.line and letters(e.line)
-      if e.table then
-        local changed = {}
-        for _, pair in ipairs(e.table) do
-          local value = letters(pair[2])
-          if redis.call('HGET', at, 'was ' .. pair[1]) ~= value then
-            redis.call('HSET', at, 'was ' .. pair[1], value)
-            changed[#changed + 1] = pair[1] .. ' ' .. value
-          end
+    redis.call('ZADD', KEYS[1], now - now % 3600, e.new)
+    redis.call('EXPIRE', KEYS[1], keep)
+  end
+  return at
+end
+
+local function letters(at, text)
+  text = string.gsub(text, '{(%d+)}', function(who)
+    if not known[at]['p' .. who] then
+      local n = tonumber(known[at].people or 0)
+      local letter = string.sub(known[at].order, n % 26 + 1, n % 26 + 1)
+      if n >= 26 then letter = letter .. math.floor(n / 26) end
+      put(at, 'people', n + 1)
+      put(at, 'p' .. who, letter)
+    end
+    return known[at]['p' .. who]
+  end)
+  return (string.gsub(text, '%[(.-)%]', function(several)
+    local each = {}
+    for one in string.gmatch(several, '%S+') do each[#each + 1] = one end
+    table.sort(each)
+    return table.concat(each, ' ')
+  end))
+end
+
+-- Whether this may be told: by day all, by night only that a part of it begins.
+local function told(at, e)
+  local evening = known[at]
+  local night = evening.night and evening.night ~= ''
+  if e.day then
+    if night then
+      put(at, 'began', evening.began + now - evening.night)
+      put(at, 'night', '')
+    end
+    return true
+  end
+  if not e.night then return not night end
+  if not night then
+    put(at, 'night', now)
+  elseif tonumber(evening.part) == e.night then
+    return false
+  end
+  put(at, 'part', e.night)
+  return true
+end
+
+for _, e in ipairs(cjson.decode(ARGV[2])) do
+  local at = open(e)
+  if at and told(at, e) then
+    local line = e.line and letters(at, e.line)
+    if e.table then
+      local news = {}
+      for _, pair in ipairs(e.table) do
+        local value = letters(at, pair[2])
+        if known[at]['was ' .. pair[1]] ~= value then
+          put(at, 'was ' .. pair[1], value)
+          news[#news + 1] = pair[1] .. ' ' .. value
         end
-        if #changed > 0 then line = 'table: ' .. table.concat(changed, ', ') end
       end
-      if e.game then redis.call('SET', KEYS[e.game], at, 'EX', pause) end
-      if line then
-        line = now - tonumber(redis.call('HGET', at, 'began')) .. ' ' .. line
-        local size = redis.call('HINCRBY', at, 'size', #line)
-        if size > tonumber(ARGV[5]) then line = nil end
+      if #news > 0 then line = 'table: ' .. table.concat(news, ', ') end
+    end
+    if e.game then
+      redis.call('SET', KEYS[e.game], at, 'EX', pause)
+      found[KEYS[e.game]] = at
+    end
+    -- Not the same thing twice. A count is told when it changes, whatever came between:
+    -- it is sent again when a phone begins to count as gone.
+    local before = e.count and 'count' or 'last'
+    if line and line ~= known[at][before] then
+      put(at, before, line)
+      local clock = now
+      if known[at].night and known[at].night ~= '' then clock = known[at].night end
+      line = math.max(0, clock - known[at].began) .. ' ' .. line
+      local size = tonumber(known[at].size or 0) + #line
+      if size <= tonumber(ARGV[5]) then
+        put(at, 'size', size)
+        lines[at][#lines[at] + 1] = line
       end
-      if line then
-        local lines = redis.call('RPUSH', base .. id, line)
-        if lines == 1 then redis.call('EXPIRE', base .. id, keep) end
-      end
-      redis.call('EXPIRE', at, pause)
-      if not e.opens then redis.call('EXPIRE', KEYS[e.at], pause) end
     end
   end
+end
+
+for at, evening in pairs(known) do
+  local gone = false
+  if #lines[at] > 0 then
+    local list = base .. evening.id
+    if redis.call('RPUSH', list, unpack(lines[at])) == #lines[at] then
+      -- Its first lines; or it had some, and was one evening too many: then it is over.
+      gone = had[at]
+      if gone then
+        redis.call('DEL', list, at)
+      else
+        redis.call('EXPIRE', list, keep)
+      end
+    end
+  end
+  -- An evening ends a pause after its last event, give or take a tenth of one.
+  local held = tonumber(evening.held or 0)
+  local hold = not gone and #changed[at] > 0 and now - held > pause / 10
+  if hold then put(at, 'held', now) end
+  if not gone and #changed[at] > 0 then redis.call('HSET', at, unpack(changed[at])) end
+  if hold then redis.call('EXPIRE', at, pause) end
 end
 return 1
 """
@@ -130,8 +221,8 @@ def _player(value: Any) -> str:
     return f"{{{_whole(value)}}}"
 
 
-def _players(values: Any) -> str:
-    return " ".join(_player(value) for value in values) or "nobody"
+def _players(values: list[Any]) -> str:
+    return f"[{' '.join(_player(value) for value in values)}]" if values else "nobody"
 
 
 def _word(value: Any, allowed: frozenset[str]) -> str:
@@ -150,26 +241,43 @@ def _left(event: dict[str, Any], now: float) -> str:
 def _table(event: dict[str, Any], now: float) -> list[tuple[str, str]]:
     data = event["data"]
     seated = data["players"]
-    practice = [p["user"]["id"] for p in seated if p.get("practice")]
     asked = data["settings"]
-    said = [
-        ("seated", _players(p["user"]["id"] for p in seated)),
-        ("phones here", _players(p["user"]["id"] for p in seated if p["connected"])),
-        ("host", _player(data["host"]["id"])),
-        ("practice players", _players(practice)),
+    who: list[tuple[str, Callable[[], str]]] = [
+        ("seated", lambda: _players([p["user"]["id"] for p in seated])),
+        (
+            "phones here",
+            lambda: _players([p["user"]["id"] for p in seated if p["connected"]]),
+        ),
+        ("host", lambda: _player(data["host"]["id"])),
+        (
+            "practice players",
+            lambda: _players([p["user"]["id"] for p in seated if p.get("practice")]),
+        ),
     ]
     if "deck" in asked:
-        said.append(("deck", _word(asked["deck"], DECK_WORDS)))
+        who.append(("deck", lambda: _word(asked["deck"], DECK_WORDS)))
     if "deck_chip" in asked:
-        said.append(("kind", _word(asked["deck_chip"], DECK_WORDS)))
-    if roles := asked.get("roles"):
-        cards = sorted((_word(role, ROLES), _whole(n)) for role, n in roles.items())
-        said.append(("cards", " ".join(f"{role}*{n}" for role, n in cards)))
-    said += [
-        (_word(name, LENGTHS), str(_whole(seconds)))
-        for name, seconds in sorted((data.get("lengths") or {}).items())
+        who.append(("kind", lambda: _word(asked["deck_chip"], DECK_WORDS)))
+    if asked.get("roles"):
+        who.append(("cards", lambda: _cards(asked["roles"])))
+    lengths = data.get("lengths") or {}
+    who += [
+        (name, lambda name=name: str(_whole(lengths[name])))
+        for name in sorted(LENGTHS & lengths.keys())
     ]
+    said = []
+    for name, value in who:
+        try:
+            said.append((name, value()))
+        except (KeyError, TypeError, ValueError, AttributeError) as why:
+            # This one stays out; the rest of the table is still told.
+            logger.info("Not in the diary: %s, %s", name, type(why).__name__)
     return said
+
+
+def _cards(roles: dict[str, Any]) -> str:
+    cards = sorted((_word(role, ROLES), _whole(n)) for role, n in roles.items())
+    return " ".join(f"{role}*{n}" for role, n in cards)
 
 
 _STAGES = frozenset({"look", "talk", "vote"})
@@ -181,9 +289,8 @@ _says: dict[str, Callable[[dict[str, Any], float], str | list[tuple[str, str]]]]
     "lobby.update": _table,
     "game.started": lambda e, now: "cards dealt",
     "progress": lambda e, now: (
-        f"{_word(e['stage'], _STAGES)}: {_whole(e['done'])} of {_whole(e['needed'])}"
-        f" done, still out {_players(e.get('pending', ()))},"
-        f" gone {_players(e.get('gone', ()))}"
+        f"{_word(e['stage'], _STAGES)}: {_whole(e['done'])} done, still out"
+        f" {_players([*e.get('pending', ()), *e.get('gone', ())])}"
     ),
     "player.presence": lambda e, now: (
         f"phone {_player(e['player_id'])} {'here' if e['connected'] else 'gone'}"
@@ -197,11 +304,23 @@ _says: dict[str, Callable[[dict[str, Any], float], str | list[tuple[str, str]]]]
         f"{_player(e['player_id'])} {'wants' if e['again'] else 'no longer wants'}"
         " another game"
     ),
+    # The one everybody waits for was nudged; not by whom.
+    "knock": lambda e, now: f"a knock for {_player(e['player_id'])}",
     "play.again": lambda e, now: "play again",
     "host.changed": lambda e, now: (
         f"host now {_player(e['host_id'])}, {_word(e['reason'], _HOST)}"
     ),
 }
+
+
+# What there is only by day: a night is over, however it ended.
+_DAY = frozenset(
+    {"game.started", "phase.change", "vote.reveal", "game.results", "play.again"}
+)
+
+
+def _shuffled() -> str:
+    return "".join(secrets.SystemRandom().sample(ascii_uppercase, 26))
 
 
 def entries(messages: list[tuple[str, dict[str, Any]]], now: float) -> list[Entry]:
@@ -220,6 +339,12 @@ def entries(messages: list[tuple[str, dict[str, Any]]], now: float) -> list[Entr
             continue
         entry: Entry = {"group": group, "opens": opens}
         entry["line" if isinstance(said, str) else "table"] = said
+        if event["type"] == "night.window":
+            entry["night"] = event["window"]
+        elif event["type"] in _DAY:
+            entry["day"] = True
+        elif event["type"] == "progress":
+            entry["count"] = True
         if event["type"] == "game.started":
             entry["game"] = f"game_{event['game_id']}"
         kept.append(entry)
@@ -246,7 +371,7 @@ def ride(
         keys.append(_now_key(base, entry.pop("group")))
         entry["at"] = len(keys)
         if entry["opens"]:
-            entry["new"] = secrets.token_hex(8)
+            entry["new"], entry["order"] = secrets.token_hex(8), _shuffled()
         if game := entry.pop("game", None):
             keys.append(_now_key(base, game))
             entry["game"] = len(keys)

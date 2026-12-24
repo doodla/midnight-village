@@ -113,6 +113,7 @@ ROLES = frozenset(
 LENGTHS = frozenset(
     {
         "night_wave_seconds",
+        "night_extra_seconds",
         "night_min_window_seconds",
         "night_doppelganger_window_seconds",
         "discussion_seconds",
