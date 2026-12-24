@@ -209,7 +209,7 @@ final class LobbyNotifierProvider
   }
 }
 
-String _$lobbyNotifierHash() => r'c410a63c0aac21b53ad01ef6754a20a4080b7599';
+String _$lobbyNotifierHash() => r'b228787ddd2a88a4a18152caa19a2174baf00a46';
 
 /// Manages lobby state for a given lobby code.
 ///
