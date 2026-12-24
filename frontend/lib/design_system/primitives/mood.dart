@@ -347,8 +347,6 @@ class _Loaded {
   final SceneLayer layer;
   final Rect rect;
   final ui.Image? image;
-
-  _Loaded withImage(ui.Image image) => _Loaded(layer, rect, image);
 }
 
 class _Plan {
