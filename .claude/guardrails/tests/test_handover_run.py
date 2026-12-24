@@ -30,6 +30,31 @@ from waits import BOUND, until  # noqa: E402
 PY = sys.executable
 
 
+class Clock:
+    """The tool's clock in this process, moved only by what the tool sleeps: a stretch is
+    as long as the tool made it, however busy the machine. With `begun` it stands still
+    until that file has text (the step that writes it runs), and is then at the bound."""
+
+    def __init__(self, case: unittest.TestCase, begun: Path | None = None):
+        self.started = self.now = time.monotonic()
+        self.begun, self.rest, self.over = begun, time.sleep, False
+        for name, ours in (("monotonic", lambda: self.now), ("sleep", self.sleep)):
+            patch = unittest.mock.patch.object(time, name, ours)
+            patch.start()
+            case.addCleanup(patch.stop)
+
+    def sleep(self, seconds: float) -> None:
+        self.rest(min(seconds, 0.05))
+        if self.begun is not None:
+            if self.begun.exists() and self.begun.read_text():
+                self.now, self.begun = foreground.deadline(self.started), None
+            return
+        self.now += seconds
+        if self.now > foreground.deadline(self.started) + 60 and not self.over:
+            self.over = True  # said once: the tool still stops what it started
+            raise AssertionError("it held the builder a minute past the bound")
+
+
 class Tip(unittest.TestCase):
     """A worktree at a commit, with a tip state of its own: steps are small Python runs."""
 
@@ -164,10 +189,7 @@ class FastPart(Tip):
 
     def test_a_fast_step_still_running_at_the_bound_moves_to_the_background(self):
         """At the bound the step still running is stopped and moves, with the rest, to the
-        background. What it held the builder is recorded: at least the bound, and the
-        stopping after it (seconds on a busy machine) is the bound's margin to the prompt
-        cache (test_no_recorded_foreground_stretch_of_this_tip_went_over_the_bound), so
-        no clock here: a run past the bound would have said "passed", not "moved"."""
+        background. What it held the builder is recorded: at least the bound."""
         pid = Path(self.tmp.name) / "slow-pid"
         slow = f"import os, time; open({str(pid)!r}, 'w').write(str(os.getpid())); time.sleep(300)"
         state, path = self.state(
@@ -177,20 +199,20 @@ class FastPart(Tip):
                 ("fast after", ".", [PY, "-c", "pass", "fast"]),
             ]
         )
-        started = time.monotonic()
-        with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 1.5):
-            with contextlib.redirect_stdout(io.StringIO()):
-                said = handover_run.fast_part(state, path, started)
+        clock = Clock(self, begun=pid)
+        with contextlib.redirect_stdout(io.StringIO()):
+            said = handover_run.fast_part(state, path, clock.started)
         self.assertEqual(said, "moved")
         moved = [(s["status"], s["part"]) for s in state["steps"][1:]]
         self.assertEqual(moved, [(handover_file.WAITING, "slow")] * 2)
-        stat = Path(f"/proc/{pid.read_text() if pid.exists() else 0}/stat")
+        self.assertEqual(state["steps"][0]["status"], handover_file.PASSED)
+        stat = Path(f"/proc/{pid.read_text()}/stat")
         self.assertTrue(
             not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z",
             "the step still running at the bound was left running",
         )
         [stretch] = handover_run.stretches(path)
-        self.assertGreaterEqual(stretch["seconds"], 1.5, "the recorded wait")
+        self.assertGreaterEqual(stretch["seconds"], foreground.FOREGROUND_SECONDS)
         handover_run.publish(state, path)
         self.assertIn("Waited in the foreground: ", self.target.read_text())
 
@@ -501,10 +523,11 @@ class TheTree(Tip):
 class Wait(Tip):
     def test_wait_answers_within_the_bound_while_the_run_goes_on(self):
         _state, path = self.state(
-            [("long", ".", [PY, "-c", "import time; time.sleep(30)"])]
+            [("long", ".", [PY, "-c", "import time; time.sleep(300)"])]
         )
         handover_run.start(path)
-        started, wrote = time.monotonic(), []
+        self.assertTrue(handover_run.holder(), "the run began")
+        clock, wrote = Clock(self), []
         with (
             unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 3),
             unittest.mock.patch.object(handover_run, "POLL", 0.2),
@@ -513,7 +536,7 @@ class Wait(Tip):
             ),
             contextlib.redirect_stdout(io.StringIO()),
         ):
-            said = handover_run.wait(path, started)
+            said = handover_run.wait(path, clock.started)
         self.assertEqual(
             wrote,
             [],
@@ -521,7 +544,7 @@ class Wait(Tip):
             " own write it could take or undo. Fix: write only once the run let go",
         )
         self.assertEqual(said, "RUNNING")
-        self.assertLessEqual(time.monotonic() - started, 3)
+        self.assertLessEqual(clock.now - clock.started, 3)
         self.assertLessEqual(handover_run.stretches(path)[-1]["seconds"], 3)
         self.assertTrue(handover_run.holder(), "the run goes on without the waiter")
 
@@ -534,27 +557,30 @@ class Wait(Tip):
         self.assertEqual(said, "READY")
 
 
-class TheBound(unittest.TestCase):
+class TheBound(Tip):
     def test_the_bound_is_under_the_caches_five_minutes_and_says_why(self):
         self.assertLess(foreground.FOREGROUND_SECONDS, 300)
         self.assertIn("five minutes", foreground.__doc__ or "")
 
-    def test_no_recorded_foreground_stretch_of_this_tip_went_over_the_bound(self):
-        """Every hand-over records how long it held its builder: one over the bound on the
-        commit checked out here fails, naming it (a few seconds over: the process's own
-        exit). Only this commit's: an older tip's stretch is not this change's to fix."""
-        head = subprocess.run(
-            ["git", "-C", str(REPO), "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-        for path in [handover_run.state_path(head)] if head else []:
-            for stretch in handover_run.stretches(path):
-                self.assertLessEqual(
-                    stretch["seconds"],
-                    foreground.FOREGROUND_SECONDS + 5,
-                    f"{path.parent}: {stretch['what']} held its builder {stretch['seconds']} s",
-                )
+    def test_a_step_that_will_not_stop_holds_the_builder_seconds_past_the_bound(self):
+        """The longest stretch there is: the step running at the bound ignores the ask to
+        stop. The stretch the hand-over records stays within 5 s of the bound."""
+        pid = Path(self.tmp.name) / "deaf-pid"
+        deaf = (
+            "import os, signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            f"open({str(pid)!r}, 'w').write(str(os.getpid())); time.sleep(300)"
+        )
+        state, path = self.state([("fast deaf", ".", [PY, "-c", deaf, "fast"])])
+        clock = Clock(self, begun=pid)
+        with contextlib.redirect_stdout(io.StringIO()):
+            said = handover_run.fast_part(state, path, clock.started)
+        self.assertEqual(said, "moved")
+        [stretch] = handover_run.stretches(path)
+        self.assertLessEqual(
+            stretch["seconds"],
+            foreground.FOREGROUND_SECONDS + 5,
+            f"{stretch['what']} held its builder {stretch['seconds']} s",
+        )
 
 
 if __name__ == "__main__":
