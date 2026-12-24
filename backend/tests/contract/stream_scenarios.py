@@ -23,6 +23,7 @@ earlier sample's ids, codes or clocks move.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 from apps.core import presence
@@ -57,8 +58,8 @@ SEEN = "/onuw/games/{game_id}/night-results/seen/"
 class StreamTable(Table):
     """A ``Table`` that keeps, per seat, what that phone saw (``stream``)."""
 
-    def start_stream(self) -> None:
-        self.stream: dict[str, list[dict[str, Any]]] = {name: [] for name in SIX}
+    def start_stream(self, seats: list[str]) -> None:
+        self.stream: dict[str, list[dict[str, Any]]] = {name: [] for name in seats}
         self.listening: set[str] = set()
         self._heard = len(self.layer.sent)
 
@@ -126,8 +127,16 @@ class StreamTable(Table):
         raise AssertionError(f"{name} holds no /me/")
 
 
-def stream_table(run: Recording) -> StreamTable:
-    """The six-seat game, from the deal to play again, kept as ``ws_stream``."""
+def whole_game(
+    run: Recording,
+    dealt: dict[str, str],
+    centre: list[str],
+    picks: dict[str, list[str]],
+) -> Iterator[tuple[str, StreamTable]]:
+    """One game from the deal to its results, a seat per name in ``dealt``, the first
+    the host; ``picks`` is whom each seat with a choice chooses. Stops as each stage
+    has opened: the stage and the table."""
+    seats = list(dealt)
     t = StreamTable(
         run.recorder,
         run.clock,
@@ -136,62 +145,71 @@ def stream_table(run: Recording) -> StreamTable:
         run.game_ids,
         next(run.codes),
     )
-    t.start_stream()
-    for name in SIX:
+    t.start_stream(seats)
+    for name in seats:
         t.guest(name)
-    created = t.call("POST", "Ana", CREATE, {"game_type": "onuw", "defaults": "v2"})
+    created = t.call("POST", seats[0], CREATE, {"game_type": "onuw", "defaults": "v2"})
     t.code = created["code"]
-    for name in SIX[1:]:
+    for name in seats[1:]:
         t.clock.advance(20)
         t.call("POST", name, JOIN)
     deck: dict[str, int] = {}
-    for role in [*DEALT.values(), *CENTRE]:
+    for role in [*dealt.values(), *centre]:
         deck[role] = deck.get(role, 0) + 1
-    t.call("PATCH", "Ana", LOBBY, {"settings": {"deck": "custom", "roles": deck}})
+    t.call("PATCH", seats[0], LOBBY, {"settings": {"deck": "custom", "roles": deck}})
     t.clock.advance(30)
-    t.start(DEALT, CENTRE)
+    t.start(dealt, centre)
 
     # Every phone opens its game: the socket, then its one read of /me/.
-    for name in SIX:
+    for name in seats:
         t.connect(name)
         t.call("GET", name, ME)
     # The look: everyone has looked; the last one opens the night.
-    for name in SIX:
+    for name in seats:
         t.clock.advance(4)
         t.call("POST", name, READY, {"ready": True})
-    _record_view(t, "night", "window 2 opened: her prompt, her card")
+    yield "night", t
     # Window 2: the phones with a choice choose; the window closes at its minimum.
     t.clock.advance(5)
-    picks = {
-        "Ana": [{"player_id": t.pid("Ben")}],
-        "Ben": [{"player_id": t.pid("Cleo")}],
-        "Cleo": [{"player_id": t.pid("Dev")}, {"player_id": t.pid("Esme")}],
-    }
     for name, chosen in picks.items():
-        t.call("POST", name, ACTION, {"action_type": "choose", "picks": chosen})
+        ids = [{"player_id": t.pid(other)} for other in chosen]
+        t.call("POST", name, ACTION, {"action_type": "choose", "picks": ids})
     t.clock.advance(5)
     t.fire("{game_id}:wave:2")
-    _record_view(t, "talk", "the talk opened: what her night told her")
+    yield "talk", t
     # The talk: each holds My night (the ack of what it lists), then is ready.
-    for name in SIX:
+    for name in seats:
         seen = len(t.last_view(name)["night_results"])
         t.call("POST", name, SEEN, {"seen": seen})
-    for name in SIX:
+    for name in seats:
         t.clock.advance(10)
         t.call("POST", name, READY, {"ready": True})
-    _record_view(t, "vote", "the vote opened: who she may vote for")
-    # The beat each game socket sends its phone now (the table's token).
-    at_the_vote = presence.beat_frame(beat.token(t.game_id))
+    yield "vote", t
     # The vote: each picks the next seat, then locks it; the last lock reveals.
-    for index, name in enumerate(SIX):
-        target = t.pid(SIX[(index + 1) % len(SIX)])
-        t.clock.advance(3)
-        t.call("POST", name, VOTE, {"target_player_id": target, "lock": False})
-    for index, name in enumerate(SIX):
-        target = t.pid(SIX[(index + 1) % len(SIX)])
-        t.clock.advance(3)
-        t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
-    _record_view(t, "results", "the game ended: her final card, and the results")
+    for lock in (False, True):
+        for name, target in zip(seats, [*seats[1:], seats[0]], strict=True):
+            t.clock.advance(3)
+            vote = {"target_player_id": t.pid(target), "lock": lock}
+            t.call("POST", name, VOTE, vote)
+    yield "results", t
+
+
+OPENED = {
+    "night": "window 2 opened: her prompt, her card",
+    "talk": "the talk opened: what her night told her",
+    "vote": "the vote opened: who she may vote for",
+    "results": "the game ended: her final card, and the results",
+}
+
+
+def stream_table(run: Recording) -> StreamTable:
+    """The six-seat game, from the deal to play again, kept as ``ws_stream``."""
+    picks = {"Ana": ["Ben"], "Ben": ["Cleo"], "Cleo": ["Dev", "Esme"]}
+    for stage, t in whole_game(run, DEALT, CENTRE, picks):
+        _record_view(t, stage, OPENED[stage])
+        if stage == "vote":
+            # The beat each game socket sends its phone now (the table's token).
+            at_the_vote = presence.beat_frame(beat.token(t.game_id))
     # The host plays again: the table is waiting, every game socket is told.
     t.clock.advance(20)
     t.record(

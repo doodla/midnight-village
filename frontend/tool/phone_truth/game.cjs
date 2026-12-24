@@ -1,6 +1,6 @@
-// Packs the made-up game out of the recorded one (contract_samples/ws_stream/six_seats.json):
-// Ben's seat, the Robber, who is not the host, so the deal comes by itself. The table before it is
-// a recorded lobby body with this game's people, code and cards.
+// Packs the made-up game out of a recorded one, ten_seats.json: Ben's seat, the Robber, who is not the
+// host, so the deal comes by itself. `just samples` records it and test_contract_samples.py holds it to
+// the server. The table before it is a recorded lobby body with this game's people, code and cards.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,7 +13,7 @@ const HERE_AT_FIRST = 3;
 const CARDS_BESIDE_THE_PLAYERS = 3;
 
 function pack() {
-  const seat = read('ws_stream/six_seats')[NAME];
+  const seat = require('./ten_seats.json');
   const opening = seat.find((item) => item.answer?.method === 'GET').answer.body;
   const events = seat.filter((item) => item.event).map((item) => item.event);
   const stage = (phase) => events.filter((e) => e.type === 'me' && e.me.phase === phase).at(-1);
@@ -23,8 +23,8 @@ function pack() {
     const event = stage(phase);
     return { say, me: event.me, results: event.results, events: [event, ...more] };
   };
-  const waits = (name, after) => progress(name).filter((e) => e.done > 0 && e.done < e.needed)
-    .map((event) => ({ after, events: [event] }));
+  const waits = (name, all) => progress(name).filter((e) => e.done > 0 && e.done < e.needed)
+    .map((event, _, { length }) => ({ after: Math.round(all / length), events: [event] }));
 
   return {
     name: NAME,
@@ -38,7 +38,7 @@ function pack() {
     answers: answers(seat),
     script: [
       { after: 3000, say: 'table' },
-      ...opening.players.slice(HERE_AT_FIRST).map((_, i) => ({ after: 2000, lobby: i + 1 })),
+      ...opening.players.slice(HERE_AT_FIRST).map((_, i) => ({ after: 1000, lobby: i + 1 })),
       {
         after: 4000,
         say: 'deal',
@@ -46,12 +46,12 @@ function pack() {
         lobby_event: { ...read('ws/lobby/game_started'), game_id: opening.game_id },
       },
       { after: 8000, say: 'hold' },
-      ...waits('look', 1500),
+      ...waits('look', 7500),
       { after: 1500, ...said('night', 'night', [heard('night_window')]) },
       { after: 12000, ...said('talk', 'discussion', [heard('phase_change', (e) => e.phase === 'discussion')]) },
-      ...waits('talk', 2000),
+      ...waits('talk', 10000),
       { after: 2000, ...said('vote', 'voting', [heard('phase_change', (e) => e.phase === 'voting')]) },
-      ...waits('vote', 2000),
+      ...waits('vote', 10000),
       { after: 2000, ...said('end', 'results', [heard('vote_reveal'), heard('game_results')]) },
       { after: 12000, say: 'over' },
     ],

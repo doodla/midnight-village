@@ -29,11 +29,26 @@ from repo_files import checkout_files
 from .observe_scenarios import observe_samples
 from .recorder import recording
 from .scenarios import record_all
+from .stream_scenarios import whole_game
 
 # uses_timers: the recorder keeps real timer rows (it arms no thread).
 pytestmark = [pytest.mark.contract, pytest.mark.django_db, pytest.mark.uses_timers]
 
 SAMPLES_DIR = Path(__file__).resolve().parents[3] / "contract_samples"
+# What the page of frontend/tool/phone_truth/ plays: one seat of a ten-seat game.
+PHONE_TRUTH = SAMPLES_DIR.parent / "frontend/tool/phone_truth/ten_seats.json"
+TEN_DEALT = {
+    "Ana": "Seer",
+    "Ben": "Robber",
+    "Cleo": "Troublemaker",
+    "Dev": "Werewolf",
+    "Esme": "Werewolf",
+    "Fin": "Insomniac",
+    "Gus": "Minion",
+    "Hana": "Mason",
+    "Ivo": "Mason",
+    "June": "Hunter",
+}
 REGENERATE = "Run `just samples` (in backend/ or the repo root) and review the diff."
 SHOWN = 5  # files whose difference is printed in full
 
@@ -99,3 +114,17 @@ def test_committed_samples_match_what_the_server_sends(
         + "\n\n".join(problems[:SHOWN])
         + (f"\n\n... and {len(problems) - SHOWN} more" if len(problems) > SHOWN else "")
     )
+
+
+def test_the_phone_pages_ten_seat_game_is_what_the_server_sends(
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    picks = {"Ana": ["Gus"], "Ben": ["Cleo"], "Cleo": ["Dev", "Esme"]}
+    centre = ["Villager", "Drunk", "Tanner"]
+    with recording(django_capture_on_commit_callbacks) as run:
+        *_, (_, table) = whole_game(run, TEN_DEALT, centre, picks)
+    expected = _text(table.stream["Ben"])
+
+    if os.environ.get("UPDATE_CONTRACT_SAMPLES"):
+        PHONE_TRUTH.write_text(expected, encoding="utf-8")
+    assert PHONE_TRUTH.read_text(encoding="utf-8") == expected, REGENERATE
