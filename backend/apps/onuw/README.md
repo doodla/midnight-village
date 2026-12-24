@@ -49,8 +49,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
 - **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
   every person as away (`readiness.deal_stamp`); opening the game's socket or reading
   `GET /me/` clears it. Someone who has done neither is gone like a dropped phone: after
-  `disconnect_grace_seconds` if their phone had no fresh socket at the deal, on the lobby or its last
-  game (one timer for
+  `disconnect_grace_seconds` if their phone had no fresh socket at the deal, on the lobby or any of its
+  games (one timer for
   them all, `<game>:grace:deal`), else after `ONUW_PRESENCE_STALE_SECONDS` more
   (`<game>:grace:deal-here`): a line that went quiet just before the deal is noticed no sooner.
   Until then nothing treats them differently. The lobby's socket is asked at the deal only: every

@@ -27,7 +27,7 @@ from django.utils import timezone
 import pytest
 
 from apps.core import games, host, presence
-from apps.core.models import LobbySocket
+from apps.core.models import Lobby, LobbySocket
 from apps.onuw import game_presence, night_window, readiness, repair, voting
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
 from tests.app_socket import first_backoff_seconds, silent_beats_before_it_drops
@@ -686,6 +686,24 @@ class TestAPhoneThatWasThereAtTheDeal:
         t.dealt()
         there = readiness.AWAY_AT_DEAL if quiet_for else readiness.HERE_AT_DEAL
         assert t.row("dov").disconnected_at == readiness.deal_stamp(t.game, there)
+
+    def test_a_phone_at_another_tables_game_was_not_there(self, table: Any) -> None:
+        t = table()
+        elsewhere = Lobby.objects.create(host=t.people["dov"], game_type="onuw")
+        now = timezone.now()
+        SocketPresence.objects.create(
+            user=t.people["dov"],
+            game=Game.objects.create(
+                lobby=elsewhere, phase=Phase.VOTING, random_seed=1, center_cards=CENTER
+            ),
+            channel_name="game.dov",
+            connected_at=now,
+            last_seen=now,
+        )
+        t.dealt()
+        assert t.row("dov").disconnected_at == readiness.deal_stamp(
+            t.game, readiness.AWAY_AT_DEAL
+        )
 
     def test_a_table_with_everyone_there_has_one_timer(self, table: Any) -> None:
         t = table()
