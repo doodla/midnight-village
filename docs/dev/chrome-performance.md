@@ -10,10 +10,26 @@ All of it is headless Chrome on this machine: a phone-sized screen (411 or 412 w
 pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms added, 9 Mbit/s down, 3 up).
 
 - **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
-- **What each moment was spent on**: add `--trace t.json`, then
-  `tool/chrome_bench/causes.py f.raw.json t.json --map <build>/main.dart.js.map --wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
+  A tap's first change is the picture on the screen (Chrome's own frames of it), not the page's frame: in the build
+  players get, the drawing thread's time is in it. A step is over once its last picture is on the screen.
+  **An opening ends at its last change**: its last working frame or the last change of the picture, the later one
+  (`tool/phone_frames/stillness.py`; two seconds of a blinking caret alone tell it, and are not counted; a file still
+  coming, or a picture owed for longer than a caret's beat, starts the two seconds again).
+  The JavaScript build draws a caret in the page's own frame, 230 to 390 ms at 4x: such frames are told by their half-second
+  beat (checked on one saved run's two openings, not on a live one).
+  A wait that ran out of time instead is said, with the pictures owed, and marked in the table ("the wait gave up").
+  The run ends without a number when the phone ran another build than the one asked for (the app falls back to
+  JavaScript by itself), or drew the WebAssembly one on the page's own thread though `PHONE_FRAMES_HEADERS` did not change
+  the headers; the build that ran is printed and is `ran` in the JSON.
+- **What each moment was spent on**: run it with `PHONE_FRAMES_FLAGS=--no-strip-wasm` (the build keeps its functions' names) and
+  `--trace t.json`, then `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
+  It ends with the ranking: every moment's main-thread ms by phase of a frame (build, layout, paint, torn edges, text
+  layout, picture decoding), dearest first. Phases overlap (a LayoutBuilder builds inside layout): never add them up.
+  Without names a phase is a dash.
   It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
-  functions by name, and the graphics process's time. A build has a map when made with `--source-maps`.
+  functions by name, and the graphics process's time. For the JavaScript build give
+  `--map <build>/main.dart.js.map` (made with `--source-maps`) and `--wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
+  The raw file's `mem` has a traced run's memory once a second: ms, script heap, drawing library (CanvasKit's or skwasm's), in bytes.
   A traced run is slower: take names and shares from it, times from an untraced run.
 - **Opening the app**: `tool/chrome_bench/start.py --app <origin> --cpu 4 --runs 5`
   (first visits and repeat visits, the files and bytes fetched; `--trace` says what the open was spent on).
@@ -23,18 +39,18 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
 
 ### Other builds
 
-Plain `just phone-frames` builds the JavaScript build alone (dart2js, CanvasKit from the CDN).
+Plain `just phone-frames` (and so `just speed-verdict` and `just play-through`) builds what players get: the WebAssembly
+build, with the live build's flags (`frontend/tool/vercel_build.sh`) and served with its headers (`frontend/vercel.json`).
+The settings are in `tool/phone_frames/build_kind.sh`:
 
-- The default app (wasm, served cross-origin isolated): `just phone-frames --cpu 4 --games 1 --out f.json` with
-  `PHONE_FRAMES_FLAGS="--wasm --no-web-resources-cdn"` and
-  `PHONE_FRAMES_HEADERS="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"`
-- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS=... --head-env PHONE_FRAMES_HEADERS=...`
-  with the two values above (`--base-env` sets the other side; each side gets only its own settings).
+- The JavaScript build alone, what a browser that cannot run the other gets: `PHONE_FRAMES_BUILD=js just phone-frames ...`
+- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --base-env PHONE_FRAMES_BUILD=js`
+  (`--head-env` sets the other side; each side gets only its own settings).
   "Across moments": slower on 16 of 16 is a shift, not "level".
+- `PHONE_FRAMES_FLAGS` adds build flags (split at spaces, no quotes);
+  `PHONE_FRAMES_HEADERS="Name: value; Name: value"` replaces the headers (a value cannot hold `;`; empty sends none).
 
-The flags name the build's folder and are in its stamp; headers are not, since they do not change the build.
-`PHONE_FRAMES_FLAGS` is split at spaces, no quotes; in
-`PHONE_FRAMES_HEADERS="Name: value; Name: value"` a value cannot hold `;`.
+The build and its flags name its folder and are in its stamp; headers are not, since they do not change the build.
 
 The wasm build draws on a thread of its own (the drawing thread). causes.py prints
 `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
@@ -63,6 +79,20 @@ the join screen is complete after 10.0, 10.7 and 13.0 s, screen 01 after 10.3, 1
 waiting frames); the app then starts, and builds and draws its first screen, in about 2 s of work, in blocks of
 85 to 475 ms, so the first picture is there about 10 s after the start. Making pictures ready (`createImageBitmap`) is
 0.5 to 0.6 s of the whole moment. The WebAssembly itself compiles in 0.2 to 0.3 s on this thread.
+
+**A player's download is shorter than the bench's (arithmetic, not a run).** The bench's file server sends files as they
+are; the live app sends them compressed (brotli, read from it on 24 Dec): `main.dart.wasm` 1.27 MB instead of 3.34,
+`skwasm.wasm` 1.57 MB instead of 3.61. At 9 Mbit/s that is 3.7 s less for these two, so about 4 to 5 s of download, not 8,
+and the first screen about 6 to 9 s after the start. The bench's build also lacks the app's own service worker
+(`tool/phone_frames/run.sh` does not run `node web_worker/fill.cjs`, the live build does): what the worker
+fetches after a first visit's start, and all it saves a repeat one, are in no number here.
+
+**An opening's length, before and after 24 Dec.** Until then the wait for a gap never came on these two screens (their
+caret asks for a frame every 0.5 s), so each opening was 28 to 30 s long, about 18 s of it a screen at rest. The times on this page
+that say when a screen is there (`content_ms`) and the worst frames mean the same before and after; an opening's length,
+its frames and its share of frames over 16 ms do not compare across that day. The first run with the new end
+(24 Dec, untraced): the join screen 11.3 s, screen 01 10.2 s, each as long as its `content_ms`.
+
 Repeat visits of this build: not measured yet. (The JavaScript build, 3 Dec, on the live app at 4x: 6.0 s to the first picture on a first
 visit, 3.4 s on a repeat one, all of it processor.)
 
@@ -92,15 +122,18 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 | Edit to set-up | 600 | 122 | 166 | 153 | 120 |
 | a friend joins (each) | 140 to 206 | 47 to 77 | 44 to 85 | 44 to 50 | 38 to 44 |
 
-- **Frames over 50 ms**: 1 to 6 in every step above, the worst 70 to 270 ms (a first visit's aside).
+- **Frames over 50 ms**: 1 to 7 in every step above. A step's worst frame is 56 to 285 ms untraced, 71 to 383 ms
+  traced (openings aside); the longest are Start a table (195, 218 and 383 ms), set-up's add a role (200, 267 and 329) and
+  Edit to set-up (226, 285 and 299). A fourth run, untraced, a whole game later that day: 57 to 278 ms, and one of 549 ms (Edit to set-up).
 - **A touch to the first change on screen**: 0.3 to 0.75 s on most taps at 4x. Part is the lab's drawing: not a phone's number.
 - **Memory**: the script heap peaks at 50 MB in one game; skwasm's own memory and several games in a row are not measured yet.
 
 ## Ranked causes
 
 1. **The deal draws the same paper again on every frame**: 1.3 of its 3.2 s is paint.
-2. **Opening**: on a first visit about 8 s of download, then about 2 s of processor work at 4x until the first screen is there.
-3. **A tap builds and draws its whole screen again**: set-up 0.7 to 0.9 s a tap, with frames of 200 to 330 ms.
+2. **Opening**: on a first visit about 8 s of download in the bench (about 4 to 5 s for a player, by arithmetic: "Opening
+   the app"), then about 2 s of processor work at 4x until the first screen is there.
+3. **A tap builds and draws its whole screen again**: set-up 0.7 to 0.9 s a tap, its worst frame 150 to 330 ms.
 4. **Screen changes**: 1.0 to 1.7 s of work each, spread over build, layout, paint and picture decoding.
 5. **Text is measured again** on each rebuild: 75 to 200 ms of most steps (163 of the 922 on set-up).
 

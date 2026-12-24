@@ -1,5 +1,6 @@
-"""The live server's channel layer sends a commit's messages at once, in order, and
-keeps a quiet connection open (``apps/core/channel_layer.py``), against a real Redis.
+"""The live server's channel layer sends a commit's messages at once, in order, keeps a
+quiet connection open and waits briefly for a Redis that does not answer
+(``apps/core/channel_layer.py``), against a real Redis.
 
 Redis: ``REDIS_TEST_URL`` (GitHub's backend job runs one), else a ``redis-server``
 started here on a free port, else these tests are skipped.
@@ -8,6 +9,7 @@ started here on a free port, else these tests are skipped.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import os
 import shutil
@@ -16,19 +18,22 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine, Iterator
 from typing import Any
 from unittest.mock import patch
 
+from django.http import HttpRequest, HttpResponse
 from django.test import override_settings
 
 import pytest
+from asgiref.sync import async_to_sync
 from channels.layers import channel_layers
 from channels.testing import WebsocketCommunicator
 from channels_redis.core import RedisChannelLayer
 from redis.asyncio.client import Pipeline, Redis
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from apps.core import channel_layer
 from apps.core.channel_layer import BatchingRedisChannelLayer
 from apps.core.consumers import TolerantJsonWebsocketConsumer
 
@@ -334,3 +339,255 @@ def test_a_redis_that_stops_answering_is_noticed():
                 server.close()
 
     asyncio.run(run())
+
+
+class _Line:
+    """The line to Redis: slow by ``delay`` each way, or holding everything back while
+    ``answers`` is not set (from the first request that contains ``stop_at``)."""
+
+    def __init__(self, url: str) -> None:
+        host, port = url.split("//")[1].split("/")[0].split("@")[-1].split(":")
+        self.redis = (host, int(port))
+        self.delay = 0.0
+        self.stop_at: bytes | None = None
+        self.answers = asyncio.Event()
+        self.answers.set()
+
+    async def _carry(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        with contextlib.suppress(ConnectionError):
+            while data := await reader.read(65536):
+                if self.stop_at is not None and self.stop_at in data:
+                    self.stop_at = None
+                    self.answers.clear()
+                await asyncio.sleep(self.delay)
+                await self.answers.wait()
+                writer.write(data)
+                await writer.drain()
+        writer.close()
+
+    async def _connected(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        from_redis, to_redis = await asyncio.open_connection(*self.redis)
+        await asyncio.gather(
+            self._carry(reader, to_redis), self._carry(from_redis, writer)
+        )
+
+    @contextlib.asynccontextmanager
+    async def layers(
+        self,
+    ) -> AsyncGenerator[tuple[BatchingRedisChannelLayer, RedisChannelLayer]]:
+        """The new layer at the end of this line, and a stock one beside Redis."""
+        host, port = self.redis
+        async with await asyncio.start_server(self._connected, "127.0.0.1", 0) as line:
+            beside = RedisChannelLayer(
+                hosts=[f"redis://{host}:{port}/0"], prefix=f"test{uuid.uuid4().hex[:8]}"
+            )
+            here = line.sockets[0].getsockname()[1]
+            layer = BatchingRedisChannelLayer(
+                hosts=[f"redis://127.0.0.1:{here}/0"], prefix=beside.prefix
+            )
+            try:
+                yield layer, beside
+            finally:
+                self.answers.set()
+                await _closed(beside, layer)
+
+
+def _patience(
+    monkeypatch: pytest.MonkeyPatch, *, long: float, short: float, silence: float
+) -> None:
+    monkeypatch.setattr(channel_layer, "ANSWER_SECONDS", long)
+    monkeypatch.setattr(channel_layer, "SILENT_ANSWER_SECONDS", short)
+    monkeypatch.setattr(channel_layer, "SILENCE_SECONDS", silence)
+
+
+def _told(text: str) -> list[tuple[str, dict[str, Any]]]:
+    return [("game_1", {"type": "t", "text": text})]
+
+
+async def _gives_up_after(work: Awaitable[None]) -> float:
+    began = time.monotonic()
+    with pytest.raises(TimeoutError, match="Redis did not answer"):
+        await work
+    return time.monotonic() - began
+
+
+def test_a_slow_connection_that_answers_still_carries_the_message(redis_url):
+    async def run() -> tuple[float, list[str]]:
+        line = _Line(redis_url)
+        async with line.layers() as (layer, beside):
+            await beside.group_add("game_1", "ana")
+            line.delay = 0.2  # 0.4 s a round trip, on a new connection
+            began = time.monotonic()
+            await layer.group_send_many(_told("slow"))
+            took = time.monotonic() - began
+            return took, await _received(beside, "ana", 1)
+
+    took, heard = asyncio.run(run())
+
+    assert heard == ["slow"]
+    assert took > channel_layer.SILENT_ANSWER_SECONDS, "not slow enough to prove it"
+
+
+def test_a_silent_redis_is_waited_for_once_then_only_tried(redis_url, monkeypatch):
+    _patience(monkeypatch, long=0.6, short=0.05, silence=60)
+
+    async def run() -> list[float]:
+        line = _Line(redis_url)
+        async with line.layers() as (layer, _beside):
+            await layer.group_add("game_1", "ana")
+            line.answers.clear()
+            return [
+                await _gives_up_after(layer.group_discard("game_1", "ana")),
+                await _gives_up_after(layer.group_discard("player_ana", "ana")),
+                await _gives_up_after(layer.group_send_many(_told("a"))),
+                await _gives_up_after(layer.group_send_many(_told("b"))),
+            ]
+
+    first, *later = asyncio.run(run())
+
+    assert 0.6 <= first < 5, "the listener's limit, not a send's"
+    assert max(later) < 0.6, f"a later one waited the long wait again: {later}"
+
+
+def test_messages_keep_their_order_when_redis_stops_in_the_middle_of_one(
+    redis_url, monkeypatch
+):
+    _patience(monkeypatch, long=0.3, short=2, silence=60)
+
+    async def run() -> tuple[list[str], int]:
+        line = _Line(redis_url)
+        async with line.layers() as (layer, beside):
+            await layer.group_add("game_1", "ana")
+            line.stop_at = b"EVAL"  # the push is on its way, and given up on
+            await _gives_up_after(layer.group_send_many(_told("first")))
+            second = asyncio.ensure_future(layer.group_send_many(_told("second")))
+            await asyncio.sleep(0.05)
+            line.answers.set()
+            await second
+            await layer.group_send_many(_told("third"))
+            in_use = layer.connection(0).connection_pool._in_use_connections
+            return await _received(beside, "ana", 3), len(in_use)
+
+    heard, in_use = asyncio.run(run())
+
+    assert heard == ["first", "second", "third"]
+    assert in_use == 0, "a send that was given up on kept its connection"
+
+
+@pytest.mark.parametrize("ends", ["by an answer", "by itself"])
+def test_a_silence_ends_and_a_slow_connection_is_waited_for_again(
+    redis_url, monkeypatch, ends
+):
+    # A round trip of 0.4 s: over the short limit, and all of them within the long one.
+    silence = 60 if ends == "by an answer" else 0.3
+    _patience(monkeypatch, long=3, short=0.3, silence=silence)
+
+    async def run() -> list[str]:
+        line = _Line(redis_url)
+        async with line.layers() as (layer, beside):
+            await layer.group_add("game_1", "ana")
+            line.answers.clear()
+            await _gives_up_after(layer.group_send_many(_told("lost")))
+            line.answers.set()
+            if ends == "by an answer":
+                await layer.group_send_many(_told("back"))
+            else:
+                await asyncio.sleep(silence)
+            line.delay = 0.2
+            await layer.group_send_many(_told("slow"))
+            return await _received(beside, "ana", 1 + (ends == "by an answer"))
+
+    assert asyncio.run(run())[-1] == "slow"
+
+
+def test_short_waits_that_run_out_do_not_make_the_silence_longer(
+    redis_url, monkeypatch
+):
+    _patience(monkeypatch, long=0.6, short=0.05, silence=0.3)
+
+    async def run() -> list[float]:
+        line = _Line(redis_url)
+        async with line.layers() as (layer, _beside):
+            line.answers.clear()
+            return [
+                await _gives_up_after(layer.group_send_many(_told("lost")))
+                for _ in range(15)
+            ]
+
+    first, *later = asyncio.run(run())
+
+    assert first >= 0.6
+    assert max(later) >= 0.6, "steady traffic kept every wait short"
+
+
+def _in_a_request(work: Callable[[], Coroutine[Any, Any, None]]) -> None:
+    def view(_request: HttpRequest) -> HttpResponse:
+        async_to_sync(work)()
+        return HttpResponse()
+
+    channel_layer.RequestAllowanceMiddleware(view)(HttpRequest())
+
+
+def test_waits_that_are_answered_take_nothing_from_a_request(redis_url, monkeypatch):
+    _patience(monkeypatch, long=2, short=1, silence=60)
+    monkeypatch.setattr(channel_layer, "REQUEST_SECONDS", 2.0)
+    heard: list[str] = []
+    took: list[float] = []
+
+    async def work() -> None:
+        line = _Line(redis_url)
+        async with line.layers() as (layer, beside):
+            await beside.group_add("game_1", "ana")
+            line.delay = 0.06  # about 0.24 s a send
+            began = time.monotonic()
+            for index in range(12):
+                await layer.group_send_many(_told(str(index)))
+            took.append(time.monotonic() - began)
+            heard.extend(await _received(beside, "ana", 12))
+
+    _in_a_request(work)
+
+    assert heard == [str(index) for index in range(12)]
+    assert took[0] > 2.0, "not slow enough to prove it"
+
+
+def test_a_request_with_little_left_does_not_shorten_the_waits_of_others(monkeypatch):
+    _patience(monkeypatch, long=0.6, short=0.05, silence=0.1)
+    monkeypatch.setattr(channel_layer, "REQUEST_SECONDS", 1.2)
+    patience = channel_layer.Patience()
+    waits: list[float] = []
+
+    async def unanswered() -> None:
+        async with patience.answer():
+            await asyncio.sleep(60)
+
+    async def work() -> None:
+        waits.append(await _gives_up_after(unanswered()))
+        await asyncio.sleep(0.15)  # the silence is over
+        waits.append(await _gives_up_after(unanswered()))
+
+    _in_a_request(work)
+    waits.append(asyncio.run(_gives_up_after(unanswered())))
+
+    in_full, half_of_the_rest, outside = waits
+    assert in_full >= 0.6
+    assert 0.3 <= half_of_the_rest < 0.6
+    assert outside >= 0.6
+
+
+def test_no_tap_waits_for_a_silent_redis_as_long_as_the_app_waits_for_the_tap():
+    # frontend/lib/core/api/authenticated_client.dart, `timeout`.
+    app_waits = 10
+    in_all = channel_layer.REQUEST_SECONDS
+    first, later = channel_layer.ANSWER_SECONDS, channel_layer.SILENT_ANSWER_SECONDS
+
+    assert in_all <= app_waits - 2, "no room left for the tap's own work"
+    assert app_waits <= channel_layer.SILENCE_SECONDS
+    # A stage's batch is tried three times (``effects.send_built_after_commit``), after
+    # the count: those four have their whole waits.
+    assert first <= in_all / 2
+    assert later <= (in_all - first - 2 * later) / 2
