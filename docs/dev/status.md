@@ -1,63 +1,42 @@
-# Status: what is open
+# Status: what is decided, and what waits
 
-The one list of what is open; nothing open lives only in a hand-over file or chat. One line each.
-When an item is done, delete the line (history is `git log`). Issues are on GitHub; the owner's
-board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 28 November 2026.
+Only what the code and GitHub cannot tell you, as of 24 December 2026. A line goes when it is on main or answered.
 
+- Built lately: `git log origin/main`. Being built now, by many sessions side by side:
+  `gh api "repos/doodla/midnight-village/pulls?state=open"` and the `claude/loop-*` branches. Known faults: the open issues.
 - The server is LIVE: a merge that changes it deploys and migrates the shared database
-  (`docs/dev/deploy-vercel.md`). A "main is red" issue: look now.
-- Never roll back below the floor, `FLOOR` in `tool/promote_live.py` (the release job refuses it).
+  (`docs/dev/deploy-vercel.md`). Never roll back below `FLOOR` in `tool/promote_live.py`.
 
-## Known faults (things a player can hit)
+## Decided, not on main yet
 
-- Nothing built on 28 November was tried on a real phone.
-- Two phones can show the countdown about a second apart; the fix is the server's time in the `/me/` body (unchecked).
-- Scanning and table links are not checked on a real phone; a native build needs `PUBLIC_ORIGIN`.
-- The speed report is empty until a whole game is played in a browser (`just field-report`).
-- #11 the app takes too long to open.
-- #13 short phones: ten names on the night board are too small to read.
+- **Extra time**: if somebody still owes a choice when the second night window's clock ends, the night stays open for everybody
+  until the last choice is in, 10 seconds at most (a table setting, 0 to 60). Not an added wait: it runs only when somebody is late.
+- Then: **a card tapped at night but not confirmed counts** when the time ends, as a tapped name does in the vote. Today it is lost.
+- Then: **the host moves the game on by hand**, a table setting, off by default: a clock at zero ends nothing;
+  when everyone is done the game still goes on by itself.
+- **A late friend waits at the door** while a game runs and sits down when the table opens (#567). After that, Play again seats them.
+- **The host takes a friend off the table**, in the waiting list and on the end board, never during a game; they can sit down again.
+- **A new name at the table** (#34): the server's half is on main. **Play again as one deliberate move** (#531).
+- **One settings page**, reached from every screen, with the sound switch. Then "Show the code" as a full page, also during a game.
+- **Short sounds in the talk**: anyone taps, only that phone plays.
+- **Twelve new role cards**. **The vote slips fall at the reveal.** **The village on the table screen** (#41).
+- The plain look (`Dress.plain`) goes.
 
-## Decided, not built (the owner said yes; nobody has built it)
+For every screen: what tells a role or a team shows only while held, except a result right after your own night action;
+a tap shows as done only once the server has it; new art only if clearly better than what is drawn now.
 
-- Remove the plain look (`Dress.plain`, `skin.dart`), once the waiting screens are dressed.
-- #16 lobby settings and practice games send no `asked` yet; votes and Ready do.
-- #34 rename yourself while at a table.
-- #41 the first screens as a village: the title is built, houses are being built (#534).
-- #12 rerun the cold-read playtest on the real screens.
-- Atmosphere and sound (24 November; now being built): the sound layer is in, no sound is wired. The owner's tune is N, on `sound-archive`; #33 small sounds.
+## Decided against
 
-## Follow-ups (found by builders and reviewers)
+A table or people in the pictures; added waits; offering by itself to throw a friend out; the partners' night board without a hold;
+a "how to play" page; paid sounds without asking the price; checks against the live server, or a watch of its log;
+another look before Shadow paper is good; another app engine while the speed trial is being compared.
 
-- `backend/apps/core/`: lobby settings accept unknown keys (unchecked).
-- `backend/apps/onuw/engine/phases.py`: only the change to voting asks the table of phase changes; the others set the phase directly.
-- `docs/dev/models/README.md`: the models are not run in CI.
-- `tool/brief_areas.py`: the models brief prints the whole models README.
-- `tool/handover.py`: it does not refuse a wrong branch name (unchecked).
-- The app's tests are not shuffled (the server's are).
-- No check enforces ".claude/ change updates `docs/claude-architecture.md`".
-- Something sets `core.hooksPath` to an absolute path in the shared clone; the guard then blocks commits (seen 28 November).
-- The `/debug` toolbar (about 1,500 lines with `frontend/lib/core/debug`) stays: the check "Release has no debug toolbar" reads a marker from it.
-- Unused code: `LobbyTaps.useCustomDeck` (`lobby_taps.dart`), `deckledRing` (`deckled_paper.dart`), `SliceArt.withSlice` (`end_art.dart`).
-- A notice's and a text action's words must be a line of copy (buttons are done).
+## Waits for the owner
 
-## Parked (stopped on purpose)
+- How much character the board gets, and the mark of a vote. One buzz halfway through the night.
+- Which short sounds go in; a knock and sheep while waiting (#33); three tries of the tune on a real phone.
+- The changes since 29 November on real phones, scanning a code and opening a table link most of all.
+- On GitHub: "Android build" and "PR description" are missing from the live rules (`docs/dev/main-ruleset.json`),
+  and the live branches have no rules (`docs/dev/rulesets/`).
 
-- Release-branch hardening: the owner said it is not important now.
-- `just speed-verdict` against the field numbers: needs an idle machine and real-phone numbers.
-- Other looks than Shadow paper: until Shadow paper is good.
-- Kept branches: `perf-server-2` (database pool) and `cheap-frames` (frame cost) wait for real-phone numbers.
-- Kept branches: `atmosphere-proto` (believed replaced; the owner confirms), `atmo-art` (art, plan, music pick).
-- Kept branches: `mock-talk-top` (mocks for a pick not built), `mock-village-title` (built in #288).
-- Old branches, kept: `001-backend-setup` and `lobby-lane-gaps-2` (their files are main's, their drafts are not). Not checked, since squash merges
-  hide what is in main: `discussion-square`, `end-board-3-reveal`, `end-board-5a-fit-wip`, `press-1-pictures`, `press-2-pictures`,
-  `screen-kit-guards`, sv/debug-harness, `talk-broken`.
-- Kept branch `sound-archive`: the ONLY copy of the 24 and 25 November tunes and sounds.
-
-## Only the owner can do
-
-- Play one whole game in Chrome (fills the speed report; the report's key is already set on the server).
-- Click Enable for Web Analytics on Vercel (vitals' numbers, function latency and longer logs need Pro).
-- Delete two dead branches on GitHub (all they hold is in main): `ccr-2435dc07-33z3jn`, `ccr-3223d998-mc9fc0`.
-- Import the live-branches ruleset (`docs/dev/rulesets/`).
-- Detach the connectors unrelated to this repo.
-- Try the 23 to 28 November changes on a real phone (My night hold, reveal, card press, clock).
+Never delete a branch without a yes for its name; `sound-archive` is the ONLY copy of the owner's tunes.
