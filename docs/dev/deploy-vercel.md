@@ -33,12 +33,16 @@ checks, as before**; so do, always, a migration and a change to `.github/`, `too
   is green. At most one release is ever ahead of main's checks.
 * **After a failed or cut-off live check** only a way back takes it: exactly a tree that was live
   and passed its live check, not below the floor, no migration in between.
-* **So, to use it:** join main into the pull request before its last checks, and merge once the
-  last "Deployed Check" and main's checks are green. A merge that comes sooner is safe, only slower.
-* **A group:** `just release-group 477 474` joins two to four green pull requests on a
-  branch of their own, which GitHub checks once; `just release-group --merge 477 474` then merges
-  them in that order, and they go live as one deployment. The tool refuses a migration, a change
-  to what checks or releases the game, a conflict, a red main, and anything that moved since.
+* **`just release` is the one way to merge**, for one change too (`tool/release.py`):
+  - `just release --merge 477` merges it. It goes live quickly when its checks ran with all of main in it;
+  - `just release 477 474` joins up to four green pull requests on a branch of their own, which GitHub
+    checks once; `just release --merge 477 474` then merges them in that order, as one deployment. One
+    change that lacks part of main is joined the same way;
+  - a migration, or a change to what checks or releases the game, is refused in a group and merges alone.
+* **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
+  checked and nothing would go live. `just release --merge` refuses while a run on main (its checks or
+  the live check) has gone on for more than two minutes, and says who is first and how long is left. A
+  way back after a failed live check does not wait.
 * **Always the slow way:** "Deployed Check" takes it by itself; `tool/promote_live.py --no-short-way`
   is the switch, should the proof itself ever be in doubt.
 

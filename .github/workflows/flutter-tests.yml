@@ -29,7 +29,7 @@ name: Flutter Tests
 
 on:
   push:
-    # release/<numbers>: approved changes joined and checked once (tool/release_group.py)
+    # release/<numbers>: approved changes joined and checked once (tool/release.py)
     branches: ["main", "spec/**", "release/**"]
   pull_request:
     branches: ["main", "spec/**"]

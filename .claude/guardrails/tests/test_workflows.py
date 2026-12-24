@@ -610,7 +610,7 @@ class WorkflowShape(unittest.TestCase):
                 line.split("#", 1)[0] for line in wf.read_text().splitlines()
             )
             if wf in WORKFLOWS:
-                # a push to `release/**` too: tool/release_group.py's joined branches
+                # a push to `release/**` too: tool/release.py's joined branches
                 joined = r'\["main", "spec/\*\*", "release/\*\*"\]'
                 alone = r'\["main", "spec/\*\*"\]'
                 for event, shape in (("push", joined), ("pull_request", alone)):

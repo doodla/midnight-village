@@ -1,5 +1,5 @@
 """A throwaway main with real workflows, live branches and pull requests, and a GitHub that
-answers from it: what test_live_proof.py and test_release_group.py try to fool."""
+answers from it: what test_live_proof.py and test_release.py try to fool."""
 
 import json
 import re
@@ -48,6 +48,10 @@ class GitHub:
                 "status": "completed",
                 "conclusion": "success",
                 "run_attempt": 1,
+                "name": path.rsplit("/", 1)[1],
+                "display_title": f"the merge at {commit[:10]}",
+                "run_started_at": "2026-01-01T00:00:00Z",
+                "updated_at": "2026-01-01T00:10:00Z",
                 "repository": {"full_name": NAME},
                 "head_repository": {"full_name": NAME},
                 **over,

@@ -13,7 +13,7 @@ A proof holds only when ALL of this is true (each has a deliberate break in
      merge: GitHub tests a pull request merged into main, and merging main into a branch
      that holds it changes nothing. A pull request that ever had another base does not
      count, nor a commit that heads two (its checks may have run on another merge);
-   - the tip of a `release/...` branch (tool/release_group.py: up to four changes joined
+   - the tip of a `release/...` branch (tool/release.py: up to four changes joined
      and checked once). A push is tested as it is.
 2. **Every required check succeeded on C, at the first attempt.** Read from the jobs of
    this repository's own workflow runs, never from a check's name alone: anybody's
@@ -198,16 +198,19 @@ class Proof:
                 if ended != ["success"]:
                     raise Doubt(f"{name} on {commit[:10]}: {ended or 'did not run'}")
 
-    def ended_on_main(self, workflow: str) -> list[dict]:
-        """The finished runs of a workflow on main, newest first; one that a newer merge
-        cut off says nothing."""
-        runs = _list(
+    def on_main(self, workflow: str) -> list[dict]:
+        return _list(
             self.api(
                 f"actions/workflows/{workflow}/runs"
                 "?branch=main&exclude_pull_requests=true&per_page=50"
             ),
             "workflow_runs",
         )
+
+    def ended_on_main(self, workflow: str) -> list[dict]:
+        """The finished runs of a workflow on main, newest first; one that a newer merge
+        cut off says nothing."""
+        runs = self.on_main(workflow)
         ended = [
             r
             for r in runs
