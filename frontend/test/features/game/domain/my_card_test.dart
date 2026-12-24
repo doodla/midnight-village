@@ -21,7 +21,7 @@ List<String> cardOf(String sample, String name) {
     PlayerPlace(:final playerId) => names[playerId]!,
     CenterPlace(:final index) => 'middle $index',
   };
-  final card = myCardOf(endStoryOf(outcome)!, id);
+  final card = myCardOf(endStoryOf(outcome)!, id)!;
   return [
     card.dealt.strip.displayName,
     for (final m in card.moves)
@@ -97,6 +97,12 @@ void main() {
     }
   });
 
+  test('someone who was dealt no card has none', () {
+    final outcome = outcomeOf(recordedResults('results'));
+    final stranger = outcome.seats.fold(0, (sum, s) => sum + s.id) + 1;
+    expect(myCardOf(endStoryOf(outcome)!, stranger), isNull);
+  });
+
   // The recording's own positions, not the app's reading of its steps: a
   // player has a move for each step after which another card lies before them.
   test('on every recorded game: a move for each time the card changed', () {
@@ -105,7 +111,7 @@ void main() {
       final outcome = outcomeOf(body);
       for (final seat in outcome.seats) {
         final changes = servedCardsOf(body, seat.id).length - 1;
-        final mine = myCardOf(endStoryOf(outcome)!, seat.id);
+        final mine = myCardOf(endStoryOf(outcome)!, seat.id)!;
         expect(mine.moves, hasLength(changes), reason: '$name ${seat.name}');
         for (final m in mine.moves) {
           expect([m.first, m.second], contains(PlayerPlace(seat.id)));

@@ -39,10 +39,11 @@ class OwnLinePlan {
     if (_kept case (final kept, final line) when kept == key) return line;
     final type = words.type;
     final names = {for (final s in outcome.seats) s.id: s.name};
-    final line = story == null
+    final card = story == null ? null : myCardOf(story, viewerId);
+    final line = card == null
         ? null
         : ownLineOf(
-            myCardOf(story, viewerId),
+            card,
             viewerId: viewerId,
             names: (id) => names[id] ?? '',
             room: width - 2 * Space.sm,
@@ -153,7 +154,7 @@ class EndOwnLine extends StatelessWidget {
     );
     Widget doer(OwnName by) => DecoratedBox(
       decoration: BoxDecoration(
-        color: ink.withValues(alpha: 0.13),
+        color: ink.withValues(alpha: skin.parts.doerTint),
         borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
       ),
       child: Padding(

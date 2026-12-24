@@ -51,10 +51,13 @@ class MyCard {
   StoryFace get last => moves.isEmpty ? dealt : moves.last.held;
 }
 
-MyCard myCardOf(EndStory story, int playerId) {
+/// Null for someone who was dealt no card in this game.
+MyCard? myCardOf(EndStory story, int playerId) {
+  final dealt = story.dealt.players[playerId];
+  if (dealt == null) return null;
   final me = PlayerPlace(playerId);
   return MyCard(
-    dealt: story.dealt.players[playerId]!,
+    dealt: dealt,
     moves: [
       for (final step in story.steps)
         if (step.kind.moves)

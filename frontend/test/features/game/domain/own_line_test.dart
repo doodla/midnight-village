@@ -30,7 +30,7 @@ OwnLine lineOf(
       : outcome.seats.firstWhere((s) => s.name == name).id;
   final names = {for (final s in outcome.seats) s.id: s.name, ...named};
   return ownLineOf(
-    myCardOf(endStoryOf(outcome)!, id),
+    myCardOf(endStoryOf(outcome)!, id)!,
     viewerId: id,
     names: (id) => names[id]!,
     room: width - 16,
