@@ -33,7 +33,7 @@ from apps.onuw import game_presence
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
 from repo_files import checkout_files
 from tests.contract.recorder import Recording, Table, recording
-from tests.lock_order import BACKEND, UPDATE, Circle, circles, recorded
+from tests.lock_order import BACKEND, Circle, circles, recorded
 from tests.onuw.seating import Seated, seat_game
 from tests.perf.tap_costs import ADVANCE, END_TALK, READY, REVEAL, metered, play
 from tests.perf.tap_costs import LOBBY as TABLE
@@ -159,17 +159,6 @@ def _a_tables_life(run: Recording, seed: int) -> None:
     _on_to_a_new_table(run, seed)
 
 
-def _mended_in_526(circle: Circle) -> bool:
-    """TAKE THIS OUT ONCE #526 IS ON MAIN. A join locks the person's User row so hard
-    (``FOR UPDATE``) that everything naming that person waits for it; #526 has it lock
-    the row with ``no_key=True``, which stops only another join."""
-    return any(
-        side.name == "LobbyJoinView.post"
-        and (side.first.table, side.first.mode) == ("core_user", UPDATE)
-        for side in circle
-    )
-
-
 def _functions_that_lock() -> dict[str, str]:
     """Every function of ``apps/`` that says ``select_for_update``, and where."""
     found = {}
@@ -198,7 +187,7 @@ def test_no_two_things_at_a_table_lock_in_opposite_order(
         play(run, 3)
         _a_tables_life(run, seed=5)
 
-    found = [c for c in circles(seen.transactions) if not _mended_in_526(c)]
+    found = circles(seen.transactions)
     assert not found, "\n\n".join(map(str, found))
 
     played = {name.replace(".<locals>", "") for name in seen.functions}
