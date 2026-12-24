@@ -7,8 +7,9 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.core import games
+from apps.core import games, practice
 from apps.core.games import GameHooks
+from apps.core.models import Lobby, User
 
 pytestmark = pytest.mark.integration
 
@@ -77,6 +78,24 @@ class TestCoreUsesHooks:
             assert hooks.asked == [(code, user_id)] * 2
         finally:
             games._registry.pop("fakegame", None)
+
+    def test_a_game_without_lock_games_still_takes_its_practice_accounts_with_it(
+        self, db
+    ) -> None:
+        owner = User.objects.create_user(username="owner")
+        played = User.objects.create_user(username=f"{practice.USERNAME_PREFIX}gone")
+
+        class Forgets(GameHooks):
+            def played_user_ids(self, lobby, username_prefix=""):
+                return {played.pk}
+
+        games.register("fakegame", Forgets())
+        try:
+            practice.close_table(Lobby.objects.create(host=owner, game_type="fakegame"))
+        finally:
+            games._registry.pop("fakegame", None)
+
+        assert not User.objects.filter(pk=played.pk).exists()
 
     def test_a_game_type_with_no_hooks_has_no_game(self, db) -> None:
         guest, _ = guest_client()
