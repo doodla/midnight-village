@@ -508,7 +508,7 @@ class DrawnFromTheCommit(unittest.TestCase):
         self.assertEqual(self.shown(later), first, "a later commit takes what is kept")
         self.assertEqual(self.drawn, 0)
 
-    def stops(self, meanwhile):
+    def stops(self, meanwhile, names):
         """A drawing its checkouts were touched in keeps nothing: the next one, here and at
         a later commit, shows the commit's own."""
         one = threading.Lock()  # two parts draw at once
@@ -521,6 +521,7 @@ class DrawnFromTheCommit(unittest.TestCase):
         with self.assertRaises(SystemExit) as said:
             self.shown(self.head)
         self.assertIn("Fix:", str(said.exception))
+        self.assertRegex(str(said.exception), names)
         self.meanwhile = lambda: None
         self.repo.git("checkout", "--", ".")
         for head in (self.head, self.repo.commit({"docs/a.md": "words"})):
@@ -534,7 +535,7 @@ class DrawnFromTheCommit(unittest.TestCase):
             for path in (self.repo.root / "frontend").rglob("screen.dart"):
                 path.write_text("// EDITED\n")
 
-        self.stops(everywhere)
+        self.stops(everywhere, "screen.dart")
 
     def test_each_side_s_checkout_is_watched(self):
         look = self.repo.root / "frontend" / "build" / "look"
@@ -548,12 +549,23 @@ class DrawnFromTheCommit(unittest.TestCase):
                 shutil.rmtree(self.pictures.store(), ignore_errors=True)
                 shutil.rmtree(self.repo.root / "frontend/build", ignore_errors=True)
                 self.repo.git("worktree", "prune")
-                self.stops(lambda h=held, p=path: (look / h / p).write_text("EDITED"))
+                self.stops(
+                    lambda h=held, p=path: (look / h / p).write_text("EDITED"), path
+                )
 
     def test_a_checkout_moved_to_another_commit_keeps_nothing(self):
         other = self.repo.commit({self.SCREEN: "// EDITED by another commit\n"})
         self.repo.git("checkout", "-q", self.head)
-        self.stops(lambda: self.pictures.head_checkout(other))
+        self.stops(lambda: self.pictures.head_checkout(other), "no longer stands at")
+
+    def test_a_drawing_file_taken_away_meanwhile_is_named(self):
+        look = "frontend/test_screens/look_test.dart"
+        held = self.repo.root / "frontend/build/look/handover-base" / look
+        self.meanwhile = lambda: held.unlink(missing_ok=True)
+        self.pictures.draw = lambda *_: self.meanwhile() or True
+        with self.assertRaises(SystemExit) as said:
+            self.shown(self.head)
+        self.assertIn(look, str(said.exception))
 
     def test_a_new_commit_is_drawn_from_its_own_files(self):
         self.shown(self.head)
@@ -580,6 +592,22 @@ class DrawnFromTheCommit(unittest.TestCase):
         for head in (self.head, later):
             self.shown(head)
         self.assertEqual([p.name for p in asked], [self.head[:12], later[:12]])
+
+    def test_the_sheets_of_old_commits_go_and_none_stands_outside_a_commit_s_folder(
+        self,
+    ):
+        home = self.repo.root / "frontend" / "build" / "handover"
+        for age, tip in enumerate(("newer", "new", "old", "older")):
+            (home / "tips" / tip).mkdir(parents=True)
+            (home / "tips" / tip / "sheet-1.png").write_text(tip)
+            (home / "tips" / tip / "state.json").write_text("{}")
+            os.utime(home / "tips" / tip, (1000 - age, 1000 - age))
+        (home / "09-vote-412x915.png").write_text("an older tool's")
+        self.shown(self.head)
+        left = sorted(str(p.relative_to(home)) for p in home.glob("**/sheet-1.png"))
+        self.assertEqual(left, ["tips/new/sheet-1.png", "tips/newer/sheet-1.png"])
+        self.assertEqual(list(home.glob("*.png")), [])
+        self.assertEqual(len(list(home.glob("tips/*/state.json"))), 4)
 
     def test_main_is_drawn_by_the_commit_s_drawing_not_an_edited_one(self):
         self.edit("frontend/test_screens/look_test.dart")

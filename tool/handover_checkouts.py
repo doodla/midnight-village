@@ -2,8 +2,8 @@
 commit's own files, never the worktree's, which can be edited while they are drawn.
 
 They stand inside the worktree (frontend/build/look/), so an edit of every file under
-frontend/ reaches them too: `untouched` says after a drawing whether they still held their
-commit, and nothing drawn from one that did not is kept or shown.
+frontend/ reaches them too: `touched` says after a drawing what in them is no longer their
+commit's, and nothing drawn from such a one is kept or shown.
 """
 
 import shutil
@@ -49,15 +49,27 @@ def checkout(root: Path, name: str, commit: str) -> Path:
     return held
 
 
-def untouched(held: Path, commit: str, given: dict[str, str]) -> bool:
-    """Whether `held` still has `commit`'s files and nothing else, but for the ones the
-    drawing put there itself (`given`: path to text)."""
+def touched(held: Path, commit: str, given: dict[str, str]) -> str:
+    """What in `held` is no longer `commit`'s, but for the files the drawing put there
+    itself (`given`: path to text); '' when nothing is."""
     if not holds(held, commit):
-        return False
+        return f"it no longer stands at {commit[:10]}"
     said = git(held, "status", "--porcelain", "--untracked-files=all", "--no-renames")
     if said is None:
-        return False
-    changed = {line.split(maxsplit=1)[1] for line in said.splitlines()}
-    return changed <= set(given) and all(
-        (held / path).read_text() == text for path, text in given.items()
+        return "git cannot read it"
+    changed = {line.split(maxsplit=1)[1] for line in said.splitlines()} - set(given)
+    for path, text in given.items():
+        if not (held / path).is_file() or (held / path).read_text() != text:
+            changed.add(path)
+    return ", ".join(sorted(changed))
+
+
+def no_longer(held: Path, commit: str, given: dict[str, str]) -> str:
+    """The refusal of what was drawn from `held`; '' when it held its commit throughout."""
+    what = touched(held, commit, given)
+    return what and (
+        f"{held}: changed while the pictures were drawn from it ({what}), so none is kept."
+        f" Fix: leave {held.parent} alone (an edit of every file under frontend/ reaches"
+        " it) and run `just handover --again <file>`; if it is pubspec.lock,"
+        f" {commit[:10]}'s is behind its pubspec.yaml: `flutter pub get`, and commit it"
     )

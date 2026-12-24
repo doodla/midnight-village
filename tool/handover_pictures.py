@@ -61,6 +61,7 @@ MIN_SHARD = 20
 KEEP = 2
 KEEP_OWN = 3  # changes' own: several branches are built on one machine
 OWN = "own-"
+KEEP_SHEETS = 3  # commits whose sheets stay in one worktree
 START_SECONDS = 12
 STATE_SECONDS = {412: 0.97, 360: 0.6}
 # Two at once on a full machine (the queue's three slots busy) gained nothing; with free
@@ -235,14 +236,20 @@ def stop_if_touched(
         (main, base, {drawn_from.LOOK: look_at(head)}),
         (ours, head, {}),
     ):
-        if held and not handover_checkouts.untouched(held, commit, given):
+        if held and (why := handover_checkouts.no_longer(held, commit, given)):
             for drawing in drawings:
                 shutil.rmtree(drawing, ignore_errors=True)
-            raise SystemExit(
-                f"{held}: edited while the pictures were drawn from it, so none is kept."
-                f" Fix: leave {held.parent} alone (an edit of every file under frontend/"
-                " reaches it) and run `just handover --again <file>`"
-            )
+            raise SystemExit(why)
+
+
+def clear_old_sheets(out: Path, now: Path) -> None:
+    """The pictures of the newest KEEP_SHEETS commits stay (`now` is the newest); a
+    hand-over whose own are gone draws them again. None stands outside a commit's folder."""
+    older = [p for p in (out / "tips").glob("*") if p != now and any(p.glob("*.png"))]
+    older.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    for folder in [out, *older[KEEP_SHEETS - 1 :]]:
+        for picture in folder.glob("*.png"):
+            picture.unlink(missing_ok=True)
 
 
 def command(
@@ -544,7 +551,9 @@ def draw_beside_main(
             if not kept(key / size, state):
                 lost.append((state, size))
     # a folder for each commit: a file that names these sheets never shows another's
-    return sheets(run, run.parent / "tips" / head[:12], states), lost
+    tip = run.parent / "tips" / head[:12]
+    clear_old_sheets(run.parent, tip)
+    return sheets(run, tip, states), lost
 
 
 def sheets(run: Path, out: Path, states: list[str]) -> dict:
