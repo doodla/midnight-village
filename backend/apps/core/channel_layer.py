@@ -1,4 +1,5 @@
-"""The live server's channel layer: a commit's socket messages in two Redis round trips.
+"""The live server's channel layer: a commit's socket messages in two Redis round trips,
+and a quiet connection that stays open (``create_pool``).
 
 ``channels_redis`` sends one group message in four round trips, one after another
 (drop expired members, read the members, drop expired messages, push), and a commit
@@ -16,7 +17,8 @@ capacity rule), so an instance running the previous build receives these message
 as its own and its sends interleave as before.
 
 Built on ``channels_redis.core.RedisChannelLayer`` 4.x internals (``_group_key``,
-``_map_channel_keys_to_connection``, ``connection``); ``tests/core/test_channel_layer.py``
+``_map_channel_keys_to_connection``, ``connection``, ``brpop_timeout``,
+``create_pool``); ``tests/core/test_channel_layer.py``
 runs it against a real Redis.
 """
 
@@ -30,12 +32,18 @@ import time
 from typing import Any
 
 from channels_redis.core import RedisChannelLayer
+from channels_redis.utils import create_pool
 
 logger = logging.getLogger(__name__)
 
 # Between two messages of one batch: far above a score's resolution (a double near
 # 1.8e9 resolves 2.4e-7 s), far below the time between two commits.
 SCORE_STEP = 1e-5
+
+# How much longer a read waits for Redis than the listener asks Redis to wait
+# (``brpop_timeout``): room for a late answer. The two together (8 s) stay under the
+# 10 s the app gives a request, since the same limit holds for a tap's sends.
+READ_MARGIN_SECONDS = 3
 
 # The highest score this process has given: every new one is at least a step above
 # it, so two batches keep their order however close together they go out and even
@@ -73,6 +81,16 @@ return over_capacity
 
 
 class BatchingRedisChannelLayer(RedisChannelLayer):
+    def create_pool(self, index: int) -> Any:
+        """Connections whose read timeout outlasts the listener's wait.
+
+        A listener with nothing to hear waits ``brpop_timeout`` for Redis to say so. A
+        read that gives up first ends a healthy, quiet connection by an error. Worked
+        out from the wait, so the order holds if either changes; finite, so a Redis
+        that stops answering is still noticed."""
+        read_timeout = self.brpop_timeout + READ_MARGIN_SECONDS
+        return create_pool({**self.hosts[index], "socket_timeout": read_timeout})
+
     async def group_send_many(self, messages: list[tuple[str, dict[str, Any]]]) -> None:
         """Send every ``(group, message)``, in order, in one round trip per step."""
         if not messages:

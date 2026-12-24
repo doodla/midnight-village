@@ -79,7 +79,8 @@ DATABASES = {"default": _database_from_url(os.environ["DATABASE_URL"])}
 
 CHANNEL_LAYERS = {
     "default": {
-        # channels_redis, with a commit's messages sent at once (core/channel_layer.py).
+        # channels_redis, with a commit's messages sent at once and the read timeout
+        # set for a quiet connection (core/channel_layer.py).
         "BACKEND": "apps.core.channel_layer.BatchingRedisChannelLayer",
         # RESP2, as before redis-py 8: its RESP3 default opens each connection with
         # HELLO 3 and CLIENT MAINT_NOTIFICATIONS, an extra round trip Upstash does

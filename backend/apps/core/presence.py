@@ -1,7 +1,7 @@
 """
 Who is connected, from socket rows instead of counters (shared by every app).
 
-Counters drift when an instance dies without running ``disconnect`` and were
+Counters drift when an instance dies before its sockets are tidied up and were
 zeroed at every process start, which is wrong where instances start and stop at
 any time. Here each open socket is a row; the consumer refreshes ``last_seen``
 every ~``ONUW_PRESENCE_HEARTBEAT_SECONDS`` (15) and a user is *connected* in a
@@ -148,13 +148,12 @@ async def heartbeat_loop(frame, work) -> None:
     still running starts none (they never pile up). A failing frame or work is
     logged and the loop carries on.
 
-    Cancelling (the consumer's ``disconnect``) stops it at once, but work
+    Cancelling (the consumer tidying up) stops it at once, but work
     already running is finished first: it runs in a pool thread that
     cancelling cannot stop, so returning early would let that thread refresh,
-    or re-create, the socket's row AFTER ``disconnect`` deleted it (a closed
+    or re-create, the socket's row AFTER the consumer deleted it (a closed
     socket counted as connected until it went stale). However often it is
-    cancelled meanwhile (``disconnect``'s own task can be cancelled too:
-    shutdown, a timeout), the work stays shielded until it ends."""
+    cancelled meanwhile, the work stays shielded until it ends."""
     import asyncio
 
     interval = heartbeat_seconds()

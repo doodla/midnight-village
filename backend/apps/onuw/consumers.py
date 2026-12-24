@@ -1,12 +1,12 @@
 """ONUW game WebSocket consumer."""
 
 import asyncio
-import contextlib
 import logging
+from functools import partial
 
 from channels.db import database_sync_to_async
 
-from apps.core.consumers import TolerantJsonWebsocketConsumer
+from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
 
 from . import groups, presence
 
@@ -41,6 +41,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     # game is at its results (then no beat elects or repairs).
     _beat_token = None
     _at_results = False
+    # Set before the row is written: a connection that ends meanwhile takes it out.
+    _presence_counted = False
 
     async def connect(self):
         self.game_id = self.scope["url_route"]["kwargs"]["game_id"]
@@ -73,8 +75,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # Presence: count this socket (a player may have several open). After
         # accept, so the group already includes this client and it hears its
         # own "connected" event.
-        await self._register_presence()
         self._presence_counted = True
+        await self._register_presence()
         # The first beat at once: the phone learns the pace (and the table's
         # token) from the start, so the first interval is watched too.
         await self._send_beat()
@@ -82,20 +84,19 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             presence.heartbeat_loop(self._send_beat, self._beat_db)
         )
 
-    async def disconnect(self, code):
-        if self.channel_layer is not None and hasattr(self, "game_group"):
-            await self.channel_layer.group_discard(self.game_group, self.channel_name)
-            await self.channel_layer.group_discard(self.player_group, self.channel_name)
-        task = getattr(self, "_heartbeat_task", None)
-        if task is not None:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-        # Only a socket that was counted can be uncounted (a rejected
-        # connection also reaches disconnect).
-        if getattr(self, "_presence_counted", False):
-            self._presence_counted = False
-            await self._unregister_presence()
+    def tidy_steps(self) -> list[TidyStep]:
+        steps: list[TidyStep] = []
+        if hasattr(self, "game_group") and self.channel_layer is not None:
+            steps += [
+                partial(self._leave_group, self.game_group),
+                partial(self._leave_group, self.player_group),
+            ]
+        steps.append(self._stop_heartbeat)
+        # Only a socket that was counted can be uncounted (a rejected connection
+        # is tidied up too).
+        if self._presence_counted:
+            steps.append(self._unregister_presence)
+        return steps
 
     async def receive_json(self, content, **kwargs):
         """Reject client-sent messages — game actions go through HTTP API."""
@@ -223,9 +224,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     def _register_presence(self):
         from . import beat, game_presence
 
-        # The token is read first: a read that fails leaves nothing counted
-        # (connect fails before ``_presence_counted``, so disconnect would not
-        # uncount a row registered here).
+        # The token is read first: a read that fails leaves nothing counted.
         self._beat_token = beat.token(self.game_id)
         if game_presence.register_connection(
             self.game_id, self.user_id, self.channel_name

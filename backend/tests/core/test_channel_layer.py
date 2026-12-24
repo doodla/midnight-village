@@ -1,5 +1,5 @@
-"""The live server's channel layer sends a commit's messages at once, in order
-(``apps/core/channel_layer.py``), against a real Redis.
+"""The live server's channel layer sends a commit's messages at once, in order, and
+keeps a quiet connection open (``apps/core/channel_layer.py``), against a real Redis.
 
 Redis: ``REDIS_TEST_URL`` (GitHub's backend job runs one), else a ``redis-server``
 started here on a free port, else these tests are skipped.
@@ -8,21 +8,29 @@ started here on a free port, else these tests are skipped.
 from __future__ import annotations
 
 import asyncio
+import importlib
 import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
 import uuid
 from collections.abc import Iterator
 from typing import Any
 from unittest.mock import patch
 
+from django.test import override_settings
+
 import pytest
+from channels.layers import channel_layers
+from channels.testing import WebsocketCommunicator
 from channels_redis.core import RedisChannelLayer
 from redis.asyncio.client import Pipeline, Redis
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from apps.core.channel_layer import BatchingRedisChannelLayer
+from apps.core.consumers import TolerantJsonWebsocketConsumer
 
 pytestmark = pytest.mark.unit
 
@@ -222,5 +230,107 @@ def test_an_empty_batch_sends_nothing(redis_url):
             await new.group_send_many([])
         finally:
             await _closed(new, old)
+
+    asyncio.run(run())
+
+
+DEPLOYED = ("vercel", "production")
+
+
+def _deployed_layers(monkeypatch: pytest.MonkeyPatch, url: str) -> dict[str, Any]:
+    """The channel layer of each settings module that uses Redis, as it is written there."""
+    for name, value in {
+        "SECRET_KEY": "not-a-real-secret",
+        "DB_USER": "app",
+        "DB_PASSWORD": "p",
+        "DB_HOST": "db.example.com",
+        "DATABASE_URL": "postgres://app:p@db.example.com:5432/mv",
+        "REDIS_URL": url,
+    }.items():
+        monkeypatch.setenv(name, value)
+    layers = {}
+    for name in DEPLOYED:
+        module = f"config.settings.{name}"
+        monkeypatch.delitem(sys.modules, module, raising=False)
+        layers[name] = importlib.import_module(module).CHANNEL_LAYERS["default"]
+        monkeypatch.delitem(sys.modules, module)
+    return layers
+
+
+class _Phone(TolerantJsonWebsocketConsumer):
+    async def connect(self) -> None:
+        await self.channel_layer.group_add("quiet_table", self.channel_name)
+        await self.accept()
+
+    async def news(self, event: dict[str, Any]) -> None:
+        await self.send_json({"type": "news", "text": event["text"]})
+
+
+def test_a_connection_quiet_past_the_listeners_wait_still_hears_the_next_message(
+    redis_url, monkeypatch
+):
+    async def quiet_then_told(name: str) -> dict[str, Any]:
+        consumer = type("Phone", (_Phone,), {"channel_layer_alias": name})
+        phone = WebsocketCommunicator(consumer.as_asgi(), "/ws/")
+        layer = channel_layers[name]
+        try:
+            assert (await phone.connect())[0]
+            await asyncio.sleep(layer.brpop_timeout + 1)
+            await layer.group_send("quiet_table", {"type": "news", "text": name})
+            frame = await phone.receive_json_from(timeout=5)
+            await phone.disconnect()
+            return frame
+        finally:
+            await layer.close_pools()
+
+    async def run() -> list[Any]:
+        # Side by side: one wait for both.
+        return await asyncio.gather(
+            *(quiet_then_told(name) for name in DEPLOYED), return_exceptions=True
+        )
+
+    layers = _deployed_layers(monkeypatch, redis_url)
+    for name, layer in layers.items():
+        layer["CONFIG"] = {**layer["CONFIG"], "prefix": f"{name}{uuid.uuid4().hex[:8]}"}
+    with override_settings(CHANNEL_LAYERS=layers):
+        got = asyncio.run(run())
+
+    assert got == [{"type": "news", "text": name} for name in DEPLOYED]
+
+
+@pytest.mark.parametrize("wait", [1, 5, 60])
+@pytest.mark.parametrize("host", ["redis://h:1", {"address": "redis://h:1"}])
+def test_the_read_timeout_is_finite_and_longer_than_the_wait_whatever_the_wait(
+    wait, host
+):
+    class Layer(BatchingRedisChannelLayer):
+        brpop_timeout = wait
+
+    read_timeout = (
+        Layer(hosts=[host]).create_pool(0).connection_kwargs.get("socket_timeout")
+    )
+
+    assert read_timeout is not None, "left to redis-py's own default"
+    assert wait < read_timeout < wait + 5
+
+
+def test_a_redis_that_stops_answering_is_noticed():
+    async def run() -> None:
+        async def silent(reader: asyncio.StreamReader, _writer: Any) -> None:
+            await reader.read()
+
+        class Layer(BatchingRedisChannelLayer):
+            brpop_timeout = 0.1
+
+        server = await asyncio.start_server(silent, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        layer = Layer(hosts=[{"address": f"redis://127.0.0.1:{port}", "protocol": 2}])
+        with patch("apps.core.channel_layer.READ_MARGIN_SECONDS", 0.2):
+            try:
+                with pytest.raises(RedisTimeoutError):
+                    await asyncio.wait_for(layer.receive("ana"), timeout=5)
+            finally:
+                await layer.close_pools()
+                server.close()
 
     asyncio.run(run())
