@@ -9,7 +9,7 @@ import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'board_hour.dart';
 import 'board_places.dart';
-import 'ready_pictures.dart';
+import 'board_pictures.dart';
 
 /// The two pictures of one hour's light, unpacked.
 class LightPictures {
@@ -158,9 +158,7 @@ class _BoardGroundState extends State<BoardGround>
   /// Which change is the latest: an older one that comes back from reading or
   /// moving stops there.
   var _turn = 0;
-  (BoardShape, double)? _made;
-
-  double get _dpr => MediaQuery.devicePixelRatioOf(context);
+  BoardShape? _made;
 
   @override
   void didChangeDependencies() {
@@ -177,7 +175,7 @@ class _BoardGroundState extends State<BoardGround>
   }
 
   void _follow() {
-    final made = (widget.places.shape, math.min(_dpr, PictureOrder.sharpest));
+    final made = widget.places.shape;
     if (_made != made) {
       _made = made;
       unawaited(_begin());
@@ -186,11 +184,8 @@ class _BoardGroundState extends State<BoardGround>
     }
   }
 
-  Future<ui.Image?> _read(ArtImage art, {bool keep = false}) => readPicture(
-    art.decodedFor(art.pixels / 2, _made!.$2),
-    createLocalImageConfiguration(context),
-    keep: keep,
-  );
+  Future<ui.Image?> _read(ArtImage art) =>
+      readPicture(art, createLocalImageConfiguration(context), keep: false);
 
   Future<LightPictures> _pictures(BoardHour hour) async {
     final art = context.skin.art;
@@ -205,17 +200,19 @@ class _BoardGroundState extends State<BoardGround>
   Future<void> _begin() async {
     final turn = ++_turn;
     final folder = '${context.skin.art.folder}/board';
-    final (now, [moon, lantern]) = await (
+    final (now, [moon, lantern, glow]) = await (
       _pictures(_shown),
       Future.wait([
         _read(ArtImage('$folder/moon.webp', pixels: const Size(250, 282))),
         _read(ArtImage('$folder/lantern.webp', pixels: const Size(264, 456))),
+        _read(ArtImage('$folder/glow.webp', pixels: const Size(240, 240))),
       ]),
     ).wait;
     if (!mounted || turn != _turn) {
       now.dispose();
       moon?.dispose();
       lantern?.dispose();
+      glow?.dispose();
       return;
     }
     final first = _now == null;
@@ -224,7 +221,7 @@ class _BoardGroundState extends State<BoardGround>
       _now = now;
       _moonPicture = moon;
       _lantern = lantern;
-      _glow = _drawGlow();
+      _glow = glow;
       _from = _shown;
     });
     if (first) widget.onReady?.call();
@@ -282,25 +279,6 @@ class _BoardGroundState extends State<BoardGround>
     if (mounted && turn == _turn) widget.onStill?.call();
   }
 
-  /// The lantern's light on the cloth, drawn once.
-  ui.Image _drawGlow() {
-    const side = 120.0;
-    final recorder = ui.PictureRecorder();
-    const box = Rect.fromLTWH(0, 0, side, side);
-    Canvas(recorder).drawRect(
-      box,
-      Paint()
-        ..shader = const RadialGradient(
-          colors: [Color(0x66FFB850), Color(0x22FFA03A), Color(0x00FFA03A)],
-          stops: [0, 0.4, 0.68],
-        ).createShader(box),
-    );
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(side.round(), side.round());
-    picture.dispose();
-    return image;
-  }
-
   void _drop() {
     _now?.dispose();
     _coming?.dispose();
@@ -342,10 +320,17 @@ class _BoardGroundState extends State<BoardGround>
             coming: _coming,
             change: _change,
             between: Positioned.fill(
-              child: Flow(
-                delegate: _MoonWay(_moon, places, _from, _shown, moon),
-                clipBehavior: Clip.none,
-                children: [RawImage(image: _moonPicture, fit: BoxFit.fill)],
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _MoonWay(
+                    _moon,
+                    _moonPicture,
+                    places,
+                    _from,
+                    _shown,
+                    moon,
+                  ),
+                ),
               ),
             ),
           ),
@@ -387,47 +372,52 @@ class _BoardGroundState extends State<BoardGround>
   }
 }
 
-/// The moon on its path, from one hour's place to the next's.
-class _MoonWay extends FlowDelegate {
-  _MoonWay(this.way, this.places, this.from, this.to, this.size)
+/// The moon on its path, from one hour's place to the next's. Only the part of
+/// its picture that is over the horizon is drawn, so nothing is cut off as it
+/// moves.
+class _MoonWay extends CustomPainter {
+  _MoonWay(this.way, this.picture, this.places, this.from, this.to, this.moon)
     : super(repaint: way);
 
   final Animation<double> way;
+  final ui.Image? picture;
   final BoardPlaces places;
   final BoardHour from;
   final BoardHour to;
-  final Size size;
+  final Size moon;
 
   @override
-  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
-      BoxConstraints.tight(size);
-
-  @override
-  void paintChildren(FlowPaintingContext context) {
-    final at = BoardHour.moonAt(
-      places,
-      ui.lerpDouble(
-        from.moon,
-        to.moon,
-        Curves.easeInOutSine.transform(way.value),
-      )!,
-    );
-    context.paintChild(
-      0,
-      transform: Matrix4.translationValues(
-        at.dx - size.width / 2,
-        at.dy - size.height / 2,
-        0,
+  void paint(Canvas canvas, Size size) {
+    final image = picture;
+    if (image == null) return;
+    final at = Rect.fromCenter(
+      center: BoardHour.moonAt(
+        places,
+        ui.lerpDouble(
+          from.moon,
+          to.moon,
+          Curves.easeInOutSine.transform(way.value),
+        )!,
       ),
+      width: moon.width,
+      height: moon.height,
+    );
+    final up = ((places.sky - 2 - at.top) / at.height).clamp(0.0, 1.0);
+    if (up == 0) return;
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height * up),
+      Rect.fromLTWH(at.left, at.top, at.width, at.height * up),
+      Paint()..filterQuality = FilterQuality.medium,
     );
   }
 
   @override
   bool shouldRepaint(_MoonWay old) =>
-      old.places != places || old.from != from || old.to != to;
-
-  @override
-  bool shouldRelayout(_MoonWay old) => old.size != size;
+      old.places != places ||
+      old.from != from ||
+      old.to != to ||
+      old.picture != picture;
 }
 
 /// The lantern on its hook: one swing that dies away.

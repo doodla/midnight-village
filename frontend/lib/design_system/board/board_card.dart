@@ -1,69 +1,248 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../faces/face_content.dart';
 import '../layout/space.dart';
-import 'ready_pictures.dart';
+import '../skin/skin.dart';
+import 'board_pictures.dart';
+import 'board_sign.dart';
 
-/// A [ReadyPicture] at rest: the picture of a thing whose box this is, its
-/// shadow round it.
-class ReadyImage extends StatelessWidget {
-  const ReadyImage(this.picture, {super.key, this.width, this.opacity});
+/// A paper piece at its place: its picture stretched over the box this is
+/// given, its shadow round it.
+class PieceImage extends StatelessWidget {
+  const PieceImage(this.image, {super.key, required this.shape, this.opacity});
 
-  final ReadyPicture picture;
-
-  /// How wide the thing is drawn; null: as wide as it was made.
-  final double? width;
+  final ui.Image? image;
+  final PieceShape shape;
   final Animation<double>? opacity;
 
   @override
-  Widget build(BuildContext context) {
-    final by = (width ?? picture.size.width) / picture.size.width;
-    final whole = Size(
-      picture.size.width + 2 * picture.margin,
-      picture.size.height + 2 * picture.margin,
+  Widget build(BuildContext context) => CustomSingleChildLayout(
+    delegate: _Round(shape),
+    child: RawImage(
+      image: image,
+      fit: BoxFit.fill,
+      opacity: opacity,
+      filterQuality: FilterQuality.medium,
+    ),
+  );
+}
+
+/// The picture's box round the piece's: larger by its margin, as stretched.
+class _Round extends SingleChildLayoutDelegate {
+  const _Round(this.shape);
+
+  final PieceShape shape;
+
+  Offset _margin(Size box) => Offset(
+    box.width * shape.margin / shape.size.width,
+    box.height * shape.margin / shape.size.height,
+  );
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final box = constraints.biggest;
+    final round = _margin(box);
+    return BoxConstraints.tight(
+      Size(box.width + 2 * round.dx, box.height + 2 * round.dy),
     );
-    return SizedBox(
-      width: picture.size.width * by,
-      height: picture.size.height * by,
-      child: OverflowBox(
-        maxWidth: double.infinity,
-        maxHeight: double.infinity,
-        child: RawImage(
-          image: picture.image,
-          width: whole.width * by,
-          height: whole.height * by,
-          fit: BoxFit.fill,
-          opacity: opacity,
-          filterQuality: FilterQuality.medium,
-        ),
-      ),
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => -_margin(size);
+
+  @override
+  bool shouldRelayout(_Round old) => old.shape != shape;
+}
+
+/// A piece read by itself, for a sign that is not one of a board's many.
+class PieceAsset extends StatefulWidget {
+  const PieceAsset({super.key, required this.shape, required this.name});
+
+  final PieceShape shape;
+  final String name;
+
+  @override
+  State<PieceAsset> createState() => _PieceAssetState();
+}
+
+class _PieceAssetState extends State<PieceAsset> {
+  ui.Image? _image;
+  PieceShape? _shape;
+  String? _wanted;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(PieceAsset old) {
+    super.didUpdateWidget(old);
+    _read();
+  }
+
+  Future<void> _read() async {
+    final shape = widget.shape;
+    final art = shape.art(context.skin.art, widget.name);
+    if (_wanted == art.path) return;
+    _wanted = art.path;
+    final image = await readPicture(
+      art,
+      createLocalImageConfiguration(context),
+    );
+    if (!mounted || _wanted != art.path) return image?.dispose();
+    final old = _image;
+    setState(() {
+      _image = image;
+      _shape = shape;
+    });
+    old?.dispose();
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      PieceImage(_image, shape: _shape ?? widget.shape);
+}
+
+/// The front of the viewer's own card: the portrait, and under it on paper the
+/// role's name and what the card tells them now. In the tree only while the
+/// card is open.
+class CardFront extends StatelessWidget {
+  const CardFront({
+    super.key,
+    required this.content,
+    required this.paper,
+    required this.shape,
+    required this.portrait,
+    required this.focus,
+  });
+
+  final FaceContent content;
+  final ui.Image paper;
+  final PieceShape shape;
+  final ui.Image? portrait;
+  final Alignment focus;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.skin.typography;
+    final first = content.pages.first;
+    final name = first.name ?? first.told?.heading;
+    final told = [
+      ?first.now,
+      if (first.told case final team?) team.spokenOnYou,
+      ?first.mates?.spoken,
+      ...first.notes,
+      for (final page in content.pages.skip(1)) ...page.lines,
+    ];
+    return LayoutBuilder(
+      builder: (context, room) {
+        final unit = room.maxWidth / shape.size.width;
+        final inside = Size(
+          room.maxWidth - 8 * unit,
+          room.maxHeight - 8 * unit,
+        );
+        return Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            PieceImage(paper, shape: shape),
+            Padding(
+              padding: EdgeInsets.all(4 * unit),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: RawImage(
+                      image: portrait,
+                      width: inside.width,
+                      fit: BoxFit.cover,
+                      alignment: focus,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: inside.height * 0.55,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Container(
+                        width: inside.width,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.sm,
+                          vertical: Space.xs,
+                        ),
+                        child: Text.rich(
+                          TextSpan(
+                            style: type.headline.copyWith(
+                              color: BoardPaper.ink,
+                            ),
+                            children: [
+                              if (name != null) TextSpan(text: name),
+                              for (final line in told)
+                                TextSpan(
+                                  text: '\n$line',
+                                  style: type.body.copyWith(
+                                    color: BoardPaper.ink,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
 /// A card on its way from the board to its player's hand and back: [open] is 0
 /// where it hangs at [rest], tilted, face down, and 1 where it is held up at
-/// [hand], straight, its face to the player. It is moved and turned as a
-/// picture; nothing is built or laid out again. It owns no clock of its own.
+/// [hand], straight, its face to the player. Both sides are laid out once at
+/// the size of [hand] and moved and turned as they are; nothing is built or
+/// laid out again on the way. It owns no clock of its own.
 class HandCard extends StatelessWidget {
   const HandCard({
     super.key,
     required this.open,
     required this.back,
     required this.face,
+    required this.sign,
+    required this.signAt,
     required this.rest,
     required this.hand,
     required this.tilt,
   });
 
   final Animation<double> open;
+  final Widget back;
 
-  /// Both sides, made at the size of [hand].
-  final ReadyPicture back;
-  final ReadyPicture face;
+  /// Null while the card is away: the face is nowhere then.
+  final Widget? face;
+
+  /// The name sign: over the card's foot while it hangs, under it once the
+  /// card comes forward.
+  final Widget sign;
 
   /// In the coordinates of the box this fills.
+  final Rect signAt;
   final Rect rest;
   final Rect hand;
   final double tilt;
@@ -80,7 +259,7 @@ class HandCard extends StatelessWidget {
   Widget build(BuildContext context) => Flow(
     delegate: _Way(this),
     clipBehavior: Clip.none,
-    children: [ReadyImage(back), ReadyImage(face)],
+    children: [back, sign, ?face],
   );
 }
 
@@ -91,20 +270,26 @@ class _Way extends FlowDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
-      BoxConstraints.tight(card.hand.size);
+      BoxConstraints.tight(i == 1 ? card.signAt.size : card.hand.size);
 
   @override
   void paintChildren(FlowPaintingContext context) {
+    final sign = Matrix4.translationValues(
+      card.signAt.left,
+      card.signAt.top,
+      0,
+    );
+    if (card.open.value > 0) context.paintChild(1, transform: sign);
     final open = card.open.value;
     final moved = HandCard._moves.transform(open);
     final turned = HandCard._turns.transform(open);
-    final shown = HandCard.shows(open);
+    final shown = HandCard.shows(open) && context.childCount > 2;
     final at = Offset.lerp(card.rest.center, card.hand.center, moved)!;
     final small = card.rest.width / card.hand.width;
     final scale = small + (1 - small) * moved;
     final angle = math.pi * (shown ? turned - 1 : turned);
     context.paintChild(
-      shown ? 1 : 0,
+      shown ? 2 : 0,
       transform: Matrix4.translationValues(at.dx, at.dy, 0)
         ..rotateZ(card.tilt * (1 - moved))
         ..multiply(
@@ -115,6 +300,7 @@ class _Way extends FlowDelegate {
         ..scaleByDouble(scale, scale, 1, 1)
         ..translateByDouble(-card.hand.width / 2, -card.hand.height / 2, 0, 1),
     );
+    if (card.open.value == 0) context.paintChild(1, transform: sign);
   }
 
   @override
@@ -122,8 +308,11 @@ class _Way extends FlowDelegate {
       old.card.open != card.open ||
       old.card.rest != card.rest ||
       old.card.hand != card.hand ||
+      old.card.signAt != card.signAt ||
       old.card.tilt != card.tilt;
 
   @override
-  bool shouldRelayout(_Way old) => old.card.hand.size != card.hand.size;
+  bool shouldRelayout(_Way old) =>
+      old.card.hand.size != card.hand.size ||
+      old.card.signAt.size != card.signAt.size;
 }

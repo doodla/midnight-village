@@ -114,10 +114,7 @@ class BoardPlaces {
       few ? 122.0 : widest / 0.76,
       step - nameHeight + 1,
     );
-    final cardWidth = math.min(
-      cardHeight * (cardHeight < 56 ? 1 : 0.8),
-      widest,
-    );
+    final cardWidth = math.min(math.max<double>(cardHeight * 0.8, 28), widest);
 
     final leftX = margin + cardWidth / 2 + 2;
     final rightX = width - margin - cardWidth / 2;
@@ -307,6 +304,11 @@ class BoardPlaces {
   /// How far a name sign lies up over the lower edge of its card.
   double get tuck => big ? 9 : 6;
 
+  /// The title's sign: its letters' size at the plain text size, and how far
+  /// from the screen's top it hangs.
+  double get titleSize => big ? 27 : 20;
+  double get titleTop => big ? 10 : 6;
+
   double get token => nameSize + tokenMore;
   double get signHeight => _signHeight(nameSize, nameLines);
 
@@ -361,16 +363,17 @@ class BoardPlaces {
     height: math.max(card.height * centerScale, leastTap),
   );
 
-  /// Where a card held up to its player stands, over the middle of the board.
+  /// Where a card held up to its player stands: its foot near the cloth's lower
+  /// edge, so the friends' names above it stay in sight.
   Rect get hand {
-    final scale = math.min(
-      (bottom - top) * 0.72 / card.height,
-      size.width * 0.56 / card.width,
-    );
-    return Rect.fromCenter(
-      center: Offset(size.width / 2, (top + bottom) / 2 - (big ? 30 : 14)),
-      width: card.width * scale,
-      height: card.height * scale,
+    final width = math.min(size.width * 0.56, (bottom - top) * 0.72 * 0.8);
+    final height = width / 0.8;
+    final foot = bottom - (big ? 13 : 6);
+    return Rect.fromLTWH(
+      (size.width - width) / 2,
+      foot - height,
+      width,
+      height,
     );
   }
 
