@@ -14,6 +14,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -208,6 +209,33 @@ class WhatAStoppedRunLeavesBehind(unittest.TestCase):
                 signal.signal(signal.SIGALRM, signal.SIG_DFL)
             self.assertEqual(stopped.exception.code, 128 + signal.SIGALRM)
             self.assertTrue(gone(self.wait_for(marker)))
+
+    def test_a_sigterm_while_a_run_is_starting_stops_it_too(self):
+        # 23 Dec 2026, red on GitHub: the run had started but its start had not returned,
+        # so nothing held it and it lived on
+        started = []
+        popen = subprocess.Popen
+
+        def signalled_before_it_returns(*args, **kwargs):
+            started.append(popen(*args, **kwargs))
+            os.kill(os.getpid(), signal.SIGALRM)
+            return started[0]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run = cases.Run("x", ["sleep", "300"], ".", "t")
+            old = signal.signal(signal.SIGALRM, replay.terminate)
+            try:
+                with mock.patch.object(
+                    replay.subprocess, "Popen", signalled_before_it_returns
+                ):
+                    with self.assertRaises(SystemExit) as stopped:
+                        replay.run_one(run, Path(tmp))
+                self.assertEqual(stopped.exception.code, 128 + signal.SIGALRM)
+                self.assertIsNotNone(started[0].poll(), "the run lives on")
+            finally:
+                signal.signal(signal.SIGALRM, old)
+                started[0].kill()
+                started[0].wait()
 
     def test_a_folder_of_a_replay_that_is_gone_is_stale_and_a_live_one_is_not(self):
         with tempfile.TemporaryDirectory() as tmp:

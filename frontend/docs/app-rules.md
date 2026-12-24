@@ -1,14 +1,13 @@
-# The app's rules, in full
+# The app's rules
 
-The long form of the rules that `frontend/CLAUDE.md` states in a line each, one sentence per
-line so two branches that add to different rules do not collide. `CLAUDE.md` is what every
-session reads; this page is for when you are about to touch the thing a rule is about.
-Each rule is in bold, whole: `just brief` quotes every bold phrase here to the screen and
-design-system builders, so a rule that is not bold is not quoted.
+Each rule is in bold, whole and on one line: `just brief` quotes every bold phrase here to whoever builds or
+reviews the app, so a rule that is not bold is not quoted. The rest of a bullet is for when you are about to
+touch the thing its rule is about.
 
 ## Requests: every tap's request goes through `playerRequest`
 
-- **Every request a player's tap makes goes through `playerRequest`** (`frontend/lib/core/requests/player_request.dart`), and the control that was tapped shows it:
+- **Every request a player's tap makes goes through `playerRequest`, and the tapped control shows it (`Pending`); a write outside it does not build**
+  (`frontend/lib/core/requests/player_request.dart`):
   `Pending` (`frontend/lib/design_system/primitives/pending.dart`) is busy in the frame of the tap, cannot be sent twice, stays busy until the screen it leads to is up
   (`settle`), and settles to done or to its lantern out with "Try again" (the same request).
 - The door is a compile-time rule: every write (the services' write methods, `AuthenticatedClient`'s post, patch and delete, the guest account) takes a `Door`,
@@ -28,7 +27,7 @@ design-system builders, so a rule that is not bold is not quoted.
 
 ## Waits: every place the app waits is `Waiting`
 
-- **Every place the app waits is `Waiting`** in the frame of the screen it waits for
+- **Every place the app waits is `Waiting`, in the frame of the screen it waits for; lost is the lantern out (`LostSign`), a refusal one quiet line (`Notice`)**
   (`OpeningWait`, `EndWaiting`):
   never a bare ground.
 - No sign for the first 300 ms (`Motion.signAfter`), then a lantern let down, lit and swinging (`HangingLantern`), no words;
@@ -40,7 +39,7 @@ design-system builders, so a rule that is not bold is not quoted.
 
 ## Main buttons: a screen's main action never sits silently disabled
 
-- **A screen's main action never sits silently disabled**
+- **A screen's main action never sits silently disabled: `.locked(onLockedTap:)`, `.waiting(reason:)`, or a label that says what to do**
   (owner, 23 November 2026: a dimmed "Deal to 5" and no word of why; widened after the review of the fix).
   `PrimaryButton` and `SecondaryButton` take no `onPressed` of null:
   a button that cannot act yet is `.locked(onLockedTap:)`
@@ -87,14 +86,15 @@ design-system builders, so a rule that is not bold is not quoted.
   `just web-smoke`, which needs `@vercel/routing-utils` from `just web-smoke-setup`), never by
   reading a `source` as a plain pattern.
 
-## The other rules in full
+## The other rules
 
-The rules `frontend/CLAUDE.md` gives in one line, whole.
-
-- **Taps change what others can see at once, never on the response.** All taps go
-  through the one `Outbox`; a choose is never sent twice for a turn; a taken choose's answer
-  carries the results (the board opens one by itself, once), and `/me/` is re-read only when a turn follows. A phone with nothing to
-  choose sends no choose at all; its board has no button.
+- **The server decides: screens show what `/me/` says; `screenFor` is the one server-state to screen table; the only local inputs are `LocalSteps`.**
+- **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
+- **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
+- **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
+- **Taps change what others can see at once, never on the response, through the one `Outbox`; a choose is never sent twice for a turn.**
+  A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
+  when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**
   The library is `copy.dart`, one part file per screen's words (`vote_copy.dart`, `table_copy.dart`, ...);
   read them all on one page with `just copy-page` at the repo root; `just check` fails a key name that does not exist;
@@ -104,14 +104,13 @@ The rules `frontend/CLAUDE.md` gives in one line, whole.
   **No uppercase micro-labels.**
   **One amber fill per screen; a selection is lift plus outline, never amber.**
   The owner's type choice, 23 November 2026 (`docs/design/type-audit.md`); 08's "Ready to vote" is its one amber fill, the owner's choice of the same day.
-- One look, two dresses, in full: "The dress" above, and `frontend/lib/design_system/README.md`.
 - **Values from the skin: build screens from `frontend/lib/design_system/primitives`, read `context.skin`, `context.ground`, `Space`, `Motion`; no literals.**
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
 - **Secrets are held, not tapped (`HoldToReveal`, `HeldFace`); nothing vibrates on a card** (owner, 23 November 2026).
   Art for secrets is precached at start so a reveal fetches nothing.
   "My night" on 08 is held too, and shows on the board, from its top, only while held.
-- **Information a player asks for opens as a sheet from the bottom edge** (`showSkinSheet`),
+- **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,
   the same place whatever was tapped, closed by its button, the scrim or Back; never a popover
   at the touch point, and opened from a context under the screen's `ScreenFrame` (asserted), so it is dressed and lit as its screen is
   (`frontend/lib/design_system/README.md`, "Where information a player asks for appears").

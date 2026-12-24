@@ -49,7 +49,7 @@ the two waits.
 | `DB_SSLMODE` | optional, default `require` |
 | `ONUW_TIMER_QUEUE_TOPIC` | optional, default `onuw-timers` |
 | `CRON_SECRET` | the timer sweep's secret (`Authorization: Bearer ...`); unset = the sweep refuses everything |
-| `FIELD_REPORT_KEY` | optional: the owner's key to the phones' speed report (`GET /api/observe/report/`, header `X-Field-Report-Key`, sent by `just field-report` from the same variable on the owner's machine); unset = the report answers 404 to everyone (the summaries are still kept). Not set today |
+| `FIELD_REPORT_KEY` | optional: the owner's key to the phones' speed report (`GET /api/observe/report/`, header `X-Field-Report-Key`, sent by `just field-report` from the same variable on the owner's machine); unset = the report answers 404 to everyone (the summaries are still kept) |
 
 No server secret lives in the repo. `DEBUG` is off (`backend/config/settings/vercel.py`), so the
 harness endpoints answer 403.
@@ -92,7 +92,6 @@ is exactly one valid address; anything else shares one allowance, so a made-up h
 buys nothing. An IPv6 caller is counted by network (/64). The count lives in each server
 instance's own memory, so under load the real ceiling is the allowance times the number
 of instances: good enough for its job, and no shared store is needed.
-
 
 ## The app (web and Android)
 
@@ -237,8 +236,8 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   cores, memory, renderer, `isolated` and `fallback`, and how often it froze or its page died mid-game.
 - **Reading them is the owner's only**: a summary sent mid-game says which screens and controls one phone used, which
   can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
-  `FIELD_REPORT_KEY` (an environment variable, not set today: the report is closed to everyone and the summaries are
-  kept). With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
+  `FIELD_REPORT_KEY` (an environment variable; unset, the report is closed to everyone and the summaries are kept).
+  With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
   last summaries merged; its options and parts: `backend/apps/observe/README.md`.
   `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
   to anyone without an account.
@@ -247,41 +246,29 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
 
 ## Deploy-safe changes
 
-The previous code serves while `migrate` runs on every deploy (every deployment of `main` builds and migrates the shared database). Checked by tests and `just check`, not by habit:
-- **Migrations are frozen once pushed.** Every push migrates the live database;
-  to change the schema again, add a NEW migration, never edit a pushed one.
-  `just check` runs `makemigrations --check --dry-run` (a model change without its migration fails the gate and CI).
-- **No application code in a migration** (no `from apps...`): copy what it needs, frozen. `backend/tests/test_migration_rules.py` scans every migration file.
-- **`SET LOCAL lock_timeout = '5s'` is the first operation** of every migration from 0010 on (same test), so an ALTER that cannot get its lock fails the build
-  instead of blocking the live site behind it.
-- **Every new NOT NULL column has a `db_default`** (and a Python `default`), because the old code's INSERTs omit it.
-  A backfill touches only what it must (finished tables stay blank) and new code treats a blank value as "not backfilled yet"
-  (a blank token is filled at the deal).
-- **A column is removed in two pushes.** The previous code's model still has the field, so every INSERT it makes names the column:
-  drop it in one push and those INSERTs fail from the migration until the new build is promoted (every join, for `LobbyMember`).
-  Push 1: take the field out of the model with `SeparateDatabaseAndState` (state only) and give the column a database default, so both builds can write
-  (`backend/apps/core/migrations/0011_lobbymember_is_ready_left_to_the_database.py` is the pattern, with its test).
-  Push 2, once push 1 is live: drop the column
-  (`backend/apps/core/migrations/0012_lobbymember_drop_is_ready.py`, database only, with its test and a frozen INSERT in push 1's shape).
-  After push 2 a build from before push 1 can neither read nor write that table
-  (its model still selects the column, so every lobby page fails, not only a join):
-  roll forward instead. The rollback floor is code: `FLOOR` in `tool/promote_live.py` (today #81, where `is_ready`
-  left the model); the release job refuses to put anything older on a live branch.
-- **The previous build is run against the new schema, on every pull request with a migration.** `just previous-build-check`
-  (`tool/previous_build_check.sh`, a step of GitHub's "Backend Checks") checks out main, puts this change's migrations in it, builds a database from them and
-  runs main's own tests on it. A migration the serving build cannot live with fails there
-  (dropping `is_ready` in one push fails with "column is_ready does not exist" in every test that seats a player).
-  It covers one step back, which is what a deploy does;
-  a rollback further back is a decision, not a check.
-- **A migration that moves or fills data gains a case in the migration test**
-  (that the previous build can still read and write is the previous-build check's job, above; no new frozen INSERT is needed for it).
-  `backend/tests/test_migrations.py` (marker `migration`) applies the REAL migrations (the rest of the suite uses `--nomigrations`, where these tests skip), seeds
-  old-shape rows through the historical models, migrates forward, asserts, runs the old code's INSERTs (`backend/tests/old_code.py`, never add columns to them), then
-  back and forward again. `just test` runs it as a second pass (`just test-migrations`, about 5 s);
-  CI runs `just test`.
-- **A new socket event type reaches instances that have no handler:** consumers extend `core.consumers.TolerantJsonWebsocketConsumer`, which logs an unknown
-  type at WARNING and drops it
-  (and raises when `ONUW_STRICT_SOCKET_EVENTS` is true: test, development and harness settings, so a misspelled type in new code still fails the suite).
-- **Rolling back past practice players** (code without `backend/apps/core/practice.py`) while practice tables exist:
-  the old handover and owner-leaving code does not skip them, so it could hand a table to a practice account (and the old app would show them as people).
-  Before such a rollback, close those tables (every `LobbyMember` whose username starts with `practice-`).
+The previous build serves while `migrate` runs on the one live database, on every deploy of the server.
+
+- **Migrations are frozen once pushed.** To change the schema again, add a NEW migration; never edit a pushed one.
+  (A model change without its migration fails `just check`.)
+- **No application code in a migration** (no `from apps...`): copy what it needs, frozen (`backend/tests/test_migration_rules.py`).
+- **`SET LOCAL lock_timeout = '5s'` is the first operation** of every migration (same test): an ALTER that cannot get
+  its lock fails the build instead of blocking the live site behind it.
+- **Every new NOT NULL column has a `db_default`** (and a Python `default`): the old code's INSERTs omit it.
+  A backfill touches only what it must (finished tables stay blank), and new code treats a blank value as "not backfilled yet".
+- **A column is removed in two pushes**, because every INSERT of the previous code's model names it.
+  Push 1: take the field out of the model with `SeparateDatabaseAndState` (state only) and give the column a database default
+  (the pattern, with its test: `backend/apps/core/migrations/0011_lobbymember_is_ready_left_to_the_database.py`).
+  Push 2, once push 1 is live: drop the column, database only
+  (`backend/apps/core/migrations/0012_lobbymember_drop_is_ready.py`, with a frozen INSERT in push 1's shape).
+  After push 2 a build from before push 1 can neither read nor write that table: raise the rollback floor, `FLOOR` in
+  `tool/promote_live.py`, below which the release job puts nothing on a live branch.
+- **The previous build is run against the new schema** on every pull request with a migration: `just previous-build-check`
+  runs main's own tests on a database with this change's migrations. It covers one step back, which is what a deploy
+  does; a rollback further back is a decision, not a check.
+- **A migration that moves or fills data gains a case in `backend/tests/test_migrations.py`** (`just test-migrations`, about 5 s):
+  old-shape rows seeded through the historical models, migrated forward, asserted, the old code's INSERTs run
+  (`backend/tests/old_code.py`: never add columns to them), then back and forward again.
+- **A new socket event type reaches instances that have no handler:** consumers extend `core.consumers.TolerantJsonWebsocketConsumer`,
+  which drops an unknown type with a warning (and raises in tests, so a misspelled type still fails).
+- **Rolling back past practice players** (code without `backend/apps/core/practice.py`): first close every table with a
+  `LobbyMember` whose username starts with `practice-`, or the old code could hand a table to one.

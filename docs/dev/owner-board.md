@@ -46,7 +46,4 @@ The lead pastes them under "This week" once a week.
 
 ## The older board
 
-https://claude.ai/artifact/K5KpLD8VjvzBbYr5VjiBJK is kept. It shows one line pointing to the
-live board and is never updated. It was driven by a database (items, answers, decisions);
-nothing in this repository reads that database now, so its update instructions are gone.
-Its page source and art stay as they were in `docs/dev/owner-board/`.
+https://claude.ai/artifact/K5KpLD8VjvzBbYr5VjiBJK only points to the live board and is never updated.

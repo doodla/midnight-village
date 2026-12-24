@@ -89,7 +89,7 @@ void main() {
         reason:
             'a main button that cannot act is PrimaryButton.locked (a tap '
             'leads to the fix), .waiting (a change on its way) or says what to '
-            'do and does it (frontend/CLAUDE.md, "The app\'s rules")',
+            'do and does it (frontend/docs/app-rules.md, "Main buttons")',
       );
     });
 

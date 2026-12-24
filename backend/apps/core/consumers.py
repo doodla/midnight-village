@@ -3,6 +3,8 @@
 import asyncio
 import contextlib
 import logging
+from collections.abc import Awaitable, Callable
+from functools import partial
 
 from django.conf import settings
 
@@ -14,6 +16,8 @@ from . import frames
 from .serializers import without_usernames
 
 logger = logging.getLogger(__name__)
+
+TidyStep = Callable[[], Awaitable[None]]
 
 
 class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
@@ -29,7 +33,59 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     A frame the phone sent (``websocket.receive``) is handled inside
     ``frames.received``: any database write it makes is refused (principle 7).
+
+    However the connection ends (the phone leaves, an error, a cancelled task),
+    ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
+    leaves, so ``__call__``, which every ending passes, sees to the others.
     """
+
+    _tidying: asyncio.Future[None] | None = None
+    _heartbeat_task: asyncio.Future[None] | None = None
+
+    def tidy_steps(self) -> list[TidyStep]:
+        """What undoes this connection, in order. Each step may find nothing to undo
+        (a connection can end before it is let in), and one that fails is logged and
+        does not stop the next."""
+        return []
+
+    async def __call__(self, scope, receive, send):
+        try:
+            return await super().__call__(scope, receive, send)
+        finally:
+            await self._tidied()
+
+    async def disconnect(self, code):
+        await self._tidied()
+
+    async def _tidied(self) -> None:
+        """Return once this connection is tidied up: begun by the first caller, and
+        finished even if the caller is cancelled meanwhile (it is told afterwards)."""
+        if self._tidying is None:
+            self._tidying = asyncio.ensure_future(self._tidy())
+        cancelled = None
+        while not self._tidying.done():
+            try:
+                await asyncio.shield(self._tidying)
+            except asyncio.CancelledError as error:
+                cancelled = error
+        if cancelled is not None:
+            raise cancelled
+
+    async def _tidy(self) -> None:
+        for step in self.tidy_steps():
+            try:
+                await step()
+            except Exception:
+                logger.exception("Tidying up after a %s failed", type(self).__name__)
+
+    async def _leave_group(self, group: str) -> None:
+        await self.channel_layer.group_discard(group, self.channel_name)
+
+    async def _stop_heartbeat(self) -> None:
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._heartbeat_task
 
     async def dispatch(self, message):
         if getattr(self, get_handler_name(message), None) is None:
@@ -49,6 +105,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
 
     # The lobby's ``rev`` for the next beat frame (None until read).
     _rev: int | None = None
+    # Set before the row is written: a connection that ends meanwhile takes it out.
+    _presence_counted = False
 
     async def connect(self):
         self.lobby_code = self.scope["url_route"]["kwargs"]["code"]
@@ -80,8 +138,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
 
         # Presence, for host handover only (never broadcast). Counted after
         # accept; a rejected connection is never counted.
-        await self._count_connection(True)
         self._presence_counted = True
+        await self._count_connection(True)
 
         # The first beat at once: the phone learns the pace (and the table's
         # ``rev``) from the start, so the first interval is watched too.
@@ -90,21 +148,14 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
             presence.heartbeat_loop(self._send_beat, self._beat_db)
         )
 
-    async def disconnect(self, code):
-        # Leave lobby group
-        if self.channel_layer is not None and hasattr(self, "lobby_group_name"):
-            await self.channel_layer.group_discard(
-                self.lobby_group_name,
-                self.channel_name,
-            )
-        task = getattr(self, "_heartbeat_task", None)
-        if task is not None:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-        if getattr(self, "_presence_counted", False):
-            self._presence_counted = False
-            await self._count_connection(False)
+    def tidy_steps(self) -> list[TidyStep]:
+        steps: list[TidyStep] = []
+        if hasattr(self, "lobby_group_name") and self.channel_layer is not None:
+            steps.append(partial(self._leave_group, self.lobby_group_name))
+        steps.append(self._stop_heartbeat)
+        if self._presence_counted:
+            steps.append(partial(self._count_connection, False))
+        return steps
 
     async def receive_json(self, content, **kwargs):
         """Reject client-sent messages — lobby actions go through HTTP API."""

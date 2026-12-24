@@ -9,18 +9,15 @@ tool/bootstrap_container.sh
 ```
 
 It installs the tools below, starts Postgres, sets its password and runs `tool/setup_env.sh`
-(about three minutes; safe to run again). Without it a fresh container cannot build or test
-the app, and the commit gate refuses any commit that needs the frontend checks. The cloud
-environment's setup script does not set up this repository. At every session start
-`.claude/hooks/session-start.sh` starts Postgres if it is installed and down.
+(about three minutes; safe to run again). The cloud environment's own setup script does not set up this
+repository.
 
 ## Tools (what the command installs)
 
 - `just`: `uv tool install rust-just`.
 - Flutter: `tool/flutter_shim.sh`.
-- Postgres 16 with user and password `postgres`/`postgres` (the image has Postgres; the
-  password is set by the command). After a container restart it is down: the session-start
-  hook starts it, or `service postgresql start`.
+- Postgres 16 with user and password `postgres`/`postgres`. After a container restart it is down: the
+  session-start hook starts it, or `service postgresql start`.
 - `java` only to run the TLA+ models (`docs/dev/models/`; TLC is not in the repository).
 
 ## Each checkout or worktree
@@ -30,10 +27,8 @@ tool/setup_env.sh <db_name>
 ```
 
 It starts Postgres, writes `backend/.env` from `backend/.env.example` (or fixes the existing
-one) with that `DB_NAME` and without `DJANGO_SETTINGS_MODULE`, turns on the commit gate
-(`.claude/hooks/session-start.sh`: `core.hooksPath` = `.claude/hooks/git`, shared by every
-worktree of the clone; the same script runs at the start of every Claude session), then runs
-`just install` in `backend/` and `flutter pub get` in `frontend/`.
+one) with that `DB_NAME`, turns on the commit gate, then runs `just install` in `backend/` and
+`flutter pub get` in `frontend/`.
 
 - **A worktree needs no setup to check and test**: `just check` uses the tools in `uv.lock`
   (`uv run --group lint`), and the recipes that use the database write a missing

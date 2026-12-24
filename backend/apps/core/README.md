@@ -13,9 +13,10 @@ durable timers: the parts any game uses. What each request and event carries:
 | `lobbies.py` | joins, play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
 | `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
+| `consumers.py` | the lobby's socket, and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`) |
 | `presence.py`, `online.py` | socket rows with heartbeats; the players-at-tables count |
 | `timers.py`, `queue_worker.py` | durable timers (`ScheduledTimer`) and the Vercel Queues subscriber |
-| `effects.py`, `channel_layer.py` | after-commit sends, one batch per call |
+| `effects.py`, `channel_layer.py` | after-commit sends, one batch per call; a read timeout longer than the listener's wait, so a quiet connection stays open |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
 | `parsers.py`, `frames.py`, `server_timing.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the deep health check |
@@ -35,6 +36,9 @@ durable timers: the parts any game uses. What each request and event carries:
   Schedule after commit. Every due and freshness comparison uses the database clock (`Now()`).
 - **Under the memory timer backend run one process** (dev, tests, harness): its timers are
   threads.
+- **What a socket leaves while open is undone in `tidy_steps`**, never in `disconnect`, which only
+  a phone that leaves reaches: every ending runs the steps, once, and one that fails does not
+  stop the next (`backend/tests/onuw/test_sockets_tidy_up.py`).
 - **A socket writes nothing while it handles a phone's frame** (`frames.py`): actions are HTTP.
 - **The live `Server-Timing` header says only the connection time and a rounded total**:
   round-trip and message counts can depend on other players' hidden moves
