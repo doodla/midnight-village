@@ -8,6 +8,7 @@ import 'package:midnight_village/core/router/back_policy.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/haptics.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/foot_row.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
@@ -157,6 +158,15 @@ void main() {
           final leave = find.text(CommonCopy.leave).hitTestable();
           final word = tester.getRect(leave);
           expect(word.left, greaterThan(phone.width / 2), reason: who);
+          final art = find.descendant(
+            of: _cog,
+            matching: find.byType(ArtPicture),
+          );
+          expect(
+            phone.width - word.right,
+            closeTo(tester.getRect(art).left, 0.6),
+            reason: 'Leave as far from the side as the cog, $who',
+          );
           expect(word.bottom, greaterThan(tester.getRect(_cog).top));
           for (final button in _buttons(tester)) {
             expect(word.overlaps(button), isFalse, reason: 'Leave, $who');

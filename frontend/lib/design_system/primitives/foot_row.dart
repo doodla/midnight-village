@@ -25,6 +25,10 @@ class FootRow extends StatelessWidget {
   /// From the phone's side to what stands in a corner.
   static const edge = Space.sm;
 
+  /// What a corner's target keeps clear round what is drawn in it, so the
+  /// opener and [aside]'s words are as far from the phone's side.
+  static const clear = Space.xs;
+
   /// Between the button and what stands at either side of it.
   static const apart = Space.lg;
 
@@ -56,7 +60,11 @@ class FootRow extends StatelessWidget {
             null => const SizedBox.shrink(),
             final aside => Padding(
               padding: const EdgeInsets.only(left: apart),
-              child: Center(heightFactor: 1, child: aside),
+              child: Align(
+                alignment: Alignment.centerRight,
+                heightFactor: 1,
+                child: aside,
+              ),
             ),
           },
         ),

@@ -155,6 +155,8 @@ class _JoinFoot extends StatelessWidget {
     final online = this.online;
     final won = lastWon;
     final stats = link == null;
+    // Alone under the button they stand in its middle.
+    final align = onGetApp == null ? TextAlign.center : null;
     // The target's side padding overhangs the column, so the words end on
     // its edge; the 48 px target stays whole.
     final getApp = onGetApp == null
@@ -173,6 +175,7 @@ class _JoinFoot extends StatelessWidget {
             child: FitWords(
               JoinCopy.online.fill({'n': online ?? 0}),
               style: style,
+              textAlign: align,
             ),
           )
         : null;
@@ -205,6 +208,7 @@ class _JoinFoot extends StatelessWidget {
             child: FitWords(
               won ?? false ? JoinCopy.lastWon : JoinCopy.lastLost,
               style: style,
+              textAlign: align,
             ),
           ),
       ],

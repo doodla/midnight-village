@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 
@@ -64,6 +65,27 @@ void main() {
       lessThan(_of(tester, JoinCopy.online.fill({'n': 23})).top),
     );
   });
+
+  for (final text in [1.0, 2.0]) {
+    testWidgets('the numbers stand in the middle, under the button (text '
+        'x$text)', (tester) async {
+      _phoneOf(tester, text: text);
+      await pumpJoinClosed(tester);
+      final line = find.text(JoinCopy.online.fill({'n': 23}));
+      final words = tester
+          .renderObject<RenderParagraph>(
+            find.descendant(of: line, matching: find.byType(RichText)),
+          )
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 99),
+          );
+      final middle = (words.first.left + words.first.right) / 2;
+      expect(
+        tester.getTopLeft(line).dx + middle,
+        closeTo(_of(tester, JoinCopy.startTable).center.dx, 1),
+      );
+    });
+  }
 
   for (final text in [1.0, 1.6]) {
     testWidgets('with the keyboard up (text x$text) the name field and '

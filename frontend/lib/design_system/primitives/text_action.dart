@@ -7,6 +7,7 @@ import '../skin/dress.dart';
 import '../skin/skin.dart';
 import 'busy_glow.dart';
 import 'fit_line.dart';
+import 'foot_row.dart';
 
 /// A quiet action said in words: its label in the small button type and
 /// the ground's text colour, underlined, with no fill and no outline, so it
@@ -36,7 +37,8 @@ class TextAction extends StatefulWidget {
   /// "N at tables"): the lede's size and face, the ground's quiet ink.
   final bool quiet;
 
-  /// No room kept beside the words: in the corner of a foot (`FootRow.aside`).
+  /// In the corner of a foot (`FootRow.aside`): the words end
+  /// [FootRow.clear] from the target's right edge, with no other room kept.
   final bool snug;
 
   /// The smallest touch target, both ways: the sweep's 48 for everything a
@@ -88,10 +90,13 @@ class _TextActionState extends State<TextAction> {
               minHeight: TextAction.minTap,
             ),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: widget.snug ? 0 : Space.sm,
-              ),
-              child: Center(
+              padding: widget.snug
+                  ? const EdgeInsets.only(right: FootRow.clear)
+                  : const EdgeInsets.symmetric(horizontal: Space.sm),
+              child: Align(
+                alignment: widget.snug
+                    ? Alignment.centerRight
+                    : Alignment.center,
                 widthFactor: 1,
                 child: FadeTransition(
                   opacity: press.drive(

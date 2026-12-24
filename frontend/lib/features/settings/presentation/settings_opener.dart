@@ -4,6 +4,7 @@ import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/press.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/art_picture.dart';
+import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/skin/skin.dart';
 
 /// What opens this phone's settings, and closes them: a worn iron cog on a
@@ -35,7 +36,7 @@ class SettingsOpener extends StatelessWidget {
       child: SizedBox.square(
         dimension: side,
         child: Padding(
-          padding: const EdgeInsets.all(Space.xs),
+          padding: const EdgeInsets.all(FootRow.clear),
           child: ArtPicture(context.skin.art.cog),
         ),
       ),
