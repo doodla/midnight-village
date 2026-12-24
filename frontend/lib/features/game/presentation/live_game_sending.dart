@@ -84,6 +84,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       id: tap.id,
       request: tap.request,
       timing: _timing,
+      before: before,
       unanswered: before == null
           ? const []
           : [...before.unanswered, before.request],

@@ -200,6 +200,49 @@ void main() {
     });
   }
 
+  test('the ack of a player with no night results is not counted: any read '
+      'would show it stored', () async {
+    final setup = await phone('me_discussion_choose_villager');
+    setup.failPost('/night-results/seen/');
+    await setup.notifier.acknowledgeNightResults();
+    expect(setup.lastBody('/night-results/seen/'), {'seen': 0});
+    expect(setup.game.tapOf(OutboxLane.ack), TapState.lost);
+    await setup.notifier.refresh();
+    await online(setup);
+    expect(recorder.said, isEmpty);
+  });
+
+  for (final (name, again) in [
+    (
+      'the same pick tapped again',
+      (LiveGameSetup s) => s.notifier.pickVote(29),
+    ),
+    ('the vote given to it', (LiveGameSetup s) => s.notifier.lockVote(29)),
+  ]) {
+    test('a lost pick going again, and $name: one vote, so one loss and one '
+        'landing', () async {
+      final setup = await phone('me_voting_unpicked');
+      setup.failPost('/vote/');
+      await setup.notifier.pickVote(29);
+      final posts = hold(setup, '/vote/');
+      setup.networkBack();
+      await setup.settle();
+      expect(setup.game.tapOf(OutboxLane.vote), TapState.sending);
+      expect(await again(setup), const Queued());
+      posts.lose();
+      setup.http.stopHolding(
+        method: 'POST',
+        path: '/onuw/games/${setup.gameId}/vote/',
+      );
+      await online(setup);
+      expect(setup.game.tapOf(OutboxLane.vote), TapState.lost);
+      expect(recorder.said, ['lost vote']);
+      setup.answerPost('/vote/', 'game/vote_locked');
+      await online(setup);
+      expect(recorder.said, ['lost vote', 'landed vote']);
+    });
+  }
+
   test('two copies of a lost tap answered as taken: one landing', () async {
     final setup = await lost(_taps[PlayerTap.vote]!);
     final posts = hold(setup, '/vote/');
@@ -250,6 +293,22 @@ void main() {
     await online(setup);
     expect(setup.game.server.phase.name, 'voting');
     expect(recorder.said, ['lost ready']);
+  });
+
+  test('a lost choose whose night ends without it is one loss and no '
+      'landing', () async {
+    final setup = await lost(_taps[PlayerTap.choose]!);
+    setup.answerMe(
+      withValues(recordedMe('me_discussion_choose_robber'), {
+        'game_id': setup.gameId,
+        'player_id': setup.game.server.playerId,
+        'night_results': <Map<String, dynamic>>[],
+      }),
+    );
+    await setup.notifier.refresh();
+    await online(setup);
+    expect(setup.game.server.phase.name, 'discussion');
+    expect(recorder.said, ['lost choose']);
   });
 
   test('nor is the 409 that says so', () async {

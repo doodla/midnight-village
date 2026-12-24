@@ -15,17 +15,29 @@ class TapSending extends Resending<StageReply, TapOutcome> {
     required super.onAnswer,
     required super.onLost,
     required super.onStuck,
+    TapSending? before,
     this.unanswered = const [],
-  }) : super(
-         counted: CountedTap(switch (request) {
-           ChooseRequest() => PlayerTap.choose,
-           VoteRequest() => PlayerTap.vote,
-           ReadyRequest() => PlayerTap.ready,
-           // Nobody is told of a lost ack: it counts when another tap of the
-           // same line would say "Not sent.".
-           AckRequest() => PlayerTap.ack,
-         }),
-       );
+  }) : super(counted: _countedOf(request, before));
+
+  /// What [request] counts as when it is lost, in the place of [before].
+  static CountedTap? _countedOf(StageRequest request, TapSending? before) =>
+      switch (request) {
+        ChooseRequest() => CountedTap(PlayerTap.choose),
+        // A stored pick counts at the reveal, given or not: a pick and the
+        // vote for the same name are one vote, lost or landed once.
+        VoteRequest(:final stage, :final targetId) => switch (before) {
+          TapSending(request: final VoteRequest older, :final counted)
+              when older.stage == stage && older.targetId == targetId =>
+            counted,
+          _ => CountedTap(PlayerTap.vote),
+        },
+        ReadyRequest() => CountedTap(PlayerTap.ready),
+        // With no results to have seen, every read would show it stored.
+        AckRequest(seen: 0) => null,
+        // Nobody is told of a lost ack: it counts when another tap of the
+        // same line would say "Not sent.".
+        AckRequest() => CountedTap(PlayerTap.ack),
+      };
 
   final int id;
   final StageRequest request;

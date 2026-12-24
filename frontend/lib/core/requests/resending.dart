@@ -6,8 +6,7 @@ import '../healing/healing.dart';
 import '../perf/perf.dart';
 
 /// One tap in the count of lost taps ([PerfRecorder.tapLost]): one loss at
-/// most, and one landing at most, only after its loss. A tap that goes on in
-/// another [Resending] ("Try again") takes its [CountedTap] with it.
+/// most, and one landing at most, only after its loss.
 class CountedTap {
   CountedTap(this.kind);
 
@@ -64,7 +63,7 @@ abstract class Resending<R, O> {
 
   final void Function() _onStuck;
 
-  /// Null: its loss is not counted (the server knows no such kind).
+  /// Null: its loss is not counted.
   @protected
   final CountedTap? counted;
 
