@@ -74,11 +74,6 @@ class SliceArt {
   /// The size at rest: the file's own, in logical pixels.
   Size get natural => pixels / pixelsPerPoint;
 
-  /// The same piece cut another way: a banner that takes a third line is cut
-  /// with [bannerTall], a middle that stretches in height too, the ends staying
-  /// as they are.
-  SliceArt withSlice(Rect slice) => SliceArt(piece, slice, pixelsPerPoint);
-
   /// The swallowtail banner is 128 tall; its three pieces (an end, a middle
   /// that stretches with the words, an end) run the full height.
   static const banner = SliceArt(
@@ -141,15 +136,5 @@ class EndArt {
     EndPiece.seal,
     EndPiece.ribbon,
     EndPiece.cobbles,
-  ];
-
-  /// The crows, in the order of the files.
-  static const crows = [
-    EndPiece.crow1,
-    EndPiece.crow2,
-    EndPiece.crow3,
-    EndPiece.crow4,
-    EndPiece.crow5,
-    EndPiece.crow6,
   ];
 }

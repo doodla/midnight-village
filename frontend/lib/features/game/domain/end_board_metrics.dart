@@ -43,10 +43,8 @@ abstract final class EndMetrics {
   /// foot and this edge, so the face shows whole above it.
   static const cardFoot = 10.0;
 
-  /// The strip is a tab as wide as its words and this, its foot this far up
-  /// from the card's.
+  /// The strip is a tab as wide as its words and this.
   static const stripPad = 10.0;
-  static const stripUp = 1.0;
   static const nameRoom = 20.0;
   static const roleRoom = 18.0;
 

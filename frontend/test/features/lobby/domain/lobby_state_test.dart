@@ -192,23 +192,5 @@ void main() {
     test('alone at a new table: three players needed', () {
       expect(DealState.of(at('created_with_defaults')), isA<NeedPlayers>());
     });
-
-    test('a chip\'s cards are the server\'s preview, for that chip only', () {
-      final lobby = at('detail_deck_chaos_4');
-      expect(lobby.chipCards, isNotNull);
-      expect(
-        lobby.chipCards!.values.fold(0, (a, b) => a + b),
-        lobby.deal!.have,
-      );
-      // A chip changed here and not answered yet: no cards of another chip.
-      final pending = lobby.copyWith(
-        table: lobby.table.merged({'deck_chip': 'simple'}),
-      );
-      expect(pending.chipCards, isNull);
-    });
-
-    test('a custom deck has no chip cards', () {
-      expect(at('detail_custom_deck_ok').chipCards, isNull);
-    });
   });
 }

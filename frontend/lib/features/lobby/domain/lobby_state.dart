@@ -114,9 +114,6 @@ class DealReadiness {
   final int have;
   final int? seats;
 
-  /// The deck holds the cards the deal needs (the server's two numbers).
-  bool get deckFits => have == need;
-
   @override
   bool operator ==(Object other) =>
       other is DealReadiness &&
@@ -184,11 +181,6 @@ abstract class LobbyState with _$LobbyState {
     /// (`LobbyNotifier.dealRefusal`), until the next deal or "Try again".
     /// Frontend only.
     String? dealRefused,
-
-    /// The chip the body's [deckPreview] is the deck of (its own
-    /// `deck_chip`), so a chip tapped and not answered yet never shows
-    /// another chip's cards. Frontend only.
-    DeckChip? deckPreviewChip,
 
     /// Set when the server says the table no longer exists (its last member
     /// left). The screen says so and goes home. Frontend only.
@@ -286,9 +278,6 @@ abstract class LobbyState with _$LobbyState {
       originalHostId: json['original_host_id'] as int,
       isActingHost: json['is_acting_host'] as bool,
       deckPreview: preview?.map((k, v) => MapEntry(k, v as int)),
-      deckPreviewChip: preview != null && settings['deck_chip'] != null
-          ? DeckChip.fromServer(settings['deck_chip'])
-          : null,
       deal: DealReadiness.fromJson(deal),
       // A server from before these keys sends neither (a deploy in flight).
       deckCards: _counts(json['deck_cards']),
@@ -414,19 +403,4 @@ extension TableCards on LobbyState {
   int get pickedCards => _autoDeckPending && cardsNeeded != null
       ? cardsNeeded!
       : tableCards.values.fold(0, (a, b) => a + b);
-}
-
-/// The cards a chip's deck holds now, face up (02's strip, 03's chips
-/// view, where "Edit" starts): the server's `deck_preview` for the chip the
-/// table shows. Null for a custom deck, or a count with no automatic deck.
-extension ChipCards on LobbyState {
-  Map<RoleId, int>? get chipCards {
-    final preview = deckPreview;
-    if (!table.autoDeck || preview == null) return null;
-    if (deckPreviewChip != table.deckChip) return null;
-    return {
-      for (final MapEntry(:key, :value) in preview.entries)
-        if (RoleId.fromServer(key) case final role? when value > 0) role: value,
-    };
-  }
 }
