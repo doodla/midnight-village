@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import threading
+import time
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -119,7 +121,34 @@ def test_as_the_live_server_runs_one_row_and_no_connection_left_open() -> None:
     assert _counted() == {"request_failed": 1}
     (used,) = seen
     assert used is not connections["default"], "another thread's"
+    for thread in threading.enumerate():
+        if thread.name == "count-a-failure":
+            thread.join(5)
     assert used.connection is None, "left open"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_count_that_hangs_holds_no_answer_and_piles_up_no_threads() -> None:
+    let_go, started = threading.Event(), []
+
+    def hangs(word: str) -> None:
+        started.append(word)
+        let_go.wait(10)
+
+    try:
+        with patch.object(counts, "add", hangs):
+            for _ in range(counts.AT_ONCE + 3):
+                before = time.monotonic()
+                assert _ask(RuntimeError()) == 500
+                assert time.monotonic() - before < 0.9
+            assert len(started) == counts.AT_ONCE
+    finally:
+        let_go.set()
+    for thread in threading.enumerate():
+        if thread.name == "count-a-failure":
+            thread.join(5)
+    assert _ask(RuntimeError()) == 500
+    assert _counted() == {"request_failed": 1}, "once they end it counts again"
 
 
 @pytest.mark.django_db

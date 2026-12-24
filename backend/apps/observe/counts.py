@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 from datetime import timedelta
 from typing import Any
 
@@ -23,6 +24,9 @@ from .vocabulary import SERVER_COUNTS
 logger = logging.getLogger(__name__)
 
 KEEP_DAYS = 30
+PATIENCE = 0.3  # seconds a failed request's answer waits for its count
+AT_ONCE = 4  # counts under way together; with a database that hangs, the rest are lost
+_counting = threading.BoundedSemaphore(AT_ONCE)
 
 
 def add(word: str) -> None:
@@ -57,8 +61,25 @@ def on_failure(*, word: str, error: BaseException | None, **_: Any) -> None:
 
 
 def on_request_exception(**_: Any) -> None:
-    """Django answers 500. An address that is not ours is a 404, which it never tells."""
-    on_failure(word="request_failed", error=sys.exc_info()[1])
+    """Django answers 500, and a phone waits for that answer: at most ``PATIENCE`` for
+    the count, which goes on alone or is lost. An address that is not ours is a 404,
+    which Django never tells."""
+    error = sys.exc_info()[1]
+    if connection.in_atomic_block:  # a test's transaction: only this thread sees it
+        on_failure(word="request_failed", error=error)
+        return
+    if not _counting.acquire(blocking=False):
+        return
+
+    def count() -> None:
+        try:
+            on_failure(word="request_failed", error=error)
+        finally:
+            _counting.release()
+
+    thread = threading.Thread(target=count, name="count-a-failure", daemon=True)
+    thread.start()
+    thread.join(PATIENCE)
 
 
 def _unreachable(error: BaseException | None) -> bool:

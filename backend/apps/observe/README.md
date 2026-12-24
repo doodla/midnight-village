@@ -37,6 +37,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   failure is handled (`counts.on_failure`): `request_failed` (an answer 500; an
   address that is not ours is a 404), `timer_failed` (each failed delivery) and `socket_failed`, told by
   `apps.core.failures`. Not counted: a database that is down or full.
+  A 500 waits at most 0.3 s for its count.
   No game, player or table.
 - `last_day.last_day()`: the last day in words only (`played`, and `none`, `some` or `many`
   failures and lost taps), shown to everyone in the deep health answer (`backend/apps/core/health.py`).
