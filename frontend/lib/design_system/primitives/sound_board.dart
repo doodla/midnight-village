@@ -88,8 +88,9 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The page turned or resized.
+    // The page turned or resized, or its words did.
     MediaQuery.sizeOf(context);
+    MediaQuery.textScalerOf(context);
     if (!_strip.isShowing) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _strip.isShowing) _measure();
@@ -138,6 +139,9 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   /// gutters, its lower edge just over the button beside the horn.
   Widget _stripOver(BuildContext context) {
     return Positioned(
+      // Moved, it is a new strip: an overlay child that only moves keeps its
+      // old place for a screen reader.
+      key: ValueKey((MediaQuery.sizeOf(context), _over)),
       left: Space.sm,
       right: Space.sm,
       bottom: _over + SoundBoard._edge,
@@ -326,9 +330,12 @@ class SoundKey extends StatelessWidget {
         // Which it is, for the count of taps (`control_kind.dart`).
         builder: (context, press, child) => MetaData(
           metaData: sound,
-          child: Listener(
+          // Nothing else on the strip takes a finger, so the landing is told
+          // at once.
+          child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPointerDown: _strike,
+            excludeFromSemantics: true,
+            onTapDown: _strike,
             child: PressSettle(press: press, child: child!),
           ),
         ),
