@@ -8,6 +8,7 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
@@ -38,7 +39,9 @@ class VoteRows extends StatefulWidget {
     required this.nudge,
     required this.onPick,
     this.practice = const {},
+    this.states = const {},
     this.accepts = defaultAccepts,
+    this.onFits,
   });
 
   /// Every tap is taken (a view with no one to decline it).
@@ -48,6 +51,10 @@ class VoteRows extends StatefulWidget {
 
   /// The practice players among [seats], tagged "Practice".
   final Set<int> practice;
+
+  /// Where each of [seats] is in the vote, by id: the hourglass or "Left" at
+  /// the row's end. A row is laid out the same in every state.
+  final Map<int, TagState> states;
 
   /// The row lifted as picked.
   final VoteChoice? pick;
@@ -61,6 +68,10 @@ class VoteRows extends StatefulWidget {
 
   /// Whether a tap would be taken now; a declined tap ticks nothing.
   final bool Function() accepts;
+
+  /// Told after each new measurement whether every row is in view with no
+  /// scroll.
+  final ValueChanged<bool>? onFits;
 
   /// Every size, tallest first, with the gap it is set at.
   static const sizes = [
@@ -88,26 +99,33 @@ class VoteRows extends StatefulWidget {
     final skin = context.skin;
     final scaler = MediaQuery.textScalerOf(context);
     final style = size.nameStyle(skin.typography);
-    final nameRoom =
-        width - Space.sm - size.token.size - size.gap - size.endPadding;
+    double nameRoom({bool practice = false}) =>
+        width -
+        Space.sm -
+        size.token.size -
+        size.gap -
+        VoteSlip.signRoomOf(context, size, practice: practice) -
+        size.endPadding;
+    final forName = nameRoom();
+    final forPractice = nameRoom(practice: true);
     var total = 0.0;
     final names = [
       for (final seat in seats)
         // A practice player's tag sits on the name's line: measured as one
         // more word in the name's face (wider than the tag's own).
         practice.contains(seat.id)
-            ? '${seat.name} ${TableCopy.practice}'
-            : seat.name,
-      VoteCopy.noOne,
+            ? ('${seat.name} ${TableCopy.practice}', forPractice)
+            : (seat.name, forName),
+      (VoteCopy.noOne, forName),
     ];
-    for (final name in names) {
+    for (final (name, room) in names) {
       measured++;
       final painter = TextPainter(
         text: TextSpan(text: name, style: style),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
         maxLines: 2,
-      )..layout(maxWidth: math.max(1, nameRoom));
+      )..layout(maxWidth: math.max(1, room));
       final content = math.max(size.token.size, painter.height);
       painter.dispose();
       total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;
@@ -204,6 +222,9 @@ class _VoteRowsState extends State<VoteRows> {
     final rest = math.max(0.0, room.height - height(size, gap, stretch));
     final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
     _measured = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onFits?.call(_layout.fits);
+    });
     return _layout = (
       size: size,
       gap: gap,
@@ -280,6 +301,7 @@ class _VoteRowsState extends State<VoteRows> {
             size: size,
             stretch: stretch,
             practice: widget.practice.contains(seat.id),
+            state: widget.states[seat.id] ?? TagState.plain,
             picked: picked,
             sealed: sealed,
             onTap: onTap,

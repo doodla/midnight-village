@@ -32,4 +32,5 @@ Rules. Night: `StoredAsIntended`, `OnePerTurn`, `NoChosenForUnusedTurn`, `Follow
 
 With the fixes `v_villager`, `v_actor`, `v_sleeper`, `v_robber_fix`, `v_minion_fix`,
 `day_fix`, `day_askless` and `day_askless_order` (`FIX_ASKLESS`: the phone told its own view as
-a stage opens), and `v_*_now` (`ANSWER_CARRIES`: a choose's answer carries its results) hold.
+a stage opens), `day_told` (`FIX_TOLD`: as its socket opens), and `v_*_now` (`ANSWER_CARRIES`:
+a choose's answer carries its results) hold.

@@ -269,7 +269,6 @@ void main() {
           shape.rowLeadRoundness,
           shape.tokenRoundness,
           shape.badgeRoundness,
-          shape.pipRoundness,
           shape.archRoundness,
           shape.pressKeep,
         ]) {

@@ -3,17 +3,13 @@
 # real game (check.py). Starts its own backend (`just harness-serve`), builds the
 # release web app (cached: frontend/tool/web_build_cached.sh), serves it, plays with a
 # headless Chrome phone and three bots, and stops what it started.
-# The backend's port is TAP_HOLD_PORT, else 18777 while free (so the cached build is
-# reused), else any free one (a new build).
+# The backend's port: port.sh.
 # TAP_HOLD_BREAK=1: the recorded break. The build under test takes a hold in its timer
 # itself, as Flutter's own recognizer does (finger_hold.dart, `_inTheTimer`), and the
 # check must fail.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
-taken() { uv run --quiet --no-project python -c 'import socket, sys; s = socket.socket(); sys.exit(s.connect_ex(("127.0.0.1", int(sys.argv[1]))) != 0)' "$1"; }
-api_port=${TAP_HOLD_PORT:-18777}
-if [ -z "${TAP_HOLD_PORT:-}" ] && taken "$api_port"; then api_port=$(free); fi
+. "$root/tool/tap_hold/port.sh"
 app_port=$(free)
 work=$(mktemp -d)
 backend=""
@@ -38,7 +34,7 @@ if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then parts=(--parts "$1"); shift; fi
 
 echo "[tap-hold] backend on $api_port"
 set -m
-(cd "$root" && HARNESS_PORT=$api_port exec just harness-serve > "$work/backend.log" 2>&1) &
+(cd "$root" && HARNESS_PORT=$api_port exec just harness-serve > "$work/backend.log" 2>&1 8>&-) &
 backend=$!
 set +m
 
@@ -61,7 +57,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
     def log_message(s, *a): pass
 http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
-' "$web" "$app_port" &
+' "$web" "$app_port" 8>&- &
 server=$!
 
 for _ in $(seq 1 120); do

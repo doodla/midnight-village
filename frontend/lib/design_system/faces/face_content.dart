@@ -4,6 +4,7 @@ import '../../core/logging/app_logger.dart';
 import '../copy/copy.dart';
 import '../copy/role_text.dart';
 import '../models/role.dart';
+import 'spoken_pieces.dart';
 
 part 'face_night_prompt.dart';
 part 'face_team.dart';
@@ -58,7 +59,8 @@ class FacePage {
   final FacePortrait portrait;
 
   /// The team this role was told when it woke: drawn in the portrait's place
-  /// on a first page, the portrait and the name set small under it.
+  /// on a first page. Among it, the team's word says the role ([name] is
+  /// null); a Minion's own card is small under it, [tag] over its [name].
   final FaceTeam? told;
 
   /// A role's name over the lines (not a word: copy rule 1).
@@ -90,15 +92,15 @@ class FacePage {
 
   /// Everything on the page, in reading order: what is read aloud when the
   /// player asks for it.
-  String get spoken => [
-    ?told?.spoken,
+  String get spoken => spokenInTurn([
+    ?told?.spokenOnYou,
     ?tag,
     ?name,
     ?now,
     ...lines,
     ?mates?.spoken,
     ...notes,
-  ].join('. ');
+  ]);
 }
 
 /// A center card by its index: "Left", "Middle", "Right".
@@ -461,11 +463,11 @@ class FaceContent {
   /// asks. Another window is never told here: "You slept." under the result of
   /// a turn just taken reads as wrong. A role told its team when it woke
   /// ([saw]'s; a lone Werewolf, by its prompt, is alone) has it on the first
-  /// page, drawn larger than the role's name, and a sleeper's card leaves its
-  /// instruction to the foot, which says it. Once the choose's answer has
-  /// brought a result already settled ([saw]: the Seer's look, the Robber's
-  /// new card, the Troublemaker's swap, the Drunk's slot, a lone Werewolf's
-  /// look), it is the first page, as on My night.
+  /// page, in the portrait's place, and no instruction: the board says what
+  /// to do. Once the choose's answer has brought a result already settled
+  /// ([saw]: the Seer's look, the Robber's new card, the Troublemaker's swap,
+  /// the Drunk's slot, a lone Werewolf's look), it is the first page, as on My
+  /// night.
   factory FaceContent.nightYou({
     required RoleId dealt,
     required NightPrompt prompt,
@@ -476,16 +478,13 @@ class FaceContent {
         (saw == null && prompt == NightPrompt.loneWerewolf
             ? const FaceTeam.werewolves([])
             : null);
+    if (told != null) return FaceContent([told.pageFor(dealt)]);
     return FaceContent([
-      if (saw?.told == null) ?saw?.page,
+      ?saw?.page,
       FacePage(
         portrait: RoleFacePortrait(dealt),
         name: dealt.displayName,
-        told: told,
-        lines: [
-          if (told == null || prompt != NightPrompt.noChoice)
-            prompt.instruction,
-        ],
+        lines: [prompt.instruction],
       ),
     ]);
   }

@@ -3,7 +3,9 @@
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
 A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in
-the page, `test_phone_build.py` which build it measures (the one players get) and that it is the one that ran,
+the page, `test_phone_build.py` which build it measures (the one players get), that it is the one that ran, and that its files are served as the live host does,
+`test_openings.py` what an opening counts and which visits get no number,
+`test_bots_open_the_game.py` that its bots and tap-hold's open each game once dealt,
 `test_phone_waits.py` when its waits end and that one which gave up says so.
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
@@ -88,6 +90,7 @@ The release tools' tests judge from a clone that holds only what a real one woul
 
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.
+A job records what passed before its state says so (`publish` in `tool/jobs.py`): a rerun may come at that moment.
 
 **A rule holds per change.** A check that reads the whole tree can be passed by two pull
 requests separately and fail once both are merged, for a builder who did neither. So a rule
