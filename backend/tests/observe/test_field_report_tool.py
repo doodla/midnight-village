@@ -47,6 +47,7 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "1 database waking, in 1 of 1 summaries" in printed
     assert "412 s after the phone's last request" in printed
     assert "froze for a second or more: 1 phone of 1 measured, worst 1.4 s" in printed
+    assert "  android chrome: 0/0/1/0 of 1" in printed
     assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
 
 
@@ -85,6 +86,16 @@ def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() 
         "table tap other [android chrome] x18 (18 started nothing): - - - - - -"
         in printed
     )
+
+
+def test_each_phones_line_openings_are_printed_in_order() -> None:
+    line = {"device": "iphone safari", "summaries": 10}
+    line |= {"never": 1, "once": 2, "twice": 3, "more": 4}
+
+    printed = field_report.line_text([line])
+
+    assert printed[-1] == "  iphone safari: 1/2/3/4 of 10"
+    assert field_report.line_text([]) == []
 
 
 def test_no_summaries_says_so() -> None:

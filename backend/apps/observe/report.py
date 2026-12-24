@@ -23,6 +23,10 @@ The totals above it are unchanged.
 frame of a second or more (``with_any``), their totals and the ``worst`` (ms; None when
 none measured). ``restarts``: how many summaries came after a page that died, was
 reloaded or was discarded mid-game. Neither splits a group.
+
+``line``: per phone, how many summaries saw its live connection (table or game) open
+not at all, once, twice, or three or more times. A game from its table opens two; more
+is a line that broke, or a phone that was locked: both open it again.
 """
 
 from __future__ import annotations
@@ -52,6 +56,7 @@ MOST_GROUPS = 6
 MOST_GROUP_ROWS = 10
 MOST_GROUP_COLD = 3
 UNKNOWN = "unknown"
+LINE_OPENED = ("never", "once", "twice", "more")
 
 
 def percentile(values: list[float], p: float) -> float | None:
@@ -243,6 +248,18 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
     }
 
 
+def _line(rows: list[Any]) -> list[dict[str, Any]]:
+    by: dict[str, dict[str, int]] = {}
+    for row in rows:
+        socket = row.body.get("socket")
+        if not isinstance(socket, dict):
+            continue
+        into = by.setdefault(row.device, dict.fromkeys(LINE_OPENED, 0))
+        into[LINE_OPENED[min(socket.get("opened", 0), len(LINE_OPENED) - 1)]] += 1
+    counted = [{"device": d, "summaries": sum(n.values()), **n} for d, n in by.items()]
+    return sorted(counted, key=lambda r: (-r["summaries"], r["device"]))
+
+
 def _ends(rows: list[Any]) -> int:
     return sum(1 for row in rows if row.body.get("end") == "end_board")
 
@@ -284,6 +301,7 @@ def build(rows: Iterable[Any], groups: int = MOST_GROUPS) -> dict[str, Any]:
         "commits": dict(sorted(commits.items(), key=lambda kv: -kv[1])),
         "devices": dict(sorted(devices.items(), key=lambda kv: -kv[1])),
         **_parts(rows, MOST_ROWS, MOST_LATEST_COLD),
+        "line": _line(rows),
         "groups": len(grouped),
         "groups_left_out": max(0, len(grouped) - groups),
         "by": [_group(k, g) for k, g in list(grouped.items())[:groups]],

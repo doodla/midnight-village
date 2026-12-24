@@ -38,7 +38,8 @@ At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
 taps that were lost, by kind. Under it: whether anything got clearly slower, or failed
-more, with the newest release (tool/field_since_release.py).
+more, with the newest release (tool/field_since_release.py). Further down, per phone, how
+often the live connection was opened.
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -241,6 +242,23 @@ def rung_text(rung: dict[str, Any]) -> list[str]:
     ]
 
 
+def line_text(line: list[dict[str, Any]]) -> list[str]:
+    """How often each kind of phone opened its live connection."""
+    if not line:  # a server from before it
+        return []
+    return [
+        "",
+        "The live connection, summaries that opened it never/once/twice/3 times or more. A "
+        "game from its table opens two; more is a line that broke, or a phone locked "
+        "and opened again (the report cannot tell which):",
+        *(
+            f"  {n['device'] or '?'}: {n['never']}/{n['once']}/{n['twice']}/{n['more']} "
+            f"of {n['summaries']}"
+            for n in line
+        ),
+    ]
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
@@ -379,6 +397,7 @@ def text(report: dict[str, Any]) -> str:
             f"{one['path']}, round trip {_ms(one.get('round'))} ms, server "
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
+    out.extend(line_text(report.get("line") or []))
     out.extend(server_text(report.get("server") or {}))
     out.extend(rung_text(report.get("would_have_rung") or {}))
     out.extend(groups_text(report))

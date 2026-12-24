@@ -263,6 +263,16 @@
     "reloaded": 0,
     "discarded": 0
   },
+  "line": [
+    {
+      "device": "android chrome",
+      "summaries": 1,
+      "never": 0,
+      "once": 0,
+      "twice": 1,
+      "more": 0
+    }
+  ],
   "groups": 1,
   "groups_left_out": 0,
   "by": [

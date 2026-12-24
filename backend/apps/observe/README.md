@@ -18,7 +18,8 @@ No game logic; of the rest it imports `apps.core` only.
   that ended a game; per kind of tap and device each leg's median, 90th percentile and worst, and
   `idle`; per phone the screens with most long frames and the screen changes timed from their cause
   (`uncaused`: the rest); requests, with `setup`, `before` and `wait` where `Timing-Allow-Origin`
-  allows; cold starts; `failed`, `lost_taps`, `stalls`, `restarts`; `server`: the server's own
+  allows; cold starts; `failed`, `lost_taps`, `stalls`, `restarts`; `line`:
+  per phone, how often the live connection opened (a locked phone opens it again); `server`: the server's own
   counts, `last_day` and `last_30_days`; `would_have_rung`: on how many days an alarm raised by
   play would have rung (`rehearsal.py`; nothing rings). A tap that ended its stage can read as
   lost though it landed. `by`: the same per (commit, renderer, device, `isolated`, `fallback`),

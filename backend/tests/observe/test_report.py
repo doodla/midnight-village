@@ -134,3 +134,34 @@ def test_taps_that_started_nothing_are_summed() -> None:
 
     other = next(t for t in got["taps"] if t["kind"] == "table tap other")
     assert (other["taps"], other["idle"]) == (10, 6)
+
+
+def test_how_often_each_phone_opened_its_line_is_counted_apart() -> None:
+    def opened(n: int, device: str) -> SimpleNamespace:
+        # ten drops say nothing here: each failed try to open again is one
+        return row(summary(socket={"events": 9, "opened": n, "dropped": 10}), device)
+
+    phones = [opened(n, "iphone safari") for n in (0, 1, 2, 2, 3, 40)]
+    old = row(summary(), "iphone safari")
+    del old.body["socket"]
+
+    got = report.build([opened(3, "android chrome"), old, *phones])
+
+    assert got["line"] == [
+        {
+            "device": "iphone safari",
+            "summaries": 6,
+            "never": 1,
+            "once": 1,
+            "twice": 2,
+            "more": 2,
+        },
+        {
+            "device": "android chrome",
+            "summaries": 1,
+            "never": 0,
+            "once": 0,
+            "twice": 0,
+            "more": 1,
+        },
+    ]
