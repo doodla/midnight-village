@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/paint_moved.dart';
 import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/cut_title.dart';
@@ -118,7 +119,8 @@ Rect _layoutRect(RenderBox box) =>
     MatrixUtils.transformRect(_chain(box), Offset.zero & box.size);
 
 /// The paint transforms from [box] to the screen, without the paint-only
-/// ones (a transform, a slide, a press's sink, the end board's reveal).
+/// ones (a transform, a slide, a `PaintMoved` and the press's sink, which is
+/// one, the end board's reveal).
 Matrix4 _chain(RenderBox box) {
   final steps = <Matrix4>[];
   RenderObject child = box;
@@ -126,7 +128,7 @@ Matrix4 _chain(RenderBox box) {
   while (parent != null) {
     if (parent is! RenderTransform &&
         parent is! RenderFractionalTranslation &&
-        parent is! RenderPressSink &&
+        parent is! RenderPaintMoved &&
         parent is! RenderRevealPaint) {
       final step = Matrix4.identity();
       parent.applyPaintTransform(child, step);

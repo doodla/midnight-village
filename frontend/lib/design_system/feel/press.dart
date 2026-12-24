@@ -500,9 +500,9 @@ class RenderPressSink extends RenderPaintMoved {
   @override
   double get share => _still ? 0 : super.share;
 
-  /// A part that sinks under a finger is still hit where it rests.
+  /// A part that sinks under a finger is still found where it rests.
   @override
-  bool get hitWhereDrawn => false;
+  bool get foundWhereDrawn => false;
 
   /// Whether it draws its child moved by the press now (a test reads it).
   @visibleForTesting

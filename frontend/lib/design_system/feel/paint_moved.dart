@@ -3,7 +3,8 @@ import 'package:flutter/widgets.dart';
 
 /// Draws its [child] moved by [by] and grown by [grow] of its size about its
 /// middle, both times [at], by paint alone: a tick builds nothing and lays
-/// nothing out. A touch hits it where it is drawn, as with a [Transform].
+/// nothing out. A touch and a screen reader find it where it is drawn, as with
+/// a [Transform].
 ///
 /// A `ScaleTransition`, a `SlideTransition` or an `AnimatedBuilder` rebuilds
 /// on every tick. Under a `LayoutBuilder` a rebuild lays that builder out
@@ -45,29 +46,48 @@ class RenderPaintMoved extends RenderProxyBox {
     required double grow,
   }) : _at = at,
        _by = by,
-       _grow = grow;
+       _grow = grow,
+       _seen = at.value;
 
   Animation<double> _at;
   set at(Animation<double> value) {
     if (value == _at) return;
-    if (attached) _at.removeListener(markNeedsPaint);
+    if (attached) _at.removeListener(_tick);
     _at = value;
-    if (attached) _at.addListener(markNeedsPaint);
-    markNeedsPaint();
+    if (attached) _at.addListener(_tick);
+    _seen = value.value;
+    _redraw();
   }
 
   Offset _by;
   set by(Offset value) {
     if (value == _by) return;
     _by = value;
-    markNeedsPaint();
+    _redraw();
   }
 
   double _grow;
   set grow(double value) {
     if (value == _grow) return;
     _grow = value;
+    _redraw();
+  }
+
+  /// The value of [at] it last asked to be drawn for: a tick that changes
+  /// nothing (a card waiting its turn in the wave) paints nothing.
+  double _seen;
+
+  void _tick() {
+    final value = _at.value;
+    if (value == _seen) return;
+    _seen = value;
+    _redraw();
+  }
+
+  // With no screen reader on, the semantics call returns at once.
+  void _redraw() {
     markNeedsPaint();
+    if (foundWhereDrawn) markNeedsSemanticsUpdate();
   }
 
   final _layer = LayerHandle<TransformLayer>();
@@ -75,12 +95,14 @@ class RenderPaintMoved extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _at.addListener(markNeedsPaint);
+    _at.addListener(_tick);
+    // It may have moved while this was off the tree.
+    _tick();
   }
 
   @override
   void detach() {
-    _at.removeListener(markNeedsPaint);
+    _at.removeListener(_tick);
     super.detach();
   }
 
@@ -107,21 +129,22 @@ class RenderPaintMoved extends RenderProxyBox {
       ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0));
   }
 
-  /// Whether a touch hits the child where it is drawn, not where it rests.
+  /// Whether a touch and a screen reader find the child where it is drawn,
+  /// not where it rests.
   @protected
-  bool get hitWhereDrawn => true;
+  bool get foundWhereDrawn => true;
 
   // As `RenderTransform`: the child may be drawn outside this box's own size.
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) =>
-      hitWhereDrawn
+      foundWhereDrawn
       ? hitTestChildren(result, position: position)
       : super.hitTest(result, position: position);
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       result.addWithPaintTransform(
-        transform: hitWhereDrawn ? moved : null,
+        transform: foundWhereDrawn ? moved : null,
         position: position,
         hitTest: (result, position) =>
             super.hitTestChildren(result, position: position),

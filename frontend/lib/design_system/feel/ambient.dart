@@ -7,8 +7,8 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 
 /// Draws one loop's frame: hand [loop] to a paint-only layer (a
-/// `CustomPainter`'s `repaint:`, a `FadeTransition`), never to a rebuild of
-/// [child]. The builder runs when the part is built, not on every tick.
+/// `CustomPainter`'s `repaint:`, a `FadeTransition`, a `PaintMoved`), never to
+/// a rebuild of [child]. The builder runs when the part is built, not on every tick.
 typedef AmbientBuilder =
     Widget Function(
       BuildContext context,
