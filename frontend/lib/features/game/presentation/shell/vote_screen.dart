@@ -354,31 +354,23 @@ class _VoteViewState extends State<VoteView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                          ),
-                          child: TeachOnce(
-                            cue: Cue.voteLock,
-                            replay: _replay,
-                            builder: (context, teaching) => VoteRows(
-                              seats: others,
-                              practice: me.practiceIds,
-                              states: {
-                                for (final seat in others)
-                                  seat.id: Waiting.stateOf(me, seat.id),
-                              },
-                              pick: pick,
-                              sealed: given,
-                              nudge: teaching && given == null,
-                              onPick: _picked,
-                              accepts: _accepts,
-                              // A line that comes and goes is no reason.
-                              onFits: widget.notSent ? null : _fits,
-                            ),
+                        child: TeachOnce(
+                          cue: Cue.voteLock,
+                          replay: _replay,
+                          builder: (context, teaching) => VoteRows(
+                            seats: others,
+                            practice: me.practiceIds,
+                            states: {
+                              for (final seat in others)
+                                seat.id: Waiting.stateOf(me, seat.id),
+                            },
+                            pick: pick,
+                            sealed: given,
+                            nudge: teaching && given == null,
+                            onPick: _picked,
+                            accepts: _accepts,
+                            // A line that comes and goes is no reason.
+                            onFits: widget.notSent ? null : _fits,
                           ),
                         ),
                       ),
