@@ -692,6 +692,11 @@ final screens = <String, Screen>{
       ],
     },
   ),
+  'Held sideways': (
+    states: {
+      'over any screen': [headline(CommonCopy.upright)],
+    },
+  ),
 };
 
 const _storyLines = [

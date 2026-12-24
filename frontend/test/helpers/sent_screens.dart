@@ -158,7 +158,7 @@ List<String> doneSigns(WidgetTester tester) => [
   if (plaqueOf(tester).phase case ButtonPhase.done || ButtonPhase.on)
     'the tick: ${plaqueOf(tester).label}',
   for (final row in tester.widgetList<VoteSlip>(find.byType(VoteSlip)))
-    if (row.sealed) 'the seal on ${row.name}',
+    if (row.sealed) 'the red on ${row.name}',
   for (final tag in tester.widgetList<NameTag>(find.byType(NameTag)))
     if (tag.name == 'Ana' && tag.state != TagState.pending) "Ana's own tag",
   for (final text in tester.widgetList<Text>(find.byType(Text)))

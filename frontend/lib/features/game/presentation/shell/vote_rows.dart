@@ -36,6 +36,7 @@ class VoteRows extends StatefulWidget {
     required this.seats,
     required this.pick,
     required this.sealed,
+    this.sent,
     required this.nudge,
     required this.onPick,
     this.practice = const {},
@@ -59,8 +60,12 @@ class VoteRows extends StatefulWidget {
   /// The row lifted as picked.
   final VoteChoice? pick;
 
-  /// The row the given vote is on: red, with the seal.
+  /// The row of the vote the server has: red, with the seal.
   final VoteChoice? sealed;
+
+  /// The row a vote on its way is put on: the board's one seal is there until
+  /// the answer.
+  final VoteChoice? sent;
   final bool nudge;
 
   /// A row tapped that is not [pick]. Every row stays a button.
@@ -279,6 +284,7 @@ class _VoteRowsState extends State<VoteRows> {
     final choice = seat == null ? VoteChoice.noOne : VoteChoice.player(seat.id);
     final picked = choice == widget.pick;
     final sealed = choice == widget.sealed;
+    final stamped = choice == (widget.sent ?? widget.sealed);
     // The picked slip stays a button (it reads as selected); a tap on it
     // changes nothing. A tick each time the pick moves; none for a tap the
     // phone declines.
@@ -294,6 +300,7 @@ class _VoteRowsState extends State<VoteRows> {
             stretch: stretch,
             picked: picked,
             sealed: sealed,
+            stamped: stamped,
             onTap: onTap,
           )
         : VoteSlip(
@@ -305,6 +312,7 @@ class _VoteRowsState extends State<VoteRows> {
             state: widget.states[seat.id] ?? TagState.plain,
             picked: picked,
             sealed: sealed,
+            stamped: stamped,
             onTap: onTap,
           );
     // The room a lift needs sits above every row (lifted or not), so the
