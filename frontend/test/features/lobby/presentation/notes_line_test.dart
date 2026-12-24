@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/features/lobby/presentation/notes_line.dart';
 
 import '../../../../test_screens/table_fixtures.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/table_setup.dart';
 
 // Players are told that notes are kept before their first game: every phone
 // passes 01, a guest from a table's link too; and a tap says what is in them.
@@ -46,4 +49,67 @@ void main() {
       expect(find.text(NotesCopy.kept), findsNothing);
     });
   }
+
+  void phone(WidgetTester tester, Size size) {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+  }
+
+  double top(WidgetTester tester, String words) =>
+      tester.getTopLeft(find.text(words)).dy;
+
+  testWidgets('Back closes the slip and stays on 01', (tester) async {
+    await pumpJoinFresh(tester);
+    await pressLikeAFinger(tester, find.byType(NotesLine));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(NotesCopy.kept), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(NotesCopy.kept), findsNothing);
+    expect(find.byType(NotesLine), findsOneWidget);
+  });
+
+  for (final (scale, start) in [(1.0, 498.5), (1.6, null)]) {
+    testWidgets('at text $scale nothing on 01 moves when the numbers land', (
+      tester,
+    ) async {
+      phone(tester, const Size(360, 640));
+      late HeldReplies online, last;
+      final setup = await TableSetup.pump(
+        tester,
+        signedInAs: 'Ben',
+        lastWon: true,
+        online: 23,
+        textScale: scale,
+        timesOut: false,
+        before: (s) {
+          online = s.http.hold(method: 'GET', path: '/stats/online/');
+          last = s.http.hold(method: 'GET', path: '/onuw/me/recent-games/');
+        },
+      );
+      final before = top(tester, JoinCopy.startTable);
+      // Where it stood before 01 had the line: its reach costs no height.
+      if (start != null) expect(before, start);
+      online.releaseAll();
+      await setup.settle(tester);
+      expect(top(tester, JoinCopy.startTable), before);
+      last.releaseAll();
+      await setup.settle(tester);
+      expect(find.text(JoinCopy.lastWon), findsOneWidget);
+      expect(top(tester, JoinCopy.startTable), before);
+    });
+  }
+
+  testWidgets('over the keyboard a link\'s Join stands on the margin, with no '
+      'line under it', (tester) async {
+    phone(tester, const Size(360, 560));
+    await TableSetup.pump(tester, route: '/join/V9YC2J', keyboard: 300);
+    expect(find.byType(NotesLine), findsNothing);
+    // Where it stood before 01 had the line.
+    expect(tester.getTopLeft(find.byType(PrimaryButton)).dy, 182);
+  });
 }

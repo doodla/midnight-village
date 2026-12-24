@@ -136,10 +136,14 @@ class _JoinFoot extends StatelessWidget {
     required this.lastWon,
     required this.link,
     required this.onGetApp,
+    this.notes = true,
   });
 
   final int? online;
   final bool? lastWon;
+
+  /// The line that says notes are kept.
+  final bool notes;
 
   final String? link;
   final VoidCallback? onGetApp;
@@ -164,29 +168,25 @@ class _JoinFoot extends StatelessWidget {
               quiet: true,
             ),
           );
-    // Left and right on one line; larger text wraps them. Their room is kept
-    // for everyone, so 01 has one shape whoever opens it, and the title
-    // stands where the opening drew it.
+    // Their room is kept for everyone, so 01 has one shape whoever opens it,
+    // and the title stands where the opening drew it.
     final numbers = stats
-        ? Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: Space.md,
-            children: [
-              _Arrives(
-                here: online != null,
-                child: FitWords(
-                  JoinCopy.online.fill({'n': online ?? 0}),
-                  style: style,
-                ),
+        ? _Numbers(
+            online: _Arrives(
+              here: online != null,
+              child: FitWords(
+                JoinCopy.online.fill({'n': online ?? 0}),
+                style: style,
               ),
-              _Arrives(
-                here: won != null,
-                child: FitWords(
-                  won ?? false ? JoinCopy.lastWon : JoinCopy.lastLost,
-                  style: style,
-                ),
+            ),
+            last: _Arrives(
+              here: won != null,
+              child: FitWords(
+                won ?? false ? JoinCopy.lastWon : JoinCopy.lastLost,
+                style: style,
               ),
-            ],
+            ),
+            style: style,
           )
         : null;
     return Column(
@@ -213,13 +213,74 @@ class _JoinFoot extends StatelessWidget {
         else if (getApp != null)
           Align(alignment: AlignmentDirectional.centerEnd, child: getApp),
         // Every phone passes 01 before its first game, a link's guest too.
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: NotesLine(),
-        ),
+        if (notes)
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: NotesLine(),
+          ),
       ],
     );
   }
+}
+
+/// The two numbers of 01's foot, left and right on one line, or one under
+/// the other where larger text does not leave the room. Told by the widest
+/// they can be, never by what is in them: the answers land after 01 is
+/// drawn, and the form above never moves for them.
+class _Numbers extends StatelessWidget {
+  const _Numbers({
+    required this.online,
+    required this.last,
+    required this.style,
+  });
+
+  final Widget online;
+  final Widget last;
+  final TextStyle style;
+
+  static final _widest = [
+    [
+      JoinCopy.online.fill({'n': 9999}),
+    ],
+    [JoinCopy.lastWon, JoinCopy.lastLost],
+  ];
+
+  double _room(BuildContext context) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    var room = Space.md;
+    for (final either in _widest) {
+      var width = 0.0;
+      for (final words in either) {
+        painter
+          ..text = TextSpan(text: words, style: base)
+          ..layout();
+        width = math.max(width, painter.width);
+      }
+      room += width;
+    }
+    painter.dispose();
+    return room;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => _room(context) <= box.maxWidth
+        ? Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(child: online),
+              Flexible(child: last),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [online, last],
+          ),
+  );
 }
 
 /// A piece of 01's foot that comes from the server: its room is kept before
