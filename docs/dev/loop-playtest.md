@@ -39,9 +39,16 @@ All at normal speed on the WebAssembly build, 411 x 915, unless a line says othe
 | 3 | The Doppelganger as all 11 roles, once each (Seer twice) | Every result right. A player who just swapped is also told "You slept." (5 of 5 looked at). My night draws the Werewolf or Mason she copied twice (2 of 2). Both with look and feel |
 | 4 | A reload at 11 moments, a second tab at 7; both games stopped early by the bench | Every phone came back in about 3 s to its own place. A Troublemaker's first of two picks was gone after a reload (1 of 1), a tap to redo. To settle: a second tab showed the opening picture for 10 s and more here |
 | 5a | A phone loses its line as the host deals, for 5, 20, 40 s or on and off, the browser told of it or not: 7 games on main at 37d13471, grace 25 s | She always got her card and her choice, but 48 to 68 s after the line went, however short the cut, and the table waited. The app's and the server's fixes are played next |
+| 5b | The same on #480 (f3b9276d) with that day's app: 4 cuts, once each, and two who never open the game | The table goes on after 25 s without someone who shut the app before the deal, after 65 s if their phone died at the deal. One of the four who came back (5 s, told) was counted gone at 65 s, 2 s before her phone was back: no "Your card", but her choice was made. Her app's reads hung 10 s each on dead connections |
+| 5c | #480 with #482 (d95e9503), told, old connections dead, over HTTP/2 as the live site: 8 games of 5, 20 and 40 s | Never counted gone; card 8 to 11 s after the line is back (one read hangs); card and choice in all 8. The page error in no_sleep.js on every guest's phone is gone with #475 |
 
 Faults of the bench that looked like the game's: on a busy machine the picture comes seconds after the words, so a
 card tapped by its words alone was not drawn yet and the tap was lost; the bench now waits for the picture.
+
+How the line is cut decides the numbers (`tool/playtest/line.py`): old connections dead for good (`deal_cut_`,
+`deal_quiet_`), going on after a short drop (`deal_kept_`), or dropped by the browser on a new network, as Chrome does
+(`deal_moved_`). `set_offline` alone cuts nothing that is open. A door to the server is checked before a round: which
+HTTP it speaks, and that it keeps idle connections as the server does.
 
 ## Still unplayed
 

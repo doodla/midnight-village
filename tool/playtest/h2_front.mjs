@@ -14,6 +14,7 @@ const server =
   only === 'http1'
     ? https.createServer(tls)
     : http2.createSecureServer({ ...tls, allowHTTP1: true });
+server.keepAliveTimeout = 0; // the server behind it keeps idle connections open too
 const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade']);
 const kept = (headers) =>
   Object.fromEntries(Object.entries(headers).filter(([k]) => !k.startsWith(':') && !HOP.has(k)));

@@ -96,10 +96,24 @@ async def night_of(t, p, dealt, act):
     while not (me := await t.me(p))["current_wave"] and me["phase"] == "night":
         await asyncio.sleep(0.2)
     if dealt[p.name] == "Doppelganger" and me["current_wave"] == 1:
-        await choose(t, p, act["copy"])
-        await p.wait("You copied|^Close$|Choose|Swap|See|sleeps", 20)
+        if (left := act.get("left")) is not None:  # taps with this many seconds left
+            await p.pick(act["copy"])
+            await p.wait(f"^0:0?{left}$", 90)
+            await p.tap(f"^\\w[\\w ]* {act['copy']}$")
+        elif not act.get("by_server"):
+            await choose(t, p, act["copy"])
+        # Out of time, the server copies for her and the card opens the same way.
+        try:
+            await p.wait("You are now", 90)
+        except Fault:  # what the screen says instead is the finding
+            t.fault(f"{p.name}: never told who she became, sees {(await p.text())[:6]}")
         await asyncio.sleep(1)
         await p.shot("copied")
+        t.note(f"{p.name}: the card says {(await p.text())[:8]}")
+        if act.get("by_server"):
+            words = " ".join(await p.text())
+            act["copy"] = next(n for n in dealt if f"You copied {n}" in words)
+        await t.at(p, "became")
         if (await t.me(p))["action_prompt"].get("chooses_left"):
             if await p.says("^Close$"):
                 await p.tap("^Close$")

@@ -70,18 +70,19 @@ EVENINGS = {
 }
 
 
-def copies(role, then=None, **votes):
-    """Ada the Doppelganger copies Bea's `role`; Cal robs Dan when there is a Robber left."""
+def copies(role, then=None, how=None, **more):
+    """Ada the Doppelganger copies Bea's `role`; Cal robs Dan when there is a Robber left.
+    `how` she copies: "by_server" leaves it to the clock, "left" taps that late."""
     third = "Troublemaker" if role == "Robber" else "Robber"
     roles = {"Ada": "Doppelganger", "Bea": role, "Cal": third, "Dan": "Villager"}
     centre = ["Insomniac" if role == "Seer" else "Seer", "Villager", "Werewolf"]
     if role == "Mason":  # Masons come in pairs
         centre[1] = "Mason"
-    acts: dict = {"Ada": {"copy": "Bea", "then": then}}
+    acts: dict = {"Ada": {"copy": "Bea", "then": then, **(how or {})}}
     acts["Cal"] = ["Bea", "Dan"] if third == "Troublemaker" else "Dan"
     acts |= {"Bea": 1} if role == "Drunk" else {}
-    said = {"Ada": "Bea", "Bea": "Ada", "Cal": "Ada", "Dan": "Ada", **votes}
-    return g(roles, centre, acts, said)
+    said = {"Ada": "Bea", "Bea": "Ada", "Cal": "Ada", "Dan": "Ada"}
+    return g(roles, centre, acts, said, **more)
 
 
 # Every role she can copy, three to an evening, four at the table. She is hanged in most,
@@ -106,6 +107,19 @@ EVENINGS["copies_quiet"] = {
 EVENINGS["copies_wolves"] = {
     "players": FOUR,
     "games": [copies("Werewolf"), copies("Minion"), copies("Robber", "Dan")],
+}
+
+# The card that tells her who she became: the server copying for her, her own tap with
+# 3 and with 1 s left, a reload while the card is up.
+BRIEF = {"night_wave_seconds": 30}
+EVENINGS["became"] = {
+    "players": FOUR,
+    "games": [
+        copies("Villager", how={"by_server": True}, lengths=BRIEF),
+        copies("Robber", "Dan", how={"left": 3}, lengths=BRIEF),
+        copies("Minion", how={"left": 1}, lengths=BRIEF),
+        copies("Troublemaker", ["Bea", "Dan"], plan={("Ada", "became"): "reload"}),
+    ],
 }
 
 # A phone reloaded, or the game opened in a second tab, at each moment of a game.
