@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -25,17 +27,22 @@ Duration fingerTime(Duration down, Duration now) =>
 /// tap. The hold draws in that frame, as it would have.
 /// A page that was blocked across the deadline (its timer ran more than a
 /// display frame late: a long frame, a socket event rebuilding) gets the
-/// lift from Chrome only at the start of a later frame, measured up to the
-/// third after the block (`just tap-hold`, the busy rows): there the hold
-/// waits [liftFrames] frames more for it, and a move or lift stamped past
-/// the hold ends the wait at once. A page that keeps up never waits.
+/// lift from Chrome only once it is free again (`just tap-hold`, the busy
+/// rows): there the hold listens for [quiet], time in which the page can take
+/// what the browser kept back. Time, not frames: on a slow phone a few frames
+/// are seconds, and the finger is gone before the card opens. If the page was
+/// blocked again meanwhile it listens again, [liftFrames] times at most. A
+/// move or lift stamped past the hold ends the wait at once; a page that
+/// keeps up never waits.
 class FingerTimedLongPress extends LongPressGestureRecognizer {
   FingerTimedLongPress({required super.duration, super.debugOwner});
 
-  /// The frames a hold waits for a lift on a page blocked across the
-  /// deadline: Chrome handed it over at the latest at the start of the
-  /// fourth frame after the block, seen by the fourth frame's callback;
-  /// one more for headroom. So a real hold there shows four frames later.
+  /// How long a page blocked across the deadline listens for a lift. No quick
+  /// tap opened a card with 16 ms, 40 ms or 80 ms (Chrome, 1x and 4x slowed).
+  static const quiet = Duration(milliseconds: 40);
+
+  /// How many times it listens at most, each blocked one about a frame long:
+  /// so a real hold there shows at most this many frames late.
   static const liftFrames = 4;
 
   Duration? _landed;
@@ -48,8 +55,8 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
   /// The frame callback that takes a hold whose timer has run.
   int? _nextFrame;
 
-  /// The frames still to wait for a lift the browser kept back.
-  var _framesLeft = 0;
+  /// Listening for a lift the browser kept back.
+  Timer? _listening;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -64,39 +71,46 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
 
   @override
   void didExceedDeadline() {
-    if (_accepted || _nextFrame != null) return;
+    if (_accepted || _nextFrame != null || _listening != null) return;
     if (_inTheTimer) return _hold();
     final ran = _sinceLanding?.elapsed;
-    final blocked = ran != null && ran - deadline! > _displayFrame();
-    _framesLeft = blocked ? liftFrames : 0;
-    _decideAtNextFrame();
+    if (ran != null && ran - deadline! > _displayFrame()) {
+      _listen(liftFrames);
+    } else {
+      _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
+        _nextFrame = null;
+        _holdIfStillDown();
+      });
+    }
   }
 
-  void _decideAtNextFrame() {
-    _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
-      _nextFrame = null;
-      // A lift handled since then made it a tap and stopped the tracking.
-      if (state != GestureRecognizerState.possible) return;
-      if (_framesLeft > 0) {
-        _framesLeft--;
-        _decideAtNextFrame();
-      } else {
-        _hold();
-      }
+  void _listen(int times) {
+    final since = GestureBinding.instance.samplingClock.stopwatch()..start();
+    _listening = Timer(quiet, () {
+      _listening = null;
+      final free = since.elapsed - quiet <= _displayFrame();
+      free || times <= 1 ? _holdIfStillDown() : _listen(times - 1);
     });
   }
 
+  /// A lift handled since the timer made it a tap and stopped the tracking.
+  void _holdIfStillDown() {
+    if (state == GestureRecognizerState.possible) _hold();
+  }
+
   void _hold() {
-    _cancelFrame();
+    _stopWaiting();
     _accepted = true;
     super.didExceedDeadline();
   }
 
-  void _cancelFrame() {
+  void _stopWaiting() {
     if (_nextFrame case final id?) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(id);
     }
     _nextFrame = null;
+    _listening?.cancel();
+    _listening = null;
   }
 
   @override
@@ -108,9 +122,10 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
         event.pointer == primaryPointer &&
         (event is PointerUpEvent || event is PointerMoveEvent)) {
       final held = fingerTime(landed, event.timeStamp);
+      final waiting = _nextFrame != null || _listening != null;
       // Past the hold by the finger's own times; or the timer has run and
       // the times cannot say (events with none), so it decides, as before.
-      if (held >= deadline! || (_nextFrame != null && held == Duration.zero)) {
+      if (held >= deadline! || (waiting && held == Duration.zero)) {
         _hold();
       }
     }
@@ -119,7 +134,7 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
 
   @override
   void didStopTrackingLastPointer(int pointer) {
-    _cancelFrame();
+    _stopWaiting();
     _landed = null;
     _sinceLanding = null;
     _accepted = false;
@@ -128,7 +143,7 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
 
   @override
   void dispose() {
-    _cancelFrame();
+    _stopWaiting();
     super.dispose();
   }
 }
