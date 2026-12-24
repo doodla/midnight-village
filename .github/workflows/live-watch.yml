@@ -24,9 +24,12 @@ run-name: Live Watch${{ inputs.rehearse && ' (rehearsal)' }}
 
 on:
   schedule:
-    - cron: "23 */3 * * *"  # the one that looks when nobody knows if a look is due
-    - cron: "23 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 * * *"
-    - cron: "53 * * * *"
+    # The two that look when nobody knows if a look is due, eight starts a day together:
+    # two, for GitHub may leave one line out for days.
+    - cron: "23 */6 * * *"
+    - cron: "53 3,9,15,21 * * *"
+    - cron: "23 1-5,7-11,13-17,19-23 * * *"
+    - cron: "53 0-2,4-8,10-14,16-20,22,23 * * *"
   workflow_dispatch:
     inputs:
       rehearse:
@@ -75,6 +78,7 @@ jobs:
       - name: When did the last look start?
         id: ask
         timeout-minutes: 5
+        continue-on-error: true  # not one more red run at each start; `say` keeps a line
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run tool/live_watch.py ask
@@ -85,11 +89,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # By hand always. By the schedule when `ask` says so; when it cannot tell, or broke, only
-    # the start of every third hour: a question broken for weeks costs 8 looks a day, not 48.
+    # the starts of two cron lines: a question broken for weeks costs 8 looks a day, not 48.
     if: >-
       ${{ !cancelled()
       && (github.event_name != 'schedule' || needs.ask.outputs.due == 'yes'
-      || (needs.ask.outputs.due != 'no' && github.event.schedule == '23 */3 * * *'))
+      || (needs.ask.outputs.due != 'no' && (github.event.schedule == '23 */6 * * *'
+      || github.event.schedule == '53 3,9,15,21 * * *')))
       && (github.ref == 'refs/heads/main' || inputs.rehearse) }}
     outputs:
       verdict: ${{ steps.look.outputs.verdict }}

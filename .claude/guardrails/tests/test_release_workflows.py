@@ -145,13 +145,13 @@ class TheWatch(unittest.TestCase):
     def test_it_asks_twice_an_hour_at_quiet_minutes_and_by_hand_never_on_a_pull_request(
         self,
     ):
+        watch = by_path.load(Path(__file__).with_name("test_live_watch.py"))
         starts = []
         for cron in re.findall(r'cron:\s*"([^"]+)"', self.code):
-            minute, hours, *rest = cron.split()
+            minute, _, *rest = cron.split()
             self.assertEqual(rest, ["*"] * 3)
-            hours = {"*": range(24), "*/3": range(0, 24, 3)}.get(hours, hours)
-            hours = hours.split(",") if isinstance(hours, str) else hours
-            starts += [int(hour) * 60 + int(minute) for hour in hours]
+            hours = watch.hours_of(cron)
+            starts += [hour * 60 + int(minute) for hour in hours]
         starts.sort()
         self.assertEqual(len(starts), 48)
         self.assertEqual({b - a for a, b in itertools.pairwise(starts)}, {30})

@@ -531,11 +531,6 @@ class WhenItLooks(unittest.TestCase):
         self.ran(5.2, "failure")
         self.assertLooks()
 
-    def test_a_failure_after_one_that_never_finished_is_looked_at_again(self):
-        self.ran(0.5, "failure")
-        self.ran(1, "cancelled")
-        self.assertLooks()
-
     def test_a_failed_look_still_ran_so_the_watch_is_not_late(self):
         self.ran(0.5, "skipped")
         self.ran(1, "failure")
@@ -607,12 +602,24 @@ class WhenItLooks(unittest.TestCase):
             [(0.8, None), (1, "success")],
             [(0.5, "cancelled"), (1, "cancelled"), (1.5, "success")],
             [(0.5, "neutral")],
+            [(0.5, "failure"), (1, "cancelled"), (1.5, "failure")],
+            [(0.5, "cancelled"), (1, "failure"), (1.5, "cancelled")],
         ):
             with self.subTest(looks=looks):
                 self.runs.clear()
                 for look in looks:
                     self.ran(*look)
                 self.assertUnsure()
+
+
+def hours_of(cron):
+    """The hours of a cron line, "*/6" and "1-5,7" among them."""
+    hours = []
+    for part in cron.split()[1].split(","):
+        span, _, step = part.partition("/")
+        first, _, last = span.replace("*", "0-23").partition("-")
+        hours += range(int(first), int(last or first) + 1, int(step or 1))
+    return hours
 
 
 class TheWorkflow(unittest.TestCase):
@@ -655,13 +662,13 @@ class TheWorkflow(unittest.TestCase):
     def test_a_day_of_unanswered_questions_is_eight_looks_not_forty_eight(self):
         starts = []
         for cron in re.findall(r'cron:\s*"([^"]+)"', self.code):
-            hours = {"*": 24, "*/3": 8}.get(cron.split()[1])
-            starts += [cron] * (hours or len(cron.split()[1].split(",")))
+            starts += [cron] * len(hours_of(cron))
         self.assertEqual(len(starts), 48)
         for due in ("unknown", ""):  # it could not tell; it broke
             with self.subTest(due=due):
                 looks = [cron for cron in starts if self.looks_when(cron=cron, due=due)]
                 self.assertEqual(len(looks), 8)
+                self.assertEqual(len(set(looks)), 2, "one line left out is silence")
         self.assertTrue(all(self.looks_when(cron=c, due="yes") for c in starts))
         self.assertFalse(any(self.looks_when(cron=c, due="no") for c in starts))
         self.assertTrue(self.looks_when(event="workflow_dispatch"))
@@ -690,6 +697,11 @@ class TheWorkflow(unittest.TestCase):
         )
         self.assertNotIn("actions: read", self.job("watch"))
         self.assertIn("looks at nothing", ask)
+        self.assertIn("      due: ${{ steps.ask.outputs.due }}\n", ask)
+        self.assertRegex(
+            ask, r"\n        id: ask\n(        .*\n)*?.*live_watch\.py ask"
+        )
+        self.assertIn("        continue-on-error: true", ask)
 
     def test_the_tool_knows_the_look_its_limit_and_a_rehearsal_by_the_files_words(self):
         tool = by_path.load(ROOT / "tool" / "live_watch.py")

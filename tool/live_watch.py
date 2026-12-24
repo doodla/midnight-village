@@ -7,8 +7,8 @@
 
 `ask` decides whether a start by the schedule looks at all: not when the newest look passed
 and started under EVERY ago, or is still going, or was the second in a row to fail. When
-GitHub cannot say, or `ask` breaks, only the start of every third hour looks (the workflow
-knows it by its cron line), so the database's free hours last, and `say` keeps a line.
+GitHub cannot say, or `ask` breaks, only 8 starts a day look (the workflow
+knows them by their cron lines), so the database's free hours last, and `say` keeps a line.
 
 `look` runs the live-game check (tool/deployed_check.py, deep, with sockets). When it
 fails it waits PAUSE seconds and runs it once more. The verdict: `ok`; `hiccup` (failed,
@@ -56,8 +56,8 @@ EVERY = timedelta(hours=2.5)  # from one good look's start to the next look
 GOING = timedelta(minutes=45)  # the look job's limit: one "going" for longer hangs
 LATE = 12  # hours without a watch worth a line
 UNANSWERED = (
-    "GitHub did not say when the last look was. Until it does, the watch looks every"
-    " 3 hours at most: if this line comes back, mend `ask` in tool/live_watch.py."
+    "Could not tell when the last look was. Until it can, the watch looks 8 times a day"
+    " at most: if this line comes back, mend `ask` in tool/live_watch.py."
 )
 LOOK = "Live game works right now"  # the look job; skipped when a run stops early
 REHEARSAL = "Live Watch (rehearsal)"  # the title of a run that touches no live address
@@ -258,7 +258,7 @@ def nothing_due(looks: Iterable[tuple], now: datetime) -> str | None:
                 "Nothing was looked at. The last two looks failed, the newest"
                 f" {started:%H:%M} UTC: the open issue says so."
             )
-        if ended != "failure" and before not in ("success", "failure"):
+        if before != "success":
             raise Unsure(f"the last two looks ended {ended} and {before}")
         return None
     last = f"started {good:%d %b %Y %H:%M} UTC" if good else "is not in the last runs"
