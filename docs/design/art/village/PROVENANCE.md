@@ -10,6 +10,8 @@ then `just skin-art` writes `frontend/assets/skins/shadow_paper/village/`. Both 
 | `house_low.png`, `house_tall.png`, `house_broad.png` | one wall width (300, with 40 of eave on each side), flat foot, window dark |
 | `light_1.png` to `light_5.png` | the lit glass alone, laid over any of the three; no image model |
 | `ember.png` | a dropped phone's light: one low piece behind the sign; no image model |
+| `hill.png` | the hill of the far street (`SkyStage`): the houses' own paper, its top torn by the script; no image model |
+| `roofs.png` | the roofs before that hill: the dawn gallows' two roof layers, the ragged ridge cut clean and two lit windows dark; no image model |
 | `sign_<token>.webp` (app only) | the emblem of `docs/design/art/tokens/<token>.jpg` cut out in one dark paper by `just skin-art`; no image model |
 
 References sent with the call: pieces of `docs/design/art/layers/night-village/flat.jpg` and `docs/design/art/layers/dawn-gallows/flat.jpg`, so the houses are

@@ -391,3 +391,99 @@ class TestQueueBackendSafetyNets:
         )
 
         assert not timers.is_scheduled("game:1:q")
+
+
+@pytest.mark.django_db(transaction=True)
+class TestSeveralTimersAtOnce:
+    """``schedule_all``: what ``schedule`` does for one, for several in one write."""
+
+    def plans(self, *keys: str) -> list[timers.Plan]:
+        return [
+            timers.Plan(key, 30.0 + n, "test_record", {"n": n})
+            for n, key in enumerate(keys)
+        ]
+
+    def test_each_is_stored_sent_and_marked_as_sent(self, queue, ran):
+        before = _db_clock()
+        timers.schedule_all(self.plans("game:1:a", "game:1:b"))
+        after = _db_clock()
+
+        rows = list(ScheduledTimer.objects.order_by("key"))
+        assert [(row.key, row.job, row.params) for row in rows] == [
+            ("game:1:a", "test_record", {"n": 0}),
+            ("game:1:b", "test_record", {"n": 1}),
+        ]
+        assert [message[1:] for message in queue] == [
+            ({"key": row.key, "token": row.token}, 30.0 + n)
+            for n, row in enumerate(rows)
+        ]
+        assert rows[0].token != rows[1].token
+        for n, row in enumerate(rows):
+            assert before <= row.scheduled_at <= after
+            assert row.due_at - row.scheduled_at == timedelta(seconds=30 + n)
+            assert row.published_at is not None
+            assert timers.is_scheduled(row.key)
+
+    def test_a_key_already_scheduled_is_replaced(self, queue, ran):
+        timers.schedule("game:1:a", 0, "test_record", {"which": "first"})
+        timers.schedule_all([timers.Plan("game:1:a", 0, "test_record", {"n": 2})])
+        first, second = (message[1] for message in queue)
+
+        assert ScheduledTimer.objects.count() == 1
+        assert timers.fire(first["key"], first["token"]).status == "stale"
+        assert timers.fire(second["key"], second["token"]).status == "ran"
+        assert ran == [{"n": 2}]
+
+    def test_one_that_cannot_be_sent_leaves_no_row_and_the_others_stand(
+        self, queue, ran
+    ):
+        def broken_for_a(topic, payload, delay):
+            if payload["key"] == "game:1:a":
+                raise ConnectionError("queue down")
+
+        working = timers.set_queue_sender(broken_for_a)
+        try:
+            timers.schedule_all(self.plans("game:1:a", "game:1:b"))
+        finally:
+            timers.set_queue_sender(working)
+
+        (row,) = ScheduledTimer.objects.all()
+        assert row.key == "game:1:b"
+        assert row.published_at is not None
+
+    def test_a_stopping_server_leaves_the_unsent_for_the_sweep(self, queue, ran):
+        def stops_at_b(topic, payload, delay):
+            if payload["key"] == "game:1:b":
+                raise LoopEndedError
+
+        working = timers.set_queue_sender(stops_at_b)
+        try:
+            with pytest.raises(LoopEndedError):
+                timers.schedule_all(self.plans("game:1:a", "game:1:b", "game:1:c"))
+        finally:
+            timers.set_queue_sender(working)
+
+        published = dict(ScheduledTimer.objects.values_list("key", "published_at"))
+        assert published.pop("game:1:a") is not None
+        assert published == {"game:1:b": None, "game:1:c": None}
+
+    def test_an_unknown_job_stores_nothing(self, queue, ran):
+        with pytest.raises(ValueError, match="no_such_job"):
+            timers.schedule_all(
+                [*self.plans("game:1:a"), timers.Plan("game:1:b", 1, "no_such_job", {})]
+            )
+        assert not ScheduledTimer.objects.exists()
+        assert queue == []
+
+    def test_nothing_to_schedule_asks_the_database_nothing(
+        self, queue, django_assert_num_queries
+    ):
+        with django_assert_num_queries(0):
+            timers.schedule_all([])
+
+    def test_the_memory_backend_arms_a_thread_for_each(self, ran):
+        timers.schedule_all(
+            [timers.Plan(f"game:1:{n}", FAR, "test_record", {}) for n in range(2)]
+        )
+        assert timers.is_scheduled("game:1:0")
+        assert timers.is_scheduled("game:1:1")
