@@ -9,8 +9,12 @@ This one waits as long as the loop runs, however long that is, and no longer: th
 raises ``LoopEndedError``. A thread with no server loop behind it (a timer, a command, a
 test) has nothing to outlive, and gets asgiref's.
 
+What is handed over is finished even if the request that asked is cancelled: the message
+goes out, and the rest of its after-commit work runs. So at a stop with Redis silent, a
+tap in flight can hold the server for as long as its own waits last, 8 s at most.
+
 ``func`` must be async all through: a ``sync_to_async`` inside it may need the very
-thread that waits here.
+thread that waits here, and is refused at once.
 """
 
 from __future__ import annotations
@@ -44,7 +48,12 @@ def async_to_sync[**P, T](
             return sync.async_to_sync(func)(*args, **kwargs)
         if not loop.is_running():
             raise LoopEndedError
-        answer = asyncio.run_coroutine_threadsafe(func(*args, **kwargs), loop)
+
+        async def work() -> T:
+            _refuse_the_waiting_thread()
+            return await func(*args, **kwargs)
+
+        answer = asyncio.run_coroutine_threadsafe(work(), loop)
         while not wait([answer], timeout=LOOK_SECONDS).done:
             if not loop.is_running():
                 answer.cancel()
@@ -52,6 +61,13 @@ def async_to_sync[**P, T](
         return answer.result()
 
     return call
+
+
+def _refuse_the_waiting_thread() -> None:
+    """asgiref refuses thread-sensitive work that "would deadlock", but looks first for
+    the thread Django gives each request, which here is the one that waits."""
+    sync.SyncToAsync.thread_sensitive_context.set(None)  # ty: ignore[invalid-argument-type]
+    sync.SyncToAsync.deadlock_context.set(True)
 
 
 def _server_loop() -> asyncio.AbstractEventLoop | None:

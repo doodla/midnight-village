@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import contextlib
 import threading
 import time
 from collections.abc import Callable
@@ -16,9 +17,9 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from asgiref.sync import sync_to_async
+from asgiref.sync import ThreadSensitiveContext, sync_to_async
 
-from apps.core import effects
+from apps.core import effects, loop_calls
 from apps.core.loop_calls import LoopEndedError, async_to_sync
 
 pytestmark = pytest.mark.unit
@@ -139,14 +140,86 @@ def test_a_thread_with_no_server_loop_does_the_work_itself() -> None:
     assert got == ["done"]
 
 
+@pytest.mark.parametrize("a_request", [False, True], ids=["a socket", "a request"])
+async def test_work_that_needs_the_waiting_thread_is_refused_at_once(
+    a_request: bool,
+) -> None:
+    async def needs_it() -> None:
+        await asyncio.wait_for(sync_to_async(lambda: None)(), timeout=2)
+
+    # Django gives each request a thread of its own; every socket shares one.
+    async with ThreadSensitiveContext() if a_request else contextlib.nullcontext():
+        with pytest.raises(RuntimeError, match="would deadlock"):
+            await sync_to_async(async_to_sync(needs_it))()
+
+
+WAITS = {"async_to_sync", "AsyncToSync"}
+
+
+def _asgirefs_own(source: str) -> list[int]:
+    """The lines that reach, or could reach, asgiref's own ``async_to_sync``. From
+    asgiref only named imports pass: a module of it in hand is every name in it."""
+    lines = []
+    for node in ast.walk(ast.parse(source)):
+        match node:
+            case ast.Import(names=names):
+                found = any(name.name.split(".")[0] == "asgiref" for name in names)
+            case ast.ImportFrom(module=module, names=names):
+                taken = {name.name for name in names}
+                found = module == "asgiref" or (
+                    bool(taken & WAITS)
+                    and (module or "").split(".")[-1] != "loop_calls"
+                )
+                found |= (module or "").startswith("asgiref.") and "*" in taken
+            case ast.Attribute(attr=name):
+                found = name in WAITS
+            case ast.Constant(value=str(text)):
+                found = text in WAITS or text.split(".")[0] == "asgiref"
+            case _:
+                found = False
+        if found:
+            lines.append(getattr(node, "lineno", 0))
+    return lines
+
+
+@pytest.mark.parametrize(
+    "mistake",
+    [
+        "from asgiref.sync import async_to_sync",
+        "from asgiref.sync import sync_to_async, AsyncToSync as wait",
+        "from asgiref.sync import *",
+        "from asgiref import sync",
+        "from asgiref import sync as s",
+        "import asgiref.sync",
+        "import asgiref.sync as s",
+        "from channels.generic.websocket import async_to_sync",
+        "from channels.generic import websocket\nwebsocket.async_to_sync(f)",
+        "getattr(module, 'async_to_sync')",
+        "importlib.import_module('asgiref.sync')",
+    ],
+)
+def test_every_way_to_asgirefs_own_is_seen(mistake: str) -> None:
+    assert _asgirefs_own(mistake)
+
+
+@pytest.mark.parametrize(
+    "fine",
+    [
+        "from asgiref.sync import sync_to_async",
+        "from apps.core.loop_calls import async_to_sync\nasync_to_sync(f)()",
+        "from .loop_calls import async_to_sync",
+    ],
+)
+def test_what_is_ours_passes(fine: str) -> None:
+    assert not _asgirefs_own(fine)
+
+
 def test_no_code_of_ours_waits_with_asgirefs_own() -> None:
     using = {
-        str(path.relative_to(APPS))
+        str(path.relative_to(APPS)): lines
         for path in APPS.rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text()))
-        if isinstance(node, ast.ImportFrom)
-        and (node.module or "").startswith("asgiref")
-        and any(name.name in ("async_to_sync", "AsyncToSync") for name in node.names)
+        if path != Path(loop_calls.__file__)
+        and (lines := _asgirefs_own(path.read_text()))
     }
 
-    assert using == set(), "import async_to_sync from apps.core.loop_calls instead"
+    assert using == {}, "import async_to_sync from apps.core.loop_calls instead"

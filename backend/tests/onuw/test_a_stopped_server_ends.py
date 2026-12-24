@@ -8,8 +8,8 @@ waits for the event loop, and the loop has already ended (``apps/core/loop_calls
 from __future__ import annotations
 
 import os
+import re
 import signal
-import socket
 import subprocess
 import sys
 import time
@@ -32,6 +32,7 @@ from tests.onuw.seating import seat_game
 pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
 BACKEND = Path(__file__).resolve().parents[2]
+LISTENING = re.compile(r"Listening on TCP address (127\.0\.0\.1:\d+)\n")
 # It takes under a second; the room is for a busy machine. One that hangs never ends.
 ENDS_WITHIN = 10.0
 # Daphne clears its list of connections once a second. Stopped before it has cleared a
@@ -48,16 +49,10 @@ class Server(NamedTuple):
     log: Path
 
 
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
 @pytest.fixture
 def server(tmp_path: Path) -> Iterator[Server]:
-    port, log = _free_port(), tmp_path / "server.log"
-    command = [sys.executable, "-m", "daphne", "-b", "127.0.0.1", "-p", str(port)]
+    log = tmp_path / "server.log"
+    command = [sys.executable, "-m", "daphne", "-b", "127.0.0.1", "-p", "0"]
     with log.open("wb") as output:
         process = subprocess.Popen(  # noqa: S603  (this checkout's own server)
             [*command, "config.asgi:application"],
@@ -73,28 +68,34 @@ def server(tmp_path: Path) -> Iterator[Server]:
         )
     try:
         deadline = time.monotonic() + 60
-        while "Listening on TCP address" not in log.read_text():
+        while not (at := LISTENING.search(log.read_text())):
             assert process.poll() is None, log.read_text()
             assert time.monotonic() < deadline, "not listening after a minute"
             time.sleep(0.05)
-        yield Server(process, f"http://127.0.0.1:{port}", log)
+        yield Server(process, f"http://{at[1]}", log)
     finally:
         process.kill()
         process.wait(timeout=10)
 
 
-def _phones(server: Server) -> list[Listener]:
+@pytest.fixture
+def phones(server: Server) -> Iterator[list[Listener]]:
     """Every seat's game socket and lobby socket, open and counted."""
     game, users, _host = seat_game(SEATS, phase=Phase.DISCUSSION)
-    phones = []
-    for user in users.values():
-        token = str(AccessToken.for_user(user))
-        for path in (f"/ws/game/{game.id}/", f"/ws/lobby/{game.lobby.code}/"):
-            phones.append(Listener(socket_url(server.url, path, token), server.url))
-    for phone in phones:  # the first beat follows the row
-        phone.hear(lambda event: event["type"] == "beat", within=10)
-    time.sleep(LISTED_WITHIN)
-    return phones
+    opened: list[Listener] = []
+    try:
+        for user in users.values():
+            token = str(AccessToken.for_user(user))
+            for path in (f"/ws/game/{game.id}/", f"/ws/lobby/{game.lobby.code}/"):
+                url = socket_url(server.url, path, token)
+                opened.append(Listener(url, server.url))
+        for phone in opened:  # the first beat follows the row
+            phone.hear(lambda event: event["type"] == "beat", within=10)
+        time.sleep(LISTED_WITHIN)
+        yield opened
+    finally:
+        for phone in opened:
+            phone.close()
 
 
 def _unnoticed() -> list[str]:
@@ -106,8 +107,9 @@ def _unnoticed() -> list[str]:
     return sorted(keys - set(ScheduledTimer.objects.values_list("key", flat=True)))
 
 
-def test_a_server_told_to_stop_ends_with_a_tables_sockets_open(server: Server) -> None:
-    phones = _phones(server)
+def test_a_server_told_to_stop_ends_with_a_tables_sockets_open(
+    server: Server, phones: list[Listener]
+) -> None:
     assert SocketPresence.objects.count() == LobbySocket.objects.count() == len(SEATS)
 
     # The last player's row is held until the server's loop has ended, so the pool

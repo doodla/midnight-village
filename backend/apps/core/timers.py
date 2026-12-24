@@ -256,6 +256,7 @@ def schedule(
     key is now stale), then arms the backend. Callers run this after their
     transaction commits.
     """
+    from apps.core.loop_calls import LoopEndedError
     from apps.core.models import ScheduledTimer
 
     load_jobs()
@@ -276,6 +277,8 @@ def schedule(
     )
     try:
         _arm(key, token, delay)
+    except LoopEndedError:
+        raise  # this server is stopping, not the queue: another's sweep sends the row
     except Exception:
         # Nothing will ever fire this row (the message could not be sent): drop
         # it, so the lazy repair sees the timer as missing and schedules it again.
