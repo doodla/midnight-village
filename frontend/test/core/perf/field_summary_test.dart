@@ -284,6 +284,28 @@ void main() {
       });
     });
 
+    test(
+      'a request asked again after a 401 counts as its last try ended',
+      () async {
+        final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null);
+        for (final last in [
+          ends(DioExceptionType.connectionError),
+          ends(DioExceptionType.badResponse, 503),
+        ]) {
+          final mark = r.httpQueued()!
+            ..left(RequestOptions(method: 'POST', path: vote))
+            ..arrived(401, const {});
+          await mark
+              .watch(Future<void>.error(last))
+              .then((_) {}, onError: (_) {});
+        }
+
+        expect(fieldSummary(r, commit: 'faf62a1', end: 'hidden')!['failed'], {
+          'POST /api/onuw/games/·/vote/': {'no_answer': 1, 'server_error': 1},
+        });
+      },
+    );
+
     test('a lost tap and one that landed later are counted by kind, then '
         'forgotten once sent', () async {
       final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null)
@@ -332,6 +354,9 @@ void main() {
       for (var i = 0; i < 1400; i++)
         (gap: 500, round: 100.0 + i % 50, total: 50, connect: 10),
     ], path: (i) => 'https://api.example/api/${words[i % words.length]}/');
+    for (final (i, q) in recorder.requests.indexed) {
+      if (i.isEven) q.status = 503;
+    }
     for (var i = 0; i < 60; i++) {
       recorder.screen('screen_${String.fromCharCode(97 + i % 26)}');
     }

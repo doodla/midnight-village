@@ -126,10 +126,11 @@ class FieldRecorder implements PerfRecorder {
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
   }
 
-  /// Forgets everything recorded (the sheet's "Clear").
+  /// Forgets everything recorded (the sheet's "Clear") but the requests still
+  /// out: how they end is for the next summary.
   void clear() {
     taps.clear();
-    requests.clear();
+    requests.removeWhere((q) => q.doneAt != null);
     sockets.clear();
     screens.clear();
     frames.clear();
