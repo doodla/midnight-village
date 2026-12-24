@@ -15,7 +15,8 @@
 // scripts (recorded copies, vercel/) send a table link's route pattern, never
 // its code, in their bodies or their Referer. The phones the WebAssembly build is
 // not for, a WebAssembly build that fails to start, and a phone that held main's
-// JavaScript-only deploy: fallback.cjs.
+// JavaScript-only deploy: fallback.cjs. A release, or its undoing, whose worker is slow to come:
+// releases.cjs.
 //
 // usage: node tool/web_smoke/smoke.cjs <release build/web>
 // Needs the `playwright` package (NODE_PATH, or installed beside this file)
@@ -36,6 +37,7 @@ const COMMIT_A = 'a'.repeat(40);
 const COMMIT_B = 'b'.repeat(40);
 const { compile, resolve } = require('./routes.cjs');
 const fallback = require('./fallback.cjs');
+const releases = require('./releases.cjs');
 // vercel.json as Vercel compiles and walks it (routes.cjs), not read by hand.
 const routes = compile();
 
@@ -111,6 +113,8 @@ deploy('B', '2222', COMMIT_B, COMMIT_B, CHANGED);
 deploy('C', '3333', COMMIT_B, COMMIT_A);
 deploy('M', '5555', COMMIT_A);
 fallback.asMain(path.join(root, 'M'));
+deploy('P', '6666', COMMIT_A);
+releases.asPlain(path.join(root, 'P'));
 
 let current = 'A';
 // The app's code sent in full (a 304 is not) since the last ask, to the page or its worker.
@@ -122,6 +126,8 @@ let asked = [];
 let lands = null;
 // The network is gone: every request is dropped.
 let unreachable = false;
+// The worker's script is asked for and never comes: the answers held back, or null.
+let heldBack = null;
 const types = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html',
   '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp',
@@ -155,6 +161,7 @@ const server = http.createServer((req, res) => {
     return undefined;
   }
   asked.push(url);
+  if (heldBack && url === '/flutter_service_worker.js') return heldBack.push(res);
   if (lands && url === '/flutter_service_worker.js') [current, lands] = [lands, null];
   const dir = path.join(root, current);
   const isFile = (p) => {
@@ -493,6 +500,18 @@ async function liveBuild(page, want, ms = 30000) {
     // fails to start, a phone on main's JavaScript-only deploy (fallback.cjs).
     await fallback.rows({
       browser, url, open, check, onItsThread, codeSent, deployed: (name) => { current = name; },
+    });
+
+    // 11. A release, and its undoing, whose worker is slow to come (releases.cjs).
+    await releases.rows({
+      browser, url, open, check, kept, codeSent, deployed: (name) => { current = name; }, asked: () => asked.splice(0),
+      network: {
+        gone: (yes) => { unreachable = yes; },
+        holdWorker: (yes) => {
+          for (const res of heldBack ?? []) res.destroy();
+          heldBack = yes ? [] : null;
+        },
+      },
     });
     current = 'B';
 

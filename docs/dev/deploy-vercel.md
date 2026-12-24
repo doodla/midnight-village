@@ -159,6 +159,9 @@ of instances: good enough for its job, and no shared store is needed.
   `fill.cjs` also writes `<name>.br` at the highest level beside each file named in `MV_PACKED`
   (`frontend/web/flutter_bootstrap.js`), `frontend/vercel.json` says what a `.wasm.br` is, and the page asks for that one
   and for the plain file when it does not arrive as WebAssembly. A new big `.wasm` a first visit loads goes on that list.
+  While a release or its undoing lands, a new page can run beside the old worker: the page uses a plain file the
+  phone holds, and the worker answers a plain name with the compressed copy it holds, so the code is always of one
+  build (`frontend/tool/web_smoke/releases.cjs`).
 * **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the
