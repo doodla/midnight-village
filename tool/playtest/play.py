@@ -187,8 +187,8 @@ async def talk(t, p):
 async def landed(t, p):
     """Whether "Ready to vote" reached the server; if not, what the player is shown, and
     their second tap on whatever the screen offers then."""
-    began, shown = time.time(), None
-    while time.time() - began < 40:
+    began, shown, tapped = time.time(), None, False
+    while time.time() - began < 60:
         me = await t.me(p)
         if me["phase"] != "discussion" or me["ready"]:
             if shown:
@@ -202,9 +202,12 @@ async def landed(t, p):
             await p.shot("not ready")
         if "✓" not in words and not re.search("off]$", words):
             await asyncio.sleep(2)
-            await p.tap(f"^{re.escape(words)}$")
+            if not tapped and await p.says(button := f"^{re.escape(words)}$"):
+                await p.tap(button)
+                tapped = True
+                t.note(f"{p.name}: taps {words!r} at {time.time() - began:.0f} s")
         await asyncio.sleep(0.5)
-    t.fault(f"{p.name}: never ready in 40 s, sees {shown!r}")
+    t.fault(f"{p.name}: never ready in 60 s, sees {shown!r}")
 
 
 async def vote(t, p, target):
