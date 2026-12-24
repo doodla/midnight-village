@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../layout/line_width.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/end_art.dart';
@@ -173,57 +174,44 @@ class BannerSlice extends StatelessWidget {
     required double scale,
     List<String>? given,
   }) {
-    final widths = <String, double>{};
-    double width(String text) => widths.putIfAbsent(text, () {
-      final p = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: direction,
-        textScaler: TextScaler.noScaling,
-        maxLines: 1,
-      )..layout();
-      final w = p.width;
-      p.dispose();
-      return w;
-    });
-    List<String> wordsOf(String form) =>
-        form.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final widest = [
+    double width(String text) =>
+        lineWidth(text, style: style, direction: direction);
+    final words = [
       for (final form in forms)
-        for (final word in wordsOf(form)) width(word),
-    ].fold(0.0, math.max);
-    // A word wider than the room stops the text growing, never below 24.
-    var factor = scale;
-    if (widest * scale > room) factor = math.max(1.0, room / widest);
-    factor = math.min(factor, scale);
-    double drawn(String line) => width(line) * factor;
-    if (given != null && given.every((l) => drawn(l) <= room)) {
-      return BannerFit(given, factor, scale);
-    }
+        form.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList(),
+    ];
     List<String>? lastTry;
-    for (final form in forms) {
-      final words = wordsOf(form);
-      for (var n = math.min(minLines, mostLines); n <= mostLines; n++) {
-        if (n > words.length) break;
-        final lines = _balanced(words, n, drawn);
-        lastTry = lines;
-        if (lines.every((l) => drawn(l) <= room)) {
-          return BannerFit(lines, factor, scale);
+    // [keep]: at a size of the sentence's own, not one shrunk to fit, the
+    // lines [given] may stay, and the last ones tried are what is left.
+    BannerFit? at(double factor, {bool keep = false}) {
+      double drawn(String line) => width(line) * factor;
+      bool fits(List<String> lines) => lines.every((l) => drawn(l) <= room);
+      if (keep && given != null && fits(given)) {
+        return BannerFit(given, factor, scale);
+      }
+      for (final form in words) {
+        for (var n = math.min(minLines, mostLines); n <= mostLines; n++) {
+          if (n > form.length) break;
+          final lines = _balanced(form, n, drawn);
+          if (keep) lastTry = lines;
+          if (fits(lines)) return BannerFit(lines, factor, scale);
         }
       }
+      return null;
+    }
+
+    if (at(scale, keep: true) case final fit?) return fit;
+    // A word wider than the room stops the text growing, never below 24.
+    final widest = words.expand((form) => form).map(width).fold(0.0, math.max);
+    var factor = scale;
+    if (widest * scale > room) {
+      factor = math.min(math.max(1.0, room / widest), scale);
+      if (at(factor, keep: true) case final fit?) return fit;
     }
     // Three lines will not take it at the phone's text size: smaller, as far
     // as the headline's own size (a sentence of long names at large text).
     for (var f = factor - _shrinkStep; f >= 1 - 1e-9; f -= _shrinkStep) {
-      for (final form in forms) {
-        final words = wordsOf(form);
-        for (var n = math.min(minLines, mostLines); n <= mostLines; n++) {
-          if (n > words.length) break;
-          final lines = _balanced(words, n, (l) => width(l) * f);
-          if (lines.every((l) => width(l) * f <= room)) {
-            return BannerFit(lines, f, scale);
-          }
-        }
-      }
+      if (at(f) case final fit?) return fit;
     }
     return BannerFit(lastTry ?? [forms.last], factor, scale);
   }
@@ -254,9 +242,19 @@ class BannerSlice extends StatelessWidget {
     if (n == 1) {
       tryCuts(const []);
     } else if (n == 2) {
-      for (var i = 1; i < words.length; i++) {
-        tryCuts([i]);
+      // The first line only grows with the cut and the second only shrinks:
+      // the best cut is one of the two where the first becomes the wider.
+      var low = 1, high = words.length - 1;
+      while (low < high) {
+        final i = (low + high) ~/ 2;
+        if (width(join(0, i)) >= width(join(i, words.length))) {
+          high = i;
+        } else {
+          low = i + 1;
+        }
       }
+      if (low > 1) tryCuts([low - 1]);
+      tryCuts([low]);
     } else {
       for (var i = 1; i < words.length - 1; i++) {
         for (var j = i + 1; j < words.length; j++) {

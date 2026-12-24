@@ -1,6 +1,7 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/layout/line_width.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/skin_type.dart';
 import '../../domain/end_board_metrics.dart';
@@ -41,16 +42,17 @@ class EndWords {
   final TextDirection direction;
 
   /// How wide [text] is in [style], on one line.
-  double width(TextStyle style, String text) {
-    final p = _set(style, text);
-    final w = p.width;
-    p.dispose();
-    return w;
-  }
+  double width(TextStyle style, String text) =>
+      lineWidth(text, style: style, direction: direction, scaler: scaler);
 
   /// How tall one line of [style] is.
   double line(TextStyle style) {
-    final p = _set(style, 'Ag');
+    final p = TextPainter(
+      text: TextSpan(text: 'Ag', style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
     final h = p.height;
     p.dispose();
     return h;
@@ -68,13 +70,6 @@ class EndWords {
     EndText.role || EndText.word => width(type.tag, text),
     EndText.name || EndText.tag || EndText.slip => width(type.name, text),
   };
-
-  TextPainter _set(TextStyle style, String text) => TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: direction,
-    textScaler: scaler,
-    maxLines: 1,
-  )..layout();
 
   @override
   bool operator ==(Object other) =>
