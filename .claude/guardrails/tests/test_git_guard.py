@@ -297,6 +297,12 @@ class GitGuard(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
+    def setUp(self):
+        # main() starts the clock for a process of its own
+        clock = mock.patch.dict(push_rules._clock)
+        clock.start()
+        self.addCleanup(clock.stop)
+
     def problems(self, command):
         return git_guard.problems_with(command, self.repo)[0]
 
@@ -362,15 +368,33 @@ class GitGuard(unittest.TestCase):
                 self.assertIn("could not be checked and was not run", said.getvalue())
                 self.assertIn("run the same command again", said.getvalue())
 
-    def test_a_git_that_was_killed_said_nothing(self):
+    def test_a_git_that_was_killed_is_missing_or_fails_said_nothing(self):
         killed = subprocess.CompletedProcess([], -9, "", "")
-        with (
-            mock.patch.object(push_rules.subprocess, "run", return_value=killed),
-            self.assertRaisesRegex(push_rules.NoAnswer, "was killed"),
+        broken = subprocess.CompletedProcess([], 128, "", "fatal: bad config")
+        for how, said in (
+            (mock.Mock(return_value=killed), "was killed.*run the same command again"),
+            (mock.Mock(return_value=broken), "bad config"),
+            (
+                mock.Mock(side_effect=FileNotFoundError("git")),
+                "could not run.*not run\\.$",
+            ),
         ):
-            git_guard.problems_with("git ci -m x", self.repo)
+            with (
+                self.subTest(said=said),
+                mock.patch.object(push_rules.subprocess, "run", how),
+            ):
+                (problem,) = git_guard.problems_with("git ci -m x", self.repo)[0]
+                self.assertRegex(problem, said)
+
+    def test_what_was_found_before_git_fell_silent_is_still_said(self):
+        silent = subprocess.TimeoutExpired("git", 8)
+        with mock.patch.object(push_rules.subprocess, "run", side_effect=silent):
+            said = self.problems("git commit --no-verify -m x && git push")
+        self.assertEqual(len(said), 2)
+        self.assertIn("--no-verify", said[0])
 
     def test_the_guard_answers_before_its_own_time_is_up(self):
+        """However many questions a command makes it ask, and each answered just in time."""
         settings = json.loads((HOOKS.parent / "settings.json").read_text())
         (limit,) = [
             hook["timeout"]
@@ -378,7 +402,31 @@ class GitGuard(unittest.TestCase):
             for hook in group["hooks"]
             if "git_guard.py" in hook["command"]
         ]
-        self.assertLess(3 * push_rules.PATIENCE, limit)
+        now = [1000.0]
+
+        def slow(command, timeout, **_):
+            takes = 9.5 if command[0] == "gh" else 7.6
+            now[0] += min(takes, timeout)
+            if takes > timeout:
+                raise subprocess.TimeoutExpired(command, timeout)
+            return subprocess.CompletedProcess(command, 1, "", "")
+
+        for command in (
+            "git add -A && git commit -m x && git push",
+            "git push || git push || git push || git push",
+            "gh pr merge 1; gh pr merge 2; gh pr merge 3; gh pr merge 4; git push",
+        ):
+            call = {"cwd": str(HOOKS), "tool_input": {"command": command}}
+            began = now[0]
+            with (
+                self.subTest(command=command),
+                mock.patch.object(subprocess, "run", slow),
+                mock.patch.object(push_rules.time, "monotonic", lambda: now[0]),
+                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(call))),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                git_guard.main()
+                self.assertLess(now[0] - began, limit - 2)
 
     def test_a_push_from_a_live_branch_or_to_one_by_its_upstream_is_blocked(self):
         """No refspec (or HEAD) pushes the current branch where git would send it."""

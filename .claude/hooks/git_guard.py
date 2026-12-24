@@ -62,7 +62,7 @@ from pathlib import Path
 # as a script, and the tests load it from here).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from merge_rules import CALLERS, merge_by_hand
-from push_rules import NoAnswer, ask_git, live_pushes
+from push_rules import NoAnswer, ask_git, live_pushes, start_clock
 from shell_text import (
     ASSIGNMENT,
     LIFTED,
@@ -288,7 +288,12 @@ def alias_of(found, sub):
 
 def read_alias(cwd, sub):
     got = ask_git(cwd, "config", "--get", f"alias.{sub}")
-    return got.stdout.strip() if got.returncode == 0 else ""
+    if got.returncode not in (0, 1):  # 1: there is no such alias
+        raise NoAnswer(
+            f"git could not say whether `{sub}` is an alias ({got.stderr.strip()}), so this"
+            " command could not be checked and was not run."
+        )
+    return got.stdout.strip()
 
 
 def check_git(tokens, found, depth, switches=()):
@@ -524,7 +529,10 @@ def analyze(command, found, depth=0):
 def problems_with(command, cwd="."):
     """(what is wrong with the command, whether it makes a commit that does not name the hooks)."""
     found = Findings(cwd)
-    analyze(command, found)
+    try:
+        analyze(command, found)
+    except NoAnswer as e:  # beside what was found before it
+        found.add(str(e))
     return found.problems, found.commits and found.unhooked
 
 
@@ -553,14 +561,15 @@ def main():
     if not any(word in command for word in ("git", "GIT_", "merge")):
         return 0
     cwd = data.get("cwd") or "."
-    try:
-        problems, commits = problems_with(command, cwd)
-        if commits:
+    start_clock()
+    problems, commits = problems_with(command, cwd)
+    if commits and not problems:
+        try:
             p = hooks_path_problem(cwd)
-            if p:
-                problems.append(p)
-    except NoAnswer as e:
-        problems = [str(e)]
+        except NoAnswer as e:
+            p = str(e)
+        if p:
+            problems.append(p)
     if problems:
         print("BLOCKED: " + " ".join(problems), file=sys.stderr)
         return 2

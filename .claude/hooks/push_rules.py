@@ -20,6 +20,7 @@ wall (see git_guard.py); GitHub's ruleset on the live branches is.
 
 import fnmatch
 import subprocess
+import time
 
 LIVE = ("live-server", "live-app")
 WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -31,8 +32,21 @@ WHY = (
 )
 
 
-# A commit asks git at most three things: together under the 30 s settings.json gives the hook.
-PATIENCE = 8
+# One question may take PATIENCE seconds, all of one command's together ALTOGETHER: less
+# than the 30 s settings.json gives the hook, whose answer is lost when it overruns.
+PATIENCE, ALTOGETHER = 8, 25
+_clock = {"began": 0.0}
+
+
+def start_clock() -> None:
+    _clock["began"] = time.monotonic()
+
+
+def time_for(most: float) -> float:
+    """How long a question may take: `most`, or what is left once the clock runs."""
+    if not _clock["began"]:
+        return most
+    return max(0.1, min(most, _clock["began"] + ALTOGETHER - time.monotonic()))
 
 
 class NoAnswer(Exception):
@@ -41,20 +55,24 @@ class NoAnswer(Exception):
 
 def ask_git(cwd: str, *args: str) -> subprocess.CompletedProcess:
     """What git says; NoAnswer, never a guess, when it says nothing in time."""
+    again = " The machine is probably busy: run the same command again."
     try:
         got = subprocess.run(
-            ["git", "-C", cwd, *args], capture_output=True, text=True, timeout=PATIENCE
+            ["git", "-C", cwd, *args],
+            capture_output=True,
+            text=True,
+            timeout=time_for(PATIENCE),
         )
         if got.returncode >= 0:
             return got
         why = "was killed"
     except subprocess.TimeoutExpired:
-        why = f"took over {PATIENCE} s"
+        why = "did not answer in time"
     except OSError as e:
-        why = f"could not run ({e})"
+        why, again = f"could not run ({e})", ""
     raise NoAnswer(
         f"`git {' '.join(args)}` {why}, so this command could not be checked and was"
-        " not run. The machine is probably busy: run the same command again."
+        f" not run.{again}"
     )
 
 
