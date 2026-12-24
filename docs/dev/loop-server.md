@@ -14,6 +14,7 @@ before, and writes its line here.
 | 7 | A server told to stop ends, with sockets open | Since round 1, with 8 sockets open, it never ended (still running at 20 s) | 0.7 to 0.9 s, 1.6 to 1.8 s with a silent Redis; a tap still being answered then can hold it for 8 s at most | A wait on an event loop that has ended never returns. No test had stopped a real server with sockets open. |
 | 8 | A stage without a clock stops waiting for a phone that is not there | A phone that read once and died, a table that slept through its talk, a grace timer lost in the talk: each waited for good | Goes on 80 s after the last read, 25 s after the first ready phone is back, 25 to 40 s after the drop (grace 25 s) | "Here" needs an end as "gone" does: a sign of life counts for a while, not for good. One list of stages, not one per function. |
 | 9 | A vote given back counts as the newest tap | A, moved to B (held up on its way), back to A: the late B won and was counted | The late B is refused (409); A stands | A tap that changes nothing is still a tap: compare and note before returning early. |
+| 10 | "Try again" after a slow sign-in or table makes no second one, and a failed deep check asks once more | An answer after 25 s: 2 guests, 2 tables. One slow answer turned the live check red, without a cause | 1 guest, 1 table; red only when two asks fail, with a word for the cause | A phone waits as long as its library says, not as its setting says: 20 s in a browser where the code says 10. Measure it. |
 
 ## Candidates, worst first
 
