@@ -43,10 +43,13 @@ many summaries the live connection was lost, and how long the game took to open 
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
+       [--smoother-since COMMIT]
 
 `--commit` and `--renderer` choose the summaries first, on the server, so `--last N` is
 the last N of that build or renderer. `--groups N` is how many groups to show (6 by
 default, at most 12); the rest are counted, not dropped silently.
+`--smoother-since COMMIT` prints only whether the game draws more smoothly since that
+version, on which phone and screen, over every summary kept (tool/field_smoother.py).
 `--json` prints the report as the server sent it.
 Only the standard library.
 """
@@ -65,6 +68,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import field_since_release
+import field_smoother
 
 LIVE_API = "https://midnight-village-anthelion.vercel.app"
 LEGS = ("screen", "left", "answer", "applied", "shown", "total")
@@ -96,6 +100,10 @@ def fetch(
         query["renderer"] = renderer
     if groups is not None:
         query["groups"] = groups
+    return ask(api, key, query)
+
+
+def ask(api: str, key: str, query: dict[str, Any]) -> dict[str, Any]:
     url = f"{api.rstrip('/')}/api/observe/report/?{urllib.parse.urlencode(query)}"
     request = urllib.request.Request(
         url, headers={"Accept": "application/json", KEY_HEADER: key}
@@ -242,6 +250,26 @@ def rung_text(rung: dict[str, Any]) -> list[str]:
     ]
 
 
+def lost_text(phones: list[dict[str, Any]]) -> list[str]:
+    """The taps lost on each kind of phone, by step of the game."""
+    if not phones:
+        return []
+    out = ["", 'Taps lost, per phone ("landed": the server had it after all):']
+    for phone in phones:
+        steps = ", ".join(
+            f"{TAPS.get(kind, kind)} {n['lost']} ({n['landed']} landed)"
+            for kind, n in phone["by"].items()
+        )
+        out.append(
+            f"  {phone['device'] or '?'}: {steps}; in {phone['summaries_with_any']} "
+            f"of {phone['summaries']} reports"
+        )
+    return [
+        *out,
+        "  One not seen to land may have: a tap that ended its step, or was refused.",
+    ]
+
+
 def line_text(line: list[dict[str, Any]]) -> list[str]:
     """In how many summaries each kind of phone lost its live connection."""
     if not line:  # a server from before it
@@ -374,7 +402,8 @@ def text(report: dict[str, Any]) -> str:
     )
     out.append(f"  builds: {_counts(report['commits'])}")
     out.append(f"  phones: {_counts(report['devices'])}")
-    out.extend(trouble(report))
+    told = report.get("lost_taps_by_phone") is not None  # further down, per phone
+    out.extend(trouble(report | {"lost_taps": {}} if told else report))
     out.extend(field_since_release.lines(report))
     out.append("")
     out.append("Taps, ms median/90th: " + " ".join(LEGS))
@@ -442,6 +471,7 @@ def text(report: dict[str, Any]) -> str:
             f"{one['path']}, round trip {_ms(one.get('round'))} ms, server "
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
+    out.extend(lost_text(report.get("lost_taps_by_phone") or []))
     out.extend(opening_text(report.get("opening") or []))
     out.extend(line_text(report.get("line") or []))
     out.extend(server_text(report.get("server") or {}))
@@ -468,13 +498,28 @@ def main(argv: list[str] | None = None) -> int:
         "--groups", type=int, default=None, help="groups shown (6, at most 12)"
     )
     parser.add_argument("--api", default=LIVE_API, help="the server's origin")
+    parser.add_argument(
+        "--smoother-since",
+        default="",
+        metavar="COMMIT",
+        help="only whether it draws more smoothly since this version",
+    )
     parser.add_argument("--json", action="store_true", help="the report as JSON")
     args = parser.parse_args(argv)
     key = os.environ.get("FIELD_REPORT_KEY", "")
     if not key:
         print(CLOSED, file=sys.stderr)
         return 2
+    since = args.smoother_since
     try:
+        if since:
+            late = ask(args.api, key, {"part": "late_frames"})
+            if "late_frames" not in late:
+                print("field-report: the server is older than this", file=sys.stderr)
+                return 2
+            told = "\n".join(field_smoother.lines(late["late_frames"], since))
+            print(json.dumps(late, indent=2) if args.json else told)
+            return 0
         report = fetch(
             args.api, args.last, key, args.commit, args.renderer, args.groups
         )

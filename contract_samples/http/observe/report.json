@@ -263,6 +263,23 @@
     "reloaded": 0,
     "discarded": 0
   },
+  "lost_taps_by_phone": [
+    {
+      "device": "android chrome",
+      "summaries": 1,
+      "summaries_with_any": 1,
+      "by": {
+        "vote": {
+          "lost": 2,
+          "landed": 1
+        },
+        "ready": {
+          "lost": 1,
+          "landed": 0
+        }
+      }
+    }
+  ],
   "line": [
     {
       "device": "android chrome",

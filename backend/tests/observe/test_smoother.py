@@ -1,0 +1,142 @@
+"""Is it smoother since a version (``tool/field_smoother.py``)? Read from what this server
+answers (``smooth.py``), so a change on either side that would blind it fails here."""
+
+from __future__ import annotations
+
+import random
+from typing import Any
+
+from django.test import override_settings
+from django.utils import timezone
+
+import pytest
+from rest_framework.test import APIClient
+
+from apps.observe import smooth
+from apps.observe.models import FieldSummary
+
+from .summaries import summary
+from .test_field_since_release import field_report
+
+smoother = field_report.field_smoother
+RELEASED = ["c" * 40, "b" * 40, "a" * 40]
+KEY = "the-owners-key"
+
+
+def lines(late: list[dict[str, Any]], version: str = "bbbbbbb") -> list[str]:
+    return smoother.lines(late, version, released=lambda: RELEASED)
+
+
+def sent(build: str, device: str, **screens: tuple[int, int]) -> None:
+    frames = {
+        name: {"frames": frames, "over_50": late, "over_100": 0, "worst": 90.0}
+        for name, (frames, late) in screens.items()
+    }
+    FieldSummary.objects.create(
+        received_at=timezone.now(),
+        commit=build * 40,
+        device=device,
+        body=summary(frames=frames),
+    )
+
+
+@pytest.mark.django_db
+def test_each_report_gives_one_number_per_screen_and_a_glimpse_none() -> None:
+    sent("a", "android chrome", talk=(1000, 80), vote=(99, 99))
+    sent("a", "android chrome", talk=(100, 1))
+    sent("b", "android chrome", talk=(200, 1))
+    sent("a", "iphone safari", vote=(60, 6), end=(60, 0))
+    old = summary()
+    del old["frames"]
+    FieldSummary.objects.create(
+        received_at=timezone.now(), commit="a" * 40, device="x", body=old
+    )
+
+    assert smooth.late_frames() == [
+        {
+            "commit": "aaaaaaa",
+            "device": "android chrome",
+            "late": {"talk": [10, 80], "whole": [10, 163]},
+        },
+        {"commit": "aaaaaaa", "device": "iphone safari", "late": {"whole": [50]}},
+        {
+            "commit": "bbbbbbb",
+            "device": "android chrome",
+            "late": {"talk": [5], "whole": [5]},
+        },
+    ]
+
+
+@pytest.mark.django_db
+@override_settings(FIELD_REPORT_KEY=KEY)
+def test_it_reads_a_server_and_says_which_phone_and_screen_got_smoother() -> None:
+    for i in range(12):
+        sent("a", "android chrome", talk=(1000, 90 + i), vote=(1000, 20 + i))
+        sent("c", "android chrome", talk=(1000, 30 + i), vote=(1000, 20 + i))
+        sent("c", "iphone safari", talk=(1000, 5))
+    client = APIClient()
+    url = "/api/observe/report/?part=late_frames"
+    assert client.get(url).status_code == 404, "the owner's only"
+
+    answer = client.get(url, headers={"X-Field-Report-Key": KEY}).json()
+
+    assert list(answer) == ["late_frames"]
+    assert lines(answer["late_frames"])[1:] == [
+        "  android chrome: smoother, 60, now 30 (12 reports before, 12 since)",
+        "    smoother: talk 96, now 36",
+        "    no clear change: vote",
+        "  iphone safari: too few to say (0 reports before, 12 since), "
+        "10 of each are needed",
+        "  Other friends' phones before and since can do this too: a hint.",
+    ]
+
+
+def late(build: str, whole: list[int]) -> dict[str, Any]:
+    return {"commit": build * 7, "device": "android chrome", "late": {"whole": whole}}
+
+
+def test_the_version_itself_is_since_and_the_worse_is_said() -> None:
+    said = lines([late("b", [90] * 10), late("c", [80] * 5), late("a", [10] * 10)])
+    assert said[1] == (
+        "  android chrome: worse, 10, now 90 (10 reports before, 15 since)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("before", "since", "said"),
+    [
+        ([50] * 10, [20] * 9, "too few"),
+        ([50] * 9, [20] * 10, "too few"),
+        ([50] * 10, [20] * 10, "smoother"),
+        ([24] * 10, [20] * 10, "no clear change"),  # clear, and nothing to feel
+        ([50] * 5 + [20] * 5, [48] * 4 + [19] * 6, "no clear change"),
+        # one dreadful phone before does not make the rest smoother
+        ([900] * 3 + [20] * 9, [20] * 12, "no clear change"),
+    ],
+)
+def test_what_is_called_smoother(
+    before: list[int], since: list[int], said: str
+) -> None:
+    assert smoother.verdict(before, since) == said
+
+
+def test_a_version_or_build_git_does_not_know_is_said_not_guessed() -> None:
+    assert "does not hold it" in lines([], version="fffffff")[0]
+    assert lines([])[1:] == ["  no reports yet"]
+    said = lines([late("f", [1] * 20), late("a", [1] * 10), late("b", [1] * 10)])
+    assert "(10 reports before, 10 since)" in said[1]
+    assert said[-1] == "  Left out, not in git's main here: fffffff"
+
+
+def test_the_same_friends_on_an_unchanged_game_seldom_read_as_a_change() -> None:
+    """Five phones, unlike each other by e^0.6, four games each on both sides."""
+    rng = random.Random(7)  # noqa: S311 (seeded, not cryptographic)
+    wrong = 0
+    for _ in range(400):
+        phones = [40 * 2.7 ** rng.gauss(0, 0.6) for _ in range(5)]
+        a, b = (
+            [round(p * 2.7 ** rng.gauss(0, 0.4)) for p in phones for _ in range(4)]
+            for _ in "ab"
+        )
+        wrong += smoother.verdict(a, b) != "no clear change"
+    assert wrong <= 4, wrong

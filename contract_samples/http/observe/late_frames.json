@@ -1,0 +1,22 @@
+{
+  "late_frames": [
+    {
+      "commit": "faf62a1",
+      "device": "android chrome",
+      "late": {
+        "end": [
+          30
+        ],
+        "talk": [
+          13
+        ],
+        "vote": [
+          5
+        ],
+        "whole": [
+          14
+        ]
+      }
+    }
+  ]
+}

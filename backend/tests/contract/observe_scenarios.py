@@ -66,3 +66,12 @@ def observe_samples(run: Recording) -> None:
             "and device, each leg's median and 90th percentile; slowest screens; "
             "cold starts.",
         )
+        t.record(
+            "observe/late_frames",
+            "GET",
+            "",
+            "/observe/report/?part=late_frames",
+            status=200,
+            about="The late frames of every summary kept, per build, kind of phone and "
+            "screen: one number per summary, in every 1,000.",
+        )

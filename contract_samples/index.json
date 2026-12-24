@@ -2298,6 +2298,14 @@
       "description": "The host sets the deck."
     },
     {
+      "name": "http/observe/late_frames",
+      "kind": "http",
+      "method": "GET",
+      "path": "/observe/report/?part=late_frames",
+      "status": 200,
+      "description": "The late frames of every summary kept, per build, kind of phone and screen: one number per summary, in every 1,000."
+    },
+    {
       "name": "http/observe/report",
       "kind": "http",
       "method": "GET",

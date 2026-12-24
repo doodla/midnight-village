@@ -13,7 +13,8 @@ and ``renderer`` choose the summaries first, so N counts those only; for the own
 used, which can tell what it did at night, so the report is never public: it answers
 only a request carrying the ``FIELD_REPORT_KEY`` environment variable's value in the
 ``X-Field-Report-Key`` header (``just field-report`` sends it from its own
-environment). With the variable unset, or any other key, it answers 404, as if there
+environment). ``?part=late_frames`` answers only ``smooth.py``'s numbers, of every summary
+kept. With the variable unset, or any other key, it answers 404, as if there
 were no such page: closed by default, the summaries still kept.
 """
 
@@ -37,7 +38,7 @@ from rest_framework.views import APIView
 
 from apps.core.throttles import ClientAddressThrottle
 
-from . import counts, rehearsal, report
+from . import counts, rehearsal, report, smooth
 from .models import FieldSummary
 from .summary import RENDERERS, clean
 
@@ -111,6 +112,8 @@ class ReportView(APIView):
         if not owner_asks(request):
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
         params = request.query_params
+        if params.get("part") == "late_frames":
+            return Response({"late_frames": smooth.late_frames()})
         try:
             last = int(params.get("last", DEFAULT_ROWS))
             groups = int(params.get("groups", report.MOST_GROUPS))

@@ -29,6 +29,8 @@ once (not how often: each failed try to open it again is one more). A game on an
 unbroken line has none, unless the host ended a connection open for long; ``opened``
 says nothing, since a guest's end board opens the table's again.
 
+``lost_taps_by_phone``: ``lost_taps`` again, per kind of phone, those that lost any.
+
 ``opening``, per phone (all builds) and per group: ms from the page's opening until the
 app's main file and the drawing engine had come, and the app's own first frame, after
 the launch mark (a tab in the background waits for it). Each opening counts once, though
@@ -269,6 +271,24 @@ def _opening(rows: list[Any]) -> dict[str, Any]:
     return {"openings": len(measured), **_legs(legs, OPENING)}
 
 
+def _lost_by_phone(rows: list[Any]) -> list[dict[str, Any]]:
+    phones: dict[str, list[Any]] = defaultdict(list)
+    for row in rows:
+        phones[row.device].append(row)
+    lost = [
+        {
+            "device": device,
+            "summaries": len(sent),
+            **_tallies(sent, "lost_taps", LOST_COUNTS),
+        }
+        for device, sent in phones.items()
+    ]
+    return sorted(
+        (one for one in lost if one["by"]),
+        key=lambda one: (-one["summaries_with_any"], one["device"]),
+    )
+
+
 def _line(rows: list[Any]) -> list[dict[str, Any]]:
     by: dict[str, dict[str, int]] = {}
     for row in rows:
@@ -324,6 +344,7 @@ def build(rows: Iterable[Any], groups: int = MOST_GROUPS) -> dict[str, Any]:
         "commits": dict(sorted(commits.items(), key=lambda kv: -kv[1])),
         "devices": dict(sorted(devices.items(), key=lambda kv: -kv[1])),
         **_parts(rows, MOST_ROWS, MOST_LATEST_COLD),
+        "lost_taps_by_phone": _lost_by_phone(rows),
         "line": _line(rows),
         "opening": [
             {"device": device, **_opening([r for r in rows if r.device == device])}

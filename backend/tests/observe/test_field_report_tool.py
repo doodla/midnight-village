@@ -48,6 +48,10 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "412 s after the phone's last request" in printed
     assert "froze for a second or more: 1 phone of 1 measured, worst 1.4 s" in printed
     assert "  android chrome: 0 of 1" in printed
+    assert (
+        "  android chrome: votes 2 (1 landed), Readys 1 (0 landed); in 1 of 1 reports"
+    ) in printed
+    assert printed.count("votes lost: 2") == 1, "in its group, not again at the top"
     assert "Opening the game" not in printed, "one opening says nothing"
     assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
 

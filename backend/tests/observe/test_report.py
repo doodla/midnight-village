@@ -192,3 +192,34 @@ def test_each_opening_counts_once_and_a_build_that_sent_no_times_none() -> None:
 
     silent = row(summary(env={"renderer": "canvaskit"}))
     assert report.build([silent])["by"][0]["opening"] == {"openings": 0}
+
+
+def test_taps_lost_are_told_per_phone_and_step() -> None:
+    lost = {"vote": {"lost": 2, "landed": 1}}
+    got = report.build(
+        [
+            row(summary(lost_taps=lost), "iphone safari"),
+            row(summary(lost_taps={}), "iphone safari"),
+            row(summary(lost_taps=lost | {"ack": {"lost": 1}}), "iphone safari"),
+            row(summary(lost_taps={}), "android firefox"),
+            row(summary(lost_taps={"choose": {"lost": 1, "landed": 1}})),
+        ]
+    )
+
+    assert got["lost_taps_by_phone"] == [
+        {
+            "device": "iphone safari",
+            "summaries": 3,
+            "summaries_with_any": 2,
+            "by": {
+                "vote": {"lost": 4, "landed": 2},
+                "ack": {"lost": 1, "landed": 0},
+            },
+        },
+        {
+            "device": "android chrome",
+            "summaries": 1,
+            "summaries_with_any": 1,
+            "by": {"choose": {"lost": 1, "landed": 1}},
+        },
+    ]
