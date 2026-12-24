@@ -205,33 +205,6 @@ props, cards = Sheet("props", (2048, 2048)), Sheet("cards", (2048, 2048))
 SKIN = HERE.parents[2] / "frontend/assets/skins/shadow_paper"
 
 
-def rope(w, h, turns):
-    """A twisted cord lying along x: one strand over the other, round in the light."""
-    y, x = np.mgrid[0:h, 0:w].astype(float)
-    v = (y - (h - 1) / 2) / (h / 2)
-    ph = (x / w * turns + v * 0.42) % 1
-    strand = np.sin(np.pi * ph) ** 0.7
-    edge = 0.9 + 0.1 * np.abs(np.sin(np.pi * ((x / w * turns) % 1)))
-    a = np.clip((edge - np.abs(v)) * h / 2, 0, 1)
-    shade = (0.5 + 0.55 * strand) * (1 - 0.45 * v**2) * grain(h, w, 0.06)
-    rgb = np.clip(np.array([0.93, 0.80, 0.58])[None, None] * shade[..., None], 0, 1)
-    return img(np.dstack([rgb, a]))
-
-
-def coil(d, cord):
-    """The rope wound flat, as it hangs from its nail."""
-    y, x = np.mgrid[0:d, 0:d] - (d - 1) / 2
-    r, t = np.hypot(x, y), np.arctan2(y, x) / (2 * np.pi)
-    k = r / cord - t
-    v = (k % 1 - 0.5) * 2
-    along = (np.floor(k) + t) * 2 * np.pi * np.maximum(r, 4) / cord
-    strand = np.sin(np.pi * ((along * 0.9 + v * 0.42) % 1)) ** 0.7
-    shade = (0.5 + 0.55 * strand) * (1 - 0.6 * v**2) * grain(d, d, 0.06)
-    a = np.clip(d / 2 - 2 - r, 0, 1)
-    rgb = np.clip(np.array([0.93, 0.80, 0.58])[None, None] * shade[..., None], 0, 1)
-    return img(np.dstack([rgb, a]))
-
-
 def round_of(p):
     """A sign without the red rim its picture carries."""
     im = Image.open(p).convert("RGB")
@@ -248,19 +221,18 @@ for k in ("broad", "low", "tall"):
     props.add("h_" + k, Image.open(HERE / f"art/village/house_{k}.png"))
 for i in range(1, 4):
     props.add(f"l_{i}", Image.open(HERE / f"art/village/light_{i}.png"))
-# The board: today's frame, stones, roof and posts; its blue paper with today's flecks.
-props.add("frame", skin("end/frame.webp"))
+# The board: look and feel's frame, cloth and rope (24 Dec 2026); today's stones and posts.
 props.add("cobbles", fit(skin("end/cobbles.webp"), w=760))
-props.add("roof", skin("end/roof.webp"))
 props.add("post", skin("end/post_l.webp"))
-g = grain(560, 380, 0.045)
-f = nd.gaussian_filter(rng.standard_normal((560, 380)), (0.9, 1.5))
-f = np.clip(f / f.std() - 2.7, 0, 1) * 0.5
-c = np.array([0.165, 0.18, 0.375])[None, None] * g[..., None]
-c = c + f[..., None] * np.array([0.35, 0.36, 0.5])
-props.add("board", Image.fromarray((np.clip(c, 0, 1) * 255).astype("uint8")))
-props.add("rope", rope(160, 22, 8))
-props.add("coil", coil(230, 13))
+BOARD = HERE / "art/board"
+board = Sheet("board", (2048, 2048))
+board.add("frame", Image.open(BOARD / "lively_frame.webp"))
+board.add("cloth", Image.open(BOARD / "lively_cloth.webp"))
+props.add("hank", fit(Image.open(BOARD / "lively_hank.webp").convert("RGBA"), h=760))
+props.add(
+    "rope",
+    Image.open(BOARD / "lively_rope.webp").convert("RGBA").crop((110, 0, 900, 46)),
+)
 
 pr = pieces(key("props"), 3000)
 top = sorted([p for p in pr if p[0] < 480], key=lambda p: p[1])
@@ -328,6 +300,7 @@ for s in [
     "lantern",
     "broom",
     "kettle",
+    "moth",
 ]:
     im = fit(round_of(ART / "tokens" / f"{s}.jpg"), h=200)
     props.add("t_" + s, rounded(im, 100))
@@ -335,6 +308,7 @@ for s in [
 atlas = {}
 props.pack(atlas, 0)
 cards.pack(atlas, 1)
+board.pack(atlas, 3)
 (OUT / "atlas.js").write_text(
     "// Made by tool/pack.py: where each cut-out lies on its sheet [sheet, x, y, w, h].\n"
     f"const ATLAS = {json.dumps(atlas)};\n"

@@ -8,7 +8,7 @@ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader',
 const c=await b.newContext({viewport:{width:+W,height:+H},deviceScaleFactor:+(process.env.DPR||1.5),hasTouch:true,reducedMotion:red?'reduce':'no-preference'});
 const p=await c.newPage();p.on('console',m=>m.type()=='error'&&console.log('CONSOLE',m.text()));p.on('pageerror',e=>console.log('ERR',e.stack));
 if(+cpu>1){const s=await c.newCDPSession(p);await s.send('Emulation.setCPUThrottlingRate',{rate:+cpu})}
-await p.goto(`http://localhost:${srv.address().port}/${process.env.HASH||''}`);
+await p.goto(`http://localhost:${srv.address().port}/${process.env.HASH||(process.env.TEN?'':'#five')}`);
 let n=0;const shot=async(l)=>p.screenshot({path:`${out}/${String(n++).padStart(2,'0')}-${l}.png`});
 const until=(f)=>p.waitForFunction(f,null,{timeout:22000,polling:50});
 const box=(id)=>p.evaluate(i=>{const t=trial.targets.find(t=>t.id==i);return t&&t.box.map(v=>v*trial.view.k)},id);
@@ -26,7 +26,7 @@ await has('p1');await nap(500);await shot('night');await slide('p0',process.env.
 await p.waitForFunction(()=>trial.targets.some(t=>t.id.startsWith('look')));await nap(400);
 for(const id of await p.evaluate(()=>trial.targets.filter(t=>t.id.startsWith('look')).map(t=>t.id)))await hold(id,'look');await tap('main');await strip('dawn',process.env.STRIP?7:4,200);
 await has('night');await nap(900);await shot('talk');await hold('night','mynight');await tap('main');
-await has(await p.evaluate(()=>'p1'));await nap(400);await shot('vote');const last=await p.evaluate(()=>trial.targets.at(-1).id);await slide(last,process.env.VOTE||'p2','rope');await shot('voted');await tap('main');
+await has(await p.evaluate(()=>'p1'));await nap(400);await shot('vote');const last=await p.evaluate(()=>trial.targets.at(-1).id);await slide(last,process.env.VOTE||'p2','rope');await shot('voted');await tap('main');await nap(900);await shot('given');
 await until(()=>!document.getElementById('end').hidden);await nap(600);await shot('end');
 if(process.env.BENCH){await p.click('#test');await p.waitForFunction(()=>!document.getElementById('end').hidden,null,{timeout:80000});await nap(500);await shot('bench');console.log(await p.innerText('#fine'))}
 console.log(await p.evaluate(()=>trial.details()+'\nrunning at rest: '+trial.running));await b.close();srv.close()})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

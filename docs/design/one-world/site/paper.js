@@ -10,8 +10,8 @@ const Paper = (() => {
   const FS = `#version 300 es
   precision highp float; precision highp int;
   in vec2 vUv; in vec4 vC; in vec3 vW; flat in vec3 vM; out vec4 o;
-  uniform sampler2D t0,t1,t2; uniform vec3 amb, lampC, skyA, skyB, skyC; uniform vec4 lamp, grain; uniform vec3 sun, skyE;
-  vec4 tx(vec2 u, float b){ int s=int(vM.x); return s==0?texture(t0,u,b):s==1?texture(t1,u,b):texture(t2,u,b); }
+  uniform sampler2D t0,t1,t2,t3; uniform vec3 amb, lampC, skyA, skyB, skyC; uniform vec4 lamp, grain; uniform vec3 sun, skyE;
+  vec4 tx(vec2 u, float b){ int s=int(vM.x); return s==0?texture(t0,u,b):s==1?texture(t1,u,b):s==2?texture(t2,u,b):texture(t3,u,b); }
   void main(){
     int k=int(vM.y);
     if(k==1){ float a=tx(vUv,1.6).a*vC.a; o=vec4(vC.rgb*a,a); return; }             // a cast shadow
@@ -36,6 +36,7 @@ const Paper = (() => {
   const cam = { x: 0, y: 0, z: 0 };
   const view = { w: 411, h: 800, k: 1, dpr: 1 };
   const env = { amb: [1, 1, 1], lampC: [0, 0, 0], lamp: [0, 0, 0, 260], skyA: [0, 0, 0], skyB: [0, 0, 0], skyC: [0, 0, 0], sun: [-0.7, -0.7, 1], shade: [0.02, 0.02, 0.07, 0.5] };
+  const SHEET = [0, 1, 3]; // the third is the words' own
   const F = 1000, skyE = [1, 0, 0];
 
   function build() {
@@ -44,7 +45,7 @@ const Paper = (() => {
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(x)); return x; };
     prog = gl.createProgram();
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
-    U = Object.fromEntries(['t0', 't1', 't2', 'amb', 'lamp', 'lampC', 'skyA', 'skyB', 'skyC', 'sun', 'grain', 'skyE'].map((k) => [k, gl.getUniformLocation(prog, k)]));
+    U = Object.fromEntries(['t0', 't1', 't2', 't3', 'amb', 'lamp', 'lampC', 'skyA', 'skyB', 'skyC', 'sun', 'grain', 'skyE'].map((k) => [k, gl.getUniformLocation(prog, k)]));
     vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
     let off = 0;
@@ -53,9 +54,9 @@ const Paper = (() => {
     for (let i = 0; i < MAX; i++) ix.set([0, 1, 2, 2, 1, 3].map((v) => v + i * 4), i * 6);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
-    gl.uniform1i(U.t0, 0); gl.uniform1i(U.t1, 1); gl.uniform1i(U.t2, 2);
+    gl.uniform1i(U.t0, 0); gl.uniform1i(U.t1, 1); gl.uniform1i(U.t2, 2); gl.uniform1i(U.t3, 3);
     const g = ATLAS.paper; gl.uniform4f(U.grain, g[1] / 2048, g[2] / 2048, g[3] / 2048, g[4] / 2048);
-    tex = [0, 1, 2].map((i) => {
+    tex = [0, 1, 2, 3].map((i) => {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -63,12 +64,12 @@ const Paper = (() => {
     });
     // Straight (not premultiplied) pictures: the paper's colour runs on under the clear pixels, so small sizes keep clean edges.
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    src.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); });
+    src.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + SHEET[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); });
     textDirty = true;
   }
 
   // The fair test: as if nothing had been made before. Words go, and with `pictures` the sheets are sent to the graphics chip again.
-  function forget(pictures) { clearWords(); textDirty = true; if (pictures) src.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); }); }
+  function forget(pictures) { clearWords(); textDirty = true; if (pictures) src.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + SHEET[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); }); }
   const TW = 2048;
   function clearWords() { words = {}; tx = ty = th = 0; tc.clearRect(0, 0, TW, TW); }
   // A word is drawn once, at the largest size it is ever shown, then it is one more piece of paper.
