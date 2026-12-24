@@ -161,15 +161,15 @@ The Minion has unique win conditions:
 |----------|-------------|---------------|----------------|
 | Only Tanner dies, Werewolves exist | Yes | No | **No** (Tanner death blocks WW win) |
 | Tanner + Werewolf both die (tie) | Yes | Yes | No |
-| Tanner dies, no WW in play | Yes | No (someone died) | — |
+| Tanner dies, no WW in play | Yes | No (someone died) | By the Minion's rule |
 | Tanner not eliminated | No | (check other conditions) | (check other conditions) |
 | Doppelganger-as-Tanner dies | Yes (Doppel wins as Tanner) | (check other conditions) | (check other conditions) |
 
 ## Win Condition Evaluation Algorithm
 
 The scenarios above, as code: `evaluate_winner` in `backend/apps/onuw/engine/win_conditions.py`. The Doppelganger card
-carries the copied role whoever holds it at the end; the Tanner is checked first, and a Tanner's death blocks the
-Werewolf win.
+carries the copied role whoever holds it at the end; the Tanner is checked first, and with a Werewolf
+among the players a Tanner's death blocks the Werewolf win.
 
 **Notes:**
 - The Minion is on the Werewolf team. The Minion wins when "Werewolf" is in the winners list.
