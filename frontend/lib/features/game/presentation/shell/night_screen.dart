@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/bold_board.dart';
+import '../../../../design_system/board/bold_night.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
 import '../../../../design_system/night/night_pick.dart';
@@ -60,26 +62,47 @@ class NightScreen extends ConsumerWidget {
       deadline: me.deadline,
       startedAt: me.stageStartedAt,
     );
+    final face = me.report.you(prompt);
+    final told = me.report.toldOn(prompt);
+    final took = me.report.tookOn(prompt, me.seats);
+    // An untimed window (a debug setting): no number. A kept turn's window
+    // is over, however it ended: 0.
+    final countdown = clock == null || kept == null ? clock : Countdown.over;
+    Future<ChooseAnswer> onChoose(String stage, List<NightPick> picks) async =>
+        (await notifier.choose(stage, picks)).forBoard;
+    final choose = switch (game?.tapOf(OutboxLane.choose)) {
+      TapState.none || null => ChooseState.none,
+      TapState.sending => ChooseState.sending,
+      TapState.lost => ChooseState.lost,
+      TapState.landed => ChooseState.landed,
+      TapState.notStored => ChooseState.notStored,
+    };
+    if (boldBoard) {
+      return BoldNight(
+        seats: me.seats,
+        selfId: me.playerId,
+        prompt: prompt,
+        face: face,
+        told: told,
+        became: me.report.became,
+        took: took,
+        countdown: countdown,
+        onChoose: onChoose,
+        choose: choose,
+        onKeep: onKeep,
+      );
+    }
     return NightBoard(
       seats: me.seats,
       selfId: me.playerId,
       prompt: prompt,
-      face: me.report.you(prompt),
-      told: me.report.toldOn(prompt),
+      face: face,
+      told: told,
       became: me.report.became,
-      took: me.report.tookOn(prompt, me.seats),
-      // An untimed window (a debug setting): no number. A kept turn's window
-      // is over, however it ended: 0.
-      countdown: clock == null || kept == null ? clock : Countdown.over,
-      onChoose: (stage, picks) async =>
-          (await notifier.choose(stage, picks)).forBoard,
-      choose: switch (game?.tapOf(OutboxLane.choose)) {
-        TapState.none || null => ChooseState.none,
-        TapState.sending => ChooseState.sending,
-        TapState.lost => ChooseState.lost,
-        TapState.landed => ChooseState.landed,
-        TapState.notStored => ChooseState.notStored,
-      },
+      took: took,
+      countdown: countdown,
+      onChoose: onChoose,
+      choose: choose,
       onKeep: onKeep,
     );
   }
