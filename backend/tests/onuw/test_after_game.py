@@ -147,6 +147,25 @@ class TestALeaveHeldUp:
 
         assert tap(table, seat, LEAVE, after(None)) == DONE
 
+    def test_someone_back_after_a_game_without_them_knows_of_none(
+        self, db: None
+    ) -> None:
+        """The game they did play is an older one: the newest is not theirs."""
+        table = any_number()
+        table.play_to_results()
+        assert tap(table, NEXT, LEAVE) == DONE
+        client, person = table.clients.pop(NEXT), table.ids.pop(NEXT)
+        table.play_again()
+        table.play_to_results()
+        table.play_again()
+        table.clients.append(client)
+        table.ids.append(person)
+        seat = len(table.ids) - 1
+        assert tap(table, seat, "core:lobby-join") == DONE
+
+        assert named(table, seat) is None
+        assert tap(table, seat, LEAVE, after(None)) == DONE
+
     def test_sent_again_after_it_worked_it_is_answered_as_ever(self, db: None) -> None:
         """Its first copy got there: that answer comes before the deal's."""
         table = any_number()
@@ -227,6 +246,22 @@ class TestTheField:
         for value in (0, 7, True, False, 1.5, [], ["x"], {}, {"a": 1}):
             assert tap(table, seat, name, after(value)) == BAD, value
 
+        assert state(table) == before
+
+    @pytest.mark.parametrize(("seat", "name"), [(NEXT, LEAVE), (OWNER, AGAIN)])
+    @pytest.mark.parametrize(
+        ("kind", "refused"), [("application/json", 400), ("text/plain", 415)]
+    )
+    def test_a_body_that_cannot_be_read_is_refused(
+        self, table: Table, seat: int, name: str, kind: str, refused: int
+    ) -> None:
+        before = state(table)
+
+        reply = table.clients[seat].post(
+            reverse(name, kwargs={"code": table.code}), "{", content_type=kind
+        )
+
+        assert reply.status_code == refused
         assert state(table) == before
 
     def test_a_string_that_is_no_games_id_differs(self, table: Table) -> None:

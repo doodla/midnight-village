@@ -178,9 +178,9 @@ its resend as done and rereads the table. A second `play-again` is 200 and chang
 Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
 `play-again` reopens the table, unless it carries `after_game`.
 
-**Held up past a deal (`after_game`).** A `leave` or `play-again` may carry the `game_id` that `GET /me/table/` named
-at the tap, or null for none. If that endpoint would name another now, nothing changes: `409 game_dealt`. `404`,
-`not_in_lobby` and the host's `403` come first. Left out, nothing is asked; neither null nor a string is `400`.
+**Past a deal (`after_game`).** A `leave` or `play-again` may carry this table's newest `game_id`, exactly as
+given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
+and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
 made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
