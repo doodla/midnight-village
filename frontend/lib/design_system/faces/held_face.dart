@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
+import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
 import '../primitives/art_picture.dart';
@@ -11,6 +12,7 @@ import '../primitives/fit_line.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/role_rules.dart';
 import '../primitives/role_sheet_body.dart' show RoleHead;
+import '../primitives/screen_lantern.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
@@ -19,6 +21,7 @@ import '../skin/skin_tilt.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
 
+part 'held_face_layout.dart';
 part 'held_face_team.dart';
 
 /// Every secret, drawn as the role card it is (S04): a piece of paper with
@@ -95,6 +98,10 @@ class HeldFace extends StatelessWidget {
   /// portrait gives up more, so the pages stay at the reading floor.
   static const minStackedPortraitShare = 0.35;
 
+  /// The same on a face with [FacePage.rows], which never covers the screen's
+  /// clock: its art gives up the most before its words are set smaller.
+  static const minClockedPortraitShare = 0.3;
+
   /// Faces cap their own text scale.
   static const maxTextScale = 1.6;
 
@@ -106,12 +113,30 @@ class HeldFace extends StatelessWidget {
     Space.lgPlus,
   );
 
+  /// The height, over the width, a face that opened by itself under a clock
+  /// is given where the screen has it: its words at their size and its art.
+  static const openShape = 1.3;
+
   /// Between the portrait, the name and the lines (S04: 12).
   static const gap = Space.md;
 
   /// A face drawn over a screen [screenWidth] wide: the gutters left out.
   static double widthFor(double screenWidth) =>
       math.min(maxWidth, screenWidth - 2 * Space.gutter);
+
+  /// The least room between the phone's top inset and the paper over a
+  /// screen: a team's word leads its face, so it stays under the screen's
+  /// lantern as a banner's title does ([ScreenLantern.wordsTop]).
+  static double topRoom(BuildContext context, FaceContent content) {
+    final team = content.pages.first.told;
+    if (team == null) return Space.sm;
+    final words = ScreenLantern.wordsTop(
+      team.label,
+      context.skin.typography.headline,
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
+    );
+    return math.max(Space.sm, words - padding.top);
+  }
 
   /// The box every face's portrait is decoded for (the largest it is drawn).
   static Size get portraitBox {
@@ -213,7 +238,9 @@ class _ContentState extends State<_Content> {
           child: _PortraitOverWords(
             height: widget.height,
             fill: widget.fill,
-            least: widget.more.isEmpty
+            least: widget.page.rows != null
+                ? HeldFace.minClockedPortraitShare
+                : widget.more.isEmpty
                 ? HeldFace.minPortraitShare
                 : HeldFace.minStackedPortraitShare,
             leastHeight: switch (widget.page.told) {
@@ -278,15 +305,27 @@ class _Words extends StatelessWidget {
                 team: page.team,
                 style: name.copyWith(color: ink),
               ),
+            if (page.now case final now?)
+              BalancedText(
+                now,
+                style: (compact ? type.bodyStrong : type.title).copyWith(
+                  color: ink,
+                ),
+              ),
             if (page.rules case final rules?)
               RoleRules(
                 rules,
                 body: body.copyWith(color: ink),
                 compact: compact,
+                rows: page.rows,
+                shared: page.lines.contains(RoleCopy.shared),
               )
             else
               for (final line in page.lines)
                 BalancedText(line, style: body.copyWith(color: ink)),
+            if (page.mates case final team?) _TeamRow(team),
+            for (final line in page.notes)
+              BalancedText(line, style: body.copyWith(color: ink)),
           ],
           for (final other in more) _PageRow(other),
         ],
@@ -337,9 +376,11 @@ class _PageRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: Space.xxs,
               children: [
-                if (page.name case final name?)
-                  FitLine(
-                    name,
+                if (page.name != null)
+                  RoleHead(
+                    name: page.name,
+                    tag: page.tag,
+                    team: page.team,
                     style: type.heading.copyWith(color: ground.text),
                   ),
                 // Beside the small portrait: wraps between words, never
@@ -409,169 +450,4 @@ class _Portrait extends StatelessWidget {
       MoonFacePortrait() => framed,
     };
   }
-}
-
-/// Lays the portrait (first child) over the words (second), [HeldFace.gap]
-/// apart. The portrait is as tall as [height] leaves ([fill]) or its
-/// natural shape, whichever is less (otherwise), and never less than
-/// [HeldFace.minPortraitShare] of the width: when the words leave it less,
-/// [onCramped] is told (the words step down), and the whole is taller than
-/// [height] (the caller sets it smaller).
-class _PortraitOverWords extends MultiChildRenderObjectWidget {
-  const _PortraitOverWords({
-    required this.height,
-    required this.fill,
-    required this.least,
-    required this.leastHeight,
-    required this.onCramped,
-    required super.children,
-  });
-
-  final double height;
-  final bool fill;
-
-  /// The least share of the width the portrait keeps.
-  final double least;
-
-  /// The least height the portrait keeps, whatever the width (a team's
-  /// cards, as words).
-  final double leastHeight;
-  final VoidCallback? onCramped;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderPortraitOverWords(
-        height: height,
-        fill: fill,
-        least: least,
-        leastHeight: leastHeight,
-        onCramped: onCramped,
-      );
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderPortraitOverWords renderObject,
-  ) => renderObject
-    ..height = height
-    ..fill = fill
-    ..least = least
-    ..leastHeight = leastHeight
-    ..onCramped = onCramped;
-}
-
-class _Slot extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderPortraitOverWords extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _Slot>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _Slot> {
-  _RenderPortraitOverWords({
-    required double height,
-    required bool fill,
-    required double least,
-    required double leastHeight,
-    this.onCramped,
-  }) : _height = height,
-       _fill = fill,
-       _least = least,
-       _leastHeight = leastHeight;
-
-  double _leastHeight;
-  set leastHeight(double value) {
-    if (value == _leastHeight) return;
-    _leastHeight = value;
-    markNeedsLayout();
-  }
-
-  double _least;
-  set least(double value) {
-    if (value == _least) return;
-    _least = value;
-    markNeedsLayout();
-  }
-
-  double _height;
-  set height(double value) {
-    if (value == _height) return;
-    _height = value;
-    markNeedsLayout();
-  }
-
-  bool _fill;
-  set fill(bool value) {
-    if (value == _fill) return;
-    _fill = value;
-    markNeedsLayout();
-  }
-
-  VoidCallback? onCramped;
-
-  RenderBox get _portrait => firstChild!;
-  RenderBox get _words => childAfter(_portrait)!;
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _Slot) child.parentData = _Slot();
-  }
-
-  /// The portrait's height for [width] under words [words] tall, and
-  /// whether that is the least it keeps (the words cramp it).
-  (double, bool) _portraitFor(double width, double words) {
-    final least = math.max(width * _least, _leastHeight);
-    final room = _height - words - HeldFace.gap;
-    final wanted = _fill && _height.isFinite
-        ? room
-        : math.min(width * HeldFace.portraitShape, room);
-    return wanted < least ? (least, true) : (wanted, false);
-  }
-
-  double _heightFor(double width, double words) =>
-      _portraitFor(width, words).$1 + HeldFace.gap + words;
-
-  @override
-  Size computeDryLayout(covariant BoxConstraints constraints) {
-    final width = constraints.maxWidth;
-    final words = _words
-        .getDryLayout(BoxConstraints.tightFor(width: width))
-        .height;
-    return constraints.constrain(Size(width, _heightFor(width, words)));
-  }
-
-  @override
-  void performLayout() {
-    final width = constraints.maxWidth;
-    _words.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-    final (portrait, cramped) = _portraitFor(width, _words.size.height);
-    if (cramped) onCramped?.call();
-    _portrait.layout(BoxConstraints.tight(Size(width, portrait)));
-    (_portrait.parentData! as _Slot).offset = Offset.zero;
-    (_words.parentData! as _Slot).offset = Offset(0, portrait + HeldFace.gap);
-    size = constraints.constrain(
-      Size(width, portrait + HeldFace.gap + _words.size.height),
-    );
-  }
-
-  @override
-  double computeMinIntrinsicWidth(double height) => 0;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) =>
-      _words.getMaxIntrinsicWidth(double.infinity);
-
-  @override
-  double computeMinIntrinsicHeight(double width) =>
-      _heightFor(width, _words.getMinIntrinsicHeight(width));
-
-  @override
-  double computeMaxIntrinsicHeight(double width) =>
-      _heightFor(width, _words.getMaxIntrinsicHeight(width));
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }

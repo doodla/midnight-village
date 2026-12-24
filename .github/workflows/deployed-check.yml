@@ -4,9 +4,10 @@
 # 1. tool/promote_live.py moves `live-server` and `live-app` to the merged commit,
 #    each only when the files that side ships changed (tests, docs and tooling cost
 #    no deployment: Vercel allows 100 in 24 hours), and only once every check main's
-#    ruleset requires has passed on that commit; the server first, the app once the
-#    server serves it; only forward; never below the rollback floor. A refusal is a
-#    red run with the reason. This is the job's one write: a push to those two branches.
+#    ruleset requires has passed on that commit, or is proved to have passed already on
+#    exactly its tree (tool/live_proof.py; any doubt waits); the server first, the app
+#    once the server serves it; only forward; never below the rollback floor. A refusal is
+#    a red run with the reason. This is the job's one write: a push to those two branches.
 #    If the gate itself is broken: "Run workflow" on main with skip_waits ticked (the
 #    two waits are skipped, loudly; forward-only and the floor still hold).
 # 2. tool/deployed_check.py waits until each live address serves the commit its
@@ -61,6 +62,9 @@ jobs:
     permissions:
       contents: write  # tool/promote_live.py pushes live-server and live-app, nothing else
       checks: read  # ... once main's required checks have passed on the merged commit
+      actions: read  # ... or the runs that prove they passed on exactly its tree
+      pull-requests: read  # ... and the pull requests those runs were for
+      issues: read  # ... whose base never changed (their events)
 
     steps:
       - name: Checkout
@@ -79,6 +83,7 @@ jobs:
         id: live
         env:
           GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: "1"  # each line at its own time: the log says where minutes went
           SKIP_WAITS: ${{ inputs.skip_waits && '--skip-waits' || '' }}
         run: uv run tool/promote_live.py --api "$API_ORIGIN" $SKIP_WAITS
 
@@ -89,6 +94,15 @@ jobs:
           --commit "${{ steps.live.outputs.server }}"
           --app-commit "${{ steps.live.outputs.app }}" --wait 900 --sockets --deep
           --timings deployed-timings.json
+
+      # Which changes to look at first, and the one command that undoes them.
+      - name: What this release carried
+        if: ${{ always() && steps.live.outputs.carries }}
+        env:
+          CARRIES: ${{ steps.live.outputs.carries }}
+        run: |
+          echo "$CARRIES"
+          echo "$CARRIES" >> "$GITHUB_STEP_SUMMARY"
 
       # How long each kind of request took on the live server (also in the job's
       # summary): a report to compare two merges by, never a failure.

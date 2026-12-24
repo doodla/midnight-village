@@ -113,12 +113,18 @@ void main() {
       expect(night, isNotEmpty);
       for (final (name, me) in night) {
         final prompt = ChoosePrompt.fromMe(me);
-        final face = NightReport.fromMe(me).you(prompt);
+        final report = NightReport.fromMe(me);
+        final face = report.you(prompt);
         final first = face.pages.first;
         final every = [for (final page in face.pages) ...page.lines];
         expect(first.name, isNotNull, reason: name);
         for (final team in _teams(me)) {
-          expect(first.told, team.told, reason: name);
+          final drawn = first.told ?? first.mates;
+          expect(drawn, team.told, reason: name);
+          if (report.became) {
+            expect(first.mates, isNotNull, reason: '$name: her role leads');
+            continue;
+          }
           expect(every, isNot(containsAll(team.lines)), reason: name);
           expect(first.told!.spoken, isNot(contains(' were')), reason: name);
           expect(
@@ -187,13 +193,20 @@ void main() {
       }
     });
 
-    test('a Doppelganger who copied the Minion sees the same: the team '
-        'leads, whom she copied under it', () {
-      final page = _you('me_choose_doppelganger_minion_followup').pages.single;
-      expect(page.told!.names, ['Cleo', 'Esme']);
-      expect(page.told!.role, RoleId.werewolf);
+    test('a Doppelganger who copied the Minion sees the same team, under the '
+        'role she is now: that is her news', () {
+      final pages = _you('me_choose_doppelganger_minion_followup').pages;
+      final page = pages.single;
+      expect(page.told, isNull);
+      expect(page.mates!.names, ['Cleo', 'Esme']);
+      expect(page.mates!.role, RoleId.werewolf);
       expect(page.name, 'Minion');
-      expect(page.lines, ['You copied Dev.']);
+      expect(page.tag, NightCopy.youAreNow);
+      expect(page.lines, [
+        RoleCopy.winsLabel,
+        RoleCopy.minionWins,
+      ], reason: 'she never had the Minion\'s card to read');
+      expect(page.notes, isEmpty);
     });
 
     test('at the talk: My night says it in the past', () {
@@ -256,32 +269,6 @@ void main() {
     final prompt = NightPrompt.fromKind('doppelganger_look');
     expect(prompt.instruction, "Copy 1 player's role.");
     expect(prompt.title, "Copy a player's role");
-  });
-
-  test("the Doppelganger's follow-up shows whom she copied and what her "
-      'copy may do', () {
-    final face = _you('me_choose_doppelganger_followup');
-    expect(face.pages.single.name, 'Seer');
-    expect(_lines(face.pages.single), ['You copied Ben.', NightCopy.seer]);
-  });
-
-  test('a Doppelganger who copied a role with nothing to do in window 1 sees '
-      'her copy at once', () {
-    // No recorded game has this; the follow-up sample, with the values the
-    // server sends for such a copy.
-    final me = recordedMe('me_choose_doppelganger_followup');
-    final prompt = me['action_prompt'] as Map;
-    prompt['kind'] = 'none';
-    prompt['shapes'] = [
-      {'any': 1},
-    ];
-    prompt['role_acting_as'] = 'Villager';
-    ((me['night_results'] as List).first
-            as Map)['revealed_info']['copied_role'] =
-        'Villager';
-    final face = NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
-    expect(face.pages.single.name, 'Villager');
-    expect(_lines(face.pages.single), ['You copied Ben.', NightCopy.noChoice]);
   });
 
   test('the results fill their lines with names, cards and roles', () {

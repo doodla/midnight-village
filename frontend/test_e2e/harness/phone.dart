@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/debug/debug_models.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -315,6 +316,27 @@ class Phone {
 
   /// A night result up by itself, until a touch.
   bool get resultUp => find.byType(UntilTouched).evaluate().isNotEmpty;
+
+  /// The Doppelganger's look is back: the card of the role she is now, up by
+  /// itself over her board, until a touch puts it away.
+  Future<void> becomes(String role) async {
+    await ui.pumpUntil(() => resultUp, reason: 'who she is now, up by itself');
+    for (final words in [NightCopy.youAreNow, role]) {
+      expect(
+        find.descendant(
+          of: find.byType(HeldFace),
+          matching: find.textContaining(words),
+        ),
+        findsWidgets,
+        reason: 'on her card: $words',
+      );
+    }
+    await shoot('you-are-now');
+    await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
+    await ui.settle();
+    expect(find.byType(HeldFace), findsNothing);
+    expect(resultUp, isFalse, reason: 'a touch put her card away');
+  }
 
   /// The board kept on a turn the table has moved past.
   bool get boardKept =>
