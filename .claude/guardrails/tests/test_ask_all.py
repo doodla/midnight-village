@@ -22,6 +22,7 @@ import foreground
 import job_run
 import jobs
 from test_jobs import Job
+from waits import until
 
 
 class AskingAll(Job):
@@ -51,10 +52,10 @@ class AskingAll(Job):
         self.finished("suite", "print('tests/test_x.py:3: bad'); raise SystemExit(1)")
         go, wait = self.gate("go")
         self.start("screens", [("screens", self.root, self.py(wait))])
-        began = time.monotonic()
-        code, out = self.ask_all()
+        with self.counted(4) as clock:
+            code, out = self.ask_all()
         self.assertEqual(code, 1, out)
-        self.assertLess(time.monotonic() - began, 3, "a known failure waits on nothing")
+        self.assertLess(clock.slept, 1, "a known failure waits on nothing")
         lines = self.job_lines(out)
         self.assertEqual(len(lines), 3, out)
         self.assertRegex(out, r"(?m)^job lint-1: PASSED after")
@@ -67,10 +68,10 @@ class AskingAll(Job):
         self.finished("lint", "pass")
         go, wait = self.gate("go")
         self.start("screens", [("screens", self.root, self.py(wait))])
-        began = time.monotonic()
-        code, out = self.ask_all(seconds=4)
+        with self.counted(4) as clock:
+            code, out = self.ask_all(seconds=4)
         self.assertEqual(code, 3, out)
-        self.assertLessEqual(time.monotonic() - began, 4.5)
+        self.assertGreater(clock.slept, 0, "it waited before it said still running")
         self.assertIn("ask again (`just heavy --ask`)", out)
         go.write_text("")
         code, out = self.ask_all(seconds=30)
@@ -78,12 +79,30 @@ class AskingAll(Job):
         self.assertEqual(len(self.job_lines(out)), 2, out)
 
     def test_a_failure_while_waiting_on_a_running_job_ends_the_wait(self):
+        """The job prints its failure only once the ask waits on it, in its slot by then:
+        its time in the queue is not the ask's."""
+        fail, wait_to_fail = self.gate("fail")
         go, wait = self.gate("go")
         code = (
-            f"print('FAILED tests/test_x.py::test_vote', flush=True)\n{wait}\nexit(1)"
+            f"{wait_to_fail}\nprint('FAILED tests/test_x.py::test_vote', flush=True)\n"
+            f"{wait}\nexit(1)"
         )
         path = self.start("suite", [("suite", self.root, self.py(code))])
-        said, out = self.ask_all(seconds=15)
+        until(
+            (self.tmp / "fail.started").exists,
+            "the job's command runs, in its slot",
+            self.running(path),
+        )
+        real, ends = job_run.follow, []
+
+        def follow(*args, **kwargs):
+            fail.write_text("")
+            ends.append(real(*args, **kwargs))
+            return ends[-1]
+
+        with unittest.mock.patch.object(job_run, "follow", follow):
+            said, out = self.ask_all(seconds=60)
+        self.assertEqual(ends, ["FAILING"], "the failure ended the wait, not the bound")
         self.assertEqual(said, 1, out)
         self.assertIn("FAILING (it goes on): FAILED tests/test_x.py::test_vote", out)
         self.assertTrue(jobs.alive(path))

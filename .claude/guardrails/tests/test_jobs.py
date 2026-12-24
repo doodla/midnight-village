@@ -36,20 +36,31 @@ import heavy  # noqa: E402
 import job_run  # noqa: E402
 import jobs  # noqa: E402
 from job_run import FAILED  # noqa: E402
-from waits import BOUND, until  # noqa: E402
+from waits import BOUND, gone, until  # noqa: E402
 
 PY = sys.executable
 HELPER = {"CLAUDECODE": "1", "HEAVY_REPORT": "0.2", "HEAVY_SAMPLE": "0.1"}
 NOT_HELPER = ("CI", "HEAVY_SLOT", "HEAVY_JOB", "HEAVY_SAY_FD", "JOB_FOREGROUND")
 
 
-def gone(pid: int) -> bool:
-    """Dead: no process, or a zombie (the container's first process never reaps)."""
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-    except OSError:
-        return True
-    return stat.rsplit(")", 1)[1].split()[0] == "Z"
+class Clock:
+    """The time an ask spends waiting, counted: a sleep adds its seconds and returns at
+    once, so a stall of the machine counts for nothing. What it does not see is real time
+    that is no sleep (git, reading /proc)."""
+
+    def __init__(self, bound: float):
+        self.bound, self.slept, self.began = bound, 0.0, time.monotonic()
+
+    def monotonic(self) -> float:
+        return self.began + self.slept
+
+    def sleep(self, seconds: float) -> None:
+        self.slept += seconds
+        if self.slept > self.bound:
+            raise AssertionError(
+                f"the ask waited {self.slept:.1f} s, past its bound of {self.bound} s."
+                " Fix: job_run.py follow() ends a poll or two before foreground.left is 0"
+            )
 
 
 class Job(unittest.TestCase):
@@ -101,6 +112,17 @@ class Job(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = jobs.ask(job)
         return code, out.getvalue()
+
+    @contextlib.contextmanager
+    def counted(self, bound: float):
+        """An ask in here has `bound` seconds, counted by a Clock."""
+        clock = Clock(bound)
+        with (
+            unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", bound),
+            unittest.mock.patch.object(time, "monotonic", clock.monotonic),
+            unittest.mock.patch.object(time, "sleep", clock.sleep),
+        ):
+            yield clock
 
     def ended(self, path: Path) -> dict:
         until(lambda: not jobs.alive(path), "the job ended")
@@ -433,16 +455,30 @@ class Asking(Job):
             "the quick step passed",
             self.running(path),
         )
-        began = time.monotonic()
-        with unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", 4):
+        with self.counted(4) as clock:
             said, out = self.ask("two-1")
         self.assertEqual(said, 3, out)
-        self.assertLessEqual(time.monotonic() - began, 4.5)
+        self.assertGreater(clock.slept, 0, "it waited before it said still running")
         self.assertIn("passed in", out)
         self.assertIn("now step 2 of 2, long", out)
         self.assertIn("ask again", out)
         go.write_text("")
         self.assertEqual(self.ask("two-1")[0], 0)
+
+    def test_an_ask_of_a_job_that_goes_on_ends_by_the_real_clock(self):
+        go, wait = self.gate("go")
+        path = self.start("long", [("long", self.root, self.py(wait))])
+        code = (
+            f"import sys\nsys.path.insert(0, {str(REPO / 'tool')!r})\n"
+            "import foreground, jobs\nforeground.FOREGROUND_SECONDS = 3\n"
+            "sys.exit(jobs.ask('long-1'))"
+        )
+        done = subprocess.run(
+            self.py(code), cwd=self.root, capture_output=True, text=True, timeout=BOUND
+        )
+        self.assertEqual(done.returncode, 3, done.stdout + done.stderr)
+        self.assertTrue(jobs.alive(path), "it answered while the job went on")
+        go.write_text("")
 
     def test_steps_run_in_order_and_stop_at_the_first_failure(self):
         later = self.tmp / "later"
@@ -668,7 +704,11 @@ class KilledOutright(Job):
         pid_file = self.tmp / "pid"
         step = ["sh", "-c", f"sleep 120 & echo $! > {pid_file}; wait"]
         path = self.start("hard", [("hard", self.root, step)])
-        until(pid_file.exists, "the step started its child", self.running(path))
+        until(
+            lambda: pid_file.exists() and pid_file.stat().st_size > 0,
+            "the step started its child and wrote its number",
+            self.running(path),
+        )
         stray = int(pid_file.read_text())
         held = job_run.holder(jobs.lock_of(path))
         assert held, "the run holds no lock"
