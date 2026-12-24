@@ -164,8 +164,8 @@ On a Doppelganger's card her new role is the news: it leads, the same cards smal
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
 1. "You are your last card": for a Doppelganger card, "your card" means the role she copied. Her own line says this.
 2. Doppelganger "Act as that role": a copied Werewolf, Mason or Insomniac acts later, not at once.
-3. Minion with no Werewolf player: she wins when a player other than her and the Tanner dies, loses when only the
-   Tanner dies; "another dies, not the Tanner" says that.
+3. Minion with no Werewolf player: she wins when anyone but a Minion or the Tanner dies, even if he dies too.
+   Unsaid: a Doppelganger's second Minion does not count.
 4. Hunter "your pick": an unlocked pick counts too, so "pick" is exact. It sits under `DeckCopy.vote`: he sleeps.
 5. Insomniac "At dawn": the end of window 2.
 6. Robber and Drunk carry the Village line, because the shared line covers their change of team.
