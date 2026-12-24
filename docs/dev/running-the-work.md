@@ -61,8 +61,9 @@ through the remote `send_message` tool. No other cloud sessions.
 ## Heavy work
 
 **The waiting rule.** A long check is a job: start it, carry on, ask once at the end with
-`just heavy --ask <job>` (under 4.5 minutes; exit 3: ask again). `just handover`: hand back,
-review once its file says `**READY`. Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
+`just heavy --ask <job>` (under 4.5 minutes; exit 3: ask again). `just handover`: open the
+pull request first, as a draft (GitHub then runs the slow tests, not the machine too), hand back,
+review once its file says `**READY`, then take it out of draft. Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
 
 **The queue.** Every heavy recipe waits for a slot of `tool/heavy.py` (its docstring).
 

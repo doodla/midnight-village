@@ -1,0 +1,205 @@
+"""What GitHub already answers for a hand-over: the slow tests it runs on the pull request
+are not run a second time here (tool/handover.py marks them, tool/handover_run.py asks while
+the steps only this machine can do run).
+
+- **A pass is one thing only**: the required check named in `CHECKS` completed with success,
+  in this repository's own pull_request run, on exactly the tip's commit, read through
+  tool/live_proof.py's `Proof` as a release reads it. Skipped, cancelled, neutral, missing,
+  another commit's: not a pass, and the step runs here.
+- **A red one fails the hand-over at once**, with its name and the address of its log.
+- **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`:
+  the step runs here, and the file says why.
+- **No change vouches for itself**: one that touches what decides which checks run, how, or
+  what is released (live_proof's `PROTECTED`, all of tool/ and .claude/ in it) runs whole here.
+"""
+
+import json
+import subprocess
+import time
+from collections.abc import Callable
+
+import promote_live
+from handover_file import FAILED, GITHUB, PASSED, WAITING
+from live_proof import PROTECTED, Doubt, Proof
+from release import REPO
+
+# The step's first two words: the required checks that run at least what it runs.
+CHECKS = {
+    ("just", "test-fast"): ("Backend Checks",),
+    ("just", "test-privacy-wide"): ("Backend Checks",),
+    ("just", "test-migrations"): ("Backend Checks",),
+    ("just", "gen-check"): ("Analyze and Format",),
+    ("just", "test-harness"): ("End-to-end Harness",),
+    ("flutter", "test"): ("Widget Tests", "Golden Tests"),
+    ("tool/piece_screens.py",): ("Screens strict at 360", "Screens strict at 390"),
+}
+# A check that only sums up other jobs ends after the last of them: a red job whose name
+# starts so is its red, minutes earlier, and has the log worth reading. Red without a red
+# part means a part was cut off: no failure of the change, and no pass either.
+PARTS = {"Widget Tests": "Widget Tests part ", "Backend Checks": "Backend "}
+RED = ("failure", "timed_out")
+EVENT = "pull_request"
+EVERY = 30  # seconds between two askings (about three requests each)
+SILENT = 180  # GitHub lists a run within seconds of the push
+LONG = 20 * 60  # the usual is 11 to 13 minutes
+clock: Callable[[], float] = time.monotonic
+
+
+def checks_for(command: list[str]) -> tuple[str, ...]:
+    return CHECKS.get(tuple(command[:2])) or CHECKS.get(tuple(command[:1])) or ()
+
+
+def api(path: str) -> object:
+    """A GET of this repository; anything but an answer in JSON is a doubt."""
+    try:
+        done = subprocess.run(
+            ["gh", "api", f"repos/{REPO}/{path}"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            stdin=subprocess.DEVNULL,
+        )
+        if done.returncode == 0:
+            return json.loads(done.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        raise Doubt(f"GitHub did not answer ({type(error).__name__})") from error
+    raise Doubt(f"GitHub refused {path.split('?')[0]}")
+
+
+def proof() -> Proof:
+    return Proof(promote_live.git, api, REPO, promote_live.required_checks())
+
+
+def pull_request(branch: str, base: str, get=api) -> int:
+    """The one open pull request of this branch, draft or not, into `base`."""
+    pulls = get(f"pulls?state=open&head={REPO.split('/')[0]}:{branch}&per_page=100")
+    if not isinstance(pulls, list):
+        raise Doubt("GitHub answered something this does not understand")
+    if not pulls:
+        raise Doubt(
+            "no open pull request for this branch (open it first, as a draft:"
+            " GitHub then runs the slow tests, not this machine)"
+        )
+    if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:
+        raise Doubt(f"this branch's pull request is not one, into {base}")
+    return pulls[0]["number"]
+
+
+def mark(state: dict, get=api) -> str:
+    """Marks each slow step GitHub answers (`github`: the checks it waits for); what the
+    file says about it, "" when no step is one GitHub could answer."""
+    mine = [
+        s
+        for s in state["steps"]
+        if s["status"] == WAITING and s["part"] == "slow" and checks_for(s["command"])
+    ]
+    if not mine:
+        return ""
+    itself = next((c for c in state["changed"] if PROTECTED.match(c)), "")
+    if itself:
+        return (
+            f"GitHub was not asked: `{itself}` is part of what checks or releases the"
+            " game, and a change to that runs whole here"
+        )
+    try:
+        number = pull_request(state["branch"], state["onto"].split("/", 1)[1], get)
+    except (Doubt, KeyError, TypeError) as doubt:
+        return f"GitHub was not asked: {doubt}"
+    for step in mine:
+        step["github"] = list(checks_for(step["command"]))
+    return f"GitHub answers for {len(mine)} of the steps, on pull request #{number}"
+
+
+def read(proved: Proof, commit: str, branch: str, names: set[str]) -> dict:
+    """{check: (what it says, more)} on exactly `commit`: "passed"; "red" with its job and
+    log; "waiting" (more: whether GitHub has a run at all); "no" with why it never will."""
+    runs, said = proved.runs_on(commit, EVENT), {}
+    homes = proved.workflows(commit)
+    for name in names - {n for held in homes.values() for n in held}:
+        said[name] = ("no", f"{name} is not a required check")
+    for path, held in homes.items():
+        wanted = names & set(held)
+        if not wanted:
+            continue
+        mine = proved.own(runs, path, commit, EVENT, branch)
+        if not mine:
+            said |= dict.fromkeys(wanted, ("waiting", False))
+            continue
+        newest = max(mine, key=lambda r: r["id"])
+        jobs, over = proved.jobs_of(newest), newest.get("status") == "completed"
+        said |= {name: one(name, jobs, over) for name in wanted}
+    return said
+
+
+def one(name: str, jobs: list[dict], over: bool) -> tuple[str, object]:
+    mine = [j for j in jobs if j.get("name") == name]
+    parts = [
+        j
+        for j in jobs
+        if name in PARTS and j["name"] != name and j["name"].startswith(PARTS[name])
+    ]
+    for job in parts if name in PARTS else mine:
+        if job.get("status") == "completed" and job.get("conclusion") in RED:
+            return "red", f"GitHub: {job['name']} is red: {job.get('html_url')}"
+    if len(mine) > 1:
+        return "no", f"GitHub has {len(mine)} jobs named {name}"
+    if mine and mine[0].get("status") == "completed":
+        ended = mine[0].get("conclusion")
+        if ended == "success":
+            return "passed", ""
+        return "no", f"{name} ended {ended} on GitHub"
+    return ("no", f"{name} did not run on GitHub") if over else ("waiting", True)
+
+
+class Asking:
+    """Asks for a run's marked steps, at most every EVERY seconds: each call is quick when
+    there is nothing to ask. True when a step changed."""
+
+    def __init__(self, proved: Proof | None = None):
+        self.proved = proved
+        self.began, self.asked, self.heard = clock(), 0.0, clock()
+
+    def __call__(self, state: dict) -> bool:
+        mine = [s for s in state["steps"] if waits(s)]
+        now = clock()
+        if not mine or (self.asked and now - self.asked < EVERY):
+            return False
+        self.asked, why = now, ""
+        said: dict = {}
+        try:
+            self.proved = self.proved or proof()
+            names = {n for s in mine for n in s["github"]}
+            said = read(self.proved, state["head"], state["branch"], names)
+        except (Doubt, KeyError, TypeError, ValueError, AttributeError) as doubt:
+            why = str(doubt) or repr(doubt)
+        except promote_live.Refused as refused:
+            why = str(refused)
+        if any(what != "waiting" or more for what, more in said.values()):
+            self.heard = now
+        settled = [self.settle(s, said, why, now) for s in mine]
+        return any(settled)
+
+    def settle(self, step: dict, said: dict, why: str, now: float) -> bool:
+        answers = [said.get(n, ("waiting", False)) for n in step["github"]]
+        took = round(now - self.began)
+        red = next((more for what, more in answers if what == "red"), None)
+        if red:
+            step.update(status=FAILED, by=GITHUB, seconds=took, first_failure=red)
+            step["log"] = red.rsplit(" ", 1)[1]
+        elif all(what == "passed" for what, _ in answers):
+            step.update(status=PASSED, by=GITHUB, seconds=took)
+        else:
+            no = next((more for what, more in answers if what == "no"), None)
+            if not no and now - self.heard >= SILENT:
+                no = why or f"GitHub has no run on this commit after {SILENT} s"
+            if not no and now - self.began >= LONG:
+                no = f"GitHub was not done after {LONG // 60} minutes"
+            if not no:
+                return False
+            step["here"] = no
+        del step["github"]
+        return True
+
+
+def waits(step: dict) -> bool:
+    return step["status"] == WAITING and bool(step.get("github"))

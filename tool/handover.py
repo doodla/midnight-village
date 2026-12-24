@@ -30,7 +30,11 @@ from facts, not from a summary.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
-4. Starts the slow steps ONCE for this commit, in the background through the heavy queue
+   Open the pull request first, as a DRAFT: then the slow tests GitHub runs on exactly
+   this commit are waited for, not run here too (tool/handover_github.py: only its
+   success passes, its red fails the hand-over at once; no pull request, no answer, or a
+   change to the checks themselves: they run here). Take it out of draft when READY.
+4. Starts the other slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed
    on the commit it names (tool/handover_file.py). A second `just handover` on the same
@@ -54,6 +58,7 @@ import app_tests  # noqa: E402
 import by_path  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
+import handover_github  # noqa: E402
 import handover_pictures  # noqa: E402
 import handover_run  # noqa: E402
 import handover_target  # noqa: E402
@@ -153,7 +158,8 @@ def every_step(changed, piece, states, base, head) -> list[tuple[str, str, list[
 
 
 def plan_text(state: dict, piece) -> list[str]:
-    todo = [s for s in state["steps"] if s["status"] != PASSED]
+    todo = [s for s in state["steps"] if s["status"] != PASSED and not s.get("github")]
+    asked = [s for s in state["steps"] if s.get("github")]
 
     def cost(part: str) -> str:
         mine = [s for s in todo if s["part"] == part]
@@ -166,14 +172,18 @@ def plan_text(state: dict, piece) -> list[str]:
         f"handover: {state['branch']} at {state['head'][:9]}, {len(state['changed'])} changed"
         f" files, {state['behind']} commits behind {state['onto']}.",
         f"handover: {cost('fast')} now, stopping at the first failure; then {cost('slow')}"
-        f" in the background; {len(state['steps']) - len(todo)} passed already.",
+        f" in the background; {len(asked)} on GitHub;"
+        f" {len(state['steps']) - len(todo) - len(asked)} passed already.",
     ]
     for number, step in enumerate(state["steps"], 1):
         where = "now" if step["part"] == "fast" else "background"
         took = piece.minutes(guess(step["what"], step["command"], piece))
         how = f"{where}, about {took}" if step in todo else "passed already"
+        if step.get("github"):
+            how = f"GitHub's {' and '.join(step['github'])}"
         out.append(f"  {number}. {step['what']}  ({how})")
-    return [*out, *(f"  {line}" for line in state["left_out"])]
+    said = [state["github"]] if state.get("github") else []
+    return [*out, *(f"  {line}" for line in [*said, *state["left_out"]])]
 
 
 def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
@@ -205,6 +215,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
     kept = piece_kept.Kept(ROOT)
     state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again, kept)
     handover_run.drawn(state, path)
+    state["github"] = handover_github.mark(state)
     if "--plan" not in argv:
         state["found"] = handover_file.facts(changed, base)
     return state, path

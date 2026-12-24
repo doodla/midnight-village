@@ -102,6 +102,8 @@ branch's own run after each merge, and on main said in one issue, "main is red" 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
+A hand-over does the same (`tool/handover_github.py`): the slow tests GitHub runs on the pull request are waited for,
+not repeated on the builder's machine; a change to what checks the game runs them itself.
 
 ## Adding a check
 
