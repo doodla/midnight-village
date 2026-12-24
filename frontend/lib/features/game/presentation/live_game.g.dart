@@ -18,14 +18,14 @@ part of 'live_game.dart';
 /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
 /// too. The screen is a function of fetched state alone.
 ///
-/// Taps out: through the [Outbox], one request per kind in flight, later
-/// taps coalescing to the latest, each keyed to its stage (and turn) and
-/// dropped when that ends. The shown state is derived from it.
+/// Taps out: through the [Outbox], one tap per kind on its way, later taps
+/// coalescing to the latest, each keyed to its stage (and turn) and dropped
+/// when that ends. One without an answer is sent again until the server has
+/// it ([TapSending]). The shown state is derived from it.
 ///
-/// Known and accepted: a request whose answer was lost but which the server
-/// processes later can land after a newer tap of the same lane (the latest
-/// is resent only after a fetch, but the server orders what it receives);
-/// closing that needs a per-phone sequence number on the server.
+/// A copy that reaches the server late cannot undo a newer tap: a choose says
+/// how many came before it, a ready and a vote when they were tapped
+/// (contract, section 9).
 ///
 /// Riverpod's own retry is off ([noRetry]): this notifier retries its
 /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
@@ -43,14 +43,14 @@ final liveGameProvider = LiveGameNotifierFamily._();
 /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
 /// too. The screen is a function of fetched state alone.
 ///
-/// Taps out: through the [Outbox], one request per kind in flight, later
-/// taps coalescing to the latest, each keyed to its stage (and turn) and
-/// dropped when that ends. The shown state is derived from it.
+/// Taps out: through the [Outbox], one tap per kind on its way, later taps
+/// coalescing to the latest, each keyed to its stage (and turn) and dropped
+/// when that ends. One without an answer is sent again until the server has
+/// it ([TapSending]). The shown state is derived from it.
 ///
-/// Known and accepted: a request whose answer was lost but which the server
-/// processes later can land after a newer tap of the same lane (the latest
-/// is resent only after a fetch, but the server orders what it receives);
-/// closing that needs a per-phone sequence number on the server.
+/// A copy that reaches the server late cannot undo a newer tap: a choose says
+/// how many came before it, a ready and a vote when they were tapped
+/// (contract, section 9).
 ///
 /// Riverpod's own retry is off ([noRetry]): this notifier retries its
 /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
@@ -66,14 +66,14 @@ final class LiveGameNotifierProvider
   /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
   /// too. The screen is a function of fetched state alone.
   ///
-  /// Taps out: through the [Outbox], one request per kind in flight, later
-  /// taps coalescing to the latest, each keyed to its stage (and turn) and
-  /// dropped when that ends. The shown state is derived from it.
+  /// Taps out: through the [Outbox], one tap per kind on its way, later taps
+  /// coalescing to the latest, each keyed to its stage (and turn) and dropped
+  /// when that ends. One without an answer is sent again until the server has
+  /// it ([TapSending]). The shown state is derived from it.
   ///
-  /// Known and accepted: a request whose answer was lost but which the server
-  /// processes later can land after a newer tap of the same lane (the latest
-  /// is resent only after a fetch, but the server orders what it receives);
-  /// closing that needs a per-phone sequence number on the server.
+  /// A copy that reaches the server late cannot undo a newer tap: a choose says
+  /// how many came before it, a ready and a vote when they were tapped
+  /// (contract, section 9).
   ///
   /// Riverpod's own retry is off ([noRetry]): this notifier retries its
   /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
@@ -113,7 +113,7 @@ final class LiveGameNotifierProvider
   }
 }
 
-String _$liveGameNotifierHash() => r'9fb90dbe13434c2a805ec7489609f2a986190c80';
+String _$liveGameNotifierHash() => r'14eff21419c1476d9818b44c5bd11bc1dfd3d571';
 
 /// A game for the shell's screens, keyed by game id. The game id comes from
 /// `/me/table/` (`tableScreenProvider`), so a new deal replaces this game.
@@ -125,14 +125,14 @@ String _$liveGameNotifierHash() => r'9fb90dbe13434c2a805ec7489609f2a986190c80';
 /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
 /// too. The screen is a function of fetched state alone.
 ///
-/// Taps out: through the [Outbox], one request per kind in flight, later
-/// taps coalescing to the latest, each keyed to its stage (and turn) and
-/// dropped when that ends. The shown state is derived from it.
+/// Taps out: through the [Outbox], one tap per kind on its way, later taps
+/// coalescing to the latest, each keyed to its stage (and turn) and dropped
+/// when that ends. One without an answer is sent again until the server has
+/// it ([TapSending]). The shown state is derived from it.
 ///
-/// Known and accepted: a request whose answer was lost but which the server
-/// processes later can land after a newer tap of the same lane (the latest
-/// is resent only after a fetch, but the server orders what it receives);
-/// closing that needs a per-phone sequence number on the server.
+/// A copy that reaches the server late cannot undo a newer tap: a choose says
+/// how many came before it, a ready and a vote when they were tapped
+/// (contract, section 9).
 ///
 /// Riverpod's own retry is off ([noRetry]): this notifier retries its
 /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
@@ -165,14 +165,14 @@ final class LiveGameNotifierFamily extends $Family
   /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
   /// too. The screen is a function of fetched state alone.
   ///
-  /// Taps out: through the [Outbox], one request per kind in flight, later
-  /// taps coalescing to the latest, each keyed to its stage (and turn) and
-  /// dropped when that ends. The shown state is derived from it.
+  /// Taps out: through the [Outbox], one tap per kind on its way, later taps
+  /// coalescing to the latest, each keyed to its stage (and turn) and dropped
+  /// when that ends. One without an answer is sent again until the server has
+  /// it ([TapSending]). The shown state is derived from it.
   ///
-  /// Known and accepted: a request whose answer was lost but which the server
-  /// processes later can land after a newer tap of the same lane (the latest
-  /// is resent only after a fetch, but the server orders what it receives);
-  /// closing that needs a per-phone sequence number on the server.
+  /// A copy that reaches the server late cannot undo a newer tap: a choose says
+  /// how many came before it, a ready and a vote when they were tapped
+  /// (contract, section 9).
   ///
   /// Riverpod's own retry is off ([noRetry]): this notifier retries its
   /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
@@ -194,14 +194,14 @@ final class LiveGameNotifierFamily extends $Family
 /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
 /// too. The screen is a function of fetched state alone.
 ///
-/// Taps out: through the [Outbox], one request per kind in flight, later
-/// taps coalescing to the latest, each keyed to its stage (and turn) and
-/// dropped when that ends. The shown state is derived from it.
+/// Taps out: through the [Outbox], one tap per kind on its way, later taps
+/// coalescing to the latest, each keyed to its stage (and turn) and dropped
+/// when that ends. One without an answer is sent again until the server has
+/// it ([TapSending]). The shown state is derived from it.
 ///
-/// Known and accepted: a request whose answer was lost but which the server
-/// processes later can land after a newer tap of the same lane (the latest
-/// is resent only after a fetch, but the server orders what it receives);
-/// closing that needs a per-phone sequence number on the server.
+/// A copy that reaches the server late cannot undo a newer tap: a choose says
+/// how many came before it, a ready and a vote when they were tapped
+/// (contract, section 9).
 ///
 /// Riverpod's own retry is off ([noRetry]): this notifier retries its
 /// fetches itself, and a Riverpod rebuild would drop the taps in flight.

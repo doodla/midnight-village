@@ -32,10 +32,18 @@ StageAnswer stageAnswerOf(DioException error) {
 /// pick and a ready echo what they stored).
 @immutable
 class StageReply {
-  const StageReply(this.answer, [this.body]);
+  const StageReply(this.answer, {this.body, this.newest, bool? reached})
+    : reached = reached ?? answer != ChooseAnswer.notSent;
 
   final StageAnswer answer;
   final Map<String, dynamic>? body;
+
+  /// The server answered, if only with an error of its own (a 5xx).
+  final bool reached;
+
+  /// `409 stale_request`: the newest tap time (`asked`) the server holds for
+  /// this player, above the one sent (contract, section 9).
+  final int? newest;
 
   /// A taken choose's own part, when the server sends it (contract, section
   /// 5): this phone's `night_results` as `/me/` lists them now (a result

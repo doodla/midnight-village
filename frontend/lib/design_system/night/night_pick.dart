@@ -105,6 +105,21 @@ final class SelfPick extends NightPick {
   String toString() => 'SelfPick()';
 }
 
+/// How far this turn's choose has come: all the night board knows of it.
+enum ChooseState {
+  /// Not pressed, or refused: the board can be chosen on.
+  none,
+
+  /// On its way.
+  sending,
+
+  /// No answer came. It is still sent by itself; "Try again" sends it now.
+  lost,
+
+  /// The server has it.
+  landed,
+}
+
 /// What became of a choose, from the server's answer (or its absence).
 enum ChooseAnswer {
   /// `200`: the server has the picks.
@@ -115,12 +130,11 @@ enum ChooseAnswer {
   /// caller fetches `/me/` again.
   stale,
 
-  /// Any other `4xx`: the server took nothing. The board is armed again,
-  /// the picks still lifted.
+  /// Any other `4xx`: the server took nothing.
   refused,
 
   /// No answer (the network failed, or the server did): the picks may not
-  /// have arrived, so the board offers "Try again".
+  /// have arrived.
   notSent;
 
   /// The answer to a choose that came back with [status].
