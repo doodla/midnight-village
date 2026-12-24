@@ -1,14 +1,11 @@
 import 'package:flutter/widgets.dart';
 
 /// Two arrows side by side, one up and one down: the two changed places. Cut
-/// shapes, filled, as every mark on paper is.
+/// shapes, filled, like every mark in this look.
 class SwapArrows extends CustomPainter {
-  const SwapArrows(this.ink, {this.across = false});
+  const SwapArrows(this.ink);
 
   final Color ink;
-
-  /// One arrow to the right instead: what came next.
-  final bool across;
 
   static const _shaft = 2.0;
   static const _headLong = 6.0;
@@ -36,15 +33,11 @@ class SwapArrows extends CustomPainter {
       );
     }
 
-    if (across) {
-      final y = size.height / 2;
-      return arrow(Offset(1, y), Offset(size.width - 1, y));
-    }
     final left = size.width / 4, right = size.width * 3 / 4;
     arrow(Offset(left, size.height), Offset(left, 0));
     arrow(Offset(right, 0), Offset(right, size.height));
   }
 
   @override
-  bool shouldRepaint(SwapArrows old) => old.ink != ink || old.across != across;
+  bool shouldRepaint(SwapArrows old) => old.ink != ink;
 }

@@ -7,9 +7,7 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/primitives/art_picture.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
-import '../../../../design_system/primitives/paper_piece.dart';
 import '../../../../design_system/primitives/swap_arrows.dart';
-import '../../../../design_system/skin/dress_style.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../domain/end_reveal.dart';
@@ -58,9 +56,10 @@ class OwnLinePlan {
 }
 
 /// What the night did to this player's own card, on one line over the foot
-/// (`ownLineOf`; docs/specs/frontend/end-board.md, section 3a). Its room is
-/// there from the first frame, and it comes in as the reveal ends, so it
-/// never moves the board. While What happened plays it is put away: the
+/// (`ownLineOf`; docs/specs/frontend/end-board.md, section 3a): light words on
+/// the stone, and small cards. No paper under it: paper there is a button's.
+/// Its room is there from the first frame, and it comes in as the reveal ends,
+/// so it never moves the board. While What happened plays it is put away: the
 /// threads down to the middle cards cross its place.
 class EndOwnLine extends StatelessWidget {
   const EndOwnLine({super.key, required this.line, required this.onTell});
@@ -70,25 +69,23 @@ class EndOwnLine extends StatelessWidget {
   /// A tap on the folded line: What happened, which tells its swaps.
   final VoidCallback onTell;
 
-  static const _part = PaperPart.scrap;
-
   @override
   Widget build(BuildContext context) {
     final driver = EndRevealScope.maybeOf(context);
     final night = EndNightScope.maybeOf(context)?.on ?? false;
     final scaler = MediaQuery.textScalerOf(context);
     // The line's words, all of them at its one share.
-    final paper = MediaQuery(
+    final words = MediaQuery(
       data: MediaQuery.of(
         context,
       ).copyWith(textScaler: TextScaler.linear(scaler.scale(1) * line.share)),
-      child: Builder(builder: _paper),
+      child: Builder(builder: _words),
     );
     final piece = Semantics(
       container: true,
       label: line.spoken,
       excludeSemantics: true,
-      child: paper,
+      child: words,
     );
     final shown = NightHides(
       child: driver == null
@@ -105,78 +102,47 @@ class EndOwnLine extends StatelessWidget {
     );
   }
 
-  Widget _paper(BuildContext context) => SizedBox(
+  Widget _words(BuildContext context) => SizedBox(
     width: line.width,
     height: line.height,
-    child: PaperPiece(
-      part: _part,
-      id: line.spoken,
-      level: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: OwnLineMetrics.across,
-          vertical: OwnLineMetrics.down,
-        ),
-        child: Row(children: _parts(context)),
-      ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: OwnLineMetrics.down),
+      child: Row(children: _parts(context)),
     ),
   );
 
   List<Widget> _parts(BuildContext context) {
     final skin = context.skin;
     final type = skin.typography;
-    final ink = PaperPiece.inkOf(context, _part);
+    final ink = context.ground.text;
     const air = SizedBox(width: OwnLineMetrics.air);
     const tie = SizedBox(width: OwnLineMetrics.tie);
+    const apart = SizedBox(width: OwnLineMetrics.apart);
     Widget words(String text, {bool small = false}) => Text(
       text,
       style: (small ? type.tag : type.name).copyWith(color: ink),
       maxLines: 1,
       softWrap: false,
     );
-    Widget name(OwnName name) => SizedBox(
+    Widget name(OwnName name, {String? under}) => SizedBox(
       width: name.width,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [for (final l in name.lines) words(l, small: name.small)],
+        children: [
+          for (final l in [...name.lines, ?under]) words(l, small: name.small),
+        ],
       ),
     );
-    Widget face(RoleId role) => SizedBox.fromSize(
-      size: OwnLineMetrics.face,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
-        child: ArtPicture(
-          context.roleArt(role),
-          focus: BoardCard.portraitFocus,
-        ),
-      ),
-    );
-    Widget doer(OwnName by, {bool faced = true}) => DecoratedBox(
+    Widget face(RoleId role, {required bool dealt}) => Container(
+      width: OwnLineMetrics.face.width,
+      height: OwnLineMetrics.face.height,
+      padding: const EdgeInsets.all(OwnLineMetrics.edge),
       decoration: BoxDecoration(
-        color: skin.parts.winnerPaper,
+        color: dealt ? skin.parts.loserPaper : skin.parts.winnerPaper,
         borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(OwnLineMetrics.tie),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (faced) ...[face(line.role!), tie],
-            if (line.swapped)
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  name(by),
-                  words(EndCopy.swapped, small: by.small),
-                ],
-              )
-            else
-              name(by),
-          ],
-        ),
-      ),
+      child: ArtPicture(context.roleArt(role), focus: BoardCard.portraitFocus),
     );
     Widget card(OwnCard c, {required bool held}) => BoardCard(
       role: c.face.face,
@@ -187,20 +153,6 @@ class EndOwnLine extends StatelessWidget {
       rect: Offset.zero & c.size,
       stripHeight: c.strip,
     );
-    final apart = SizedBox(width: line.now.roomBefore);
-    List<Widget> nowCard() => [
-      apart,
-      if (line.now == OwnNow.arrow)
-        CustomPaint(
-          size: OwnLineMetrics.next,
-          painter: SwapArrows(ink, across: true),
-        )
-      else ...[
-        words(EndCopy.now, small: line.now == OwnNow.close),
-        tie,
-      ],
-      card(line.held!, held: true),
-    ];
     return switch (line.kind) {
       OwnLineKind.stayed => [
         words(EndCopy.cardStayed),
@@ -211,19 +163,27 @@ class EndOwnLine extends StatelessWidget {
         words(NightCopy.you),
         air,
         card(line.dealt!, held: false),
-        ...nowCard(),
+        apart,
+        words(EndCopy.now),
+        air,
+        card(line.held!, held: true),
         apart,
         words(line.count!),
       ],
       OwnLineKind.swap => [
-        if (line.doer case final by?) ...[doer(by, faced: line.doerFaced), air],
-        if (line.faced) ...[face(line.dealt!.face.face), tie],
-        words(NightCopy.you),
+        if (line.doer case final by?) ...[
+          if (line.doerFaced) ...[face(line.role!, dealt: false), tie],
+          name(by, under: line.swapped ? EndCopy.swapped : null),
+          if (line.other != null) apart,
+        ],
+        if (line.other case final other?) name(other),
         air,
         CustomPaint(size: OwnLineMetrics.arrows, painter: SwapArrows(ink)),
         air,
-        line.otherDid ? doer(line.other!) : name(line.other!),
-        ...nowCard(),
+        if (line.faced) ...[face(line.dealt!.face.face, dealt: true), tie],
+        words(EndCopy.youNow),
+        air,
+        card(line.held!, held: true),
       ],
     };
   }

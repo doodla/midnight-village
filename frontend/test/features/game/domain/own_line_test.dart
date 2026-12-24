@@ -93,6 +93,10 @@ void main() {
               reason: why,
             );
             expect(line.share * scale, greaterThanOrEqualTo(1 - 1e-9));
+            // The doer's face goes before your own does.
+            if (line.kind == OwnLineKind.swap && line.doerFaced) {
+              expect(line.faced, isTrue, reason: why);
+            }
           }
         }
       }
@@ -101,43 +105,63 @@ void main() {
 
   test('who did it: a third player, the other one, or you', () {
     final five = outcomeOf(recordedResults('results'));
-    // Dev was robbed by Ben: the other one did it.
+    // Dev was robbed by Ben: the other one did it, and is named once.
     final dev = lineOf(five, name: 'Dev');
-    expect(dev.otherDid, isTrue);
-    expect(dev.doer, isNull);
-    expect(dev.other!.lines, ['Ben']);
+    expect(dev.doer!.lines, ['Ben']);
+    expect(dev.other, isNull);
     // Ana was swapped with Ben by Dev.
     final ana = lineOf(five, name: 'Ana');
-    expect(ana.otherDid, isFalse);
     expect(ana.doer!.lines, ['Dev']);
     expect(ana.other!.lines, ['Ben']);
   });
 
-  test('"swapped" stands with a third player alone, who did swap', () {
-    final by = <RoleId>{};
+  test('"swapped" stands with whoever else swapped you, and with nobody when '
+      'you did', () {
+    final seen = <(TimelineAction, RoleId, String)>{};
     for (final MapEntry(key: name, value: body) in _told.entries) {
       final outcome = outcomeOf(body);
+      final timeline = outcome.timeline!;
       for (final (i, seat) in outcome.seats.indexed) {
         final line = lineOf(outcome, seat: i);
+        if (line.kind != OwnLineKind.swap) continue;
         final why = '$name, ${seat.name}';
         expect(line.swapped, line.doer != null, reason: why);
-        if (line.doer == null) continue;
-        by.add(line.role!);
         // The recording's own word for the step that moved this card.
-        final cards = [
-          for (final step in outcome.timeline!.steps)
-            (step.action, step.positionsAfter.players[seat.id]),
-        ];
-        final dealt = outcome.timeline!.dealt.players[seat.id];
-        final moved = cards.firstWhere((c) => c.$2 != dealt);
-        expect(moved.$1, TimelineAction.swapOthers, reason: why);
+        final dealt = timeline.dealt.players[seat.id];
+        final step = timeline.steps.firstWhere(
+          (s) => s.positionsAfter.players[seat.id] != dealt,
+        );
+        expect(line.doer == null, step.actors.contains(seat.id), reason: why);
+        expect(
+          line.doer != null && line.other != null,
+          step.action == TimelineAction.swapOthers,
+          reason: why,
+        );
+        expect(
+          line.other?.lines.join(' ') == EndCopy.middleCard,
+          step.action == TimelineAction.swapWithCenter,
+          reason: why,
+        );
+        seen.add((
+          step.action,
+          line.role!,
+          line.doer == null ? 'you' : 'another',
+        ));
       }
     }
-    expect(by, {RoleId.troublemaker, RoleId.doppelganger});
+    expect(seen, {
+      for (final role in [RoleId.robber, RoleId.doppelganger])
+        for (final by in ['you', 'another'])
+          (TimelineAction.swapWithPlayer, role, by),
+      for (final role in [RoleId.troublemaker, RoleId.doppelganger])
+        (TimelineAction.swapOthers, role, 'another'),
+      for (final role in [RoleId.drunk, RoleId.doppelganger])
+        (TimelineAction.swapWithCenter, role, 'you'),
+    });
   });
 
   test(
-    'long names are whole, your own dealt face gives way to them at most, whoever did it',
+    'long names are whole: the doer\'s face gives way to them, and before your own',
     () {
       final ten = outcomeOf(recordedResults('results_ten_moved'));
       final line = lineOf(ten, name: 'Maximiliano');
@@ -145,46 +169,36 @@ void main() {
       expect(line.doer!.lines.join(' '), 'Christopher');
       expect(line.other!.lines.join(' '), 'Rosalind Fairweather');
       expect(line.other!.lines.length, lessThanOrEqualTo(2));
-      expect(line.faced, isFalse);
+      expect((line.doerFaced, line.faced), (false, true));
       expect(lineOf(ten, name: 'Annabelle Whitlock').faced, isTrue);
     },
   );
 
   // 20 letters is the longest name a player may have (`display_name`).
-  test('the longest names stay whole at text 1.6: the doer\'s face, the word '
-      'and "now" give way to them', () {
+  test('the longest names stay whole at text 1.6: both faces, then "swapped" '
+      'give way to them', () {
     final ten = outcomeOf(recordedResults('results_ten_moved'));
     final ids = {for (final s in ten.seats) s.name: s.id};
-    OwnLine line(String doer, String other) => lineOf(
-      ten,
-      name: 'Maximiliano',
-      scale: 1.6,
-      named: {ids['Christopher']!: doer, ids['Rosalind Fairweather']!: other},
-    );
-    for (final (doer, other, swapped, faced, now) in [
-      ('Ana', 'Rosalind Fairweather', true, true, OwnNow.apart),
-      ('Maximilian Alexander', 'Ben', true, false, OwnNow.apart),
-      (
-        'Maximilian Alexander',
-        'Rosalind Fairweather',
-        false,
-        true,
-        OwnNow.apart,
-      ),
-      ('Bartholomewsonington', 'Ben', true, false, OwnNow.apart),
+    for (final (doer, other, swapped) in [
+      ('Ana', 'Rosalind Fairweather', true),
+      ('Maximilian Alexander', 'Ben', true),
+      ('Maximilian Alexander', 'Rosalind Fairweather', false),
+      ('Bartholomewsonington', 'Ben', true),
     ]) {
       final why = '$doer, $other';
       expect([doer.length, other.length], everyElement(lessThanOrEqualTo(20)));
-      final own = line(doer, other);
+      final own = lineOf(
+        ten,
+        name: 'Maximiliano',
+        scale: 1.6,
+        named: {ids['Christopher']!: doer, ids['Rosalind Fairweather']!: other},
+      );
       expect(own.kind, OwnLineKind.swap, reason: why);
       expect(own.doer!.lines.join(' '), doer, reason: why);
       expect(own.other!.lines.join(' '), other, reason: why);
       expect(own.width, lessThanOrEqualTo(344), reason: why);
-      expect(
-        (own.swapped, own.doerFaced, own.now),
-        (swapped, faced, now),
-        reason: why,
-      );
+      expect(own.swapped, swapped, reason: why);
+      if (own.doerFaced) expect(own.faced, isTrue, reason: why);
     }
   });
 

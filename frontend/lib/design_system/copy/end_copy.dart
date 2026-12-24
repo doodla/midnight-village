@@ -43,9 +43,10 @@ abstract final class EndCopy {
   static const oneSwap = Words._('1 swap');
   static const swapCount = Template('{n} swaps');
 
-  /// On it: under the name of a third player who swapped you with another,
-  /// and before the card you ended with.
+  /// On it: under the name of another player who did the swap; and before the
+  /// card you ended with, after one swap and after more.
   static const swapped = Words._('swapped');
+  static const youNow = Words._('You now');
   static const now = Words._('now');
 
   /// The same, said by a screen reader: that it stayed; one swap and the card

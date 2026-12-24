@@ -1,10 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
+import 'package:midnight_village/design_system/primitives/swap_arrows.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
 import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
@@ -33,7 +33,7 @@ import '../../../helpers/truncated_text.dart';
 EndBoardPlan _plan(WidgetTester tester) =>
     tester.widget<EndBoardWindow>(find.byType(EndBoardWindow)).plan;
 
-Finder get _paper => find.descendant(
+Finder get _box => find.descendant(
   of: find.byType(EndOwnLine),
   matching: find.byWidgetPredicate(
     (w) =>
@@ -60,22 +60,53 @@ double _seen(WidgetTester tester) => tester
     )
     .fold(1, (seen, r) => seen * r.seen);
 
-/// "now" on the line is said of the card at its end, never of the name before
-/// it: at least twice the room before it as after.
-void _nowIsOfYourCard(WidgetTester tester, String why) {
-  Finder inLine(Finder what) =>
-      find.descendant(of: find.byType(EndOwnLine), matching: what);
-  final now = tester.getRect(inLine(find.text(EndCopy.now)));
-  final cards = inLine(find.byType(BoardCard));
+Finder _inLine(Finder what) =>
+    find.descendant(of: find.byType(EndOwnLine), matching: what);
+
+/// "now" is said of you, never of another player: after one swap it stands in
+/// one phrase with "You", every name before the arrows and your card alone
+/// after it; after more, it is at least twice as far from the card before it
+/// as from the one after.
+void _nowIsYours(WidgetTester tester, String why) {
+  final line = _line(tester);
+  final cards = _inLine(find.byType(BoardCard));
   final held = tester.getRect(cards.last);
-  final before = [
-    for (final parts in [inLine(find.byType(Text)), cards])
-      for (final box in tester.renderObjectList<RenderBox>(parts))
-        box.localToGlobal(box.size.topRight(Offset.zero)).dx,
-  ].where((right) => right <= now.left).reduce(math.max);
-  final after = held.left - now.right;
-  expect(after, greaterThan(0), reason: why);
-  expect(now.left - before, greaterThanOrEqualTo(2 * after), reason: why);
+  if (line.kind == OwnLineKind.folded) {
+    final now = tester.getRect(_inLine(find.text(EndCopy.now)));
+    final after = held.left - now.right;
+    expect(after, greaterThan(0), reason: why);
+    expect(
+      now.left - tester.getRect(cards.first).right,
+      greaterThanOrEqualTo(2 * after),
+      reason: why,
+    );
+    return;
+  }
+  const said = EndCopy.youNow;
+  final you = tester.getRect(_inLine(find.text(said)));
+  final arrows = tester.getRect(
+    _inLine(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is SwapArrows,
+      ),
+    ).first,
+  );
+  final onCard = find.descendant(of: cards, matching: find.byType(Text));
+  final others = _inLine(find.byType(Text)).evaluate().toSet()
+    ..removeAll(onCard.evaluate())
+    ..removeAll(_inLine(find.text(said)).evaluate());
+  expect(others, isNotEmpty, reason: why);
+  for (final other in others) {
+    final box = other.renderObject! as RenderBox;
+    expect(
+      box.localToGlobal(box.size.topRight(Offset.zero)).dx,
+      lessThan(arrows.left),
+      reason: '$why: $other',
+    );
+  }
+  expect(arrows.right, lessThan(you.left), reason: why);
+  expect(held.left, greaterThan(you.right), reason: why);
+  expect(held.left - you.right, lessThan(6), reason: why);
 }
 
 void _phone(WidgetTester tester, Size size) {
@@ -153,7 +184,7 @@ void main() {
             await tester.pumpWidget(const SizedBox());
             await pumpEndBoardOn(tester, results, viewer: i, scale: scale);
             expect(tester.takeException(), isNull, reason: why);
-            final paper = tester.getRect(_paper.first);
+            final paper = tester.getRect(_box.first);
             final window = tester.getRect(find.byType(EndBoardWindow));
             expect(_seen(tester), 1, reason: why);
             expect(paper.top, greaterThanOrEqualTo(window.bottom), reason: why);
@@ -164,8 +195,9 @@ void main() {
               reason: why,
             );
             if (_line(tester).kind != OwnLineKind.stayed) {
-              _nowIsOfYourCard(tester, why);
+              _nowIsYours(tester, why);
             }
+            expect(_inLine(find.byType(PaperPiece)), findsNothing);
             final gone = _hangedSeen(
               _withoutLine(tester, results, viewer: i, screen: size),
             ).difference(_hangedSeen(_plan(tester)));
@@ -179,24 +211,18 @@ void main() {
 
   // Ana, whom Dev swapped with Ben; 20 letters is the longest name there is.
   testWidgets('the longest names are drawn whole at 360 and text 1.6: the '
-      'doer\'s face, the word and "now" give way', (tester) async {
+      'faces, then "swapped" give way', (tester) async {
     for (final size in [endShort, endPhone]) {
       _phone(tester, size);
-      for (final (doer, other, swapped, faced, now) in [
-        ('Dev', 'Esmeralda', true, true, OwnNow.close),
-        ('Dev', 'Rosalind Fairweather', true, false, OwnNow.apart),
-        ('Christopher', 'Rosalind Fairweather', true, false, OwnNow.close),
-        ('Maximilian Alexander', 'Ben', true, false, OwnNow.close),
-        (
-          'Maximilian Alexander',
-          'Rosalind Fairweather',
-          false,
-          false,
-          OwnNow.apart,
-        ),
-        ('Rosalind Fairweather', 'Christopher', false, false, OwnNow.close),
-        ('Bartholomewsonington', 'Ben', true, false, OwnNow.arrow),
-        ('Dev', 'Bartholomewsonington', false, false, OwnNow.arrow),
+      for (final (doer, other, swapped) in [
+        ('Dev', 'Esmeralda', true),
+        ('Dev', 'Rosalind Fairweather', true),
+        ('Christopher', 'Rosalind Fairweather', true),
+        ('Maximilian Alexander', 'Ben', true),
+        ('Maximilian Alexander', 'Rosalind Fairweather', false),
+        ('Rosalind Fairweather', 'Christopher', false),
+        ('Bartholomewsonington', 'Ben', true),
+        ('Dev', 'Bartholomewsonington', false),
       ]) {
         final why = '$size, $doer, $other';
         await tester.pumpWidget(const SizedBox());
@@ -224,16 +250,12 @@ void main() {
           swapped ? findsOneWidget : findsNothing,
           reason: why,
         );
-        expect((line.doerFaced, line.now), (faced, now), reason: why);
-        if (now == OwnNow.arrow) {
-          expect(inLine(EndCopy.now), findsNothing, reason: why);
-        } else {
-          _nowIsOfYourCard(tester, why);
-        }
+        expect((line.doerFaced, line.faced), (false, false), reason: why);
+        _nowIsYours(tester, why);
         expect(truncatedText(tester), isEmpty, reason: why);
         expect(tester.takeException(), isNull, reason: why);
         expect(
-          tester.getRect(_paper.first).right,
+          tester.getRect(_box.first).right,
           lessThanOrEqualTo(size.width - Space.sm + 0.01),
           reason: why,
         );
@@ -276,13 +298,13 @@ void main() {
     _phone(tester, endPhone);
     await pumpEndBoardOn(tester, recordedResults('results_five'), reveal: true);
     final window = tester.getRect(find.byType(EndBoardWindow));
-    final paper = tester.getRect(_paper.first);
+    final paper = tester.getRect(_box.first);
     final foot = tester.getRect(find.text(EndCopy.whatHappened));
     expect(_seen(tester), 0);
     await tester.pumpAndSettle();
     expect(_seen(tester), 1);
     expect(tester.getRect(find.byType(EndBoardWindow)), window);
-    expect(tester.getRect(_paper.first), paper);
+    expect(tester.getRect(_box.first), paper);
     expect(tester.getRect(find.text(EndCopy.whatHappened)), foot);
   });
 
@@ -306,7 +328,7 @@ void main() {
       expect(_line(tester).kind, OwnLineKind.folded);
       final cost = EndFootBand.lineCost(_line(tester), size.height);
       expect(cost, greaterThan(0), reason: why);
-      final at = tester.getCenter(_paper.first);
+      final at = tester.getCenter(_box.first);
       await pressAtLikeAFinger(tester, at);
       await tester.pumpAndSettle();
       expect(night.on, isTrue, reason: why);
@@ -375,7 +397,7 @@ void main() {
       final night = tester
           .widget<EndNightScope>(find.byType(EndNightScope))
           .notifier!;
-      await pressAtLikeAFinger(tester, tester.getCenter(_paper.first));
+      await pressAtLikeAFinger(tester, tester.getCenter(_box.first));
       await tester.pumpAndSettle();
       return night;
     }

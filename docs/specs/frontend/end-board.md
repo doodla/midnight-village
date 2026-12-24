@@ -39,7 +39,8 @@ back at once; a guest's marks them as wanting another game, and every phone sees
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Tags whose names are short share a line (`TagPack`), at every table size; a long one has
-  its own. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
+  its own. The twine runs down the left of them, and level across to each tag beside. Red twine is the Werewolves'
+  alone; the Hunter's pick is bone twine with a slip.
 - A guest sees who starts the next game (14, on a paper slip above Play again) only while the host is at the table,
   and not while What happened says the host started a new game.
 - **The mark:** a guest's Play again sets or clears their mark, shown on the tap; on every phone their card wears a
@@ -84,30 +85,30 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 
 ## 3a. Your own card's line
 
-One paper line just over the foot, on every phone about its own player (`ownLineOf`, `EndOwnLine`). The hanged, who
+One line just over the foot, on every phone about its own player (`ownLineOf`, `EndOwnLine`). The hanged, who
 voted for them and who won come first; this comes second. **Always one line,** at every size and text size.
 
-Whichever of the three it is, it is as tall and ends in the small card you have now (or, folded, how many swaps).
+**Light words straight on the stone; only the small cards and faces are paper.** It has no paper of its own: on this
+foot a strip of paper is a button.
 
 - **Your card never moved:** `EndCopy.cardStayed` and that card. You get it too when you swapped two others.
-- **One swap:** who did it, "You", a pair of arrows, the other place, `EndCopy.now`, the card you got. The doer's face
-  stands with the doer's name, wherever that is: before "You", or as the other place, on the same light paper as the
-  card you have. A third player's name has `EndCopy.swapped` under it, so their face is not taken for yours; only a
-  Troublemaker or a Doppelganger who copied one moves your card from outside, so the word is true. Both are in the
-  names' face where the names leave the room, else in the tags' face. A middle card is `EndCopy.middleCard`.
-- **Two swaps or more:** folded: the card you began with, `EndCopy.now`, the card you ended with, and how many
+- **One swap:** the other side first, then a pair of arrows, then you: the face you were dealt, `EndCopy.youNow` as one
+  phrase, and the card you got right after it. The other side is:
+  - a third player did it: their face, their name with `EndCopy.swapped` under it, then who you changed places with;
+  - the other player did it: their face, and their name with `EndCopy.swapped` under it;
+  - you did it: the other player's name alone, or for a card from the center `EndCopy.middleCard`.
+- **Two swaps or more:** folded: "You", the card you began with, `EndCopy.now`, the card you ended with, and how many
   (`EndCopy.swapCount`). Began and ended alike: the same, never "stayed". What happened, right under it, has the
   steps; a tap on the line plays it. It is no button to look at, nor to a screen reader.
-- **"Now" is you, never the other player:** it stands close to the card at the line's end, and at least twice as far
-  from what is before it, in both lines that have it.
+- **"Now" is said of you, never of another player:** after one swap only "You" stands beside it and every name is
+  before the arrows; folded, it is at least twice as far from the card before it as from the one after.
 - **You are "you",** here and to a screen reader, never your own name.
 - **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no line.
 - **A Doppelganger who copied a mover** is the doer of her swap, under her own face.
 - **Names are whole.** Where one swap is too wide, in this order: a name breaks on two lines or stands in the tags'
-  face, your own dealt face goes, the whole line is set smaller (never under its size at text 1.0), `EndCopy.now` comes
-  nearer in the tags' face, the third player's face goes, then `EndCopy.swapped` in its place, then both. Last, an arrow
-  stands for "now"; and where even that is too wide it folds, as one swap. At 360 only a very long single word beside
-  another long name folds.
+  face, the doer's face goes, then your own dealt one, the whole line is set smaller (never under its size at text
+  1.0), and `EndCopy.swapped` goes. Where even that is too wide it folds, as one swap: at 360 only a very long single
+  word beside another name does. "You now" never gives way.
 - **It never moves the board:** its room is there from the first frame, and it comes in as the reveal ends.
 - **While What happened plays it is away:** the banner tells the steps, and the threads to the middle cards cross its
   place. A board that scrolls shows down into its room, so a step's cards have the most room there is; the board, the
