@@ -412,7 +412,7 @@ class _StreetRow extends StatelessWidget {
     );
   }
 
-  int _shape(int k) => (index + k) % FriendHouse.shapes;
+  int _shape(int k) => FriendHouse.shapeOf(index + k);
 }
 
 /// The ground the houses stand on: torn along its top, and gone into the

@@ -26,10 +26,11 @@ from rest_framework.test import APIClient
 
 from apps.core import timers
 from apps.core.wire import wire_time
-from apps.onuw import night_flow, night_window, recovery
+from apps.onuw import night_window, recovery
 from apps.onuw.engine.validation import validate_onuw_settings
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.pending import all_but, seated
+from tests.onuw.scheduling import scheduling
 from tests.onuw.stages import current_stage, staged
 from tests.onuw.test_night_windows import Night
 from tests.onuw.test_presence import connect, drop, fire_grace
@@ -48,8 +49,7 @@ CENTER = ["Villager", "Tanner", "Villager"]
 
 def deal(night: Night) -> None:
     """The deal's own step: what ``GameStartView._deal`` calls last."""
-    with night.committed():
-        night_flow.begin_night(night.game)
+    night.begin()
     night.refresh()
 
 
@@ -667,7 +667,7 @@ class TestTheDealThroughTheApi:
         with (
             patch("apps.core.effects.get_channel_layer", return_value=layer),
             patch("apps.core.effects.async_to_sync", side_effect=lambda f: f),
-            patch("apps.core.timers.schedule", side_effect=fake_schedule),
+            scheduling(fake_schedule),
         ):
             table = Table()
             yield table, scheduled, sent, django_capture_on_commit_callbacks

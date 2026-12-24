@@ -160,6 +160,14 @@ abstract final class Motion {
   static const nightfall = Duration(milliseconds: _nightfall);
   static const _nightfall = 2200;
 
+  /// The friends' windows on the hill, one after another in seat order: going
+  /// dark over [windowsDark] of the [nightfall], alight again over
+  /// [windowsLight] of the [dawn], in the dark, before
+  /// [dayBreaks]; each turning for [windowTurns].
+  static const windowsDark = Interval(250 / _nightfall, 1250 / _nightfall);
+  static const windowsLight = Interval(300 / _dawn, 750 / _dawn);
+  static const windowTurns = Duration(milliseconds: 120);
+
   /// The nightfall's sky, each a stretch of [nightfall]: the table's last
   /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to
   /// night, its top first ([nightComes]); the moon rises alone from behind
