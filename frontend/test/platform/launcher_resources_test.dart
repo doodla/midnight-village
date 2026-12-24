@@ -273,6 +273,8 @@ void main() {
       for (final file in files) {
         expect(File(file[1]!).existsSync(), isTrue, reason: file[1]);
       }
+      // Modal: the app under it is out of reach, also for a screen reader.
+      expect(own, contains('showModal()'));
       for (final word in ['fetch(', 'XMLHttp', 'setItem', 'cookie']) {
         expect(own, isNot(contains(word)));
       }
