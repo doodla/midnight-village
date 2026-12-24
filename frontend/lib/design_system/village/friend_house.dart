@@ -70,15 +70,20 @@ class FriendHouse extends StatefulWidget {
   /// How far the eaves reach past the wall on each side.
   static double eaves(double width) => _eave * width / _wall;
 
-  /// Every picture a street of houses [width] wide can show, each at its size,
-  /// for `precacheArt`: a friend's sign and light are then there when they
-  /// sit down, not fetched at that moment.
-  static List<(ArtImage, Size)> pictures(Skin skin, double width) => [
+  /// Every picture a street of houses can show, for `precacheArt`: a friend's
+  /// sign and light are then there when they sit down, not fetched at that
+  /// moment. Each is decoded once, for a house [widest] wide, whatever width
+  /// it is drawn at: a street that grows decodes nothing.
+  static List<(ArtImage, Size)> pictures(Skin skin) => [
     for (final piece in HousePiece.values)
-      (skin.art.house(piece), piece.pixels * (width / _wall)),
+      (skin.art.house(piece), _decoded(piece.pixels)),
     for (final sign in skin.art.signs)
-      (sign, const Size.square(_sign) * (width / _wall)),
+      (sign, _decoded(const Size.square(_sign))),
   ];
+
+  /// The widest a house is drawn: a few friends are a street, not a poster.
+  static const widest = 108.0;
+  static Size _decoded(Size box) => box * (widest / _wall);
 
   /// The master's measures, in its pixels (`tool/village_art.py`).
   static const _wall = 300.0;
@@ -200,7 +205,14 @@ class _FriendHouseState extends State<FriendHouse>
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              over(house.pixels, 0, ArtPicture(skin.art.house(house))),
+              over(
+                house.pixels,
+                0,
+                ArtPicture(
+                  skin.art.house(house),
+                  decodeAt: FriendHouse._decoded(house.pixels),
+                ),
+              ),
               Positioned.fill(
                 child: CustomPaint(
                   painter: _WarmWall(
@@ -216,7 +228,11 @@ class _FriendHouseState extends State<FriendHouse>
                 over(
                   light.pixels,
                   FriendHouse._sill,
-                  ArtPicture(skin.art.house(light), opacity: shown),
+                  ArtPicture(
+                    skin.art.house(light),
+                    decodeAt: FriendHouse._decoded(light.pixels),
+                    opacity: shown,
+                  ),
                 ),
               if (sign != null)
                 over(
@@ -225,6 +241,9 @@ class _FriendHouseState extends State<FriendHouse>
                   ArtPicture(
                     key: ValueKey(sign),
                     skin.art.sign(sign),
+                    decodeAt: FriendHouse._decoded(
+                      const Size.square(FriendHouse._sign),
+                    ),
                     opacity: _ember,
                   ),
                 ),

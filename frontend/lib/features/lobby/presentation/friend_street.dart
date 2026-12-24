@@ -76,9 +76,6 @@ class StreetPlan {
   /// stay on the screen.
   final double inwards;
 
-  /// The widest a house is drawn: a few friends are a street, not a poster.
-  static const widest = 108.0;
-
   /// From this many rows the houses are at most [low] wide.
   static const lowRows = 3;
   static const low = 72.0;
@@ -110,7 +107,7 @@ class StreetPlan {
     // Rows as even as they can be: up to five in one, then two rows.
     final wanted = houses <= 5 ? houses : (houses / 2).ceil();
     for (var across = wanted; across > 1; across--) {
-      final place = math.min(room / across, widest);
+      final place = math.min(room / across, FriendHouse.widest);
       // How far the row's ends stand from the room's: a slip may use it.
       final ends = (room - place * across) / 2 + margin;
       for (final twoHeights in [false, true]) {
@@ -140,7 +137,7 @@ class StreetPlan {
     return StreetPlan(
       across: 1,
       place: room,
-      house: math.min(room, widest),
+      house: math.min(room, FriendHouse.widest),
       nameSize: nameSize,
       slip: room,
     );
@@ -191,31 +188,37 @@ class _FriendStreetState extends State<FriendStreet> {
   final _leaving = <int, (int, StreetFriend)>{};
   final _timers = <Timer>[];
 
-  /// The room the pictures were asked for.
-  double? _ready;
+  /// Sat down while this was up, their phone not heard yet: a join comes
+  /// before its phone's line. They are here all the same, for [_heardWithin].
+  final _new = <int>{};
+  static const _heardWithin = Duration(seconds: 5);
 
   /// Every house, light and sign, ahead of whoever sits down next: a friend's
-  /// sign is never fetched at that moment. At the size on show first, then at
-  /// the sizes a longer street has, so none is decoded as a friend sits down.
-  void _makeReady(double room, double house) {
-    if (_ready == room) return;
-    _ready = room;
+  /// sign is never fetched or decoded at that moment.
+  @override
+  void initState() {
+    super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final skin = context.skin;
       unawaited(
         precacheArt(
-          [
-            for (final width in [house, StreetPlan.widest, room / 5])
-              ...FriendHouse.pictures(skin, width),
-          ],
+          FriendHouse.pictures(context.skin),
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
           bundle: DefaultAssetBundle.of(context),
           paced: true,
-          stop: () => !mounted || _ready != room,
+          stop: () => !mounted,
         ),
       );
     });
+  }
+
+  void _sitDown(Set<int> arrived) {
+    _new.addAll(arrived);
+    _timers.add(
+      Timer(_heardWithin, () {
+        if (mounted) setState(() => _new.removeAll(arrived));
+      }),
+    );
   }
 
   @override
@@ -223,10 +226,15 @@ class _FriendStreetState extends State<FriendStreet> {
     super.didUpdateWidget(old);
     final now = {for (final f in widget.friends) f.id};
     final before = {for (final f in old.friends) f.id};
+    for (final f in widget.friends) {
+      if (!f.away) _new.remove(f.id);
+    }
     if (listEquals([...now], [...before])) return;
+    final arrived = now.difference(before);
+    if (arrived.isNotEmpty) _sitDown(arrived);
     if (MediaQuery.disableAnimationsOf(context)) return;
     _leaving.removeWhere((id, _) => now.contains(id));
-    _arriving.addAll(now.difference(before));
+    _arriving.addAll(arrived);
     if (_arriving.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(_arriving.clear);
@@ -291,7 +299,6 @@ class _FriendStreetState extends State<FriendStreet> {
           padding: _Place.slipPad.horizontal + Space.xxs,
           margin: Space.gutter - Space.xxs,
         );
-        _makeReady(room.maxWidth, plan.house);
         final rows = Column(
           spacing: Space.xs,
           children: [
@@ -327,7 +334,9 @@ class _FriendStreetState extends State<FriendStreet> {
         _leaving.containsKey(friend.id)) {
       return HouseLight.out;
     }
-    return friend.away ? HouseLight.dimmed : HouseLight.lit;
+    return friend.away && !_new.contains(friend.id)
+        ? HouseLight.dimmed
+        : HouseLight.lit;
   }
 }
 

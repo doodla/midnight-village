@@ -203,6 +203,29 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('their phone is heard a moment after the join: the light comes '
+      'on whole at once, and burns low only if it is never heard', (
+    tester,
+  ) async {
+    final three = [for (var i = 0; i < 3; i++) _friend(i)];
+    await _pump(tester, three);
+    await _pump(tester, [...three, _friend(3, away: true)]);
+    await tester.pump();
+    expect(_lights(tester).last, HouseLight.lit);
+    // Heard, then dropped: that is a drop.
+    await _pump(tester, [...three, _friend(3)]);
+    expect(_lights(tester).last, HouseLight.lit);
+    await _pump(tester, [...three, _friend(3, away: true)]);
+    expect(_lights(tester).last, HouseLight.dimmed);
+
+    await _pump(tester, [...three, _friend(3), _friend(4, away: true)]);
+    await tester.pump();
+    expect(_lights(tester).last, HouseLight.lit);
+    await tester.pump(const Duration(seconds: 6));
+    expect(_lights(tester).last, HouseLight.dimmed);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a friend who leaves: the light goes out where it was, then the '
       'house goes', (tester) async {
     final four = [for (var i = 0; i < 4; i++) _friend(i)];
