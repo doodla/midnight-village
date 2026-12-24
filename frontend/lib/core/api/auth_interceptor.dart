@@ -39,10 +39,6 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
   /// it waiting.
   static const noRenewal = 'noRenewal';
 
-  /// The [RequestOptions.extra] key of how many renewals had failed when the
-  /// request was sent.
-  static const _sentAfter = 'renewalsFailed';
-
   final TokenStorage _tokenStorage;
   final SignInRenewal _renewal;
 
@@ -51,6 +47,11 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
 
   var _failed = 0;
   Object _why = '';
+
+  /// The [RequestOptions.extra] key of how many renewals had failed when the
+  /// request was sent.
+  static const _sentAfter = 'renewalsFailed';
+
   final void Function() _onAuthFailure;
   final Future<Response<dynamic>> Function(RequestOptions) _retryFetch;
 
