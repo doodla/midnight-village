@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import live_proof
 import release
-from release_repo import NAME, ReleaseRepo, promote_live
+from release_repo import FILES, NAME, ReleaseRepo, promote_live
 
 
 class Groups(ReleaseRepo):
@@ -158,8 +158,19 @@ class Groups(ReleaseRepo):
         release.finish(["1"], say=self.said.append)
         self.assertEqual(pull["state"], "closed")
 
+    def test_a_head_that_cannot_be_fetched_is_refused_by_name(self):
+        pull = self.pull(1, {"backend/apps/a.py": "2\n"})
+        pull["head"]["sha"] = "f" * 40
+        self.refuses("its head ffffffffff cannot be fetched", "1")
+
+    def test_a_change_is_judged_by_its_own_workflows_not_by_what_is_checked_out(self):
+        moved = ".github/workflows/judge.yml"
+        text = (self.root / FILES[2]).read_text()
+        self.pull(1, {FILES[2]: None, moved: text})
+        self.refuses("judge.yml has no run", "1", step=release.finish)
+
     def test_a_git_that_fails_is_a_refusal_in_gits_words(self):
-        self.sh("remote", "set-url", "origin", "/nowhere")
+        self.sh("remote", "set-url", "origin", "/nowhere", at=self.seen)
         said = io.StringIO()
         with contextlib.redirect_stderr(said):
             self.assertEqual(release.main(["1", "2"]), 1)
