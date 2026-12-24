@@ -410,6 +410,12 @@ final screens = <String, Screen>{
         button(CommonCopy.readyDone),
         text(CommonCopy.progress),
       ],
+      'ready, nobody else is': [
+        headline(CardCopy.headline),
+        button(CommonCopy.readyDone),
+        text(CommonCopy.progress),
+        text(CommonCopy.everyoneElse),
+      ],
     },
   ),
   '05 Night, between': (
@@ -465,6 +471,14 @@ final screens = <String, Screen>{
             button(ready),
             ..._face(value),
           ],
+      'a player left': [
+        headline(TalkCopy.headline),
+        text(TalkCopy.myNight),
+        text(TalkCopy.deckCount),
+        text(CommonCopy.left),
+        text(CommonCopy.progress),
+        button(TalkCopy.readyToVote),
+      ],
     },
   ),
   '09 Vote': (
@@ -494,9 +508,16 @@ final screens = <String, Screen>{
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
       ],
-      'given, the tags as the count': [
+      'given, no count from the server': [
         headline(VoteCopy.headline),
         text(VoteCopy.voted),
+        text(VoteCopy.noOne),
+      ],
+      'a player left': [
+        headline(VoteCopy.headline),
+        button(VoteCopy.voteFor),
+        text(VoteCopy.progress),
+        text(CommonCopy.left),
         text(VoteCopy.noOne),
       ],
       // Practice players among the rows, each tagged.
@@ -656,8 +677,10 @@ final spoken = [
   EndCopy.leftWord,
   EndCopy.votes,
   EndCopy.middle,
+  // A player the table still waits on (04, 08, 09).
+  SpokenCopy.stillToGo,
   // 09's given row, and its button's name when it is no one.
-  VoteCopy.voted,
+  SpokenCopy.yourVote,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

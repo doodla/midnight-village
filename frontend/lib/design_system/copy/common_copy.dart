@@ -20,8 +20,9 @@ abstract final class CommonCopy {
 
   /// Beside the name of a player who left while the table waited (08's tag,
   /// 09's row): the end board stamps it "Left the game" ([EndCopy.leftTag]);
-  /// beside the name one word is enough.
-  static const left = Words._('Left');
+  /// beside the name one word is enough. Written once, with the night
+  /// board's side of the table.
+  static const left = NightCopy.left;
 
   /// Under 04's count for a player who is done when nobody else is: one line
   /// in place of a tag for each of them.
