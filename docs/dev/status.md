@@ -10,7 +10,7 @@ Only what the code and GitHub cannot tell you, as of 24 December 2026. A line go
 ## Decided, not on main yet
 
 - **Extra time**: if somebody still owes a choice when the second night window's clock ends, the night stays open for everybody
-  until the last choice is in, 10 seconds at most (a table setting, 0 to 60). Not an added wait: it runs only when somebody is late.
+  until the last choice is in: 10 seconds more, unless the table sets another length (0 to 60). Not an added wait: it runs only when somebody is late.
 - Then: **a card tapped at night but not confirmed counts** when the time ends, as a tapped name does in the vote. Today it is lost.
 - Then: **the host moves the game on by hand**, a table setting, off by default: a clock at zero ends nothing;
   when everyone is done the game still goes on by itself.
@@ -39,6 +39,8 @@ another look before Shadow paper is good; another app engine while the speed tri
 - The changes since 29 November on real phones, scanning a code and opening a table link most of all.
 - On GitHub: main's ruleset lacks the checks "Android build" and "PR description" (`docs/dev/main-ruleset.json`),
   and `live-server` and `live-app` have no ruleset (`docs/dev/rulesets/`).
+- An evening diary: what happened in an evening, kept 30 days for an AI to read, people as letters, never cards, night actions or votes.
+  Nothing is recorded before a yes.
 - Real-phone numbers, before the branches `perf-server-2` and `cheap-frames` are used or dropped.
 
 Never delete a branch without a yes for its name; `sound-archive` is the ONLY copy of the owner's other tunes and sounds.
