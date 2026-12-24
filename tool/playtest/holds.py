@@ -6,11 +6,13 @@ player's game opens in a second tab that never speaks, and a finger holds "You" 
 
 import asyncio
 import io
+import random
 import time
 from datetime import datetime
 
 from evenings import EVENINGS, FIVE
-from own_taps import ACTS, TURN, deck_for
+from evenings import LENGTHS as STAGES
+from own_taps import ACTS, TURN
 from PIL import Image, ImageChops
 from seats import WORDS
 
@@ -290,44 +292,57 @@ async def touches(t, p, count, page, touch, point, name):
 
 
 async def into_the_night(t):
-    """Each player holds their card on 04 as the look runs out, and lets go only in the
-    night: does anything break, and does the night show?"""
-    await deck_for(t, len(t.phones))
-    await t.host.tap("^Start the game", 60)
+    """Two players hold their card on 04 as the look runs out, and let go only in the
+    night: does anything break, and does the night show? Two, and their pictures long
+    before: with five the machine drew so late that the finger came after the look."""
+    names = [p.name for p in t.phones]
+    kinds = ["Seer", "Robber", "Villager", "Werewolf", "Villager"]
+    seed = random.Random(t.host.code)  # the table's code: in its log
+    seed.shuffle(kinds)
+    roles = dict(zip(names, kinds, strict=True))
+    lengths = STAGES | {"card_look_seconds": 60, "night_wave_seconds": 60}
+    await t.deal(roles, ["Werewolf", "Drunk", "Troublemaker"], lengths)
 
     async def one(p, after):
         box = await p.wait("^Your card, hidden", 60)
         page, broke = await p.ctx.new_page(), []
-        page.on("pageerror", lambda e: broke.append(f"{e.message} {e.stack}"[:600]))
+        page.on("pageerror", lambda e: broke.append(f"{e.message} {e.stack}"[:900]))
         await page.goto(p.app, wait_until="commit")
-        game = (await t.call(p, "GET", "/me/table/"))["table"]["game"]["game_id"]
-        me = await t.call(p, "GET", f"/onuw/games/{game}/me/")
-        ends = datetime.fromisoformat(me["deadline"]).timestamp()
+        ends = datetime.fromisoformat((await t.me(p))["deadline"]).timestamp()
         touch = (await p.ctx.new_cdp_session(page)).send
         at = {"x": box["x"] + box["w"] / 2, "y": box["y"] + box["h"] / 2}
         point = [at | {"radiusX": 6, "radiusY": 6, "force": 1}]
+        await asyncio.sleep(max(0, ends - 20 - time.time()))
+        rest, drawn = await look(page), ends - time.time()
         await asyncio.sleep(max(0, ends - 2 - time.time()))
-        rest = await look(page)
+        down = ends - time.time()
         await touch(
             "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
         )
-        await asyncio.sleep(1)
-        held = changed(rest, await look(page)) >= SHOWN
+        await asyncio.sleep(0.7)
+        seen, held = await look(page), ends - time.time()
+        name = f"{p.folder}/{p.name}-into-the-night"
+        rest.save(f"{name}-0-rest.png")
+        seen.save(f"{name}-1-held.png")
         await asyncio.sleep(max(0, ends + after - time.time()))
+        up = time.time() - ends
         await touch("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         await asyncio.sleep(5)
-        name = f"{p.folder}/{p.name}-let-go-after-{after}"
-        (await look(page)).save(f"{name}.png")
+        (await look(page)).save(f"{name}-2-let-go-after-{after}.png")
         t.verdicts.append(
-            f"{p.name}: the card was open {held}, let go {after} s into the night, "
-            f"errors {broke}; sees {(await p.text())[:4]}"
+            f"{p.name} ({roles[p.name]}): finger down {down:.1f} s before the end, up "
+            f"{up:.1f} s after; pictures {drawn:.1f} and {held:.1f} s before it, "
+            f"moved {changed(rest, seen):.3f} (open from {SHOWN}); errors {broke}"
         )
+        if drawn < 5 or down < 0.5:
+            t.fault(f"BENCH: {p.name}'s finger came too late to say anything")
         if broke:
             t.fault(f"{p.name}, held into the night, let go after {after} s: {broke}")
         await page.close()
 
-    after = (0.2, 1, 3, 5.5, 8, 12)
-    await asyncio.gather(*(one(p, after[i % 6]) for i, p in enumerate(t.phones)))
+    holding = seed.sample(t.phones, 2)
+    after = seed.sample((0.2, 1, 3, 5.5, 8, 12), 2)
+    await asyncio.gather(*(one(p, s) for p, s in zip(holding, after, strict=True)))
 
 
 ACTS["into_the_night"] = into_the_night

@@ -103,6 +103,18 @@ async def land(t, cut):
     await t.every(lambda p: p.shot("dealt"))
 
 
+async def edit(p):
+    """The host's way to the deck. To a screen reader the whole strip is "Edit", and its
+    middle is a card: a finger goes to the right end of the row the deck's name is on."""
+    strip = await p.wait("^Edit", 60, on=True)
+    row = await p.wait("^Simple", 10)
+    await p.touch(strip["x"] + strip["w"] - 36, row["y"] + row["h"] / 2)
+    await asyncio.sleep(2)
+    if await p.says("^Dialog$|^Scan to join"):
+        await p.shot("not on the deck")
+        raise Fault(f"BENCH: {p.name} is not on the deck, sees {(await p.text())[:6]}")
+
+
 async def stays(t, steps):
     """Each of `steps` [(who, what they tap instead)]: Leave with no network, "Not sent",
     then the other control, then the line is back. No Leave may be sent after that."""
@@ -114,7 +126,7 @@ async def stays(t, steps):
         await confirm(who)
         await who.wait("^Not sent|^Try again", 40)
         await who.shot("leave not sent")
-        await who.tap(instead)
+        await (edit(who) if instead == "Edit" else who.tap(instead))
         turned = time.time()
         await asyncio.sleep(2)
         await who.shot("went on")
@@ -135,28 +147,124 @@ async def stays(t, steps):
             await who.tap("^Done$|^Back$")
 
 
-async def stays_former(t):
+async def hosts(t, p, most):
+    """Waits until the server says `p` hosts, asked as a third player."""
+    end = time.time() + most
+    while (await table_of(t, t.phones[2]))["host"]["id"] != p.user:
+        if time.time() > end:
+            raise Fault(f"BENCH: {p.name} does not host after {most} s")
+        await asyncio.sleep(1)
+
+
+async def host_back(t, then_leave):
     """The host's line goes, the next player hosts and opens the deck, the host is back:
-    the former host's lost Leave must end at their tap to stay, as anyone's."""
+    does the deck close under the former host, and what do their taps on it do?
+    `then_leave`: their lost Leave must end at their tap to stay, as anyone's."""
     host, former = t.host, t.phones[1]
 
-    async def hosts(p, most):
-        end = time.time() + most
-        while (await table_of(t, t.phones[2]))["host"]["id"] != p.user:
-            if time.time() > end:
-                raise Fault(f"BENCH: {p.name} does not host after {most} s")
-            await asyncio.sleep(1)
-
     await gone(host)
-    await hosts(former, 120)
-    await former.tap("^Edit|^Talk 5 min", 60)
-    await asyncio.sleep(2)
+    await hosts(t, former, 120)
+    await edit(former)
     await former.shot("the deck, as host")
     await back(host)
-    await hosts(host, 60)
-    await former.wait("^Scan to join", 60)
-    t.note(f"{former.name}, no longer host, sees {(await former.text())[:8]}")
-    await stays(t, [(former.name, "^Share")])
+    await hosts(t, host, 60)
+    since = time.time()
+    while time.time() < since + 20 and not await former.says("^Scan to join"):
+        await asyncio.sleep(0.2)
+    if not await former.says("^Scan to join"):
+        t.fault(
+            f"{former.name} still has the host's deck 20 s after {host.name} is back"
+        )
+        await former.shot("the deck, no longer host")
+        if not then_leave:
+            await former.tap("^Classic", 10)
+            await asyncio.sleep(3)
+            said = [k for at, k, _ in former.heard if at > since and "PATCH" in k]
+            t.note(f"{former.name} taps Classic: {said}, sees {await former.text()}")
+            await former.shot("after a tap on Classic")
+            if await former.says("^Done$"):
+                await former.tap("^Done$")
+                await asyncio.sleep(3)
+            t.note(f"{former.name} after Done sees {await former.text()}")
+            await former.shot("after Done")
+    if then_leave:
+        # A phone put away and taken up again reads the table: 02, the deck never closed.
+        if await former.says("^Done$"):
+            await former.page.evaluate(TURN, "hidden")
+            await asyncio.sleep(3)
+            await former.page.evaluate(TURN, "visible")
+        await former.wait("^Scan to join", 60)
+        t.note(f"{former.name}, no longer host, sees {(await former.text())[:8]}")
+        await stays(t, [(former.name, "^Share")])
+
+
+async def deck_closes(t, learns):
+    """The stand-in host is on the deck and the first host is back: it closes at once,
+    however her phone learns it: `learns` "told", "cut" (her line gone meanwhile) or
+    "refused" (no socket, and a tap on the deck the server refuses)."""
+    host, stand_in = t.host, t.phones[1]
+    await gone(host)
+    await hosts(t, stand_in, 120)
+    await edit(stand_in)
+    await stand_in.shot("the deck, as host")
+    if learns != "told":
+        await gone(stand_in)
+        await asyncio.sleep(2)
+    if learns == "refused":
+        stand_in.line.socket_wait = 100
+        await back(stand_in)
+        await asyncio.sleep(12)  # what hung on the dead line has given up
+    await back(host)
+    await hosts(t, host, 60)
+    since = time.time()
+    if learns == "cut":
+        await back(stand_in)
+    if learns == "refused":
+        if box := await stand_in.says("^Classic"):
+            await stand_in.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+        else:
+            t.note(f"{stand_in.name} was off the deck before a tap")
+    while time.time() < since + 40 and not await stand_in.says("^Scan to join"):
+        await asyncio.sleep(0.05)
+    took, there = time.time() - since, bool(await stand_in.says("^Scan to join"))
+    said = [
+        f"{k} at {at - since:.1f}"
+        for at, k, w in stand_in.heard
+        if at > since - 2 and ("host_changed" in w or re.match("(PATCH|GET /me/)", k))
+    ]
+    first = await stand_in.text()  # what stands there in the change itself
+    await asyncio.sleep(2)
+    words = await stand_in.text()
+    if first != words:
+        said.append(f"at first {first}")
+    t.verdicts.append(
+        f"{stand_in.name}, {learns}: off the deck {there} after {took:.1f} s; {said}; "
+        f"sees {words}"
+    )
+    if not there:
+        t.fault(f"{stand_in.name} ({learns}) still has the host's deck after 40 s")
+    if there and any(re.match("^Edit|^Start the game", w) for w in words):
+        t.fault(f"{stand_in.name} is on the table with a host's button: {words}")
+    await stand_in.shot("the host is back")
+    stand_in.line.socket_wait = 0
+    if learns == "told":
+        await edit(host)
+        await asyncio.sleep(15)
+        if not await host.says("^Done$"):
+            t.fault(f"{host.name}'s own deck did not stay open: {await host.text()}")
+        await host.shot("own deck")
+        await host.tap("^Done$")
+        await gone(host)
+        await hosts(t, stand_in, 120)
+        await stand_in.wait("^Start the game|^Need|^Edit", 30)
+        await asyncio.sleep(5)
+        if not await stand_in.says("^Scan to join"):
+            t.fault(f"the deck opened by itself: {await stand_in.text()}")
+        await stand_in.shot("host a second time")
+        t.verdicts.append(
+            f"{stand_in.name}, host again, sees {(await stand_in.text())[:14]}"
+        )
+        await back(host)
 
 
 async def no_deal(t, tapped, why):
@@ -335,8 +443,35 @@ async def still_watching(t):
         t.note(f"{p.name} at the end sees {(await p.text())[:8]}")
 
 
+async def late_story(t):
+    """The host plays again, and each guest taps What happened a moment later: does it
+    open, or has the end board gone from under the finger?"""
+    guests, after = t.phones[1:], (0.0, 0.4, 1.0, 2.0)
+    spot = {p.name: await p.wait("^What happened", 60) for p in guests}
+    await t.host.tap("^Play again")
+    went = time.time()
+
+    async def one(p, wait):
+        await asyncio.sleep(max(0, went + wait - time.time()))
+        there, box = await p.says("^What happened"), spot[p.name]
+        at = time.time() - went
+        await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+        await asyncio.sleep(0.3)
+        soon = (await p.text())[:4]
+        await asyncio.sleep(3)
+        await p.shot("after the tap")
+        t.verdicts.append(
+            f"{p.name} taps What happened {at:.2f} s after Play again (still there: "
+            f"{bool(there)}): 0.3 s later {soon}, then {(await p.text())[:6]}"
+        )
+
+    await asyncio.gather(*(one(p, after[i % 4]) for i, p in enumerate(guests)))
+
+
 ACTS = {
-    "stays_former": stays_former,
+    "deck_closes": deck_closes,
+    "late_story": late_story,
+    "host_back": host_back,
     "still_watching": still_watching,
     "leave_dealt": leave_dealt,
     "land": land,
@@ -363,7 +498,7 @@ EVENINGS["leave_stays_end"] = {
 EVENINGS["leave_stays_table"] = {
     "players": FOUR,
     "games": [],
-    "tables": ("stays", [("Dan", "^Share"), ("Ada", "^Edit|^Talk 5 min")]),
+    "tables": ("stays", [("Dan", "^Share"), ("Ada", "Edit")]),
 }
 EVENINGS["start_changed"] = {
     "players": FIVE,
@@ -403,5 +538,20 @@ for word, end_board in (
 EVENINGS["leave_stays_former"] = {
     "players": FOUR,
     "games": [],
-    "tables": ("stays_former",),
+    "tables": ("host_back", True),
 }
+EVENINGS["deck_host_back"] = EVENINGS["leave_stays_former"] | {
+    "tables": ("host_back", False)
+}
+EVENINGS["late_story"] = EVENINGS["still_watching"] | {"tables": ("late_story",)}
+EIGHT = [*FIVE, "Fay", "Gil", "Hal"]
+roles, _, acts, votes = small(EIGHT, "Bea", "Cal")
+roles |= {"Dan": "Hunter", "Gil": "Tanner"}  # no more than three Villagers in a deck
+EVENINGS["eight"] = {
+    "players": EIGHT,
+    "games": [g(roles, ["Werewolf", "Drunk", "Troublemaker"], acts, votes)],
+}
+for how in ("told", "cut", "refused"):
+    EVENINGS[f"deck_closes_{how}"] = EVENINGS["leave_stays_former"] | {
+        "tables": ("deck_closes", how)
+    }

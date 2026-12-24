@@ -18,6 +18,7 @@ import traceback
 
 import evenings
 import holds
+import night_ends  # noqa: F401 (its evenings)
 import own_taps
 import reckon
 from line import Line
@@ -270,12 +271,15 @@ async def vote(t, p, target):
     await gone(t, p, "vote over")
 
 
-def counted_votes(t):
+async def counted_votes(t):
     """The votes in the count as the phones were told them: voter to target, by user id."""
-    for p in t.phones:
-        for _, kind, body in reversed(p.heard[p.dealt :]):
-            if kind == "ws" and '"type": "vote_reveal"' in body:
-                return {int(k): v for k, v in json.loads(body)["votes"].items()}
+    end = time.time() + 10  # they come a moment after the stage they belong to
+    while time.time() < end:
+        for p in t.phones:
+            for _, kind, body in reversed(p.heard[p.dealt :]):
+                if kind == "ws" and '"type": "vote_reveal"' in body:
+                    return {int(k): v for k, v in json.loads(body)["votes"].items()}
+        await asyncio.sleep(0.2)
     raise Fault("no phone was told the votes")
 
 
@@ -313,7 +317,7 @@ async def ended(t, game):
     if truth["center_cards"] != centre:
         t.fault(f"center {truth['center_cards']}, by the rules {centre}")
     away = {p.name for p in t.phones if p.absent}
-    count = counted_votes(t)  # the server's own, not what a phone was answered
+    count = await counted_votes(t)  # the server's own, not what a phone was answered
     for p in t.phones:
         if game["votes"].get(p.name) and p.name not in away and not count.get(p.user):
             t.fault(f"{p.name}: the vote was not in the count")
