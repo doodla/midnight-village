@@ -12,8 +12,9 @@ import 'end_board_metrics.dart';
 /// lip cuts one below: more above. Within that, the most it can show whole
 /// above the foot's lip: the hanged and the viewer's own card; else the
 /// hanged with what hangs on them; else the hanged's cards (their tags going
-/// under the lip); else the vote's dead (the Hunter's pick further down). 0
-/// when they are in view at the top. A null [viewerId]: the hanged alone,
+/// under the lip); else the vote's dead (the Hunter's pick further down). The
+/// hanged with every vote show even where no card can be cut for it. 0 when
+/// they are in view at the top. A null [viewerId]: the hanged alone,
 /// the same on every phone.
 double openingOf(
   List<EndCard> cards,
@@ -62,18 +63,20 @@ double openingOf(
   // dead with their tags; the vote's dead's cards.
   final voted = hanged.where((c) => !c.pickedByHunter);
   final ranges = [
-    range([...hanged.map((c) => c.reach), ...you]),
-    range(hanged.map((c) => c.reach)),
-    range(hanged.map((c) => c.leaned)),
-    range(voted.map((c) => c.reach)),
-    range(voted.map((c) => c.leaned)),
+    (range([...hanged.map((c) => c.reach), ...you]), votes: false),
+    (range(hanged.map((c) => c.reach)), votes: true),
+    (range(hanged.map((c) => c.leaned)), votes: false),
+    (range(voted.map((c) => c.reach)), votes: true),
+    (range(voted.map((c) => c.leaned)), votes: false),
   ];
-  for (final (:lo, :hi) in ranges) {
+  for (final ((:lo, :hi), :votes) in ranges) {
     final from = math.max(0.0, lo), to = math.min(hi, most);
     if (from > to + 1e-9) continue;
     // In view at the top: nothing above.
     if (from <= 0) return 0;
     if (cutFrom(from, to) case final s?) return s;
+    // Who voted for them comes before a card cut at the eave.
+    if (votes) return from;
   }
   // Nothing shows them whole with a card cut above: the vote's first dead as
   // high as a cut lets them stand (or the top).

@@ -153,12 +153,13 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 }
 
 /// The opening rule. A board that does not scroll opens at its top. One that
-/// scrolls and opens down the board at all has a card cut by the eave, at
-/// least [EndMetrics.cutLeast] of it showing (more above). And it shows whole,
-/// above the foot's lip, the most of this list that some such opening can:
-/// the hanged with what hangs on them and your card; the hanged with what
-/// hangs on them; the hanged's cards; the vote's dead with their tags; the
-/// vote's dead's cards.
+/// scrolls shows whole, above the foot's lip, the most of this list that some
+/// opening can: the hanged with what hangs on them and your card; the hanged
+/// with what hangs on them; the hanged's cards; the vote's dead with their
+/// tags; the vote's dead's cards. Opened down the board at all it has a card
+/// cut by the eave, at least [EndMetrics.cutLeast] of it showing (more above).
+/// Only the hanged with their tags are shown without one, and only where no
+/// opening that shows them cuts a card: who voted for whom comes first.
 void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final top = plan.initialScroll;
   final most = plan.boardHeight - plan.viewHeight;
@@ -179,10 +180,10 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       r.top >= s + EndMetrics.clear - slack &&
       r.bottom <=
           s + plan.viewHeight - EndMetrics.lip - EndMetrics.clear + slack;
-  // Some opening the rule allows shows all of [boxes].
-  bool canShow(List<Rect> boxes) {
-    for (var s = 0.0; s <= most; s += 0.5) {
-      if ((s == 0 || cutAt(s)) &&
+  // Some opening shows all of [boxes], a card cut by the eave or at the top.
+  bool canShow(List<Rect> boxes, {bool uncut = false}) {
+    for (final s in [for (var s = 0.0; s < most; s += 0.5) s, most]) {
+      if ((s == 0 || uncut || cutAt(s)) &&
           boxes.every((r) => inView(s, r, slack: -0.01))) {
         return true;
       }
@@ -190,33 +191,37 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     return false;
   }
 
-  if (top > 0) {
-    expect(
-      cutAt(top),
-      isTrue,
-      reason: '$name: opened down the board with no card cut by the eave',
-    );
-  }
+  final cut = top == 0 || cutAt(top);
   final hanged = plan.cards.where((c) => c.hanged).toList();
-  if (hanged.isEmpty) return;
+  if (hanged.isEmpty) {
+    expect(top, 0, reason: name);
+    return;
+  }
   final you = plan.cards.firstWhere((c) => c.you);
   final yours = you.sealRect == null
       ? you.leaned
       : you.leaned.expandToInclude(you.sealRect!);
   final voted = hanged.where((c) => !c.pickedByHunter);
-  for (final (what, boxes) in [
-    ('the hanged and your card', [...hanged.map((c) => c.reach), yours]),
-    ('the hanged and their tags', [...hanged.map((c) => c.reach)]),
-    ('the hanged', [...hanged.map((c) => c.leaned)]),
-    ('the vote\'s dead and their tags', [...voted.map((c) => c.reach)]),
-    ('the vote\'s dead', [...voted.map((c) => c.leaned)]),
+  for (final (what, boxes, votes) in [
+    ('the hanged and your card', [...hanged.map((c) => c.reach), yours], false),
+    ('the hanged and their tags', [...hanged.map((c) => c.reach)], true),
+    ('the hanged', [...hanged.map((c) => c.leaned)], false),
+    ('the vote\'s dead and their tags', [...voted.map((c) => c.reach)], true),
+    ('the vote\'s dead', [...voted.map((c) => c.leaned)], false),
   ]) {
-    if (!canShow(boxes)) continue;
+    final withCut = canShow(boxes);
+    if (!withCut && !(votes && canShow(boxes, uncut: true))) continue;
     expect(
       boxes.every((r) => inView(top, r)),
       isTrue,
       reason: '$name: it could show $what whole, and does not (at $top)',
     );
+    expect(
+      cut || !withCut,
+      isTrue,
+      reason: '$name: opened down the board with no card cut by the eave',
+    );
     return;
   }
+  expect(cut, isTrue, reason: '$name: opened with no card cut by the eave');
 }
