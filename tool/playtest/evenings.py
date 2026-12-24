@@ -228,3 +228,23 @@ for word, cut in CUTS.items():
             )
         ],
     }
+
+# The network gone 5 s just as "Ready to vote" is tapped, and tapped while it is gone:
+# does the table still go on to the vote? By `cut`'s three ways of coming back.
+for word, how in (
+    ("told", ()),
+    ("kept", (False, True)),
+    ("moved", (True, False, True)),
+):
+    EVENINGS[f"ready_{word}"] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                plan={
+                    ("Dan", "ready to vote"): ("cut", (5,), *how),
+                    ("Ada", "talk"): ("cut", (5,), *how),
+                },
+            )
+        ],
+    }

@@ -10,6 +10,7 @@ import asyncio
 import glob
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -180,6 +181,30 @@ async def talk(t, p):
     await p.tap("My night|^You ")
     await p.tap("^Ready to vote")
     await t.at(p, "ready to vote")
+    await landed(t, p)
+
+
+async def landed(t, p):
+    """Whether "Ready to vote" reached the server; if not, what the player is shown, and
+    their second tap on whatever the screen offers then."""
+    began, shown = time.time(), None
+    while time.time() - began < 40:
+        me = await t.me(p)
+        if me["phase"] != "discussion" or me["ready"]:
+            if shown:
+                t.note(f"{p.name}: ready after {time.time() - began:.0f} s")
+            return
+        seen = await p.text()
+        words = next((w for r in ("again", "Ready") for w in seen if r in w), "?")
+        if words != shown:
+            t.note(f"{p.name}: {time.time() - began:.0f} s, not ready, sees {words!r}")
+            shown = words
+            await p.shot("not ready")
+        if "✓" not in words and not re.search("off]$", words):
+            await asyncio.sleep(2)
+            await p.tap(f"^{re.escape(words)}$")
+        await asyncio.sleep(0.5)
+    t.fault(f"{p.name}: never ready in 40 s, sees {shown!r}")
 
 
 async def vote(t, p, target):
