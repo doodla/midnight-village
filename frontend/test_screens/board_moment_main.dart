@@ -10,6 +10,13 @@
 //   &auto=0                stands still; `mvPlay()` starts one run
 //   &auto=1                plays run after run by itself
 //   &touch=1               opens at night, the own card for a real finger
+//   &finger=1              a run plays the light, then waits for a real finger
+//                          on the own card; for a slowed-down machine
+//
+// `window.mvCard` is the middle of the player's own card, [x, y] in CSS pixels,
+// from the first `light:end` on (with `touch=1`: from 'ready' on). A real finger
+// there in a run, once `light:end` is written and before the run's own finger
+// comes ([_opensAt]), takes that finger's place: the run ends after it lifts.
 //
 // `window.mvMoment` is 'loading', then 'ready' (every picture unpacked, the
 // first screen still), 'running' in a run, 'back' on the way back to the first
@@ -21,7 +28,8 @@
 // run, light, card-open and card-close, each `:start` and `:end`. An `:end`
 // stands at the time the last frame of that part was drawn (`FrameTiming`). It
 // is written, with that earlier time, once the first frame after that part's
-// time is drawn; all of a run's are there when it goes 'back'.
+// time is drawn: light's when nothing has moved for a moment ([_lightOver]). All
+// of a run's are there when it goes 'back'.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
@@ -65,8 +73,14 @@ const _opensAt = Duration(milliseconds: 4500);
 const _closesAt = Duration(milliseconds: 6500);
 const _endsAt = Duration(milliseconds: 8000);
 
+/// The run's own finger, beside a real one.
+const _ownFinger = 900;
+
 @JS('mvMoment')
 external set _moment(String said);
+
+@JS('mvCard')
+external set _card(JSArray<JSNumber> middle);
 
 @JS('mvPlay')
 external set _playFrom(JSFunction play);
@@ -84,6 +98,7 @@ Future<void> main() async {
         me: _table(int.tryParse(asked['players'] ?? '') ?? 10),
         plays: asked['auto'] == '1',
         touch: asked['touch'] == '1',
+        finger: asked['finger'] == '1',
       ),
     ),
   );
@@ -107,12 +122,14 @@ class _Moment extends StatefulWidget {
     required this.me,
     required this.plays,
     required this.touch,
+    required this.finger,
   });
 
   final bool bold;
   final Map<String, dynamic> me;
   final bool plays;
   final bool touch;
+  final bool finger;
 
   @override
   State<_Moment> createState() => _MomentState();
@@ -130,6 +147,10 @@ class _MomentState extends State<_Moment> {
   final _owed = <(String, double)>[];
   String? _part;
   Timer? _partEnds;
+
+  /// A real finger in this run: there once it is down on the own card, done
+  /// once it has lifted.
+  Completer<void>? _real;
 
   double get _now => web.window.performance.now();
 
@@ -183,8 +204,27 @@ class _MomentState extends State<_Moment> {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       if (SchedulerBinding.instance.hasScheduledFrame) quiet = -1;
     }
+    if (_night) _tellCard();
     _still = true;
     _moment = 'ready';
+  }
+
+  void _tellCard() {
+    final card = _ownCard();
+    final middle = card.localToGlobal(card.size.center(Offset.zero));
+    _card = [middle.dx.toJS, middle.dy.toJS].toJS;
+  }
+
+  /// Ends the light's part once no frame has been asked for in a while.
+  Future<void> _lightOver() async {
+    for (var quiet = 0; quiet < 6; quiet++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (_part != 'light') return;
+      if (SchedulerBinding.instance.hasScheduledFrame) quiet = -1;
+    }
+    _tellCard();
+    _ends();
+    SchedulerBinding.instance.scheduleFrame();
   }
 
   void _mark(String name, [double? at]) => web.window.performance.mark(
@@ -207,6 +247,7 @@ class _MomentState extends State<_Moment> {
   Future<void> _play() async {
     if (!_still) return;
     _still = false;
+    _real = null;
     final began = Stopwatch()..start();
     Future<void> until(Duration at) => Future.delayed(at - began.elapsed);
     _moment = 'running';
@@ -214,13 +255,19 @@ class _MomentState extends State<_Moment> {
     if (!widget.touch) {
       _starts('light');
       setState(() => _night = true);
-      await until(_opensAt);
+      final light = _lightOver();
+      await (widget.finger ? light : until(_opensAt));
     }
     final from = widget.touch ? _opensAt : Duration.zero;
-    _finger(down: true);
-    await until(_closesAt - from);
-    _finger(down: false);
-    await until(_endsAt - from);
+    if (widget.finger || _real != null) {
+      await (_real ??= Completer()).future;
+      await Future<void>.delayed(_endsAt - _closesAt);
+    } else {
+      _finger(down: true);
+      await until(_closesAt - from);
+      _finger(down: false);
+      await until(_endsAt - from);
+    }
     _ends();
     _owed.add(('run', _now));
     if (!widget.touch) {
@@ -240,13 +287,13 @@ class _MomentState extends State<_Moment> {
     GestureBinding.instance.handlePointerEvent(
       down
           ? PointerDownEvent(
-              pointer: 900,
+              pointer: _ownFinger,
               position: at,
               timeStamp: time,
               viewId: view,
             )
           : PointerUpEvent(
-              pointer: 900,
+              pointer: _ownFinger,
               position: at,
               timeStamp: time,
               viewId: view,
@@ -279,6 +326,10 @@ class _MomentState extends State<_Moment> {
     if (event is PointerDownEvent && !on) return;
     if (event is! PointerDownEvent && _part != 'card-open') return;
     _starts(event is PointerDownEvent ? 'card-open' : 'card-close');
+    if (event.pointer != _ownFinger) {
+      final real = _real ??= Completer();
+      if (event is! PointerDownEvent && !real.isCompleted) real.complete();
+    }
     if (event is! PointerDownEvent) {
       _partEnds = Timer(_endsAt - _closesAt, () {
         _ends();

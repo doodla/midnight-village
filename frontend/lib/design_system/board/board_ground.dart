@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
@@ -11,6 +10,7 @@ import '../skin/skin.dart';
 import 'board_hour.dart';
 import 'board_places.dart';
 import 'board_pictures.dart';
+import 'frame_shown.dart';
 
 /// The two pictures of one hour's light, unpacked.
 class LightPictures {
@@ -219,7 +219,8 @@ class _BoardGroundState extends State<BoardGround>
     _reading = null;
     _readingHour = null;
     _coming = null;
-    unawaited(reading?.then((pictures) => pictures.dispose()));
+    if (reading == null) return;
+    unawaited(reading.then((pictures) => letGoWhenGone(pictures.dispose)));
   }
 
   /// Takes the next hour's pictures in while everything stands still, so its
@@ -233,27 +234,9 @@ class _BoardGroundState extends State<BoardGround>
         _coming = next;
         _light.value = 0;
       });
-      await _shownOnce();
+      await frameShown();
     }
     if (mounted && turn == _turn) widget.onStill?.call();
-  }
-
-  /// The next frame, drawn and on the page: only then are the pictures in it
-  /// the screen's. Two are asked for, since the first may be dropped for the
-  /// second; where nobody tells of drawn frames, a moment later is enough.
-  Future<void> _shownOnce() async {
-    final shown = Completer<void>();
-    void told(List<FrameTiming> _) {
-      if (!shown.isCompleted) shown.complete();
-    }
-
-    await WidgetsBinding.instance.endOfFrame;
-    await WidgetsBinding.instance.endOfFrame;
-    SchedulerBinding.instance.addTimingsCallback(told);
-    final late = Timer(const Duration(milliseconds: 400), () => told(const []));
-    await shown.future;
-    late.cancel();
-    SchedulerBinding.instance.removeTimingsCallback(told);
   }
 
   Future<void> _begin() async {
@@ -303,7 +286,7 @@ class _BoardGroundState extends State<BoardGround>
       _moon.value = still ? 1 : 0;
       _light.value = still ? 1 : 0;
     });
-    if (!ready) await _shownOnce();
+    if (!ready) await frameShown();
     if (!mounted || turn != _turn) return;
     if (!still) {
       try {
@@ -322,9 +305,7 @@ class _BoardGroundState extends State<BoardGround>
       _readingHour = null;
       _from = hour;
     });
-    await WidgetsBinding.instance.endOfFrame;
-    gone?.dispose();
-    if (!mounted || turn != _turn) return;
+    final free = letGoWhenGone(() => gone?.dispose());
     if (!still) {
       try {
         await _swing.forward(from: 0).orCancel;
@@ -332,15 +313,21 @@ class _BoardGroundState extends State<BoardGround>
         return;
       }
     }
+    await free;
     if (mounted && turn == _turn) await _ahead();
   }
 
   void _drop() {
-    _now?.dispose();
+    final (now, moon, lantern, glow) = (_now, _moonPicture, _lantern, _glow);
     _letGo();
-    _moonPicture?.dispose();
-    _lantern?.dispose();
-    _glow?.dispose();
+    unawaited(
+      letGoWhenGone(() {
+        now?.dispose();
+        moon?.dispose();
+        lantern?.dispose();
+        glow?.dispose();
+      }),
+    );
   }
 
   @override

@@ -26,6 +26,7 @@ import 'board_hour.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
 import 'board_sign.dart';
+import 'frame_shown.dart';
 
 /// The night on the painted village board: every friend's card and name on the
 /// cloth, the three center cards between them and the viewer's own card below.
@@ -166,7 +167,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
     _away.dispose();
     _reading?.cancel();
     _open.dispose();
-    _pictures?.dispose();
+    if (_pictures case final last?) unawaited(letGoWhenGone(last.dispose));
     super.dispose();
   }
 
@@ -287,23 +288,21 @@ class _BoldNightState extends ConsumerState<BoldNight>
     );
     if (read == null) return;
     final old = _pictures;
-    setState(() {
-      _pictures = read;
-      _warm = false;
-    });
-    _warmed();
-    await WidgetsBinding.instance.endOfFrame;
-    old?.dispose();
+    setState(() => _pictures = read);
+    unawaited(_warmed());
+    if (old != null) await letGoWhenGone(old.dispose);
   }
 
-  /// The frame that is about to be drawn takes every picture in.
-  void _warmed() {
+  /// The night may begin once the cards of [_pictures] have been on the page.
+  Future<void> _warmed() async {
+    final pictures = _pictures;
     if (!_up) return;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() => _warm = true);
-      if (_still) widget.onStill?.call();
-    });
+    await frameShown();
+    if (!mounted || _warm || pictures != _pictures) return;
+    final hour = _hour;
+    setState(() => _warm = true);
+    if (_hour != hour) _still = false;
+    if (_still) widget.onStill?.call();
   }
 
   @override
@@ -364,7 +363,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
         hour: _hour,
         onReady: () {
           setState(() => _grounded = true);
-          _warmed();
+          unawaited(_warmed());
         },
         onStill: () {
           _still = true;
