@@ -86,6 +86,7 @@ async def choose(t, p, act):
                 break
             t.note(f"{p.name}: a tap on {word} did nothing in 4 s")
     await p.shot("night picked")
+    await just_before(t, p, "choice")
     named = ", ".join(words)
     button = "Skip|Keep my card|Choose for me" if act is None else f"\\w[\\w ]* {named}"
     await p.tap(f"^({button})$")
@@ -137,6 +138,9 @@ async def night_of(t, p, dealt, act):
         await choose(t, p, mine)
         await asyncio.sleep(3)
         await p.shot("night result")
+        if not isinstance(act, dict) and not await landed(t, p, "night"):
+            t.missed.add(p.name)
+            t.fault(f"{p.name}: the night's choice never reached the server")
         await t.at(p, "chosen")
 
 
@@ -198,6 +202,9 @@ def counted(me, stage):
     """Whether the server has this phone's Ready, Ready to vote or vote, or is past it."""
     if stage == "look":
         return me["phase"] != "night" or me["current_wave"] or me["ready"]
+    if stage == "night":
+        prompt = me["action_prompt"] or {}
+        return me["phase"] != "night" or not prompt.get("chooses_left")
     if stage == "talk":
         return me["phase"] != "discussion" or me["ready"]
     return me["phase"] != "voting" or (me["my_vote"] or {}).get("locked")
@@ -206,16 +213,18 @@ def counted(me, stage):
 async def landed(t, p, stage):
     """Whether the tap that ends `stage` reached the server; if not, what the player is
     shown at each change, and their second tap on what the screen offers then (never, in
-    a game with `taps_again` False)."""
+    a game with `taps_again` False). False when the stage ended without it."""
     began, shown, tapped = time.time(), None, False
-    offers = ("Try again", "Ready", "Vote", "Change")
-    while time.time() - began < 130:
-        if counted(await t.me(p), stage):
+    offers = ("Try again", "Ready", "Vote", "Change", "Chosen")
+    during = {"look": "night", "night": "night", "talk": "discussion", "vote": "voting"}
+    while time.time() - began < 200:
+        me = await t.me(p)
+        if counted(me, stage):
             if shown:
                 t.note(
                     f"{p.name}: {stage} over or counted, {time.time() - began:.0f} s"
                 )
-            return
+            return shown is None or me["phase"] == during[stage]
         seen = await p.text()
         said = [w for w in seen if w.startswith((*offers, "Not sent"))]
         if said != shown:
@@ -231,7 +240,8 @@ async def landed(t, p, stage):
                 tapped = True
                 t.note(f"{p.name}: taps {word!r} at {time.time() - began:.0f} s")
         await asyncio.sleep(0.5)
-    t.fault(f"{p.name}: {stage} never counted in 130 s, sees {shown}")
+    t.fault(f"{p.name}: {stage} never counted in 200 s, sees {shown}")
+    return False
 
 
 async def vote(t, p, target):
@@ -245,15 +255,18 @@ async def vote(t, p, target):
     await just_before(t, p, "vote")
     await p.tap("^Vote for")
     await asyncio.sleep(0.5)
-    if (p.name, "vote") in t.plan:
+    if {(p.name, "vote"), (p.name, "name picked")} & set(t.plan):
         await landed(t, p, "vote")
-        if not any(
-            "/vote/ 200" in k and k.startswith("POST") and '"locked":true' in b
-            for _, k, b in p.heard[p.dealt :]
-        ):
-            t.unvoted.add(p.name)
-            t.note(f"{p.name}: the server never took the vote")
     await t.at(p, "voted")
+
+
+def counted_votes(t):
+    """The votes in the count as the phones were told them: voter to target, by user id."""
+    for p in t.phones:
+        for _, kind, body in reversed(p.heard[p.dealt :]):
+            if kind == "ws" and '"type": "vote_reveal"' in body:
+                return {int(k): v for k, v in json.loads(body)["votes"].items()}
+    raise Fault("no phone was told the votes")
 
 
 async def ended(t, game):
@@ -277,7 +290,12 @@ async def ended(t, game):
         t.fault(f"final cards {cards}, by the rules {want}")
     if truth["center_cards"] != centre:
         t.fault(f"center {truth['center_cards']}, by the rules {centre}")
-    away = {p.name for p in t.phones if p.absent} | t.unvoted
+    away = {p.name for p in t.phones if p.absent}
+    count = counted_votes(t)  # the server's own, not what a phone was answered
+    for p in t.phones:
+        if game["votes"].get(p.name) and p.name not in away and not count.get(p.user):
+            t.fault(f"{p.name}: the vote was not in the count")
+            away.add(p.name)
     votes = {n: v for n, v in game["votes"].items() if n not in away}
     dead = reckon.deaths(votes, want, copied)
     teams, won = reckon.winners(want, copied, dead)
@@ -311,7 +329,7 @@ async def ended(t, game):
 async def game(t, g):
     """One whole game, deal to end board, every player by their own screen."""
     t.plan, t.pace, t.missed = g.get("plan", {}), g.get("pace", 0), set()
-    t.taps_again, t.unvoted = g.get("taps_again", True), set()
+    t.taps_again = g.get("taps_again", True)
     for p in t.phones:
         p.dealt = len(p.heard)
         await t.at(p, "lobby")

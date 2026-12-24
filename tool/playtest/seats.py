@@ -302,7 +302,7 @@ class Table:
         self.http = httpx.AsyncClient(timeout=30)
         self.game, self.faults = None, []
         self.plan, self.pace, self.missed = {}, 0, set()
-        self.taps_again, self.unvoted = True, set()
+        self.taps_again = True
 
     def since_back(self, phone):
         """How long after its network came back; before it, how long it still has to go."""

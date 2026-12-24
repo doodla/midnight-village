@@ -317,3 +317,23 @@ for word, how in (("told", ()), ("moved", (True, False, True))):
             )
         ],
     }
+
+# The line lost as a name is picked, so the pick and then the vote go into it; and as the
+# Troublemaker swaps, for 5 s and 40 s, with a second tap when offered and without.
+for left in ("", "_left"):
+    for name, plan in {
+        "pick": {("Cal", "name picked"): ("cut", (5,))},
+        "swap_5": {("Bea", "choice"): ("cut", (5,))},
+        "swap_40": {("Bea", "choice"): ("cut", (40,))},
+    }.items():
+        EVENINGS[f"lost_{name}{left}"] = {
+            "players": FOUR,
+            "games": [
+                g(
+                    *SAT,
+                    plan=plan,
+                    taps_again=not left,
+                    lengths={"voting_seconds": 60, "night_wave_seconds": 40},
+                )
+            ],
+        }
