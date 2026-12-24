@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf8><link rel=stylesheet href=cards.css><style>body{margin:0}.s{position:relative;width:411px;height:844px;overflow:hidden}.bg{position:absolute;inset:0;background-size:411px auto}
+.patch{position:absolute;left:20px;top:122px;width:326px;height:508px;background:#25295d}.pic{position:absolute;transform-origin:top center;background-size:411px auto}
+.slip{position:absolute;left:28px;width:312px;padding:13px 16px 14px;box-sizing:border-box;color:#14172f;font:15px/1.38 Figtree}.slip>i{position:absolute;inset:0;background:#e9e2d0;filter:url(#torn) drop-shadow(2px 4px 0 #14172f88)}.slip>*{position:relative}.slip>i{position:absolute}.slip h2{font:400 18px/1.2 Gloock;margin:7px 0 1px}.slip p{margin:0}.slip b{font:600 15px Figtree}
+</style><div class=s id=s></div><script>
+const N={villager:['You slept.','You win if','A Werewolf dies. Or nobody dies, if no player is a Werewolf.','Someone may have swapped your card.'],
+drunk:['You took a center card, unseen.','You win','As your new card wins. It may be Village, Werewolf or Tanner.',''],
+minion:['Cleo and Ida are the Werewolves.','You win','If a player is a Werewolf: when no Werewolf and no Tanner dies. Your own death doesn\'t matter. If nobody is: when someone else dies. The Tanner doesn\'t count.','Someone may have swapped your card.'],
+'insomniac-changed':['Your card is now the Werewolf.','You win if','No Werewolf dies, and no Tanner dies.','']};
+const k=new URLSearchParams(location.search).get('r'),w=N[k],h=k=='drunk'?348:426,z=k=='minion'?.72:k=='drunk'?1:.86;
+s.innerHTML=`<svg width=0 height=0 style="position:absolute"><filter id=torn><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="4" seed="7"/><feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter></svg><div class=bg style="background-image:url(a/n-${k}.png)"></div><div class=patch></div><div class=pic style="left:20px;top:124px;width:326px;height:${h}px;background-image:url(a/n-${k}.png);background-position:-20px -124px;transform:scale(${z})"></div><div class=slip style="top:${124+h*z+10}px"><i></i><p><b>${w[0]}</b></p><h2>${w[1]}</h2><p>${w[2]}</p>${w[3]?`<p style="margin-top:7px">${w[3]}</p>`:''}</div>`;
+</script>

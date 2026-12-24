@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf8><link rel=stylesheet href=cards.css><style>
+.phone{background:#0b0d22 url(a/sheetbg.png) top/100% auto no-repeat!important;overflow:hidden}
+.phone::before{content:"";position:absolute;left:0;right:0;bottom:0;height:650px;background:#e9e2d0;border-radius:18px 18px 0 0}
+.phone .card{top:auto!important;bottom:58px;left:4px;right:4px}.phone .card>.paper{display:none}.phone .card>.grain{display:none}
+.phone::after{content:"Close";position:absolute;right:30px;bottom:22px;font:18px Gloock;color:#14172f}
+.phone.small::before{height:480px}.phone.small .card{bottom:44px}.phone.small::after{bottom:14px}
+</style><body style="margin:0"><div class="phone"></div><script src=cards.js></script><script>
+const q=new URLSearchParams(location.search),r=q.get('r'),e=document.querySelector('.phone');if(innerHeight<700)e.classList.add('small');
+e.style.cssText+=`position:relative;width:${innerWidth}px;height:${innerHeight}px`;
+e.innerHTML=card(r).replace('<h2>Tonight</h2>','<h2>At night</h2>').replace('and do tonight what it does.','and do what it does.')
+</script>
