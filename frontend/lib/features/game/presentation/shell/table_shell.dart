@@ -314,7 +314,13 @@ class _TableShellState extends ConsumerState<TableShell>
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (
         _boardKey!,
-        NightScreen(gameId: gameId!, game: game, kept: kept, onKeep: _keep),
+        NightScreen(
+          gameId: gameId!,
+          game: game,
+          kept: kept,
+          open: _keptOpen,
+          onKeep: _keep,
+        ),
         false,
       ),
       // Nothing known yet (the first `/me/table/`): the opening, as it was

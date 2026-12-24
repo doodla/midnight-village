@@ -1,16 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
+import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/finger.dart';
 import '../test/helpers/game_events.dart';
+import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/shell_setup.dart';
 
 /// 06 kept past the window's close: the Robber's Choose ended the window and
-/// the talk came before its answer. The board stays on her turn, its clock
-/// run out, her new card open by itself until her touch.
+/// the talk came before its answer. The board stays on her turn, her new card
+/// open by itself until her touch; the button says where that leads.
 Future<void> pumpNightRobberKeptAtDawn(WidgetTester tester) =>
     _keptAtDawn(tester, _robber);
 
@@ -28,6 +31,32 @@ Future<void> pumpNightDrunkKeptAtDawn(WidgetTester tester) =>
       answer: 'game/choose_submitted_villager',
       pick: NightCopy.middle,
     ));
+
+/// The same as the night's second turn opens over the Doppelganger's two
+/// cards: her touch leads back to sleep.
+Future<void> pumpNightBackToSleep(WidgetTester tester) async {
+  final setup = await ShellSetup.pump(
+    tester,
+    sheet.recordedMe('me_choose_doppelganger_followup'),
+    learned: const {Cue.hold},
+  );
+  await setup.settle(tester);
+  setup
+    ..answerPost('/action/', 'game/choose_submitted_doppelganger_followup')
+    ..answerPost('/night-results/seen/', 'game/night_results_seen');
+  for (final card in [NightCopy.left, NightCopy.middle]) {
+    await pressLikeAFinger(tester, find.text(card).last);
+    await tester.pump();
+  }
+  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await tester.pump();
+  final asleep = herWindowTwo(RoleId.seer, HerTurn.acted);
+  setup.answerMe(asleep);
+  setup.ws
+    ..addServerEvent(ContractSamples.map('ws/game/night_window_2_doppelganger'))
+    ..addServerEvent(GameEvents.ownView(asleep));
+  await setup.settle(tester);
+}
 
 typedef _Turn = ({String night, String talk, String answer, String pick});
 

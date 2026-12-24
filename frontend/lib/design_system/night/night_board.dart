@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
+import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
@@ -89,6 +90,7 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.onChoose,
     this.choose = ChooseState.none,
     this.onKeep,
+    this.onward,
     this.dress,
   });
 
@@ -136,6 +138,10 @@ class NightBoard extends ConsumerStatefulWidget {
   /// Told what the board has to stay up for when the table moves on
   /// ([BoardKeep]); the caller keeps it on its turn for that.
   final ValueChanged<BoardKeep>? onKeep;
+
+  /// The table has moved on under the open card: where the touch that puts it
+  /// away leads, on the button. Null while the turn goes on.
+  final Words? onward;
 
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the
@@ -240,6 +246,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
+    final wasOpen = _opened;
     if (old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn) {
       _picks = [];
@@ -260,6 +267,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
       _opened = true;
       _awaiting = false;
     }
+    _guardFoot(cameOnward: old.onward == null, cameUp: !wasOpen);
   }
 
   /// This pressed turn's result is here: the picks and the button are what the
@@ -356,6 +364,14 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   Widget _button() {
+    if (widget.onward case final words?) {
+      return PrimaryButton(
+        label: words,
+        againNames: true,
+        roomFor: _picks.isEmpty ? null : _asks,
+        onPressed: _putAway,
+      );
+    }
     if (widget.prompt.sleeps) {
       return const PrimaryButton.done(
         label: NightCopy.nothingToDo,
@@ -490,7 +506,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
                 ],
               ),
             ),
-            actions: [_button()],
+            actions: [KeyedSubtree(key: _foot, child: _button())],
           ),
         );
       },

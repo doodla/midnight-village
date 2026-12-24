@@ -24,13 +24,16 @@ import '../stage_seconds.dart';
 /// banner (first-time play spec, section 7: 05 shows only while `/me/` loads).
 ///
 /// [kept]: the board stays on a turn the table has moved past, drawn from
-/// that view, its clock run out, while it says [onKeep] (`TableShell`).
+/// that view, its clock run out, while it says [onKeep] (`TableShell`). Once
+/// a card is up there ([open]) and this phone has the next stage, the button
+/// says where the touch leads and the clock is gone.
 class NightScreen extends ConsumerWidget {
   const NightScreen({
     super.key,
     required this.gameId,
     required this.game,
     this.kept,
+    this.open = false,
     this.onKeep,
   });
 
@@ -42,7 +45,19 @@ class NightScreen extends ConsumerWidget {
   /// The turn the board is kept on, with the night's latest results.
   final GameMe? kept;
 
+  /// The kept board has a card up.
+  final bool open;
+
   final ValueChanged<BoardKeep>? onKeep;
+
+  Words? get _onward => switch (game?.me) {
+    _ when !open => null,
+    GameMe(phase: GamePhase.discussion) => NightCopy.joinTheTalk,
+    GameMe(inWindow: true, :final prompt)
+        when prompt?.stage != kept?.prompt?.stage =>
+      NightCopy.backToSleep,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,6 +75,7 @@ class NightScreen extends ConsumerWidget {
       deadline: me.deadline,
       startedAt: me.stageStartedAt,
     );
+    final onward = _onward;
     return NightBoard(
       seats: me.seats,
       selfId: me.playerId,
@@ -69,8 +85,13 @@ class NightScreen extends ConsumerWidget {
       became: me.report.became,
       took: me.report.tookOn(prompt, me.seats),
       // An untimed window (a debug setting): no number. A kept turn's window
-      // is over, however it ended: 0.
-      countdown: clock == null || kept == null ? clock : Countdown.over,
+      // is over, however it ended: 0, and none beside the way onward.
+      countdown: onward != null
+          ? null
+          : clock == null || kept == null
+          ? clock
+          : Countdown.over,
+      onward: onward,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       choose: switch (game?.tapOf(OutboxLane.choose)) {

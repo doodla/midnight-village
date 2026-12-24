@@ -345,7 +345,9 @@ nothing. Where the server then acts for the player (a late Drunk), the board lif
   night always says it. It never covers the clock. Once her own turn has moved her card (Robber, Drunk) it says which
   card she took and whose she copied, never what she is now.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
-  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
+  window ending while this phone's result is up or coming keeps the board on its turn until a touch. Once this phone
+  has the next stage, the clock is gone and the button says where the touch leads: "Join the talk", or "Back to
+  sleep" (the night's second turn). While the turn itself goes on, a clock at 0 changes nothing.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.
 
 **"What you saw" is not a separate screen.** The last window's close takes every phone to 08 at once; My night shows
