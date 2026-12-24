@@ -82,6 +82,12 @@ class BoardPlayer {
   /// heard over it: at full from this volume up, and softer with it below.
   static const _quietest = 0.6;
 
+  /// The output was taken from under a sound: it does not go on later (one
+  /// struck since still waits its turn).
+  void broken() {
+    if (_shot != null) hush();
+  }
+
   /// Nothing is on any more.
   void hush() {
     _late?.cancel();

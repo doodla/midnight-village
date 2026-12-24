@@ -24,7 +24,11 @@ import 'torn_paper.dart';
 /// nothing sent. Where this phone's sound is off, or cannot be, there is no
 /// horn: its place stays empty.
 class SoundBoard extends StatefulWidget {
-  const SoundBoard({super.key});
+  const SoundBoard({super.key, this.yields = false});
+
+  /// Something the player must see has come where the strip lies (the foot's
+  /// "Not sent."): an open strip shuts.
+  final bool yields;
 
   /// The strip's inside, and over the button.
   static const _edge = Space.sm;
@@ -40,6 +44,16 @@ class _SoundBoardState extends State<SoundBoard> {
   void initState() {
     super.initState();
     Sounds.boarded.addListener(_left);
+  }
+
+  @override
+  void didUpdateWidget(SoundBoard old) {
+    super.didUpdateWidget(old);
+    if (!widget.yields || old.yields) return;
+    // Not while the tree is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _close();
+    });
   }
 
   /// The talk is over while its screen still stands: the strip lies over
@@ -116,6 +130,10 @@ class SoundHorn extends StatelessWidget {
 
   static const _tallest = 72.0;
 
+  /// How far it swings on its nail while the strip is open, away from the
+  /// button, in turns.
+  static const _raised = -0.03;
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -142,9 +160,18 @@ class SoundHorn extends StatelessWidget {
               child: SizedBox(
                 width: wide,
                 height: wide / shape,
-                child: PressSettle(
-                  press: press,
-                  child: ArtPicture(context.skin.art.end.piece(EndPiece.horn)),
+                child: AnimatedRotation(
+                  turns: open ? _raised : 0,
+                  alignment: Alignment.topCenter,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : Motion.settle,
+                  child: PressSettle(
+                    press: press,
+                    child: ArtPicture(
+                      context.skin.art.end.piece(EndPiece.horn),
+                    ),
+                  ),
                 ),
               ),
             );
@@ -160,7 +187,13 @@ class _Strip extends StatelessWidget {
   const _Strip();
 
   static const _widest = 420.0;
-  static const _shape = DeckleBorder(seed: 23, depth: 4, step: 9, torn: true);
+  static const _shape = DeckleBorder(
+    seed: 23,
+    depth: 4,
+    step: 9,
+    torn: true,
+    grain: true,
+  );
 
   @override
   Widget build(BuildContext context) {

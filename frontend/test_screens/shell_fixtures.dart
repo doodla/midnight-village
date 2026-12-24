@@ -508,7 +508,7 @@ Future<void> pumpTalkTenLong(WidgetTester tester) => pumpTalkAt(
   sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')),
 );
 
-/// 08 at ten with long names, the soundboard open and the cat's sound on.
+/// 08 at ten with long names, the soundboard open and its last sound on.
 Future<void> pumpTalkSounds(WidgetTester tester) async {
   addTearDown(Sounds.reset);
   // ignore: invalid_use_of_visible_for_testing_member
@@ -523,7 +523,7 @@ Future<void> pumpTalkSounds(WidgetTester tester) async {
   await pumpTalkTenLong(tester);
   await pressLikeAFinger(tester, find.byType(SoundHorn));
   await tester.pump();
-  await pressLikeAFinger(tester, find.byType(SoundKey).at(4));
+  await pressLikeAFinger(tester, find.byType(SoundKey).last);
   await tester.pump();
   // Nothing left to put to sleep when the picture is taken down.
   backend.discard();

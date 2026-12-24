@@ -29,6 +29,8 @@ import '../../../helpers/shell_setup.dart';
 final _horn = find.byType(SoundHorn);
 final _keys = find.byType(SoundKey);
 
+String _file(Sfx sound) => 'assets/sounds/board/${sound.name}.ogg';
+
 Future<FakeAudioBackend> _sound() async {
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
@@ -43,6 +45,26 @@ Future<FakeAudioBackend> _sound() async {
   return backend;
 }
 
+Future<void> _show(
+  WidgetTester tester, {
+  VoidCallback? onReady,
+  bool notSent = false,
+}) => pumpSkinned(
+  tester,
+  ProviderScope(
+    overrides: learnedOverrides({...Cue.values}),
+    child: TalkView(
+      me: GameMe.fromJson(
+        sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')),
+      ),
+      clock: Countdown.held(192),
+      onReady: onReady ?? () {},
+      notSent: notSent,
+      onTryAgain: () {},
+    ),
+  ),
+);
+
 Future<(FakeAudioBackend, List<int>)> _pump(
   WidgetTester tester, {
   Size size = const Size(360, 640),
@@ -52,19 +74,7 @@ Future<(FakeAudioBackend, List<int>)> _pump(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final ready = <int>[];
-  await pumpSkinned(
-    tester,
-    ProviderScope(
-      overrides: learnedOverrides({...Cue.values}),
-      child: TalkView(
-        me: GameMe.fromJson(
-          sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')),
-        ),
-        clock: Countdown.held(192),
-        onReady: () => ready.add(1),
-      ),
-    ),
-  );
+  await _show(tester, onReady: () => ready.add(1));
   await tester.pump();
   return (backend, ready);
 }
@@ -108,13 +118,13 @@ void main() {
     final (backend, ready) = await _pump(tester);
     await pressLikeAFinger(tester, _horn);
     await tester.pump();
-    final finger = await tester.startGesture(tester.getCenter(_keys.at(4)));
-    expect(backend.on, ['assets/sounds/board/cat.ogg']);
+    final finger = await tester.startGesture(tester.getCenter(_keys.last));
+    expect(backend.on, [_file(Sounds.board.last)]);
     await tester.pump(fingerFrame);
     await finger.up();
     await tester.pump();
-    await pressLikeAFinger(tester, _keys.at(1));
-    expect(backend.on, ['assets/sounds/board/boo.ogg']);
+    await pressLikeAFinger(tester, _keys.first);
+    expect(backend.on, [_file(Sounds.board.first)]);
     expect(_keys, findsWidgets);
     expect(ready, isEmpty);
 
@@ -130,8 +140,10 @@ void main() {
     final (backend, _) = await _pump(tester);
     tester.semantics.tap(find.semantics.byLabel(SpokenCopy.sounds));
     await tester.pump();
-    tester.semantics.tap(find.semantics.byLabel(soundNames['howl']!));
-    expect(backend.on, ['assets/sounds/board/howl.ogg']);
+    tester.semantics.tap(
+      find.semantics.byLabel(soundNames[Sounds.board.last.name]!),
+    );
+    expect(backend.on, [_file(Sounds.board.last)]);
     semantics.dispose();
     await _leave(tester);
   });
@@ -168,6 +180,19 @@ void main() {
     await _leave(tester);
     expect(backend.on, isEmpty);
     expect(backend.current, AudioState.suspended);
+  });
+
+  testWidgets('"Not sent." is never under the strip: it shuts', (tester) async {
+    await _pump(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    expect(_keys, findsWidgets);
+    await _show(tester, notSent: true);
+    await tester.pump();
+    await tester.pump();
+    expect(_keys, findsNothing);
+    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsOneWidget);
+    await _leave(tester);
   });
 
   testWidgets('a hold on what shows of My night closes the strip and shows the '

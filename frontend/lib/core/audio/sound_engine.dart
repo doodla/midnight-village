@@ -133,6 +133,10 @@ class SoundEngine {
     _guard('gesture', () {
       _dropIfClosed();
       if (_hidden || _muted) return;
+      // A call took the output: what it cut short does not go on now.
+      if (_backend.isOpen && _backend.state == AudioState.interrupted) {
+        _board.broken();
+      }
       final any = _awake || _set.cues.isNotEmpty;
       if (!_backend.isOpen) {
         if (!activates) return;

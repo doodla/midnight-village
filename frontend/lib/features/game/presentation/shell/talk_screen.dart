@@ -456,8 +456,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
             roomForMark: true,
             onPressed: widget.onReady,
           );
+    final notSent = widget.notSent && widget.onTryAgain != null;
     return SquareFoot(
-      notice: widget.notSent && widget.onTryAgain != null
+      notice: notSent
           ? Notice(
               message: BannerCopy.notSent,
               action: BannerCopy.tryAgain,
@@ -465,7 +466,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             )
           : null,
       action: button,
-      beside: const SoundBoard(),
+      beside: SoundBoard(yields: notSent),
     );
   }
 }
