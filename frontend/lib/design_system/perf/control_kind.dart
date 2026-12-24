@@ -11,6 +11,7 @@ import '../primitives/player_row.dart';
 import '../primitives/primary_button.dart';
 import '../primitives/role_card.dart';
 import '../primitives/secondary_button.dart';
+import '../primitives/sound_board.dart';
 import '../primitives/sound_switch.dart';
 import '../primitives/text_action.dart';
 import '../primitives/value_stepper.dart';
@@ -25,6 +26,8 @@ String? _kind(Widget widget) => switch (widget) {
   IconAction() => 'icon_action',
   PaperScrap() => 'scrap',
   SoundSwitch() => 'sound',
+  SoundKey() => 'sound_key',
+  SoundHorn() => 'horn',
   PresetChip() => 'preset',
   PlayerRow() => 'player_row',
   VoteSlip() => 'vote_slip',

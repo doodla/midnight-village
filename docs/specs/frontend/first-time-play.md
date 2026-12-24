@@ -261,6 +261,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: the banner of the other screens). The night's ground, never the day's.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count is on it (rule 8).
+- **Soundboard:** a horn beside the button opens a strip of pictures over the board's foot, no words; each plays its
+  sound on this phone alone. A touch elsewhere closes it and still does what it does. No horn with this phone's sound off.
 - **Names:** every player's tag (rule 8) lies on the board, between the deck and My night. Where the
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.

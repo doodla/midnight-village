@@ -2,9 +2,12 @@ import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/audio/audio_backend.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
+import 'package:midnight_village/design_system/primitives/sound_shapes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/audio/fake_audio_backend.dart';
@@ -67,6 +70,21 @@ void main() {
   test('the tune plays at the table and nowhere else yet', () {
     expect(Sounds.catalogue.theme.keys, [ThemeVariant.table]);
     expect(Sounds.catalogue.cues, isEmpty);
+  });
+
+  test('every sound on the board has a picture and a spoken name, and no '
+      'file, picture or name is left over', () {
+    final names = {for (final sound in Sounds.board) sound.name};
+    for (final name in names) {
+      expect(soundShape(name), isNotNull, reason: name);
+      expect(SpokenCopy.soundNames[name], isNotNull, reason: name);
+    }
+    final files = {
+      for (final file in Directory('assets/sounds/board').listSync()) file.path,
+    };
+    expect(files, {
+      for (final file in Sounds.catalogue.board.values) ...file.paths,
+    });
   });
 
   group('Sounds', () {
@@ -231,6 +249,60 @@ void main() {
         expect(Sounds.on.value, isFalse);
         Sounds.turn(on: true);
         expect(Sounds.on.value, isTrue);
+      });
+    });
+
+    test('a phone that plays no tune opens its soundboard: asked for only '
+        'then, heard on it, and silent again once the talk is left', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        Sounds.startWith(
+          Sounds.catalogue,
+          () => backend,
+          watchLifecycle: false,
+        );
+        async.flushMicrotasks();
+        Sounds.claimTheme().at('K7QX4M');
+        backend.touch();
+        expect(backend.fetches, isEmpty);
+        expect(backend.opens, 0);
+
+        backend.activation = true;
+        Sounds.openBoard();
+        backend.activation = false;
+        async.flushMicrotasks();
+        expect(backend.decodes, hasLength(Sounds.board.length));
+        expect(backend.loops, isEmpty, reason: 'no tune comes with it');
+        Sounds.strike(Sounds.board.first);
+        expect(Sounds.struck.value, Sounds.board.first);
+        expect(backend.on, [Sounds.catalogue.board.values.first.paths.first]);
+
+        Sounds.leaveBoard();
+        expect(Sounds.struck.value, isNull);
+        expect(backend.on, isEmpty);
+        expect(backend.masterGain, 0);
+        async.elapse(const Duration(seconds: 5));
+        expect(backend.current, AudioState.suspended);
+      });
+    });
+
+    test('turned off, the soundboard is silent and says so', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        Sounds.startWith(
+          Sounds.catalogue,
+          () => backend,
+          watchLifecycle: false,
+        );
+        async.flushMicrotasks();
+        expect(Sounds.silenced.value, isFalse);
+        Sounds.turn(on: false);
+        expect(Sounds.silenced.value, isTrue);
+        Sounds.openBoard();
+        Sounds.strike(Sounds.board.first);
+        async.flushMicrotasks();
+        expect(backend.opens, 0);
+        expect(Sounds.struck.value, isNull);
       });
     });
 

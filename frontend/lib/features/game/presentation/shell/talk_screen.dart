@@ -17,6 +17,7 @@ import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sealed_note.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
+import '../../../../design_system/primitives/sound_board.dart';
 import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -464,6 +465,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             )
           : null,
       action: button,
+      beside: const SoundBoard(),
     );
   }
 }

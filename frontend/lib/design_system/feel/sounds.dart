@@ -28,7 +28,23 @@ export '../../core/audio/sound_settings.dart' show SoundLevel, SoundSettings;
 /// ONE phone at a table plays: the one that opened it ([opened]), and any
 /// other whose player turns the sound on ([turn]). Everywhere else nothing is
 /// fetched and no output is opened. [on] is what the switch shows.
+///
+/// The soundboard (08, [board]) is heard on the phone that was tapped, whether
+/// or not it plays the tune, unless its sound was turned off ([silenced]).
 abstract final class Sounds {
+  /// The soundboard's sounds, in its order: a line taken out here takes the
+  /// sound off the board (its files, `assets/sounds/board/`, go with it).
+  static const board = [
+    Sfx('gasp'),
+    Sfx('boo'),
+    Sfx('crickets'),
+    Sfx('drum'),
+    Sfx('cat'),
+    Sfx('clock'),
+    Sfx('door'),
+    Sfx('howl'),
+  ];
+
   /// Every cue and theme variant, by name, to its files in the bundle.
   /// Each path must be in `pubspec.yaml`'s assets (`sounds_test.dart`).
   static final catalogue = SoundSet(
@@ -38,6 +54,13 @@ abstract final class Sounds {
         'assets/sounds/n.m4a',
       ], loop: LoopPoints.samples(4096, 6287677, rate: 48000)),
     },
+    board: {
+      for (final sound in board)
+        sound: SoundFile([
+          'assets/sounds/board/${sound.name}.ogg',
+          'assets/sounds/board/${sound.name}.m4a',
+        ]),
+    },
   );
 
   /// Muted, the volume and where this phone plays, remembered on this device.
@@ -46,6 +69,18 @@ abstract final class Sounds {
   /// Whether this phone sounds at the table it is at.
   static ValueListenable<bool> get on => _on;
   static final _on = ValueNotifier(false);
+
+  /// Whether this phone's sound was turned off: its soundboard is away too.
+  static ValueListenable<bool> get silenced => _silenced;
+  static final _silenced = ValueNotifier(false);
+
+  /// The soundboard's sound that is on, from the tap to its end.
+  static ValueListenable<Sfx?> get struck => _struck;
+  static final _struck = ValueNotifier<Sfx?>(null);
+
+  /// The soundboard was opened in this talk: a phone that does not play the
+  /// tune may sound until the talk is left.
+  static bool _boarded = false;
 
   /// Whether this platform can sound: where not, no switch is drawn. The
   /// tests draw what the web does.
@@ -77,8 +112,9 @@ abstract final class Sounds {
         backend(),
         set,
         log: logger.w,
-        muted: !level.soundsAt(_table),
+        muted: _mutedAt(level),
         volume: level.volume,
+        struck: (sound) => _struck.value = sound,
       );
       _engine = engine;
       engine
@@ -97,13 +133,49 @@ abstract final class Sounds {
 
   /// Fires [cue] now, or drops it when it cannot sound now (before the first
   /// touch, muted, hidden, not decoded yet).
-  static void play(Sfx cue) {
+  static void play(Sfx cue) => _engineDo('$cue', (engine) => engine.play(cue));
+
+  /// The soundboard was opened, by the tap being handled: only now are its
+  /// files asked for, the first time.
+  static void openBoard() {
+    _boarded = true;
+    _follow();
+    _engineDo('board', (engine) => engine.board(open: true));
+  }
+
+  static void closeBoard() =>
+      _engineDo('board', (engine) => engine.board(open: false));
+
+  /// The talk is over: nothing of the board sounds on.
+  static void leaveBoard() {
+    if (!_boarded) return;
+    _boarded = false;
+    _engineDo(
+      'board',
+      (engine) => engine
+        ..board(open: false)
+        ..hush(),
+    );
+    _follow();
+  }
+
+  /// [sound], one of the [board]'s, on the finger's way down; it cuts the one
+  /// before it.
+  static void strike(Sfx sound) =>
+      _engineDo('$sound', (engine) => engine.strike(sound));
+
+  static void _engineDo(String what, void Function(SoundEngine engine) body) {
+    final engine = _engine;
+    if (engine == null) return;
     try {
-      _engine?.play(cue);
+      body(engine);
     } on Object catch (e) {
-      logger.w('Sounds: $cue: $e');
+      logger.w('Sounds: $what: $e');
     }
   }
+
+  static bool _mutedAt(SoundLevel level) =>
+      level.muted || !(level.soundsAt(_table) || _boarded);
 
   /// Makes the caller the theme's one owner. A shell that arrives while the
   /// one before it is still leaving takes it over: the earlier handle drives
@@ -116,11 +188,7 @@ abstract final class Sounds {
 
   static void _theme(ThemeVariant? variant) {
     _wanted = variant;
-    try {
-      _engine?.theme(variant);
-    } on Object catch (e) {
-      logger.w('Sounds: theme $variant: $e');
-    }
+    _engineDo('theme $variant', (engine) => engine.theme(variant));
   }
 
   /// This phone opened [table]: it is the one that plays there (unless it was
@@ -140,13 +208,13 @@ abstract final class Sounds {
   static void _follow() {
     final level = settings.value;
     _on.value = level.soundsAt(_table);
-    try {
-      _engine
-        ?..setMuted(!_on.value)
-        ..setVolume(level.volume);
-    } on Object catch (e) {
-      logger.w('Sounds: settings: $e');
-    }
+    _silenced.value = level.muted;
+    _engineDo(
+      'settings',
+      (engine) => engine
+        ..setMuted(_mutedAt(level))
+        ..setVolume(level.volume),
+    );
   }
 
   /// Forgets the engine (the tests).
@@ -159,7 +227,9 @@ abstract final class Sounds {
     _wanted = null;
     _driver = null;
     _table = null;
+    _boarded = false;
     _on.value = false;
+    _struck.value = null;
   }
 }
 

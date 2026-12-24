@@ -1,0 +1,161 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/audio/audio_backend.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
+import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/domain/game_me.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/audio/fake_audio_backend.dart';
+import '../../../helpers/component_sheet.dart' show learnedOverrides;
+import '../../../helpers/finger.dart';
+import '../../../helpers/pump_skinned.dart';
+import '../../../helpers/sheet/sheet_data.dart' as sheet;
+
+// 08's soundboard under a finger: the horn opens it, a picture sounds as the
+// finger lands, and a touch elsewhere closes it without being lost.
+
+final _horn = find.byType(SoundHorn);
+final _keys = find.byType(SoundKey);
+
+Future<(FakeAudioBackend, List<int>)> _pump(WidgetTester tester) async {
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues({});
+  Sounds.reset();
+  addTearDown(Sounds.reset);
+  final backend = FakeAudioBackend()..resumeNeedsGesture = false;
+  await Sounds.startWith(
+    Sounds.catalogue,
+    () => backend,
+    watchLifecycle: false,
+  );
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final ready = <int>[];
+  await pumpSkinned(
+    tester,
+    ProviderScope(
+      overrides: learnedOverrides({...Cue.values}),
+      child: TalkView(
+        me: GameMe.fromJson(
+          sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')),
+        ),
+        clock: Countdown.held(192),
+        onReady: () => ready.add(1),
+      ),
+    ),
+  );
+  await tester.pump();
+  return (backend, ready);
+}
+
+/// The talk is left, and the output has gone to sleep.
+Future<void> _leave(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 5));
+}
+
+void main() {
+  testWidgets('the horn opens the strip over the button, on the page, every '
+      'picture a finger wide; the horn closes it', (tester) async {
+    final (backend, _) = await _pump(tester);
+    expect(_keys, findsNothing);
+    expect(backend.decodes, isEmpty);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    expect(_keys, findsNWidgets(Sounds.board.length));
+    final button = tester.getRect(find.byType(PrimaryButton));
+    final page = Offset.zero & const Size(360, 640);
+    expect(
+      tester.getRect(_horn).left - button.right,
+      greaterThanOrEqualTo(12),
+      reason: 'a thumb that misses one does not land on the other',
+    );
+    for (final key in _keys.evaluate()) {
+      final box = tester.getRect(find.byWidget(key.widget));
+      expect(box.shortestSide, greaterThanOrEqualTo(48));
+      expect(box.bottom, lessThanOrEqualTo(button.top));
+      expect(page.expandToInclude(box), page);
+    }
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    expect(_keys, findsNothing);
+    await _leave(tester);
+  });
+
+  testWidgets('a picture sounds on the finger\'s way down and the strip stays '
+      'open; a touch on Ready closes it and is not lost', (tester) async {
+    final (backend, ready) = await _pump(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    final finger = await tester.startGesture(tester.getCenter(_keys.at(4)));
+    expect(backend.on, ['assets/sounds/board/cat.ogg']);
+    await tester.pump(fingerFrame);
+    await finger.up();
+    await tester.pump();
+    await pressLikeAFinger(tester, _keys.at(1));
+    expect(backend.on, ['assets/sounds/board/boo.ogg']);
+    expect(_keys, findsWidgets);
+    expect(ready, isEmpty);
+
+    await pressLikeAFinger(tester, find.byType(PrimaryButton));
+    await tester.pump();
+    expect(_keys, findsNothing);
+    expect(ready, hasLength(1));
+    await _leave(tester);
+  });
+
+  testWidgets('a screen reader opens it and plays by name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (backend, _) = await _pump(tester);
+    tester.semantics.tap(find.semantics.byLabel(SpokenCopy.sounds));
+    await tester.pump();
+    tester.semantics.tap(
+      find.semantics.byLabel(SpokenCopy.soundNames['howl']!),
+    );
+    expect(backend.on, ['assets/sounds/board/howl.ogg']);
+    semantics.dispose();
+    await _leave(tester);
+  });
+
+  testWidgets('no horn where this phone\'s sound is off; an open strip goes '
+      'with it', (tester) async {
+    await _pump(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    Sounds.turn(on: false);
+    await tester.pump();
+    expect(_keys, findsNothing);
+    expect(find.bySemanticsLabel(SpokenCopy.sounds), findsNothing);
+    Sounds.turn(on: true);
+    await tester.pump();
+    expect(find.bySemanticsLabel(SpokenCopy.sounds), findsOneWidget);
+    expect(_keys, findsNothing);
+    await _leave(tester);
+  });
+
+  testWidgets('no horn where the platform has no sound', (tester) async {
+    Sounds.available = false;
+    addTearDown(() => Sounds.available = true);
+    await _pump(tester);
+    expect(find.byType(SoundHorn), findsNothing);
+  });
+
+  testWidgets('the talk over, its sound is cut', (tester) async {
+    final (backend, _) = await _pump(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    await pressLikeAFinger(tester, _keys.first);
+    expect(backend.on, hasLength(1));
+    await _leave(tester);
+    expect(backend.on, isEmpty);
+    expect(backend.current, AudioState.suspended);
+  });
+}

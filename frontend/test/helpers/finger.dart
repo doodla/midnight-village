@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 
@@ -41,7 +42,7 @@ bool isAction(Widget widget) => switch (widget) {
   },
   SecondaryButton(:final busy, :final onPressed, :final onLockedTap) =>
     !busy && (onPressed != null || onLockedTap != null),
-  PaperScrap() || SoundSwitch() => true,
+  PaperScrap() || SoundSwitch() || SoundHorn() || SoundKey() => true,
   IconAction(:final onPressed) ||
   TextAction(:final onPressed) => onPressed != null,
   PresetChip(:final onTap) ||

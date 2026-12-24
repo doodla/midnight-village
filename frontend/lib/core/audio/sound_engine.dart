@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'audio_backend.dart';
+import 'board_player.dart';
 import 'sound_set.dart';
 import 'theme_player.dart';
 
@@ -20,6 +21,7 @@ class SoundEngine {
     void Function(String message)? log,
     bool muted = false,
     double volume = 1,
+    void Function(Sfx? sound)? struck,
   }) : _log = log ?? _silent,
        _muted = muted,
        _volume = _clamp(volume) {
@@ -32,6 +34,15 @@ class SoundEngine {
       audible: () => !_hidden && _backend.state == AudioState.running,
       changed: () => _guard('theme', _reconcile),
     );
+    _board = BoardPlayer(
+      _backend,
+      _set.board,
+      _pathOf,
+      _log,
+      audible: () =>
+          !_muted && !_hidden && _backend.state == AudioState.running,
+      told: struck ?? (_) {},
+    );
   }
 
   final AudioBackend _backend;
@@ -39,6 +50,7 @@ class SoundEngine {
   final void Function(String) _log;
 
   late final ThemePlayer _theme;
+  late final BoardPlayer _board;
 
   bool _started = false;
   bool _muted;
@@ -121,7 +133,7 @@ class SoundEngine {
     _guard('gesture', () {
       _dropIfClosed();
       if (_hidden || _muted) return;
-      final any = _theme.wanted != null || _set.cues.isNotEmpty;
+      final any = _awake || _set.cues.isNotEmpty;
       if (!_backend.isOpen) {
         if (!activates) return;
         if (_backend.activated != null && !(_closedLogged && any)) return;
@@ -146,11 +158,12 @@ class SoundEngine {
       if (!_backend.isOpen) return;
       if (!shown) {
         _idle?.cancel();
+        _board.hush();
         _theme.cutFades();
         _quiet('suspend', _backend.suspend());
         return;
       }
-      if (!_muted && _theme.wanted != null) _resume();
+      if (!_muted && _awake) _resume();
       _settle();
     });
   }
@@ -175,6 +188,45 @@ class SoundEngine {
       _settle();
     });
   }
+
+  /// The soundboard was opened or closed, in the tap that did it. Opened, its
+  /// files are asked for (the first time) and the output is kept awake.
+  void board({required bool open}) {
+    if (!_started) return;
+    _guard('board', () {
+      _board.open = open;
+      if (open) {
+        _wakeBoard();
+        if (_backend.isOpen) _board.load();
+      }
+      _settle();
+    });
+  }
+
+  /// The soundboard's [sound], struck: it cuts the one before it and starts
+  /// in this call, or as soon as it can within [SoundTiming.lateStrike].
+  void strike(Sfx sound) => _guard('strike ${sound.name}', () {
+    _wakeBoard();
+    if (_muted || _hidden || !_backend.isOpen) return;
+    _board.strike(sound, _volume);
+    _settle();
+  });
+
+  /// The soundboard's sound, if one is on, is cut.
+  void hush() => _guard('hush', _board.hush);
+
+  void _wakeBoard() {
+    _dropIfClosed();
+    if (!_started || _muted || _hidden) return;
+    if (!_backend.isOpen) {
+      _backend.open(_volume);
+      _opened();
+    }
+    if (_backend.state != AudioState.running) _resume();
+  }
+
+  /// Something is wanted that needs the output to run.
+  bool get _awake => _theme.wanted != null || _board.open;
 
   /// Asks for [variant] of the theme (none: the theme fades out). The same
   /// variant again does nothing.
@@ -223,6 +275,7 @@ class SoundEngine {
       final ramp = SoundTiming.seconds(SoundTiming.mute);
       _backend.master(muted ? 0 : _volume, ramp);
       if (muted) {
+        _board.hush();
         _theme.mute(ramp);
       } else {
         for (final file in _set.cues.values) {
@@ -266,6 +319,7 @@ class SoundEngine {
     _idle = null;
     _generation++;
     _theme.drop();
+    _board.drop();
     for (final clip in _clips.values) {
       _guard('release', () => _backend.release(clip));
     }
@@ -293,11 +347,11 @@ class SoundEngine {
     _idle?.cancel();
     _idle = null;
     if (!_backend.isOpen || _hidden) return;
-    if (!_muted && _theme.wanted != null) return;
+    if (!_muted && _awake) return;
     _idle = Timer(_muted ? SoundTiming.muteSettled : SoundTiming.idle, () {
       _idle = null;
       _guard('idle', () {
-        final quiet = _muted || _theme.wanted == null;
+        final quiet = _muted || !_awake;
         if (!_backend.isOpen || _hidden || !quiet) return;
         if (_backend.state != AudioState.running) return;
         _quiet('suspend', _backend.suspend());
@@ -333,7 +387,10 @@ class SoundEngine {
     }
     unawaited(
       resumed.then(
-        (_) => _guard('after resume', _reconcile),
+        (_) => _guard('after resume', () {
+          _reconcile();
+          _board.ready();
+        }),
         onError: (Object e) => _log('SoundEngine: resume refused: $e'),
       ),
     );
@@ -341,6 +398,7 @@ class SoundEngine {
 
   void _reconcile() {
     if (!_backend.isOpen || _muted) return;
+    if (_backend.state == AudioState.closed) return;
     _theme.reconcile();
   }
 

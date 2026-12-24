@@ -22,6 +22,20 @@ abstract final class SpokenCopy {
   /// The sound switch (02), read out with on or off.
   static const sound = Words._('Sound');
 
+  /// The horn that opens the soundboard (08), and its pictures, by the sound's
+  /// name.
+  static const sounds = Words._('Sounds');
+  static const soundNames = {
+    'gasp': Words._('Gasp'),
+    'boo': Words._('Boo'),
+    'crickets': Words._('Crickets'),
+    'drum': Words._('Drum roll'),
+    'cat': Words._('Cat'),
+    'clock': Words._('Clock tower'),
+    'door': Words._('Creaking door'),
+    'howl': Words._('Howl'),
+  };
+
   /// 03's steppers' glyphs and the grid card's minus.
   static const lower = Words._('Lower');
   static const higher = Words._('Higher');
