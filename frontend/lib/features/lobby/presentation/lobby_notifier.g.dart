@@ -146,7 +146,7 @@ final class LobbyWebSocketFactoryProvider
 }
 
 String _$lobbyWebSocketFactoryHash() =>
-    r'1af97508192e52c5cca2fe943c2ee6ddfb0aa320';
+    r'77cf7e37c68f31fef005515a15be4ca33c2efc91';
 
 /// Manages lobby state for a given lobby code.
 ///

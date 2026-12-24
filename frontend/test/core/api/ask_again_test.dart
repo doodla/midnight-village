@@ -7,11 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/api_client.dart';
+import 'package:midnight_village/core/api/ask_again_on_return.dart';
 import 'package:midnight_village/core/api/auth_interceptor.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
+import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 
 import '../../helpers/contract/contract_samples.dart';
@@ -204,6 +206,29 @@ void main() {
       expect((await read).data, serverMyTable());
     }
     expect(renewals.length, 0);
+    held.releaseAll();
+  });
+
+  test('the network returns to an app that never left: a read out on the '
+      'old one is asked again', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final returns = StreamController<void>.broadcast();
+    addTearDown(returns.close);
+    final asked = Provider((ref) => askAgainOnReturn(ref, client));
+    final container = ProviderContainer(
+      overrides: [networkReturnsProvider.overrideWithValue(returns.stream)],
+    );
+    addTearDown(container.dispose);
+    final held = http.hold(method: 'GET', path: _path);
+    final read = container.read(asked).get<Map<String, dynamic>>(_path);
+    await pumpEventQueue();
+    http.stopHolding(method: 'GET', path: _path);
+    wall = wall.add(const Duration(seconds: 3));
+
+    returns.add(null);
+
+    expect((await read).data, serverMyTable());
+    expect(held.length, 1);
     held.releaseAll();
   });
 

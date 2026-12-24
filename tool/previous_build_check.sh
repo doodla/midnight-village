@@ -4,9 +4,10 @@
 # migrations: the previous code (its models, views, services) on the new schema.
 # A migration that would break the serving build fails here, before it merges.
 #
-# Does nothing when the change has no migration. The previous build is the main
-# this change holds (tool/change_base.py --main), or the ref given: on a spec
-# branch too, since main serves until the spec is released. In a shallow checkout
+# Does nothing when no migration waits to go live. The previous build is what really
+# serves: `live-server` on the remote, which can be several merges behind main; or the
+# main this change holds (tool/change_base.py --main) when that is older, or when the
+# remote has no live-server; or the ref given. In a shallow checkout
 # that is found by fetching more history, a bounded amount; past it this stops and
 # says what to do, never takes main's tip (its migrations would look like this change's).
 #
@@ -17,8 +18,20 @@ root="$(git rev-parse --show-toplevel)"
 previous=""
 if [ $# -gt 0 ] && [ "$1" != "--" ]; then previous="$1"; shift; fi
 [ "${1:-}" = "--" ] && shift
-# The build that is serving when this one goes live: main, even under a spec branch.
-if [ -z "$previous" ]; then previous="$("$root/tool/change_base.py" --main)" || exit 1; fi
+if [ -z "$previous" ]; then
+  previous="$("$root/tool/change_base.py" --main)" || exit 1
+  if [ -n "$previous" ] && git -C "$root" ls-remote --exit-code origin refs/heads/live-server >/dev/null 2>&1; then
+    # one commit is enough where the checkout is shallow; a whole clone stays whole
+    depth=()
+    [ "$(git -C "$root" rev-parse --is-shallow-repository)" = true ] && depth=(--depth=1)
+    git -C "$root" fetch -q --no-tags "${depth[@]}" origin refs/heads/live-server
+    live="$(git -C "$root" rev-parse FETCH_HEAD)"
+    # Both are merges on main, which is one line, so the older one is the one behind. Live
+    # ahead of the main this change holds has migrations this change lacks: not for here.
+    made() { git -C "$root" show -s --format=%ct "$1"; }
+    if [ "$(made "$live")" -lt "$(made "$previous")" ]; then previous="$live"; fi
+  fi
+fi
 if [ -z "$previous" ]; then
   echo "previous-build check: no main to compare with; nothing checked."
   exit 0
@@ -27,7 +40,7 @@ fi
 changed="$( { git -C "$root" diff --name-only "$previous" -- 'backend/apps/*/migrations/*.py';
               git -C "$root" ls-files --others --exclude-standard -- 'backend/apps/*/migrations/*.py'; } | sort -u)"
 if [ -z "$changed" ]; then
-  echo "previous-build check: no migration in this change, nothing to do."
+  echo "previous-build check: no migration in this change (since $(git -C "$root" rev-parse --short "$previous")), nothing to do."
   exit 0
 fi
 echo "previous-build check: migrations in this change:"
