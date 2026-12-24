@@ -13,6 +13,8 @@ import 'package:midnight_village/core/router/routes.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
+import 'package:midnight_village/design_system/feel/lost_fingers.dart';
+import 'package:midnight_village/design_system/feel/upright.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
@@ -89,6 +91,8 @@ class ShellSetup {
   /// unless given); [before] changes the answers before the first frame.
   /// [appRoutes] opens the app's own routes at home (`HomeGate`, its back
   /// policy, the browser history the app keeps) instead of the shell alone.
+  /// [upright] puts the app's own cover for a phone held sideways over it
+  /// ([Upright], inside [LostFingers], as `App` does).
   static Future<ShellSetup> pump(
     WidgetTester tester,
     Map<String, dynamic> me, {
@@ -100,6 +104,7 @@ class ShellSetup {
     bool sameDevice = false,
     bool entry = false,
     bool appRoutes = false,
+    bool upright = false,
     int? userId,
     FakeWakelockService? wakelock,
     HealTiming healTiming = testHealTiming,
@@ -135,6 +140,7 @@ class ShellSetup {
         disableAnimations: disableAnimations,
         entry: entry,
         appRoutes: appRoutes,
+        upright: upright,
         userId: userId ?? me['player_id'] as int,
         healTiming: healTiming,
       ),
@@ -174,6 +180,7 @@ class ShellSetup {
     required bool disableAnimations,
     required bool entry,
     required bool appRoutes,
+    required bool upright,
     required int userId,
     required HealTiming healTiming,
   }) {
@@ -222,6 +229,7 @@ class ShellSetup {
               ground: GroundKind.night,
               child: switch (pinnedDress) {
                 final dress? => DressScope(dress: dress, child: child!),
+                null when upright => LostFingers(child: Upright(child: child!)),
                 null => child!,
               },
             ),
