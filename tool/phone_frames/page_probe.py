@@ -185,9 +185,12 @@ FIND_ANY = r"""([re, nth]) => {
 # when it answers ("onRenderComplete"), after the page's own frame has ended. The
 # JavaScript build draws in the page's frame: it never owes one. The functions have names
 # of their own so a trace shows what counting costs the measured page.
+# `slow`: when the last picture owed for a caret's beat or longer was drawn. A caret's own
+# picture is drawn before its next one (0.14 to 0.3 s at 4x, two traced runs of 24 Dec).
+CARET = 500  # ms between two frames of a text field's caret (Flutter's)
 OWING = r"""
 (() => {
-  const D = window.__pfOwed = {asked: 0, drawn: 0, at: -1e9};
+  const D = window.__pfOwed = {asked: 0, drawn: 0, at: -1e9, slow: 0}, since = [];
   const says = function pfOwedSays(data, word) {
     return !!data && typeof data === 'object' && Object.values(data).includes(word); };
   const heard = new WeakSet();
@@ -196,13 +199,15 @@ OWING = r"""
     if (!heard.has(this)) {
       heard.add(this);
       this.addEventListener('message', function pfOwedHeard(e) {
-        if (says(e.data, 'onRenderComplete')) { D.drawn++; D.at = performance.now(); } });
+        if (!says(e.data, 'onRenderComplete')) return;
+        D.drawn++; D.at = performance.now();
+        if (D.at - since.shift() >= CARET) D.slow = D.at; });
     }
-    if (says(data, 'renderPictures')) D.asked++;
+    if (says(data, 'renderPictures')) { D.asked++; since.push(performance.now()); }
     return post.call(this, data, ...rest);
   };
 })();
-"""
+""".replace("CARET", str(CARET))
 OWED = "() => { const D = window.__pfOwed; return D ? D.asked - D.drawn : 0; }"
 
 # How long (ms) since the app last asked for a frame; 0 while its picture is owed, or
@@ -254,14 +259,19 @@ class Page:
             self.requests.append((req.url, req.method, start, end))
 
         self.inflight = 0
+        self.loading = set()  # every request under way, the app's files too
+        self.ended = 0  # how many of those are over
         self.sent = []  # (url, method, epoch s) as each request leaves
 
         def sent(req):
+            self.loading.add(req)
             if "/api/" in req.url:
                 self.inflight += 1
                 self.sent.append((req.url, req.method, time.time()))
 
         def over(req):
+            self.loading.discard(req)
+            self.ended += 1
             if "/api/" in req.url:
                 self.inflight = max(0, self.inflight - 1)
 

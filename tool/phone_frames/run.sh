@@ -86,7 +86,18 @@ tree=$(cd "$front" && git rev-parse "${inputs[@]/#/HEAD:./}" | sha1sum | cut -c1
 # The link a table's QR carries: one origin, never visited, so two films draw one QR
 # (the page's own origin has this run's free port in it).
 link=http://phone-frames.invalid
-stamp="$tree-$(git -C "$front" status --porcelain -- "${inputs[@]}" | sha1sum | cut -c1-8)-$api_port-$link-$kind"
+# What is not committed, by content: git's own diff, then each new file's sum and name.
+# What has no sum (a link to nothing, a git folder of its own) could change unseen: the
+# time stands in for it, so no kept build matches.
+uncommitted() {
+  git diff HEAD --binary --no-ext-diff --no-textconv -- "${inputs[@]}" &&
+    git ls-files --others --exclude-standard -z -- "${inputs[@]}" | xargs -0 -r sha1sum || {
+    echo "[phone-frames] a new entry cannot be read (named above): the app is built every run until it is gone" >&2
+    date +%s%N
+  }
+}
+edits=$(cd "$front" && uncommitted | sha1sum | cut -c1-8)
+stamp="$tree-$edits-$api_port-$link-$kind"
 if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
   echo "[phone-frames] building the web app (release, the $build build) for it"
   rm -rf "$web"
@@ -112,5 +123,5 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
 done
 cd "$root"
 PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/phone_frames/phone_frames.py \
-  --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
+  --build "$build" --thread "$thread" --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"
