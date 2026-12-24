@@ -4,13 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/made_ahead.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/clock_candle.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
+import 'package:midnight_village/design_system/skin/card_back.dart';
+import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
+import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/domain/vote_table.dart';
+import 'package:midnight_village/features/game/presentation/shell/next_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
@@ -125,6 +130,105 @@ void main() {
         ..['gone'] = [31];
       expect(of(gone), isNot(of(talk)));
     });
+  });
+
+  group('the screen named next', () {
+    GameMe me(String sample, [void Function(Map<String, dynamic>)? change]) {
+      final body = _copy(recordedMe(sample));
+      change?.call(body);
+      return GameMe.fromJson(body);
+    }
+
+    late NextScreen next;
+    setUp(() => next = NextScreen());
+    SceneAhead<String>? of(
+      GameMe me, {
+      AppScreen shown = AppScreen.talk,
+      CardBack back = CardBack.moon,
+      WerewolfPortrait? portrait,
+    }) => next.of(
+      shown,
+      me,
+      stageOf: (screen) => screen.name,
+      back: back,
+      portrait: portrait,
+    );
+
+    test('is the same widget while nothing it shows changes', () {
+      final first = of(me('me_talk_ready'));
+      final ready = of(me('me_talk_ready', (me) => me['ready'] = false));
+      expect(first!.stage, AppScreen.vote.name);
+      expect(ready!.child, same(first.child));
+    });
+
+    test('is another with another card back, a friend joining or leaving, '
+        'or a new game', () {
+      final first = of(me('me_talk_ready'))!.child;
+      final back = of(me('me_talk_ready'), back: CardBack.window)!.child;
+      expect(back, isNot(same(first)));
+      final joined = of(
+        me('me_talk_ready', (me) {
+          final players = me['players'] as List;
+          players.add({
+            ..._copy(players.last as Map<String, dynamic>),
+            'id': 999,
+            'display_name': 'Late Lena',
+          });
+        }),
+        back: CardBack.window,
+      )!.child;
+      expect(joined, isNot(same(back)));
+      final fewer = of(me('me_talk_ready'), back: CardBack.window)!.child;
+      expect(fewer, isNot(same(joined)));
+      final game = of(
+        me('me_talk_ready', (me) => me['game_id'] = 'another'),
+        back: CardBack.window,
+      )!.child;
+      expect(game, isNot(same(fewer)));
+    });
+
+    test('is none outside the talk, and is let go when the game moves on', () {
+      final talk = me('me_talk_ready');
+      final id = talk.gameId;
+      of(talk);
+      expect(next.opening(id), isNotNull);
+      expect(next.opening('another'), isNull);
+      expect(of(talk, shown: AppScreen.nightBoard), isNull);
+      expect(next.opening(id), isNull);
+      of(talk);
+      expect(of(me('me_voting_unpicked')), isNull);
+      expect(of(me('me_voting_unpicked'), shown: AppScreen.end), isNull);
+      expect(next.opening(id), isNull);
+    });
+  });
+
+  testWidgets('settling builds nothing of the vote again', (tester) async {
+    final s = await _atTalk(tester, sample: 'me_talk_ten');
+    s
+      ..answerMe(recordedMe('me_voting_ten'))
+      ..resume();
+    await _voteBegins(tester);
+    await tester.pump(Motion.voteOpens - _ms * 40);
+    final built = <String>[];
+    debugOnRebuildDirtyWidget = (element, _) {
+      var inVote = false;
+      element.visitAncestorElements((above) {
+        inVote = above.widget is VoteScreen;
+        return !inVote;
+      });
+      if (inVote) built.add('${element.widget.runtimeType}');
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    await tester.pump(_ms * 60);
+    debugOnRebuildDirtyWidget = null;
+    await tester.pump();
+    expect(find.byType(TalkScreen), findsNothing);
+    expect(
+      built.where((type) => type == 'VoteSlip' || type == 'ScreenFrame'),
+      isEmpty,
+    );
+    expect(built.length, lessThan(12), reason: '$built');
+    await s.close(tester);
   });
 
   testWidgets('off, nothing is made during the talk', (tester) async {

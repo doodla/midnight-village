@@ -61,8 +61,8 @@ part 'scene_switcher_layer.dart';
 /// [PhaseChange.standing] leaves standing are in the same place on both, that
 /// form is played, and the leaving screen is let go as soon as it has gone.
 /// Not made in time, the change is as it is without it, and waits for nothing.
-/// It is thrown away when the phone's size, text, padding, skin or motion
-/// changes, or it is no longer named; a new [SceneAhead.child] is taken in
+/// It is thrown away when the phone's size, text, padding, language, skin or
+/// motion changes, or it is no longer named; a new [SceneAhead.child] is taken in
 /// when it is next quiet.
 class SceneSwitcher<T> extends StatefulWidget {
   const SceneSwitcher({
@@ -283,6 +283,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       MediaQuery.paddingOf(context),
       MediaQuery.devicePixelRatioOf(context),
       MediaQuery.disableAnimationsOf(context),
+      Localizations.maybeLocaleOf(context),
       context.skin,
     );
     if (phone != _phone || _ahead?.stage != wanted.stage) _ahead = null;
