@@ -291,6 +291,9 @@ class GameMe {
   /// higher place is the newer (contract, section 4).
   int get place => placeOf(phase, window);
 
+  /// [place] in the words of the beat's token: `night.2`, `discussion.0`.
+  String get placeName => '${phase.server}.$window';
+
   /// The place of the stage at [phase] and night [window]: the phase, then
   /// the window (the look 0, the Doppelganger's 1, everyone's 2).
   static int placeOf(GamePhase phase, int window) => phase.index * 3 + window;

@@ -57,6 +57,24 @@ void main() {
     expect((await read).data, serverMyTable());
   });
 
+  test('each further asking has an address of its own (a browser holds a '
+      'second read of the same one back); the first is as ever', () async {
+    final held = http.hold(method: 'GET', path: _path);
+    final read = client.get<Map<String, dynamic>>(_path);
+    await pumpEventQueue();
+    backAfter(const Duration(minutes: 5));
+    await pumpEventQueue();
+    backAfter(const Duration(minutes: 5));
+    await pumpEventQueue();
+
+    expect(
+      [for (final r in http.requests) r.uri.toString()],
+      [_path, '$_path?again=2', '$_path?again=3'],
+    );
+    held.releaseAll();
+    await read;
+  });
+
   test('the first asking still answers if it comes first', () async {
     final held = http.hold(method: 'GET', path: _path);
     final read = client.get<Map<String, dynamic>>(_path);
