@@ -60,13 +60,17 @@ void main() {
       'nobody can join it; one place free, the picture is there', (
     tester,
   ) async {
-    for (final (places, pictures) in [
-      (9, findsNothing),
-      (10, findsOneWidget),
+    // Nine at the table; [seats] the number it is set for, if any.
+    for (final (places, seats, pictures) in [
+      (9, null, findsNothing),
+      (10, null, findsOneWidget),
+      (10, 9, findsNothing),
+      (10, 10, findsOneWidget),
     ]) {
       final body = v2Lobby('detail_auto_deck_9')..['max_players'] = places;
+      if (seats != null) (body['settings'] as Map)['seats'] = seats;
       final setup = await _pumpAt(tester, const Size(390, 844), body, 'Ana');
-      expect(find.byType(QrPicture), pictures);
+      expect(find.byType(QrPicture), pictures, reason: '$places, $seats');
       expect(find.text(body['code'] as String), findsOneWidget);
       await setup.close(tester);
     }

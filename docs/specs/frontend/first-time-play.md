@@ -207,8 +207,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **The deck is always face up** (owner, 21 November 2026: everybody sees which characters
   are selected), for host and guests; a deck that does not fit is said once, by the main button.
 - Guest: waiting is said by the shape, not a sentence.
-- A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
-- A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
+- Every friend is a house on a street (`FriendStreet`): lit with their sign as they sit down, a dark one a seat still
+  waited for. No seat left: the code to read aloud, no QR code, no Share.
+- A dropped member's house dims, with no words; a host handover changes that phone's layout, with no words.
+- A practice player's name carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
 - Pass: guest "Wait or scan"; host "Show the code, then deal".
 
 **03 Tonight's game** (host; the set-up page, until the deal)

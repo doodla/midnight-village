@@ -239,6 +239,48 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('comes, goes and comes again: each time its whole while', (
+    tester,
+  ) async {
+    final three = [for (var i = 0; i < 3; i++) _friend(i)];
+    final unheard = [...three, _friend(3, away: true)];
+    await _pump(tester, three);
+    await _pump(tester, unheard);
+    await tester.pump(const Duration(seconds: 2));
+    await _pump(tester, three);
+    await tester.pump(const Duration(seconds: 2));
+    await _pump(tester, unheard);
+    await tester.pump(const Duration(seconds: 4));
+    expect(_lights(tester).last, HouseLight.lit);
+    await tester.pump(const Duration(seconds: 2));
+    expect(_lights(tester).last, HouseLight.dimmed);
+
+    // The light of the second going out is not cut short by the first.
+    await _pump(tester, three);
+    await tester.pump(Motion.settle ~/ 3);
+    await _pump(tester, unheard);
+    await tester.pump(Motion.settle ~/ 3);
+    await _pump(tester, three);
+    await tester.pump(Motion.settle ~/ 2);
+    await tester.pump();
+    expect(find.byType(FriendHouse), findsNWidgets(4));
+    await tester.pump(Motion.settle);
+    await tester.pump();
+    expect(find.byType(FriendHouse), findsNWidgets(3));
+  });
+
+  testWidgets('sits down heard, then drops at once: that is a drop', (
+    tester,
+  ) async {
+    final three = [for (var i = 0; i < 3; i++) _friend(i)];
+    await _pump(tester, three);
+    await _pump(tester, [...three, _friend(3)]);
+    await tester.pump(const Duration(seconds: 1));
+    await _pump(tester, [...three, _friend(3, away: true)]);
+    expect(_lights(tester).last, HouseLight.dimmed);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('with reduced motion both are simply so', (tester) async {
     final four = [for (var i = 0; i < 4; i++) _friend(i)];
     await _pump(tester, four, still: true);

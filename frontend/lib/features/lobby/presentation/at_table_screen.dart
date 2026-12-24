@@ -53,8 +53,9 @@ part 'at_table_parts.dart';
 ///
 /// - Everyone: "Scan to join" over the QR code of the table's link, large and
 ///   centred, the code under it, Share beside the words (copied, "Copied",
-///   only where there is no share sheet); then everyone at the table as a
-///   row each, their own outlined, a dropped phone dimmed with no words.
+///   only where there is no share sheet), all but the code gone while no
+///   seat is left; then everyone at the table as a house each
+///   ([FriendStreet]), a dropped phone's dimmed with no words.
 /// - Host: the deck as its chip with its cards face up (the server's
 ///   `deck_preview`) or the custom deck's cards, with "Edit" (03); "Start
 ///   the game", amber, by the server's verdict on dealing ([DealState]), else

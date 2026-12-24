@@ -76,8 +76,11 @@ class AtTableView extends StatelessWidget {
     // Who sits, practice changes of the host's on their way included.
     final present = lobby.seatedCount;
     final seats = lobby.table.seats;
+    // The server seats nobody past either number; a practice player makes
+    // room for a friend.
     final full =
-        lobby.players.where((p) => !p.practice).length >= lobby.maxPlayers;
+        lobby.players.where((p) => !p.practice).length >=
+        math.min(seats ?? lobby.maxPlayers, lobby.maxPlayers);
     // Back at the table asks first, for host and guest alike, with the
     // host's own "Stay" / "Leave"; a table that is gone goes home. Nothing
     // is asked while a deal or a leave is on its way.

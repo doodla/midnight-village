@@ -186,11 +186,11 @@ class _FriendStreetState extends State<FriendStreet> {
 
   /// Left: their house stands dark for a moment where it was.
   final _leaving = <int, (int, StreetFriend)>{};
-  final _timers = <Timer>[];
+  final _gone = <int, Timer>{};
 
   /// Sat down while this was up, their phone not heard yet: a join comes
   /// before its phone's line. They are here all the same, for [_heardWithin].
-  final _new = <int>{};
+  final _new = <int, Timer>{};
   static const _heardWithin = Duration(seconds: 5);
 
   /// Every house, light and sign, ahead of whoever sits down next: a friend's
@@ -212,13 +212,14 @@ class _FriendStreetState extends State<FriendStreet> {
     });
   }
 
-  void _sitDown(Set<int> arrived) {
-    _new.addAll(arrived);
-    _timers.add(
-      Timer(_heardWithin, () {
-        if (mounted) setState(() => _new.removeAll(arrived));
-      }),
-    );
+  /// [id]'s own timer in [timers]: a friend who comes or goes again starts a
+  /// new one, never ended by the old.
+  void _after(Map<int, Timer> timers, int id, Duration time, VoidCallback end) {
+    timers.remove(id)?.cancel();
+    timers[id] = Timer(time, () {
+      timers.remove(id);
+      setState(end);
+    });
   }
 
   @override
@@ -227,13 +228,22 @@ class _FriendStreetState extends State<FriendStreet> {
     final now = {for (final f in widget.friends) f.id};
     final before = {for (final f in old.friends) f.id};
     for (final f in widget.friends) {
-      if (!f.away) _new.remove(f.id);
+      if (!f.away) {
+        _new.remove(f.id)?.cancel();
+      } else if (!before.contains(f.id)) {
+        _after(_new, f.id, _heardWithin, () {});
+      }
     }
     if (listEquals([...now], [...before])) return;
     final arrived = now.difference(before);
-    if (arrived.isNotEmpty) _sitDown(arrived);
+    for (final id in before.difference(now)) {
+      _new.remove(id)?.cancel();
+    }
     if (MediaQuery.disableAnimationsOf(context)) return;
-    _leaving.removeWhere((id, _) => now.contains(id));
+    for (final id in arrived) {
+      _leaving.remove(id);
+      _gone.remove(id)?.cancel();
+    }
     _arriving.addAll(arrived);
     if (_arriving.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -243,17 +253,15 @@ class _FriendStreetState extends State<FriendStreet> {
     for (final (at, friend) in old.friends.indexed) {
       if (now.contains(friend.id)) continue;
       _leaving[friend.id] = (at, friend);
-      _timers.add(
-        Timer(Motion.settle, () {
-          if (mounted) setState(() => _leaving.remove(friend.id));
-        }),
-      );
+      _after(_gone, friend.id, Motion.settle, () {
+        _leaving.remove(friend.id);
+      });
     }
   }
 
   @override
   void dispose() {
-    for (final timer in _timers) {
+    for (final timer in [..._new.values, ..._gone.values]) {
       timer.cancel();
     }
     super.dispose();
@@ -334,7 +342,7 @@ class _FriendStreetState extends State<FriendStreet> {
         _leaving.containsKey(friend.id)) {
       return HouseLight.out;
     }
-    return friend.away && !_new.contains(friend.id)
+    return friend.away && !_new.containsKey(friend.id)
         ? HouseLight.dimmed
         : HouseLight.lit;
   }

@@ -1050,7 +1050,7 @@ void main() {
 
       // The second leaves: the host is never trapped.
       await _tap(tester, setup, find.text(DeckCopy.done));
-      expect(find.text(TableCopy.scan), findsOneWidget, reason: 'on the 02');
+      expect(find.byType(FriendStreet), findsOneWidget, reason: 'on the 02');
       expect(find.text(DeckCopy.removeCard), findsOneWidget);
       await setup.close(tester);
 
@@ -1097,7 +1097,7 @@ void main() {
       expect(find.text(DeckCopy.headline), findsOneWidget);
       await tester.binding.handlePopRoute();
       await setup.settle(tester);
-      expect(find.text(TableCopy.scan), findsOneWidget);
+      expect(find.byType(FriendStreet), findsOneWidget);
       await setup.close(tester);
     });
 
