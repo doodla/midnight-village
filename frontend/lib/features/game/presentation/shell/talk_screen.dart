@@ -84,10 +84,11 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// done is everywhere, tapped again to take it back, never locked.
 ///
 /// The tags never scroll and are never under the fade: who the table waits on
-/// is on the screen at every size. Where the board is short the deck gives
-/// way first (smaller portraits, then names alone), then the tags are set
-/// smaller ([TagPlan]), then "My night" is a lower note (`SealedNote.low`);
-/// only then does the deck scroll, never in less than [_deckLeast].
+/// is on the screen at every size. Where the board is short the deck's
+/// portraits are smaller, then "My night" is a lower note (`SealedNote.low`),
+/// then the tags are set smaller ([TagPlan]); only then do the portraits go
+/// and the deck is names alone, and last it scrolls, never in less than
+/// [_deckLeast].
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.ready]).
@@ -121,6 +122,10 @@ class TalkView extends ConsumerStatefulWidget {
   ConsumerState<TalkView> createState() => _TalkViewState();
 }
 
+/// How the board is shared out: the note's height, the tags, and the least
+/// height the deck keeps.
+typedef _Layout = ({bool low, TagPlan tags, double deck});
+
 class _TalkViewState extends ConsumerState<TalkView> {
   /// The note is held (or shown to a screen reader).
   var _held = false;
@@ -142,6 +147,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   }
 
   final _tags = TagPlanner();
+  final _smallerTags = TagPlanner();
   final _leastTags = TagPlanner();
 
   /// The least height the deck is left over the tags: a row of its cards and
@@ -184,7 +190,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
       foot: _foot(me),
       body: LayoutBuilder(
         builder: (context, box) {
-          final low = _lowNote(context, me, box.maxHeight);
+          final layout = _layoutOf(context, me, box.maxHeight);
+          final low = layout.low;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -196,7 +203,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: _boardAndRail(context, me, box.maxHeight, low),
+                          child: _boardAndRail(
+                            context,
+                            me,
+                            box.maxHeight,
+                            layout,
+                          ),
                         ),
                         const SizedBox(height: Space.sm),
                         Center(
@@ -231,14 +243,37 @@ class _TalkViewState extends ConsumerState<TalkView> {
 
   static double _underNote(bool low) => low ? Space.sm : Space.md;
 
-  /// Whether the note is the lower one: over the tall one the deck would not
-  /// be whole. It hangs on the public table alone (names, deck, phone), never
-  /// on the night in it.
-  bool _lowNote(BuildContext context, GameMe me, double body) {
+  /// How the board is shared out in a body [body] tall. It hangs on the
+  /// public table alone (names, deck, phone), never on the night in the note.
+  _Layout _layoutOf(BuildContext context, GameMe me, double body) {
     final width = _boardWidthOf(context);
-    final room = Size(width, body - _besideOf(context, low: false));
-    return room.height - _tagsGap - _tagsPlanOf(context, me, room).height <
-        SquareBoard.leastWholeOf(context, me.deck, width);
+    double over({required bool low}) => body - _besideOf(context, low: low);
+    final tags = _tagsPlanOf(context, me, Size(width, over(low: false)));
+    final portraits = SquareBoard.leastPortraitsOf(context, me.deck, width);
+    for (final low in [false, true]) {
+      if (over(low: low) - _tagsGap - tags.height >= portraits) {
+        return (low: low, tags: tags, deck: portraits);
+      }
+    }
+    final left = over(low: true) - _tagsGap - portraits;
+    if (left > 0) {
+      final smaller = _smallerTags.plan(
+        context,
+        me,
+        most: context.skin.typography.name.fontSize!,
+        width: width - 2 * _tagsGap,
+        room: left,
+      );
+      if (smaller.height <= left) {
+        return (low: true, tags: smaller, deck: portraits);
+      }
+    }
+    final names = SquareBoard.leastWholeOf(context, me.deck, width);
+    return (
+      low: over(low: false) - _tagsGap - tags.height < names,
+      tags: tags,
+      deck: names,
+    );
   }
 
   /// The tags in [room], the deck's and theirs: as large as leaves the deck
@@ -285,29 +320,23 @@ class _TalkViewState extends ConsumerState<TalkView> {
     BuildContext context,
     GameMe me,
     double body,
-    bool low,
+    _Layout layout,
   ) => LayoutBuilder(
     builder: (context, box) {
       assert(
-        (body - box.maxHeight - _besideOf(context, low: low)).abs() < 0.5,
+        (body - box.maxHeight - _besideOf(context, low: layout.low)).abs() <
+            0.5,
         'TalkScreen: the note and the frame take '
-        '${body - box.maxHeight}, not ${_besideOf(context, low: low)}. '
+        '${body - box.maxHeight}, not ${_besideOf(context, low: layout.low)}. '
         'Fix: keep _besideOf true to the body.',
       );
       if (_held) {
         return _besideRail(context, me, _panelOf(me), box.biggest);
       }
-      final plan = _tagsPlanOf(
-        context,
-        me,
-        Size(box.maxWidth, body - _besideOf(context, low: false)),
-      );
+      final plan = layout.tags;
       // The gap under the tags is what the whole deck leaves.
       final under = clampDouble(
-        box.maxHeight -
-            _tagsGap -
-            plan.height -
-            SquareBoard.leastWholeOf(context, me.deck, box.maxWidth),
+        box.maxHeight - _tagsGap - plan.height - layout.deck,
         0,
         Space.md,
       );

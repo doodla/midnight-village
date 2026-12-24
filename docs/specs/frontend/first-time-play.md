@@ -32,9 +32,10 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    (`WaitingMark`). Its shape says it, never colour alone; never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
      bright, raised, the hourglass over its corner. Done: pressed flat and dimmed. Left (`progress.gone`): torn, dark,
-     `CommonCopy.left` after the name. Where names need more room the deck gives way: its cards become names, then
-     My night is a lower note (`SealedNote.low`, whatever the role), and only then does the deck scroll. The tags
-     never scroll, fade or shrink under 14 px, so nobody still to go has to be searched for.
+     `CommonCopy.left` after the name. Where names need more room the deck's portraits are smaller, then My night is
+     a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
+     names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px, so nobody still to go
+     has to be searched for.
    - **04:** under the button, a tag for each player still to go; when that is everyone but you, `CommonCopy.everyoneElse`.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
      name is on no row, so while you are to vote the hourglass is on the plaque.

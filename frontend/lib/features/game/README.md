@@ -48,8 +48,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   where they leave it low (`HeldFace.readable`, `ScreenFrame.bodyOver`). 09: the end of the player's own
   row (`VoteSlip.state`), your own on the plaque's corner.
 - `TagPlan` lays the tags out from the names, the room and the text size alone, never from who is
-  done: no tag moves when one turns. Where the names need more room the deck yields, then My night (a
-  lower note), never a name.
+  done: no tag moves when one turns. Where the names need more room My night is a lower note, then the tags
+  are smaller, then the deck loses its portraits; never is a name cut.
   `NameTag` knows nothing of where it sits; whoever draws it gives its size and state.
 - Done on the button is a bare check and the count, never the navy plate. Nothing says whom anyone
   voted for until the reveal, and the night names no one.

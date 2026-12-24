@@ -77,9 +77,8 @@ ROLES: tuple[Break, ...] = (
     _talk_leak(
         "talk_note_low_by_night",
         "the lower note is drawn for a player whose night told them something, whatever the room",
-        "          final low = _lowNote(context, me, box.maxHeight);\n",
-        "          final low =\n"
-        "              me.hasUnseenResults || _lowNote(context, me, box.maxHeight);\n",
+        "          final low = layout.low;\n",
+        "          final low = me.hasUnseenResults || layout.low;\n",
     ),
     _talk_leak(
         "talk_note_spoken_by_night",

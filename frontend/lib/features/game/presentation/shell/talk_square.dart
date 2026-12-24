@@ -147,6 +147,22 @@ class SquareBoard extends StatelessWidget {
     double width,
   ) => _Plan.of(context, pilesOf(deck), Size(width, 0)).used;
 
+  /// The least height [deck] keeps its portraits in, [width] wide; infinite
+  /// where its words are too wide for them at any height.
+  static double leastPortraitsOf(
+    BuildContext context,
+    Map<RoleId, int> deck,
+    double width,
+  ) {
+    final plan = _Plan.of(
+      context,
+      pilesOf(deck),
+      Size(width, double.infinity),
+      shortest: true,
+    );
+    return plan.nameOnly ? double.infinity : plan.used;
+  }
+
   /// A role's sheet (03b), from a tap or a hold on its pile.
   static Future<void> openRole(BuildContext context, RoleId role) =>
       showSkinSheet<void>(
@@ -205,7 +221,14 @@ class _Plan {
   /// the fade over the foot of the scrolling board.
   final int pilesInView;
 
-  static _Plan of(BuildContext context, List<Pile> piles, Size room) {
+  /// The deck's plan in [room]: the largest portraits that fit, or, [shortest],
+  /// the least height any fit in.
+  static _Plan of(
+    BuildContext context,
+    List<Pile> piles,
+    Size room, {
+    bool shortest = false,
+  }) {
     final type = context.skin.typography;
     final scaler = MediaQuery.textScalerOf(context);
     final width = room.width - 2 * Space.sm;
@@ -365,6 +388,11 @@ class _Plan {
       for (final p in DeckPile.portraitWidths(parts))
         if (p <= widest) p,
     ];
+    if (shortest && widths.isNotEmpty) {
+      final plans = [for (final grid in grids) ?fitting(widths.last, grid)]
+        ..sort((a, b) => a.used.compareTo(b.used));
+      return plans.firstOrNull ?? at_(0, fits: true);
+    }
     for (final grid in grids) {
       for (final p in widths.where((p) => p >= comfortable)) {
         final plan = fitting(p, grid);
