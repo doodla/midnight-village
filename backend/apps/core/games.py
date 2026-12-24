@@ -112,6 +112,14 @@ class GameHooks:
         table goes."""
         return set()
 
+    def lock_games(self, lobby, username_prefix: str = "") -> set[int]:
+        """Lock the row of every game of this table, before anything of theirs is
+        deleted with it: whatever is under way in one of them has ended by then, and
+        whatever comes after finds no game. Returns ``played_user_ids``, which is
+        all a game without this hook does. The caller holds the Lobby row and no game
+        of the table is running."""
+        return self.played_user_ids(lobby, username_prefix)
+
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         """Whether the user was dealt into a game that still runs, at any table active
         since ``since``, and whether or not they have left that table."""

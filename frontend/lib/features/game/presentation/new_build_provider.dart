@@ -14,6 +14,7 @@ import '../../lobby/domain/lobby_state.dart' show TableCards;
 import '../../lobby/presentation/join_flow.dart' show joinDraftProvider;
 import '../../lobby/presentation/lobby_notifier.dart';
 import '../../lobby/presentation/scan/scan_session.dart';
+import '../../lobby/presentation/table_sendings.dart';
 import '../../lobby/presentation/where_am_i_provider.dart';
 import '../domain/reload_rule.dart';
 import 'live_game.dart';
@@ -111,6 +112,7 @@ NewBuild? newBuild(Ref ref) {
 /// its way. Reads only what is held: nothing is created to ask.
 bool _tapsOnTheWay(Ref ref) {
   if (playerRequestsOut.value > 0) return true;
+  if (ref.read(tableSendingsProvider) != null) return true;
   final table = ref.read(myTableProvider.exists)
       ? ref.read(myTableProvider).value
       : null;

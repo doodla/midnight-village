@@ -122,6 +122,21 @@ class OnuwHooks(GameHooks):
             ).values_list("user_id", flat=True)
         )
 
+    def lock_games(self, lobby, username_prefix: str = "") -> set[int]:
+        """One query: a game always has players, so their rows lead to every game."""
+        seats = (
+            PlayerRole.objects.select_for_update(of=("game",))
+            .filter(game__lobby=lobby)
+            .select_related("game", "user")
+            .only("game__id", "user__username")
+            .order_by("game_id")
+        )
+        return {
+            seat.user_id
+            for seat in seats
+            if seat.user.username.startswith(username_prefix)
+        }
+
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         return (
             PlayerRole.objects.filter(
