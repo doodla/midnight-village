@@ -51,6 +51,22 @@ class PlaytestLineTest(unittest.IsolatedAsyncioTestCase):
         phone.close()
         far.close()
 
+    async def test_a_kept_line_goes_on_where_it_was(self):
+        far = await asyncio.start_server(echo, "127.0.0.1", 0)
+        port = far.sockets[0].getsockname()[1]
+        phone = await line.Line([port]).start()
+        r, w = await asyncio.open_connection("127.0.0.1", phone.near[port])
+        w.write(b"one")
+        self.assertEqual(await said(r), b"one")
+        phone.lose(kept=True)
+        w.write(b"two")
+        self.assertIsNone(await said(r, 0.3))
+        phone.find()
+        self.assertEqual(await said(r), b"two")
+        w.close()
+        phone.close()
+        far.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -126,14 +126,15 @@ class Phone:
         self.cdp = await self.ctx.new_cdp_session(self.page)
         await self.open()
 
-    async def cut(self, times, told=True):
+    async def cut(self, times, told=True, kept=False):
         """The network gone for each of `times` seconds, 3 s apart; the player goes on
-        tapping meanwhile. `told`: the browser hears it go and come back."""
+        tapping meanwhile. `told`: the browser hears it go and come back. `kept`: its
+        open connections go on afterwards (line.py)."""
         if self.back:
             await self.back
 
         async def lose():
-            self.line.lose()
+            self.line.lose(kept)
             if told:
                 await self.ctx.set_offline(True)
 

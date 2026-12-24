@@ -3,6 +3,7 @@
 Playwright's `set_offline` leaves an open socket alive. Here every byte passes a forwarder
 of the phone's own: `lose()` stops them all without closing anything, so neither end is
 told, and what was open before stays dead after `find()`, as when a phone changes network.
+`lose(kept=True)` is the short drop on one network: what was open goes on afterwards, late.
 """
 
 import asyncio
@@ -34,8 +35,8 @@ class Line:
             f"MAP 127.0.0.1:{far} 127.0.0.1:{near}" for far, near in self.near.items()
         )
 
-    def lose(self):
-        self.age += 1
+    def lose(self, kept=False):
+        self.age += not kept
         self.up.clear()
 
     def find(self):
@@ -66,6 +67,7 @@ class Line:
     async def _pump(self, r, w, age):
         try:
             while data := await r.read(65536):
+                await self.up.wait()
                 if age != self.age:
                     await asyncio.Event().wait()  # lost, and nobody is told
                 w.write(data)
