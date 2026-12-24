@@ -32,6 +32,9 @@ part 'board_layout_table.dart';
 ///   under [modest] larger), larger text goes back to its own size, the gaps
 ///   close up, then (for a name's size alone) a tap in the band is lower
 ///   than a [thumb]. A board that needs none of it is never moved by it.
+/// - The rows and the names settled, a card still under [smallest] takes the
+///   gaps' room: they close up as far as it needs, never past a picked
+///   card's lift. A board with its cards at [smallest] keeps its gaps.
 /// - The seats' rows are balanced and never leave one card alone on a row
 ///   (4 is 4 or 2 + 2, 7 is 4 + 3, 8 is 4 + 4, 9 is 5 + 4 or 3 + 3 + 3).
 /// - Of splits whose names are as good, where none keeps every card at
@@ -284,6 +287,7 @@ class BoardLayout {
     double labelBleed = 0,
   }) {
     _Candidate? best;
+    late _Table chosen;
     for (final give in _Give.values) {
       final words = give.wordScale == null
           ? scaler
@@ -311,10 +315,11 @@ class BoardLayout {
       final shares = give == _Give.columns;
       if (best == null || here!.gains(best, under: shares ? modest : small)) {
         best = here;
+        chosen = table;
       }
       if (best!.whole && (shares || best.layout.cardWidth >= modest)) break;
     }
-    return best!.layout;
+    return chosen.closedUp(best!.layout);
   }
 
   static double _lineHeight(TextStyle style, TextScaler scaler) {

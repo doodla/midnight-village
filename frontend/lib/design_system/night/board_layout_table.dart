@@ -73,7 +73,23 @@ class _Table {
     required this.turn,
     required this.plate,
     required this.give,
-  });
+  }) : closed = give.tight ? 1 : 0;
+
+  /// [table] with its gaps [closed] as far as this.
+  _Table._closing(_Table table, this.closed)
+    : names = table.names,
+      you = table.you,
+      nameStyle = table.nameStyle,
+      captionHeight = table.captionHeight,
+      ruleRoom = table.ruleRoom,
+      words = table.words,
+      room = table.room,
+      turn = table.turn,
+      plate = table.plate,
+      give = table.give;
+
+  /// About a pixel of a row's gap at each step.
+  static const _closings = 4;
 
   /// Every seat's name, in seat order.
   final List<_Need> names;
@@ -89,32 +105,49 @@ class _Table {
   final double plate;
   final _Give give;
 
+  /// How far the gaps have closed up: 0 as designed, 1 all the way.
+  final double closed;
+
+  double _between(double open, double shut) => open + (shut - open) * closed;
+
   late final double _base = nameStyle.fontSize!;
-  late final double _gap = give.tight ? FaceDownCard.lift : BoardLayout.rowGap;
-  late final double _inset = give.tight ? Space.xxs : BoardLayout.bandPadding;
+  late final double _gap = _between(BoardLayout.rowGap, FaceDownCard.lift);
+  late final double _inset = _between(BoardLayout.bandPadding, Space.xxs);
 
   // The strip's "Center" label is a caption line and its gap.
   // Clear of a picked card's lift (Space.sm) and the table's tilt.
   late final double _labelRoom =
-      captionHeight + Space.sm + (give.tight ? 0 : Space.xxs);
+      captionHeight + Space.sm + _between(Space.xxs, 0);
 
   // The Seer's "1 player" above the seats, and her rule between them and
   // the band, its paper both sides: room on every board, so none moves a
   // card.
   late final double _seatLabelRoom =
-      captionHeight + (give.tight ? Space.sm : Space.md);
+      captionHeight + _between(Space.md, Space.sm);
   // Closed up, the last row's own cells reach into the rule's room.
   late final double _ruleRoom = math.max(
     ruleRoom,
     captionHeight + 2 * _seatTap,
   );
-  late final double _seatTap = give.tight ? _gap : 0;
+  late final double _seatTap = _gap * closed;
 
   // The band's four cells share what its paddings leave of the width.
   late final double _bandMost = (room.width - BoardLayout.bandWidth(0)) / 4;
 
   double _fitIn(_Need n, double width) =>
       _base * width * BoardLayout._safety / n.narrowest;
+
+  /// [board], its gaps closed up as far as its cards need to be
+  /// [BoardLayout.smallest]. The rows and the names stay as they are.
+  BoardLayout closedUp(BoardLayout board) {
+    var best = board;
+    for (var step = 1; step <= _closings; step++) {
+      if (closed == 1 || best.cardWidth >= BoardLayout.smallest) break;
+      final next = _Table._closing(this, step / _closings).lay(board.rows);
+      if (next.layout.cardWidth > best.cardWidth) best = next.layout;
+    }
+    return best;
+  }
 
   /// The names a place in the rows may hold: every phone leaves its own seat
   /// out, so the seat in place [i] is the [i]th or the one after it. Asking
@@ -203,12 +236,14 @@ class _Table {
         for (final n in _at(starts[row] + i)) n.oneLine * size / _base > width,
     ].any((wraps) => wraps);
     final wrapping = [for (var r = 0; r < rows.length; r++) wraps(r)];
-    final anyWraps = share || give.tight
+    final anyWraps = share || closed > 0
         ? wrapping.contains(true)
         : names.any((n) => n.oneLine * size / _base > column);
+    final twoLines = [
+      for (final wraps in wrapping) closed > 0 ? wraps : anyWraps,
+    ];
     final nameHeights = [
-      for (final wraps in wrapping)
-        (give.tight ? wraps : anyWraps) ? 2 * oneLine : oneLine,
+      for (final two in twoLines) two ? 2 * oneLine : oneLine,
     ];
 
     double band(double card) => math.min(card, _bandMost);
@@ -265,10 +300,14 @@ class _Table {
       math.min(cardFor(0), FaceDownSize.board.mock.width),
     );
     // A column is no narrower than its names as they are laid out: on one
-    // line when every name fits one, else on their narrowest two.
-    final widestName = names
-        .map((n) => (anyWraps ? n.narrowest : n.oneLine) * size / _base)
+    // line in a row that has one, else on their narrowest two.
+    double drawn(int row, int place) => _at(starts[row] + place)
+        .map((n) => (twoLines[row] ? n.narrowest : n.oneLine) * size / _base)
         .fold(0.0, math.max);
+    final widestName = [
+      for (final (r, count) in rows.indexed)
+        for (var i = 0; i < count; i++) drawn(r, i),
+    ].reduce(math.max);
     final seatColumn = [
       card + BoardLayout.seatGap,
       widestName / BoardLayout._safety + plate,
@@ -278,7 +317,14 @@ class _Table {
       for (final (r, count) in rows.indexed)
         share
             ? _shared(
-                _needed(starts[r], starts[r] + count, size),
+                [
+                  for (final (i, need) in _needed(
+                    starts[r],
+                    starts[r] + count,
+                    size,
+                  ).indexed)
+                    math.max(need, drawn(r, i)),
+                ],
                 across(count),
                 seatColumn,
               )
@@ -299,7 +345,7 @@ class _Table {
         nameSize: size,
         nameHeights: nameHeights,
         youNameHeight: oneLine,
-        betweenRows: give.tight ? 0 : _gap,
+        betweenRows: _gap - _seatTap,
         seatTapExtra: _seatTap,
         bandInset: _inset,
         bandTapExtra: bandFor(card).tap,

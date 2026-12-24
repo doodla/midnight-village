@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,6 +125,47 @@ Map<String, double> _nameSizes(WidgetTester tester) => {
       }(),
 };
 
+/// What is wrong between two rows of seats: a name nearer the card under it
+/// than its own, or a gap left open over cards that could have had its room.
+List<String> _rowGaps(WidgetTester tester) {
+  final cards = [
+    for (final element in find.byType(FaceDownCard).evaluate())
+      if (element.widget case final FaceDownCard card
+          when card.ownerName != null && card.ownerName != NightCopy.you)
+        card,
+  ];
+  final cells = [for (final c in cards) tester.getRect(find.byWidget(c))];
+  return [
+    for (final (i, card) in cards.indexed)
+      if (cells
+              .map((c) => c.top)
+              .where((top) => top > cells[i].top + 1)
+              .toList()
+          case final under when under.isNotEmpty)
+        if ((
+              under.reduce(math.min),
+              tester.getRect(
+                find.descendant(
+                  of: find.byWidget(card),
+                  matching: find.byWidgetPredicate(
+                    (w) =>
+                        w is RichText && w.text.toPlainText() == card.ownerName,
+                  ),
+                ),
+              ),
+            )
+            case (final next, final name)) ...[
+          if (next - name.bottom < FaceDownCard.lift - 0.5)
+            '"${card.ownerName}" is ${(next - name.bottom).toStringAsFixed(1)} '
+                'px over the card under it',
+          if (card.cardWidth! < BoardLayout.smallest &&
+              next - cells[i].bottom > 0.5)
+            'a gap is open beside cards ${card.cardWidth!.toStringAsFixed(1)} '
+                'wide',
+        ],
+  ];
+}
+
 /// The seats' cards (not the table's), grouped into rows by where they lie.
 List<int> _rows(WidgetTester tester) {
   final tops = <double, int>{};
@@ -200,6 +243,7 @@ void main() {
               for (final cut in truncatedText(tester)) '$where: $cut',
               for (final word in brokenWords(tester)) '$where: $word',
               for (final card in offBoard(tester)) '$where: $card',
+              for (final gap in _rowGaps(tester)) '$where: $gap',
               for (final MapEntry(key: name, value: size) in _nameSizes(
                 tester,
               ).entries)
