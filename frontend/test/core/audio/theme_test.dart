@@ -39,6 +39,55 @@ void main() {
     });
   });
 
+  group('a deal while the output stands still is not heard later:', () {
+    const tune = SoundSet(
+      theme: {
+        ThemeVariant.table: SoundFile([tableFile]),
+      },
+    );
+    for (final (what, still) in [
+      ('hidden', (FakeAudioBackend b) => b.visible!(false)),
+      ('interrupted', (FakeAudioBackend b) => b.interrupt()),
+      ('suspended', (FakeAudioBackend b) => b.current = AudioState.suspended),
+    ]) {
+      for (final sounds in [tune, set]) {
+        for (final late in [false, true]) {
+          final cues = sounds.cues.isEmpty ? 'no cues' : 'cues';
+          final when = late ? 'just after the deal' : 'before it';
+          test('$what $when, $cues', () {
+            fakeAsync((async) {
+              final backend = FakeAudioBackend();
+              final (engine, _) = started(backend, sounds: sounds);
+              backend.tap();
+              engine.theme(ThemeVariant.table);
+              async.flushMicrotasks();
+              backend.advance(3);
+              expect(backend.soundingLoops(), hasLength(1));
+              if (late) engine.theme(null);
+              still(backend);
+              async.flushMicrotasks();
+              engine.theme(null);
+              if (what == 'hidden') backend.visible!(true);
+              async.flushMicrotasks();
+              final woken = backend.resumes;
+              backend.touch();
+              async.flushMicrotasks();
+              if (sounds.cues.isEmpty) {
+                expect(backend.resumes, woken, reason: 'woken for nothing');
+              }
+              expect(
+                backend.current == AudioState.running
+                    ? backend.soundingLoops()
+                    : const <FakeLoop>[],
+                isEmpty,
+              );
+            });
+          });
+        }
+      }
+    }
+  });
+
   test('asking for the variant already playing does nothing', () {
     fakeAsync((async) {
       final backend = FakeAudioBackend();
@@ -62,6 +111,7 @@ void main() {
       final (engine, _) = started(backend);
       backend.tap();
       engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
       backend.finishDecode(tableFile);
       async.flushMicrotasks();
       final table = backend.loops.single;
@@ -88,9 +138,11 @@ void main() {
       final (engine, log) = started(backend);
       backend.tap();
       engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
       backend.finishDecode(tableFile);
       async.flushMicrotasks();
       engine.theme(ThemeVariant.night);
+      async.flushMicrotasks();
       backend.failDecode(nightFile);
       async.flushMicrotasks();
       expect(engine.playing, ThemeVariant.table);
@@ -104,6 +156,7 @@ void main() {
       final (engine, log) = started(backend);
       backend.tap();
       engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
       backend.failDecode(tableFile);
       async.flushMicrotasks();
       for (final v in [null, ThemeVariant.table, null, ThemeVariant.table]) {
@@ -113,6 +166,40 @@ void main() {
       expect(backend.decodes.where((p) => p == tableFile), hasLength(1));
       expect(log.where((l) => l.contains(tableFile)), hasLength(1));
       expect(engine.playing, isNull);
+    });
+  });
+
+  test('a theme whose fetch failed is asked for again the next time, and '
+      'said once', () {
+    fakeAsync((async) {
+      final backend = FakeAudioBackend()..unfetchable.add(tableFile);
+      final (engine, log) = started(backend);
+      backend.tap();
+      for (final v in [ThemeVariant.table, null, ThemeVariant.table, null]) {
+        engine.theme(v);
+        async.flushMicrotasks();
+      }
+      expect(backend.fetches.where((p) => p == tableFile), hasLength(2));
+      expect(log.where((l) => l.contains(tableFile)), hasLength(1));
+      backend.unfetchable.clear();
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      expect(engine.playing, ThemeVariant.table);
+    });
+  });
+
+  test('a tune that lands when it is no longer wanted (the deal came first) '
+      'is not decoded', () {
+    fakeAsync((async) {
+      final backend = FakeAudioBackend();
+      final (engine, _) = started(backend);
+      backend.tap();
+      engine
+        ..theme(ThemeVariant.table)
+        ..theme(null);
+      async.flushMicrotasks();
+      expect(backend.fetches, contains(tableFile));
+      expect(backend.decodes, isNot(contains(tableFile)));
     });
   });
 
@@ -126,7 +213,6 @@ void main() {
       async.flushMicrotasks();
       backend.advance(3);
       engine.theme(null);
-      backend.current = AudioState.suspended;
       backend.tap();
       engine
         ..setMuted(true)
