@@ -137,7 +137,8 @@ The Minion has unique win conditions:
 | Werewolves among players, a Werewolf dies | No (loses with Werewolf team) |
 | Minion dies but no Werewolf dies | Yes (Werewolf team still wins) |
 | No Werewolves among players, a non-Minion/non-Doppelganger-as-Minion, non-Tanner player dies | Yes |
-| No Werewolves among players, only the Tanner dies | No (**decided 18 Nov 2026:** the Tanner wins alone; a Tanner death blocks the Werewolf team, and the Minion wins or loses with that team) |
+| No Werewolves among players, only the Tanner dies | No (**decided 18 Nov 2026:** the Tanner wins alone) |
+| No Werewolves among players, the Tanner and another non-Minion die | Yes, beside the Tanner (what the server does; written down 24 Dec 2026) |
 | No Werewolves among players, only Minion dies | No |
 | No Werewolves among players, no one dies | No (Village wins) |
 
@@ -160,15 +161,15 @@ The Minion has unique win conditions:
 |----------|-------------|---------------|----------------|
 | Only Tanner dies, Werewolves exist | Yes | No | **No** (Tanner death blocks WW win) |
 | Tanner + Werewolf both die (tie) | Yes | Yes | No |
-| Tanner dies, no WW in play | Yes | No (someone died) | — |
+| Tanner dies, no WW in play | Yes | No (someone died) | By the Minion's rule |
 | Tanner not eliminated | No | (check other conditions) | (check other conditions) |
 | Doppelganger-as-Tanner dies | Yes (Doppel wins as Tanner) | (check other conditions) | (check other conditions) |
 
 ## Win Condition Evaluation Algorithm
 
 The scenarios above, as code: `evaluate_winner` in `backend/apps/onuw/engine/win_conditions.py`. The Doppelganger card
-carries the copied role whoever holds it at the end; the Tanner is checked first, and a Tanner's death blocks the
-Werewolf win.
+carries the copied role whoever holds it at the end; the Tanner is checked first, and with a Werewolf
+among the players a Tanner's death blocks the Werewolf win.
 
 **Notes:**
 - The Minion is on the Werewolf team. The Minion wins when "Werewolf" is in the winners list.
@@ -219,7 +220,7 @@ The village was misled by stale information — Bob saw Alice as Werewolf, but C
 | No Werewolves in game, only Minion dies | No team wins |
 | Tanner dies with a Werewolf | Both Tanner and Village win |
 | Tanner dies alone, Werewolves survive | **Tanner wins only** — Werewolf team does NOT win |
-| Player disconnects before voting | Vote skipped (not counted) |
+| Player disconnects before voting | A stored pick counts; without one, no vote |
 | Doppelganger-as-Hunter dies | Doppelganger's vote target also dies |
 | Doppelganger-as-Tanner dies | Doppelganger wins as Tanner |
 | Robber stole Werewolf card | Robber is now Werewolf; original holder is Robber |

@@ -22,7 +22,7 @@ from rest_framework import status
 
 from apps.core.models import User
 from apps.core.practice import USERNAME_PREFIX
-from apps.onuw import night_flow, night_window, readiness
+from apps.onuw import night_window, readiness
 from apps.onuw.models import Phase, PlayerRole
 from tests.onuw.pending import seated
 from tests.onuw.stages import staged
@@ -121,8 +121,7 @@ def make_practice(night: Night, name: str) -> None:
 @pytest.fixture
 def looking(make_night) -> Night:
     night = make_night(ROLES, CENTER, card_look_seconds=30, night_wave_seconds=60)
-    with night.committed():
-        night_flow.begin_night(night.game)
+    night.begin()
     night.refresh()
     assert (night.game.phase, night.game.current_wave) == (Phase.NIGHT, 0)
     return night

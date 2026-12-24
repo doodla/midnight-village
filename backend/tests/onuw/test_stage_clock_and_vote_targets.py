@@ -25,7 +25,7 @@ import pytest
 from rest_framework import status
 
 from apps.core.wire import wire_time
-from apps.onuw import night_flow, recovery
+from apps.onuw import recovery
 from apps.onuw.engine.validation import length_ranges
 from apps.onuw.models import Phase
 from tests.onuw.stages import staged
@@ -140,8 +140,7 @@ def iso(moment: datetime) -> str:
 
 
 def deal(night: Night) -> None:
-    with night.committed():
-        night_flow.begin_night(night.game)
+    night.begin()
     night.refresh()
 
 

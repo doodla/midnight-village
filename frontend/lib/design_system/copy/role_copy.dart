@@ -30,7 +30,7 @@ abstract final class RoleCopy {
   static const minionUnseen = Words._("They don't see you.");
   static const minionWins = Words._('With the Werewolves, even if you die.');
   static const minionNoWerewolf = Words._(
-    'No Werewolf player: another dies, not the Tanner.',
+    "No Werewolf player: another dies. The Tanner doesn't count.",
   );
   static const masonNight = Words._('See the other Mason.');
   static const seerNight = Words._("See 1 player's card or 2 center cards.");
