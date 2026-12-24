@@ -42,6 +42,9 @@ its line out.
 ## Press and Ambient (`feel/`)
 
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
+- A button whose tap only the server can answer takes where that tap stands (`PrimaryButton.tap`, `ButtonTap`): on its way it stays down (`Pressable.held`), still,
+  under its own words, and takes no other tap; lost it says "Try again". Never the done form before the answer, never a spinner or a least time.
+  `SentTap` keeps "Try again" up while a lost tap is sent again by itself, so the button never goes up and down.
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.
@@ -81,13 +84,13 @@ its line out.
   `countdown`, `cut_paper`, `cut_title`, `death_mark`, `deck_pile`, `deckle`, `deckle_parts`, `deckled_paper`, `dots`, `drawn`, `end_lantern`, `face_down_card`, `faint_art`, `fanned`, `finger_hold`,
   `fit_line`, `furled_scroll`, `hanging_lantern`, `hold_to_reveal`, `icon_action`, `lantern_pool`, `layered_art`, `mood`, `name_tag`, `night_rail`, `notice`, `nudge`, `one_light`, `panels`,
   `paper_banner`, `paper_card`, `paper_flip`, `paper_grain`, `paper_lantern`, `paper_light`, `paper_mark`, `paper_piece`, `paper_pin`, `paper_scrap`, `paper_seal`, `pending`, `player_row`,
-  `player_token`, `primary_button`, `primary_button_kinds`, `qr_picture`, `role_card`, `role_rules`, `role_sheet_body`, `rule`, `scene_switcher`, `scrap_label`, `screen_frame`, `screen_frame_layout`,
-  `screen_lantern`, `sealed_note`, `secondary_button`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `square_foot`, `story_card`, `tag_chip`, `text_action`,
-  `text_backing`, `tilted_paper`, `torn_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`, `you_tag`
+  `player_token`, `primary_button`, `primary_button_kinds`, `primary_button_words`, `qr_picture`, `role_card`, `role_rules`, `role_sheet_body`, `rule`, `scene_switcher`, `scrap_label`, `screen_frame`,
+  `screen_frame_layout`, `screen_lantern`, `sealed_note`, `secondary_button`, `sent_tap`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `square_foot`, `story_card`,
+  `tag_chip`, `text_action`, `text_backing`, `tilted_paper`, `torn_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`, `you_tag`
 - `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `spoken_pieces`
 - `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
-- `feel/`: `ambient`, `card_flight`, `haptics`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`
+- `feel/`: `ambient`, `card_flight`, `haptics`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_layer`, `press_paint`, `sounds`
 - `layout/`: `space`
 - `skin/`: `art_set`, `card_back`, `card_back_scope`, `dress`, `dress_inventory`, `dress_style`, `elevation`, `end_art`, `game_scopes`, `ground`, `ground_scope`, `mood_palette`, `paper_parts`, `skin`,
   `skin_choice`, `skin_id`, `skin_shape`, `skin_theme`, `skin_tilt`, `skin_type`, `system_bars`, `werewolf_portrait`

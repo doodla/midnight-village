@@ -31,8 +31,9 @@ const fingerFrame = Duration(milliseconds: 16);
 /// The kit's actions, acting: what a player's finger presses on a screen (the
 /// main and secondary buttons, a scrap, an icon or text action, a preset, a
 /// vote's row, a card picked on the night board, a role card on the deck).
-/// A waiting, done or busy button is not acting: a tap on it does nothing.
+/// A waiting, done, busy or held button is not acting: a tap on it does nothing.
 bool isAction(Widget widget) => switch (widget) {
+  PrimaryButton(:final tap) when tap.held => false,
   PrimaryButton(:final phase, :final busy) => switch (phase) {
     ButtonPhase.ready => !busy,
     ButtonPhase.quiet || ButtonPhase.on || ButtonPhase.locked => true,
