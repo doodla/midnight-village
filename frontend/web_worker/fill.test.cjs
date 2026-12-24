@@ -182,7 +182,7 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
     return {
       activate: () => fire('activate', {}),
       say: (data) => fire('message', { data }),
-      open: (name) => fire('fetch', { request: { method: 'GET', url: at(name) } }),
+      open: (name, cache = 'default') => fire('fetch', { request: { method: 'GET', url: at(name), cache } }),
     };
   };
   const kept = () => Object.fromEntries([...(stores.get('flutter-app-cache') ?? [])].map(([url, r]) => [url.slice(ORIGIN.length + 1) || '/', r.text]));
@@ -199,6 +199,17 @@ test('what a first visit loaded is kept, page included, and the network is never
   await w.say({ keep: ['/', 'assets/a.webp', 'assets/b.webp'] });
   assert.deepEqual(p.kept(), { '/': '<html>', 'assets/a.webp': 'a', 'assets/b.webp': 'b' }, 'only what was named, never the whole build');
   assert.deepEqual(p.asked, []);
+});
+
+test("another build's page asks for a plain file held compressed: it gets the held one, unless that has just failed", async () => {
+  const p = phone({ server: { 'main.dart.wasm.br': 'small', 'main.dart.wasm': 'plain', 'canvaskit/a.wasm': 'a' } });
+  const w = p.run(built({ 'main.dart.wasm': 'plain', 'main.dart.wasm.br': 'small', 'canvaskit/a.wasm': 'a' }));
+  await w.activate();
+  await w.open('main.dart.wasm.br');
+  assert.equal((await w.open('main.dart.wasm')).text, 'small');
+  assert.equal((await w.open('canvaskit/a.wasm')).text, 'a');
+  assert.deepEqual(p.asked, ['main.dart.wasm.br', 'canvaskit/a.wasm']);
+  assert.equal((await w.open('main.dart.wasm', 'no-cache')).text, 'plain');
 });
 
 test("a release between the page and its worker: the old build's copy is never kept as the new one's", async () => {

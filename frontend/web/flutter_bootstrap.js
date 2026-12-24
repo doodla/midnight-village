@@ -5,7 +5,9 @@
 // Brotli goes (<name>.br, web_worker/fill.cjs makes one for each name here; vercel.json says
 // what they are): the host's own compression of the plain ones is a quick one, a quarter larger.
 // The phone asks for the small one, and for the plain file when the small one is
-// not there or does not arrive as WebAssembly.
+// not there or does not arrive as WebAssembly (`no-cache` tells our worker not to answer with
+// the small one again). A phone that holds the plain file uses that: it came with the
+// main.dart.mjs the worker gives, and a WebAssembly file runs only with its own.
 var MV_PACKED = ["main.dart.wasm", "canvaskit/skwasm.wasm", "canvaskit/canvaskit.wasm", "canvaskit/chromium/canvaskit.wasm"];
 (function () {
   var ask = window.fetch;
@@ -16,18 +18,28 @@ var MV_PACKED = ["main.dart.wasm", "canvaskit/skwasm.wasm", "canvaskit/canvaskit
       return file === name || file.endsWith('/' + name);
     });
     if (!packed) return ask.apply(window, arguments);
-    return ask(file + '.br').then(function (answer) {
-      if (answer.ok && answer.headers.get('Content-Type') === 'application/wasm') return answer;
-      if (answer.body) answer.body.cancel();
-      return ask(file);
+    return holds(file).then(function (held) {
+      if (held) return ask(file);
+      return ask(file + '.br').then(function (answer) {
+        if (answer.ok && answer.headers.get('Content-Type') === 'application/wasm') return answer;
+        if (answer.body) answer.body.cancel();
+        return ask(file, { cache: 'no-cache' });
+      });
     });
   };
+  async function holds(file) {
+    try {
+      return !!navigator.serviceWorker.controller && !!await caches.match(file, { cacheName: 'flutter-app-cache' });
+    } catch (e) {
+      return false;
+    }
+  }
   WebAssembly.compileStreaming = function (source, options) {
     return Promise.resolve(source).then(function (answer) {
       return compile.call(WebAssembly, answer, options).catch(function (error) {
         if (!answer.url.endsWith('.wasm.br')) throw error;
         console.warn('A compressed file did not arrive as WebAssembly; asking for the plain one.', error);
-        return compile.call(WebAssembly, ask(answer.url.slice(0, -3)), options);
+        return compile.call(WebAssembly, ask(answer.url.slice(0, -3), { cache: 'no-cache' }), options);
       });
     });
   };

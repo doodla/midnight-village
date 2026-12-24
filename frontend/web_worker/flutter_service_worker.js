@@ -4,7 +4,7 @@
 // flutter_service_worker.js), kept since Flutter 3.41 ships one that removes itself
 // (flutter/flutter#156910). web_worker/fill.cjs writes it into each build with that build's files.
 // Changed from Flutter's: the install (what it downloads, `needed`; `no-cache` for `reload`; TEMP
-// emptied first), and `keep`.
+// emptied first), `keep`, and `heldSmall`.
 'use strict';
 const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
@@ -132,7 +132,7 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(caches.open(CACHE_NAME)
     .then((cache) =>  {
-      return cache.match(event.request).then((response) => {
+      return cache.match(event.request).then((response) => response || heldSmall(cache, event.request, key)).then((response) => {
         // Either respond with the cached resource, or perform a fetch and
         // lazily populate the cache only if the resource was successfully fetched.
         return response || fetch(event.request).then((response) => {
@@ -145,6 +145,13 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+// A page of another build than this worker's (a release undone while the new worker is slow to
+// come) may ask for a WebAssembly file by its plain name when this phone holds it compressed: it
+// gets that one, which goes with the main.dart.mjs held here. Not when the page asks past it
+// (`no-cache`, web/flutter_bootstrap.js): the compressed one has just failed it.
+async function heldSmall(cache, request, key) {
+  if (RESOURCES[key + '.br'] && request.cache !== 'no-cache') return cache.match(key + '.br');
+}
 self.addEventListener('message', (event) => {
   // SkipWaiting can be used to immediately activate a waiting service worker.
   // This will also require a page refresh triggered by the main worker.

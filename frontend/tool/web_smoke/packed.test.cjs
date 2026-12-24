@@ -1,6 +1,7 @@
 // The compressed WebAssembly files: web/flutter_bootstrap.js asks for <name>.br in place of each
-// file of its MV_PACKED, and for the plain one when the small one is not there or does not
-// arrive as WebAssembly; web_worker/fill.cjs makes them; vercel.json says what they are.
+// file of its MV_PACKED, and for the plain one when the phone holds it, or when the small one is
+// not there or does not arrive as WebAssembly; web_worker/fill.cjs makes them; vercel.json says
+// what they are.
 // Run by `just web-smoke` before the build; the smoke then loads the real ones.
 'use strict';
 const assert = require('node:assert/strict');
@@ -19,14 +20,16 @@ const PART = PAGE.slice(PAGE.indexOf('var MV_PACKED'), PAGE.indexOf('// The laun
 const SITE = 'https://x.test/';
 
 // The page's part alone, over a host that has [files] (name to body) and says they are [type];
-// a body 'wasm' compiles.
-function page(files, { streams = true, type = 'application/wasm' } = {}) {
+// a body 'wasm' compiles. [held]: what the phone's worker keeps, null for a phone with no worker.
+function page(files, { streams = true, type = 'application/wasm', held = null, noCaches = false } = {}) {
   const asked = [];
+  const pastWorker = [];
   const cancelled = [];
   const window = {
-    fetch: async (file) => {
+    fetch: async (file, init = {}) => {
       const name = String(file).replace(SITE, '');
       asked.push(name);
+      if (init.cache === 'no-cache') pastWorker.push(name);
       return {
         ok: name in files,
         url: SITE + name,
@@ -42,9 +45,16 @@ function page(files, { streams = true, type = 'application/wasm' } = {}) {
       return { compiled: options };
     },
   } : {};
-  vm.runInNewContext(PART, { window, WebAssembly, console: { warn() {} } });
+  const caches = {
+    match: async (file, { cacheName }) => {
+      if (noCaches) throw new Error('SecurityError');
+      return cacheName === 'flutter-app-cache' && held?.includes(file.replace(SITE, '')) ? {} : undefined;
+    },
+  };
+  const navigator = { serviceWorker: { controller: held && {} } };
+  vm.runInNewContext(PART, { window, WebAssembly, caches, navigator, console: { warn() {} } });
   const load = (name, options) => WebAssembly.compileStreaming(window.fetch(name), options);
-  return { window, load, asked, cancelled };
+  return { window, load, asked, cancelled, pastWorker };
 }
 
 test('each file is asked for compressed, by its short name or its whole address, and once', async () => {
@@ -59,9 +69,24 @@ test('each file is asked for compressed, by its short name or its whole address,
 
 test('one that is not there, or does not arrive as WebAssembly, gives way to the plain one', async () => {
   for (const small of [{}, { 'main.dart.wasm.br': 'still brotli' }]) {
-    const { load, asked } = page({ ...small, 'main.dart.wasm': 'wasm' });
+    const { load, asked, pastWorker } = page({ ...small, 'main.dart.wasm': 'wasm' });
     assert.deepEqual(await load('main.dart.wasm', 'builtins'), { compiled: 'builtins' });
     assert.deepEqual(asked, ['main.dart.wasm.br', 'main.dart.wasm']);
+    assert.deepEqual(pastWorker, ['main.dart.wasm'], 'else our worker would answer with the small one it holds');
+  }
+});
+
+test('a phone that holds the plain file uses it: the old worker beside a new page, an engine left as it was', async () => {
+  const files = { 'main.dart.wasm.br': 'wasm', 'main.dart.wasm': 'wasm' };
+  for (const file of ['main.dart.wasm', `${SITE}main.dart.wasm`]) {
+    const { load, asked, pastWorker } = page(files, { held: ['main.dart.wasm'] });
+    await load(file);
+    assert.deepEqual([asked, pastWorker], [['main.dart.wasm'], []]);
+  }
+  for (const phone of [{ held: ['main.dart.wasm.br'] }, { held: [] }, { held: ['main.dart.wasm'], noCaches: true }]) {
+    const { load, asked } = page(files, phone);
+    await load('main.dart.wasm');
+    assert.deepEqual(asked, ['main.dart.wasm.br']);
   }
 });
 
