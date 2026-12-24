@@ -24,6 +24,7 @@ Future<void> _pump(
   int friends = 5,
   List<HouseLight>? homes,
   Size size = const Size(360, 640),
+  Key? key,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -33,6 +34,7 @@ Future<void> _pump(
     SizedBox.fromSize(
       size: size,
       child: SkyStage(
+        key: key,
         clock: clock,
         turn: turn,
         homes: homes ?? List.filled(friends, HouseLight.lit),
@@ -78,6 +80,7 @@ void main() {
           SkyTurn.nightfall,
           friends: friends,
           size: size,
+          key: UniqueKey(),
         );
         final houses = [
           for (final house in _pictures('house_').evaluate())
@@ -113,6 +116,7 @@ void main() {
           AlwaysStoppedAnimation(end),
           turn,
           friends: friends,
+          key: UniqueKey(),
         );
         final last = turn == SkyTurn.dawn ? 1.0 : 0.0;
         expect(_lights(tester), List.filled(friends, last));
@@ -139,6 +143,21 @@ void main() {
       tester.getCenter(_pictures('ember')).dx,
       closeTo(tester.getCenter(houses.at(1)).dx, 2),
     );
+  });
+
+  testWidgets('news that lands while the street is on screen moves no window '
+      'and no house; the next change has it', (tester) async {
+    final clock = AnimationController(vsync: tester)..value = 0.5;
+    addTearDown(clock.dispose);
+    await _pump(tester, clock, SkyTurn.dawn, friends: 3);
+    const later = [HouseLight.lit, HouseLight.out, HouseLight.lit];
+    await _pump(tester, clock, SkyTurn.dawn, homes: [...later, later.first]);
+    expect(_pictures('house_'), findsNWidgets(3));
+    expect(_pictures('light_'), findsNWidgets(3));
+    final next = AnimationController(vsync: tester)..value = 0.5;
+    addTearDown(next.dispose);
+    await _pump(tester, next, SkyTurn.dawn, homes: later);
+    expect(_pictures('light_'), findsNWidgets(2));
   });
 
   testWidgets('a light that is not changing repaints nothing', (tester) async {
