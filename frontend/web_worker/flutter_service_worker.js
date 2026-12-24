@@ -20,7 +20,7 @@ const CORE = $$CORE_LIST;
 // deploy waits for, leaves the other's code out. Not known: both. Code left out and asked for
 // after all is fetched and kept then, as any file below.
 const RAN_BUILD = 'mv-ran-build';
-const WASM_CODE = ['main.dart.wasm', 'main.dart.mjs'];
+const WASM_CODE = ['main.dart.wasm.br', 'main.dart.wasm', 'main.dart.mjs'];
 const JS_CODE = ['main.dart.js'];
 async function needed() {
   let ran;
@@ -28,7 +28,7 @@ async function needed() {
     ran = await (await caches.match('/' + RAN_BUILD, {cacheName: RAN_BUILD})).text();
   } catch (e) {}
   const other = ran === 'js' ? WASM_CODE
-    : ran === 'wasm' && WASM_CODE.every((file) => CORE.includes(file)) ? JS_CODE : [];
+    : ran === 'wasm' && CORE.includes('main.dart.mjs') ? JS_CODE : [];
   return CORE.filter((file) => !other.includes(file));
 }
 

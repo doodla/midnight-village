@@ -27,6 +27,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
 const { chromium } = require('playwright');
 
 // The commits of the deploys. The build under test was made with
@@ -45,7 +46,9 @@ const CODE = ['main.dart.js', 'main.dart.mjs', 'main.dart.wasm'];
 const SCRIPTS = ['main.dart.js', 'main.dart.mjs'];
 // A picture and a font a first visit loads, which B changes, and the drawing engine, which it does not.
 const CHANGED = ['assets/assets/skins/shadow_paper/scenes/street_door.webp', 'assets/assets/fonts/gloock/Gloock-Regular.ttf'];
-const engine = '/canvaskit/skwasm.wasm';
+const engine = '/canvaskit/skwasm.wasm.br';
+// The phone asks for a WebAssembly file by its compressed copy (packed.test.cjs); the rows below name the file.
+const unpacked = (name) => name.replace(/\.wasm\.br$/, '.wasm');
 for (const name of CODE) {
   if (!fs.existsSync(path.join(build, name))) {
     console.error(`web-smoke: no ${name} in ${build} (a --wasm build: tool/web_smoke/run.sh)`);
@@ -90,6 +93,10 @@ function deploy(name, version, commit, appCommit = commit, changed = []) {
     if (changed.includes(code)) fs.appendFileSync(file, '\n');
     const key = code.replace(/\./g, '\\.');
     text = text.replace(new RegExp(`"${key}": "[0-9a-f]+"`), `"${code}": "${md5(file)}"`);
+    const small = `${file}.br`;
+    if (!fs.existsSync(small)) continue;
+    fs.writeFileSync(small, zlib.brotliCompressSync(fs.readFileSync(file), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } }));
+    text = text.replace(new RegExp(`"${key}\\.br": "[0-9a-f]+"`), `"${code}.br": "${md5(small)}"`);
   }
   fs.writeFileSync(path.join(dir, 'commit.txt'), `${commit}\n`);
   const index = path.join(dir, 'index.html');
@@ -175,8 +182,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(304, headers);
     return res.end();
   }
-  if (CODE.includes(url.slice(1))) sent.push(url.slice(1));
-  res.writeHead(200, { ...headers, 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+  if (CODE.includes(unpacked(url.slice(1)))) sent.push(unpacked(url.slice(1)));
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', ...headers });
   res.end(body);
 });
 
@@ -224,12 +231,13 @@ async function open(context, url, label) {
           ? 'skwasm on its own thread' : skwasm ? 'skwasm' : 'unknown',
     };
   });
-  const code = ['main.dart.wasm', 'main.dart.mjs', 'main.dart.js'].filter((f) => fetched.includes(`/${f}`));
+  const code = ['main.dart.wasm', 'main.dart.mjs', 'main.dart.js'].filter((f) => fetched.map(unpacked).includes(`/${f}`));
+  const uncompressed = fetched.filter((f) => f.endsWith('.wasm'));
   if (process.env.WEB_SMOKE_DEBUG) console.log(JSON.stringify(state), logs.join(' | '));
   console.log(`     ${label}: ${painted ? `first frame in ${Date.now() - started} ms` : 'no first frame'}, ` +
     `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}, ` +
     `code [${code.join(', ')}]`);
-  return { page, painted, errors, navigations, code, ...state };
+  return { page, painted, errors, navigations, code, uncompressed, ...state };
 }
 
 // The default app: WebAssembly drawing on its own thread, which needs the page
@@ -240,6 +248,7 @@ function onItsThread(seen, what) {
   check(!seen.startFailed, `${what} reports no failed WebAssembly start`);
   check(seen.code.includes('main.dart.wasm') && !seen.code.includes('main.dart.js'),
     `${what} runs the WebAssembly build, never the JavaScript one (${seen.code.join(', ')})`);
+  check(seen.uncompressed.length === 0, `${what} asks for its WebAssembly compressed (${seen.uncompressed.join(', ')})`);
 }
 
 // The tab comes back to the foreground: what Flutter turns into the app's

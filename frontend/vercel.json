@@ -20,6 +20,13 @@
       "headers": [{ "key": "Content-Type", "value": "application/json" }]
     },
     {
+      "source": "/(.*)\\.wasm\\.br",
+      "headers": [
+        { "key": "Content-Type", "value": "application/wasm" },
+        { "key": "Content-Encoding", "value": "br" }
+      ]
+    },
+    {
       "source": "/((?!assets/|canvaskit/|icons/|zxing/).*)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },

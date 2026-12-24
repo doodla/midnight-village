@@ -1,6 +1,38 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
+// The WebAssembly files, a first visit's biggest, are also in the build compressed as far as
+// Brotli goes (<name>.br, web_worker/fill.cjs makes one for each name here; vercel.json says
+// what they are): the host's own compression of the plain ones is a quick one, a quarter larger.
+// The phone asks for the small one, and for the plain file when the small one is
+// not there or does not arrive as WebAssembly.
+var MV_PACKED = ["main.dart.wasm", "canvaskit/skwasm.wasm", "canvaskit/canvaskit.wasm", "canvaskit/chromium/canvaskit.wasm"];
+(function () {
+  var ask = window.fetch;
+  var compile = WebAssembly.compileStreaming;
+  if (!compile) return;
+  window.fetch = function (file) {
+    var packed = typeof file === 'string' && MV_PACKED.some(function (name) {
+      return file === name || file.endsWith('/' + name);
+    });
+    if (!packed) return ask.apply(window, arguments);
+    return ask(file + '.br').then(function (answer) {
+      if (answer.ok && answer.headers.get('Content-Type') === 'application/wasm') return answer;
+      if (answer.body) answer.body.cancel();
+      return ask(file);
+    });
+  };
+  WebAssembly.compileStreaming = function (source, options) {
+    return Promise.resolve(source).then(function (answer) {
+      return compile.call(WebAssembly, answer, options).catch(function (error) {
+        if (!answer.url.endsWith('.wasm.br')) throw error;
+        console.warn('A compressed file did not arrive as WebAssembly; asking for the plain one.', error);
+        return compile.call(WebAssembly, ask(answer.url.slice(0, -3)), options);
+      });
+    });
+  };
+})();
+
 // The launch mark in index.html stays under Flutter's view until the app's
 // first frame is painted, then goes (nothing is waited for).
 window.addEventListener('flutter-first-frame', function () {

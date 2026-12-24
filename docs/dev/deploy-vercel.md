@@ -153,6 +153,10 @@ of instances: good enough for its job, and no shared store is needed.
 * **Removing or renaming a file the app draws, and a new build reaching an open tab** (owner: reload only when nobody
   waits): `frontend/docs/app-rules.md`, "An app left open". The installed Android app never reloads; it only talks to
   a newer server, which is one more reason every server change is deploy-safe.
+* **The WebAssembly files are compressed in the build**: Vercel compresses quickly (about Brotli 3), so
+  `fill.cjs` also writes `<name>.br` at the highest level beside each file named in `MV_PACKED`
+  (`frontend/web/flutter_bootstrap.js`), `frontend/vercel.json` says what a `.wasm.br` is, and the page asks for that one
+  and for the plain file when it does not arrive as WebAssembly. A new big `.wasm` a first visit loads goes on that list.
 * **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the

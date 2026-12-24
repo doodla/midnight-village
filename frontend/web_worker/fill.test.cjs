@@ -105,6 +105,12 @@ test('an install downloads the code of the build this phone runs, never the othe
   assert.deepEqual(await codeOf(both(), { ran: 'js' }), ['main.dart.js']);
 });
 
+test('a build with its WebAssembly compressed: the install downloads the small file only', async () => {
+  const text = worker(build({ 'main.dart.wasm': 'w', 'main.dart.wasm.br': 'b', 'main.dart.mjs': 'm' }));
+  assert.deepEqual(await codeOf(text, { ran: 'wasm' }), ['main.dart.wasm.br', 'main.dart.mjs']);
+  assert.deepEqual(await codeOf(text, { ran: 'js' }), ['main.dart.js']);
+});
+
 test('a phone whose build is not known gets both', async () => {
   const all = ['main.dart.js', 'main.dart.wasm', 'main.dart.mjs'];
   assert.deepEqual(await codeOf(both()), all);

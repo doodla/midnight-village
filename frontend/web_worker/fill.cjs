@@ -1,12 +1,15 @@
 // Writes our service worker (web_worker/flutter_service_worker.js) into a finished web
 // build, over the one Flutter writes, filled as Flutter 3.38 filled it: every file of the
-// build with its md5, and the files a first visit needs. Run after each `flutter build web`
+// build with its md5, and the files a first visit needs. Before it, the compressed copies of the
+// files the page asks for compressed. Run after each `flutter build web`
 // that is served (tool/vercel_build.sh, tool/web_smoke/run.sh).
 // usage: node web_worker/fill.cjs <build/web>
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { promisify } = require('util');
+const zlib = require('zlib');
 
 const WORKER = 'flutter_service_worker.js';
 const TEMPLATE = path.join(__dirname, WORKER);
@@ -19,6 +22,22 @@ function files(dir, base = dir) {
     if (entry.name.startsWith('.')) return [];
     return [path.relative(base, full).split(path.sep).join('/')];
   });
+}
+
+// The page asks for these files compressed (web/flutter_bootstrap.js, `MV_PACKED`).
+function packed(build) {
+  const page = fs.readFileSync(path.join(build, 'index.html'), 'utf8');
+  const names = /var MV_PACKED = (\[.*?\]);/s.exec(page);
+  return names ? JSON.parse(names[1]) : [];
+}
+
+async function pack(build) {
+  const { BROTLI_PARAM_QUALITY, BROTLI_PARAM_LGWIN, BROTLI_MAX_QUALITY, BROTLI_MAX_WINDOW_BITS } = zlib.constants;
+  const params = { [BROTLI_PARAM_QUALITY]: BROTLI_MAX_QUALITY, [BROTLI_PARAM_LGWIN]: BROTLI_MAX_WINDOW_BITS };
+  await Promise.all(packed(build).map((name) => path.join(build, name)).filter(fs.existsSync).map(async (file) => {
+    const small = await promisify(zlib.brotliCompress)(fs.readFileSync(file), { params });
+    fs.writeFileSync(`${file}.br`, small);
+  }));
 }
 
 function worker(build, template = fs.readFileSync(TEMPLATE, 'utf8')) {
@@ -37,7 +56,8 @@ function worker(build, template = fs.readFileSync(TEMPLATE, 'utf8')) {
   }
   const core = [
     'main.dart.js',
-    ...('main.dart.wasm' in resources ? ['main.dart.wasm', 'main.dart.mjs'] : []),
+    ...('main.dart.wasm' in resources
+      ? ['main.dart.wasm.br' in resources ? 'main.dart.wasm.br' : 'main.dart.wasm', 'main.dart.mjs'] : []),
     'index.html',
     'flutter_bootstrap.js',
     ...['assets/AssetManifest.bin.json', 'assets/FontManifest.json'].filter((f) => f in resources),
@@ -54,7 +74,7 @@ if (require.main === module) {
     console.error('usage: node web_worker/fill.cjs <build/web>');
     process.exit(2);
   }
-  fs.writeFileSync(path.join(build, WORKER), worker(build));
+  pack(build).then(() => fs.writeFileSync(path.join(build, WORKER), worker(build)));
 }
 
-module.exports = { worker };
+module.exports = { pack, worker };

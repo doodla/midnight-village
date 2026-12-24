@@ -50,7 +50,7 @@ function engineThrows() {
 }
 
 const ISOLATION = ['Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy'];
-const WASM_ONLY = ['main.dart.wasm', 'main.dart.mjs'];
+const WASM_ONLY = ['main.dart.wasm', 'main.dart.wasm.br', 'main.dart.mjs'];
 
 // A deploy made into main's: its page names only the JavaScript build, the WebAssembly
 // files are gone from the folder and from its service worker's lists (what it caches
@@ -77,7 +77,7 @@ function asMain(dir) {
       `const CORE = ${JSON.stringify(JSON.parse(json).filter((n) => !WASM_ONLY.includes(n)))};`);
   if (WASM_ONLY.some((n) => text.includes(`"${n}"`))) throw new Error('web-smoke: the worker still lists the WebAssembly build');
   fs.writeFileSync(worker, text);
-  for (const name of WASM_ONLY) fs.rmSync(path.join(dir, name));
+  for (const name of WASM_ONLY) fs.rmSync(path.join(dir, name), { force: true });
 }
 
 async function workerActive(page) {
@@ -95,6 +95,7 @@ async function rows({ browser, url, open, check, onItsThread, codeSent, deployed
     check(!seen.startFailed, `${what} reports no failed WebAssembly start: the loader chose JavaScript`);
     check(seen.code.includes('main.dart.js') && !seen.code.includes('main.dart.wasm'),
       `${what} runs the JavaScript build, the WebAssembly one never fetched (${seen.code.join(', ')})`);
+    check(seen.uncompressed.length === 0, `${what} asks for CanvasKit compressed (${seen.uncompressed.join(', ')})`);
   };
 
   // 8. A browser that cannot run the WebAssembly build: the JavaScript one, by Flutter's
@@ -131,7 +132,8 @@ async function rows({ browser, url, open, check, onItsThread, codeSent, deployed
       `${what} flags the failed start for the field summary (${seen.startFailed}, isolated ${seen.isolated})`);
   };
   const broken = await browser.newContext({ serviceWorkers: 'block' });
-  await broken.route('**/main.dart.wasm', (r) =>
+  const wasm = /\/main\.dart\.wasm(\.br)?$/;
+  await broken.route(wasm, (r) =>
     r.fulfill({ status: 200, contentType: 'application/wasm', body: Buffer.from('\0asm broken') }));
   const failed = await open(broken, url, '/ with its WebAssembly build broken');
   fellBack(failed, '/ with its WebAssembly build broken');
@@ -142,7 +144,7 @@ async function rows({ browser, url, open, check, onItsThread, codeSent, deployed
   check(!again.code.includes('main.dart.wasm'),
     `the next open of that build does not fetch main.dart.wasm (${again.code.join(', ')})`);
   await again.page.close();
-  await broken.unroute('**/main.dart.wasm');
+  await broken.unroute(wasm);
   deployed('A');
   const next = await open(broken, url, 'the next deploy after a remembered failure');
   onItsThread(next, 'the next deploy after a remembered failure');
