@@ -42,6 +42,10 @@ GONE_TOLD = "gone"
 # that has not opened its socket. A real drop has another stamp, so it never matches.
 ONLY_READ = "read"
 
+# ``PlayerRole.asked[LEFT]``: ``[disconnected_at, when the phone left]`` of a drop whose
+# grace period was started again (``wait_again``).
+LEFT = "left"
+
 # Who a grace timer is for when it is not one dropped player: the people who have not
 # opened the game and whose phone was away from the table at the deal, or was there:
 # at the table is a socket on the lobby or on any game of it (``presence.at_the_table``).
@@ -79,10 +83,34 @@ def heard_lately(pr: PlayerRole, now: datetime) -> bool:
     )
 
 
+def left_at(pr: PlayerRole) -> datetime | None:
+    """When the player's phone left, however often a talk has waited for it again."""
+    stamp = pr.disconnected_at
+    again, left = pr.asked.get(LEFT, (None, None))
+    if stamp is None or again != stamp.isoformat():
+        return stamp
+    return datetime.fromisoformat(left)
+
+
+def wait_again(pr: PlayerRole, now: datetime) -> None:
+    """Set on ``pr`` that its grace period starts again now. ``asked`` goes on saying
+    what the stamp is: that of a phone that only reads, or of a drop, and since when."""
+    left = left_at(pr)
+    if left is None:
+        return
+    mark = (
+        {ONLY_READ: now.isoformat()}
+        if _only_read(pr)
+        else {LEFT: [now.isoformat(), left.isoformat()]}
+    )
+    pr.asked = {**pr.asked, **mark}
+    pr.disconnected_at = now
+
+
 def note_life(game: Game, pr: PlayerRole) -> list[str]:
-    """A phone with no socket yet was heard (a read, a tap): set on ``pr`` when it
-    counts as away if nothing more is heard, and return the fields to save (none when
-    there is nothing to write).
+    """A phone with no socket yet was heard (a read, or a tap every player makes): set
+    on ``pr`` when it counts as away if nothing more is heard, and return the fields to
+    save (none when there is nothing to write).
 
     A read counts as a socket's beat does: silent for the stale timeout, it is away,
     and its grace period starts. Written at most once a beat, so a beat is added: no
@@ -210,6 +238,16 @@ def seconds_away(game: Game, stamp: datetime, now: Any) -> float:
         # drops in a game gets before its grace period starts.
         away -= presence.stale_seconds()
     return away
+
+
+def grace_is_over(game: Game, stamp: datetime | None) -> bool:
+    """Whether a phone with this ``disconnected_at`` had stopped being waited for."""
+    grace = _grace_seconds(game)
+    return (
+        stamp is not None
+        and grace > 0
+        and seconds_away(game, stamp, timezone.now()) >= grace
+    )
 
 
 def _seconds_disconnected(game: Game, pr: PlayerRole, now: Any) -> float | None:

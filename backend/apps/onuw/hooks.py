@@ -61,11 +61,12 @@ class OnuwHooks(GameHooks):
         # Not the stamps of phones that never opened a socket on the game: they are no
         # sign the person left the table, whose lobby socket is what says so.
         return {
-            pr.user_id: pr.disconnected_at
+            pr.user_id: left
             for pr in PlayerRole.objects.filter(
                 game=game, disconnected_at__isnull=False
             )
-            if pr.disconnected_at is not None and not readiness._no_socket_yet(game, pr)
+            if (left := readiness.left_at(pr))
+            and not readiness._no_socket_yet(game, pr)
         }
 
     def newest_game_finished(self, lobby) -> bool:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -21,10 +22,11 @@ from django.utils import timezone
 
 import pytest
 
-from apps.core import games
+from apps.core import games, host
 from apps.onuw import game_presence, readiness, repair
+from apps.onuw.engine.roles import ROLE_REGISTRY
 from apps.onuw.models import Phase, PlayerRole
-from tests.onuw.test_never_opened import GRACE, PEOPLE, SETTINGS, STAGES, Table
+from tests.onuw.test_never_opened import CENTER, GRACE, PEOPLE, SETTINGS, STAGES, Table
 
 pytestmark = pytest.mark.integration
 
@@ -88,7 +90,7 @@ class Slow(Table):
 
 @pytest.fixture
 def table(db, django_capture_on_commit_callbacks) -> Any:
-    def make(stage: str = "talk", **settings: Any) -> Slow:
+    def make(stage: str = "talk", cards: tuple[str, ...] = (), **settings: Any) -> Slow:
         """No clock anywhere but the look's backstop, which never runs out here."""
         untimed = {
             "night_wave_seconds": 0,
@@ -101,7 +103,7 @@ def table(db, django_capture_on_commit_callbacks) -> Any:
             list(PEOPLE),
             {**SETTINGS, **untimed, **settings},
         )
-        t.dealt()
+        t.dealt(*cards[:4], center=list(cards[4:]) or CENTER)
         return t
 
     return make
@@ -164,7 +166,7 @@ class TestAPhoneThatReadOnceAndDied:
         t.passes(READER_GONE + BEAT)
         assert t.stage()[0] == Phase.VOTING
 
-    @pytest.mark.parametrize("stage", ["night", "talk", "vote"])
+    @pytest.mark.parametrize("stage", ["talk", "vote"])
     def test_a_tap_is_a_sign_of_life_as_a_read_is(self, table: Any, stage: str) -> None:
         t = table(stage)
         t.open("ana", "ben")
@@ -173,13 +175,11 @@ class TestAPhoneThatReadOnceAndDied:
         t.passes(STALE + GRACE)
 
         url, said = {
-            "night": ("night-action", {"action_type": "choose", "picks": []}),
             "talk": ("ready", {"ready": True}),
             "vote": ("vote", {"target_player_id": t.people["ana"].id, "lock": True}),
         }[stage]
-        extra = {"chosen": 0} if stage == "night" else {}
-        sent = t.post("dov", t.url(url), {**said, **extra, "stage": name})
-        assert sent.status_code in (200, 201), sent.data
+        sent = t.post("dov", t.url(url), {**said, "stage": name})
+        assert sent.status_code == 200, sent.data
         t.passes(STALE + GRACE)
 
         dov = t.row("dov")
@@ -268,6 +268,173 @@ class TestAPhoneThatReadOnceAndDied:
 
         assert t.row("dov").disconnected_at == dropped_at
 
+    def test_a_timer_that_finds_it_reading_is_not_planned_again(
+        self, table: Any
+    ) -> None:
+        t = table("vote")
+        t.open(*HERE)
+        t.me("dov")
+        reach(t, "vote")
+        t.everyone_else("vote")
+        own = f"{t.gid}:grace:{t.dov}"
+        assert own in t.armed, "the opening vote times everyone away"
+
+        t.passes(600, reads="dov")
+        assert t.fired.count(own) == 1
+        assert t.stage()[0] == Phase.VOTING
+
+        t.passes(READER_GONE)
+        assert t.fired.count(own) == 2
+        assert t.stage()[0] == Phase.RESULTS
+
+    def test_a_read_that_crosses_a_tap_keeps_the_tap(self, table: Any) -> None:
+        t = table()
+        reach(t, "talk")
+        name = t.me("dov")["stage"]
+        as_the_read_saw_it = t.row("dov")
+        t.post("dov", t.url("ready"), {"ready": True, "stage": name, "asked": 7})
+        assert t.row("dov").disconnected_at == as_the_read_saw_it.disconnected_at
+
+        later = timezone.now() + timedelta(seconds=BEAT + 1)
+        with t.committed(), patch.object(timezone, "now", return_value=later):
+            game_presence.opened_by_reading(t.refresh(), as_the_read_saw_it)
+
+        dov = t.row("dov")
+        assert dov.disconnected_at != t.row("ana").disconnected_at
+        assert readiness.heard_lately(dov, later)
+        assert dov.asked["ready"] == [name, 7]
+
+
+class TestWhenTheTableIsToldTellsNoCard:
+    def told_at(self, table: Any, held: str) -> tuple[bool, int]:
+        """Whether dov, dealt ``held``, had a choice to send; and when the table was
+        told he is gone. He reads at 0 and 10 s, sends it at 15 s, and is not heard
+        again; the talk opens at 20 s."""
+        waits = "Seer" if held == "Robber" else "Robber"
+        rest = ["Villager", "Villager", "Werewolf", "Werewolf", "Tanner", "Hunter"]
+        if held in rest:
+            rest.remove(held)
+        if held == "Mason":
+            rest[0] = "Mason"  # a pair, or none
+        t = table("night", (waits, *rest[:2], held, *rest[2:5]))
+        t.open(*HERE)
+        t.me("dov")
+        t.passes(10)
+        me = t.me("dov")
+        t.passes(STEP)
+        prompt = me["action_prompt"]
+        if prompt["chooses_left"]:
+            sent = t.post(
+                "dov",
+                t.url("night-action"),
+                {
+                    "action_type": "choose",
+                    "picks": [],
+                    "chosen": prompt["chosen"],
+                    "stage": me["stage"],
+                },
+            )
+            assert sent.status_code in (200, 201), sent.data
+        t.passes(STEP)
+        t.at("talk")
+        while not any(t.dov in told["gone"] for told in t.told()):
+            assert t.clock < 300
+            t.passes(STEP)
+        return bool(prompt["chooses_left"]), t.clock
+
+    def test_it_is_the_same_moment_whatever_card_the_phone_holds(
+        self, table: Any
+    ) -> None:
+        """Only some cards have a choice to send, so sending it says nothing."""
+        told = {held: self.told_at(table, held) for held in ROLE_REGISTRY}
+
+        assert {chose for chose, _ in told.values()} == {True, False}
+        assert len({clock for _, clock in told.values()}) == 1, told
+
+
+class TestAPickByAPlayerWhoWasGone:
+    def gone_from_the_vote(self, table: Any) -> tuple[Slow, str]:
+        t = table("vote")
+        t.open(*HERE)
+        reach(t, "vote")
+        name = t.me("dov")["stage"]
+        t.passes(READER_GONE + STEP)
+        assert t.gone() == [t.dov]
+        t.recorder.events.clear()
+        return t, name
+
+    def vote_by_dov(self, t: Slow, name: str, target: str, *, lock: bool) -> None:
+        said = {"target_player_id": t.people[target].id, "lock": lock, "stage": name}
+        sent = t.post("dov", t.url("vote"), said)
+        assert sent.status_code == 200, sent.data
+
+    @pytest.mark.parametrize("how", ["a pick", "a read"])
+    def test_the_table_is_told_they_are_back_and_nothing_else(
+        self, table: Any, how: str
+    ) -> None:
+        t, name = self.gone_from_the_vote(table)
+
+        if how == "a pick":
+            self.vote_by_dov(t, name, "ana", lock=False)
+        else:
+            t.me("dov")
+
+        assert t.recorder.events == [
+            (
+                f"game_{t.gid}",
+                {
+                    "type": "progress",
+                    "stage": "vote",
+                    "done": 0,
+                    "needed": 4,
+                    "pending": [t.people[n].id for n in PEOPLE],
+                    "gone": [],
+                },
+            )
+        ]
+
+    def test_the_next_pick_tells_nothing(self, table: Any) -> None:
+        t, name = self.gone_from_the_vote(table)
+        self.vote_by_dov(t, name, "ana", lock=False)
+        t.recorder.events.clear()
+
+        t.passes(BEAT + STEP)
+        self.vote_by_dov(t, name, "ben", lock=False)
+
+        assert t.recorder.events == []
+
+    def test_a_changed_vote_tells_it_too(self, table: Any) -> None:
+        t = table("vote")
+        t.open(*HERE)
+        reach(t, "vote")
+        name = t.me("dov")["stage"]
+        self.vote_by_dov(t, name, "ana", lock=True)
+        t.passes(READER_GONE + STEP)
+        assert t.told()[-1]["gone"] == [t.dov]
+        t.recorder.events.clear()
+
+        self.vote_by_dov(t, name, "ben", lock=True)
+
+        assert [(told["done"], told["gone"]) for told in t.told()] == [(1, [])]
+
+    def test_a_pick_does_not_bring_back_a_phone_whose_socket_dropped(
+        self, table: Any
+    ) -> None:
+        """Its socket does, as before: the count is the same, so nothing is told."""
+        t = table("vote")
+        t.open(*PEOPLE)
+        reach(t, "vote")
+        name = t.me("dov")["stage"]
+        t.drop("dov")
+        t.passes(GRACE + STEP)
+        assert t.gone() == [t.dov]
+        t.recorder.events.clear()
+
+        self.vote_by_dov(t, name, "ana", lock=False)
+
+        assert t.gone() == [t.dov]
+        assert t.recorder.events == []
+
 
 class TestAPhoneThatIsHereAndHasNotAnswered:
     """Its player is still thinking, or their tap was lost: the server cannot tell."""
@@ -327,9 +494,9 @@ class TestAPhoneThatIsHereAndHasNotAnswered:
 
 
 class TestATableThatComesBack:
-    def slept(self, table: Any, *ready: str) -> Slow:
+    def slept(self, table: Any, *ready: str, **settings: Any) -> Slow:
         """Every phone is gone from the talk; ``ready`` had tapped Ready."""
-        t = table()
+        t = table(**settings)
         t.open(*PEOPLE)
         reach(t, "talk")
         for name in ready:
@@ -351,6 +518,15 @@ class TestATableThatComesBack:
         assert t.stage()[0] == Phase.DISCUSSION, "dov had no time to come back"
 
         t.passes(2 * STEP)
+        assert t.stage()[0] == Phase.VOTING
+
+    def test_a_grace_period_shorter_than_a_beat_is_kept_to(self, table: Any) -> None:
+        t = self.slept(table, *HERE, disconnect_grace_seconds=STEP)
+        t.open(*HERE)
+        assert t.stage()[0] == Phase.DISCUSSION
+
+        t.passes(STEP)
+
         assert t.stage()[0] == Phase.VOTING
 
     def test_a_friend_seconds_behind_goes_on_talking(self, table: Any) -> None:
@@ -409,6 +585,63 @@ class TestATableThatComesBack:
         assert t.told()[-1]["pending"] == [t.dov]
         t.passes(100)
         assert t.stage()[0] == Phase.DISCUSSION
+
+    def only_read(self, table: Any, *readers: str) -> Slow:
+        """``slept`` with ``HERE`` ready, and no socket ever opened by ``readers``."""
+        t = table()
+        t.open(*(name for name in PEOPLE if name not in readers))
+        for name in readers:
+            t.me(name)
+        reach(t, "talk")
+        for name in HERE:
+            t.ready(name)
+        t.passes(STALE + BEAT)
+        for name in PEOPLE:
+            t.drop(name)
+        t.passes(GRACE + STEP)
+        assert t.stage()[0] == Phase.DISCUSSION
+        assert len(t.gone()) == len(PEOPLE)
+        t.recorder.events.clear()
+        return t
+
+    @pytest.mark.parametrize("readers", [("dov",), ("ana",), PEOPLE])
+    def test_a_friend_whose_phone_only_reads_is_waited_for_as_well(
+        self, table: Any, readers: tuple[str, ...]
+    ) -> None:
+        t = self.only_read(table, *readers)
+        t.me("ana") if "ana" in readers else t.open("ana")
+        t.passes(STEP)
+        assert t.stage()[0] == Phase.DISCUSSION, "dov is five seconds behind"
+
+        t.me("dov") if "dov" in readers else t.open("dov")
+        t.passes(200, reads="dov")
+
+        assert t.stage()[0] == Phase.DISCUSSION
+        assert t.dov not in t.told()[-1]["gone"]
+
+    @pytest.mark.parametrize("readers", [("dov",), ("ana",), PEOPLE])
+    def test_a_talk_does_not_wait_for_good_for_one_that_only_read(
+        self, table: Any, readers: tuple[str, ...]
+    ) -> None:
+        t = self.only_read(table, *readers)
+        t.me("ana") if "ana" in readers else t.open("ana")
+
+        t.passes(GRACE + BEAT)
+
+        assert t.stage()[0] == Phase.VOTING
+
+    def test_waiting_again_does_not_put_off_a_new_host(self, table: Any) -> None:
+        """The owner has been away the whole time, however often a talk waits."""
+        t = self.slept(table, *HERE)
+        owner = t.people["ana"].id
+        for name, slept in (("ben", 60), ("cleo", 90)):
+            t.open(name)
+            assert t.stage()[0] == Phase.DISCUSSION
+            assert owner not in t.gone(), "waited for again"
+            away = host._Presence(t.lobby_row).away_seconds(owner, timezone.now())
+            assert away is not None and slept <= away < slept + 1
+            t.drop(name)
+            t.passes(30)
 
 
 class TestAGraceTimerLostInTheTalk:

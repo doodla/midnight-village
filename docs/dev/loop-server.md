@@ -44,3 +44,6 @@ happen; "read" is from the code only. Ranked again after round 6; round 8 took o
    the database's (`register_connection`, `opened_by_reading`). Read; small.
 9. **A server that is stopping has little time to tidy up after many connected phones.** What is left is noticed after
    40 s. Read.
+10. **A Doppelganger whose phone has no socket may be told gone up to 15 s later than another card.** Her phone alone reads
+   the game after its choice in window 1, and a read is a sign of life. Read; it takes a phone whose socket never opened
+   and that goes dark in that window. Idea: the answer to a choose carries the next prompt, so no phone reads after it.
