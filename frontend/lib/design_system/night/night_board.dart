@@ -34,6 +34,7 @@ import '../teach/teach_once.dart';
 import '../teach/teaching_hold.dart';
 import 'board_layout.dart';
 import 'choose_prompt.dart';
+import 'night_card.dart';
 import 'night_pick.dart';
 import 'own_night_card.dart';
 
@@ -86,6 +87,7 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.onChoose,
     this.choose = ChooseState.none,
     this.onKeep,
+    this.link,
     this.dress,
   });
 
@@ -127,6 +129,10 @@ class NightBoard extends ConsumerStatefulWidget {
   /// Told what the board has to stay up for when the table moves on
   /// ([BoardKeep]); the caller keeps it on its turn for that.
   final ValueChanged<BoardKeep>? onKeep;
+
+  /// Where its open card is, and whether the talk has taken it over: this
+  /// board, on its way out, then draws it no more.
+  final NightCardLink? link;
 
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the
@@ -215,8 +221,18 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   @override
+  void initState() {
+    super.initState();
+    widget.link?.taken.addListener(_putAway);
+  }
+
+  @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
+    if (widget.link != old.link) {
+      old.link?.taken.removeListener(_putAway);
+      widget.link?.taken.addListener(_putAway);
+    }
     if (old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn) {
       _picks = [];
@@ -262,6 +278,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void dispose() {
+    widget.link?.taken.removeListener(_putAway);
     _replay.dispose();
     super.dispose();
   }

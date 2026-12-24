@@ -265,8 +265,14 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
-  every role alike; the seal stirs until the first hold (taught once by doing it; no words).
-- **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
+  every role alike; its flap stirs as 08 opens until it was opened once (no words). A hold shows it while it lasts;
+  a tap shows it for its reading time, then it covers.
+- **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
+  the night has open stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
+  its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
+  keeps it. News the night's end brings (the Insomniac's look) comes out of My night and goes back. Ready answers
+  all the while.
+- **My night** is one picture, the same shape on every phone. It shows on the board only while held or tapped open, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
   order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
@@ -344,7 +350,8 @@ nothing: a late tap never lands in the next stage.
   night always says it. It never covers the clock. Once her own turn has moved her card (Robber, Drunk) it says which
   card she took and whose she copied, never what she is now.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
-  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
+  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch;
+  the night's end keeps no board (section 8).
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.
 
 **"What you saw" is not a separate screen.** The last window's close takes every phone to 08 at once; My night shows

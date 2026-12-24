@@ -1,13 +1,17 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_card.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/finger.dart';
@@ -18,11 +22,16 @@ import '../../../helpers/shell_setup.dart';
 
 /// A choose that closes the window: the server moves the table to the talk
 /// as it takes the choose, so the dawn can come before the choose's answer
-/// or just after it. The result still opens on the board by itself and
-/// stays until the player's touch (owner, 4 December 2026: "Delaying
-/// information is not a good thing").
+/// or just after it. Morning comes to this phone with everybody's all the same,
+/// and its card stays over the talk until it was read or touched, then goes
+/// into My night (24 December 2026: a board kept up at 0 s looked broken and
+/// held up the table).
 
 Finder get _held => find.byType(HeldFace);
+
+/// The night's card, over the talk.
+Finder get _letter =>
+    find.descendant(of: find.byType(Flow), matching: find.byType(HeldFace));
 
 NightBoard get _board =>
     find.byType(NightBoard).evaluate().single.widget as NightBoard;
@@ -129,32 +138,33 @@ void _dawn(ShellSetup s, Map<String, dynamic> talk) {
   s.ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
 }
 
-/// The result read, the finger lifts and the dawn plays from the board as it
-/// was read: never under the result while it is open.
-Future<void> _touchToTalk(WidgetTester tester, ShellSetup s) async {
-  expect(find.byType(SkyStage), findsNothing, reason: 'no dawn under it');
-  final finger = await tester.startGesture(const Offset(10, 300));
-  await tester.pump(const Duration(milliseconds: 500));
-  await s.settle(tester);
-  expect(_held, findsNothing, reason: 'the touch puts the result away');
-  expect(
-    find.byType(NightBoard),
-    findsOneWidget,
-    reason: 'the dawn waits for the finger to lift',
-  );
-  expect(find.byType(SkyStage), findsNothing, reason: 'nor under the touch');
-  await finger.up();
+/// The talk is there with everybody's, this phone's card open over it; a touch
+/// on its way as the talk came leaves it, "Ready to vote" is there, and the
+/// next touch on it puts it into My night.
+Future<void> _readOnTheTalk(WidgetTester tester, ShellSetup s) async {
   for (var i = 0; i < 20 && find.byType(SkyStage).evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 5));
   }
   expect(find.byType(SkyStage), findsOneWidget, reason: 'the dawn plays');
-  expect(find.byType(NightBoard), findsOneWidget, reason: 'from the board');
-  expect(_held, findsNothing, reason: 'the result put away');
+  await tester.pump(fingerFrame);
+  await pressAtLikeAFinger(tester, tester.getCenter(find.byType(TalkScreen)));
   await s.settle(tester);
   await tester.pump(const Duration(seconds: 3));
   await s.settle(tester);
-  expect(_held, findsNothing);
-  expect(find.byType(NightBoard), findsNothing);
+  expect(find.byType(NightBoard), findsNothing, reason: 'nothing is kept');
+  expect(_letter, findsOneWidget, reason: 'open until read');
+  expect(_held, findsOneWidget, reason: 'the talk alone draws it');
+  final ready = tester.widget<PrimaryButton>(find.byType(PrimaryButton).last);
+  expect(ready.onPressed, isNotNull);
+  await _fold(tester, s);
+}
+
+Future<void> _fold(WidgetTester tester, ShellSetup s) async {
+  await pressLikeAFinger(tester, _letter);
+  await s.settle(tester);
+  await tester.pump(NightCardOver.goesIn);
+  await tester.pump();
+  expect(_held, findsNothing, reason: 'the touch puts it in');
   expect(find.byType(TalkScreen), findsOneWidget);
 }
 
@@ -306,41 +316,26 @@ Future<void> _herNight(
   if (close == _Close.talk) {
     _dawn(s, herTalk(role, turn));
     await _wait(tester, s);
-    if (open) {
-      expect(_held, findsOneWidget, reason: 'the talk waits for her touch');
-      expect(find.byType(TalkScreen), findsNothing);
-      expect(
-        find.descendant(of: _held, matching: find.text(NightCopy.youAreNow)),
-        role == RoleId.robber && turn == HerTurn.acted || role == RoleId.drunk
-            ? findsNothing
-            : findsOneWidget,
-        reason: 'the dawn leaves what she reads true',
-      );
-      await _touch(tester, s);
-      await _wait(tester, s);
+    // A copied Insomniac looks as the night ends.
+    if (open || role == RoleId.insomniac) {
+      expect(_letter, findsOneWidget, reason: 'what she read, on the talk');
+      await _fold(tester, s);
     }
     await _wait(tester, s);
-    _expectAt(_Close.talk, 'nothing is up: the talk comes');
+    _expectAt(_Close.talk, 'the talk comes');
+    expect(_letter, findsNothing);
   }
   await s.close(tester);
 }
 
 void main() {
-  group('a result whose choose closes the window opens before the talk', () {
+  group('a result whose choose closes the window stays over the talk', () {
     for (final role in _roles) {
       testWidgets('${role.name}: the dawn before the answer', (tester) async {
         final (s, held) = await _pressed(tester, role);
         _dawn(s, recordedMe(role.talk));
-        await s.settle(tester);
         if (role.answer != null) held.releaseAll();
-        await s.settle(tester);
-        expect(_held, findsOneWidget, reason: 'the result opens by itself');
-        expect(find.byType(NightBoard), findsOneWidget);
-        await tester.pump(const Duration(seconds: 3));
-        await s.settle(tester);
-        expect(_held, findsOneWidget, reason: 'it waits for a touch');
-        expect(_board.countdown?.secondsNow, 0, reason: 'its clock run out');
-        await _touchToTalk(tester, s);
+        await _readOnTheTalk(tester, s);
         await s.close(tester);
       });
     }
@@ -354,11 +349,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         _dawn(s, recordedMe(role.talk));
-        await s.settle(tester);
-        expect(_held, findsOneWidget);
-        expect(_board.countdown?.secondsNow, 0);
-        expect(find.byType(NightBoard), findsOneWidget);
-        await _touchToTalk(tester, s);
+        await _readOnTheTalk(tester, s);
         await s.close(tester);
       });
     }
@@ -419,8 +410,8 @@ void main() {
       });
     }
 
-    testWidgets('the Insomniac chooses nothing: her result is the talk\'s, '
-        'sealed until she holds', (tester) async {
+    testWidgets('the Insomniac chooses nothing: her look comes out of My '
+        'night as the talk stands', (tester) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_choose_prompt_insomniac'),
@@ -433,7 +424,91 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await s.settle(tester);
       expect(find.byType(TalkScreen), findsOneWidget);
+      expect(_letter, findsOneWidget);
+      await _fold(tester, s);
+      await s.close(tester);
+    });
+
+    Future<ShellSetup> read(WidgetTester tester) async {
+      final (s, held) = await _pressed(tester, _roles.first);
+      held.releaseAll();
+      await s.settle(tester);
+      expect(_held, findsOneWidget);
+      _dawn(s, recordedMe(_roles.first.talk));
+      await s.settle(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await s.settle(tester);
+      return s;
+    }
+
+    final long = const Duration(seconds: 11);
+
+    testWidgets('it goes into My night by itself once it was read', (
+      tester,
+    ) async {
+      final s = await read(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(_letter, findsOneWidget);
+      await tester.pump(long);
+      await tester.pump();
+      await tester.pump(NightCardOver.goesIn + fingerFrame);
+      await tester.pump();
       expect(_held, findsNothing);
+      await s.close(tester);
+    });
+
+    testWidgets('a finger resting on it keeps it; the lift puts it in', (
+      tester,
+    ) async {
+      final s = await read(tester);
+      await tester.pump(NightCardOver.firstMoment);
+      final finger = await tester.startGesture(tester.getCenter(_letter));
+      await tester.pump(long);
+      await tester.pump(NightCardOver.goesIn);
+      expect(_letter, findsOneWidget);
+      await finger.up();
+      await tester.pump();
+      await tester.pump(NightCardOver.goesIn + fingerFrame);
+      await tester.pump();
+      expect(_held, findsNothing);
+      await s.close(tester);
+    });
+
+    testWidgets('"Ready to vote" answers the first touch under it', (
+      tester,
+    ) async {
+      final s = await read(tester);
+      s.answerPost('/ready/', 'game/ready_talk');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await tester.pump();
+      expect(tester.widget<TalkView>(find.byType(TalkView)).me.ready, isTrue);
+      expect(_letter, findsOneWidget, reason: 'the card is still read');
+      await s.settle(tester);
+      await s.close(tester);
+    });
+
+    testWidgets('a tap on My night shows it for a moment, then it covers', (
+      tester,
+    ) async {
+      final s = await read(tester);
+      await tester.pump(NightCardOver.firstMoment);
+      await _fold(tester, s);
+      final panel = find.byType(MyNightPanel);
+      Future<void> tap() async {
+        await pressLikeAFinger(tester, find.byType(SealedNote));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await tap();
+      expect(panel, findsOneWidget);
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+      expect(panel, findsNothing, reason: 'by itself');
+      await tap();
+      expect(panel, findsOneWidget);
+      await tap();
+      expect(panel, findsNothing, reason: 'the next touch');
       await s.close(tester);
     });
   });

@@ -307,6 +307,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           ? _clock
           : null,
       open: _opened,
+      faceKey: widget.link?.face,
       onRevealChanged: (shown) {
         if (!shown) _putAway();
       },
