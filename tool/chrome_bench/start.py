@@ -21,7 +21,7 @@ For each open, from the page's own clock (0 = the navigation's start):
 (the launch mark); `program` the app's own file it fetched (main.dart.wasm, or
 main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter's
 `flutter-first-frame`; `settled` the last moment the picture changed by more than
-1% before it held still for 1.5 s (the screen is all there); and every file
+1% before it held still for 1.5 s with no file coming (the screen is all there); and every file
 fetched before `settled`: how many, their bytes over the wire, their bytes
 unpacked, and where each came from (network, HTTP cache, service worker).
 
@@ -34,7 +34,6 @@ import asyncio
 import base64
 import glob
 import io
-import itertools
 import json
 import os
 import statistics
@@ -46,6 +45,8 @@ from playwright.async_api import async_playwright
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames")
 )
+from opening_times import Coming, empty, there
+
 from capture import Capture
 
 UA = (
@@ -102,6 +103,12 @@ def share_changed(a, b):
     return diff.histogram()[255] / (x.size[0] * x.size[1])
 
 
+def colours(shot):
+    from PIL import Image
+
+    return Image.open(io.BytesIO(shot)).convert("RGB").getextrema()
+
+
 class Open:
     """One open of the app in `ctx`: its times and its fetches."""
 
@@ -110,6 +117,8 @@ class Open:
         self.shots = []
         self.files = {}
         self.acks = set()
+        self.compared, self.last = 0, None
+        self.coming = Coming()
 
     def _frame(self, cdp, f):
         self.shots.append((f["metadata"]["timestamp"], base64.b64decode(f["data"])))
@@ -141,16 +150,14 @@ class Open:
             f["unpacked"] += e.get("dataLength", 0)
 
     def _finished(self, e):
+        self.coming.came(e["requestId"], time.time())
         f = self.files.get(e["requestId"])
         if f:
             f["wire"] = e.get("encodedDataLength", 0)
             f["end"] = e["timestamp"]
 
-    async def run(self):
-        page = await self.ctx.new_page()
-        await page.add_init_script(PROBE)
-        cdp = await self.ctx.new_cdp_session(page)
-        await cdp.send("Network.enable")
+    async def prepare(self, cdp):
+        """Before the page opens: the phone's network."""
         net = NETS[self.args.net]
         if net:
             await cdp.send(
@@ -162,8 +169,26 @@ class Open:
                     "uploadThroughput": net["up"],
                 },
             )
+
+    async def look(self, cdp):
+        """Every tenth of a second or so until the screen is there."""
+
+    async def run(self):
+        page = await self.ctx.new_page()
+        await page.add_init_script(PROBE)
+        cdp = await self.ctx.new_cdp_session(page)
+        await cdp.send("Network.enable")
+        await self.prepare(cdp)
         await cdp.send("Emulation.setCPUThrottlingRate", {"rate": self.args.cpu})
         cdp.on("Page.screencastFrame", lambda f: self._frame(cdp, f))
+        cdp.on(
+            "Network.requestWillBeSent",
+            lambda e: self.coming.asked(e["requestId"], e["request"]["url"]),
+        )
+        cdp.on(
+            "Network.loadingFailed",
+            lambda e: self.coming.came(e["requestId"], time.time()),
+        )
         cdp.on("Network.responseReceived", self._response)
         cdp.on("Network.dataReceived", self._data)
         cdp.on("Network.loadingFinished", self._finished)
@@ -173,11 +198,13 @@ class Open:
         )
         wall0 = time.time()
         await page.goto(self.args.app + self.args.path, wait_until="commit")
-        # Until the picture has held still for STILL_S after Flutter's first frame.
+        # Until the picture has held still for STILL_S after Flutter's first frame, with
+        # no file still coming.
         end = time.monotonic() + self.args.most
         last_change = None
         while time.monotonic() < end:
             await asyncio.sleep(0.1)
+            await self.look(cdp)
             first = await page.evaluate(
                 "window.__start && window.__start.first !== null"
                 " ? performance.timeOrigin + window.__start.first : null"
@@ -186,8 +213,12 @@ class Open:
                 continue
             # Never before Flutter's own first frame: the launch mark holds still too.
             last_change = max(self._last_change(), first / 1000)
-            if time.time() - last_change > STILL_S:
+            blank = empty(colours(self.shots[-1][1]))
+            if there(time.time(), last_change, self.coming, STILL_S, blank):
                 break
+        else:
+            waited = sorted(self.coming.now.values()) or "a picture that holds still"
+            print(f"[start] gave up after {self.args.most:.0f} s, waiting for {waited}")
         origin = await page.evaluate("performance.timeOrigin") / 1000
         got = await page.evaluate(
             """() => { const n = performance.getEntriesByType('navigation')[0];
@@ -202,6 +233,8 @@ class Open:
         files = list(self.files.values())
         got_files = {f["url"].split("?")[0].split("/")[-1] for f in files if f["end"]}
         out = {
+            "origin": origin,
+            "longtasks": got["lt"],
             "ttfb": got["ttfb"],
             "fcp": got["fcp"],
             "first_frame": got["first_frame"],
@@ -233,12 +266,15 @@ class Open:
         return page, out
 
     def _last_change(self):
-        shots = sorted(self.shots, key=lambda s: s[0])
-        last = shots[0][0]
-        for before, after in itertools.pairwise(shots):
+        """When the picture last changed; each picture is compared once."""
+        if self.last is None:
+            self.last = self.shots[0][0]
+        while self.compared < len(self.shots) - 1:
+            before, after = self.shots[self.compared : self.compared + 2]
             if share_changed(before[1], after[1]) > CHANGE:
-                last = after[0]
-        return last
+                self.last = after[0]
+            self.compared += 1
+        return self.last
 
 
 async def worker_active(page, most=60.0):

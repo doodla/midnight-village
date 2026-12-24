@@ -159,6 +159,9 @@ async def phone(browser, args, measuring, film=None):
         is_mobile=True,
         has_touch=True,
         user_agent=UA,
+        # A game starts clean: the app's worker, installed on 01, would work beside the
+        # first moments. Openings are measured with it (tool/chrome_bench/openings.py).
+        service_workers="block",
     )
     page = await ctx.new_page()
     await args.seeded.watch(page)

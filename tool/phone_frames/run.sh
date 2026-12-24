@@ -7,8 +7,8 @@
 # started. build_kind.sh says which build and holds its settings (PHONE_FRAMES_BUILD,
 # PHONE_FRAMES_FLAGS, PHONE_FRAMES_HEADERS).
 # A build is kept in frontend/build/phone_frames/ and reused while what it is built
-# from (lib, web, assets, the pubspec: their content, not the commit) and the backend
-# port are the same (PHONE_FRAMES_PORT pins the port; PHONE_FRAMES_REBUILD=1 forces a build).
+# from (lib, web, assets, the pubspec, the app's service worker, vercel.json: their content,
+# not the commit) and the backend port are the same (PHONE_FRAMES_PORT pins the port; PHONE_FRAMES_REBUILD=1 forces a build).
 # PHONE_FRAMES_FRONTEND=<a frontend folder> measures another checkout's app, and
 # PHONE_FRAMES_BACKEND=<a checkout> serves another checkout's server
 # (`just speed-verdict` uses both: one checkout per side).
@@ -16,6 +16,10 @@
 # build's stamp, and name its folder when they are not the default's
 # (frontend/build/phone_frames_<hash>/, beside the plain one); headers are not: they do
 # not change the build.
+# With the build goes what the live host makes of it (the app's own service worker, the
+# compressed files: pack.cjs), once per build. A game's phone keeps no worker; `--openings`
+# measures opening the app instead, first visits and repeat ones
+# (tool/chrome_bench/openings.py takes the other arguments).
 # It stops everything it started when it ends, however it ends.
 # Not in the required checks: it needs Chrome, a web build and a few minutes.
 set -euo pipefail
@@ -81,7 +85,10 @@ set +m
 defines=()
 for define in ${PHONE_FRAMES_DEFINES:-}; do defines+=("--dart-define=$define"); done
 web="$front/build/$folder/web"
-inputs=(lib web pubspec.yaml pubspec.lock assets)
+packed="$front/build/$folder/packed"
+inputs=(lib web pubspec.yaml pubspec.lock assets vercel.json)
+# An app from before 5 Dec 2026 has no worker of its own to give its build.
+[ ! -d "$front/web_worker" ] || inputs+=(web_worker)
 tree=$(cd "$front" && git rev-parse "${inputs[@]/#/HEAD:./}" | sha1sum | cut -c1-12)
 # The link a table's QR carries: one origin, never visited, so two films draw one QR
 # (the page's own origin has this run's free port in it).
@@ -97,7 +104,9 @@ uncommitted() {
   }
 }
 edits=$(cd "$front" && uncommitted | sha1sum | cut -c1-8)
-stamp="$tree-$edits-$api_port-$link-$kind"
+# How it is packed is a part of it too.
+packer=$(sha1sum < "$root/tool/phone_frames/pack.cjs" | cut -c1-8)
+stamp="$tree-$edits-$packer-$api_port-$link-$kind"
 if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
   echo "[phone-frames] building the web app (release, the $build build) for it"
   rm -rf "$web"
@@ -106,11 +115,18 @@ if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/n
     --dart-define=PUBLIC_ORIGIN="$link" \
     ${defines[@]+"${defines[@]}"} \
     --output "$web" > "$work/build.log" 2>&1) || { tail -30 "$work/build.log"; exit 2; }
+  # As frontend/tool/vercel_build.sh, then as the live host answers.
+  [ ! -d "$front/web_worker" ] || node "$front/web_worker/fill.cjs" "$web"
+  node "$root/tool/phone_frames/pack.cjs" "$web" "$front/vercel.json" "$packed"
   echo "$stamp" > "$web/.phone_frames"
 fi
 
-uv run --quiet --no-project python -I "$root/tool/phone_frames/app_server.py" serve "$web" "$app_port" "$headers" &
-server=$!
+openings=""
+case " $* " in *" --openings "*) openings=1 ;; esac
+if [ -z "$openings" ]; then
+  uv run --quiet --no-project python -I "$root/tool/phone_frames/app_server.py" serve "$packed" "$app_port" "$headers" &
+  server=$!
+fi
 
 for _ in $(seq 1 120); do
   curl -sf "http://127.0.0.1:$api_port/api/health/" > /dev/null && break
@@ -122,6 +138,14 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
   [ -x "$c" ] && chrome=$c && break
 done
 cd "$root"
-PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/phone_frames/phone_frames.py \
+with=(--with playwright==1.65.3 --with pillow==12.3.0)
+if [ -n "$openings" ]; then
+  # It serves the packed build itself, over the phone's line.
+  uv run --quiet --no-project "${with[@]}" python tool/chrome_bench/openings.py \
+    --packed "$packed" --headers "$headers" --port "$app_port" --api "http://127.0.0.1:$api_port" \
+    ${chrome:+--chrome "$chrome"} "$@"
+  exit
+fi
+PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project "${with[@]}" --with httpx==0.29.0 python tool/phone_frames/phone_frames.py \
   --build "$build" --thread "$thread" --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"
