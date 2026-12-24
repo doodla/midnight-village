@@ -11,34 +11,60 @@ class ScreenHead extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderScreenHead(ScreenHeads._of(context));
+      _Listed(ScreenHeads._of(context)?._heads);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderScreenHead).among = ScreenHeads._of(context);
+      (renderObject as _Listed).among = ScreenHeads._of(context)?._heads;
+}
+
+/// Round what a screen draws over itself and may draw over its title (a held
+/// face on a small phone): a title it reaches is not in sight. It draws
+/// nothing.
+class OverHeads extends SingleChildRenderObjectWidget {
+  const OverHeads({super.key, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _Listed(ScreenHeads._of(context)?._over);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _Listed).among = ScreenHeads._of(context)?._over;
 }
 
 /// Round the screens: every [ScreenHead] now on them is in [heads].
 class ScreenHeads extends InheritedWidget {
   const ScreenHeads({super.key, required this.heads, required super.child});
 
-  final Set<RenderBox> heads;
+  final HeadsNow heads;
 
-  static Set<RenderBox>? _of(BuildContext context) =>
+  static HeadsNow? _of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ScreenHeads>()?.heads;
-
-  /// Where the lowest of [heads] ends, from the top of the app; 0 with none.
-  static double endOf(Iterable<RenderBox> heads) => heads
-      .where((head) => head.hasSize)
-      .map((head) => head.localToGlobal(head.size.bottomLeft(Offset.zero)).dy)
-      .fold(0, math.max);
 
   @override
   bool updateShouldNotify(ScreenHeads old) => heads != old.heads;
 }
 
-class _RenderScreenHead extends RenderProxyBox {
-  _RenderScreenHead(this._among);
+/// The titles and clocks on the screens now, and what lies over them.
+class HeadsNow {
+  final _heads = <RenderBox>{};
+  final _over = <RenderBox>{};
+
+  /// Where the lowest title ends, from the top of the app; 0 with none.
+  double get end => _heads
+      .where((head) => head.hasSize)
+      .map((head) => head.localToGlobal(head.size.bottomLeft(Offset.zero)).dy)
+      .fold(0, math.max);
+
+  /// Whether something lies over a title now.
+  bool get covered => _over.any(
+    (box) => box.hasSize && box.localToGlobal(Offset.zero).dy < end,
+  );
+}
+
+class _Listed extends RenderProxyBox {
+  _Listed(this._among);
 
   Set<RenderBox>? _among;
   set among(Set<RenderBox>? value) {

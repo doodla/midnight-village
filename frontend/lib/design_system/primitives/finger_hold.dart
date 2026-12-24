@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 
 /// How long a finger has been on the glass, by the pointer events' own
 /// times (when the finger landed and when it moved or lifted), not by when
@@ -162,4 +163,19 @@ Duration _displayFrame() {
       .firstOrNull
       ?.refreshRate;
   return Duration(microseconds: 1000000 ~/ (hz != null && hz > 0 ? hz : 60));
+}
+
+/// Whether the `HoldToReveal` round this cover is being held now: the
+/// hold cue's ring fills while it is (`HoldCue`).
+class HoldPress extends InheritedWidget {
+  const HoldPress({super.key, required this.held, required super.child});
+
+  final bool held;
+
+  /// False outside a `HoldToReveal`.
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HoldPress>()?.held ?? false;
+
+  @override
+  bool updateShouldNotify(HoldPress old) => old.held != held;
 }

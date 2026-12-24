@@ -20,8 +20,14 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
   (`HomeGate` tells the layer which screens are the night's).
 - **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`
   do not know of it. While it is open the screen's foot is away (`FootTaken`) and its answers to Back are muted (`BackMute`).
-- **A double tap that closes it does nothing more**: for a double tap's length (300 ms) after it closes, a tap falls on nothing.
+- **A double tap that closes it does nothing more**: for a double tap's length (300 ms) a tap where the closing one fell does
+  nothing. A tap elsewhere and any hold on the board count at once.
+- **What a screen draws over itself is under the sheet too** (a held face, a night result, the card flying to 06): the screens have an
+  overlay of their own inside the layer (`Overlay.wrap`). A dialog or a sheet of the screen's is a route, over all of it.
+- **While a face is up the cog is out of sight and takes no press**: every `HoldToReveal` tells `FacesUp`
+  (`frontend/lib/design_system/primitives/face_up.dart`). A sheet already open keeps its cog and "Close".
 - **The sheet and the dimming stay under the screen's title and clock**: a screen's title stands in a `ScreenHead`
-  (`frontend/lib/design_system/primitives/screen_head.dart`); one with none is dimmed from the top.
+  (`frontend/lib/design_system/primitives/screen_head.dart`); one with none, or with a face over it
+  (`OverHeads`), is dimmed from the top.
 - **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
 - The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.

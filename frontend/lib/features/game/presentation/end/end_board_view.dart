@@ -210,6 +210,7 @@ class _EndBoardViewState extends State<EndBoardView>
     }
     final media = MediaQuery.of(context);
     _night.cut = media.disableAnimations || media.accessibleNavigation;
+    if (media.disableAnimations && _clock.isAnimating) _settle();
     if (_settled || _clock.isAnimating) return;
     if (media.disableAnimations || media.accessibleNavigation) {
       // The settled board, faded in (no motion of anything on it), and the

@@ -14,27 +14,16 @@ import '../layout/space.dart';
 import '../skin/ground_scope.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
+import 'face_up.dart';
 import 'finger_hold.dart';
 import 'paper_flip.dart';
 import 'paper_light.dart';
+import 'screen_head.dart';
+
+export 'finger_hold.dart' show HoldPress;
 
 /// How the face came to be shown.
 enum _Shown { held, activated, opened }
-
-/// Whether the [HoldToReveal] round this cover is being held now: the
-/// hold cue's ring fills while it is ([HoldCue]).
-class HoldPress extends InheritedWidget {
-  const HoldPress({super.key, required this.held, required super.child});
-
-  final bool held;
-
-  /// False outside a [HoldToReveal].
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<HoldPress>()?.held ?? false;
-
-  @override
-  bool updateShouldNotify(HoldPress old) => old.held != held;
-}
 
 /// A secret behind press-and-hold (first-time play spec, section 2): [cover]
 /// shows until the player presses; [face] is drawn as a role card
@@ -177,6 +166,13 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   bool get _visible => _shown != null;
 
+  FacesUpNow? _faces;
+
+  void _tell(bool up) {
+    _faces?.tell(this, up: up);
+    widget.onRevealChanged?.call(up);
+  }
+
   @override
   void didUpdateWidget(HoldToReveal old) {
     super.didUpdateWidget(old);
@@ -201,7 +197,7 @@ class _HoldToRevealState extends State<HoldToReveal>
       _showings = 0;
     });
     _portal.show();
-    if (!wasVisible) widget.onRevealChanged?.call(true);
+    if (!wasVisible) _tell(true);
   }
 
   @override
@@ -213,6 +209,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _faces = FacesUp.of(context);
     // Another route over this one (a dialog, a sheet, the next screen).
     if (ModalRoute.of(context)?.isCurrent == false && _visible) {
       _hideQuietly();
@@ -222,6 +219,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _faces?.tell(this, up: false);
     _stay();
     super.dispose();
   }
@@ -248,7 +246,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
-    if (!wasVisible) widget.onRevealChanged?.call(true);
+    if (!wasVisible) _tell(true);
   }
 
   void _hide() {
@@ -256,7 +254,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     _stay();
     setState(() => _shown = null);
     _closePortal();
-    widget.onRevealChanged?.call(false);
+    _tell(false);
   }
 
   /// Hides while this widget is being rebuilt, without calling setState.
@@ -266,6 +264,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     final changed = widget.onRevealChanged;
     scheduleMicrotask(() {
       _closePortal();
+      _faces?.tell(this, up: false);
       changed?.call(false);
     });
   }
@@ -569,10 +568,12 @@ class _HoldToRevealState extends State<HoldToReveal>
         constraints: BoxConstraints(
           maxHeight: math.max(0.0, math.max(roomAbove, roomBelow)),
         ),
-        child: HeldFace(
-          content: widget.face,
-          page: math.max(0, _showings - 1),
-          announce: _shown == _Shown.activated,
+        child: OverHeads(
+          child: HeldFace(
+            content: widget.face,
+            page: math.max(0, _showings - 1),
+            announce: _shown == _Shown.activated,
+          ),
         ),
       ),
     );

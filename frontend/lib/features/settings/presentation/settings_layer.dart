@@ -10,6 +10,7 @@ import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/haptics.dart';
 import '../../../design_system/layout/space.dart';
+import '../../../design_system/primitives/face_up.dart';
 import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/screen_frame.dart';
@@ -32,7 +33,12 @@ import 'settings_sheet.dart';
 /// game. While it is open the screen's own foot is away ([FootTaken]) and
 /// "Close" stands there; Close, the cog, a touch anywhere beside the sheet,
 /// Back and a screen reader's dismiss all close it and do nothing else: the
-/// second tap of a double tap ([kDoubleTapTimeout]) falls on nothing.
+/// second tap of a double tap ([kDoubleTapTimeout]) falls on nothing, where
+/// the first one fell; a hold there and a touch elsewhere count at once.
+///
+/// The screens have an overlay of their own under all this: what they draw over
+/// themselves (a held face, a night result, a card in flight) is under it too.
+/// While a face is up the cog is out of sight ([FacesUp]).
 class SettingsLayer extends ConsumerStatefulWidget {
   const SettingsLayer({
     super.key,
@@ -68,9 +74,19 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   /// Runs while a tap may still be the second of the two that closed it.
   Timer? _closing;
 
-  /// The titles and clocks on the screens under this, and where they end.
-  final _heads = <RenderBox>{};
+  /// Where the finger now on this layer landed, and where one closed it.
+  Offset? _touch;
+  Offset? _closedAt;
+
+  late final _faces = FacesUpNow(() {
+    if (mounted) setState(() {});
+  });
+
+  /// The titles and clocks on the screens under this, where they end, and
+  /// whether a face lies over them.
+  final _heads = HeadsNow();
   var _headsEnd = 0.0;
+  var _covered = false;
   var _following = false;
 
   void _toggle() {
@@ -78,12 +94,14 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     setState(() => _open = !_open);
     if (_open) {
       _closing?.cancel();
-      _headsEnd = ScreenHeads.endOf(_heads);
+      _headsEnd = _heads.end;
+      _covered = _heads.covered;
       if (!_following) _followHeads();
       _rise.forward();
       return;
     }
     _rise.reverse();
+    _closedAt = _touch;
     _closing = Timer(kDoubleTapTimeout, () => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => _readCogNext());
   }
@@ -93,8 +111,14 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   void _followHeads([Duration? _]) {
     _following = mounted && _open;
     if (!_following) return;
-    final end = ScreenHeads.endOf(_heads);
-    if ((end - _headsEnd).abs() > 1) setState(() => _headsEnd = end);
+    final end = _heads.end;
+    final covered = _heads.covered;
+    if ((end - _headsEnd).abs() > 1 || covered != _covered) {
+      setState(() {
+        _headsEnd = end;
+        _covered = covered;
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback(_followHeads);
   }
 
@@ -123,11 +147,23 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
       children: [
         ScreenHeads(
           heads: _heads,
-          child: FootTaken(
-            taken: _open,
-            child: BackMute(
-              muted: _open,
-              child: ExcludeFocus(excluding: _open, child: widget.child),
+          child: FacesUp(
+            faces: _faces,
+            child: FootTaken(
+              taken: _open,
+              child: BackMute(
+                muted: _open,
+                child: ExcludeFocus(
+                  excluding: _open,
+                  // Two boundaries: a face or a card moving in the overlay
+                  // paints neither the screen under it nor this layer again.
+                  child: RepaintBoundary(
+                    child: Overlay.wrap(
+                      child: RepaintBoundary(child: widget.child),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -155,7 +191,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     final sheetFoot = foot + ButtonSize.large.primaryHeight + Space.mdPlus;
     final sheetTop =
         math.max(_headsEnd, MediaQuery.viewPaddingOf(context).top) + Space.sm;
-    return Stack(
+    final layer = Stack(
       fit: StackFit.expand,
       children: [
         if (!_rise.isDismissed)
@@ -180,7 +216,9 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
                         onTap: _close,
                       ),
                       Positioned(
-                        top: _headsEnd > 0 ? _headsEnd : -BoardDim.under,
+                        top: _headsEnd > 0 && !_covered
+                            ? _headsEnd
+                            : -BoardDim.under,
                         bottom: foot + ButtonSize.large.primaryHeight,
                         left: 0,
                         right: 0,
@@ -227,11 +265,34 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
           Positioned(
             left: side + FootRow.edge,
             bottom: foot,
-            child: SettingsOpener(key: _cog, open: _open, onTap: _toggle),
+            child: Visibility(
+              visible: _open || !_faces.any,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: SettingsOpener(key: _cog, open: _open, onTap: _toggle),
+            ),
           ),
-        if (_closing?.isActive ?? false)
-          const Positioned.fill(child: AbsorbPointer()),
+        if (_closedAt case final at? when _closing?.isActive ?? false)
+          Positioned.fromRect(
+            rect: Rect.fromCircle(center: at, radius: Sizes.finger),
+            child: GestureDetector(
+              // Nothing in the foot is held; on the board a hold goes through.
+              behavior: at.dy > screen.height - sheetFoot
+                  ? HitTestBehavior.opaque
+                  : HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onTap: () {},
+            ),
+          ),
       ],
+    );
+    return Listener(
+      onPointerDown: (event) => _touch = event.localPosition,
+      // After the tap this touch was.
+      onPointerUp: (_) => scheduleMicrotask(() => _touch = null),
+      onPointerCancel: (_) => _touch = null,
+      child: layer,
     );
   }
 
