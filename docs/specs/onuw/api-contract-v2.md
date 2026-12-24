@@ -68,7 +68,8 @@ clamps them. Forced deals and seeds are DEBUG only (`403` in production; `docs/d
 The caller's own view, the same keys in every phase (`contract_samples/http/game/`). What it holds of the caller
 alone: the dealt role (the final role and the night's data only at the results), its own prompt, its own night
 results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
-a prompt. `404` for an unknown game, `403` for someone who does not play in it.
+a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
+for someone who does not play in it.
 
 **Which of two views is newer.** Within a game the stage only moves forward (the look, window 1, window 2, the
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the

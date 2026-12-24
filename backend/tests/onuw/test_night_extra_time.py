@@ -503,6 +503,65 @@ class TestALostTimer:
         assert ALLOWANCE - 1 < delay <= ALLOWANCE
 
 
+class TestEveryPhoneHasTheTablesNumber:
+    @pytest.mark.parametrize(
+        ("stored", "played"),
+        [({}, 10), ({KEY: 0}, 0), ({KEY: 25}, 25), ({KEY: 61}, 10), ({KEY: "x"}, 10)],
+    )
+    def test_it_is_the_same_for_every_seat_in_every_stage(
+        self, make_night, stored: dict[str, Any], played: int
+    ) -> None:
+        """Whatever a seat holds, and before and after it has chosen."""
+        seats = {"d": "Doppelganger", "s": "Seer", "w": "Werewolf", "v": "Villager"}
+        night = make_night(
+            seats,
+            card_look_seconds=20,
+            night_doppelganger_window_seconds=10,
+            night_wave_seconds=WAVE,
+            discussion_seconds=70,
+            voting_seconds=50,
+        )
+        Game.objects.filter(id=night.game.id).update(
+            settings={**night.game.settings, **stored}
+        )
+        night.refresh()
+        stages: list[tuple[str, int]] = []
+
+        def all_told() -> None:
+            night.refresh()
+            stages.append((night.game.phase, night.game.current_wave))
+            assert [me(night, name)[KEY] for name in seats] == [played] * len(seats)
+
+        def clock_ends(stage: str) -> None:
+            with night.committed():
+                [cb for k, _, cb in night.scheduled if k.endswith(f":{stage}")][-1]()
+
+        night.begin()
+        all_told()
+        night.start()
+        all_told()
+        night.fire_timer(1)
+        all_told()
+        night.post("s", "skip")
+        all_told()
+        assert night.timer_delays(2)[0] == WAVE + played
+        night.fire_timer(2)
+        all_told()
+        clock_ends("discussion")
+        all_told()
+        clock_ends("voting")
+        all_told()
+        assert stages == [
+            (Phase.NIGHT, 0),
+            (Phase.NIGHT, 1),
+            (Phase.NIGHT, 2),
+            (Phase.NIGHT, 2),
+            (Phase.DISCUSSION, stages[4][1]),
+            (Phase.VOTING, stages[5][1]),
+            (Phase.RESULTS, stages[6][1]),
+        ]
+
+
 class TestPhonesAreToldNothing:
     def test_nothing_is_sent_and_no_body_changes_when_the_clock_runs_out(
         self, make_night
@@ -549,7 +608,8 @@ class TestPhonesAreToldNothing:
         assert night.recorder.events[said:] == []
         assert body["phase"] == "night"
         assert body["night_results"] == []
-        assert not [key for key in body if "extra" in key or "waiting" in key]
+        assert [k for k in body if "extra" in k or "waiting" in k] == [KEY]
+        assert body[KEY] == EXTRA
         assert beat.token(night.game.id) == {
             "phase": "night",
             "window": 2,

@@ -86,6 +86,11 @@ def get_timer_value(settings: Any, key: str, default: int) -> int:
     return stored if is_valid_timer_value(stored, max_seconds_for(key)) else default
 
 
+def night_extra_seconds(game: Game) -> int:
+    """The table's extra night time, as this game plays it and as phones are told."""
+    return get_timer_seconds(game, "night_extra_seconds", DEFAULT_NIGHT_EXTRA_SECONDS)
+
+
 def stage_ends_at(game: Game) -> datetime | None:
     """When the clock really ends the stage ``game`` is in, or None: never.
 
@@ -97,8 +102,7 @@ def stage_ends_at(game: Game) -> datetime | None:
     shown = game.phase_deadline
     if shown is None or stage_name(game) != W2:
         return shown
-    extra = get_timer_seconds(game, "night_extra_seconds", DEFAULT_NIGHT_EXTRA_SECONDS)
-    return shown + timedelta(seconds=extra)
+    return shown + timedelta(seconds=night_extra_seconds(game))
 
 
 def seconds_to_end(game: Game, now: datetime | None = None) -> float | None:

@@ -25,6 +25,7 @@
           "phase": "night",
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Seer"
           },
@@ -286,6 +287,7 @@
           "phase": "night",
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Seer"
           },
@@ -462,6 +464,7 @@
           "phase": "discussion",
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Seer"
           },
@@ -740,6 +743,7 @@
           "phase": "voting",
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Seer"
           },
@@ -1029,6 +1033,7 @@
           "phase": "results",
           "current_wave": 0,
           "deadline": null,
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Seer",
             "current_role": "Seer",
@@ -1863,6 +1868,7 @@
           "phase": "night",
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2116,6 +2122,7 @@
           "phase": "night",
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2289,6 +2296,7 @@
           "phase": "discussion",
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2566,6 +2574,7 @@
           "phase": "voting",
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Robber"
           },
@@ -2854,6 +2863,7 @@
           "phase": "results",
           "current_wave": 0,
           "deadline": null,
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Robber",
             "current_role": "Troublemaker",
@@ -3519,6 +3529,7 @@
           "phase": "night",
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -3764,6 +3775,7 @@
           "phase": "night",
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -3940,6 +3952,7 @@
           "phase": "discussion",
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -4216,6 +4229,7 @@
           "phase": "voting",
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Troublemaker"
           },
@@ -4503,6 +4517,7 @@
           "phase": "results",
           "current_wave": 0,
           "deadline": null,
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Troublemaker",
             "current_role": "Robber",
@@ -5168,6 +5183,7 @@
           "phase": "night",
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -5405,6 +5421,7 @@
           "phase": "night",
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -5552,6 +5569,7 @@
           "phase": "discussion",
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -5829,6 +5847,7 @@
           "phase": "voting",
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -6117,6 +6136,7 @@
           "phase": "results",
           "current_wave": 0,
           "deadline": null,
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf",
             "current_role": "Werewolf",
@@ -6779,6 +6799,7 @@
           "phase": "night",
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7008,6 +7029,7 @@
           "phase": "night",
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7155,6 +7177,7 @@
           "phase": "discussion",
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7431,6 +7454,7 @@
           "phase": "voting",
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf"
           },
@@ -7718,6 +7742,7 @@
           "phase": "results",
           "current_wave": 0,
           "deadline": null,
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Werewolf",
             "current_role": "Werewolf",
@@ -8380,6 +8405,7 @@
           "phase": "night",
           "current_wave": 0,
           "deadline": "2024-03-07T23:30:18Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -8582,6 +8608,7 @@
           "phase": "night",
           "current_wave": 2,
           "deadline": "2024-03-07T23:30:42Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -8736,6 +8763,7 @@
           "phase": "discussion",
           "current_wave": 0,
           "deadline": "2024-03-07T23:35:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -8989,6 +9017,7 @@
           "phase": "voting",
           "current_wave": 0,
           "deadline": "2024-03-07T23:33:22Z",
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Insomniac"
           },
@@ -9270,6 +9299,7 @@
           "phase": "results",
           "current_wave": 0,
           "deadline": null,
+          "night_extra_seconds": 10,
           "your_role": {
             "original_role": "Insomniac",
             "current_role": "Insomniac",
