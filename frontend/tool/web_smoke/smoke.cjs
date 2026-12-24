@@ -318,13 +318,21 @@ let bound = 300000;
 
 async function until(so) {
   const end = Date.now() + bound;
-  const ask = async () => { try { return await so(); } catch { return false; } }; // asked as the page reloads
+  let last; // a page asked as it reloads throws, and one that hangs never answers
+  const ask = () => {
+    let late;
+    const inTime = new Promise((r) => { late = setTimeout(r, end - Date.now(), false); });
+    return Promise.race([(async () => so())().catch((e) => { last = e; return false; }), inTime]).finally(() => clearTimeout(late));
+  };
   let is = await ask();
   while (!is && Date.now() < end) {
     await new Promise((r) => setTimeout(r, 100));
     is = await ask();
   }
-  if (!is) bound = 15000;
+  if (!is) {
+    bound = 15000;
+    console.log(`     waited in vain${last ? `, last error: ${last.message.split('\n')[0]}` : ''}`);
+  }
   return is;
 }
 
@@ -460,7 +468,7 @@ async function reloads({ tab }, loads, what) {
     current = 'A';
     const left = await open(open1, url, 'a tab left open on A');
     check(left.build === 'A' && await workerScope(left.page), 'a tab on A, its worker registered');
-    check(await until(() => left.tab.looks > 0), '...and it has looked which build is live');
+    check(await until(() => left.answered.has('/commit.txt')), '...and it has looked which build is live');
     const before = left.tab.loads;
     current = 'B';
     asked = [];
@@ -481,7 +489,7 @@ async function reloads({ tab }, loads, what) {
     const stale = await browser.newContext();
     current = 'A';
     const old = await open(stale, url, 'open on A');
-    check(old.build === 'A' && await workerScope(old.page) && await until(() => old.tab.looks > 0),
+    check(old.build === 'A' && await workerScope(old.page) && await until(() => old.answered.has('/commit.txt')),
       'a fresh tab on A, its worker registered');
     current = 'C';
     const mark = old.tab.loads;
@@ -507,14 +515,20 @@ async function reloads({ tab }, loads, what) {
     await fresh.close();
 
     // 6b. A deploy lands between a first visit's page and its worker: the page is A's, the
-    // worker B's, and it keeps no file of A's that B changed.
+    // worker B's, and it keeps no file of A's that B changed. The worker's script waits until
+    // the page has heard that A is live, or it would rightly reload for B.
     const between = await browser.newContext();
+    let heard;
+    const hasHeard = new Promise((done) => { heard = done; });
+    between.on('response', (r) => { if (new URL(r.url()).pathname === '/commit.txt') heard(); });
     current = 'A';
     lands = 'B';
+    slow = (file) => (file === '/flutter_service_worker.js' ? hasHeard : undefined);
     const early = await open(between, url, 'a first visit on A as B is deployed');
     const mixed = await kept(early.page, () => [engine], 'B');
     check(early.build === 'A' && lands === null && mixed.has(engine) && [...mixed.values()].every(Boolean),
       `the new worker keeps only its own build's files (${[...mixed].filter(([, same]) => !same).map(([file]) => file).join(', ')})`);
+    slow = null;
     await early.page.close();
     const after = await open(between, url, 'that phone comes back');
     check(after.painted && after.build === 'B', 'that phone comes back to the new build');
