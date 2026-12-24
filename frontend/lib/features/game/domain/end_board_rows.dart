@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'end_board_metrics.dart';
+import 'end_tag_pack.dart';
 
 part 'end_board_card_size.dart';
 
@@ -361,8 +362,7 @@ double cutByTheEdge(
     for (final i in rows.rows[r]) {
       final c = cards[i];
       if (cuts(tops[r], c.height)) return true;
-      final rowsOfTags = (c.tagNames.length / c.tagColumns).ceil();
-      for (var t = 0; t < rowsOfTags; t++) {
+      for (var t = 0; t < c.strand.lines; t++) {
         final top =
             tops[r] +
             c.height +

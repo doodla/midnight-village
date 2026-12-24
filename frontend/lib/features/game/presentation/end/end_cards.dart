@@ -84,7 +84,8 @@ String spokenCard(EndCard c, EndBoardPlan plan, [EndMarks? marks]) {
 }
 
 /// The twine of every strand: from the pin at the card's foot to the hole of
-/// its last tag, one length, sagging, with a paper shadow away from the light.
+/// the lowest tag at the left, one length, sagging, with a paper shadow away
+/// from the light; and a short level one across to each tag that shares a line.
 class StrandTwines extends StatelessWidget {
   const StrandTwines({super.key, required this.plan, required this.origin});
 
@@ -98,17 +99,17 @@ class StrandTwines extends StatelessWidget {
       children: [
         for (final c in plan.cards)
           if (c.pin != null)
-            for (final last in _lastOfEachColumn(c))
+            for (final (to, route) in routesOf(c))
               Positioned.fill(
                 child: _drawn(
                   driver,
                   c,
-                  last,
+                  to,
                   LitAt(
                     rect: c.reach,
                     child: Transform.translate(
                       offset: origin,
-                      child: Twine(route: _route(c, last)),
+                      child: Twine(route: route),
                     ),
                   ),
                 ),
@@ -118,27 +119,47 @@ class StrandTwines extends StatelessWidget {
   }
 
   /// In the reveal, the twine runs down from the pin as its tags arrive.
-  Widget _drawn(EndRevealDriver? driver, EndCard c, Rect last, Widget twine) {
+  Widget _drawn(EndRevealDriver? driver, EndCard c, Rect to, Widget twine) {
     if (driver == null) return twine;
     return revealDrawnDown(
       driver,
       top: origin.dy + c.pin!.top,
-      bottom: origin.dy + last.bottom + EndMetrics.tagGap,
+      bottom: origin.dy + to.bottom + EndMetrics.tagGap,
       child: twine,
     );
   }
 
-  /// The last tag of each of the strand's columns: a twine runs to each.
-  static List<Rect> _lastOfEachColumn(EndCard c) => [
-    for (final column in {for (final t in c.tags) t.column})
-      c.tags.lastWhere((t) => t.column == column).rect,
-  ];
-
-  TwineRoute _route(EndCard c, Rect last) {
+  /// Each length of [c]'s twine, with the tag it runs to.
+  @visibleForTesting
+  static List<(Rect, TwineRoute)> routesOf(EndCard c) {
+    Offset hole(Rect tag) => Offset(tag.left + VoteTag.holeAt, tag.center.dy);
     final from = c.pin!.center;
-    final to = Offset(last.left + VoteTag.holeAt, last.center.dy);
-    final middle = Offset.lerp(from, to, 0.5)!;
-    return TwineRoute(from, middle + const Offset(-10, 0), to);
+    final first = [
+      for (final t in c.tags)
+        if (t.column == 0) t.rect,
+    ].reduce((a, b) => b.top > a.top ? b : a);
+    final to = hole(first);
+    return [
+      (
+        first,
+        TwineRoute(
+          from,
+          Rect.fromPoints(from, to).center + EndMetrics.twineSag,
+          to,
+        ),
+      ),
+      for (final t in c.tags)
+        for (final left in c.tags)
+          if (left.column == t.column - 1 && left.rect.top == t.rect.top)
+            (
+              t.rect,
+              TwineRoute(
+                left.rect.center,
+                Rect.fromPoints(left.rect.center, hole(t.rect)).center,
+                hole(t.rect),
+              ),
+            ),
+    ];
   }
 }
 

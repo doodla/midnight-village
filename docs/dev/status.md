@@ -28,45 +28,40 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - #34 rename yourself while at a table.
 - #28 polish passes, screen by screen.
 - #12 rerun the cold-read playtest on the real screens.
-- The atmosphere asked for on 24 November (eerie loopable theme, small joys): the sound layer is in, no sound is wired.
+- Atmosphere and sound (24 November; now being built): the sound layer is in, no sound is wired. The owner's tune is N, on `sound-archive`; #33 small sounds.
 
 ## Follow-ups (found by builders and reviewers)
 
-- `tool/revert_release.py:49`: a commit hash made only of digits is read as a pull request number (flake).
-- `.claude/hooks/post-edit-format.sh`: format-on-edit strips `# noqa` comments (unchecked).
 - `backend/apps/core/`: lobby settings accept unknown keys (unchecked).
-- `backend/apps/onuw/`: no transition table for the phases (unchecked).
+- `backend/apps/onuw/engine/phases.py`: only the change to voting asks the table of phase changes; the others set the phase directly.
 - `docs/dev/models/README.md`: the models are not run in CI.
 - `tool/brief_areas.py`: the models brief prints the whole models README.
 - `tool/handover.py`: it does not refuse a wrong branch name (unchecked).
-- Local tests are not shuffled (unchecked).
-- `.claude/hooks/git/pre-commit`: the commit gate's timeout counts time waiting in the queue (unchecked).
+- The app's tests are not shuffled (the server's are).
 - No check enforces ".claude/ change updates `docs/claude-architecture.md`".
 - Something sets `core.hooksPath` to an absolute path in the shared clone; the guard then blocks commits (seen 28 November).
-- The `/debug` toolbar (about 600 lines) stays: the check "Release has no debug toolbar" reads a marker from it.
+- The `/debug` toolbar (about 1,500 lines with `frontend/lib/core/debug`) stays: the check "Release has no debug toolbar" reads a marker from it.
 - Unused code: `LobbyTaps.useCustomDeck` (`lobby_taps.dart`), `deckledRing` (`deckled_paper.dart`), `SliceArt.withSlice` (`end_art.dart`).
 - A notice's and a text action's words must be a line of copy (buttons are done).
-- About 80 local worktrees; squash merges hide whether their work is in main.
 
 ## Parked (stopped on purpose)
 
 - Release-branch hardening: the owner said it is not important now.
 - `just speed-verdict` against the field numbers: needs an idle machine and real-phone numbers.
-- #33 a few small sounds: on hold until the owner says why the four takes missed.
 - Other looks than Shadow paper: until Shadow paper is good.
 - Kept branches: `perf-server-2` (database pool) and `cheap-frames` (frame cost) wait for real-phone numbers.
 - Kept branches: `atmosphere-proto` (believed replaced; the owner confirms), `atmo-art` (art, plan, music pick).
 - Kept branches: `mock-village-title`, `mock-talk-top` (mocks for picks not built).
+- Old branches, kept: `001-backend-setup` and `lobby-lane-gaps-2` (their files are main's, their drafts are not). Not checked, since squash merges
+  hide what is in main: `discussion-square`, `end-board-3-reveal`, `end-board-5a-fit-wip`, `press-1-pictures`, `press-2-pictures`,
+  `screen-kit-guards`, sv/debug-harness, `talk-broken`.
 - Kept branch `sound-archive`: the ONLY copy of the 24 and 25 November tunes and sounds.
 
 ## Only the owner can do
 
 - Play one whole game in Chrome (fills the speed report; the report's key is already set on the server).
 - Click Enable for Web Analytics on Vercel (vitals' numbers, function latency and longer logs need Pro).
-- Delete these 12 dead branches on GitHub:
-- `001-backend-setup`, `ccr-2435dc07-33z3jn`, `ccr-3223d998-mc9fc0`, `discussion-square`, `end-board-3-reveal`, `end-board-5a-fit-wip`.
-- `lobby-lane-gaps-2`, `press-1-pictures`, `press-2-pictures`, `screen-kit-guards`, sv/debug-harness (July), `talk-broken`.
+- Delete two dead branches on GitHub (all they hold is in main): `ccr-2435dc07-33z3jn`, `ccr-3223d998-mc9fc0`.
 - Import the live-branches ruleset (`docs/dev/rulesets/`).
 - Detach the connectors unrelated to this repo.
-- Try the 23 to 28 November changes on a real phone (My night hold, reveal, card press, clock); say why the four sound takes missed.
-- Answer the questions at #24.
+- Try the 23 to 28 November changes on a real phone (My night hold, reveal, card press, clock).
